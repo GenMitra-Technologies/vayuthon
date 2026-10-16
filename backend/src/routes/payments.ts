@@ -146,10 +146,18 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
         const paymentEntity = payload.payload?.payment?.entity;
         const orderEntity = payload.payload?.order?.entity;
         const orderId = paymentEntity?.order_id || orderEntity?.id;
-        if (orderId) {
-          await db.markPaymentFailed(orderId);
+        if (!orderId) {
+          return c.json({ success: false, error: 'Missing order_id in webhook entity' }, 400);
         }
-        return c.json({ success: true, processed: true, status: 'failed' }, 200);
+
+        const res = await db.markPaymentFailed(orderId);
+        return c.json({
+          success: true,
+          processed: res.processed,
+          ignored: res.ignored,
+          status: res.currentStatus,
+          ...(res.reason ? { reason: res.reason } : {}),
+        }, 200);
       }
     } else if (provider === 'cashfree') {
       const type = payload.type;
@@ -181,10 +189,18 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
         return c.json({ success: true, processed: true, status: 'refunded' }, 200);
       } else if (type === 'PAYMENT_FAILED_WEBHOOK') {
         const orderId = payload.data?.order?.order_id;
-        if (orderId) {
-          await db.markPaymentFailed(orderId);
+        if (!orderId) {
+          return c.json({ success: false, error: 'Missing order_id in Cashfree payload' }, 400);
         }
-        return c.json({ success: true, processed: true, status: 'failed' }, 200);
+
+        const res = await db.markPaymentFailed(orderId);
+        return c.json({
+          success: true,
+          processed: res.processed,
+          ignored: res.ignored,
+          status: res.currentStatus,
+          ...(res.reason ? { reason: res.reason } : {}),
+        }, 200);
       }
     }
 

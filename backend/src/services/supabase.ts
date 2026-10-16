@@ -342,24 +342,69 @@ export class DatabaseService {
     }
   }
 
-  async markPaymentFailed(orderId: string) {
+  async markPaymentFailed(orderId: string): Promise<{
+    processed: boolean;
+    ignored: boolean;
+    currentStatus: string;
+    reason?: string;
+  }> {
     this.assertCanExecute();
     if (this.isLive && this.client) {
+      const { data: payment, error: fetchErr } = await this.client
+        .from('payments')
+        .select('status, team_id')
+        .eq('order_id', orderId)
+        .maybeSingle();
+
+      if (fetchErr) throw new Error(`Database error looking up payment: ${fetchErr.message}`);
+      if (!payment) throw new Error(`Payment order not found: ${orderId}`);
+
+      // If already succeeded or refunded, do not downgrade: stale failure event is safely ignored
+      if (payment.status === 'success' || payment.status === 'refunded') {
+        return {
+          processed: false,
+          ignored: true,
+          currentStatus: payment.status,
+          reason: 'stale_failure_ignored',
+        };
+      }
+
       // In payment gateways, payment.failed indicates an individual failed attempt on an order.
       // We update the order status to 'processing' to record the active attempt while keeping
       // the order open for legitimate retries without prematurely triggering PostgreSQL terminal locking.
-      const { error } = await this.client
+      const { error: updateErr } = await this.client
         .from('payments')
         .update({ status: 'processing', updated_at: new Date().toISOString() })
         .eq('order_id', orderId)
         .in('status', ['created', 'processing']);
-      if (error) throw new Error(error.message);
-      return;
+
+      if (updateErr) throw new Error(`Failed to update payment status: ${updateErr.message}`);
+
+      return {
+        processed: true,
+        ignored: false,
+        currentStatus: 'failed',
+      };
     }
+
     const pay = mockStorage.payments.find((p) => (p as any).order_id === orderId) as any;
-    if (pay && !['success', 'refunded'].includes(pay.status)) {
-      pay.status = 'processing';
+    if (!pay) throw new Error(`Payment order not found: ${orderId}`);
+
+    if (pay.status === 'success' || pay.status === 'refunded') {
+      return {
+        processed: false,
+        ignored: true,
+        currentStatus: pay.status,
+        reason: 'stale_failure_ignored',
+      };
     }
+
+    pay.status = 'processing';
+    return {
+      processed: true,
+      ignored: false,
+      currentStatus: 'failed',
+    };
   }
 
   async markPaymentCancelled(orderId: string) {

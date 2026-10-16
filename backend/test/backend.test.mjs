@@ -1574,6 +1574,8 @@ test('Razorpay webhook: payment.failed event followed by legitimate successful r
   assert.equal(failedRes.status, 200);
   const failedData = await failedRes.json();
   assert.equal(failedData.success, true);
+  assert.equal(failedData.processed, true);
+  assert.equal(failedData.ignored, false);
   assert.equal(failedData.status, 'failed');
 
   // Verify DB state: payment recorded in processing state awaiting retry, and team is NOT confirmed
@@ -1625,6 +1627,7 @@ test('Razorpay webhook: payment.failed event followed by legitimate successful r
   assert.ok(paySuccess.verified_at);
 
   // Step 3: Out-of-order delayed delivery of an old failed attempt does not downgrade 'success'
+  // and the API response contract accurately exposes persisted state as success and ignored: true
   const lateFailedRes = await app.request(
     '/api/payments/webhook/razorpay',
     {
@@ -1635,8 +1638,78 @@ test('Razorpay webhook: payment.failed event followed by legitimate successful r
     mockEnv
   );
   assert.equal(lateFailedRes.status, 200);
+  const lateFailedData = await lateFailedRes.json();
+  assert.equal(lateFailedData.success, true);
+  assert.equal(lateFailedData.processed, false); // Stale failure is not processed
+  assert.equal(lateFailedData.ignored, true); // Stale failure is explicitly ignored
+  assert.equal(lateFailedData.status, 'success'); // Accurately reflects persisted payment state!
+  assert.equal(lateFailedData.reason, 'stale_failure_ignored');
+
   const latePay = await db.getPayment(orderId);
   assert.equal(latePay.status, 'success'); // Protected: status remains success!
+  assert.equal(latePay.payment_id, 'pay_successful_retry_2'); // Preserved!
+});
+
+test('Razorpay webhook: delayed payment.failed on refunded order reflects refunded status and ignored true', async () => {
+  const orderId = 'order_rzp_refund_delayed_fail';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Refund Delayed Fail Squad',
+    problemStatement: 'Solar Grid',
+    solutionMedium: 'hardware',
+    captainName: 'Refund Capt',
+    captainEmail: 'refundfail@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'RefundCapt', email: 'refundfail@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'razorpay',
+  });
+
+  // Mark refunded
+  await db.markPaymentRefunded(orderId);
+  const payRefunded = await db.getPayment(orderId);
+  assert.equal(payRefunded.status, 'refunded');
+
+  // Delayed payment.failed arrives for refunded order
+  const failedPayload = JSON.stringify({
+    entity: 'event',
+    account_id: 'acc_test123',
+    event: 'payment.failed',
+    contains: ['payment'],
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_failed_delayed_refund',
+          order_id: orderId,
+        },
+      },
+    },
+  });
+
+  const failedSig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, failedPayload);
+  const res = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': failedSig },
+      body: failedPayload,
+    },
+    mockEnv
+  );
+
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.success, true);
+  assert.equal(data.processed, false);
+  assert.equal(data.ignored, true);
+  assert.equal(data.status, 'refunded'); // Accurately reflects terminal refunded state!
+  assert.equal(data.reason, 'stale_failure_ignored');
+
+  const payStillRefunded = await db.getPayment(orderId);
+  assert.equal(payStillRefunded.status, 'refunded');
 });
 
 test('Paid registration initialization with Cashfree returns paymentSessionId in sandbox mode', async () => {
