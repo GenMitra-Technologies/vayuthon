@@ -1,0 +1,91 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'VAYUTHON 2026 — Open Innovation Hackathon',
+  description = 'India’s 24-hour Open Innovation Hackathon organized by GenMitra Innovations LLP at Chalapathi University. Build software, hardware, or hybrid innovations. Bring any problem worth solving.',
+} = Astro.props;
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="/vayuthon-logo.png" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Syne:wght@700;800;900&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="dot-pattern"></div>
+
+  <!-- Top Announcement Strip -->
+  <div class="builder-strip">
+    <div class="container builder-strip-inner">
+      <div>
+        <span class="strip-badge">OPEN INNOVATION</span>
+        <span>BUILD ANY SOFTWARE &bull; SOLDER ANY HARDWARE &bull; DEFINE YOUR OWN CHALLENGE</span>
+      </div>
+      <div>
+        <span>CHALAPATHI UNIVERSITY &bull; OCT 2026 &bull; 24-HOUR HACKATHON</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="container nav-inner">
+      <div class="brand-cluster">
+        <a href="/" style="text-decoration: none; display: flex; align-items: center; gap: 12px;">
+          <img src="/vayuthon-logo.png" alt="VAYUTHON Logo" class="brand-logo-img" />
+          <span class="maker-label">OPEN INNOVATION 2026</span>
+        </a>
+      </div>
+      <nav aria-label="Main Navigation">
+        <ul class="nav-menu">
+          <li><a href="/#open-mandate">The Movement</a></li>
+          <li><a href="/#build-what">Software & Hardware</a></li>
+          <li><a href="/#sparks">Inspiration Sparks</a></li>
+          <li><a href="/#journey">24H Sprint</a></li>
+          <li><a href="/#rules">Rules & Safety</a></li>
+          <li><a href="/#prizes">Prizes</a></li>
+        </ul>
+      </nav>
+      <div style="display: flex; gap: 12px; align-items: center;">
+        <a href="/register" class="btn-builder">
+          <span>Register Squad</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <slot />
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="/genmitra-logo.png" alt="GenMitra Innovations LLP" style="height: 26px; width: auto; filter: brightness(0) invert(1);" />
+        <span>Organized by GenMitra Innovations LLP &bull; Host: Chalapathi University, AP</span>
+      </div>
+      <ul class="footer-links">
+        <li><a href="mailto:vayuthon@genmitra.com">vayuthon@genmitra.com</a></li>
+        <li><a href="tel:+917399994699">+91 7399994699</a></li>
+        <li><a href="/admin">Admin Portal</a></li>
+        <li><a href="https://vayuthon.genmitra.com">vayuthon.genmitra.com</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>
