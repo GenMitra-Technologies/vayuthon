@@ -38,16 +38,29 @@ server.listen(4321, async () => {
   console.log('Static preview server running on http://127.0.0.1:4321');
 
   // Launch headless Chrome
+  const tmpProfile = fs.mkdtempSync(path.join('/tmp', 'chrome-profile-'));
   const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
     '--headless=new',
     '--remote-debugging-port=9223',
+    '--user-data-dir=' + tmpProfile,
     '--no-sandbox',
     '--disable-gpu',
     '--hide-scrollbars',
     '--force-device-scale-factor=1',
   ]);
 
-  await new Promise((r) => setTimeout(r, 1200));
+  let connected = false;
+  for (let i = 0; i < 30; i++) {
+    try {
+      const res = await fetch('http://127.0.0.1:9223/json/version');
+      if (res.ok) {
+        connected = true;
+        break;
+      }
+    } catch {}
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  if (!connected) throw new Error('Could not connect to Chrome on port 9223');
 
   try {
     const pagesToCapture = [

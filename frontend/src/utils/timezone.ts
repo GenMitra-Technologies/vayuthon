@@ -32,6 +32,28 @@ export function formatCalendarDate(dateStr: string | null | undefined): string {
 }
 
 /**
+ * Format pure calendar date string (YYYY-MM-DD) into user-facing short IST display string
+ * e.g. "2026-12-19" -> "19 Dec 2026"
+ */
+export function formatCalendarDateShort(dateStr: string | null | undefined): string {
+  if (!dateStr) return 'To be announced';
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return dateStr;
+  const year = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10);
+  const day = parseInt(parts[2], 10);
+  if (isNaN(year) || isNaN(month) || isNaN(day)) return dateStr;
+
+  const d = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: APP_TIMEZONE,
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(d);
+}
+
+/**
  * Format a Date or ISO string in Asia/Kolkata (IST)
  * e.g. "2026-12-19T03:30:00Z" -> "19 Dec 2026, 09:00 AM IST"
  */

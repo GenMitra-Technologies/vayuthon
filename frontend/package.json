@@ -8,7 +8,8 @@
     "dev": "astro dev --port 4321",
     "build": "astro build",
     "preview": "astro preview --port 4321",
-    "check": "astro check"
+    "check": "astro check",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^4.2.1",
