@@ -1576,9 +1576,9 @@ test('Razorpay webhook: payment.failed event followed by legitimate successful r
   assert.equal(failedData.success, true);
   assert.equal(failedData.status, 'failed');
 
-  // Verify DB state: payment recorded as failed, but team is NOT confirmed
+  // Verify DB state: payment recorded in processing state awaiting retry, and team is NOT confirmed
   const payFailed = await db.getPayment(orderId);
-  assert.equal(payFailed.status, 'failed');
+  assert.equal(payFailed.status, 'processing');
 
   // Step 2: Customer retries payment on the SAME order with valid UPI/NetBanking and succeeds!
   const retrySuccessPayload = JSON.stringify({

@@ -345,10 +345,12 @@ export class DatabaseService {
   async markPaymentFailed(orderId: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
-      // Out-of-order protection: Do not overwrite terminal success or refunded status
+      // In payment gateways, payment.failed indicates an individual failed attempt on an order.
+      // We update the order status to 'processing' to record the active attempt while keeping
+      // the order open for legitimate retries without prematurely triggering PostgreSQL terminal locking.
       const { error } = await this.client
         .from('payments')
-        .update({ status: 'failed', updated_at: new Date().toISOString() })
+        .update({ status: 'processing', updated_at: new Date().toISOString() })
         .eq('order_id', orderId)
         .in('status', ['created', 'processing']);
       if (error) throw new Error(error.message);
@@ -356,7 +358,7 @@ export class DatabaseService {
     }
     const pay = mockStorage.payments.find((p) => (p as any).order_id === orderId) as any;
     if (pay && !['success', 'refunded'].includes(pay.status)) {
-      pay.status = 'failed';
+      pay.status = 'processing';
     }
   }
 
