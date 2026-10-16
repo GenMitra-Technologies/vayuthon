@@ -1,0 +1,25 @@
+{
+  "name": "vayuthon-v2-backend",
+  "version": "2.0.0",
+  "type": "module",
+  "private": true,
+  "description": "VAYUTHON V2 Lightweight Cloudflare Worker API with Hono and TypeScript",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/**/*.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "hono": "^4.7.4",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250224.0",
+    "typescript": "^5.8.2",
+    "wrangler": "^4.151.0"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vayuthon-v2-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-02-24",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "EDITION_SLUG": "2026",
+    "ENVIRONMENT": "development",
+    "ALLOW_SIMULATED_PAYMENTS": "true"
+  },
+  "env": {
+    "staging": {
+      "name": "vayuthon-v2-api-staging",
+      "vars": {
+        "EDITION_SLUG": "2026",
+        "ENVIRONMENT": "staging",
+        "ALLOW_SIMULATED_PAYMENTS": "false"
+      },
+      "ratelimits": [
+        {
+          "name": "RATE_LIMITER",
+          "namespace_id": "1001",
+          "simple": {
+            "limit": 60,
+            "period": 60
+          }
+        }
+      ]
+    },
+    "production": {
+      "name": "vayuthon-v2-api-production",
+      "vars": {
+        "EDITION_SLUG": "2026",
+        "ENVIRONMENT": "production",
+        "ALLOW_SIMULATED_PAYMENTS": "false"
+      },
+      "ratelimits": [
+        {
+          "name": "RATE_LIMITER",
+          "namespace_id": "1002",
+          "simple": {
+            "limit": 60,
+            "period": 60
+          }
+        }
+      ]
+    }
+  }
+}
