@@ -994,6 +994,9 @@ test('POST /api/payments/webhook/cashfree validates timestamp replay and signatu
   const data = await resFresh.json();
   assert.equal(data.success, true);
   assert.equal(data.duplicate, false);
+  assert.equal(data.attemptStatus, 'captured');
+  assert.equal(data.paymentStatus, 'success');
+  assert.equal(data.status, 'success');
 
   // Duplicate webhook delivery for Cashfree is idempotent
   const resDup = await app.request(
@@ -1012,6 +1015,9 @@ test('POST /api/payments/webhook/cashfree validates timestamp replay and signatu
   assert.equal(resDup.status, 200);
   const dataDup = await resDup.json();
   assert.equal(dataDup.duplicate, true);
+  assert.equal(dataDup.attemptStatus, 'captured');
+  assert.equal(dataDup.paymentStatus, 'success');
+  assert.equal(dataDup.status, 'success');
 });
 
 test('POST /api/payments/verify supports Cashfree checkout server verification', async () => {
@@ -1162,6 +1168,8 @@ test('Refund webhook marks payment refunded and prevents out-of-order capture fr
   );
   assert.equal(refundRes.status, 200);
   const refundData = await refundRes.json();
+  assert.equal(refundData.attemptStatus, 'refunded');
+  assert.equal(refundData.paymentStatus, 'refunded');
   assert.equal(refundData.status, 'refunded');
 
   // Verify payment is refunded
@@ -1576,7 +1584,9 @@ test('Razorpay webhook: payment.failed event followed by legitimate successful r
   assert.equal(failedData.success, true);
   assert.equal(failedData.processed, true);
   assert.equal(failedData.ignored, false);
-  assert.equal(failedData.status, 'failed');
+  assert.equal(failedData.attemptStatus, 'failed');
+  assert.equal(failedData.paymentStatus, 'processing');
+  assert.equal(failedData.status, 'processing');
 
   // Verify DB state: payment recorded in processing state awaiting retry, and team is NOT confirmed
   const payFailed = await db.getPayment(orderId);
@@ -1619,6 +1629,9 @@ test('Razorpay webhook: payment.failed event followed by legitimate successful r
   assert.equal(retryData.success, true);
   assert.equal(retryData.processed, true);
   assert.equal(retryData.duplicate, false);
+  assert.equal(retryData.attemptStatus, 'captured');
+  assert.equal(retryData.paymentStatus, 'success');
+  assert.equal(retryData.status, 'success');
 
   // Verify DB state: payment transitioned to 'success', team confirmed!
   const paySuccess = await db.getPayment(orderId);
@@ -1642,6 +1655,8 @@ test('Razorpay webhook: payment.failed event followed by legitimate successful r
   assert.equal(lateFailedData.success, true);
   assert.equal(lateFailedData.processed, false); // Stale failure is not processed
   assert.equal(lateFailedData.ignored, true); // Stale failure is explicitly ignored
+  assert.equal(lateFailedData.attemptStatus, 'failed');
+  assert.equal(lateFailedData.paymentStatus, 'success');
   assert.equal(lateFailedData.status, 'success'); // Accurately reflects persisted payment state!
   assert.equal(lateFailedData.reason, 'stale_failure_ignored');
 
@@ -1705,7 +1720,252 @@ test('Razorpay webhook: delayed payment.failed on refunded order reflects refund
   assert.equal(data.success, true);
   assert.equal(data.processed, false);
   assert.equal(data.ignored, true);
+  assert.equal(data.attemptStatus, 'failed');
+  assert.equal(data.paymentStatus, 'refunded');
   assert.equal(data.status, 'refunded'); // Accurately reflects terminal refunded state!
+  assert.equal(data.reason, 'stale_failure_ignored');
+
+  const payStillRefunded = await db.getPayment(orderId);
+  assert.equal(payStillRefunded.status, 'refunded');
+});
+
+test('Cashfree webhook: PAYMENT_FAILED_WEBHOOK leaves order retryable in processing state and permits successful retry', async () => {
+  const orderId = 'order_cf_retry_flow_1';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'CF Retry Squad',
+    problemStatement: 'Solar Grid',
+    solutionMedium: 'hardware',
+    captainName: 'CF Retry Capt',
+    captainEmail: 'cfretry@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'CF Retry', email: 'cfretry@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'cashfree',
+  });
+
+  // Step 1: Failed attempt arrives via Cashfree webhook
+  const failedPayload = JSON.stringify({
+    type: 'PAYMENT_FAILED_WEBHOOK',
+    event_time: new Date().toISOString(),
+    data: {
+      order: {
+        order_id: orderId,
+        order_amount: 999.00,
+        order_currency: 'INR',
+      },
+      payment: {
+        cf_payment_id: 11223344,
+        payment_status: 'FAILED',
+        payment_message: 'User cancelled transaction',
+      },
+    },
+  });
+
+  const timestamp1 = Math.floor(Date.now() / 1000).toString();
+  const sig1 = generateCashfreeWebhookSig(mockEnv.CASHFREE_SECRET_KEY, timestamp1, failedPayload);
+  const failedRes = await app.request(
+    '/api/payments/webhook/cashfree',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-timestamp': timestamp1,
+        'x-webhook-signature': sig1,
+      },
+      body: failedPayload,
+    },
+    mockEnv
+  );
+
+  assert.equal(failedRes.status, 200);
+  const failedData = await failedRes.json();
+  assert.equal(failedData.success, true);
+  assert.equal(failedData.processed, true);
+  assert.equal(failedData.ignored, false);
+  assert.equal(failedData.attemptStatus, 'failed');
+  assert.equal(failedData.paymentStatus, 'processing');
+  assert.equal(failedData.status, 'processing');
+
+  // Verify DB state: payment remains processing, team not confirmed
+  const payFailed = await db.getPayment(orderId);
+  assert.equal(payFailed.status, 'processing');
+
+  // Step 2: Customer retries on SAME order and succeeds
+  const successPayload = JSON.stringify({
+    type: 'PAYMENT_SUCCESS_WEBHOOK',
+    event_time: new Date().toISOString(),
+    data: {
+      order: {
+        order_id: orderId,
+        order_amount: 999.00,
+        order_currency: 'INR',
+      },
+      payment: {
+        cf_payment_id: 55667788,
+        payment_status: 'SUCCESS',
+      },
+    },
+  });
+
+  const timestamp2 = Math.floor(Date.now() / 1000).toString();
+  const sig2 = generateCashfreeWebhookSig(mockEnv.CASHFREE_SECRET_KEY, timestamp2, successPayload);
+  const successRes = await app.request(
+    '/api/payments/webhook/cashfree',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-timestamp': timestamp2,
+        'x-webhook-signature': sig2,
+      },
+      body: successPayload,
+    },
+    mockEnv
+  );
+
+  assert.equal(successRes.status, 200);
+  const successData = await successRes.json();
+  assert.equal(successData.success, true);
+  assert.equal(successData.processed, true);
+  assert.equal(successData.duplicate, false);
+  assert.equal(successData.attemptStatus, 'captured');
+  assert.equal(successData.paymentStatus, 'success');
+  assert.equal(successData.status, 'success');
+
+  const paySuccess = await db.getPayment(orderId);
+  assert.equal(paySuccess.status, 'success');
+  assert.equal(paySuccess.payment_id, '55667788');
+
+  // Step 3: Delayed/stale PAYMENT_FAILED_WEBHOOK arrives after success
+  const timestamp3 = Math.floor(Date.now() / 1000).toString();
+  const sig3 = generateCashfreeWebhookSig(mockEnv.CASHFREE_SECRET_KEY, timestamp3, failedPayload);
+  const lateRes = await app.request(
+    '/api/payments/webhook/cashfree',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-timestamp': timestamp3,
+        'x-webhook-signature': sig3,
+      },
+      body: failedPayload,
+    },
+    mockEnv
+  );
+
+  assert.equal(lateRes.status, 200);
+  const lateData = await lateRes.json();
+  assert.equal(lateData.success, true);
+  assert.equal(lateData.processed, false);
+  assert.equal(lateData.ignored, true);
+  assert.equal(lateData.attemptStatus, 'failed');
+  assert.equal(lateData.paymentStatus, 'success');
+  assert.equal(lateData.status, 'success');
+  assert.equal(lateData.reason, 'stale_failure_ignored');
+
+  const payStillSuccess = await db.getPayment(orderId);
+  assert.equal(payStillSuccess.status, 'success');
+});
+
+test('Cashfree webhook: delayed PAYMENT_FAILED_WEBHOOK on refunded order reflects refunded status and ignored true', async () => {
+  const orderId = 'order_cf_refund_delayed_fail';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'CF Refund Delayed Squad',
+    problemStatement: 'Solar Grid',
+    solutionMedium: 'hardware',
+    captainName: 'CF Refund Capt',
+    captainEmail: 'cfrefund@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'CF Refund', email: 'cfrefund@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'cashfree',
+  });
+
+  // Mark refunded via Cashfree refund webhook
+  const refundPayload = JSON.stringify({
+    type: 'REFUND_SUCCESS_WEBHOOK',
+    event_time: new Date().toISOString(),
+    data: {
+      order: {
+        order_id: orderId,
+      },
+      refund: {
+        refund_id: 'cf_ref_123',
+      },
+    },
+  });
+
+  const timestamp1 = Math.floor(Date.now() / 1000).toString();
+  const sig1 = generateCashfreeWebhookSig(mockEnv.CASHFREE_SECRET_KEY, timestamp1, refundPayload);
+  const refundRes = await app.request(
+    '/api/payments/webhook/cashfree',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-timestamp': timestamp1,
+        'x-webhook-signature': sig1,
+      },
+      body: refundPayload,
+    },
+    mockEnv
+  );
+  assert.equal(refundRes.status, 200);
+  const refundData = await refundRes.json();
+  assert.equal(refundData.attemptStatus, 'refunded');
+  assert.equal(refundData.paymentStatus, 'refunded');
+  assert.equal(refundData.status, 'refunded');
+
+  const payRefunded = await db.getPayment(orderId);
+  assert.equal(payRefunded.status, 'refunded');
+
+  // Delayed PAYMENT_FAILED_WEBHOOK arrives for refunded order
+  const failedPayload = JSON.stringify({
+    type: 'PAYMENT_FAILED_WEBHOOK',
+    event_time: new Date().toISOString(),
+    data: {
+      order: {
+        order_id: orderId,
+      },
+      payment: {
+        cf_payment_id: 99887766,
+        payment_status: 'FAILED',
+      },
+    },
+  });
+
+  const timestamp2 = Math.floor(Date.now() / 1000).toString();
+  const sig2 = generateCashfreeWebhookSig(mockEnv.CASHFREE_SECRET_KEY, timestamp2, failedPayload);
+  const res = await app.request(
+    '/api/payments/webhook/cashfree',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-timestamp': timestamp2,
+        'x-webhook-signature': sig2,
+      },
+      body: failedPayload,
+    },
+    mockEnv
+  );
+
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.success, true);
+  assert.equal(data.processed, false);
+  assert.equal(data.ignored, true);
+  assert.equal(data.attemptStatus, 'failed');
+  assert.equal(data.paymentStatus, 'refunded');
+  assert.equal(data.status, 'refunded');
   assert.equal(data.reason, 'stale_failure_ignored');
 
   const payStillRefunded = await db.getPayment(orderId);

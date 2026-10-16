@@ -345,6 +345,8 @@ export class DatabaseService {
   async markPaymentFailed(orderId: string): Promise<{
     processed: boolean;
     ignored: boolean;
+    attemptStatus: string;
+    paymentStatus: string;
     currentStatus: string;
     reason?: string;
   }> {
@@ -364,6 +366,8 @@ export class DatabaseService {
         return {
           processed: false,
           ignored: true,
+          attemptStatus: 'failed',
+          paymentStatus: payment.status,
           currentStatus: payment.status,
           reason: 'stale_failure_ignored',
         };
@@ -383,7 +387,9 @@ export class DatabaseService {
       return {
         processed: true,
         ignored: false,
-        currentStatus: 'failed',
+        attemptStatus: 'failed',
+        paymentStatus: 'processing',
+        currentStatus: 'processing',
       };
     }
 
@@ -394,6 +400,8 @@ export class DatabaseService {
       return {
         processed: false,
         ignored: true,
+        attemptStatus: 'failed',
+        paymentStatus: pay.status,
         currentStatus: pay.status,
         reason: 'stale_failure_ignored',
       };
@@ -403,7 +411,9 @@ export class DatabaseService {
     return {
       processed: true,
       ignored: false,
-      currentStatus: 'failed',
+      attemptStatus: 'failed',
+      paymentStatus: 'processing',
+      currentStatus: 'processing',
     };
   }
 

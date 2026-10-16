@@ -133,7 +133,14 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
           capturedCurrency: currency,
         });
 
-        return c.json({ success: true, processed: true, duplicate: res.duplicate }, 200);
+        return c.json({
+          success: true,
+          processed: true,
+          duplicate: res.duplicate,
+          attemptStatus: 'captured',
+          paymentStatus: 'success',
+          status: 'success',
+        }, 200);
       } else if (event === 'payment.refunded' || event === 'refund.processed') {
         const paymentEntity = payload.payload?.payment?.entity;
         const orderEntity = payload.payload?.order?.entity;
@@ -141,7 +148,13 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
         if (orderId) {
           await db.markPaymentRefunded(orderId);
         }
-        return c.json({ success: true, processed: true, status: 'refunded' }, 200);
+        return c.json({
+          success: true,
+          processed: true,
+          attemptStatus: 'refunded',
+          paymentStatus: 'refunded',
+          status: 'refunded',
+        }, 200);
       } else if (event === 'payment.failed') {
         const paymentEntity = payload.payload?.payment?.entity;
         const orderEntity = payload.payload?.order?.entity;
@@ -155,7 +168,9 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
           success: true,
           processed: res.processed,
           ignored: res.ignored,
-          status: res.currentStatus,
+          attemptStatus: res.attemptStatus,
+          paymentStatus: res.paymentStatus,
+          status: res.paymentStatus,
           ...(res.reason ? { reason: res.reason } : {}),
         }, 200);
       }
@@ -180,13 +195,26 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
           capturedCurrency: currency,
         });
 
-        return c.json({ success: true, processed: true, duplicate: res.duplicate }, 200);
+        return c.json({
+          success: true,
+          processed: true,
+          duplicate: res.duplicate,
+          attemptStatus: 'captured',
+          paymentStatus: 'success',
+          status: 'success',
+        }, 200);
       } else if (type === 'REFUND_SUCCESS_WEBHOOK' || type === 'PAYMENT_REFUND_SUCCESS') {
         const orderId = payload.data?.order?.order_id;
         if (orderId) {
           await db.markPaymentRefunded(orderId);
         }
-        return c.json({ success: true, processed: true, status: 'refunded' }, 200);
+        return c.json({
+          success: true,
+          processed: true,
+          attemptStatus: 'refunded',
+          paymentStatus: 'refunded',
+          status: 'refunded',
+        }, 200);
       } else if (type === 'PAYMENT_FAILED_WEBHOOK') {
         const orderId = payload.data?.order?.order_id;
         if (!orderId) {
@@ -198,7 +226,9 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
           success: true,
           processed: res.processed,
           ignored: res.ignored,
-          status: res.currentStatus,
+          attemptStatus: res.attemptStatus,
+          paymentStatus: res.paymentStatus,
+          status: res.paymentStatus,
           ...(res.reason ? { reason: res.reason } : {}),
         }, 200);
       }
