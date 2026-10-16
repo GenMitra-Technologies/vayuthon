@@ -1,0 +1,1323 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import app from '../src/index.ts';
+import { DatabaseService } from '../src/services/supabase.ts';
+import { CashfreeProvider } from '../src/services/providers/cashfree.ts';
+import { RazorpayProvider } from '../src/services/providers/razorpay.ts';
+
+const mockEnv = {
+  EDITION_SLUG: '2026',
+  ENVIRONMENT: 'test',
+  USE_MOCK_STORAGE: 'true',
+  ADMIN_API_TOKEN: 'super_secret_admin_token_2026_xyz',
+  RAZORPAY_KEY_ID: 'rzp_test_sample',
+  RAZORPAY_KEY_SECRET: 'test_secret_key_123',
+  RAZORPAY_WEBHOOK_SECRET: 'test_webhook_secret_456',
+  CASHFREE_APP_ID: 'TEST_cf_app_id',
+  CASHFREE_SECRET_KEY: 'test_cashfree_secret_key_789',
+  PUBLIC_SITE_URL: 'https://vayuthon.genmitra.com',
+};
+
+function generateRazorpayWebhookSig(secret, rawBody) {
+  return crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+}
+
+function generateCashfreeWebhookSig(secret, timestamp, rawBody) {
+  return crypto.createHmac('sha256', secret).update(`${timestamp}${rawBody}`).digest('base64');
+}
+
+// ----------------------------------------------------------------------------
+// 1. Health & Configuration Tests
+// ----------------------------------------------------------------------------
+test('GET /api/health returns 200 and healthy status', async () => {
+  const res = await app.request('/api/health', {}, mockEnv);
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.status, 'healthy');
+  assert.equal(data.edition, '2026');
+});
+
+test('GET /api/config returns official event config and 10 inspiration areas', async () => {
+  const res = await app.request('/api/config', {}, mockEnv);
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.success, true);
+  assert.equal(data.config.title, 'VAYUTHON 2026');
+  assert.equal(data.config.status, 'REGISTRATION_CLOSED');
+  assert.equal(data.config.currentPhase, 'REGISTRATION_CLOSED');
+  assert.equal(data.config.eventDate, '2026-12-19');
+  assert.equal(data.config.durationHours, 24);
+  assert.equal(data.config.timeStatus, 'tba');
+  assert.equal(data.config.startAt, null);
+  assert.equal(data.config.endAt, null);
+  assert.equal(data.config.startEndTimeDisplay, 'To be announced');
+  assert.equal(data.config.registrationOpenAt, null);
+  assert.equal(data.config.registrationCloseAt, null);
+  assert.equal(data.config.submissionDeadline, null);
+  assert.equal(data.config.registrationFee, 999);
+  assert.equal(data.config.feeUnit, 'per_team');
+  assert.equal(data.config.currency, 'INR');
+  assert.equal(data.config.minTeamSize, 1);
+  assert.equal(data.config.maxTeamSize, 5);
+  assert.equal(data.inspirationAreas.length, 10);
+  assert.equal(data.inspirationAreas[0].name, 'Agriculture & Rural Development');
+  assert.equal(data.inspirationAreas[9].name, 'Self Innovation (Wildcard)');
+});
+
+// ----------------------------------------------------------------------------
+// 2. Admin Authentication Tests
+// ----------------------------------------------------------------------------
+test('Admin Auth fails closed (500) if ADMIN_API_TOKEN is absent, too short (< 32 chars), or placeholder', async () => {
+  const resMissing = await app.request(
+    '/api/admin/registrations',
+    { headers: { Authorization: 'Bearer short' } },
+    { ...mockEnv, ADMIN_API_TOKEN: '' }
+  );
+  assert.equal(resMissing.status, 500);
+
+  // 31 characters (< 32 required)
+  const res31Chars = await app.request(
+    '/api/admin/registrations',
+    { headers: { Authorization: 'Bearer short' } },
+    { ...mockEnv, ADMIN_API_TOKEN: '1234567890123456789012345678901' }
+  );
+  assert.equal(res31Chars.status, 500);
+
+  // Placeholder token rejected even if long
+  const resPlaceholder = await app.request(
+    '/api/admin/registrations',
+    { headers: { Authorization: 'Bearer short' } },
+    { ...mockEnv, ADMIN_API_TOKEN: 'changeme_placeholder_token_for_vayuthon_2026' }
+  );
+  assert.equal(resPlaceholder.status, 500);
+});
+
+test('Admin Auth rejects request with missing or malformed Authorization header (401)', async () => {
+  const resNone = await app.request('/api/admin/registrations', {}, mockEnv);
+  assert.equal(resNone.status, 401);
+
+  const resBasic = await app.request(
+    '/api/admin/registrations',
+    { headers: { Authorization: 'Basic user:pass' } },
+    mockEnv
+  );
+  assert.equal(resBasic.status, 401);
+});
+
+test('Admin Auth rejects invalid bearer token with timing-safe check (403)', async () => {
+  const resWrong = await app.request(
+    '/api/admin/registrations',
+    { headers: { Authorization: 'Bearer wrong_token_attempt_123456789' } },
+    mockEnv
+  );
+  assert.equal(resWrong.status, 403);
+});
+
+test('Admin Auth accepts valid bearer token and authorizes CSV export', async () => {
+  const resAuth = await app.request(
+    '/api/admin/registrations',
+    { headers: { Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` } },
+    mockEnv
+  );
+  assert.equal(resAuth.status, 200);
+
+  const resCsv = await app.request(
+    '/api/admin/export/csv',
+    { headers: { Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` } },
+    mockEnv
+  );
+  assert.equal(resCsv.status, 200);
+  assert.ok(resCsv.headers.get('content-type')?.includes('text/csv'));
+  const text = await resCsv.text();
+  assert.ok(text.includes('Team Name,Solution Medium'));
+});
+
+// ----------------------------------------------------------------------------
+// 3. Registration Validation & Closed State Tests
+// ----------------------------------------------------------------------------
+test('POST /api/registrations rejects invalid payload without captain', async () => {
+  const res = await app.request(
+    '/api/registrations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        editionSlug: '2026',
+        teamName: 'Innovators No Captain',
+        problemStatementTitle: 'Drone based irrigation',
+        captainConsent: true,
+        participants: [
+          {
+            name: 'John Doe',
+            email: 'john@example.com',
+            phone: '9876543210',
+            college: 'Test College',
+            degree: 'B.Tech',
+            graduationYear: 2026,
+            isCaptain: false,
+          },
+        ],
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(res.status, 400);
+});
+
+test('POST /api/registrations rejects duplicate emails within same squad', async () => {
+  const res = await app.request(
+    '/api/registrations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        editionSlug: '2026',
+        teamName: 'Duplicate Members Squad',
+        problemStatementTitle: 'Smart mesh network for rescue',
+        captainConsent: true,
+        participants: [
+          {
+            name: 'Alice',
+            email: 'same@example.com',
+            phone: '9876543210',
+            college: 'Uni',
+            degree: 'B.Tech',
+            graduationYear: 2026,
+            isCaptain: true,
+          },
+          {
+            name: 'Bob',
+            email: 'same@example.com',
+            phone: '9876543211',
+            college: 'Uni',
+            degree: 'B.Tech',
+            graduationYear: 2026,
+            isCaptain: false,
+          },
+        ],
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(res.status, 400);
+});
+
+test('POST /api/registrations rejects registration when status is REGISTRATION_CLOSED', async () => {
+  // Confirm rejection when registration status is closed (the default state)
+  const db = new DatabaseService(mockEnv);
+  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED' });
+
+  const res = await app.request(
+    '/api/registrations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        editionSlug: '2026',
+        teamName: 'Late Squad',
+        problemStatementTitle: 'Edge computing mesh network',
+        captainConsent: true,
+        participants: [
+          {
+            name: 'Late Captain',
+            email: 'late@example.com',
+            phone: '9876543210',
+            college: 'College',
+            degree: 'B.Tech',
+            graduationYear: 2026,
+            isCaptain: true,
+          },
+        ],
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(res.status, 403);
+  const data = await res.json();
+  assert.ok(data.error.includes('closed'));
+});
+
+test('POST /api/registrations rejects checkout with 403 when live payments are disabled (ENABLE_PAID_REGISTRATION is not true)', async () => {
+  const db = new DatabaseService(mockEnv);
+  // Temporarily set status open, but do NOT enable paid registration in env
+  await db.updateConfig('2026', { status: 'REGISTRATION_OPEN', registration_close_at: '2027-12-31T23:59:59Z' });
+
+  const res = await app.request(
+    '/api/registrations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        editionSlug: '2026',
+        teamName: 'Attempted Paid Squad',
+        problemStatementTitle: 'Smart drone sensor network',
+        captainConsent: true,
+        participants: [
+          {
+            name: 'Payer One',
+            email: 'payer1@example.com',
+            phone: '9876543210',
+            college: 'University',
+            degree: 'B.Tech',
+            graduationYear: 2026,
+            isCaptain: true,
+          },
+        ],
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(res.status, 403);
+  const data = await res.json();
+  assert.ok(data.error.includes('Paid registration is currently under review'));
+
+  // Reset to REGISTRATION_CLOSED
+  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED' });
+});
+
+test('POST /api/registrations creates team atomically and initializes payment order of ₹999 per team when open and paid registration enabled', async () => {
+  const paidEnv = {
+    ...mockEnv,
+    ENABLE_PAID_REGISTRATION: 'true',
+  };
+  const db = new DatabaseService(paidEnv);
+  await db.updateConfig('2026', { status: 'REGISTRATION_OPEN', registration_close_at: '2027-12-31T23:59:59Z' });
+
+  const res = await app.request(
+    '/api/registrations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        editionSlug: '2026',
+        teamName: 'AeroBuilders Beta',
+        problemStatementTitle: 'Autonomous high-voltage line inspection drone with edge vision',
+        solutionMedium: 'hybrid',
+        captainConsent: true,
+        preferredProvider: 'razorpay',
+        participants: [
+          {
+            name: 'Vikram Rao',
+            email: 'vikram.unique@chalapathi.edu',
+            phone: '9876543210',
+            college: 'Chalapathi University',
+            degree: 'B.Tech Robotics',
+            graduationYear: 2026,
+            isCaptain: true,
+          },
+        ],
+      }),
+    },
+    paidEnv
+  );
+  assert.equal(res.status, 201);
+  const data = await res.json();
+  assert.equal(data.success, true);
+  assert.ok(data.teamId);
+  assert.equal(data.status, 'pending_payment');
+  assert.equal(data.payment.required, true);
+  assert.equal(data.payment.fee, 999);
+  assert.equal(data.payment.feeUnit, 'per_team');
+  assert.equal(data.payment.currency, 'INR');
+  assert.equal(data.payment.amountSubunits, 99900);
+});
+
+test('POST /api/registrations rejects duplicate team name and duplicate participant email across submissions', async () => {
+  const paidEnv = {
+    ...mockEnv,
+    ENABLE_PAID_REGISTRATION: 'true',
+  };
+
+  // Duplicate team name
+  const resDupTeam = await app.request(
+    '/api/registrations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        editionSlug: '2026',
+        teamName: 'AeroBuilders Beta', // Already registered above!
+        problemStatementTitle: 'Alternative problem statement',
+        captainConsent: true,
+        participants: [
+          {
+            name: 'Different Person',
+            email: 'diff@example.com',
+            phone: '9876543210',
+            college: 'Chalapathi University',
+            degree: 'B.Tech',
+            graduationYear: 2026,
+            isCaptain: true,
+          },
+        ],
+      }),
+    },
+    paidEnv
+  );
+  assert.equal(resDupTeam.status, 400);
+
+  // Duplicate participant email
+  const resDupEmail = await app.request(
+    '/api/registrations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        editionSlug: '2026',
+        teamName: 'Brand New Team Name',
+        problemStatementTitle: 'Alternative problem statement',
+        captainConsent: true,
+        participants: [
+          {
+            name: 'Same Person Again',
+            email: 'vikram.unique@chalapathi.edu', // Already registered!
+            phone: '9876543210',
+            college: 'Chalapathi University',
+            degree: 'B.Tech',
+            graduationYear: 2026,
+            isCaptain: true,
+          },
+        ],
+      }),
+    },
+    paidEnv
+  );
+  assert.equal(resDupEmail.status, 400);
+});
+
+test('Payment-order creation charges ₹999 exactly once per team (99900 paise) without multiplying by member count', async () => {
+  const paidEnv = {
+    ...mockEnv,
+    ENABLE_PAID_REGISTRATION: 'true',
+  };
+
+  // Register a 4-builder squad
+  const payload = {
+    editionSlug: '2026',
+    teamName: 'MultiBuilder Squad',
+    problemStatementTitle: 'Decentralized Microgrid Controller',
+    solutionMedium: 'hybrid',
+    captainConsent: true,
+    preferredProvider: 'razorpay',
+    participants: [
+      { name: 'Leader Alice', email: 'alice@mb.edu', phone: '9876543210', college: 'CU', degree: 'BTech', graduationYear: 2026, isCaptain: true },
+      { name: 'Member Bob', email: 'bob@mb.edu', phone: '9876543211', college: 'CU', degree: 'BTech', graduationYear: 2026, isCaptain: false },
+      { name: 'Member Charlie', email: 'charlie@mb.edu', phone: '9876543212', college: 'CU', degree: 'BTech', graduationYear: 2026, isCaptain: false },
+      { name: 'Member Dave', email: 'dave@mb.edu', phone: '9876543213', college: 'CU', degree: 'BTech', graduationYear: 2026, isCaptain: false },
+    ],
+  };
+
+  const res = await app.request(
+    '/api/registrations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    paidEnv
+  );
+  assert.equal(res.status, 201);
+  const data = await res.json();
+  assert.equal(data.success, true);
+  assert.equal(data.payment.fee, 999, 'Fee must be exactly ₹999 for the entire team');
+  assert.equal(data.payment.feeUnit, 'per_team', 'Fee unit must be per_team');
+  assert.equal(data.payment.currency, 'INR', 'Currency must be INR');
+  assert.equal(data.payment.amountSubunits, 99900, 'Minor units must be exactly 99900 paise');
+  assert.notEqual(data.payment.amountSubunits, 99900 * 4, 'Must NOT multiply fee by member count');
+
+  // Also verify Cashfree provider charges 99900 paise exactly once per team
+  payload.teamName = 'MultiBuilder Cashfree Squad';
+  payload.preferredProvider = 'cashfree';
+  payload.participants[0].email = 'cf.alice@mb.edu';
+  payload.participants[1].email = 'cf.bob@mb.edu';
+  payload.participants[2].email = 'cf.charlie@mb.edu';
+  payload.participants[3].email = 'cf.dave@mb.edu';
+
+  const resCf = await app.request(
+    '/api/registrations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    paidEnv
+  );
+  assert.equal(resCf.status, 201);
+  const dataCf = await resCf.json();
+  assert.equal(dataCf.payment.fee, 999);
+  assert.equal(dataCf.payment.amountSubunits, 99900);
+  assert.equal(dataCf.payment.currency, 'INR');
+
+  // Reset status to REGISTRATION_CLOSED as per requirements
+  const db = new DatabaseService(paidEnv);
+  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED' });
+});
+
+// ----------------------------------------------------------------------------
+// 4. Payment Signature & Webhook Integrity Tests
+// ----------------------------------------------------------------------------
+test('POST /api/payments/verify rejects missing orderId or signature (400)', async () => {
+  const res = await app.request(
+    '/api/payments/verify',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'razorpay' }),
+    },
+    mockEnv
+  );
+  assert.equal(res.status, 400);
+});
+
+test('POST /api/payments/verify validates Razorpay signature correctly and fails tampered signature', async () => {
+  const orderId = 'order_test_999';
+  const paymentId = 'pay_test_888';
+  const validSignature = crypto
+    .createHmac('sha256', mockEnv.RAZORPAY_KEY_SECRET)
+    .update(`${orderId}|${paymentId}`)
+    .digest('hex');
+
+  // Register a mock pending payment in DB
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'PayVerify Team',
+    problemStatement: 'Solar smart inverter',
+    solutionMedium: 'hardware',
+    captainName: 'Pay Capt',
+    captainEmail: 'paycapt@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'P', email: 'paycapt@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'razorpay',
+  });
+
+  // Tampered signature
+  const resTampered = await app.request(
+    '/api/payments/verify',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: 'razorpay',
+        orderId,
+        paymentId,
+        signature: 'fake_tampered_signature_hex_123',
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(resTampered.status, 400);
+
+  // Valid signature
+  const resValid = await app.request(
+    '/api/payments/verify',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: 'razorpay',
+        orderId,
+        paymentId,
+        signature: validSignature,
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(resValid.status, 200);
+  const data = await resValid.json();
+  assert.equal(data.success, true);
+  assert.equal(data.status, 'confirmed');
+
+  // Idempotency: second verify call returns duplicate: true
+  const resDuplicate = await app.request(
+    '/api/payments/verify',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: 'razorpay',
+        orderId,
+        paymentId,
+        signature: validSignature,
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(resDuplicate.status, 200);
+  const dupData = await resDuplicate.json();
+  assert.equal(dupData.duplicate, true);
+});
+
+test('POST /api/payments/webhook/razorpay rejects invalid signature and accepts valid signature', async () => {
+  const orderId = 'order_rzp_webhook_1';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Webhook Team',
+    problemStatement: 'Smart water quality buoy',
+    solutionMedium: 'hardware',
+    captainName: 'WH Capt',
+    captainEmail: 'whcapt@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'WH', email: 'whcapt@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'razorpay',
+  });
+
+  const webhookPayload = JSON.stringify({
+    event: 'order.paid',
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_rzp_12345',
+          order_id: orderId,
+          amount: 99900, // 99900 paise = 999.00 INR
+          currency: 'INR',
+          status: 'captured',
+        },
+      },
+    },
+  });
+
+  // Invalid signature
+  const resInvalid = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-razorpay-signature': 'invalid_signature_hex',
+      },
+      body: webhookPayload,
+    },
+    mockEnv
+  );
+  assert.equal(resInvalid.status, 401);
+
+  // Valid signature
+  const validSig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, webhookPayload);
+  const resValid = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-razorpay-signature': validSig,
+      },
+      body: webhookPayload,
+    },
+    mockEnv
+  );
+  assert.equal(resValid.status, 200);
+  const data = await resValid.json();
+  assert.equal(data.success, true);
+  assert.equal(data.processed, true);
+});
+
+test('POST /api/payments/webhook/razorpay rejects underpayment amount mismatch', async () => {
+  const orderId = 'order_rzp_underpay';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Underpay Team',
+    problemStatement: 'Smart buoy',
+    solutionMedium: 'hardware',
+    captainName: 'Underpay Capt',
+    captainEmail: 'underpay@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'UP', email: 'underpay@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'razorpay',
+  });
+
+  // Attacker tries to send 100 paise (₹1) instead of 99900 paise (₹999)
+  const webhookPayload = JSON.stringify({
+    event: 'payment.captured',
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_rzp_underpay',
+          order_id: orderId,
+          amount: 100, // Only 1 INR!
+          currency: 'INR',
+        },
+      },
+    },
+  });
+
+  const validSig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, webhookPayload);
+  const res = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-razorpay-signature': validSig,
+      },
+      body: webhookPayload,
+    },
+    mockEnv
+  );
+  assert.equal(res.status, 400);
+  const data = await res.json();
+  assert.ok(data.error.includes('Amount mismatch'));
+});
+
+test('POST /api/payments/webhook/cashfree validates timestamp replay and signature', async () => {
+  const orderId = 'order_cf_wh_1';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'CF Webhook Team',
+    problemStatement: 'Smart buoy',
+    solutionMedium: 'hardware',
+    captainName: 'CF Capt',
+    captainEmail: 'cfcapt@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'CF', email: 'cfcapt@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'cashfree',
+  });
+
+  const payload = JSON.stringify({
+    type: 'PAYMENT_SUCCESS_WEBHOOK',
+    data: {
+      order: {
+        order_id: orderId,
+        order_amount: 999.00,
+        order_currency: 'INR',
+      },
+      payment: {
+        cf_payment_id: 12345678,
+      },
+    },
+  });
+
+  // Replay attack: timestamp is 1 hour old (3600 seconds ago)
+  const oldTimestamp = (Math.floor(Date.now() / 1000) - 3600).toString();
+  const oldSig = generateCashfreeWebhookSig(mockEnv.CASHFREE_SECRET_KEY, oldTimestamp, payload);
+  const resOld = await app.request(
+    '/api/payments/webhook/cashfree',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-timestamp': oldTimestamp,
+        'x-webhook-signature': oldSig,
+      },
+      body: payload,
+    },
+    mockEnv
+  );
+  assert.equal(resOld.status, 401);
+
+  // Future spoofing attack: timestamp is 1 hour in future (3600 seconds ahead)
+  const futureTimestamp = (Math.floor(Date.now() / 1000) + 3600).toString();
+  const futureSig = generateCashfreeWebhookSig(mockEnv.CASHFREE_SECRET_KEY, futureTimestamp, payload);
+  const resFuture = await app.request(
+    '/api/payments/webhook/cashfree',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-timestamp': futureTimestamp,
+        'x-webhook-signature': futureSig,
+      },
+      body: payload,
+    },
+    mockEnv
+  );
+  assert.equal(resFuture.status, 401);
+
+  // Malformed timestamp string
+  const resMalformed = await app.request(
+    '/api/payments/webhook/cashfree',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-timestamp': 'not-a-timestamp',
+        'x-webhook-signature': 'sig',
+      },
+      body: payload,
+    },
+    mockEnv
+  );
+  assert.equal(resMalformed.status, 401);
+
+  // Fresh timestamp (< 5 minutes old)
+  const freshTimestamp = Math.floor(Date.now() / 1000).toString();
+  const freshSig = generateCashfreeWebhookSig(mockEnv.CASHFREE_SECRET_KEY, freshTimestamp, payload);
+  const resFresh = await app.request(
+    '/api/payments/webhook/cashfree',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-timestamp': freshTimestamp,
+        'x-webhook-signature': freshSig,
+      },
+      body: payload,
+    },
+    mockEnv
+  );
+  assert.equal(resFresh.status, 200);
+  const data = await resFresh.json();
+  assert.equal(data.success, true);
+  assert.equal(data.duplicate, false);
+
+  // Duplicate webhook delivery for Cashfree is idempotent
+  const resDup = await app.request(
+    '/api/payments/webhook/cashfree',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-timestamp': freshTimestamp,
+        'x-webhook-signature': freshSig,
+      },
+      body: payload,
+    },
+    mockEnv
+  );
+  assert.equal(resDup.status, 200);
+  const dataDup = await resDup.json();
+  assert.equal(dataDup.duplicate, true);
+});
+
+test('POST /api/payments/verify supports Cashfree checkout server verification', async () => {
+  const orderId = 'order_cf_verify_1';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'CF Checkout Squad',
+    problemStatement: 'Solar water purification',
+    solutionMedium: 'hardware',
+    captainName: 'CF Verify Capt',
+    captainEmail: 'cfverify@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'CF V', email: 'cfverify@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'cashfree',
+  });
+
+  const res = await app.request(
+    '/api/payments/verify',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: 'cashfree',
+        orderId,
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.success, true);
+  assert.equal(data.status, 'confirmed');
+
+  // Verify status endpoint
+  const statusRes = await app.request(`/api/payments/status/${orderId}`, {}, mockEnv);
+  assert.equal(statusRes.status, 200);
+  const statusData = await statusRes.json();
+  assert.equal(statusData.verified, true);
+  assert.equal(statusData.status, 'success');
+});
+
+test('Duplicate webhook event processes idempotently without error', async () => {
+  const orderId = 'order_rzp_dup_test';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Dup Webhook Squad',
+    problemStatement: 'IoT Soil Sensor',
+    solutionMedium: 'hardware',
+    captainName: 'Dup Capt',
+    captainEmail: 'dup@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Dup', email: 'dup@example.com', is_captain: true }],
+    fee: 500.00,
+    orderId,
+    provider: 'razorpay',
+  });
+
+  const webhookPayload = JSON.stringify({
+    event: 'payment.captured',
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_rzp_dup_1',
+          order_id: orderId,
+          amount: 50000,
+          currency: 'INR',
+        },
+      },
+    },
+  });
+
+  const sig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, webhookPayload);
+
+  // 1st webhook
+  const res1 = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': sig },
+      body: webhookPayload,
+    },
+    mockEnv
+  );
+  assert.equal(res1.status, 200);
+  const data1 = await res1.json();
+  assert.equal(data1.duplicate, false);
+
+  // 2nd duplicate webhook
+  const res2 = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': sig },
+      body: webhookPayload,
+    },
+    mockEnv
+  );
+  assert.equal(res2.status, 200);
+  const data2 = await res2.json();
+  assert.equal(data2.duplicate, true);
+});
+
+test('Refund webhook marks payment refunded and prevents out-of-order capture from reverting to success', async () => {
+  const orderId = 'order_refund_test_1';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Refund Test Squad',
+    problemStatement: 'Smart Grid Monitor',
+    solutionMedium: 'software',
+    captainName: 'Refund Capt',
+    captainEmail: 'refund@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Refund', email: 'refund@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'razorpay',
+  });
+
+  // 1. Process Refund Webhook
+  const refundPayload = JSON.stringify({
+    event: 'payment.refunded',
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_rzp_ref_1',
+          order_id: orderId,
+        },
+      },
+    },
+  });
+  const refundSig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, refundPayload);
+  const refundRes = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': refundSig },
+      body: refundPayload,
+    },
+    mockEnv
+  );
+  assert.equal(refundRes.status, 200);
+  const refundData = await refundRes.json();
+  assert.equal(refundData.status, 'refunded');
+
+  // Verify payment is refunded
+  const payment = await db.getPayment(orderId);
+  assert.equal(payment.status, 'refunded');
+
+  // 2. Out-of-order delayed capture webhook arrives later — must be REJECTED!
+  const delayedCapturePayload = JSON.stringify({
+    event: 'payment.captured',
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_rzp_delayed_capture',
+          order_id: orderId,
+          amount: 99900,
+          currency: 'INR',
+        },
+      },
+    },
+  });
+  const captureSig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, delayedCapturePayload);
+  const delayedRes = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': captureSig },
+      body: delayedCapturePayload,
+    },
+    mockEnv
+  );
+  assert.equal(delayedRes.status, 400);
+  const delayedData = await delayedRes.json();
+  assert.ok(delayedData.error.includes('Cannot transition payment') && delayedData.error.includes('terminal status'));
+});
+
+test('Currency mismatch in webhook is rejected with 400', async () => {
+  const orderId = 'order_currency_mismatch';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Currency Mismatch Squad',
+    problemStatement: 'Wind Turbine Control',
+    solutionMedium: 'hardware',
+    captainName: 'Curr Capt',
+    captainEmail: 'curr@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Curr', email: 'curr@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'razorpay',
+  });
+
+  const mismatchPayload = JSON.stringify({
+    event: 'payment.captured',
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_curr_mismatch',
+          order_id: orderId,
+          amount: 99900,
+          currency: 'USD', // Mismatch! Expected INR
+        },
+      },
+    },
+  });
+
+  const sig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, mismatchPayload);
+  const res = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': sig },
+      body: mismatchPayload,
+    },
+    mockEnv
+  );
+  assert.equal(res.status, 400);
+  const data = await res.json();
+  assert.ok(data.error.includes('Currency mismatch'));
+});
+
+test('Paid registration initialization with Cashfree returns paymentSessionId in sandbox mode', async () => {
+  // Temporarily enable paid registration for explicit testing
+  const paidEnv = {
+    ...mockEnv,
+    ENABLE_PAID_REGISTRATION: 'true',
+  };
+
+  const payload = {
+    editionSlug: '2026',
+    teamName: 'Cashfree Order Squad',
+    problemStatementTitle: 'Drone delivery network',
+    solutionMedium: 'hybrid',
+    captainConsent: true,
+    preferredProvider: 'cashfree',
+    participants: [
+      {
+        name: 'CF Leader',
+        email: 'cfleader@example.com',
+        phone: '9876543210',
+        college: 'Tech University',
+        degree: 'B.Tech',
+        graduationYear: 2026,
+        isCaptain: true,
+      },
+    ],
+  };
+
+  // Open registration for explicit testing
+  const db = new DatabaseService(paidEnv);
+  await db.updateConfig('2026', { status: 'REGISTRATION_OPEN', registration_close_at: '2027-12-31T23:59:59Z', registration_fee: 999.00 });
+
+  const res = await app.request(
+    '/api/registrations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    paidEnv
+  );
+  assert.equal(res.status, 201);
+  const data = await res.json();
+  assert.equal(data.success, true);
+  assert.equal(data.payment.required, true);
+  assert.equal(data.payment.provider, 'cashfree');
+  assert.equal(data.payment.fee, 999);
+  assert.equal(data.payment.amountSubunits, 99900);
+  assert.ok(data.payment.orderId.startsWith('cf_sim_'));
+  assert.ok(data.payment.paymentSessionId.startsWith('session_sim_'));
+
+  // Reset config back to safe defaults (CLOSED, 999.00)
+  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED', registration_fee: 999.00 });
+});
+
+// ----------------------------------------------------------------------------
+// 5. Reliability, Security & Limit Tests
+// ----------------------------------------------------------------------------
+test('Body size limit rejects payload > 100 KB with 413 Payload Too Large', async () => {
+  const largeBlob = 'a'.repeat(105 * 1024); // 105 KB
+  const res = await app.request(
+    '/api/registrations',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ large: largeBlob }),
+    },
+    mockEnv
+  );
+  assert.equal(res.status, 413);
+  const data = await res.json();
+  assert.ok(data.error.includes('Payload Too Large'));
+});
+
+test('Rate limiter rejects excessive requests beyond threshold with 429', async () => {
+  const reqHeaders = {
+    'Content-Type': 'application/json',
+    'cf-connecting-ip': '198.51.100.42', // Isolated test IP
+  };
+
+  // Send 30 requests within limit
+  for (let i = 0; i < 30; i++) {
+    await app.request('/api/registrations', { method: 'POST', headers: reqHeaders, body: '{}' }, mockEnv);
+  }
+
+  // 31st request triggers rate limiter
+  const resLimited = await app.request('/api/registrations', { method: 'POST', headers: reqHeaders, body: '{}' }, mockEnv);
+  assert.equal(resLimited.status, 429);
+  assert.ok(resLimited.headers.get('retry-after'));
+  const data = await resLimited.json();
+  assert.ok(data.error.includes('Rate limit exceeded'));
+});
+
+test('DatabaseService throws explicitly when live connection fails and mock storage is not enabled', async () => {
+  await assert.rejects(async () => {
+    const unconfiguredDb = new DatabaseService({
+      ENVIRONMENT: 'production',
+      USE_MOCK_STORAGE: 'false',
+    });
+    await unconfiguredDb.getEventConfig('2026');
+  }, /Database unconfigured/);
+});
+
+test('Simulation mode is strictly prohibited in staging and production even if misconfigured', async () => {
+  const stagingEnv = {
+    ...mockEnv,
+    ENVIRONMENT: 'staging',
+    ALLOW_SIMULATED_PAYMENTS: 'true', // Accidental misconfiguration attempt
+    CASHFREE_APP_ID: '',
+    CASHFREE_SECRET_KEY: '',
+    RAZORPAY_KEY_ID: '',
+    RAZORPAY_KEY_SECRET: '',
+  };
+
+  const cfProvider = new CashfreeProvider(stagingEnv);
+  await assert.rejects(async () => {
+    await cfProvider.createOrder({
+      teamId: 'team_staging_1',
+      teamName: 'Staging Team',
+      editionSlug: '2026',
+      amount: 100,
+      amountSubunits: 10000,
+      currency: 'INR',
+      customer: { name: 'A', email: 'a@a.com', phone: '1234567890' },
+    });
+  }, /Simulation mode is strictly prohibited/);
+
+  await assert.rejects(async () => {
+    await cfProvider.getOrder('cf_sim_test_order');
+  }, /Simulated order verification is strictly prohibited/);
+
+  const rzpProvider = new RazorpayProvider(stagingEnv);
+  await assert.rejects(async () => {
+    await rzpProvider.createOrder({
+      teamId: 'team_staging_2',
+      teamName: 'Staging Team 2',
+      editionSlug: '2026',
+      amount: 100,
+      amountSubunits: 10000,
+      currency: 'INR',
+      customer: { name: 'A', email: 'a@a.com', phone: '1234567890' },
+    });
+  }, /Simulation mode is strictly prohibited/);
+
+  const rzpSimVerified = await rzpProvider.verifyCheckout({
+    orderId: 'order_sim_12345',
+    paymentId: 'pay_sim_12345',
+    signature: 'mock_sig',
+  });
+  assert.equal(rzpSimVerified, false, 'Simulated Razorpay order must not verify in staging');
+
+  // Database mock storage rejection in staging/production
+  const stagingDb = new DatabaseService({
+    ENVIRONMENT: 'staging',
+    USE_MOCK_STORAGE: 'true', // Misconfiguration attempt
+  });
+  await assert.rejects(async () => {
+    await stagingDb.getEventConfig('2026');
+  }, /Database unconfigured/);
+});
+
+test('GET /api/payments/status/:orderId rejects invalid format and never discloses PII', async () => {
+  // 1. Invalid orderId format
+  const resBadId = await app.request('/api/payments/status/bad%20id!', {}, mockEnv);
+  assert.equal(resBadId.status, 400);
+
+  // 2. Non-existent order
+  const resNotFound = await app.request('/api/payments/status/order_not_found_123', {}, mockEnv);
+  assert.equal(resNotFound.status, 404);
+
+  // 3. Existing order status verification - strictly zero-PII
+  const orderId = 'order_status_sec_test';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Status Privacy Squad',
+    problemStatement: 'Air quality mesh',
+    solutionMedium: 'hardware',
+    captainName: 'Secret Agent',
+    captainEmail: 'classified@example.com',
+    captainPhone: '9998887776',
+    captainConsent: true,
+    participants: [{ name: 'Secret Agent', email: 'classified@example.com', phone: '9998887776', is_captain: true }],
+    fee: 0,
+    orderId,
+    provider: 'free_exemption',
+  });
+
+  const resStatus = await app.request(`/api/payments/status/${orderId}`, {}, mockEnv);
+  assert.equal(resStatus.status, 200);
+  const data = await resStatus.json();
+  assert.equal(data.success, true);
+  assert.equal(data.orderId, orderId);
+  assert.equal(data.verified, true);
+
+  // Confirm NO participant PII or internal fields leaked
+  assert.equal(data.teamId, undefined);
+  assert.equal(data.captain, undefined);
+  assert.equal(data.email, undefined);
+  assert.equal(data.participants, undefined);
+  assert.equal(data.problemStatement, undefined);
+  assert.equal(data.phone, undefined);
+});
+
+test('Staging and production fail closed (500) if RATE_LIMITER binding is missing', async () => {
+  const stagingEnvWithoutLimiter = {
+    ...mockEnv,
+    ENVIRONMENT: 'staging',
+    RATE_LIMITER: undefined,
+  };
+
+  const res = await app.request('/api/registrations', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ editionSlug: '2026' }),
+  }, stagingEnvWithoutLimiter);
+
+  assert.equal(res.status, 500);
+  const data = await res.json();
+  assert.equal(data.success, false);
+  assert.ok(data.error.includes('Security controls unconfigured'));
+});
+
+test('Staging and production fail closed (500) if RATE_LIMITER binding is malformed', async () => {
+  const prodEnvMalformedLimiter = {
+    ...mockEnv,
+    ENVIRONMENT: 'production',
+    RATE_LIMITER: { notLimit: true }, // Missing .limit function
+  };
+
+  const res = await app.request('/api/payments/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  }, prodEnvMalformedLimiter);
+
+  assert.equal(res.status, 500);
+  const data = await res.json();
+  assert.equal(data.success, false);
+  assert.ok(data.error.includes('Security controls unconfigured'));
+});
+
+test('Staging and production fail closed (500) if RATE_LIMITER binding throws error', async () => {
+  const stagingEnvThrowingLimiter = {
+    ...mockEnv,
+    ENVIRONMENT: 'staging',
+    RATE_LIMITER: {
+      limit: async () => {
+        throw new Error('Cloudflare internal edge RPC error');
+      },
+    },
+  };
+
+  const res = await app.request('/api/registrations', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ editionSlug: '2026' }),
+  }, stagingEnvThrowingLimiter);
+
+  assert.equal(res.status, 500);
+  const data = await res.json();
+  assert.equal(data.success, false);
+  assert.ok(data.error.includes('Rate limit check failed'));
+});
+
+test('Edge RATE_LIMITER binding is invoked with client IP and path key and enforces 429', async () => {
+  let invokedKey = null;
+  const mockCfLimiter = {
+    limit: async ({ key }) => {
+      invokedKey = key;
+      return { success: false }; // Simulate limit exceeded
+    },
+  };
+
+  const stagingEnvWithLimiter = {
+    ...mockEnv,
+    ENVIRONMENT: 'staging',
+    RATE_LIMITER: mockCfLimiter,
+  };
+
+  const res = await app.request('/api/registrations', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'cf-connecting-ip': '203.0.113.195',
+    },
+    body: JSON.stringify({ editionSlug: '2026' }),
+  }, stagingEnvWithLimiter);
+
+  assert.equal(res.status, 429);
+  assert.equal(invokedKey, '203.0.113.195:/api/registrations');
+  assert.equal(res.headers.get('retry-after'), '60');
+  const data = await res.json();
+  assert.equal(data.success, false);
+  assert.ok(data.error.includes('Too many requests'));
+});
+
