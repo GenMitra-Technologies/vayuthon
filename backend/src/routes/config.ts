@@ -1,0 +1,63 @@
+import { Hono } from 'hono';
+import { DatabaseService } from '../services/supabase.ts';
+
+export const configRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+configRouter.get('/', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  const [config, inspiration] = await Promise.all([
+    db.getEventConfig(editionSlug),
+    db.getInspirationAreas(editionSlug),
+  ]);
+
+  return c.json({
+    success: true,
+    edition: editionSlug,
+    config: {
+      title: config.title,
+      tagline: config.tagline,
+      status: config.status,
+      currentPhase: config.current_phase,
+      timezone: config.timezone,
+      eventDate: config.event_date || '2026-12-19',
+      durationHours: Number(config.duration_hours || 24),
+      timeStatus: config.time_status || 'tba',
+      startAt: config.start_at || null,
+      endAt: config.end_at || null,
+      startEndTimeDisplay:
+        config.time_status === 'confirmed' && config.start_at && config.end_at
+          ? `${config.start_at} – ${config.end_at}`
+          : 'To be announced',
+      registrationOpenAt: config.registration_open_at,
+      registrationCloseAt: config.registration_close_at,
+      submissionDeadline: config.submission_deadline,
+      minTeamSize: config.min_team_size,
+      maxTeamSize: config.max_team_size,
+      allowSolo: config.allow_solo,
+      eligibilitySummary: config.eligibility_summary,
+      registrationFee: Number(config.registration_fee),
+      feeUnit: config.fee_unit,
+      currency: config.currency,
+      eventFormat: config.event_format,
+      venue: {
+        name: config.venue_name,
+        address: config.venue_address,
+      },
+      totalPrizePool: config.total_prize_pool,
+      prizeStatus: config.prize_status,
+      contact: {
+        email: config.contact_email,
+        phone: config.contact_phone,
+        websiteUrl: config.website_url,
+      },
+      enabledPaymentGateways: config.enabled_payment_gateways,
+    },
+    inspirationAreas: inspiration.map((item: any) => ({
+      sparkNumber: item.spark_number,
+      name: item.name,
+      description: item.description,
+    })),
+  });
+});

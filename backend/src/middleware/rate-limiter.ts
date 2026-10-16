@@ -1,0 +1,137 @@
+import type { MiddlewareHandler } from 'hono';
+
+interface RateLimiterOptions {
+  limit: number;      // Maximum allowed requests in window
+  windowSeconds: number; // Window size in seconds
+}
+
+// In-memory sliding window bucket for development/test environments
+const memoryBuckets = new Map<string, { count: number; resetAt: number }>();
+
+/**
+ * Clean up expired memory buckets periodically
+ */
+const cleanupTimer: any = setInterval(() => {
+  const now = Date.now();
+  for (const [key, bucket] of memoryBuckets.entries()) {
+    if (now > bucket.resetAt) {
+      memoryBuckets.delete(key);
+    }
+  }
+}, 60000);
+if (cleanupTimer && typeof cleanupTimer.unref === 'function') {
+  cleanupTimer.unref();
+}
+
+/**
+ * Supported Rate Limiter Middleware:
+ * Uses Cloudflare distributed binding `c.env.RATE_LIMITER` when deployed at edge.
+ * Falls back to deterministic sliding window in local test/dev environments.
+ */
+export function rateLimiter(options: RateLimiterOptions = { limit: 30, windowSeconds: 60 }): MiddlewareHandler {
+  return async (c, next) => {
+    // 1. Resolve client identifier (Cloudflare Connecting IP -> X-Forwarded-For -> default)
+    const clientIp =
+      c.req.header('cf-connecting-ip') ||
+      c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+      '127.0.0.1';
+
+    const routePath = c.req.path;
+    const rateLimitKey = `${clientIp}:${routePath}`;
+
+    const env = (c.env as any) || {};
+    const environment = (env.ENVIRONMENT || 'development').toLowerCase();
+    const isStagingOrProd = environment === 'staging' || environment === 'production';
+
+    const cfRateLimiter = env.RATE_LIMITER;
+
+    // 2. In staging or production, fail closed if RATE_LIMITER binding is missing or malformed
+    if (isStagingOrProd) {
+      if (!cfRateLimiter || typeof cfRateLimiter.limit !== 'function') {
+        console.error(`[RateLimiter] Missing or malformed RATE_LIMITER binding in ${environment} environment.`);
+        return c.json(
+          {
+            success: false,
+            error: 'Service temporarily unavailable. Security controls unconfigured.',
+          },
+          500
+        );
+      }
+    }
+
+    // 3. If Cloudflare native distributed Rate Limiting binding is available:
+    if (cfRateLimiter && typeof cfRateLimiter.limit === 'function') {
+      try {
+        const { success } = await cfRateLimiter.limit({ key: rateLimitKey });
+        if (!success) {
+          c.header('Retry-After', options.windowSeconds.toString());
+          return c.json(
+            {
+              success: false,
+              error: 'Too many requests. Please slow down and try again later.',
+            },
+            429
+          );
+        }
+        return next();
+      } catch (err) {
+        if (isStagingOrProd) {
+          console.error(`[RateLimiter] Error executing RATE_LIMITER binding in ${environment}:`, err);
+          return c.json(
+            {
+              success: false,
+              error: 'Service temporarily unavailable. Rate limit check failed.',
+            },
+            500
+          );
+        }
+        // In local/test/dev, fall through to in-memory fallback
+      }
+    }
+
+    // In staging/production, execution must never reach in-memory fallback
+    if (isStagingOrProd) {
+      return c.json(
+        {
+          success: false,
+          error: 'Service temporarily unavailable. Security controls unconfigured.',
+        },
+        500
+      );
+    }
+
+    // 3. Local/Test deterministic sliding window counter
+    const now = Date.now();
+    const existing = memoryBuckets.get(rateLimitKey);
+
+    if (!existing || now > existing.resetAt) {
+      memoryBuckets.set(rateLimitKey, {
+        count: 1,
+        resetAt: now + options.windowSeconds * 1000,
+      });
+      c.header('X-RateLimit-Limit', options.limit.toString());
+      c.header('X-RateLimit-Remaining', (options.limit - 1).toString());
+      return next();
+    }
+
+    if (existing.count >= options.limit) {
+      const retryAfter = Math.ceil((existing.resetAt - now) / 1000);
+      c.header('Retry-After', retryAfter.toString());
+      c.header('X-RateLimit-Limit', options.limit.toString());
+      c.header('X-RateLimit-Remaining', '0');
+      return c.json(
+        {
+          success: false,
+          error: 'Rate limit exceeded. Too many requests in this timeframe.',
+          retryAfterSeconds: retryAfter,
+        },
+        429
+      );
+    }
+
+    existing.count++;
+    c.header('X-RateLimit-Limit', options.limit.toString());
+    c.header('X-RateLimit-Remaining', (options.limit - existing.count).toString());
+    return next();
+  };
+}

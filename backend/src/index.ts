@@ -1,0 +1,130 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { logger } from 'hono/logger';
+import { bodyLimit } from 'hono/body-limit';
+import { configRouter } from './routes/config.ts';
+import { registrationsRouter } from './routes/registrations.ts';
+import { paymentsRouter } from './routes/payments.ts';
+import { adminRouter } from './routes/admin.ts';
+import { rateLimiter } from './middleware/rate-limiter.ts';
+
+export interface Env {
+  EDITION_SLUG?: string;
+  ENVIRONMENT?: string;
+  PUBLIC_SITE_URL?: string;
+  ALLOWED_ORIGINS?: string;
+  ENABLE_PAID_REGISTRATION?: string;
+  SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  SUPABASE_ANON_KEY?: string;
+  RAZORPAY_KEY_ID?: string;
+  RAZORPAY_KEY_SECRET?: string;
+  RAZORPAY_WEBHOOK_SECRET?: string;
+  CASHFREE_APP_ID?: string;
+  CASHFREE_SECRET_KEY?: string;
+  CASHFREE_API_VERSION?: string;
+  ADMIN_API_TOKEN?: string;
+  ALLOW_SIMULATED_PAYMENTS?: string;
+  USE_MOCK_STORAGE?: string;
+  RATE_LIMITER?: {
+    limit: (options: { key: string }) => Promise<{ success: boolean }>;
+  };
+}
+
+const app = new Hono<{ Bindings: Env }>();
+
+// 1. Logger
+app.use('*', logger());
+
+// 2. Request body size bounding (Max 100 KB)
+app.use(
+  '*',
+  bodyLimit({
+    maxSize: 100 * 1024,
+    onError: (c) => {
+      return c.json(
+        {
+          success: false,
+          error: 'Payload Too Large: Maximum allowed request size is 100 KB.',
+        },
+        413
+      );
+    },
+  })
+);
+
+// 3. Restricted CORS Origin Policy
+app.use(
+  '*',
+  cors({
+    origin: (origin, c) => {
+      // Allow requests with no origin (e.g. server-to-server webhook, curl, health probes)
+      if (!origin) return '*';
+
+      const allowed = new Set<string>();
+
+      // Configured site URL
+      if (c.env.PUBLIC_SITE_URL) allowed.add(c.env.PUBLIC_SITE_URL);
+      if (c.env.ALLOWED_ORIGINS) {
+        c.env.ALLOWED_ORIGINS.split(',').forEach((o: string) => allowed.add(o.trim()));
+      }
+
+      // Allow localhost in non-production environments
+      if (c.env.ENVIRONMENT !== 'production') {
+        allowed.add('http://localhost:4321');
+        allowed.add('http://127.0.0.1:4321');
+        allowed.add('http://localhost:3000');
+        allowed.add('http://localhost:8787');
+      }
+
+      return allowed.has(origin) ? origin : null;
+    },
+    allowMethods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization', 'x-webhook-signature', 'x-webhook-timestamp', 'x-razorpay-signature'],
+  })
+);
+
+// 4. Rate Limiting on sensitive mutation endpoints (30 req / min)
+app.use('/api/registrations', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/payments/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
+app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
+
+// Health Check
+app.get('/api/health', (c) => {
+  return c.json({
+    status: 'healthy',
+    edition: c.env.EDITION_SLUG || '2026',
+    environment: c.env.ENVIRONMENT || 'development',
+    version: '2.0.0',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Mount Routes
+app.route('/api/config', configRouter);
+app.route('/api/registrations', registrationsRouter);
+app.route('/api/payments', paymentsRouter);
+app.route('/api/admin', adminRouter);
+
+// Global 404
+app.notFound((c) => {
+  return c.json({ success: false, error: 'Route not found' }, 404);
+});
+
+// Global Error Handler with production sanitization
+app.onError((err, c) => {
+  console.error('Unhandled Worker Exception:', err);
+  const isProd = c.env.ENVIRONMENT === 'production';
+  return c.json(
+    {
+      success: false,
+      error: 'Internal server error',
+      message: isProd
+        ? 'An unexpected error occurred. Please contact event administration.'
+        : err.message,
+    },
+    500
+  );
+});
+
+export default app;

@@ -1,0 +1,187 @@
+import { Hono } from 'hono';
+import { RegisterTeamInputSchema } from '../types/index.ts';
+import { DatabaseService } from '../services/supabase.ts';
+import { PaymentService } from '../services/payment-service.ts';
+
+export const registrationsRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+registrationsRouter.post('/', async (c) => {
+  const body = await c.req.json();
+  const parseResult = RegisterTeamInputSchema.safeParse(body);
+
+  if (!parseResult.success) {
+    return c.json(
+      {
+        success: false,
+        error: 'Validation failed',
+        details: parseResult.error.flatten(),
+      },
+      400
+    );
+  }
+
+  const input = parseResult.data;
+  const db = new DatabaseService(c.env);
+  const paymentService = new PaymentService(c.env);
+
+  // 1. Fetch current event configuration
+  const config = await db.getEventConfig(input.editionSlug);
+
+  // 2. Enforce registration status and temporal window
+  if (config.status !== 'REGISTRATION_OPEN') {
+    return c.json(
+      {
+        success: false,
+        error: `Registration is currently closed for edition ${input.editionSlug} (status: ${config.status}).`,
+      },
+      403
+    );
+  }
+
+  const now = new Date();
+  if (config.registration_open_at && now < new Date(config.registration_open_at)) {
+    return c.json(
+      {
+        success: false,
+        error: `Registration has not yet opened for edition ${input.editionSlug}. Opens at: ${config.registration_open_at}`,
+      },
+      403
+    );
+  }
+
+  if (config.registration_close_at && now > new Date(config.registration_close_at)) {
+    return c.json(
+      {
+        success: false,
+        error: `Registration deadline passed on ${config.registration_close_at}.`,
+      },
+      403
+    );
+  }
+
+  // 3. Enforce squad size
+  if (
+    input.participants.length < config.min_team_size ||
+    input.participants.length > config.max_team_size
+  ) {
+    return c.json(
+      {
+        success: false,
+        error: `Squad size must be between ${config.min_team_size} and ${config.max_team_size} members. Received: ${input.participants.length}`,
+      },
+      400
+    );
+  }
+
+  // 4. Calculate fee based on configuration
+  const baseFee = Number(config.registration_fee || 0);
+  let totalFee = 0;
+  if (baseFee > 0) {
+    // Keep paid registration disabled until explicitly enabled and confirmed by organizers
+    if (c.env.ENABLE_PAID_REGISTRATION !== 'true') {
+      return c.json(
+        {
+          success: false,
+          error: 'Paid registration is currently under review by event organizers. Checkout is temporarily disabled.',
+        },
+        403
+      );
+    }
+
+    if (config.fee_unit === 'per_participant') {
+      totalFee = baseFee * input.participants.length;
+    } else {
+      totalFee = baseFee; // per_team
+    }
+  }
+
+  // Find captain
+  const captain = input.participants.find((p) => p.isCaptain) || input.participants[0];
+
+  // 5. Initialize payment order if fee > 0
+  let orderResult = null;
+  const provider = totalFee > 0 ? input.preferredProvider : 'free_exemption';
+
+  try {
+    orderResult = await paymentService.createOrder(provider, {
+      teamId: `draft_${Date.now()}`,
+      teamName: input.teamName,
+      editionSlug: input.editionSlug,
+      amount: totalFee,
+      amountSubunits: Math.round(totalFee * 100),
+      currency: config.currency || 'INR',
+      customer: {
+        name: captain.name,
+        email: captain.email,
+        phone: captain.phone,
+      },
+    });
+  } catch (err: any) {
+    return c.json(
+      {
+        success: false,
+        error: 'Payment order initialization failed',
+        message: err.message,
+      },
+      502
+    );
+  }
+
+  // 6. Execute atomic team & participant write
+  try {
+    const result = await db.createTeamAtomic({
+      editionSlug: input.editionSlug,
+      teamName: input.teamName,
+      problemStatement: input.problemStatementTitle,
+      solutionMedium: input.solutionMedium,
+      captainName: captain.name,
+      captainEmail: captain.email,
+      captainPhone: captain.phone,
+      captainConsent: input.captainConsent,
+      participants: input.participants.map((p) => ({
+        name: p.name,
+        email: p.email,
+        phone: p.phone,
+        college: p.college,
+        degree: p.degree,
+        graduation_year: p.graduationYear,
+        is_captain: p.isCaptain,
+      })),
+      fee: totalFee,
+      orderId: orderResult?.orderId || null,
+      provider: provider,
+    });
+
+    return c.json(
+      {
+        success: true,
+        message:
+          totalFee <= 0
+            ? 'Team registered and confirmed successfully! (Free Open Access)'
+            : 'Team registration initiated. Complete payment checkout to confirm squad.',
+        teamId: result.team_id,
+        status: result.status,
+        payment: {
+          required: totalFee > 0,
+          fee: totalFee,
+          feeUnit: config.fee_unit,
+          currency: config.currency,
+          provider: provider,
+          orderId: orderResult?.orderId,
+          amountSubunits: orderResult?.amountSubunits,
+          paymentSessionId: orderResult?.paymentSessionId,
+        },
+      },
+      201
+    );
+  } catch (err: any) {
+    return c.json(
+      {
+        success: false,
+        error: 'Registration failed',
+        message: err.message,
+      },
+      400
+    );
+  }
+});
