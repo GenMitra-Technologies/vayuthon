@@ -52,13 +52,14 @@ v2/
 │   │   └── backend.test.mjs      # Native Node test suite (100% offline mocks)
 │   ├── package.json              # Standalone dependencies
 │   ├── tsconfig.json             # Worker TypeScript configuration
-│   ├── wrangler.toml             # Cloudflare Worker deployment manifest
+│   ├── wrangler.jsonc            # Cloudflare Worker deployment manifest
 │   └── .env.example              # Backend environment variables
 │
-├── database/                     # Dedicated Supabase PostgreSQL migrations
+├── supabase/                     # Dedicated Supabase CLI configuration and migrations
+│   ├── config.toml               # Supabase CLI project configuration
 │   └── migrations/
-│       ├── 001_initial_schema.sql # Core schema, RLS policies, atomic functions
-│       └── 002_seed_data.sql     # Edition 2026 configuration and 10 inspiration sparks
+│       ├── 20261016000001_initial_schema.sql # Core schema, RLS policies, atomic functions
+│       └── 20261016000002_seed_data.sql     # Edition 2026 configuration and 10 inspiration sparks
 │
 └── docs/                         # Specifications, audit, and verification reports
     ├── feature-matrix.md         # Full V1 vs V2 capability inventory & phase classification
@@ -178,9 +179,11 @@ node --test test/backend.test.mjs
 > [!WARNING]
 > Database migrations must **only** be executed against the dedicated V2 Supabase project. Never run these scripts against the V1 database.
 
-1. Open the SQL Editor in your dedicated V2 Supabase project.
-2. Execute `v2/database/migrations/001_initial_schema.sql` to generate tables, indices, RLS policies, and atomic registration stored procedure.
-3. Execute `v2/database/migrations/002_seed_data.sql` to populate initial edition metadata, rules, and optional inspiration sparks.
+1. Ensure Supabase CLI is linked to your dedicated V2 Supabase project (`supabase link --project-ref <REF>`).
+2. Deploy the canonical migrations from `supabase/migrations/`:
+   - `supabase/migrations/20261016000001_initial_schema.sql` (Tables, indices, RLS policies, atomic registration procedure)
+   - `supabase/migrations/20261016000002_seed_data.sql` (Edition 2026 configuration and 10 inspiration sparks)
+   Via `supabase db push` or direct SQL Editor on the dedicated V2 instance.
 
 ---
 

@@ -30,6 +30,15 @@ CREATE TABLE IF NOT EXISTS public.event_config (
     registration_close_at TIMESTAMPTZ,
     submission_deadline TIMESTAMPTZ,
     
+    -- Event-time invariants:
+    -- 1. TBA requires NULL start/end timestamps.
+    -- 2. Confirmed time requires both timestamps, end_at > start_at, and interval matching duration_hours.
+    CONSTRAINT chk_event_time_invariants CHECK (
+        (time_status = 'tba' AND start_at IS NULL AND end_at IS NULL)
+        OR
+        (time_status = 'confirmed' AND start_at IS NOT NULL AND end_at IS NOT NULL AND end_at > start_at AND end_at = start_at + (duration_hours * INTERVAL '1 hour'))
+    ),
+    
     -- Squad & Eligibility Rules
     min_team_size INTEGER NOT NULL DEFAULT 1 CHECK (min_team_size >= 1),
     max_team_size INTEGER NOT NULL DEFAULT 5 CHECK (max_team_size >= min_team_size),

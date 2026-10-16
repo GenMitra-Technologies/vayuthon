@@ -14,10 +14,12 @@ dist/
 build/
 coverage/
 
-# Cloudflare & Wrangler
+# Cloudflare & Wrangler & Supabase
 .wrangler/
 .dev.vars
 .open-next/
+supabase/.temp/
+supabase/.branches/
 
 # Environment Variables & Secrets (Keep .env.example tracked)
 .env

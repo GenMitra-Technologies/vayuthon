@@ -56,10 +56,10 @@ test('Disposable Local Database Security & Constraint Verification', async (t) =
       CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb AS $$ SELECT '{}'::jsonb; $$ LANGUAGE sql STABLE;
     `);
 
-    // 3. Apply Migrations 001 and 002
+    // 3. Apply Migrations 001 and 002 from canonical supabase/migrations directory
     const currentDir = path.dirname(new URL(import.meta.url).pathname);
-    const migration001Path = path.resolve(currentDir, '../../database/migrations/001_initial_schema.sql');
-    const migration002Path = path.resolve(currentDir, '../../database/migrations/002_seed_data.sql');
+    const migration001Path = path.resolve(currentDir, '../../supabase/migrations/20261016000001_initial_schema.sql');
+    const migration002Path = path.resolve(currentDir, '../../supabase/migrations/20261016000002_seed_data.sql');
 
     execSync(`${PSQL_BASE} -f ${migration001Path}`, { stdio: 'pipe' });
     execSync(`${PSQL_BASE} -f ${migration002Path}`, { stdio: 'pipe' });
@@ -68,7 +68,8 @@ test('Disposable Local Database Security & Constraint Verification', async (t) =
     const configOut = runPsql(`
       SELECT registration_fee, fee_unit, currency, status, current_phase,
              event_date::text, duration_hours, time_status,
-             start_at::text, end_at::text, registration_open_at, registration_close_at, submission_deadline
+             start_at::text, end_at::text, registration_open_at, registration_close_at, submission_deadline,
+             timezone
       FROM public.event_config WHERE edition_slug = '2026';
     `);
     assert.ok(configOut.includes('999.00'), 'Expected registration fee of 999.00');
@@ -78,6 +79,88 @@ test('Disposable Local Database Security & Constraint Verification', async (t) =
     assert.ok(configOut.includes('2026-12-19'), 'Expected event_date 2026-12-19');
     assert.ok(configOut.includes('24'), 'Expected duration_hours 24');
     assert.ok(configOut.includes('tba'), 'Expected time_status tba');
+    assert.ok(configOut.includes('Asia/Kolkata'), 'Expected timezone Asia/Kolkata');
+
+    // 3.2 Verify PostgreSQL Column Data Types (DATE vs TIMESTAMPTZ)
+    const colTypes = runPsql(`
+      SELECT concat(column_name, ':', data_type)
+      FROM information_schema.columns
+      WHERE table_name = 'event_config'
+        AND column_name IN ('event_date', 'start_at', 'end_at', 'registration_open_at', 'registration_close_at', 'submission_deadline', 'timezone');
+    `);
+    assert.ok(colTypes.includes('event_date:date'), 'Expected event_date to be type DATE');
+    assert.ok(colTypes.includes('start_at:timestamp with time zone'), 'Expected start_at to be TIMESTAMPTZ');
+    assert.ok(colTypes.includes('end_at:timestamp with time zone'), 'Expected end_at to be TIMESTAMPTZ');
+    assert.ok(colTypes.includes('registration_open_at:timestamp with time zone'), 'Expected registration_open_at to be TIMESTAMPTZ');
+    assert.ok(colTypes.includes('registration_close_at:timestamp with time zone'), 'Expected registration_close_at to be TIMESTAMPTZ');
+    assert.ok(colTypes.includes('submission_deadline:timestamp with time zone'), 'Expected submission_deadline to be TIMESTAMPTZ');
+    assert.ok(colTypes.includes('timezone:text'), 'Expected timezone column to be text');
+
+    // 3.3 Verify explicit timezone-aware TIMESTAMPTZ storage in UTC and retrieval in IST
+    runPsql(`
+      SET TIME ZONE 'UTC';
+      UPDATE public.event_config
+      SET start_at = '2026-12-19 09:00:00+05:30',
+          end_at = '2026-12-20 09:00:00+05:30',
+          time_status = 'confirmed'
+      WHERE edition_slug = '2026';
+    `);
+
+    // In UTC session: start_at should be stored as UTC instant (03:30:00+00)
+    const utcInstants = runPsql(`
+      SET TIME ZONE 'UTC';
+      SELECT start_at::text, end_at::text FROM public.event_config WHERE edition_slug = '2026';
+    `);
+    assert.ok(utcInstants.includes('2026-12-19 03:30:00+00'), 'Expected UTC instant 2026-12-19 03:30:00+00');
+    assert.ok(utcInstants.includes('2026-12-20 03:30:00+00'), 'Expected UTC instant 2026-12-20 03:30:00+00');
+
+    // In Asia/Kolkata session: start_at should format as IST (09:00:00+05:30)
+    const istInstants = runPsql(`
+      SET TIME ZONE 'Asia/Kolkata';
+      SELECT start_at::text, end_at::text FROM public.event_config WHERE edition_slug = '2026';
+    `);
+    assert.ok(istInstants.includes('2026-12-19 09:00:00+05:30'), 'Expected IST instant 2026-12-19 09:00:00+05:30');
+    assert.ok(istInstants.includes('2026-12-20 09:00:00+05:30'), 'Expected IST instant 2026-12-20 09:00:00+05:30');
+
+    // 3.4 Verify database check constraint chk_event_time_invariants enforces all time invariants
+    // A. TBA requires NULL start/end timestamps
+    const tbaErr = runPsql(`
+      UPDATE public.event_config
+      SET time_status = 'tba', start_at = '2026-12-19 09:00:00+05:30', end_at = NULL
+      WHERE edition_slug = '2026';
+    `, true);
+    assert.ok(tbaErr.includes('chk_event_time_invariants'), 'Expected chk_event_time_invariants violation for TBA with start_at');
+
+    // B. Confirmed requires both timestamps
+    const missingEndDbErr = runPsql(`
+      UPDATE public.event_config
+      SET time_status = 'confirmed', start_at = '2026-12-19 09:00:00+05:30', end_at = NULL
+      WHERE edition_slug = '2026';
+    `, true);
+    assert.ok(missingEndDbErr.includes('chk_event_time_invariants'), 'Expected chk_event_time_invariants violation for confirmed with missing end_at');
+
+    // C. End timestamp must follow start timestamp
+    const reversedDbErr = runPsql(`
+      UPDATE public.event_config
+      SET time_status = 'confirmed', start_at = '2026-12-20 09:00:00+05:30', end_at = '2026-12-19 09:00:00+05:30'
+      WHERE edition_slug = '2026';
+    `, true);
+    assert.ok(reversedDbErr.includes('chk_event_time_invariants'), 'Expected chk_event_time_invariants violation for end_at <= start_at');
+
+    // D. Interval must match duration_hours (12h vs 24h)
+    const durationDbErr = runPsql(`
+      UPDATE public.event_config
+      SET time_status = 'confirmed', start_at = '2026-12-19 09:00:00+05:30', end_at = '2026-12-19 21:00:00+05:30'
+      WHERE edition_slug = '2026';
+    `, true);
+    assert.ok(durationDbErr.includes('chk_event_time_invariants'), 'Expected chk_event_time_invariants violation for interval mismatch');
+
+    // Revert back to seeded clean TBA state
+    runPsql(`
+      UPDATE public.event_config
+      SET start_at = NULL, end_at = NULL, time_status = 'tba'
+      WHERE edition_slug = '2026';
+    `);
 
     // 4. Test: Unauthenticated anon role is strictly FORBIDDEN from executing create_team_with_participants
     const anonErr = runPsql(`
