@@ -69,6 +69,11 @@ app.use(
         c.env.ALLOWED_ORIGINS.split(',').forEach((o: string) => allowed.add(o.trim()));
       }
 
+      // Allow staging Pages preview deployments in staging
+      if (c.env.ENVIRONMENT === 'staging' && origin.endsWith('.vayuthon-v2-staging.pages.dev')) {
+        allowed.add(origin);
+      }
+
       // Allow localhost in non-production environments
       if (c.env.ENVIRONMENT !== 'production') {
         allowed.add('http://localhost:4321');

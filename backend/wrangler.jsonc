@@ -18,7 +18,8 @@
       "vars": {
         "EDITION_SLUG": "2026",
         "ENVIRONMENT": "staging",
-        "ALLOW_SIMULATED_PAYMENTS": "false"
+        "ALLOW_SIMULATED_PAYMENTS": "false",
+        "ALLOWED_ORIGINS": "https://vayuthon-v2-staging.pages.dev"
       },
       "ratelimits": [
         {

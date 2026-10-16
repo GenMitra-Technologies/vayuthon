@@ -9,18 +9,17 @@ interface RateLimiterOptions {
 const memoryBuckets = new Map<string, { count: number; resetAt: number }>();
 
 /**
- * Clean up expired memory buckets periodically
+ * Opportunistically clean up expired memory buckets during dev/test request execution.
+ * Avoids setting timers in global scope which violates Cloudflare Worker runtime constraints.
  */
-const cleanupTimer: any = setInterval(() => {
-  const now = Date.now();
-  for (const [key, bucket] of memoryBuckets.entries()) {
-    if (now > bucket.resetAt) {
-      memoryBuckets.delete(key);
+function cleanupExpiredBuckets(now: number) {
+  if (memoryBuckets.size > 200) {
+    for (const [key, bucket] of memoryBuckets.entries()) {
+      if (now > bucket.resetAt) {
+        memoryBuckets.delete(key);
+      }
     }
   }
-}, 60000);
-if (cleanupTimer && typeof cleanupTimer.unref === 'function') {
-  cleanupTimer.unref();
 }
 
 /**
@@ -102,6 +101,7 @@ export function rateLimiter(options: RateLimiterOptions = { limit: 30, windowSec
 
     // 3. Local/Test deterministic sliding window counter
     const now = Date.now();
+    cleanupExpiredBuckets(now);
     const existing = memoryBuckets.get(rateLimitKey);
 
     if (!existing || now > existing.resetAt) {
