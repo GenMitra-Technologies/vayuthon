@@ -1,0 +1,193 @@
+import { Hono } from 'hono';
+import { DatabaseService } from '../services/supabase.ts';
+import { PaymentService } from '../services/payment-service.ts';
+import type { PaymentProviderName } from '../types/index.ts';
+
+export const paymentsRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+/**
+ * Client Checkout Verification
+ * Verifies gateway payments server-side without trusting client claims.
+ * For Razorpay: validates HMAC signature.
+ * For Cashfree: queries provider order status or verifies recorded state.
+ */
+paymentsRouter.post('/verify', async (c) => {
+  const body = await c.req.json();
+  const { provider, orderId, paymentId, signature } = body as {
+    provider: PaymentProviderName;
+    orderId: string;
+    paymentId?: string;
+    signature?: string;
+  };
+
+  if (!orderId) {
+    return c.json({ success: false, error: 'Missing orderId' }, 400);
+  }
+
+  if (provider === 'razorpay' && !signature) {
+    return c.json({ success: false, error: 'Missing signature for Razorpay verification' }, 400);
+  }
+
+  const paymentService = new PaymentService(c.env);
+  const db = new DatabaseService(c.env);
+
+  const verification = await paymentService.verifyCheckout(provider, {
+    orderId,
+    paymentId,
+    signature,
+  });
+
+  if (!verification.valid) {
+    return c.json({ success: false, error: 'Payment verification failed or payment not yet completed' }, 400);
+  }
+
+  try {
+    const result = await db.markPaymentSuccess({
+      orderId,
+      paymentId: paymentId || `verified_${orderId}`,
+      signature: signature || undefined,
+      capturedAmountSubunits: verification.amountSubunits,
+      capturedCurrency: verification.currency,
+    });
+
+    return c.json({
+      success: true,
+      message: result.duplicate
+        ? 'Payment already verified and squad previously confirmed.'
+        : 'Payment verified successfully. Squad registration confirmed!',
+      orderId,
+      status: 'confirmed',
+      duplicate: result.duplicate,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 409);
+  }
+});
+
+/**
+ * Payment Status Query Endpoint
+ * Reads current order and registration state directly from database
+ */
+paymentsRouter.get('/status/:orderId', async (c) => {
+  const orderId = c.req.param('orderId');
+  if (!orderId || !/^[a-zA-Z0-9_-]{8,64}$/.test(orderId)) {
+    return c.json({ success: false, error: 'Invalid or missing orderId format' }, 400);
+  }
+
+  const db = new DatabaseService(c.env);
+  const payment = await db.getPayment(orderId);
+  if (!payment) {
+    return c.json({ success: false, error: 'Order not found' }, 404);
+  }
+
+  // Zero-PII Policy: Strictly returns minimal boolean verification status.
+  // Never returns team_id, participant names, emails, phone numbers, or internal database keys.
+  // This endpoint is read-only and cannot authorize or confirm registrations independently.
+  return c.json({
+    success: true,
+    orderId: payment.order_id,
+    status: payment.status,
+    verified: payment.status === 'success',
+  });
+});
+
+/**
+ * Webhook Endpoint (Idempotent Event Processing for Razorpay & Cashfree)
+ * Enforces cryptographic signature verification across ALL environments.
+ */
+paymentsRouter.post('/webhook/:provider', async (c) => {
+  const provider = c.req.param('provider') as PaymentProviderName;
+  const rawBody = await c.req.text();
+  const headers = c.req.header();
+
+  const paymentService = new PaymentService(c.env);
+  const db = new DatabaseService(c.env);
+
+  // Enforce webhook signature validation in EVERY environment (fails closed if secret missing or signature invalid)
+  const isValid = await paymentService.verifyWebhook(provider, headers, rawBody);
+  if (!isValid) {
+    return c.json({ success: false, error: 'Invalid or unverified webhook signature' }, 401);
+  }
+
+  try {
+    const payload = JSON.parse(rawBody);
+
+    if (provider === 'razorpay') {
+      const event = payload.event;
+      if (event === 'payment.captured' || event === 'order.paid') {
+        const paymentEntity = payload.payload?.payment?.entity;
+        const orderId = paymentEntity?.order_id;
+        const paymentId = paymentEntity?.id;
+        const amountPaise = paymentEntity?.amount;
+        const currency = paymentEntity?.currency;
+
+        if (!orderId) {
+          return c.json({ success: false, error: 'Missing order_id in webhook entity' }, 400);
+        }
+
+        const res = await db.markPaymentSuccess({
+          orderId,
+          paymentId,
+          capturedAmountSubunits: amountPaise,
+          capturedCurrency: currency,
+        });
+
+        return c.json({ success: true, processed: true, duplicate: res.duplicate }, 200);
+      } else if (event === 'payment.refunded' || event === 'refund.processed') {
+        const paymentEntity = payload.payload?.payment?.entity;
+        const orderId = paymentEntity?.order_id;
+        if (orderId) {
+          await db.markPaymentRefunded(orderId);
+        }
+        return c.json({ success: true, processed: true, status: 'refunded' }, 200);
+      } else if (event === 'payment.failed') {
+        const paymentEntity = payload.payload?.payment?.entity;
+        const orderId = paymentEntity?.order_id;
+        if (orderId) {
+          await db.markPaymentCancelled(orderId);
+        }
+        return c.json({ success: true, processed: true, status: 'failed' }, 200);
+      }
+    } else if (provider === 'cashfree') {
+      const type = payload.type;
+      if (type === 'PAYMENT_SUCCESS_WEBHOOK') {
+        const orderId = payload.data?.order?.order_id;
+        const paymentId = payload.data?.payment?.cf_payment_id?.toString();
+        const orderAmount = payload.data?.order?.order_amount;
+        const currency = payload.data?.order?.order_currency || 'INR';
+
+        if (!orderId) {
+          return c.json({ success: false, error: 'Missing order_id in Cashfree payload' }, 400);
+        }
+
+        const amountSubunits = orderAmount !== undefined ? Math.round(Number(orderAmount) * 100) : undefined;
+
+        const res = await db.markPaymentSuccess({
+          orderId,
+          paymentId,
+          capturedAmountSubunits: amountSubunits,
+          capturedCurrency: currency,
+        });
+
+        return c.json({ success: true, processed: true, duplicate: res.duplicate }, 200);
+      } else if (type === 'REFUND_SUCCESS_WEBHOOK' || type === 'PAYMENT_REFUND_SUCCESS') {
+        const orderId = payload.data?.order?.order_id;
+        if (orderId) {
+          await db.markPaymentRefunded(orderId);
+        }
+        return c.json({ success: true, processed: true, status: 'refunded' }, 200);
+      } else if (type === 'PAYMENT_FAILED_WEBHOOK') {
+        const orderId = payload.data?.order?.order_id;
+        if (orderId) {
+          await db.markPaymentCancelled(orderId);
+        }
+        return c.json({ success: true, processed: true, status: 'failed' }, 200);
+      }
+    }
+
+    // Return 200 acknowledging unhandled/informational event types
+    return c.json({ success: true, processed: false, ignored: true }, 200);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Malformed webhook payload' }, 400);
+  }
+});
