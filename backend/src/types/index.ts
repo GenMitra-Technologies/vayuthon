@@ -92,14 +92,18 @@ export interface EventConfigResponse {
   currentPhase: string;
   timezone: string;
   eventDate: string;
+  eventDateDisplay: string;
   durationHours: number;
   timeStatus: 'tba' | 'confirmed';
   startAt: string | null;
   endAt: string | null;
   startEndTimeDisplay: string;
   registrationOpenAt: string | null;
+  registrationOpenAtDisplay?: string | null;
   registrationCloseAt: string | null;
+  registrationCloseAtDisplay?: string | null;
   submissionDeadline: string | null;
+  submissionDeadlineDisplay?: string | null;
   minTeamSize: number;
   maxTeamSize: number;
   allowSolo: boolean;

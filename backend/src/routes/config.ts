@@ -1,5 +1,10 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
+import {
+  formatCalendarDate,
+  formatStartEndTimeDisplay,
+  formatDateTimeIST,
+} from '../utils/timezone.ts';
 
 export const configRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -20,19 +25,20 @@ configRouter.get('/', async (c) => {
       tagline: config.tagline,
       status: config.status,
       currentPhase: config.current_phase,
-      timezone: config.timezone,
+      timezone: config.timezone || 'Asia/Kolkata',
       eventDate: config.event_date || '2026-12-19',
+      eventDateDisplay: formatCalendarDate(config.event_date || '2026-12-19'),
       durationHours: Number(config.duration_hours || 24),
       timeStatus: config.time_status || 'tba',
       startAt: config.start_at || null,
       endAt: config.end_at || null,
-      startEndTimeDisplay:
-        config.time_status === 'confirmed' && config.start_at && config.end_at
-          ? `${config.start_at} – ${config.end_at}`
-          : 'To be announced',
-      registrationOpenAt: config.registration_open_at,
-      registrationCloseAt: config.registration_close_at,
-      submissionDeadline: config.submission_deadline,
+      startEndTimeDisplay: formatStartEndTimeDisplay(config.start_at, config.end_at, config.time_status),
+      registrationOpenAt: config.registration_open_at || null,
+      registrationOpenAtDisplay: formatDateTimeIST(config.registration_open_at),
+      registrationCloseAt: config.registration_close_at || null,
+      registrationCloseAtDisplay: formatDateTimeIST(config.registration_close_at),
+      submissionDeadline: config.submission_deadline || null,
+      submissionDeadlineDisplay: formatDateTimeIST(config.submission_deadline),
       minTeamSize: config.min_team_size,
       maxTeamSize: config.max_team_size,
       allowSolo: config.allow_solo,

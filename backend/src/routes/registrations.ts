@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { RegisterTeamInputSchema } from '../types/index.ts';
 import { DatabaseService } from '../services/supabase.ts';
 import { PaymentService } from '../services/payment-service.ts';
+import { formatDateTimeIST } from '../utils/timezone.ts';
 
 export const registrationsRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -40,20 +41,22 @@ registrationsRouter.post('/', async (c) => {
 
   const now = new Date();
   if (config.registration_open_at && now < new Date(config.registration_open_at)) {
+    const formattedOpen = formatDateTimeIST(config.registration_open_at) || config.registration_open_at;
     return c.json(
       {
         success: false,
-        error: `Registration has not yet opened for edition ${input.editionSlug}. Opens at: ${config.registration_open_at}`,
+        error: `Registration has not yet opened for edition ${input.editionSlug}. Opens at: ${formattedOpen}`,
       },
       403
     );
   }
 
   if (config.registration_close_at && now > new Date(config.registration_close_at)) {
+    const formattedClose = formatDateTimeIST(config.registration_close_at) || config.registration_close_at;
     return c.json(
       {
         success: false,
-        error: `Registration deadline passed on ${config.registration_close_at}.`,
+        error: `Registration deadline passed on ${formattedClose}.`,
       },
       403
     );

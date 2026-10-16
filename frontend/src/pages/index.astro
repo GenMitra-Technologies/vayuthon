@@ -1,5 +1,8 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { formatCalendarDate } from '../utils/timezone';
+
+const eventDateDisplay = formatCalendarDate('2026-12-19');
 ---
 
 <Layout title="VAYUTHON 2026 — Open Innovation Hackathon">
@@ -76,7 +79,11 @@ import Layout from '../layouts/Layout.astro';
             </div>
             <div class="wb-spec-row">
               <span class="wb-label">EVENT_DATE</span>
-              <span class="wb-val">19 DECEMBER 2026</span>
+              <span class="wb-val">{eventDateDisplay.toUpperCase()}</span>
+            </div>
+            <div class="wb-spec-row">
+              <span class="wb-label">EVENT_TIMEZONE</span>
+              <span class="wb-val">ASIA/KOLKATA (IST, UTC+05:30)</span>
             </div>
             <div class="wb-spec-row">
               <span class="wb-label">EVENT_DURATION</span>
