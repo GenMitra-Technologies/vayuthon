@@ -5,6 +5,14 @@ import app from '../src/index.ts';
 import { DatabaseService } from '../src/services/supabase.ts';
 import { CashfreeProvider } from '../src/services/providers/cashfree.ts';
 import { RazorpayProvider } from '../src/services/providers/razorpay.ts';
+import {
+  parseToTimestamptz,
+  formatDateTimeIST,
+  formatCalendarDate,
+  formatStartEndTimeDisplay,
+  APP_TIMEZONE,
+  IST_OFFSET_STRING,
+} from '../src/utils/timezone.ts';
 
 const mockEnv = {
   EDITION_SLUG: '2026',
@@ -46,15 +54,20 @@ test('GET /api/config returns official event config and 10 inspiration areas', a
   assert.equal(data.config.title, 'VAYUTHON 2026');
   assert.equal(data.config.status, 'REGISTRATION_CLOSED');
   assert.equal(data.config.currentPhase, 'REGISTRATION_CLOSED');
+  assert.equal(data.config.timezone, 'Asia/Kolkata');
   assert.equal(data.config.eventDate, '2026-12-19');
+  assert.equal(data.config.eventDateDisplay, '19 December 2026');
   assert.equal(data.config.durationHours, 24);
   assert.equal(data.config.timeStatus, 'tba');
   assert.equal(data.config.startAt, null);
   assert.equal(data.config.endAt, null);
   assert.equal(data.config.startEndTimeDisplay, 'To be announced');
   assert.equal(data.config.registrationOpenAt, null);
+  assert.equal(data.config.registrationOpenAtDisplay, null);
   assert.equal(data.config.registrationCloseAt, null);
+  assert.equal(data.config.registrationCloseAtDisplay, null);
   assert.equal(data.config.submissionDeadline, null);
+  assert.equal(data.config.submissionDeadlineDisplay, null);
   assert.equal(data.config.registrationFee, 999);
   assert.equal(data.config.feeUnit, 'per_team');
   assert.equal(data.config.currency, 'INR');
@@ -63,6 +76,212 @@ test('GET /api/config returns official event config and 10 inspiration areas', a
   assert.equal(data.inspirationAreas.length, 10);
   assert.equal(data.inspirationAreas[0].name, 'Agriculture & Rural Development');
   assert.equal(data.inspirationAreas[9].name, 'Self Innovation (Wildcard)');
+});
+
+// ----------------------------------------------------------------------------
+// 1.1 Timezone & IST Formatting Unit Tests
+// ----------------------------------------------------------------------------
+test('Timezone utility formatCalendarDate formats YYYY-MM-DD to Indian locale', () => {
+  assert.equal(formatCalendarDate('2026-12-19'), '19 December 2026');
+  assert.equal(formatCalendarDate(null), 'To be announced');
+  assert.equal(formatCalendarDate(''), 'To be announced');
+  assert.equal(formatCalendarDate('invalid-date'), 'invalid-date');
+});
+
+test('Timezone utility parseToTimestamptz correctly parses explicit offsets and anchors to IST', () => {
+  // Explicit UTC instant
+  const utcInput = '2026-12-19T03:30:00Z';
+  assert.equal(parseToTimestamptz(utcInput), '2026-12-19T03:30:00.000Z');
+
+  // Explicit IST instant (+05:30)
+  const istInput = '2026-12-19T09:00:00+05:30';
+  assert.equal(parseToTimestamptz(istInput), '2026-12-19T03:30:00.000Z');
+
+  // Space-delimited ISO format with timezone offset
+  const spaceInput = '2026-12-19 09:00:00+05:30';
+  assert.equal(parseToTimestamptz(spaceInput), '2026-12-19T03:30:00.000Z');
+
+  // String without explicit offset is anchored to Asia/Kolkata (+05:30)
+  const naiveInput = '2026-12-19T09:00:00';
+  assert.equal(parseToTimestamptz(naiveInput), '2026-12-19T03:30:00.000Z');
+
+  // Null or empty returns null
+  assert.equal(parseToTimestamptz(null), null);
+  assert.equal(parseToTimestamptz(''), null);
+
+  // Invalid date string throws descriptive error
+  assert.throws(() => parseToTimestamptz('not-a-timestamp'), /Invalid timestamp format/);
+});
+
+test('Timezone utility formatDateTimeIST renders correct 12-hour IST representation', () => {
+  // 03:30 UTC = 09:00 AM IST
+  const utcInstant = '2026-12-19T03:30:00.000Z';
+  const istFormatted = formatDateTimeIST(utcInstant);
+  assert.ok(istFormatted.includes('19 Dec 2026'), `Expected 19 Dec 2026, got ${istFormatted}`);
+  assert.ok(istFormatted.toLowerCase().includes('9:00 am') || istFormatted.toLowerCase().includes('09:00 am'), `Expected 9:00 am, got ${istFormatted}`);
+  assert.ok(istFormatted.endsWith('IST'), `Expected string to end with IST, got ${istFormatted}`);
+
+  // Null input returns null
+  assert.equal(formatDateTimeIST(null), null);
+});
+
+test('Timezone utility formatStartEndTimeDisplay preserves TBA when unconfirmed or missing instants', () => {
+  // Status 'tba' with nulls
+  assert.equal(formatStartEndTimeDisplay(null, null, 'tba'), 'To be announced');
+
+  // Status 'confirmed' but missing one instant
+  assert.equal(formatStartEndTimeDisplay('2026-12-19T03:30:00.000Z', null, 'confirmed'), 'To be announced');
+
+  // Status 'confirmed' with both instants
+  const display = formatStartEndTimeDisplay('2026-12-19T03:30:00.000Z', '2026-12-20T03:30:00.000Z', 'confirmed');
+  assert.ok(display.includes('19 Dec 2026') && display.includes('20 Dec 2026') && display.includes('IST'));
+});
+
+test('PATCH /api/admin/config normalizes timezone-aware timestamps and updates config', async () => {
+  const adminHeaders = {
+    Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}`,
+    'Content-Type': 'application/json',
+  };
+
+  // 1. Update with confirmed event start/end in IST
+  const patchRes = await app.request(
+    '/api/admin/config',
+    {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        time_status: 'confirmed',
+        start_at: '2026-12-19T09:00:00+05:30',
+        end_at: '2026-12-20T09:00:00+05:30',
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(patchRes.status, 200);
+  const patchData = await patchRes.json();
+  assert.equal(patchData.success, true);
+  assert.equal(patchData.config.time_status, 'confirmed');
+  // Stored internally as UTC instant:
+  assert.equal(patchData.config.start_at, '2026-12-19T03:30:00.000Z');
+  assert.equal(patchData.config.end_at, '2026-12-20T03:30:00.000Z');
+
+  // 2. GET /api/config reflects confirmed IST start/end display
+  const cfgRes = await app.request('/api/config', {}, mockEnv);
+  assert.equal(cfgRes.status, 200);
+  const cfgData = await cfgRes.json();
+  assert.equal(cfgData.config.timeStatus, 'confirmed');
+  assert.ok(cfgData.config.startEndTimeDisplay.includes('19 Dec 2026') && cfgData.config.startEndTimeDisplay.includes('IST'));
+
+  // 3. Reject invalid timestamp format with 400
+  const invalidRes = await app.request(
+    '/api/admin/config',
+    {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        start_at: 'not-a-valid-date-time',
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(invalidRes.status, 400);
+
+  // 3a. Invariant: TBA requires NULL start/end timestamps
+  const tbaWithTimestampRes = await app.request(
+    '/api/admin/config',
+    {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        time_status: 'tba',
+        start_at: '2026-12-19T09:00:00+05:30',
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(tbaWithTimestampRes.status, 400);
+
+  // 3b. Invariant: Confirmed time requires both start_at and end_at
+  const missingEndRes = await app.request(
+    '/api/admin/config',
+    {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        time_status: 'confirmed',
+        start_at: '2026-12-19T09:00:00+05:30',
+        end_at: null,
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(missingEndRes.status, 400);
+
+  // 3c. Invariant: End timestamp must follow start timestamp
+  const reversedTimeRes = await app.request(
+    '/api/admin/config',
+    {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        time_status: 'confirmed',
+        start_at: '2026-12-20T09:00:00+05:30',
+        end_at: '2026-12-19T09:00:00+05:30',
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(reversedTimeRes.status, 400);
+
+  // 3d. Invariant: The interval must match duration_hours (12h vs 24h)
+  const durationMismatchRes = await app.request(
+    '/api/admin/config',
+    {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        time_status: 'confirmed',
+        start_at: '2026-12-19T09:00:00+05:30',
+        end_at: '2026-12-19T21:00:00+05:30', // 12 hours
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(durationMismatchRes.status, 400);
+
+  // 3e. Invariant: Date-only values are never shifted by timezone conversion (strict YYYY-MM-DD)
+  const invalidDateRes = await app.request(
+    '/api/admin/config',
+    {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        event_date: '19/12/2026',
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(invalidDateRes.status, 400);
+
+  // 4. Restore back to clean initial TBA state
+  const revertRes = await app.request(
+    '/api/admin/config',
+    {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        time_status: 'tba',
+        start_at: null,
+        end_at: null,
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(revertRes.status, 200);
+  const revertedCfg = await revertRes.json();
+  assert.equal(revertedCfg.config.time_status, 'tba');
+  assert.equal(revertedCfg.config.start_at, null);
+  assert.equal(revertedCfg.config.end_at, null);
 });
 
 // ----------------------------------------------------------------------------

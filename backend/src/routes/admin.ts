@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { timingSafeEqual } from '../utils/crypto.ts';
+import { parseToTimestamptz } from '../utils/timezone.ts';
 
 export const adminRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -85,20 +86,95 @@ adminRouter.patch('/config', async (c) => {
   const allowedUpdates = [
     'status',
     'current_phase',
+    'event_date',
+    'duration_hours',
     'registration_fee',
     'fee_unit',
     'min_team_size',
     'max_team_size',
     'total_prize_pool',
     'prize_status',
+    'time_status',
+    'start_at',
+    'end_at',
     'registration_open_at',
     'registration_close_at',
+    'submission_deadline',
   ];
+
+  const timestampFields = new Set([
+    'start_at',
+    'end_at',
+    'registration_open_at',
+    'registration_close_at',
+    'submission_deadline',
+  ]);
 
   const filteredUpdates: Record<string, unknown> = {};
   for (const key of allowedUpdates) {
     if (key in body) {
-      filteredUpdates[key] = body[key];
+      const val = body[key];
+      if (key === 'event_date') {
+        const dStr = String(val).trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr) || isNaN(new Date(`${dStr}T12:00:00Z`).getTime())) {
+          return c.json({ success: false, error: 'Invalid event_date: must be a valid calendar date in YYYY-MM-DD format.' }, 400);
+        }
+        filteredUpdates[key] = dStr;
+      } else if (timestampFields.has(key) && val !== null && val !== undefined && val !== '') {
+        try {
+          filteredUpdates[key] = parseToTimestamptz(String(val));
+        } catch (err: any) {
+          return c.json({ success: false, error: err.message }, 400);
+        }
+      } else if (timestampFields.has(key) && (val === null || val === '')) {
+        filteredUpdates[key] = null;
+      } else {
+        filteredUpdates[key] = val;
+      }
+    }
+  }
+
+  // Verify event-time invariants across current config and incoming updates
+  const currentConfig = await db.getEventConfig(editionSlug);
+  const nextTimeStatus = 'time_status' in filteredUpdates ? filteredUpdates.time_status : currentConfig.time_status;
+  const nextStartAt = 'start_at' in filteredUpdates ? filteredUpdates.start_at : currentConfig.start_at;
+  const nextEndAt = 'end_at' in filteredUpdates ? filteredUpdates.end_at : currentConfig.end_at;
+  const nextDuration = 'duration_hours' in filteredUpdates ? Number(filteredUpdates.duration_hours) : Number(currentConfig.duration_hours || 24);
+
+  if (nextTimeStatus === 'tba') {
+    if (nextStartAt !== null || nextEndAt !== null) {
+      return c.json({
+        success: false,
+        error: 'Invalid event time configuration: TBA time status requires both start_at and end_at to be NULL.'
+      }, 400);
+    }
+  } else if (nextTimeStatus === 'confirmed') {
+    if (!nextStartAt || !nextEndAt) {
+      return c.json({
+        success: false,
+        error: 'Invalid event time configuration: Confirmed time status requires both start_at and end_at timestamps.'
+      }, 400);
+    }
+    const startTime = new Date(String(nextStartAt)).getTime();
+    const endTime = new Date(String(nextEndAt)).getTime();
+    if (isNaN(startTime) || isNaN(endTime)) {
+      return c.json({
+        success: false,
+        error: 'Invalid event time configuration: start_at and end_at must be valid timestamps.'
+      }, 400);
+    }
+    if (endTime <= startTime) {
+      return c.json({
+        success: false,
+        error: 'Invalid event time configuration: end_at must be strictly after start_at.'
+      }, 400);
+    }
+    const diffHours = (endTime - startTime) / (1000 * 60 * 60);
+    if (Math.abs(diffHours - nextDuration) > 0.001) {
+      return c.json({
+        success: false,
+        error: `Invalid event time configuration: Interval between start_at and end_at (${diffHours} hours) must exactly match duration_hours (${nextDuration} hours).`
+      }, 400);
     }
   }
 
