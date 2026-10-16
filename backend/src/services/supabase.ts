@@ -244,8 +244,8 @@ export class DatabaseService {
         return { success: true, duplicate: true, teamId: payment.team_id };
       }
 
-      // 2. Terminal state protection: Cannot transition from refunded, failed, or cancelled
-      if (['refunded', 'failed', 'cancelled'].includes(payment.status)) {
+      // 2. Terminal state protection: Cannot transition from refunded
+      if (payment.status === 'refunded') {
         throw new Error(`Cannot transition payment ${orderId} to success from terminal status: ${payment.status}`);
       }
 
@@ -268,7 +268,7 @@ export class DatabaseService {
           updated_at: new Date().toISOString(),
         })
         .eq('order_id', orderId)
-        .in('status', ['created', 'processing']);
+        .in('status', ['created', 'processing', 'failed']);
 
       if (updatePayError) throw new Error(`Failed to update payment status: ${updatePayError.message}`);
 
@@ -292,7 +292,7 @@ export class DatabaseService {
     if (pay.status === 'success') {
       return { success: true, duplicate: true, teamId: pay.team_id };
     }
-    if (['refunded', 'failed', 'cancelled'].includes(pay.status)) {
+    if (pay.status === 'refunded') {
       throw new Error(`Cannot transition payment ${orderId} to success from terminal status: ${pay.status}`);
     }
     if (capturedAmountSubunits !== undefined && capturedAmountSubunits !== pay.amount_subunits && pay.amount_subunits !== undefined) {
@@ -342,20 +342,26 @@ export class DatabaseService {
     }
   }
 
-  async markPaymentCancelled(orderId: string) {
+  async markPaymentFailed(orderId: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
+      // Out-of-order protection: Do not overwrite terminal success or refunded status
       const { error } = await this.client
         .from('payments')
-        .update({ status: 'cancelled', updated_at: new Date().toISOString() })
-        .eq('order_id', orderId);
+        .update({ status: 'failed', updated_at: new Date().toISOString() })
+        .eq('order_id', orderId)
+        .in('status', ['created', 'processing']);
       if (error) throw new Error(error.message);
       return;
     }
     const pay = mockStorage.payments.find((p) => (p as any).order_id === orderId) as any;
-    if (pay) {
-      pay.status = 'cancelled';
+    if (pay && !['success', 'refunded'].includes(pay.status)) {
+      pay.status = 'failed';
     }
+  }
+
+  async markPaymentCancelled(orderId: string) {
+    return this.markPaymentFailed(orderId);
   }
 
   async listRegistrations() {

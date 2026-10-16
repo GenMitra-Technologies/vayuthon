@@ -1244,6 +1244,401 @@ test('Currency mismatch in webhook is rejected with 400', async () => {
   assert.ok(data.error.includes('Currency mismatch'));
 });
 
+test('Razorpay webhook: order.paid and payment.captured for the same order process idempotently without duplicate payment processing', async () => {
+  const orderId = 'order_rzp_dup_pair_1';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Dup Pair Squad 1',
+    problemStatement: 'Solar Microgrid',
+    solutionMedium: 'hardware',
+    captainName: 'Pair Capt',
+    captainEmail: 'pair1@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Pair1', email: 'pair1@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'razorpay',
+  });
+
+  // Step 1: Razorpay delivers 'order.paid' webhook
+  const orderPaidPayload = JSON.stringify({
+    entity: 'event',
+    account_id: 'acc_test123',
+    event: 'order.paid',
+    contains: ['order', 'payment'],
+    payload: {
+      order: {
+        entity: {
+          id: orderId,
+          entity: 'order',
+          amount: 99900,
+          amount_paid: 99900,
+          amount_due: 0,
+          currency: 'INR',
+          status: 'paid',
+        },
+      },
+      payment: {
+        entity: {
+          id: 'pay_rzp_order_paid_1',
+          entity: 'payment',
+          amount: 99900,
+          currency: 'INR',
+          status: 'captured',
+          order_id: orderId,
+        },
+      },
+    },
+  });
+
+  const orderPaidSig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, orderPaidPayload);
+  const res1 = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': orderPaidSig },
+      body: orderPaidPayload,
+    },
+    mockEnv
+  );
+
+  assert.equal(res1.status, 200);
+  const data1 = await res1.json();
+  assert.equal(data1.success, true);
+  assert.equal(data1.processed, true);
+  assert.equal(data1.duplicate, false);
+
+  // Check DB state: payment success, team confirmed
+  const pay1 = await db.getPayment(orderId);
+  assert.equal(pay1.status, 'success');
+  assert.equal(pay1.payment_id, 'pay_rzp_order_paid_1');
+
+  // Step 2: Razorpay delivers 'payment.captured' for the exact same order
+  const paymentCapturedPayload = JSON.stringify({
+    entity: 'event',
+    account_id: 'acc_test123',
+    event: 'payment.captured',
+    contains: ['payment'],
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_rzp_order_paid_1',
+          entity: 'payment',
+          amount: 99900,
+          currency: 'INR',
+          status: 'captured',
+          order_id: orderId,
+        },
+      },
+    },
+  });
+
+  const paymentCapturedSig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, paymentCapturedPayload);
+  const res2 = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': paymentCapturedSig },
+      body: paymentCapturedPayload,
+    },
+    mockEnv
+  );
+
+  assert.equal(res2.status, 200);
+  const data2 = await res2.json();
+  assert.equal(data2.success, true);
+  assert.equal(data2.processed, true);
+  assert.equal(data2.duplicate, true); // Verified: Recognized as duplicate and handled idempotently
+
+  // Check DB state: still success, team confirmed once
+  const pay2 = await db.getPayment(orderId);
+  assert.equal(pay2.status, 'success');
+});
+
+test('Razorpay webhook: payment.captured followed by order.paid for the same order processes idempotently without duplicate payment processing', async () => {
+  const orderId = 'order_rzp_dup_pair_reverse';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Dup Pair Squad Reverse',
+    problemStatement: 'Solar Microgrid Reverse',
+    solutionMedium: 'hardware',
+    captainName: 'Pair Capt Rev',
+    captainEmail: 'pairrev@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'PairRev', email: 'pairrev@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'razorpay',
+  });
+
+  // Step 1: Razorpay delivers 'payment.captured' first
+  const paymentCapturedPayload = JSON.stringify({
+    entity: 'event',
+    account_id: 'acc_test123',
+    event: 'payment.captured',
+    contains: ['payment'],
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_rzp_order_rev_1',
+          entity: 'payment',
+          amount: 99900,
+          currency: 'INR',
+          status: 'captured',
+          order_id: orderId,
+        },
+      },
+    },
+  });
+
+  const paymentCapturedSig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, paymentCapturedPayload);
+  const res1 = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': paymentCapturedSig },
+      body: paymentCapturedPayload,
+    },
+    mockEnv
+  );
+
+  assert.equal(res1.status, 200);
+  const data1 = await res1.json();
+  assert.equal(data1.success, true);
+  assert.equal(data1.processed, true);
+  assert.equal(data1.duplicate, false);
+
+  // Step 2: Razorpay delivers 'order.paid' next for the same order
+  const orderPaidPayload = JSON.stringify({
+    entity: 'event',
+    account_id: 'acc_test123',
+    event: 'order.paid',
+    contains: ['order', 'payment'],
+    payload: {
+      order: {
+        entity: {
+          id: orderId,
+          entity: 'order',
+          amount: 99900,
+          amount_paid: 99900,
+          amount_due: 0,
+          currency: 'INR',
+          status: 'paid',
+        },
+      },
+      payment: {
+        entity: {
+          id: 'pay_rzp_order_rev_1',
+          entity: 'payment',
+          amount: 99900,
+          currency: 'INR',
+          status: 'captured',
+          order_id: orderId,
+        },
+      },
+    },
+  });
+
+  const orderPaidSig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, orderPaidPayload);
+  const res2 = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': orderPaidSig },
+      body: orderPaidPayload,
+    },
+    mockEnv
+  );
+
+  assert.equal(res2.status, 200);
+  const data2 = await res2.json();
+  assert.equal(data2.success, true);
+  assert.equal(data2.processed, true);
+  assert.equal(data2.duplicate, true); // Verified: Recognized as duplicate
+
+  const pay2 = await db.getPayment(orderId);
+  assert.equal(pay2.status, 'success');
+});
+
+test('Razorpay webhook: order.paid with ONLY order entity (no payment entity) processes successfully', async () => {
+  const orderId = 'order_rzp_order_entity_only';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Order Entity Only Squad',
+    problemStatement: 'Wind Turbine',
+    solutionMedium: 'software',
+    captainName: 'Order Capt',
+    captainEmail: 'orderonly@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'OrderCapt', email: 'orderonly@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'razorpay',
+  });
+
+  const orderOnlyPayload = JSON.stringify({
+    entity: 'event',
+    account_id: 'acc_test123',
+    event: 'order.paid',
+    contains: ['order'],
+    payload: {
+      order: {
+        entity: {
+          id: orderId,
+          entity: 'order',
+          amount: 99900,
+          currency: 'INR',
+          status: 'paid',
+        },
+      },
+    },
+  });
+
+  const sig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, orderOnlyPayload);
+  const res = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': sig },
+      body: orderOnlyPayload,
+    },
+    mockEnv
+  );
+
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.success, true);
+  assert.equal(data.duplicate, false);
+
+  const payment = await db.getPayment(orderId);
+  assert.equal(payment.status, 'success');
+});
+
+test('Razorpay webhook: payment.failed event followed by legitimate successful retry does not incorrectly block successful payment', async () => {
+  const orderId = 'order_rzp_retry_flow_1';
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Retry Squad Phoenix',
+    problemStatement: 'Atmospheric sensor network',
+    solutionMedium: 'hybrid',
+    captainName: 'Retry Captain',
+    captainEmail: 'retrycapt@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Retry Capt', email: 'retrycapt@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId,
+    provider: 'razorpay',
+  });
+
+  // Step 1: First payment attempt fails (e.g. card declined / insufficient funds / wrong OTP)
+  const failedPayload = JSON.stringify({
+    entity: 'event',
+    account_id: 'acc_test123',
+    event: 'payment.failed',
+    contains: ['payment'],
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_failed_attempt_1',
+          entity: 'payment',
+          amount: 99900,
+          currency: 'INR',
+          status: 'failed',
+          order_id: orderId,
+          error_code: 'BAD_REQUEST_ERROR',
+          error_description: 'Payment was declined by issuing bank',
+        },
+      },
+    },
+  });
+
+  const failedSig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, failedPayload);
+  const failedRes = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': failedSig },
+      body: failedPayload,
+    },
+    mockEnv
+  );
+
+  assert.equal(failedRes.status, 200);
+  const failedData = await failedRes.json();
+  assert.equal(failedData.success, true);
+  assert.equal(failedData.status, 'failed');
+
+  // Verify DB state: payment recorded as failed, but team is NOT confirmed
+  const payFailed = await db.getPayment(orderId);
+  assert.equal(payFailed.status, 'failed');
+
+  // Step 2: Customer retries payment on the SAME order with valid UPI/NetBanking and succeeds!
+  const retrySuccessPayload = JSON.stringify({
+    entity: 'event',
+    account_id: 'acc_test123',
+    event: 'payment.captured',
+    contains: ['payment'],
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_successful_retry_2',
+          entity: 'payment',
+          amount: 99900,
+          currency: 'INR',
+          status: 'captured',
+          order_id: orderId,
+        },
+      },
+    },
+  });
+
+  const retrySig = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, retrySuccessPayload);
+  const retryRes = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': retrySig },
+      body: retrySuccessPayload,
+    },
+    mockEnv
+  );
+
+  // CRITICAL: Retry must NOT be blocked! Must succeed with 200
+  assert.equal(retryRes.status, 200);
+  const retryData = await retryRes.json();
+  assert.equal(retryData.success, true);
+  assert.equal(retryData.processed, true);
+  assert.equal(retryData.duplicate, false);
+
+  // Verify DB state: payment transitioned to 'success', team confirmed!
+  const paySuccess = await db.getPayment(orderId);
+  assert.equal(paySuccess.status, 'success');
+  assert.equal(paySuccess.payment_id, 'pay_successful_retry_2');
+  assert.ok(paySuccess.verified_at);
+
+  // Step 3: Out-of-order delayed delivery of an old failed attempt does not downgrade 'success'
+  const lateFailedRes = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': failedSig },
+      body: failedPayload,
+    },
+    mockEnv
+  );
+  assert.equal(lateFailedRes.status, 200);
+  const latePay = await db.getPayment(orderId);
+  assert.equal(latePay.status, 'success'); // Protected: status remains success!
+});
+
 test('Paid registration initialization with Cashfree returns paymentSessionId in sandbox mode', async () => {
   // Temporarily enable paid registration for explicit testing
   const paidEnv = {

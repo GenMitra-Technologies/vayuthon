@@ -116,10 +116,11 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
       const event = payload.event;
       if (event === 'payment.captured' || event === 'order.paid') {
         const paymentEntity = payload.payload?.payment?.entity;
-        const orderId = paymentEntity?.order_id;
+        const orderEntity = payload.payload?.order?.entity;
+        const orderId = paymentEntity?.order_id || orderEntity?.id;
         const paymentId = paymentEntity?.id;
-        const amountPaise = paymentEntity?.amount;
-        const currency = paymentEntity?.currency;
+        const amountPaise = paymentEntity?.amount ?? orderEntity?.amount;
+        const currency = paymentEntity?.currency || orderEntity?.currency;
 
         if (!orderId) {
           return c.json({ success: false, error: 'Missing order_id in webhook entity' }, 400);
@@ -135,16 +136,18 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
         return c.json({ success: true, processed: true, duplicate: res.duplicate }, 200);
       } else if (event === 'payment.refunded' || event === 'refund.processed') {
         const paymentEntity = payload.payload?.payment?.entity;
-        const orderId = paymentEntity?.order_id;
+        const orderEntity = payload.payload?.order?.entity;
+        const orderId = paymentEntity?.order_id || orderEntity?.id;
         if (orderId) {
           await db.markPaymentRefunded(orderId);
         }
         return c.json({ success: true, processed: true, status: 'refunded' }, 200);
       } else if (event === 'payment.failed') {
         const paymentEntity = payload.payload?.payment?.entity;
-        const orderId = paymentEntity?.order_id;
+        const orderEntity = payload.payload?.order?.entity;
+        const orderId = paymentEntity?.order_id || orderEntity?.id;
         if (orderId) {
-          await db.markPaymentCancelled(orderId);
+          await db.markPaymentFailed(orderId);
         }
         return c.json({ success: true, processed: true, status: 'failed' }, 200);
       }
@@ -179,7 +182,7 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
       } else if (type === 'PAYMENT_FAILED_WEBHOOK') {
         const orderId = payload.data?.order?.order_id;
         if (orderId) {
-          await db.markPaymentCancelled(orderId);
+          await db.markPaymentFailed(orderId);
         }
         return c.json({ success: true, processed: true, status: 'failed' }, 200);
       }
