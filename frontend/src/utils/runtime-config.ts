@@ -110,8 +110,8 @@ export function formatFeeDisplay(fee = 999, unit = 'per_team', currency = 'INR')
   const normalizedFee = Number.isFinite(fee) ? fee : 999;
   return {
     pill: `${symbol}${normalizedFee} / Team`,
-    workbench: `${symbol}${normalizedFee} / TEAM (PER SQUAD)`,
-    rulesText: `${symbol}${normalizedFee} per team, not per participant (fixed single fee per squad).`,
+    workbench: `${symbol}${normalizedFee} (TEAM OR SOLO)`,
+    rulesText: `${symbol}${normalizedFee} per squad (team or solo, not per participant).`,
   };
 }
 
@@ -135,10 +135,10 @@ export function formatRegistrationStatus(status?: string, minTeam = 1, maxTeam =
 
   return {
     isOpen: false,
-    pill: 'Registration: Closed',
-    workbench: 'REGISTRATION_CLOSED',
-    ctaText: 'Registration Closed',
-    statusColor: '#EF4444',
+    pill: 'Registration: Starts soon',
+    workbench: 'Start soon',
+    ctaText: 'Registration Starts Soon',
+    statusColor: '#F59E0B',
   };
 }
 

@@ -350,7 +350,7 @@ export default function RegistrationForm() {
         <span style={{ fontSize: '20px' }}>🔒</span>
         <div>
           <div style={{ fontSize: '14px', fontWeight: 700, color: '#92400E' }}>
-            Registration Status: REGISTRATION_CLOSED
+            Registration Status: Starts soon
           </div>
           <div style={{ fontSize: '13px', color: '#B45309', marginTop: '2px' }}>
             Confirmed Event Date: 19 December 2026 (24 Hours). Exact start/end times and official registration deadlines are to be announced upon validation by organizers.

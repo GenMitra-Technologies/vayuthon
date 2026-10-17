@@ -111,8 +111,8 @@ describe('VAYUTHON V2 Runtime Database-Driven Frontend', () => {
     it('always displays fee as ₹999 per team without multiplication by participant count', () => {
       const feeInfo = formatFeeDisplay(999, 'per_team', 'INR');
       assert.equal(feeInfo.pill, '₹999 / Team');
-      assert.equal(feeInfo.workbench, '₹999 / TEAM (PER SQUAD)');
-      assert.ok(feeInfo.rulesText.includes('₹999 per team, not per participant'));
+      assert.equal(feeInfo.workbench, '₹999 (TEAM OR SOLO)');
+      assert.ok(feeInfo.rulesText.includes('₹999 per squad (team or solo, not per participant)'));
 
       // Verify that even if squad sizes 1 through 5 exist, single squad fee remains ₹999
       for (let size = 1; size <= 5; size++) {
@@ -131,28 +131,28 @@ describe('VAYUTHON V2 Runtime Database-Driven Frontend', () => {
     it('defaults to closed when status is REGISTRATION_CLOSED', () => {
       const status = formatRegistrationStatus('REGISTRATION_CLOSED');
       assert.equal(status.isOpen, false);
-      assert.equal(status.pill, 'Registration: Closed');
-      assert.equal(status.workbench, 'REGISTRATION_CLOSED');
-      assert.equal(status.ctaText, 'Registration Closed');
-      assert.equal(status.statusColor, '#EF4444');
+      assert.equal(status.pill, 'Registration: Starts soon');
+      assert.equal(status.workbench, 'Start soon');
+      assert.equal(status.ctaText, 'Registration Starts Soon');
+      assert.equal(status.statusColor, '#F59E0B');
     });
 
     it('never falsely shows registration as open when status is null, missing, or unexpected', () => {
       const nullStatus = formatRegistrationStatus(null);
       assert.equal(nullStatus.isOpen, false);
-      assert.equal(nullStatus.ctaText, 'Registration Closed');
+      assert.equal(nullStatus.ctaText, 'Registration Starts Soon');
 
       const undefinedStatus = formatRegistrationStatus(undefined);
       assert.equal(undefinedStatus.isOpen, false);
-      assert.equal(undefinedStatus.ctaText, 'Registration Closed');
+      assert.equal(undefinedStatus.ctaText, 'Registration Starts Soon');
 
       const upcomingStatus = formatRegistrationStatus('UPCOMING');
       assert.equal(upcomingStatus.isOpen, false);
-      assert.equal(upcomingStatus.ctaText, 'Registration Closed');
+      assert.equal(upcomingStatus.ctaText, 'Registration Starts Soon');
 
       const malformedStatus = formatRegistrationStatus('ANY_OTHER_STRING');
       assert.equal(malformedStatus.isOpen, false);
-      assert.equal(malformedStatus.ctaText, 'Registration Closed');
+      assert.equal(malformedStatus.ctaText, 'Registration Starts Soon');
     });
 
     it('accurately activates open state only when status is strictly REGISTRATION_OPEN', () => {
@@ -298,13 +298,13 @@ describe('VAYUTHON V2 Runtime Database-Driven Frontend', () => {
       assert.equal(mockDoc.querySelector('[data-cfg="pill-time"]').textContent, 'Time: To be announced');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-venue"]').textContent, 'Chalapathi University, AP');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-fee"]').textContent, '₹999 / Team');
-      assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Closed');
-      assert.equal(mockDoc.querySelector('[data-cfg="reg-cta-text"]').textContent, 'Registration Closed');
-      assert.equal(mockDoc.querySelector('[data-cfg="wb-status"]').textContent, 'REGISTRATION_CLOSED');
+      assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Starts soon');
+      assert.equal(mockDoc.querySelector('[data-cfg="reg-cta-text"]').textContent, 'Registration Starts Soon');
+      assert.equal(mockDoc.querySelector('[data-cfg="wb-status"]').textContent, 'Start soon');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-event-date"]').textContent, '19 DECEMBER 2026');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-timezone"]').textContent, 'ASIA/KOLKATA (IST, UTC+05:30)');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-duration"]').textContent, '24 HOURS NON-STOP');
-      assert.equal(mockDoc.querySelector('[data-cfg="wb-fee"]').textContent, '₹999 / TEAM (PER SQUAD)');
+      assert.equal(mockDoc.querySelector('[data-cfg="wb-fee"]').textContent, '₹999 (TEAM OR SOLO)');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-venue"]').textContent, 'CHALAPATHI UNIVERSITY, AP');
 
       // Verify contacts
@@ -364,15 +364,15 @@ describe('VAYUTHON V2 Runtime Database-Driven Frontend', () => {
 
       const res = await fetchAndApplyRuntimeConfig('https://api.staging', mockFetch, mockDoc);
       assert.equal(res.success, true);
-      assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Closed');
-      assert.equal(mockDoc.querySelector('[data-cfg="wb-status"]').textContent, 'REGISTRATION_CLOSED');
+      assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Starts soon');
+      assert.equal(mockDoc.querySelector('[data-cfg="wb-status"]').textContent, 'Start soon');
     });
 
     it('preserves safe static fallback when API returns HTTP 500 error', async () => {
       const initialFallbacks = {
-        '[data-cfg="pill-status"]': 'Registration: Closed',
-        '[data-cfg="reg-cta-text"]': 'Registration Closed',
-        '[data-cfg="wb-status"]': 'REGISTRATION_CLOSED',
+        '[data-cfg="pill-status"]': 'Registration: Starts soon',
+        '[data-cfg="reg-cta-text"]': 'Registration Starts Soon',
+        '[data-cfg="wb-status"]': 'Start soon',
       };
       const mockDoc = createMockDocument(initialFallbacks);
       const mockFetch = async () => ({
@@ -386,16 +386,16 @@ describe('VAYUTHON V2 Runtime Database-Driven Frontend', () => {
       assert.equal(res.error, 'HTTP 500');
 
       // Verify registration remains closed
-      assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Closed');
-      assert.equal(mockDoc.querySelector('[data-cfg="reg-cta-text"]').textContent, 'Registration Closed');
-      assert.equal(mockDoc.querySelector('[data-cfg="wb-status"]').textContent, 'REGISTRATION_CLOSED');
+      assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Starts soon');
+      assert.equal(mockDoc.querySelector('[data-cfg="reg-cta-text"]').textContent, 'Registration Starts Soon');
+      assert.equal(mockDoc.querySelector('[data-cfg="wb-status"]').textContent, 'Start soon');
     });
 
     it('preserves safe static fallback on network rejection (offline / DNS failure)', async () => {
       const initialFallbacks = {
-        '[data-cfg="pill-status"]': 'Registration: Closed',
-        '[data-cfg="reg-cta-text"]': 'Registration Closed',
-        '[data-cfg="wb-status"]': 'REGISTRATION_CLOSED',
+        '[data-cfg="pill-status"]': 'Registration: Starts soon',
+        '[data-cfg="reg-cta-text"]': 'Registration Starts Soon',
+        '[data-cfg="wb-status"]': 'Start soon',
       };
       const mockDoc = createMockDocument(initialFallbacks);
       const mockFetch = async () => {
@@ -407,14 +407,14 @@ describe('VAYUTHON V2 Runtime Database-Driven Frontend', () => {
       assert.equal(res.error, 'Failed to fetch (offline)');
 
       // Verify registration remains closed
-      assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Closed');
-      assert.equal(mockDoc.querySelector('[data-cfg="reg-cta-text"]').textContent, 'Registration Closed');
+      assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Starts soon');
+      assert.equal(mockDoc.querySelector('[data-cfg="reg-cta-text"]').textContent, 'Registration Starts Soon');
     });
 
     it('preserves safe static fallback when API returns malformed or invalid JSON', async () => {
       const initialFallbacks = {
-        '[data-cfg="pill-status"]': 'Registration: Closed',
-        '[data-cfg="reg-cta-text"]': 'Registration Closed',
+        '[data-cfg="pill-status"]': 'Registration: Starts soon',
+        '[data-cfg="reg-cta-text"]': 'Registration Starts Soon',
       };
       const mockDoc = createMockDocument(initialFallbacks);
       const mockFetch = async () => ({
@@ -428,15 +428,15 @@ describe('VAYUTHON V2 Runtime Database-Driven Frontend', () => {
       assert.equal(res.error, 'Invalid config structure');
 
       // Verify registration remains closed
-      assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Closed');
-      assert.equal(mockDoc.querySelector('[data-cfg="reg-cta-text"]').textContent, 'Registration Closed');
+      assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Starts soon');
+      assert.equal(mockDoc.querySelector('[data-cfg="reg-cta-text"]').textContent, 'Registration Starts Soon');
     });
 
     it('gracefully handles missing fields without corrupting DOM', async () => {
       const initialFallbacks = {
         '[data-cfg="hero-tagline"]': 'Default Tagline',
         '[data-cfg="pill-venue"]': 'Default Venue, AP',
-        '[data-cfg="pill-status"]': 'Registration: Closed',
+        '[data-cfg="pill-status"]': 'Registration: Starts soon',
       };
       const mockDoc = createMockDocument(initialFallbacks);
       const mockFetch = async () => ({
@@ -458,7 +458,7 @@ describe('VAYUTHON V2 Runtime Database-Driven Frontend', () => {
       // Missing fields retain their fallbacks
       assert.equal(mockDoc.querySelector('[data-cfg="hero-tagline"]').textContent, 'Default Tagline');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-venue"]').textContent, 'Chalapathi University, AP'); // defaulted safely
-      assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Closed');
+      assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Starts soon');
     });
   });
 });
