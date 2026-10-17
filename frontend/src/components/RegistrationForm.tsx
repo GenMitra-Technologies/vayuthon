@@ -337,39 +337,121 @@ export default function RegistrationForm() {
 
   return (
     <form onSubmit={handleSubmit} style={{ maxWidth: '840px', margin: '0 auto' }}>
+      {/* Registration Status Banner — VAYUTHON Builder Neo-Brutalist Theme */}
       <div style={{
-        background: '#FFFBEB',
-        border: '1px solid #FCD34D',
-        borderRadius: '12px',
-        padding: '16px 20px',
-        marginBottom: '24px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px'
+        background: '#FFFFFF',
+        border: '1px solid #0B0F19',
+        borderRadius: '14px',
+        boxShadow: '4px 4px 0 #0B0F19',
+        overflow: 'hidden',
+        marginBottom: '28px'
       }}>
-        <span style={{ fontSize: '20px' }}>🔒</span>
-        <div>
-          <div style={{ fontSize: '14px', fontWeight: 700, color: '#92400E' }}>
-            Registration Status: Starts soon
+        {/* Terminal Header Bar */}
+        <div style={{
+          background: '#0B0F19',
+          color: '#FFFFFF',
+          padding: '9px 18px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          fontFamily: "'Fira Code', monospace",
+          fontSize: '11px',
+          letterSpacing: '0.04em'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+            <span style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              background: '#F59E0B',
+              boxShadow: '0 0 8px #F59E0B',
+              display: 'inline-block'
+            }} />
+            <span style={{ fontWeight: 700, color: '#F59E0B' }}>STATUS // REGISTRATION_STARTS_SOON</span>
           </div>
-          <div style={{ fontSize: '13px', color: '#B45309', marginTop: '2px' }}>
-            Confirmed Event Date: 19 December 2026 (24 Hours). Exact start/end times and official registration deadlines are to be announced upon validation by organizers.
+          <span style={{ color: '#94A3B8', fontSize: '10px' }}>PROTOCOL // VAYUTHON_2026</span>
+        </div>
+
+        {/* Content Body */}
+        <div style={{
+          padding: '18px 22px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '16px',
+          background: 'linear-gradient(180deg, #FFFFFF 0%, #FAFAFC 100%)'
+        }}>
+          <div style={{
+            width: '42px',
+            height: '42px',
+            borderRadius: '10px',
+            background: '#FFF1EB',
+            border: '1px solid #FFD9CC',
+            color: '#FF5500',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0
+          }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{
+              fontFamily: "'Syne', sans-serif",
+              fontSize: '16px',
+              fontWeight: 800,
+              color: '#0B0F19',
+              letterSpacing: '-0.01em',
+              marginBottom: '3px'
+            }}>
+              Registration Window Opening Soon
+            </div>
+            <div style={{
+              fontFamily: "'Plus Jakarta Sans', sans-serif",
+              fontSize: '13px',
+              color: '#475569',
+              lineHeight: 1.55
+            }}>
+              Confirmed Event Date: <strong style={{ color: '#0B0F19' }}>19 December 2026 (24 Hours Non-Stop)</strong> at Chalapathi University, AP. Official registration deadlines and schedule will activate upon final review by event organizers.
+            </div>
           </div>
         </div>
       </div>
 
       {errorMsg && (
         <div style={{
-          background: '#FEF2F2',
-          border: '1px solid #F87171',
-          color: '#B91C1C',
+          background: '#FFF1F2',
+          border: '1px solid #0B0F19',
+          borderRadius: '12px',
+          boxShadow: '3px 3px 0 #EF4444',
+          color: '#991B1B',
           padding: '14px 18px',
-          borderRadius: '8px',
           marginBottom: '24px',
-          fontSize: '14px',
-          fontWeight: 500
+          fontSize: '13px',
+          fontWeight: 600,
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+          fontFamily: "'Plus Jakarta Sans', sans-serif"
         }}>
-          ⚠ {errorMsg}
+          <span style={{
+            background: '#FEE2E2',
+            color: '#DC2626',
+            width: '26px',
+            height: '26px',
+            borderRadius: '6px',
+            border: '1px solid #FCA5A5',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '13px',
+            fontWeight: 800,
+            flexShrink: 0,
+            fontFamily: "'Fira Code', monospace"
+          }}>!</span>
+          <span style={{ flex: 1 }}>{errorMsg}</span>
         </div>
       )}
 
