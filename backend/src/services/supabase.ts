@@ -38,7 +38,7 @@ const mockStorage = {
     prize_status: 'tba',
     contact_email: 'vayuthon@genmitra.com',
     contact_phone: '+91 7399994699',
-    website_url: 'https://vayuthon.genmitra.com',
+    website_url: '',
     enabled_payment_gateways: ['razorpay', 'cashfree'],
   },
   inspirationAreas: [
@@ -63,7 +63,10 @@ export class DatabaseService {
   private isLive = false;
   private allowMock = false;
 
-  constructor(env: SupabaseEnv & { USE_MOCK_STORAGE?: string; ENVIRONMENT?: string }) {
+  constructor(env: SupabaseEnv & { USE_MOCK_STORAGE?: string; ENVIRONMENT?: string; ALLOW_MOCK_FOR_TESTS?: string; PUBLIC_SITE_URL?: string }) {
+    if (env.PUBLIC_SITE_URL && mockStorage.config) {
+      mockStorage.config.website_url = env.PUBLIC_SITE_URL;
+    }
     if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
       this.client = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
         auth: { persistSession: false },
@@ -72,7 +75,7 @@ export class DatabaseService {
     }
     const envName = (env.ENVIRONMENT || 'development').toLowerCase();
     const isStagingOrProd = envName === 'production' || envName === 'staging';
-    if (isStagingOrProd) {
+    if (isStagingOrProd && env.ALLOW_MOCK_FOR_TESTS !== 'true') {
       this.allowMock = false;
     } else {
       this.allowMock = env.USE_MOCK_STORAGE === 'true' || env.ENVIRONMENT === 'test';

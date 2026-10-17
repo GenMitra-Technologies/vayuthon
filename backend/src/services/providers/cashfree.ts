@@ -1,29 +1,54 @@
 import type { CreateOrderParams, ProviderOrderResult } from '../../types/index.ts';
 import { timingSafeEqual } from '../../utils/crypto.ts';
 
+export interface CashfreeProviderEnv {
+  CASHFREE_APP_ID?: string;
+  CASHFREE_SECRET_KEY?: string;
+  CASHFREE_API_VERSION?: string;
+  CASHFREE_NOTIFY_URL?: string;
+  CASHFREE_RETURN_URL?: string;
+  PUBLIC_SITE_URL?: string;
+  API_BASE_URL?: string;
+  ENVIRONMENT?: string;
+  ALLOW_SIMULATED_PAYMENTS?: string;
+}
+
 export class CashfreeProvider {
   readonly name = 'cashfree' as const;
   private appId: string;
   private secretKey: string;
   private apiVersion: string;
   private baseUrl: string;
+  private notifyUrl: string;
+  private returnUrl: string;
 
   private environment: string;
   private isStagingOrProd: boolean;
   private isSimulatedMode: boolean;
 
-  constructor(env: {
-    CASHFREE_APP_ID?: string;
-    CASHFREE_SECRET_KEY?: string;
-    CASHFREE_API_VERSION?: string;
-    ENVIRONMENT?: string;
-    ALLOW_SIMULATED_PAYMENTS?: string;
-  }) {
+  constructor(env: CashfreeProviderEnv) {
     this.appId = env.CASHFREE_APP_ID || '';
     this.secretKey = env.CASHFREE_SECRET_KEY || '';
     this.apiVersion = env.CASHFREE_API_VERSION || '2023-08-01';
     this.environment = (env.ENVIRONMENT || 'development').toLowerCase();
     this.isStagingOrProd = this.environment === 'production' || this.environment === 'staging';
+
+    if (env.CASHFREE_NOTIFY_URL) {
+      this.notifyUrl = env.CASHFREE_NOTIFY_URL;
+    } else if (env.API_BASE_URL) {
+      this.notifyUrl = `${env.API_BASE_URL.replace(/\/+$/, '')}/api/payments/webhook/cashfree`;
+    } else {
+      this.notifyUrl = '';
+    }
+
+    if (env.CASHFREE_RETURN_URL) {
+      this.returnUrl = env.CASHFREE_RETURN_URL;
+    } else if (env.PUBLIC_SITE_URL) {
+      const siteUrl = env.PUBLIC_SITE_URL.replace(/\/+$/, '');
+      this.returnUrl = `${siteUrl}/registration/status?order_id={order_id}`;
+    } else {
+      this.returnUrl = '';
+    }
 
     // Simulation is strictly prohibited in staging and production under ALL circumstances
     if (this.isStagingOrProd) {
@@ -37,6 +62,14 @@ export class CashfreeProvider {
 
     const isProd = this.environment === 'production';
     this.baseUrl = isProd ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg';
+  }
+
+  getNotifyUrl(): string {
+    return this.notifyUrl;
+  }
+
+  getReturnUrl(): string {
+    return this.returnUrl;
   }
 
   isConfigured(): boolean {
@@ -88,7 +121,8 @@ export class CashfreeProvider {
         customer_phone: params.customer.phone,
       },
       order_meta: {
-        return_url: `https://vayuthon.genmitra.com/registration/status?order_id={order_id}`,
+        ...(this.returnUrl ? { return_url: this.returnUrl } : {}),
+        ...(this.notifyUrl ? { notify_url: this.notifyUrl } : {}),
       },
       order_note: `VAYUTHON 2026 Registration for ${params.teamName}`,
     };
@@ -136,11 +170,47 @@ export class CashfreeProvider {
         throw new Error(`Simulated order lookup is strictly prohibited in ${this.environment} environment.`);
       }
       // Offline / simulation test mode:
+      if (orderId.includes('underpaid')) {
+        return {
+          orderId,
+          status: 'PAID',
+          amount: 500,
+          currency: 'INR',
+          cfOrderId: `sim_cf_${orderId}`,
+        };
+      }
+      if (orderId.includes('overpaid')) {
+        return {
+          orderId,
+          status: 'PAID',
+          amount: 1500,
+          currency: 'INR',
+          cfOrderId: `sim_cf_${orderId}`,
+        };
+      }
+      if (orderId.includes('wrong_currency')) {
+        return {
+          orderId,
+          status: 'PAID',
+          amount: 999,
+          currency: 'USD',
+          cfOrderId: `sim_cf_${orderId}`,
+        };
+      }
+      if (orderId.includes('unpaid')) {
+        return {
+          orderId,
+          status: 'ACTIVE',
+          amount: 999,
+          currency: 'INR',
+          cfOrderId: `sim_cf_${orderId}`,
+        };
+      }
       if (orderId.includes('sim') || orderId.startsWith('order_cf_') || orderId.startsWith('cf_')) {
         return {
           orderId,
           status: 'PAID',
-          amount: 0,
+          amount: 999,
           currency: 'INR',
           cfOrderId: `sim_cf_${orderId}`,
         };
@@ -160,19 +230,23 @@ export class CashfreeProvider {
     }
 
     const data = (await res.json()) as {
-      order_id: string;
-      order_status: string;
-      order_amount: number;
-      order_currency: string;
+      order_id?: string;
+      order_status?: string;
+      order_amount?: number;
+      order_currency?: string;
       cf_order_id?: string;
     };
 
+    if (!data || !data.order_id) {
+      return null;
+    }
+
     return {
-      orderId: data.order_id,
-      status: data.order_status,
-      amount: data.order_amount,
-      currency: data.order_currency,
-      cfOrderId: data.cf_order_id,
+      orderId: String(data.order_id),
+      status: String(data.order_status || '').toUpperCase(),
+      amount: Number(data.order_amount) || 0,
+      currency: String(data.order_currency || '').toUpperCase(),
+      cfOrderId: data.cf_order_id ? String(data.cf_order_id) : undefined,
     };
   }
 
@@ -185,9 +259,11 @@ export class CashfreeProvider {
       return false;
     }
 
-    // Strict clock skew: permit at most 300 seconds (5 minutes) in either direction (past or future)
+    // Cashfree timestamps can be milliseconds (13 digits) or seconds (10 digits).
+    // Normalize to seconds for the 300-second (5-minute) clock-skew window.
+    const tsSec = tsNum > 1e11 ? Math.floor(tsNum / 1000) : tsNum;
     const nowSec = Math.floor(Date.now() / 1000);
-    if (Math.abs(nowSec - tsNum) > 300) {
+    if (Math.abs(nowSec - tsSec) > 300) {
       return false;
     }
 

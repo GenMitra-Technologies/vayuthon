@@ -9,6 +9,10 @@ export interface PaymentServiceEnv {
   CASHFREE_APP_ID?: string;
   CASHFREE_SECRET_KEY?: string;
   CASHFREE_API_VERSION?: string;
+  CASHFREE_NOTIFY_URL?: string;
+  CASHFREE_RETURN_URL?: string;
+  PUBLIC_SITE_URL?: string;
+  API_BASE_URL?: string;
   ENVIRONMENT?: string;
   ALLOW_SIMULATED_PAYMENTS?: string;
 }
@@ -53,8 +57,14 @@ export class PaymentService {
 
   async verifyCheckout(
     provider: PaymentProviderName,
-    params: { orderId: string; paymentId?: string; signature?: string }
-  ): Promise<{ valid: boolean; amountSubunits?: number; currency?: string }> {
+    params: {
+      orderId: string;
+      paymentId?: string;
+      signature?: string;
+      expectedAmountSubunits?: number;
+      expectedCurrency?: string;
+    }
+  ): Promise<{ valid: boolean; amountSubunits?: number; currency?: string; error?: string }> {
     if (provider === 'free_exemption') {
       return { valid: params.orderId.startsWith('free_') };
     }
@@ -70,17 +80,37 @@ export class PaymentService {
 
     if (provider === 'cashfree') {
       const order = await this.cashfree.getOrder(params.orderId);
-      if (order && order.status === 'PAID') {
+      if (!order) {
+        return { valid: false, error: 'Order not found on Cashfree gateway' };
+      }
+      if (order.status !== 'PAID') {
+        return { valid: false, error: `Cashfree order status is ${order.status}, expected PAID` };
+      }
+      if (order.currency?.toUpperCase() !== 'INR') {
+        return { valid: false, error: `Invalid currency: expected INR, received ${order.currency}` };
+      }
+      if (params.expectedCurrency && order.currency?.toUpperCase() !== params.expectedCurrency.toUpperCase()) {
+        return { valid: false, error: `Currency mismatch: expected ${params.expectedCurrency}, received ${order.currency}` };
+      }
+      const actualSubunits = Math.round(Number(order.amount) * 100);
+      if (isNaN(actualSubunits) || actualSubunits <= 0) {
+        return { valid: false, error: 'Invalid order amount reported by Cashfree' };
+      }
+      if (params.expectedAmountSubunits !== undefined && actualSubunits !== params.expectedAmountSubunits) {
         return {
-          valid: true,
-          amountSubunits: order.amount > 0 ? Math.round(order.amount * 100) : undefined,
-          currency: order.currency,
+          valid: false,
+          error: `Amount mismatch: expected ${params.expectedAmountSubunits} paise, received ${actualSubunits} paise`,
         };
       }
-      return { valid: false };
+
+      return {
+        valid: true,
+        amountSubunits: actualSubunits,
+        currency: 'INR',
+      };
     }
 
-    return { valid: false };
+    return { valid: false, error: `Unsupported payment provider: ${provider}` };
   }
 
   async verifyWebhook(
@@ -88,14 +118,24 @@ export class PaymentService {
     headers: Record<string, string>,
     rawBody: string
   ): Promise<boolean> {
+    const getHeader = (name: string): string => {
+      const lower = name.toLowerCase();
+      if (headers[lower] !== undefined) return headers[lower];
+      if (headers[name] !== undefined) return headers[name];
+      for (const [k, v] of Object.entries(headers)) {
+        if (k.toLowerCase() === lower) return v;
+      }
+      return '';
+    };
+
     if (provider === 'razorpay') {
-      const signature = headers['x-razorpay-signature'] || '';
+      const signature = getHeader('x-razorpay-signature');
       return this.razorpay.verifyWebhook(rawBody, signature);
     }
 
     if (provider === 'cashfree') {
-      const signature = headers['x-webhook-signature'] || '';
-      const timestamp = headers['x-webhook-timestamp'] || '';
+      const signature = getHeader('x-webhook-signature');
+      const timestamp = getHeader('x-webhook-timestamp');
       return this.cashfree.verifyWebhook(timestamp, rawBody, signature);
     }
 

@@ -10,7 +10,9 @@
   "vars": {
     "EDITION_SLUG": "2026",
     "ENVIRONMENT": "development",
-    "ALLOW_SIMULATED_PAYMENTS": "true"
+    "ALLOW_SIMULATED_PAYMENTS": "true",
+    "PUBLIC_SITE_URL": "http://localhost:4321",
+    "API_BASE_URL": "http://localhost:8787"
   },
   "env": {
     "staging": {
@@ -19,7 +21,9 @@
         "EDITION_SLUG": "2026",
         "ENVIRONMENT": "staging",
         "ALLOW_SIMULATED_PAYMENTS": "false",
-        "ALLOWED_ORIGINS": "https://vayuthon-v2-staging.pages.dev"
+        "ALLOWED_ORIGINS": "https://vayuthon-v2-staging.pages.dev",
+        "PUBLIC_SITE_URL": "https://vayuthon-v2-staging.pages.dev",
+        "API_BASE_URL": "https://vayuthon-v2-api-staging.genmitratechnologies.workers.dev"
       },
       "ratelimits": [
         {
@@ -37,7 +41,9 @@
       "vars": {
         "EDITION_SLUG": "2026",
         "ENVIRONMENT": "production",
-        "ALLOW_SIMULATED_PAYMENTS": "false"
+        "ALLOW_SIMULATED_PAYMENTS": "false",
+        "PUBLIC_SITE_URL": "https://vayuthon.genmitra.com",
+        "API_BASE_URL": "https://vayuthon-v2-api.genmitratechnologies.workers.dev"
       },
       "ratelimits": [
         {

@@ -31,9 +31,31 @@ function generateRazorpayWebhookSig(secret, rawBody) {
   return crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
 }
 
+function generateRazorpayCheckoutSig(secret, orderId, paymentId) {
+  return crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
+}
+
 function generateCashfreeWebhookSig(secret, timestamp, rawBody) {
   return crypto.createHmac('sha256', secret).update(`${timestamp}${rawBody}`).digest('base64');
 }
+
+// Intercept external gateway order calls in unit test suite to avoid network/unauthorized errors with test keys
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const url = typeof input === 'string' ? input : input?.url || '';
+  if (url.includes('api.razorpay.com/v1/orders')) {
+    return new Response(
+      JSON.stringify({
+        id: `order_synth_rzp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        amount: 99900,
+        currency: 'INR',
+        status: 'created',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+  return originalFetch(input, init);
+};
 
 // ----------------------------------------------------------------------------
 // 1. Health & Configuration Tests
@@ -837,6 +859,55 @@ test('POST /api/payments/webhook/razorpay rejects invalid signature and accepts 
   const data = await resValid.json();
   assert.equal(data.success, true);
   assert.equal(data.processed, true);
+
+  // Regression Test: Mixed-case / uppercase header X-Razorpay-Signature
+  const resUpper = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Razorpay-Signature': validSig,
+      },
+      body: webhookPayload,
+    },
+    mockEnv
+  );
+  assert.equal(resUpper.status, 200);
+
+  // Regression Test: Payload body tampered after signing fails closed with 401
+  const tamperedPayload = webhookPayload.replace('order.paid', 'order.tampered');
+  const resTampered = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-razorpay-signature': validSig,
+      },
+      body: tamperedPayload,
+    },
+    mockEnv
+  );
+  assert.equal(resTampered.status, 401);
+  const tamperedJson = await resTampered.json();
+  assert.equal(tamperedJson.error, 'Invalid or unverified webhook signature');
+
+  // Regression Test: Signature generated with outdated or rotated secret fails with 401
+  const staleSig = generateRazorpayWebhookSig('outdated_stale_secret_prior_rotation', webhookPayload);
+  const resStale = await app.request(
+    '/api/payments/webhook/razorpay',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-razorpay-signature': staleSig,
+      },
+      body: webhookPayload,
+    },
+    mockEnv
+  );
+  assert.equal(resStale.status, 401);
 });
 
 test('POST /api/payments/webhook/razorpay rejects underpayment amount mismatch', async () => {
@@ -998,6 +1069,27 @@ test('POST /api/payments/webhook/cashfree validates timestamp replay and signatu
   assert.equal(data.paymentStatus, 'success');
   assert.equal(data.status, 'success');
 
+  // Millisecond timestamp (13 digits as delivered by Cashfree)
+  const msTimestamp = Date.now().toString();
+  const msSig = generateCashfreeWebhookSig(mockEnv.CASHFREE_SECRET_KEY, msTimestamp, payload);
+  const resMs = await app.request(
+    '/api/payments/webhook/cashfree',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-timestamp': msTimestamp,
+        'x-webhook-signature': msSig,
+      },
+      body: payload,
+    },
+    mockEnv
+  );
+  assert.equal(resMs.status, 200);
+  const dataMs = await resMs.json();
+  assert.equal(dataMs.success, true);
+  assert.equal(dataMs.duplicate, true);
+
   // Duplicate webhook delivery for Cashfree is idempotent
   const resDup = await app.request(
     '/api/payments/webhook/cashfree',
@@ -1020,7 +1112,7 @@ test('POST /api/payments/webhook/cashfree validates timestamp replay and signatu
   assert.equal(dataDup.status, 'success');
 });
 
-test('POST /api/payments/verify supports Cashfree checkout server verification', async () => {
+test('POST /api/payments/verify supports Cashfree checkout server verification and enforces INR/PAID', async () => {
   const orderId = 'order_cf_verify_1';
   const db = new DatabaseService(mockEnv);
   await db.createTeamAtomic({
@@ -1057,6 +1149,187 @@ test('POST /api/payments/verify supports Cashfree checkout server verification',
 
   // Verify status endpoint
   const statusRes = await app.request(`/api/payments/status/${orderId}`, {}, mockEnv);
+  assert.equal(statusRes.status, 200);
+  const statusData = await statusRes.json();
+  assert.equal(statusData.verified, true);
+  assert.equal(statusData.status, 'success');
+
+  // Server verification rejects non-existent order with 404
+  const resNonExistent = await app.request(
+    '/api/payments/verify',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: 'cashfree',
+        orderId: 'non_existent_cf_order',
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(resNonExistent.status, 404);
+});
+
+test('Cashfree verification regression: rejects underpayment, overpayment, wrong currency, unpaid orders, and confirms exact payment', async () => {
+  const db = new DatabaseService(mockEnv);
+
+  // 1. Underpayment: Provider reports 500 INR when 999 INR (99900 paise) is expected
+  const underpaidOrderId = 'order_cf_underpaid_reg';
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'CF Reg Underpaid Squad',
+    problemStatement: 'Underpayment test',
+    solutionMedium: 'software',
+    captainName: 'Under Capt',
+    captainEmail: 'cf.reg.under@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Under', email: 'cf.reg.under@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId: underpaidOrderId,
+    provider: 'cashfree',
+  });
+  const resUnderpaid = await app.request(
+    '/api/payments/verify',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'cashfree', orderId: underpaidOrderId }),
+    },
+    mockEnv
+  );
+  assert.equal(resUnderpaid.status, 400);
+  const underpaidData = await resUnderpaid.json();
+  assert.equal(underpaidData.success, false);
+  assert.ok(underpaidData.error.includes('Amount mismatch'), `Expected Amount mismatch, got ${underpaidData.error}`);
+
+  // 2. Overpayment: Provider reports 1500 INR when 999 INR (99900 paise) is expected
+  const overpaidOrderId = 'order_cf_overpaid_reg';
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'CF Reg Overpaid Squad',
+    problemStatement: 'Overpayment test',
+    solutionMedium: 'software',
+    captainName: 'Over Capt',
+    captainEmail: 'cf.reg.over@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Over', email: 'cf.reg.over@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId: overpaidOrderId,
+    provider: 'cashfree',
+  });
+  const resOverpaid = await app.request(
+    '/api/payments/verify',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'cashfree', orderId: overpaidOrderId }),
+    },
+    mockEnv
+  );
+  assert.equal(resOverpaid.status, 400);
+  const overpaidData = await resOverpaid.json();
+  assert.equal(overpaidData.success, false);
+  assert.ok(overpaidData.error.includes('Amount mismatch'), `Expected Amount mismatch, got ${overpaidData.error}`);
+
+  // 3. Wrong Currency: Provider reports USD instead of INR
+  const wrongCurrencyOrderId = 'order_cf_wrong_currency_reg';
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'CF Reg Wrong Currency Squad',
+    problemStatement: 'Currency mismatch test',
+    solutionMedium: 'software',
+    captainName: 'Curr Capt',
+    captainEmail: 'cf.reg.curr@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Curr', email: 'cf.reg.curr@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId: wrongCurrencyOrderId,
+    provider: 'cashfree',
+  });
+  const resWrongCurr = await app.request(
+    '/api/payments/verify',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'cashfree', orderId: wrongCurrencyOrderId }),
+    },
+    mockEnv
+  );
+  assert.equal(resWrongCurr.status, 400);
+  const wrongCurrData = await resWrongCurr.json();
+  assert.equal(wrongCurrData.success, false);
+  assert.ok(wrongCurrData.error.includes('Invalid currency') || wrongCurrData.error.includes('Currency mismatch'), `Expected currency error, got ${wrongCurrData.error}`);
+
+  // 4. Unpaid Order: Provider reports ACTIVE status instead of PAID
+  const unpaidOrderId = 'order_cf_unpaid_reg';
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'CF Reg Unpaid Squad',
+    problemStatement: 'Unpaid status test',
+    solutionMedium: 'software',
+    captainName: 'Unpaid Capt',
+    captainEmail: 'cf.reg.unpaid@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Unpaid', email: 'cf.reg.unpaid@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId: unpaidOrderId,
+    provider: 'cashfree',
+  });
+  const resUnpaid = await app.request(
+    '/api/payments/verify',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'cashfree', orderId: unpaidOrderId }),
+    },
+    mockEnv
+  );
+  assert.equal(resUnpaid.status, 400);
+  const unpaidData = await resUnpaid.json();
+  assert.equal(unpaidData.success, false);
+  assert.ok(unpaidData.error.includes('expected PAID'), `Expected PAID status error, got ${unpaidData.error}`);
+
+  // 5. Exact Valid Payment: Provider reports PAID, 999 INR matching trusted 99900 paise
+  const validOrderId = 'order_cf_valid_exact_reg';
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'CF Reg Valid Exact Squad',
+    problemStatement: 'Valid exact payment test',
+    solutionMedium: 'software',
+    captainName: 'Valid Capt',
+    captainEmail: 'cf.reg.validcapt@example.com',
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Valid', email: 'cf.reg.validcapt@example.com', is_captain: true }],
+    fee: 999.00,
+    orderId: validOrderId,
+    provider: 'cashfree',
+  });
+  const resValid = await app.request(
+    '/api/payments/verify',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: 'cashfree',
+        orderId: validOrderId,
+        // Browser cannot supply or override amount; verify endpoint ignores browser amounts
+        amount: 1, // Attacker attempts to pass false amount in body
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(resValid.status, 200);
+  const validData = await resValid.json();
+  assert.equal(validData.success, true);
+  assert.equal(validData.status, 'confirmed');
+
+  // Verify status reflects success
+  const statusRes = await app.request(`/api/payments/status/${validOrderId}`, {}, mockEnv);
   assert.equal(statusRes.status, 200);
   const statusData = await statusRes.json();
   assert.equal(statusData.verified, true);
@@ -2266,5 +2539,151 @@ test('Edge RATE_LIMITER binding is invoked with client IP and path key and enfor
   const data = await res.json();
   assert.equal(data.success, false);
   assert.ok(data.error.includes('Too many requests'));
+});
+
+// ----------------------------------------------------------------------------
+// 6. Route Audit: Temporary Test-Checkout Endpoints Are No Longer Registered
+// ----------------------------------------------------------------------------
+test('Route Audit: Temporary test-checkout create-order endpoint is not registered (404)', async () => {
+  const res = await app.request(
+    '/api/admin/test-checkout/create-order',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}`,
+      },
+      body: JSON.stringify({}),
+    },
+    mockEnv
+  );
+  assert.equal(res.status, 404);
+});
+
+test('Route Audit: Temporary test-checkout cleanup endpoint is not registered (404)', async () => {
+  const res = await app.request(
+    '/api/admin/test-checkout/order/order_fake_123',
+    {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}`,
+      },
+    },
+    mockEnv
+  );
+  assert.equal(res.status, 404);
+});
+
+// ----------------------------------------------------------------------------
+// 7. Dynamic URL & Webhook Configuration in CashfreeProvider
+// ----------------------------------------------------------------------------
+test('CashfreeProvider resolves notifyUrl and returnUrl dynamically from environment', () => {
+  // Test 1: Explicit overrides
+  const customProvider = new CashfreeProvider({
+    CASHFREE_APP_ID: 'TEST_app_123',
+    CASHFREE_SECRET_KEY: 'secret_123',
+    CASHFREE_NOTIFY_URL: 'https://custom-api.domain.com/webhooks/cashfree',
+    CASHFREE_RETURN_URL: 'https://custom-frontend.domain.com/checkout/complete?order_id={order_id}',
+  });
+  assert.equal(customProvider.getNotifyUrl(), 'https://custom-api.domain.com/webhooks/cashfree');
+  assert.equal(customProvider.getReturnUrl(), 'https://custom-frontend.domain.com/checkout/complete?order_id={order_id}');
+
+  // Test 2: Derived from API_BASE_URL and PUBLIC_SITE_URL
+  const derivedProvider = new CashfreeProvider({
+    CASHFREE_APP_ID: 'TEST_app_123',
+    CASHFREE_SECRET_KEY: 'secret_123',
+    API_BASE_URL: 'https://api.vayuthon.org/',
+    PUBLIC_SITE_URL: 'https://vayuthon.org/',
+  });
+  assert.equal(derivedProvider.getNotifyUrl(), 'https://api.vayuthon.org/api/payments/webhook/cashfree');
+  assert.equal(derivedProvider.getReturnUrl(), 'https://vayuthon.org/registration/status?order_id={order_id}');
+
+  // Test 3: Unconfigured environment yields empty URL strings (no hardcoded URLs)
+  const unconfiguredProvider = new CashfreeProvider({
+    CASHFREE_APP_ID: 'TEST_app_123',
+    CASHFREE_SECRET_KEY: 'secret_123',
+    ENVIRONMENT: 'production',
+  });
+  assert.equal(unconfiguredProvider.getNotifyUrl(), '');
+  assert.equal(unconfiguredProvider.getReturnUrl(), '');
+
+  // Test 4: Trailing slash normalization
+  const normalizedProvider = new CashfreeProvider({
+    CASHFREE_APP_ID: 'TEST_app_123',
+    CASHFREE_SECRET_KEY: 'secret_123',
+    API_BASE_URL: 'https://api.mycustomdomain.com///',
+    PUBLIC_SITE_URL: 'https://mycustomdomain.com///',
+  });
+  assert.equal(normalizedProvider.getNotifyUrl(), 'https://api.mycustomdomain.com/api/payments/webhook/cashfree');
+  assert.equal(normalizedProvider.getReturnUrl(), 'https://mycustomdomain.com/registration/status?order_id={order_id}');
+});
+
+test('Cashfree createOrder passes dynamically configured return_url and notify_url to gateway API', async () => {
+  let capturedBody = null;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input?.url || '';
+    if (url.includes('cashfree.com/pg/orders')) {
+      capturedBody = JSON.parse(init.body);
+      return new Response(
+        JSON.stringify({
+          order_id: capturedBody.order_id,
+          order_amount: capturedBody.order_amount,
+          order_currency: capturedBody.order_currency,
+          payment_session_id: 'session_live_test_123',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return originalFetch(input, init);
+  };
+
+  try {
+    const customEnv = {
+      CASHFREE_APP_ID: 'LIVE_CF_APP_ID',
+      CASHFREE_SECRET_KEY: 'LIVE_CF_SECRET_KEY',
+      ENVIRONMENT: 'production',
+      ALLOW_SIMULATED_PAYMENTS: 'false',
+      PUBLIC_SITE_URL: 'https://new-custom-portal.org',
+      API_BASE_URL: 'https://api.new-custom-portal.org',
+    };
+
+    const provider = new CashfreeProvider(customEnv);
+    await provider.createOrder({
+      teamId: 'team_url_test_1',
+      teamName: 'URL Squad',
+      editionSlug: '2026',
+      amount: 999,
+      amountSubunits: 99900,
+      currency: 'INR',
+      customer: { name: 'Captain', email: 'capt@test.org', phone: '9999999999' },
+    });
+
+    assert.ok(capturedBody !== null);
+    assert.equal(capturedBody.order_meta.return_url, 'https://new-custom-portal.org/registration/status?order_id={order_id}');
+    assert.equal(capturedBody.order_meta.notify_url, 'https://api.new-custom-portal.org/api/payments/webhook/cashfree');
+
+    // Also verify explicit overrides take precedence
+    const overrideEnv = {
+      ...customEnv,
+      CASHFREE_RETURN_URL: 'https://override.com/finish?order_id={order_id}',
+      CASHFREE_NOTIFY_URL: 'https://override.com/hook',
+    };
+    const overrideProvider = new CashfreeProvider(overrideEnv);
+    await overrideProvider.createOrder({
+      teamId: 'team_url_test_2',
+      teamName: 'Override Squad',
+      editionSlug: '2026',
+      amount: 999,
+      amountSubunits: 99900,
+      currency: 'INR',
+      customer: { name: 'Captain', email: 'capt@test.org', phone: '9999999999' },
+    });
+
+    assert.equal(capturedBody.order_meta.return_url, 'https://override.com/finish?order_id={order_id}');
+    assert.equal(capturedBody.order_meta.notify_url, 'https://override.com/hook');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 

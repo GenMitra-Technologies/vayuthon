@@ -31,14 +31,31 @@ paymentsRouter.post('/verify', async (c) => {
   const paymentService = new PaymentService(c.env);
   const db = new DatabaseService(c.env);
 
+  const payment = await db.getPayment(orderId);
+  if (!payment) {
+    return c.json({ success: false, error: 'Payment order not found' }, 404);
+  }
+
+  if (payment.status === 'success') {
+    return c.json({
+      success: true,
+      message: 'Payment already verified and squad previously confirmed.',
+      orderId,
+      status: 'confirmed',
+      duplicate: true,
+    });
+  }
+
   const verification = await paymentService.verifyCheckout(provider, {
     orderId,
     paymentId,
     signature,
+    expectedAmountSubunits: payment.amount_subunits,
+    expectedCurrency: payment.currency,
   });
 
   if (!verification.valid) {
-    return c.json({ success: false, error: 'Payment verification failed or payment not yet completed' }, 400);
+    return c.json({ success: false, error: verification.error || 'Payment verification failed or payment not yet completed' }, 400);
   }
 
   try {

@@ -12,6 +12,7 @@ export interface Env {
   EDITION_SLUG?: string;
   ENVIRONMENT?: string;
   PUBLIC_SITE_URL?: string;
+  API_BASE_URL?: string;
   ALLOWED_ORIGINS?: string;
   ENABLE_PAID_REGISTRATION?: string;
   SUPABASE_URL?: string;
@@ -23,6 +24,8 @@ export interface Env {
   CASHFREE_APP_ID?: string;
   CASHFREE_SECRET_KEY?: string;
   CASHFREE_API_VERSION?: string;
+  CASHFREE_NOTIFY_URL?: string;
+  CASHFREE_RETURN_URL?: string;
   ADMIN_API_TOKEN?: string;
   ALLOW_SIMULATED_PAYMENTS?: string;
   USE_MOCK_STORAGE?: string;

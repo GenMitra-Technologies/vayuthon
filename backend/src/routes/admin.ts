@@ -64,11 +64,11 @@ adminRouter.get('/registrations', async (c) => {
       })),
       payment: t.payments?.[0]
         ? {
-            orderId: t.payments[0].order_id,
-            provider: t.payments[0].provider,
-            amount: t.payments[0].amount,
-            status: t.payments[0].status,
-          }
+          orderId: t.payments[0].order_id,
+          provider: t.payments[0].provider,
+          amount: t.payments[0].amount,
+          status: t.payments[0].status,
+        }
         : null,
       createdAt: t.created_at,
     })),
@@ -220,3 +220,4 @@ adminRouter.get('/export/csv', async (c) => {
     'Content-Disposition': 'attachment; filename="vayuthon_v2_participants.csv"',
   });
 });
+
