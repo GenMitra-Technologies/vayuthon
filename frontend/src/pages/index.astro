@@ -401,8 +401,12 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
 
       <!-- Minimal Deck Status & Nav for Stacked View (<= 1024px) -->
       <div class="sparks-deck-status" id="sparksDeckStatus">
-        <button type="button" class="sparks-deck-next-btn" id="sparksDeckNextBtn" aria-label="Next spark card">
-          <span>Swipe or Tap Next</span>
+        <button type="button" class="sparks-deck-btn sparks-deck-prev-btn" id="sparksDeckPrevBtn" aria-label="Previous spark card">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          <span>Prev</span>
+        </button>
+        <button type="button" class="sparks-deck-btn sparks-deck-next-btn" id="sparksDeckNextBtn" aria-label="Next spark card">
+          <span>Next</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
         </button>
       </div>
@@ -1048,8 +1052,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       position: relative;
       width: 100%;
       max-width: 440px;
-      margin: 12px auto 0;
-      padding: 8px 14px 34px;
+      margin: 8px auto 0;
+      padding: 34px 14px 20px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -1060,7 +1064,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       position: relative !important;
       display: block !important;
       width: 100% !important;
-      height: 260px !important;
+      height: 250px !important;
       perspective: 1000px !important;
       perspective-origin: center center !important;
       touch-action: pan-y !important;
@@ -1077,20 +1081,40 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       min-width: 0 !important;
       min-height: 0 !important;
       box-sizing: border-box !important;
-      border: 1px solid rgba(226, 232, 240, 0.85) !important;
-      border-radius: 28px !important;
+      border: 1.5px solid var(--border-light) !important;
+      border-radius: 20px !important;
       background: #FFFFFF !important;
-      padding: 26px 24px 22px !important;
+      padding: 24px 20px 20px !important;
       display: flex !important;
       flex-direction: column !important;
       justify-content: space-between !important;
-      box-shadow: 0 18px 38px -6px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.03) !important;
+      box-shadow: 0 10px 26px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04) !important;
       cursor: grab !important;
       touch-action: pan-y !important;
-      transform-origin: top center !important;
+      overflow: hidden !important;
       will-change: transform, opacity !important;
       transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s ease, box-shadow 0.25s ease, border-color 0.2s ease !important;
     }
+    .spark-tile::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: var(--brand-orange);
+    }
+    .spark-tile[data-spark-num="1"]::before { background: #FF5500; }
+    .spark-tile[data-spark-num="2"]::before { background: #4F46E5; }
+    .spark-tile[data-spark-num="3"]::before { background: #10B981; }
+    .spark-tile[data-spark-num="4"]::before { background: #0EA5E9; }
+    .spark-tile[data-spark-num="5"]::before { background: #8B5CF6; }
+    .spark-tile[data-spark-num="6"]::before { background: #F59E0B; }
+    .spark-tile[data-spark-num="7"]::before { background: #06B6D4; }
+    .spark-tile[data-spark-num="8"]::before { background: #EC4899; }
+    .spark-tile[data-spark-num="9"]::before { background: #6366F1; }
+    .spark-tile[data-spark-num="10"]::before { background: #FF5500; }
+
     .spark-tile:active {
       cursor: grabbing !important;
     }
@@ -1098,143 +1122,108 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       cursor: grabbing !important;
       transition: none !important;
       border-color: var(--brand-orange) !important;
-      box-shadow: 0 22px 42px rgba(15, 23, 42, 0.12), 0 8px 16px rgba(15, 23, 42, 0.06) !important;
+      box-shadow: 0 18px 36px rgba(15, 23, 42, 0.12), 0 6px 12px rgba(15, 23, 42, 0.06) !important;
     }
     .spark-tile.is-dismissing {
       transition: transform 0.32s cubic-bezier(0.3, 0, 0.8, 0.15), opacity 0.3s ease !important;
       pointer-events: none !important;
     }
 
-    /* Stack depth hierarchy with bottom-stepped pedestal like reference */
+    /* Stack depth hierarchy with top-peeking cards like Figma reference */
     .spark-tile[data-deck-pos="0"] {
       background: #FFFFFF !important;
-      border: 1px solid rgba(226, 232, 240, 0.85) !important;
+      border: 1.5px solid #CBD5E1 !important;
       transform: translate3d(0, 0, 0) scale(1) !important;
-      transform-origin: top center !important;
       z-index: 10 !important;
       opacity: 1 !important;
       pointer-events: auto !important;
-      box-shadow: 0 18px 38px -6px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.03) !important;
+      box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.09), 0 4px 10px -2px rgba(15, 23, 42, 0.04) !important;
     }
     .spark-tile[data-deck-pos="1"] {
-      background: #F1F5F9 !important;
-      border: 1px solid rgba(203, 213, 225, 0.75) !important;
-      transform: translate3d(0, 12px, 0) scale(0.93) !important;
-      transform-origin: top center !important;
-      border-radius: 26px !important;
+      background: #FAFAFD !important;
+      border: 1.5px solid #E2E8F0 !important;
+      transform: translate3d(0, -10px, 0) scale(0.95) !important;
       z-index: 9 !important;
-      opacity: 0.98 !important;
+      opacity: 0.96 !important;
       pointer-events: none !important;
-      box-shadow: 0 12px 24px -4px rgba(15, 23, 42, 0.06) !important;
+      box-shadow: 0 8px 18px -2px rgba(15, 23, 42, 0.05) !important;
     }
     .spark-tile[data-deck-pos="2"] {
-      background: #E2E8F0 !important;
-      border: 1px solid rgba(203, 213, 225, 0.6) !important;
-      transform: translate3d(0, 22px, 0) scale(0.86) !important;
-      transform-origin: top center !important;
-      border-radius: 24px !important;
+      background: #F4F6FB !important;
+      border: 1.5px solid #E2E8F0 !important;
+      transform: translate3d(0, -20px, 0) scale(0.90) !important;
       z-index: 8 !important;
       opacity: 0.88 !important;
       pointer-events: none !important;
-      box-shadow: 0 8px 18px -2px rgba(15, 23, 42, 0.04) !important;
+      box-shadow: 0 6px 14px -2px rgba(15, 23, 42, 0.04) !important;
+    }
+    .spark-tile[data-deck-pos="3"] {
+      background: #EEF2F7 !important;
+      border: 1.5px solid #E2E8F0 !important;
+      transform: translate3d(0, -28px, 0) scale(0.85) !important;
+      z-index: 7 !important;
+      opacity: 0.72 !important;
+      pointer-events: none !important;
+      box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.03) !important;
     }
     .spark-tile[data-deck-pos="hidden"] {
-      transform: translate3d(0, 28px, 0) scale(0.80) !important;
-      transform-origin: top center !important;
+      transform: translate3d(0, -34px, 0) scale(0.80) !important;
       z-index: 1 !important;
       opacity: 0 !important;
       pointer-events: none !important;
       visibility: hidden !important;
     }
 
-    /* Pristine clean pedestal: background layers hide content */
-    .spark-tile[data-deck-pos="1"] > *,
-    .spark-tile[data-deck-pos="2"] > *,
-    .spark-tile[data-deck-pos="hidden"] > * {
-      opacity: 0 !important;
-      visibility: hidden !important;
-      pointer-events: none !important;
-    }
-
-    /* Inner card typography matching reference */
-    .spark-tile .spark-no {
-      display: inline-flex !important;
-      align-items: center !important;
-      gap: 8px !important;
-      font-size: 11px !important;
-      font-weight: 700 !important;
-      color: var(--brand-indigo) !important;
-      margin-bottom: 10px !important;
-      letter-spacing: 0.05em !important;
-    }
-    .spark-tile .spark-no::before {
-      content: '' !important;
-      display: inline-block !important;
-      width: 24px !important;
-      height: 4px !important;
-      background: var(--brand-indigo) !important;
-      border-radius: 999px !important;
-    }
-    .spark-tile .spark-title {
-      font-size: 19px !important;
-      font-weight: 700 !important;
-      color: #0F172A !important;
-      line-height: 1.35 !important;
-      margin-bottom: 8px !important;
-      letter-spacing: -0.01em !important;
-    }
-    .spark-tile .spark-desc {
-      font-size: 13.5px !important;
-      color: #64748B !important;
-      line-height: 1.5 !important;
-    }
-    .spark-tile .spark-chip {
-      font-family: var(--font-mono) !important;
-      font-size: 10px !important;
-      font-weight: 600 !important;
-      color: #475569 !important;
-      background: #F8FAFC !important;
-      border: 1px solid #E2E8F0 !important;
-      border-radius: 999px !important;
-      padding: 4px 12px !important;
-      margin-top: auto !important;
-      display: inline-flex !important;
-      align-self: flex-start !important;
-      border-top: 1px solid #E2E8F0 !important;
-    }
-
     .sparks-deck-status {
       display: flex !important;
       align-items: center;
       justify-content: center;
+      gap: 12px;
       width: 100%;
-      margin-top: 26px;
+      margin-top: 24px;
       padding: 0 2px;
     }
-    .sparks-deck-next-btn {
+    .sparks-deck-btn {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 700;
-      color: #FFFFFF;
-      background: var(--brand-orange);
-      border: none;
       border-radius: 9999px;
-      padding: 9px 22px;
+      padding: 7px 18px;
       cursor: pointer;
-      box-shadow: 0 4px 14px rgba(255, 85, 0, 0.28);
       transition: all 0.18s ease;
       touch-action: manipulation;
     }
+    .sparks-deck-prev-btn {
+      color: var(--text-main);
+      background: #FFFFFF;
+      border: 1.5px solid var(--border-dark);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    .sparks-deck-prev-btn:hover {
+      border-color: var(--brand-orange);
+      color: var(--brand-orange);
+      transform: translateY(-1px);
+    }
+    .sparks-deck-prev-btn:active {
+      transform: translateY(0) scale(0.97);
+    }
+    .sparks-deck-next-btn {
+      color: #FFFFFF;
+      background: var(--brand-orange);
+      border: 1.5px solid var(--brand-orange);
+      box-shadow: 0 3px 12px rgba(255, 85, 0, 0.28);
+    }
     .sparks-deck-next-btn:hover {
       background: #EA4C00;
+      border-color: #EA4C00;
       transform: translateY(-1px);
-      box-shadow: 0 6px 18px rgba(255, 85, 0, 0.35);
+      box-shadow: 0 5px 16px rgba(255, 85, 0, 0.35);
     }
     .sparks-deck-next-btn:active {
-      transform: translateY(0) scale(0.98);
+      transform: translateY(0) scale(0.97);
       box-shadow: 0 2px 6px rgba(255, 85, 0, 0.25);
     }
 
@@ -1265,9 +1254,11 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     .domain-card { padding: 20px 18px; }
 
     .sparks-callout-box { padding: 18px 16px; flex-direction: column; align-items: flex-start; gap: 12px; }
-    .sparks-carousel-wrapper {
-      max-width: 100%;
-      padding: 8px 6px 34px;
+    .spark-tile {
+      flex: 0 0 82% !important; /* ~18% peek for adjacent card */
+      max-width: 300px !important;
+      min-width: 250px !important;
+      padding: 18px 16px !important;
     }
 
     .journey-row { grid-template-columns: 1fr; gap: 24px; }
@@ -1366,6 +1357,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     let isDismissing = false;
 
     const nextBtn = document.getElementById('sparksDeckNextBtn');
+    const prevBtn = document.getElementById('sparksDeckPrevBtn');
 
     function updateDeckPositions() {
       if (window.innerWidth > 1024) {
@@ -1388,6 +1380,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           tile.setAttribute('data-deck-pos', '1');
         } else if (rel === 2) {
           tile.setAttribute('data-deck-pos', '2');
+        } else if (rel === 3) {
+          tile.setAttribute('data-deck-pos', '3');
         } else {
           tile.setAttribute('data-deck-pos', 'hidden');
         }
@@ -1397,7 +1391,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       });
     }
 
-    function advanceDeck(direction: 'left' | 'right' = 'left') {
+    function advanceDeck() {
       if (window.innerWidth > 1024 || isDismissing) return;
       isDismissing = true;
       const topTile = tiles[currentIndex];
@@ -1406,11 +1400,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         return;
       }
 
-      const flyX = direction === 'left' ? -380 : 380;
-      const flyRot = direction === 'left' ? -20 : 20;
-
       topTile.classList.add('is-dismissing');
-      topTile.style.transform = `translate3d(${flyX}px, 20px, 0) rotate(${flyRot}deg)`;
+      topTile.style.transform = `translate3d(-380px, 20px, 0) rotate(-20deg)`;
       topTile.style.opacity = '0';
 
       const nextIndex = (currentIndex + 1) % total;
@@ -1426,6 +1417,47 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         updateDeckPositions();
         isDismissing = false;
       }, 320);
+    }
+
+    function previousDeck() {
+      if (window.innerWidth > 1024 || isDismissing) return;
+      isDismissing = true;
+      const prevIndex = (currentIndex - 1 + total) % total;
+      const prevTile = tiles[prevIndex];
+      const currTile = tiles[currentIndex];
+      if (!prevTile) {
+        isDismissing = false;
+        return;
+      }
+
+      // Prepare previous card to fly back in from the left
+      prevTile.classList.remove('is-dragging', 'is-dismissing');
+      prevTile.style.transition = 'none';
+      prevTile.style.zIndex = '15';
+      prevTile.style.opacity = '0';
+      prevTile.style.transform = 'translate3d(-380px, 20px, 0) rotate(-20deg)';
+      prevTile.style.visibility = 'visible';
+
+      // Force reflow
+      void prevTile.offsetHeight;
+
+      // Animate previous card smoothly into the active top slot
+      prevTile.style.transition = 'transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s ease';
+      prevTile.style.transform = 'translate3d(0, 0, 0) scale(1) rotate(0deg)';
+      prevTile.style.opacity = '1';
+
+      // Current active card steps down into the stack
+      if (currTile) {
+        currTile.style.transition = 'transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s ease';
+        currTile.style.transform = 'translate3d(0, -10px, 0) scale(0.95)';
+        currTile.style.zIndex = '9';
+      }
+
+      setTimeout(() => {
+        currentIndex = prevIndex;
+        updateDeckPositions();
+        isDismissing = false;
+      }, 340);
     }
 
     function onPointerDown(e: PointerEvent) {
@@ -1480,21 +1512,36 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       const rot = dx * 0.055;
       topTile.style.transform = `translate3d(${dx}px, ${dy * 0.25}px, 0) rotate(${rot}deg)`;
 
-      // Tactile reveal of card directly underneath
-      const progress = Math.min(1, Math.abs(dx) / 160);
-      const nextIndex = (currentIndex + 1) % total;
-      const nextTile = tiles[nextIndex];
-      if (nextTile) {
-        const scale = 0.93 + 0.07 * progress;
-        const translateY = 12 - 12 * progress;
-        nextTile.style.transform = `translate3d(0, ${translateY}px, 0) scale(${scale})`;
-      }
-      const thirdIndex = (currentIndex + 2) % total;
-      const thirdTile = tiles[thirdIndex];
-      if (thirdTile) {
-        const scale = 0.86 + 0.07 * progress;
-        const translateY = 22 - 10 * progress;
-        thirdTile.style.transform = `translate3d(0, ${translateY}px, 0) scale(${scale})`;
+      if (dx < 0) {
+        // Dragging left: reveal next card underneath rising up
+        const progress = Math.min(1, Math.abs(dx) / 160);
+        const nextIndex = (currentIndex + 1) % total;
+        const nextTile = tiles[nextIndex];
+        if (nextTile) {
+          const scale = 0.95 + 0.05 * progress;
+          const translateY = -10 + 10 * progress;
+          nextTile.style.transform = `translate3d(0, ${translateY}px, 0) scale(${scale})`;
+        }
+        const thirdIndex = (currentIndex + 2) % total;
+        const thirdTile = tiles[thirdIndex];
+        if (thirdTile) {
+          const scale = 0.90 + 0.05 * progress;
+          const translateY = -20 + 10 * progress;
+          thirdTile.style.transform = `translate3d(0, ${translateY}px, 0) scale(${scale})`;
+        }
+      } else {
+        // Dragging right: previous card is pulled back from left onto screen
+        const progress = Math.min(1, dx / 160);
+        const prevIndex = (currentIndex - 1 + total) % total;
+        const prevTile = tiles[prevIndex];
+        if (prevTile) {
+          prevTile.style.zIndex = '14';
+          prevTile.style.visibility = 'visible';
+          prevTile.style.opacity = String(0.3 + 0.7 * progress);
+          const enterX = -340 + dx * 1.6;
+          const enterRot = -18 + 18 * progress;
+          prevTile.style.transform = `translate3d(${enterX}px, 15px, 0) rotate(${enterRot}deg)`;
+        }
       }
     }
 
@@ -1519,20 +1566,30 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       const dt = Math.max(1, performance.now() - startTime);
       const velocity = Math.abs(dx) / dt;
 
-      if (Math.abs(dx) > 60 || velocity > 0.32) {
-        advanceDeck(dx < 0 ? 'left' : 'right');
+      if (dx < -60 || (dx < 0 && velocity > 0.32)) {
+        // Swiped left -> Next card
+        advanceDeck();
+      } else if (dx > 60 || (dx > 0 && velocity > 0.32)) {
+        // Swiped right -> Previous card comes back!
+        previousDeck();
       } else {
-        // Rebound back into stack
+        // Snap back into resting position
         topTile.style.transform = 'translate3d(0, 0, 0) scale(1)';
         const nextIndex = (currentIndex + 1) % total;
         const nextTile = tiles[nextIndex];
         if (nextTile) {
-          nextTile.style.transform = 'translate3d(0, 12px, 0) scale(0.93)';
+          nextTile.style.transform = 'translate3d(0, -10px, 0) scale(0.95)';
         }
         const thirdIndex = (currentIndex + 2) % total;
         const thirdTile = tiles[thirdIndex];
         if (thirdTile) {
-          thirdTile.style.transform = 'translate3d(0, 22px, 0) scale(0.86)';
+          thirdTile.style.transform = 'translate3d(0, -20px, 0) scale(0.90)';
+        }
+        const prevIndex = (currentIndex - 1 + total) % total;
+        const prevTile = tiles[prevIndex];
+        if (prevTile) {
+          prevTile.style.transform = 'translate3d(-380px, 20px, 0)';
+          prevTile.style.opacity = '0';
         }
         setTimeout(updateDeckPositions, 200);
       }
@@ -1544,17 +1601,27 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     grid.addEventListener('pointercancel', onPointerUp);
 
     nextBtn?.addEventListener('click', () => {
-      advanceDeck('left');
+      advanceDeck();
     });
 
-    // Tap on top card to advance if not dragged
+    prevBtn?.addEventListener('click', () => {
+      previousDeck();
+    });
+
+    // Tap on top card to navigate (left side goes previous, right side goes next)
     grid.addEventListener('click', (e) => {
       if (window.innerWidth > 1024 || isDismissing) return;
       const topTile = tiles[currentIndex];
       if (!topTile) return;
       if (Math.abs(currentX - startX) < 6 && Math.abs(currentY - startY) < 6) {
         if (topTile.contains(e.target as Node) || e.target === topTile) {
-          advanceDeck('left');
+          const rect = topTile.getBoundingClientRect();
+          const clickX = e.clientX - rect.left;
+          if (clickX < rect.width * 0.35) {
+            previousDeck();
+          } else {
+            advanceDeck();
+          }
         }
       }
     });
