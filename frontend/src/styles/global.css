@@ -65,15 +65,28 @@ body {
   color: #FFFFFF;
   font-family: var(--font-mono);
   font-size: 11px;
-  padding: 9px 0;
+  padding: 8px 0;
   letter-spacing: 0.02em;
+  position: relative;
+  z-index: 101;
+}
+.builder-strip-track {
+  width: 100%;
 }
 .builder-strip-inner {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
+  gap: 16px;
+}
+.builder-strip-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.builder-strip-clone {
+  display: none;
 }
 .strip-badge {
   background: var(--brand-orange);
@@ -83,6 +96,7 @@ body {
   font-weight: 600;
   font-size: 10px;
   margin-right: 6px;
+  flex-shrink: 0;
 }
 
 /* Header & Nav */
@@ -293,6 +307,46 @@ footer {
 /* Responsive */
 @media (max-width: 1024px) {
   .section-title { font-size: 32px; }
+
+  /* Smooth Single-Line Ticker for Small & Medium Screens (Prevents wrapping & ugly multi-line expansion) */
+  .builder-strip {
+    overflow: hidden;
+    white-space: nowrap;
+    padding: 7px 0;
+    font-size: 10px;
+    user-select: none;
+  }
+  .builder-strip-track {
+    display: flex;
+    width: max-content;
+    animation: builder-ticker-scroll 24s linear infinite;
+    will-change: transform;
+  }
+  .builder-strip:hover .builder-strip-track,
+  .builder-strip:active .builder-strip-track {
+    animation-play-state: paused;
+  }
+  .builder-strip-inner {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 36px;
+    padding: 0 18px;
+    width: max-content;
+    max-width: none;
+  }
+  .builder-strip-clone {
+    display: flex;
+  }
+}
+
+@keyframes builder-ticker-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
 }
 
 @media (max-width: 768px) {
@@ -300,7 +354,6 @@ footer {
   .section-title { font-size: 26px; line-height: 1.25; }
   .section-desc { font-size: 14px; }
   .nav-menu { display: none; }
-  .builder-strip { font-size: 10px; padding: 7px 0; }
   
   /* Header Mobile */
   header { padding: 12px 0; }
