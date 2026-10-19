@@ -1,0 +1,12 @@
+---
+import Layout from '../layouts/Layout.astro';
+import DashboardApp from '../components/DashboardApp';
+---
+
+<Layout title="Dashboard Hub — VAYUTHON V2">
+  <section style="padding: 40px 0 80px;">
+    <div class="container">
+      <DashboardApp client:load />
+    </div>
+  </section>
+</Layout>

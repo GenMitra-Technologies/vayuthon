@@ -56,6 +56,10 @@ const mockStorage = {
   teams: [] as Array<Record<string, unknown>>,
   participants: [] as Array<Record<string, unknown>>,
   payments: [] as Array<Record<string, unknown>>,
+  profiles: [] as Array<Record<string, unknown>>,
+  users: [] as Array<Record<string, unknown>>,
+  submissions: [] as Array<Record<string, unknown>>,
+  evaluations: [] as Array<Record<string, unknown>>,
 };
 
 export class DatabaseService {
@@ -455,5 +459,443 @@ export class DatabaseService {
     }
     Object.assign(mockStorage.config, updates);
     return mockStorage.config;
+  }
+
+  // ============================================================================
+  // Multi-Role & Auth Methods
+  // ============================================================================
+
+  async signUpUser(params: {
+    email: string;
+    password: string;
+    fullName: string;
+    role?: string;
+    phone?: string;
+    organization?: string;
+  }) {
+    this.assertCanExecute();
+    const cleanEmail = params.email.toLowerCase().trim();
+    const defaultRole = params.role || 'participant';
+
+    if (this.isLive && this.client) {
+      // 1. Sign up with Supabase Auth
+      const { data, error } = await this.client.auth.signUp({
+        email: cleanEmail,
+        password: params.password,
+        options: {
+          data: {
+            full_name: params.fullName,
+            role: defaultRole,
+            phone: params.phone,
+            organization: params.organization,
+          },
+        },
+      });
+
+      if (error) throw new Error(error.message);
+      if (!data.user) throw new Error('User creation failed');
+
+      // 2. Ensure profile exists in public.profiles (service role bypasses RLS)
+      const { error: profileErr } = await this.client
+        .from('profiles')
+        .upsert({
+          id: data.user.id,
+          email: cleanEmail,
+          full_name: params.fullName,
+          role: defaultRole,
+          phone: params.phone || null,
+          organization: params.organization || null,
+          updated_at: new Date().toISOString(),
+        });
+
+      if (profileErr) console.warn('[SupabaseService] Profile upsert warning:', profileErr.message);
+
+      // 3. Automatically link captain profile to teams matching email
+      await this.client
+        .from('teams')
+        .update({ captain_user_id: data.user.id })
+        .eq('captain_email', cleanEmail)
+        .is('captain_user_id', null);
+
+      return {
+        user: {
+          id: data.user.id,
+          email: cleanEmail,
+          fullName: params.fullName,
+          role: defaultRole,
+        },
+        session: data.session,
+      };
+    }
+
+    // Mock storage implementation
+    const existing = mockStorage.users.find((u: any) => u.email === cleanEmail);
+    if (existing) {
+      throw new Error('User already registered with this email address.');
+    }
+
+    const mockId = 'usr_' + Math.random().toString(36).substring(2, 12);
+    const mockUser = {
+      id: mockId,
+      email: cleanEmail,
+      password: params.password,
+      fullName: params.fullName,
+      role: defaultRole,
+      phone: params.phone || null,
+      organization: params.organization || null,
+      created_at: new Date().toISOString(),
+    };
+    mockStorage.users.push(mockUser);
+    mockStorage.profiles.push({
+      id: mockId,
+      email: cleanEmail,
+      full_name: params.fullName,
+      role: defaultRole,
+      phone: params.phone || null,
+      organization: params.organization || null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+
+    // Auto-link captain in mock
+    mockStorage.teams.forEach((t: any) => {
+      if (t.captain_email === cleanEmail && !t.captain_user_id) {
+        t.captain_user_id = mockId;
+      }
+    });
+
+    return {
+      user: {
+        id: mockId,
+        email: cleanEmail,
+        fullName: params.fullName,
+        role: defaultRole,
+      },
+      session: {
+        access_token: `mock-jwt-${mockId}`,
+        token_type: 'bearer',
+        expires_in: 3600,
+      },
+    };
+  }
+
+  async signInUser(params: { email: string; password: string }) {
+    this.assertCanExecute();
+    const cleanEmail = params.email.toLowerCase().trim();
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.auth.signInWithPassword({
+        email: cleanEmail,
+        password: params.password,
+      });
+
+      if (error) throw new Error(error.message);
+      if (!data.user || !data.session) throw new Error('Authentication failed');
+
+      // Fetch profile with role
+      const profile = await this.getProfile(data.user.id);
+
+      return {
+        user: {
+          id: data.user.id,
+          email: data.user.email,
+          fullName: profile?.full_name || data.user.user_metadata?.full_name || 'Builder',
+          role: profile?.role || data.user.user_metadata?.role || 'participant',
+        },
+        session: data.session,
+      };
+    }
+
+    // Mock storage implementation
+    const user = mockStorage.users.find(
+      (u: any) => u.email === cleanEmail && u.password === params.password
+    ) as any;
+
+    if (!user) {
+      throw new Error('Invalid email or password.');
+    }
+
+    const profile = mockStorage.profiles.find((p: any) => p.id === user.id) as any;
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: profile?.full_name || user.fullName,
+        role: profile?.role || user.role,
+      },
+      session: {
+        access_token: `mock-jwt-${user.id}`,
+        token_type: 'bearer',
+        expires_in: 3600,
+      },
+    };
+  }
+
+  async getUserByToken(token: string) {
+    this.assertCanExecute();
+    if (!token) return null;
+
+    if (this.isLive && this.client) {
+      const { data: { user }, error } = await this.client.auth.getUser(token);
+      if (error || !user) return null;
+
+      const profile = await this.getProfile(user.id);
+      return {
+        id: user.id,
+        email: user.email || '',
+        fullName: profile?.full_name || user.user_metadata?.full_name || 'Builder',
+        role: profile?.role || user.user_metadata?.role || 'participant',
+      };
+    }
+
+    // Mock token parser
+    if (token.startsWith('mock-jwt-')) {
+      const userId = token.replace('mock-jwt-', '');
+      const profile = mockStorage.profiles.find((p: any) => p.id === userId) as any;
+      if (profile) {
+        return {
+          id: profile.id,
+          email: profile.email,
+          fullName: profile.full_name,
+          role: profile.role,
+        };
+      }
+    }
+    return null;
+  }
+
+  async getProfile(userId: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
+      if (error) throw new Error(`Database error fetching profile: ${error.message}`);
+      return data;
+    }
+    return mockStorage.profiles.find((p: any) => p.id === userId) || null;
+  }
+
+  async updateProfile(userId: string, updates: Record<string, unknown>) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('profiles')
+        .update({ ...updates, updated_at: new Date().toISOString() })
+        .eq('id', userId)
+        .select()
+        .single();
+      if (error) throw new Error(`Database error updating profile: ${error.message}`);
+      return data;
+    }
+    const profile = mockStorage.profiles.find((p: any) => p.id === userId) as any;
+    if (profile) {
+      Object.assign(profile, updates, { updated_at: new Date().toISOString() });
+    }
+    return profile;
+  }
+
+  async getTeamForUser(userId: string, email: string) {
+    this.assertCanExecute();
+    const cleanEmail = email.toLowerCase().trim();
+
+    if (this.isLive && this.client) {
+      // Look up team by captain_user_id or captain_email
+      const { data, error } = await this.client
+        .from('teams')
+        .select('*, participants(*), payments(*), submissions(*)')
+        .or(`captain_user_id.eq.${userId},captain_email.eq.${cleanEmail}`)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) throw new Error(`Database error fetching team: ${error.message}`);
+      return data;
+    }
+
+    const team = mockStorage.teams.find(
+      (t: any) => t.captain_user_id === userId || t.captain_email === cleanEmail
+    ) as any;
+
+    if (!team) return null;
+
+    return {
+      ...team,
+      participants: mockStorage.participants.filter((p: any) => p.team_id === team.id),
+      payments: mockStorage.payments.filter((p: any) => p.team_id === team.id),
+      submissions: mockStorage.submissions.filter((s: any) => s.team_id === team.id),
+    };
+  }
+
+  async submitProject(teamId: string, editionSlug: string, input: any) {
+    this.assertCanExecute();
+    const submissionData = {
+      team_id: teamId,
+      edition_slug: editionSlug,
+      title: input.title,
+      summary: input.summary,
+      github_url: input.githubUrl,
+      demo_video_url: input.demoVideoUrl || null,
+      live_demo_url: input.liveDemoUrl || null,
+      pitch_deck_url: input.pitchDeckUrl || null,
+      tech_stack: input.techStack || [],
+      hardware_bom: input.hardwareBom || [],
+      status: 'submitted',
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('submissions')
+        .upsert(submissionData, { onConflict: 'team_id' })
+        .select()
+        .single();
+      if (error) throw new Error(`Database error submitting project: ${error.message}`);
+      return data;
+    }
+
+    const existingIdx = mockStorage.submissions.findIndex((s: any) => s.team_id === teamId);
+    if (existingIdx >= 0) {
+      mockStorage.submissions[existingIdx] = {
+        ...mockStorage.submissions[existingIdx],
+        ...submissionData,
+      };
+      return mockStorage.submissions[existingIdx];
+    } else {
+      const newSub = {
+        id: 'sub_' + Math.random().toString(36).substring(2, 10),
+        ...submissionData,
+        submitted_at: new Date().toISOString(),
+      };
+      mockStorage.submissions.push(newSub);
+      return newSub;
+    }
+  }
+
+  async getSubmission(teamId: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('submissions')
+        .select('*')
+        .eq('team_id', teamId)
+        .maybeSingle();
+      if (error) throw new Error(`Database error getting submission: ${error.message}`);
+      return data;
+    }
+    return mockStorage.submissions.find((s: any) => s.team_id === teamId) || null;
+  }
+
+  async listTeamsForJudge(judgeId: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data: teams, error } = await this.client
+        .from('teams')
+        .select('*, submissions(*), evaluations(*)')
+        .in('status', ['confirmed', 'checked_in'])
+        .order('team_name', { ascending: true });
+
+      if (error) throw new Error(`Database error listing teams for judge: ${error.message}`);
+
+      return (teams || []).map((t: any) => ({
+        ...t,
+        myEvaluation: t.evaluations?.find((e: any) => e.judge_id === judgeId) || null,
+      }));
+    }
+
+    return mockStorage.teams.map((t: any) => ({
+      ...t,
+      submissions: mockStorage.submissions.filter((s: any) => s.team_id === t.id),
+      myEvaluation: mockStorage.evaluations.find(
+        (e: any) => e.team_id === t.id && e.judge_id === judgeId
+      ) || null,
+    }));
+  }
+
+  async submitEvaluation(judgeId: string, editionSlug: string, input: any) {
+    this.assertCanExecute();
+    const evalData = {
+      judge_id: judgeId,
+      team_id: input.teamId,
+      edition_slug: editionSlug,
+      score_innovation: input.scoreInnovation,
+      score_feasibility: input.scoreFeasibility,
+      score_impact: input.scoreImpact,
+      score_presentation: input.scorePresentation,
+      private_feedback: input.privateFeedback || null,
+      public_feedback: input.publicFeedback || null,
+      status: input.status || 'submitted',
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('evaluations')
+        .upsert(evalData, { onConflict: 'team_id,judge_id' })
+        .select()
+        .single();
+      if (error) throw new Error(`Database error saving evaluation: ${error.message}`);
+      return data;
+    }
+
+    const total =
+      input.scoreInnovation + input.scoreFeasibility + input.scoreImpact + input.scorePresentation;
+    const existingIdx = mockStorage.evaluations.findIndex(
+      (e: any) => e.team_id === input.teamId && e.judge_id === judgeId
+    );
+
+    if (existingIdx >= 0) {
+      mockStorage.evaluations[existingIdx] = {
+        ...mockStorage.evaluations[existingIdx],
+        ...evalData,
+        total_score: total,
+      };
+      return mockStorage.evaluations[existingIdx];
+    } else {
+      const newEval = {
+        id: 'eval_' + Math.random().toString(36).substring(2, 10),
+        ...evalData,
+        total_score: total,
+        created_at: new Date().toISOString(),
+      };
+      mockStorage.evaluations.push(newEval);
+      return newEval;
+    }
+  }
+
+  async listAllUsers() {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw new Error(`Database error listing profiles: ${error.message}`);
+      return data || [];
+    }
+    return mockStorage.profiles;
+  }
+
+  async updateUserRole(userId: string, newRole: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('profiles')
+        .update({ role: newRole, updated_at: new Date().toISOString() })
+        .eq('id', userId)
+        .select()
+        .single();
+      if (error) throw new Error(`Database error updating user role: ${error.message}`);
+      return data;
+    }
+    const profile = mockStorage.profiles.find((p: any) => p.id === userId) as any;
+    if (profile) {
+      profile.role = newRole;
+      profile.updated_at = new Date().toISOString();
+    }
+    return profile;
   }
 }

@@ -6,6 +6,9 @@ import { configRouter } from './routes/config.ts';
 import { registrationsRouter } from './routes/registrations.ts';
 import { paymentsRouter } from './routes/payments.ts';
 import { adminRouter } from './routes/admin.ts';
+import { authRouter } from './routes/auth.ts';
+import { squadRouter } from './routes/squad.ts';
+import { judgeRouter } from './routes/judge.ts';
 import { rateLimiter } from './middleware/rate-limiter.ts';
 
 export interface Env {
@@ -96,6 +99,8 @@ app.use(
 app.use('/api/registrations', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/payments/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
+app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));
+app.use('/api/auth/login', rateLimiter({ limit: 30, windowSeconds: 60 }));
 
 // Health Check
 app.get('/api/health', (c) => {
@@ -113,6 +118,9 @@ app.route('/api/config', configRouter);
 app.route('/api/registrations', registrationsRouter);
 app.route('/api/payments', paymentsRouter);
 app.route('/api/admin', adminRouter);
+app.route('/api/auth', authRouter);
+app.route('/api/squad', squadRouter);
+app.route('/api/judge', judgeRouter);
 
 // Global 404
 app.notFound((c) => {

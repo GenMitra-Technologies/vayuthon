@@ -1,35 +1,12 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
-import { timingSafeEqual } from '../utils/crypto.ts';
 import { parseToTimestamptz } from '../utils/timezone.ts';
+import { requireAuth } from '../middleware/auth.ts';
 
 export const adminRouter = new Hono<{ Bindings: Record<string, string> }>();
 
-// Strict Bearer Auth middleware for admin endpoints
-adminRouter.use('*', async (c, next) => {
-  const expectedToken = c.env.ADMIN_API_TOKEN;
-  if (
-    !expectedToken ||
-    expectedToken.trim().length < 32 ||
-    expectedToken.toLowerCase().includes('placeholder') ||
-    expectedToken.toLowerCase().includes('changeme')
-  ) {
-    console.error('CRITICAL: ADMIN_API_TOKEN is unconfigured or insecure (< 32 characters or default placeholder). Admin endpoints failing closed.');
-    return c.json({ success: false, error: 'Server misconfiguration: Admin authentication credential is not configured or insecure (< 32 characters).' }, 500);
-  }
-
-  const authHeader = c.req.header('Authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return c.json({ success: false, error: 'Unauthorized: Missing Bearer token in Authorization header' }, 401);
-  }
-
-  const token = authHeader.substring(7).trim();
-  if (!timingSafeEqual(token, expectedToken)) {
-    return c.json({ success: false, error: 'Forbidden: Invalid admin token' }, 403);
-  }
-
-  await next();
-});
+// Strict Bearer Auth middleware for admin endpoints (supports Supabase admin JWT and ADMIN_API_TOKEN)
+adminRouter.use('*', requireAuth(['admin']));
 
 /**
  * List all registrations with participant breakdowns
@@ -219,5 +196,66 @@ adminRouter.get('/export/csv', async (c) => {
     'Content-Type': 'text/csv; charset=UTF-8',
     'Content-Disposition': 'attachment; filename="vayuthon_v2_participants.csv"',
   });
+});
+
+/**
+ * List all users with role assignments
+ * GET /api/admin/users
+ */
+adminRouter.get('/users', async (c) => {
+  const db = new DatabaseService(c.env);
+  const profiles = await db.listAllUsers();
+
+  return c.json({
+    success: true,
+    totalUsers: profiles.length,
+    users: profiles.map((p: any) => ({
+      id: p.id,
+      email: p.email,
+      fullName: p.full_name,
+      role: p.role,
+      phone: p.phone,
+      organization: p.organization,
+      createdAt: p.created_at,
+    })),
+  });
+});
+
+/**
+ * Promote or update a user's role
+ * PATCH /api/admin/users/:id/role
+ */
+adminRouter.patch('/users/:id/role', async (c) => {
+  const userId = c.req.param('id');
+  let body: any;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const validRoles = ['admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer'];
+  if (!body.role || !validRoles.includes(body.role)) {
+    return c.json(
+      {
+        success: false,
+        error: `Invalid role specified. Allowed roles: [${validRoles.join(', ')}]`,
+      },
+      400
+    );
+  }
+
+  const db = new DatabaseService(c.env);
+  try {
+    const updated = await db.updateUserRole(userId, body.role);
+    return c.json({
+      success: true,
+      message: `User role updated to ${body.role}`,
+      user: updated,
+    });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error updating user role:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
 });
 

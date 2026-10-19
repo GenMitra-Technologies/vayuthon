@@ -125,3 +125,52 @@ export interface EventConfigResponse {
   };
   enabledPaymentGateways: string[];
 }
+
+// ============================================================================
+// Multi-Role & Auth Schemas
+// ============================================================================
+
+export const APP_ROLES = ['admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer'] as const;
+export type AppRole = (typeof APP_ROLES)[number];
+
+export const RegisterUserInputSchema = z.object({
+  email: z.string().email('Invalid email address').toLowerCase().trim(),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(100),
+  fullName: z.string().min(2, 'Full name must be at least 2 characters').max(100).trim(),
+  phone: z.string().min(10, 'Phone must be at least 10 digits').max(15).optional(),
+  role: z.enum(['admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer']).default('participant'),
+  organization: z.string().max(150).optional(),
+});
+
+export const LoginUserInputSchema = z.object({
+  email: z.string().email('Invalid email address').toLowerCase().trim(),
+  password: z.string().min(6, 'Password required'),
+});
+
+export const SubmitProjectInputSchema = z.object({
+  teamId: z.string().uuid('Invalid team ID'),
+  title: z.string().min(3, 'Project title required').max(150).trim(),
+  summary: z.string().min(10, 'Project summary required').max(1000).trim(),
+  githubUrl: z.string().url('Invalid GitHub URL').refine(u => u.includes('github.com') || u.includes('gitlab.com'), 'Must be a valid GitHub or GitLab URL'),
+  demoVideoUrl: z.string().url('Invalid video URL').optional().or(z.literal('')),
+  liveDemoUrl: z.string().url('Invalid live demo URL').optional().or(z.literal('')),
+  pitchDeckUrl: z.string().url('Invalid pitch deck URL').optional().or(z.literal('')),
+  techStack: z.array(z.string()).default([]),
+  hardwareBom: z.array(z.record(z.any())).default([]),
+});
+
+export const SubmitEvaluationInputSchema = z.object({
+  teamId: z.string().uuid('Invalid team ID'),
+  scoreInnovation: z.number().min(0).max(25),
+  scoreFeasibility: z.number().min(0).max(25),
+  scoreImpact: z.number().min(0).max(25),
+  scorePresentation: z.number().min(0).max(25),
+  privateFeedback: z.string().max(2000).optional(),
+  publicFeedback: z.string().max(2000).optional(),
+  status: z.enum(['draft', 'submitted']).default('submitted'),
+});
+
+export type RegisterUserInput = z.infer<typeof RegisterUserInputSchema>;
+export type LoginUserInput = z.infer<typeof LoginUserInputSchema>;
+export type SubmitProjectInput = z.infer<typeof SubmitProjectInputSchema>;
+export type SubmitEvaluationInput = z.infer<typeof SubmitEvaluationInputSchema>;

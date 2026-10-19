@@ -1,0 +1,130 @@
+import type { Context, Next } from 'hono';
+import { DatabaseService } from '../services/supabase.ts';
+import { timingSafeEqual } from '../utils/crypto.ts';
+import type { AppRole } from '../types/index.ts';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: AppRole;
+}
+
+declare module 'hono' {
+  interface ContextVariableMap {
+    user: AuthUser;
+    role: AppRole;
+  }
+}
+
+/**
+ * Authentication middleware with optional role-based access control.
+ * Supports:
+ * 1. Supabase Auth JWT / Mock Session tokens
+ * 2. Static ADMIN_API_TOKEN (for automated CI/CD and break-glass admin ops)
+ */
+export function requireAuth(allowedRoles?: AppRole[]) {
+  return async (c: Context<{ Bindings: Record<string, string> }>, next: Next) => {
+    const authHeader = c.req.header('Authorization');
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return c.json(
+        { success: false, error: 'Unauthorized: Missing or invalid Authorization header.' },
+        401
+      );
+    }
+
+    const token = authHeader.substring(7).trim();
+    if (!token) {
+      return c.json(
+        { success: false, error: 'Unauthorized: Bearer token cannot be empty.' },
+        401
+      );
+    }
+
+    // 1. For admin-only endpoints, enforce ADMIN_API_TOKEN configuration sanity
+    const isAdminOnly = allowedRoles && allowedRoles.length === 1 && allowedRoles[0] === 'admin';
+    const expectedAdminToken = c.env.ADMIN_API_TOKEN;
+
+    if (isAdminOnly) {
+      if (
+        !expectedAdminToken ||
+        expectedAdminToken.trim().length < 32 ||
+        expectedAdminToken.toLowerCase().includes('placeholder') ||
+        expectedAdminToken.toLowerCase().includes('changeme')
+      ) {
+        console.error('CRITICAL: ADMIN_API_TOKEN is unconfigured or insecure (< 32 characters or default placeholder). Admin endpoints failing closed.');
+        return c.json(
+          { success: false, error: 'Server misconfiguration: Admin authentication credential is not configured or insecure (< 32 characters).' },
+          500
+        );
+      }
+    }
+
+    // 2. Break-glass or configured static ADMIN_API_TOKEN validation
+    if (
+      expectedAdminToken &&
+      expectedAdminToken.length >= 32 &&
+      !expectedAdminToken.toLowerCase().includes('placeholder') &&
+      timingSafeEqual(token, expectedAdminToken)
+    ) {
+      const adminUser: AuthUser = {
+        id: 'system_admin',
+        email: 'admin@vayuthon.genmitra.com',
+        fullName: 'System Administrator',
+        role: 'admin',
+      };
+      c.set('user', adminUser);
+      c.set('role', 'admin');
+      return await next();
+    }
+
+    // 3. Validate token against DatabaseService (Supabase Auth / Mock)
+    const db = new DatabaseService(c.env);
+    let user: AuthUser | null = null;
+    try {
+      const u = await db.getUserByToken(token);
+      if (u) {
+        user = {
+          id: u.id,
+          email: u.email,
+          fullName: u.fullName,
+          role: u.role as AppRole,
+        };
+      }
+    } catch (err: any) {
+      console.error('[AuthMiddleware] Error validating token:', err.message);
+      return c.json(
+        { success: false, error: 'Unauthorized: Session verification failed.' },
+        401
+      );
+    }
+
+    if (!user) {
+      if (isAdminOnly) {
+        return c.json({ success: false, error: 'Forbidden: Invalid admin token' }, 403);
+      }
+      return c.json(
+        { success: false, error: 'Unauthorized: Invalid or expired session token.' },
+        401
+      );
+    }
+
+    // 3. Verify role permissions if restricted
+    if (allowedRoles && allowedRoles.length > 0) {
+      if (!allowedRoles.includes(user.role)) {
+        return c.json(
+          {
+            success: false,
+            error: `Forbidden: Role '${user.role}' does not have access to this resource. Required: [${allowedRoles.join(', ')}]`,
+          },
+          403
+        );
+      }
+    }
+
+    c.set('user', user);
+    c.set('role', user.role);
+
+    await next();
+  };
+}

@@ -1,0 +1,166 @@
+import { Hono } from 'hono';
+import { DatabaseService } from '../services/supabase.ts';
+import { requireAuth } from '../middleware/auth.ts';
+import { RegisterUserInputSchema, LoginUserInputSchema } from '../types/index.ts';
+
+export const authRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+/**
+ * Register a new user account
+ * POST /api/auth/register
+ */
+authRouter.post('/register', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const parseResult = RegisterUserInputSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json(
+      {
+        success: false,
+        error: 'Validation failed',
+        details: parseResult.error.errors.map((e) => ({
+          field: e.path.join('.'),
+          message: e.message,
+        })),
+      },
+      400
+    );
+  }
+
+  const input = parseResult.data;
+  const db = new DatabaseService(c.env);
+
+  try {
+    const result = await db.signUpUser({
+      email: input.email,
+      password: input.password,
+      fullName: input.fullName,
+      role: input.role,
+      phone: input.phone,
+      organization: input.organization,
+    });
+
+    return c.json(
+      {
+        success: true,
+        message: 'Registration successful',
+        user: result.user,
+        session: result.session,
+      },
+      201
+    );
+  } catch (err: any) {
+    console.error('[AuthRoute] Registration error:', err.message);
+    const msg = err.message || 'Registration failed';
+    const statusCode = msg.includes('already registered') ? 409 : 400;
+    return c.json({ success: false, error: msg }, statusCode);
+  }
+});
+
+/**
+ * Log in with existing credentials
+ * POST /api/auth/login
+ */
+authRouter.post('/login', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const parseResult = LoginUserInputSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json(
+      {
+        success: false,
+        error: 'Validation failed',
+        details: parseResult.error.errors.map((e) => ({
+          field: e.path.join('.'),
+          message: e.message,
+        })),
+      },
+      400
+    );
+  }
+
+  const input = parseResult.data;
+  const db = new DatabaseService(c.env);
+
+  try {
+    const result = await db.signInUser({
+      email: input.email,
+      password: input.password,
+    });
+
+    return c.json({
+      success: true,
+      message: 'Authentication successful',
+      user: result.user,
+      session: result.session,
+    });
+  } catch (err: any) {
+    console.warn('[AuthRoute] Login failed:', err.message);
+    return c.json({ success: false, error: 'Invalid email or password' }, 401);
+  }
+});
+
+/**
+ * Get current authenticated user session & profile
+ * GET /api/auth/me
+ */
+authRouter.get('/me', requireAuth(), async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const profile = await db.getProfile(user.id);
+
+  return c.json({
+    success: true,
+    user: {
+      ...user,
+      ...(profile ? { phone: profile.phone, organization: profile.organization, bio: profile.bio } : {}),
+    },
+  });
+});
+
+/**
+ * Update authenticated user's profile
+ * PATCH /api/auth/profile
+ */
+authRouter.patch('/profile', requireAuth(), async (c) => {
+  const user = c.get('user');
+  let body: any;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const allowedUpdates: Record<string, unknown> = {};
+  if (typeof body.fullName === 'string' && body.fullName.trim().length >= 2) {
+    allowedUpdates.full_name = body.fullName.trim();
+  }
+  if (typeof body.phone === 'string') {
+    allowedUpdates.phone = body.phone.trim();
+  }
+  if (typeof body.bio === 'string') {
+    allowedUpdates.bio = body.bio.trim();
+  }
+  if (typeof body.organization === 'string') {
+    allowedUpdates.organization = body.organization.trim();
+  }
+
+  const db = new DatabaseService(c.env);
+  const updated = await db.updateProfile(user.id, allowedUpdates);
+
+  return c.json({
+    success: true,
+    message: 'Profile updated successfully',
+    profile: updated,
+  });
+});

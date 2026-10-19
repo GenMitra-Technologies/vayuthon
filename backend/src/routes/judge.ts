@@ -1,0 +1,83 @@
+import { Hono } from 'hono';
+import { DatabaseService } from '../services/supabase.ts';
+import { requireAuth } from '../middleware/auth.ts';
+import { SubmitEvaluationInputSchema } from '../types/index.ts';
+
+export const judgeRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+// All judge endpoints require 'judge' or 'admin' role
+judgeRouter.use('*', requireAuth(['judge', 'admin']));
+
+/**
+ * List squads queued for evaluation with deliverables
+ * GET /api/judge/teams
+ */
+judgeRouter.get('/teams', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+
+  try {
+    const teams = await db.listTeamsForJudge(user.id);
+    return c.json({
+      success: true,
+      totalTeams: teams.length,
+      teams: teams.map((t: any) => ({
+        id: t.id,
+        teamName: t.team_name,
+        problemStatement: t.problem_statement_title,
+        medium: t.solution_medium,
+        status: t.status,
+        submission: t.submissions?.[0] || null,
+        myEvaluation: t.myEvaluation || null,
+      })),
+    });
+  } catch (err: any) {
+    console.error('[JudgeRoute] Error listing teams:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * Submit or update rubric scorecard for a squad
+ * POST /api/judge/evaluate
+ */
+judgeRouter.post('/evaluate', async (c) => {
+  const user = c.get('user');
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const parseResult = SubmitEvaluationInputSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json(
+      {
+        success: false,
+        error: 'Validation failed',
+        details: parseResult.error.errors.map((e) => ({
+          field: e.path.join('.'),
+          message: e.message,
+        })),
+      },
+      400
+    );
+  }
+
+  const input = parseResult.data;
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const evaluation = await db.submitEvaluation(user.id, editionSlug, input);
+    return c.json({
+      success: true,
+      message: 'Evaluation scorecard saved successfully!',
+      evaluation,
+    });
+  } catch (err: any) {
+    console.error('[JudgeRoute] Evaluation error:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});

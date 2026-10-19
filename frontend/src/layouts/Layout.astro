@@ -70,7 +70,11 @@ const {
           <li><a href="/#prizes">Prizes</a></li>
         </ul>
       </nav>
-      <div style="display: flex; gap: 12px; align-items: center;">
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <a href="/dashboard" id="nav-dash-link" class="btn-builder-white" style="padding: 9px 16px; font-size: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span id="nav-dash-text">Portal Login</span>
+        </a>
         <a href="/register" class="btn-builder" data-cfg="nav-reg-btn">
           <span data-cfg="nav-reg-text">Register Squad</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
@@ -93,10 +97,35 @@ const {
       <ul class="footer-links">
         <li><a href="mailto:vayuthon@genmitra.com" data-cfg="contact-email">vayuthon@genmitra.com</a></li>
         <li><a href="tel:+917399994699" data-cfg="contact-phone">+91 7399994699</a></li>
+        <li><a href="/login">Portal Login</a></li>
+        <li><a href="/dashboard">Dashboard Hub</a></li>
         <li><a href="/admin">Admin Portal</a></li>
         <li><a href="https://vayuthon.genmitra.com" data-cfg="contact-website" target="_blank" rel="noopener noreferrer">vayuthon.genmitra.com</a></li>
       </ul>
     </div>
   </footer>
+
+  <script>
+    // Dynamic navigation state: update Portal Login to Dashboard when authenticated
+    try {
+      const token = localStorage.getItem('vayuthon_token');
+      const userStr = localStorage.getItem('vayuthon_user');
+      const dashLink = document.getElementById('nav-dash-link');
+      const dashText = document.getElementById('nav-dash-text');
+
+      if (token && dashLink && dashText) {
+        if (userStr) {
+          const user = JSON.parse(userStr);
+          const roleLabel = (user.role || 'user').toUpperCase();
+          dashText.textContent = `${user.fullName?.split(' ')[0] || 'My'} Dashboard [${roleLabel}]`;
+        } else {
+          dashText.textContent = 'Dashboard ↗';
+        }
+        dashLink.setAttribute('href', '/dashboard');
+      }
+    } catch (e) {
+      // safe fallback
+    }
+  </script>
 </body>
 </html>
