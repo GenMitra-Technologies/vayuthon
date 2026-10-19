@@ -727,7 +727,7 @@ export default function RegistrationForm() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Chalapathi University"
+                  placeholder="e.g. Your College / University Name"
                   value={p.college}
                   onChange={(e) => updateParticipant(idx, 'college', e.target.value)}
                   style={{

@@ -385,7 +385,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
                 type="text"
                 value={organization}
                 onChange={(e) => setOrganization(e.target.value)}
-                placeholder="Chalapathi University / Org name"
+                placeholder="e.g. Your College / University / Organization"
                 style={{
                   width: '100%',
                   padding: '11px 14px',
