@@ -1,12 +1,12 @@
 ---
-import Layout from '../layouts/Layout.astro';
+import DashboardLayout from '../layouts/DashboardLayout.astro';
 import DashboardApp from '../components/DashboardApp';
 ---
 
-<Layout title="Dashboard Hub — VAYUTHON V2">
-  <section style="padding: 40px 0 80px;">
+<DashboardLayout title="Dashboard Hub — VAYUTHON V2">
+  <div class="dashboard-section">
     <div class="container">
       <DashboardApp client:only="react" />
     </div>
-  </section>
-</Layout>
+  </div>
+</DashboardLayout>

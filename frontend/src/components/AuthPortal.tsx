@@ -12,13 +12,13 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<'participant' | 'captain' | 'judge' | 'mentor'>('participant');
   const [organization, setOrganization] = useState('');
-  
+
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || 
-    (import.meta as any).env?.PUBLIC_API_URL || 
+  const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
+    (import.meta as any).env?.PUBLIC_API_URL ||
     'http://localhost:8787';
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -176,7 +176,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
             alignItems: 'center',
             gap: '8px',
           }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
             <span>{errorMsg}</span>
           </div>
         )}
@@ -194,7 +194,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
             alignItems: 'center',
             gap: '8px',
           }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
             <span>{successMsg}</span>
           </div>
         )}
@@ -261,7 +261,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
               }}
             >
               {loading ? 'Authenticating...' : 'Sign In to Dashboard'}
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
             </button>
           </form>
         ) : (
@@ -411,7 +411,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
               }}
             >
               {loading ? 'Creating Account...' : 'Complete Registration'}
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
             </button>
           </form>
         )}

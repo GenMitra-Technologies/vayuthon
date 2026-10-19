@@ -1,0 +1,86 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'Portal Hub — VAYUTHON V2',
+  description = 'Participant and Squad management workspace for VAYUTHON 2026.',
+} = Astro.props;
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="/vayuthon-logo.png" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Syne:wght@700;800;900&display=swap" rel="stylesheet" />
+</head>
+<body class="dashboard-body">
+  <div class="dot-pattern"></div>
+
+  <!-- Dedicated Application Workspace Header -->
+  <header class="app-header">
+    <div class="container app-header-inner">
+      <div class="app-brand-cluster">
+        <a href="/dashboard" class="app-brand-link">
+          <img src="/vayuthon-logo.png" alt="VAYUTHON Logo" class="brand-logo-img" />
+        </a>
+        <span class="app-portal-tag">// PORTAL WORKSPACE</span>
+      </div>
+
+      <div class="app-header-actions">
+        <a href="/" target="_blank" rel="noopener noreferrer" class="app-utility-link">
+          <span>Public Site</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
+        </a>
+        <a href="/contact" target="_blank" rel="noopener noreferrer" class="app-utility-link">
+          Helpdesk
+        </a>
+        <button id="appHeaderLogoutBtn" type="button" class="app-signout-btn">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="dashboard-main">
+    <slot />
+  </main>
+
+  <!-- Clean Minimalist Application Footer -->
+  <footer class="app-footer">
+    <div class="container app-footer-inner">
+      <div class="app-footer-left">
+        <span class="app-footer-badge">VAYUTHON 2026</span>
+        <span>BUILD ANY SOFTWARE &bull; SOLDER ANY HARDWARE &bull; DEFINE YOUR OWN CHALLENGE</span>
+      </div>
+      <div class="app-footer-right">
+        <a href="/guidelines" target="_blank" class="app-footer-link">Rules & Guidelines</a>
+        <span style="color: #CBD5E1;">&bull;</span>
+        <a href="/schedule" target="_blank" class="app-footer-link">24H Timeline</a>
+        <span style="color: #CBD5E1;">&bull;</span>
+        <a href="/contact" target="_blank" class="app-footer-link">Live Support</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Header logout action
+    const logoutBtn = document.getElementById('appHeaderLogoutBtn');
+    logoutBtn?.addEventListener('click', () => {
+      localStorage.removeItem('vayuthon_token');
+      localStorage.removeItem('vayuthon_user');
+      window.location.href = '/login';
+    });
+  </script>
+</body>
+</html>

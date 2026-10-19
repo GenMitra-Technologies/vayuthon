@@ -1,0 +1,262 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout 
+  title="Frequently Asked Questions (FAQ) — VAYUTHON 2026"
+  description="Instant answers to common questions about VAYUTHON 2026: registration fee, cross-college teams, food, stay, wifi, and the 10 Inspiration Sparks."
+>
+  <!-- Page Hero -->
+  <section class="page-hero">
+    <div class="container">
+      <div class="page-hero-eyebrow">
+        <span>// KNOWLEDGEBASE & HELP CENTER</span>
+      </div>
+      <h1 class="page-hero-title">Frequently Asked Questions</h1>
+      <p class="page-hero-desc">
+        Quick answers to everything regarding squad registration, payment fees, event duration, meals, campus Wi-Fi, allowed hardware, AI policies, and judging.
+      </p>
+
+      <!-- Live Search Bar -->
+      <div style="max-width: 580px; margin-top: 24px; position: relative;">
+        <input 
+          type="text" 
+          id="faqSearchInput"
+          placeholder="Search questions (e.g. fee, food, wifi, cross-college, sparks, certificates)..." 
+          style="width: 100%; padding: 14px 20px 14px 44px; border: 2px solid var(--text-main); border-radius: 12px; font-size: 14px; font-weight: 600; box-shadow: 3px 3px 0 var(--text-main); outline: none; background: #FFFFFF;"
+        />
+        <svg style="position: absolute; left: 16px; top: 16px; color: var(--text-muted);" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ Accordion List -->
+  <section style="padding: 48px 0 80px;">
+    <div class="container" style="max-width: 880px;">
+      
+      <!-- Category Filter Pills -->
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px;" id="faqCategoryFilters">
+        <button class="faq-filter-btn active" data-cat="all">All Topics (12)</button>
+        <button class="faq-filter-btn" data-cat="reg">Registration & Fees</button>
+        <button class="faq-filter-btn" data-cat="team">Team & Eligibility</button>
+        <button class="faq-filter-btn" data-cat="stay">Food, Stay & Wi-Fi</button>
+        <button class="faq-filter-btn" data-cat="sparks">Tracks & Sparks</button>
+        <button class="faq-filter-btn" data-cat="prizes">Judging & IP</button>
+      </div>
+
+      <div class="neo-accordion" id="faqAccordionList">
+        
+        <!-- FAQ 1 -->
+        <details class="accordion-item" data-cat="reg" open>
+          <summary class="accordion-summary">
+            <span>What is the registration fee for VAYUTHON 2026?</span>
+          </summary>
+          <div class="accordion-content">
+            The registration fee is fixed at <strong>₹999 per squad</strong>, regardless of whether your squad has 1, 2, 3, 4, or 5 members. It is not multiplied per participant. This covers full 24-hour hackathon entry, Wi-Fi access, Saturday Lunch, Saturday Dinner, and official certificates for all members.
+          </div>
+        </details>
+
+        <!-- FAQ 2 -->
+        <details class="accordion-item" data-cat="team">
+          <summary class="accordion-summary">
+            <span>Can students from different colleges form a squad together?</span>
+          </summary>
+          <div class="accordion-content">
+            <strong>Yes, absolutely!</strong> Cross-college squads are 100% permitted. You can team up with friends or colleagues from different institutions, branches, and academic years. Fresh graduates (Batch of 2024 onwards) can also team up with current students.
+          </div>
+        </details>
+
+        <!-- FAQ 3 -->
+        <details class="accordion-item" data-cat="team">
+          <summary class="accordion-summary">
+            <span>What is the minimum and maximum team size?</span>
+          </summary>
+          <div class="accordion-content">
+            A squad can consist of <strong>1 to 5 members</strong>. Solo builders are welcome, as well as multidisciplinary squads combining software, hardware, and design skills.
+          </div>
+        </details>
+
+        <!-- FAQ 4 -->
+        <details class="accordion-item" data-cat="stay">
+          <summary class="accordion-summary">
+            <span>What food and meals are provided during the event?</span>
+          </summary>
+          <div class="accordion-content">
+            Food is provided for <strong>Saturday Lunch</strong> and <strong>Saturday Dinner</strong>. Because the hackathon runs from Saturday morning to Sunday morning and wraps up, <strong>no Sunday breakfast is provided</strong>.
+          </div>
+        </details>
+
+        <!-- FAQ 5 -->
+        <details class="accordion-item" data-cat="stay">
+          <summary class="accordion-summary">
+            <span>Is internet access provided, and do we need LAN cables?</span>
+          </summary>
+          <div class="accordion-content">
+            <strong>Campus Wi-Fi connectivity is provided</strong> for all squads. Note that <strong>no wired LAN cables are supplied</strong>, so please ensure your development laptops have functional Wi-Fi adapters.
+          </div>
+        </details>
+
+        <!-- FAQ 6 -->
+        <details class="accordion-item" data-cat="stay">
+          <summary class="accordion-summary">
+            <span>Where is the venue located and how long does the event run?</span>
+          </summary>
+          <div class="accordion-content">
+            The venue is <strong>Chalapathi University, Mothdaka, Guntur District, Andhra Pradesh</strong>. The hackathon runs continuously from Saturday morning until Sunday morning.
+          </div>
+        </details>
+
+        <!-- FAQ 7 -->
+        <details class="accordion-item" data-cat="sparks">
+          <summary class="accordion-summary">
+            <span>Are there rigid mandatory tracks we must pick during registration?</span>
+          </summary>
+          <div class="accordion-content">
+            <strong>No!</strong> There are zero rigid locked tracks. We provide <strong>10 Inspiration Sparks</strong> as prompts to inspire your project. You can build across any spark or bring your own original challenge under Spark 10: Self Innovation (Wildcard).
+          </div>
+        </details>
+
+        <!-- FAQ 8 -->
+        <details class="accordion-item" data-cat="sparks">
+          <summary class="accordion-summary">
+            <span>What hardware components should squads bring?</span>
+          </summary>
+          <div class="accordion-content">
+            Squads must bring their own target hardware (Arduinos, ESP32, Raspberry Pis, sensors, soldering kits, jumper wires, motor drivers). Basic power outlets are available at squad tables, and squads are encouraged to bring an extension power strip.
+          </div>
+        </details>
+
+        <!-- FAQ 9 -->
+        <details class="accordion-item" data-cat="sparks">
+          <summary class="accordion-summary">
+            <span>Can we use pre-existing code and AI tools?</span>
+          </summary>
+          <div class="accordion-content">
+            You are free to use open source libraries, npm packages, and standard frameworks. AI tools (Copilot, ChatGPT, Claude) are permitted for assistance. However, all core application logic and circuit wiring must be built during the hackathon, and judges will question your squad on your architectural choices.
+          </div>
+        </details>
+
+        <!-- FAQ 10 -->
+        <details class="accordion-item" data-cat="prizes">
+          <summary class="accordion-summary">
+            <span>Who owns the Intellectual Property (IP) of the prototypes built?</span>
+          </summary>
+          <div class="accordion-content">
+            <strong>The participants retain 100% intellectual property ownership</strong> of everything they build. Neither the organizers nor the host university claim any rights, equity, or patents over your work.
+          </div>
+        </details>
+
+        <!-- FAQ 11 -->
+        <details class="accordion-item" data-cat="prizes">
+          <summary class="accordion-summary">
+            <span>What are the prizes and awards for VAYUTHON 2026?</span>
+          </summary>
+          <div class="accordion-content">
+            There are <strong>3 Podium Prizes: 1st, 2nd, and 3rd Place awarded via immediate Spot Cheques on stage</strong>. In addition, the <strong>1st Place Champion squad exclusively receives a Paid Internship offer</strong>! Furthermore, there is <strong>one exclusive Special Prize</strong> whose category criteria and details will be revealed live on stage at the venue during the event. Every attending builder who submits a project also receives a Certificate of Participation.
+          </div>
+        </details>
+
+        <!-- FAQ 12 -->
+        <details class="accordion-item" data-cat="prizes">
+          <summary class="accordion-summary">
+            <span>Will every participant receive a certificate?</span>
+          </summary>
+          <div class="accordion-content">
+            Yes! Every registered builder who attends and submits their prototype will receive an official verified <strong>Certificate of Participation</strong> endorsed by Chalapathi University and GenMitra Innovations LLP.
+          </div>
+        </details>
+
+        <!-- FAQ 12 -->
+        <details class="accordion-item" data-cat="reg">
+          <summary class="accordion-summary">
+            <span>Can we edit squad member details after registration?</span>
+          </summary>
+          <div class="accordion-content">
+            Yes. The team leader can log in to the <a href="/dashboard">VAYUTHON Dashboard</a> to update participant names and details until 48 hours prior to the event.
+          </div>
+        </details>
+
+      </div>
+
+      <!-- Helpdesk Banner -->
+      <div class="neo-card" style="margin-top: 48px; background: #0B0F19; color: #FFFFFF; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px;">
+        <div>
+          <h3 style="font-family: var(--font-display); font-size: 18px; font-weight: 800; color: #FFFFFF; margin: 0 0 6px;">
+            Have another question?
+          </h3>
+          <p style="font-size: 13px; color: #94A3B8; margin: 0;">
+            Our coordination team is available to assist via WhatsApp and phone.
+          </p>
+        </div>
+        <a href="/contact" class="btn-builder-orange">Contact Organizing Desk</a>
+      </div>
+
+    </div>
+  </section>
+
+  <style>
+    .faq-filter-btn {
+      background: var(--bg-white);
+      border: 1.5px solid var(--border-dark);
+      box-shadow: 2px 2px 0 var(--border-dark);
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: var(--font-body);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .faq-filter-btn:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 3px 3px 0 var(--border-dark);
+    }
+    .faq-filter-btn.active {
+      background: var(--text-main);
+      color: #FFFFFF;
+      box-shadow: 2px 2px 0 var(--brand-orange);
+      border-color: var(--text-main);
+    }
+  </style>
+
+  <script>
+    const searchInput = document.getElementById('faqSearchInput') as HTMLInputElement | null;
+    const filterBtns = document.querySelectorAll('.faq-filter-btn');
+    const items = document.querySelectorAll<HTMLDetailsElement>('.accordion-item');
+
+    let currentCategory = 'all';
+    let currentSearch = '';
+
+    function applyFilter() {
+      items.forEach((item) => {
+        const text = item.textContent?.toLowerCase() || '';
+        const cat = item.getAttribute('data-cat') || '';
+
+        const matchesCat = currentCategory === 'all' || cat === currentCategory;
+        const matchesSearch = !currentSearch || text.includes(currentSearch);
+
+        if (matchesCat && matchesSearch) {
+          item.style.display = 'block';
+          if (currentSearch) item.open = true;
+        } else {
+          item.style.display = 'none';
+        }
+      });
+    }
+
+    searchInput?.addEventListener('input', (e) => {
+      currentSearch = (e.target as HTMLInputElement).value.toLowerCase().trim();
+      applyFilter();
+    });
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        filterBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentCategory = btn.getAttribute('data-cat') || 'all';
+        applyFilter();
+      });
+    });
+  </script>
+</Layout>

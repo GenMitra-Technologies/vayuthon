@@ -1,9 +1,9 @@
 ---
-import Layout from '../layouts/Layout.astro';
+import DashboardLayout from '../layouts/DashboardLayout.astro';
 ---
 
-<Layout title="Admin Operations Portal — VAYUTHON V2">
-  <section style="padding: 50px 0 80px;">
+<DashboardLayout title="Admin Operations Portal — VAYUTHON V2">
+  <div class="dashboard-section">
     <div class="container">
       <div class="section-head" style="text-align: left; margin-bottom: 30px;">
         <span class="section-eyebrow">// OPERATIONS CONSOLE</span>
@@ -72,7 +72,7 @@ import Layout from '../layouts/Layout.astro';
         </div>
       </div>
     </div>
-  </section>
+  </div>
 
   <script>
     const apiBase = (import.meta as any).env?.PUBLIC_API_URL || 'http://localhost:8787';
@@ -180,4 +180,4 @@ import Layout from '../layouts/Layout.astro';
       }
     });
   </script>
-</Layout>
+</DashboardLayout>

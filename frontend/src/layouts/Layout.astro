@@ -57,31 +57,153 @@ const {
       <div class="brand-cluster">
         <a href="/" style="text-decoration: none; display: flex; align-items: center; gap: 12px;">
           <img src="/vayuthon-logo.png" alt="VAYUTHON Logo" class="brand-logo-img" />
-          <span class="maker-label">OPEN INNOVATION 2026</span>
         </a>
       </div>
       <nav aria-label="Main Navigation">
         <ul class="nav-menu">
-          <li><a href="/#open-mandate">The Movement</a></li>
-          <li><a href="/#build-what">Software & Hardware</a></li>
-          <li><a href="/#sparks">Inspiration Sparks</a></li>
-          <li><a href="/#journey">24H Sprint</a></li>
-          <li><a href="/#rules">Rules & Safety</a></li>
-          <li><a href="/#prizes">Prizes</a></li>
+          <li><a href="/tracks">Tracks</a></li>
+          <li><a href="/prizes">Prizes</a></li>
+          <li><a href="/schedule">Schedule</a></li>
+          <li><a href="/guidelines">Guidelines</a></li>
+          <li class="nav-dropdown-item">
+            <button type="button" class="nav-dropdown-trigger" id="moreDropdownTrigger" aria-expanded="false" aria-haspopup="true">
+              <span>More</span>
+              <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="nav-dropdown-menu" id="moreDropdownMenu" role="menu">
+              <div class="nav-dropdown-header">// EVENT INFORMATION</div>
+              <a href="/venue" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">📍</div>
+                <div>
+                  <div class="dropdown-link-title">Venue & Stay</div>
+                  <div class="dropdown-link-desc">Campus location, travel routes & free accommodation</div>
+                </div>
+              </a>
+              <a href="/sponsors" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🤝</div>
+                <div>
+                  <div class="dropdown-link-title">Sponsors & Partners</div>
+                  <div class="dropdown-link-desc">Partner network, grant sponsors & industry allies</div>
+                </div>
+              </a>
+              <a href="/faq" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">❓</div>
+                <div>
+                  <div class="dropdown-link-title">FAQ Knowledgebase</div>
+                  <div class="dropdown-link-desc">Hardware, food, team rules & submission questions</div>
+                </div>
+              </a>
+              <div class="nav-dropdown-divider"></div>
+              <a href="/about" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">⚡</div>
+                <div>
+                  <div class="dropdown-link-title">About VAYUTHON</div>
+                  <div class="dropdown-link-desc">24-hour open innovation at Chalapathi University</div>
+                </div>
+              </a>
+              <a href="/contact" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">📞</div>
+                <div>
+                  <div class="dropdown-link-title">Helpdesk & Contact</div>
+                  <div class="dropdown-link-desc">Direct organizers hotline, email & campus support</div>
+                </div>
+              </a>
+            </div>
+          </li>
         </ul>
       </nav>
-      <div style="display: flex; gap: 10px; align-items: center;">
-        <a href="/dashboard" id="nav-dash-link" class="btn-builder-white" style="padding: 9px 16px; font-size: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+      <div class="nav-actions">
+        <a href="/dashboard" id="nav-dash-link" class="btn-builder-white nav-action-dash">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           <span id="nav-dash-text">Portal Login</span>
         </a>
-        <a href="/register" class="btn-builder" data-cfg="nav-reg-btn">
-          <span data-cfg="nav-reg-text">Register Squad</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        <a href="/register" class="btn-builder nav-action-register" data-cfg="nav-reg-btn">
+          <span class="nav-reg-text-full" data-cfg="nav-reg-text">Register Squad</span>
+          <span class="nav-reg-text-compact">Register</span>
+          <svg class="nav-reg-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
         </a>
+        <button id="mobileNavBtn" class="mobile-nav-toggle" aria-label="Open Navigation Menu" aria-expanded="false" aria-controls="mobileDrawer" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+        </button>
       </div>
     </div>
   </header>
+
+  <!-- Mobile Drawer Menu -->
+  <div id="mobileDrawerOverlay" class="mobile-drawer-overlay"></div>
+  <aside id="mobileDrawer" class="mobile-drawer" aria-label="Mobile Navigation" aria-hidden="true">
+    <div class="mobile-drawer-header">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <img src="/vayuthon-logo.png" alt="VAYUTHON" style="height: 28px; width: auto;" />
+        <span style="font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--brand-indigo);">EXPLORE</span>
+      </div>
+      <button id="mobileDrawerClose" class="mobile-drawer-close" aria-label="Close Navigation Menu" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="mobile-drawer-body">
+      <ul class="mobile-drawer-links">
+        <li><a href="/">Home</a></li>
+        <li><a href="/tracks">Innovation Tracks</a></li>
+        <li><a href="/prizes">Prize Pool & Bounties</a></li>
+        <li><a href="/schedule">24H Timeline</a></li>
+        <li><a href="/guidelines">Rules & Eligibility</a></li>
+
+        <!-- Mobile Expandable More Dropdown -->
+        <li class="mobile-drawer-accordion-item">
+          <button type="button" id="mobileMoreAccordionBtn" class="mobile-drawer-accordion-btn" aria-expanded="false" aria-controls="mobileMoreAccordionPanel">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span>More Information</span>
+            </div>
+            <svg class="mobile-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div id="mobileMoreAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileMoreAccordionBtn">
+            <ul class="mobile-drawer-sublinks">
+              <li>
+                <a href="/venue">
+                  <span class="sublink-icon">📍</span>
+                  <span>Venue, Travel & Stay</span>
+                </a>
+              </li>
+              <li>
+                <a href="/sponsors">
+                  <span class="sublink-icon">🤝</span>
+                  <span>Sponsors & Partners</span>
+                </a>
+              </li>
+              <li>
+                <a href="/faq">
+                  <span class="sublink-icon">❓</span>
+                  <span>FAQ Knowledgebase</span>
+                </a>
+              </li>
+              <li>
+                <a href="/about">
+                  <span class="sublink-icon">⚡</span>
+                  <span>About VAYUTHON</span>
+                </a>
+              </li>
+              <li>
+                <a href="/contact">
+                  <span class="sublink-icon">📞</span>
+                  <span>Helpdesk & Contact</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+      <div class="mobile-drawer-actions">
+        <a href="/register" class="btn-builder-orange" style="justify-content: center; text-align: center;">Register Squad Now</a>
+        <a href="/login" id="mobileDrawerDashLink" class="btn-builder-white" style="justify-content: center; text-align: center;">
+          <span id="mobileDrawerDashText">Portal Login / Dashboard</span>
+        </a>
+        <button id="mobileDrawerSignOutBtn" type="button" class="btn-builder-white" style="display: none; justify-content: center; text-align: center; color: #DC2626; border-color: #FCA5A5; cursor: pointer;">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </aside>
 
   <main id="main-content">
     <slot />
@@ -90,42 +212,323 @@ const {
   <!-- Footer -->
   <footer>
     <div class="container footer-inner">
-      <div class="footer-brand">
-        <img src="/genmitra-logo.png" alt="GenMitra Innovations LLP" style="height: 26px; width: auto; filter: brightness(0) invert(1);" />
-        <span data-cfg="footer-venue">Organized by GenMitra Innovations LLP &bull; Host: Chalapathi University, AP</span>
+      <div class="footer-grid-nav">
+        <div>
+          <div class="footer-col-title">Innovation</div>
+          <ul class="footer-col-links">
+            <li><a href="/tracks">Problem Statements</a></li>
+            <li><a href="/guidelines">Rules & Eligibility</a></li>
+            <li><a href="/schedule">24H Schedule</a></li>
+            <li><a href="/prizes">Prize Bounties</a></li>
+          </ul>
+        </div>
+        <div>
+          <div class="footer-col-title">Logistics & Stay</div>
+          <ul class="footer-col-links">
+            <li><a href="/venue">Campus Location & Stay</a></li>
+            <li><a href="/faq">Search FAQ</a></li>
+            <li><a href="/contact">Emergency Helpdesk</a></li>
+          </ul>
+        </div>
+        <div>
+          <div class="footer-col-title">Ecosystem</div>
+          <ul class="footer-col-links">
+            <li><a href="/about">About VAYUTHON</a></li>
+            <li><a href="/sponsors">Sponsor & Partner</a></li>
+            <li><a href="https://vayuthon.genmitra.com" data-cfg="contact-website" target="_blank" rel="noopener noreferrer">Official Portal</a></li>
+          </ul>
+        </div>
+        <div>
+          <div class="footer-col-title">Squad Hub</div>
+          <ul class="footer-col-links">
+            <li><a href="/register">Register Squad</a></li>
+            <li><a href="/login">Portal Login</a></li>
+            <li><a href="/dashboard">Dashboard Hub</a></li>
+            <li><a href="/admin">Admin Desk</a></li>
+          </ul>
+        </div>
       </div>
-      <ul class="footer-links">
-        <li><a href="mailto:vayuthon@genmitra.com" data-cfg="contact-email">vayuthon@genmitra.com</a></li>
-        <li><a href="tel:+917399994699" data-cfg="contact-phone">+91 7399994699</a></li>
-        <li><a href="/login">Portal Login</a></li>
-        <li><a href="/dashboard">Dashboard Hub</a></li>
-        <li><a href="/admin">Admin Portal</a></li>
-        <li><a href="https://vayuthon.genmitra.com" data-cfg="contact-website" target="_blank" rel="noopener noreferrer">vayuthon.genmitra.com</a></li>
-      </ul>
+
+      <div style="width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;">
+        <div class="footer-brand">
+          <img src="/genmitra-logo.png" alt="GenMitra Innovations LLP" style="height: 26px; width: auto; filter: brightness(0) invert(1);" />
+          <span data-cfg="footer-venue">Organized by GenMitra Innovations LLP &bull; Host: Chalapathi University, AP</span>
+        </div>
+        <ul class="footer-links" style="display: flex; gap: 16px; list-style: none; padding: 0; margin: 0;">
+          <li><a href="mailto:vayuthon@genmitra.com" data-cfg="contact-email">vayuthon@genmitra.com</a></li>
+          <li><a href="tel:+917399994699" data-cfg="contact-phone">+91 7399994699</a></li>
+        </ul>
+      </div>
     </div>
   </footer>
 
+  <!-- Auth Notification Toast / Modal -->
+  <div id="authNoticeBackdrop" class="auth-notice-backdrop" style="display: none;">
+    <div class="auth-notice-card" id="authNoticeCard">
+      <div class="auth-notice-icon-box" id="authNoticeIcon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div style="flex: 1;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
+          <h3 id="authNoticeTitle" style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0; color: #0B0F19;">Email Verified Successfully!</h3>
+          <span id="authNoticePill" style="background: rgba(16, 185, 129, 0.15); color: #059669; font-size: 10px; font-family: var(--font-mono); font-weight: 700; padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(16, 185, 129, 0.3);">VERIFIED</span>
+        </div>
+        <p id="authNoticeBody" style="font-size: 13px; color: #475569; margin: 0 0 12px; line-height: 1.5;">
+          Your email address has been confirmed. Setting up your authenticated builder session...
+        </p>
+        <div id="authNoticeActions" style="display: flex; align-items: center; gap: 12px;">
+          <a href="/dashboard" id="authNoticeBtn" class="btn-builder-orange" style="padding: 8px 18px; font-size: 12px; text-decoration: none; border-radius: 6px; font-weight: 700;">
+            Go to Dashboard Now →
+          </a>
+          <span id="authNoticeCountdown" style="font-size: 12px; color: #64748B; font-family: var(--font-mono);">Redirecting in 3s...</span>
+        </div>
+      </div>
+      <button id="authNoticeClose" type="button" aria-label="Close notification" style="background: transparent; border: none; cursor: pointer; color: #94A3B8; padding: 4px; line-height: 1;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+  </div>
+
   <script>
-    // Dynamic navigation state: update Portal Login to Dashboard when authenticated
+    // 1. Supabase Auth Hash & Email Verification Handler
+    try {
+      const rawHash = window.location.hash.startsWith('#') ? window.location.hash.substring(1) : window.location.hash;
+      const hashParams = new URLSearchParams(rawHash);
+      const searchParams = new URLSearchParams(window.location.search);
+
+      const accessToken = hashParams.get('access_token');
+      const refreshToken = hashParams.get('refresh_token');
+      const errorCode = hashParams.get('error') || hashParams.get('error_code') || searchParams.get('error');
+      const errorDesc = hashParams.get('error_description') || searchParams.get('error_description');
+
+      const modal = document.getElementById('authNoticeBackdrop');
+      const titleEl = document.getElementById('authNoticeTitle');
+      const bodyEl = document.getElementById('authNoticeBody');
+      const pillEl = document.getElementById('authNoticePill');
+      const iconEl = document.getElementById('authNoticeIcon');
+      const btnEl = document.getElementById('authNoticeBtn');
+      const countdownEl = document.getElementById('authNoticeCountdown');
+      const closeEl = document.getElementById('authNoticeClose');
+
+      closeEl?.addEventListener('click', () => {
+        if (modal) modal.style.display = 'none';
+      });
+
+      if (errorCode && modal && titleEl && bodyEl && pillEl && iconEl && btnEl) {
+        modal.style.display = 'flex';
+        pillEl.textContent = 'LINK ERROR';
+        pillEl.style.background = 'rgba(239, 68, 68, 0.15)';
+        pillEl.style.color = '#DC2626';
+        pillEl.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+        iconEl.style.background = '#FEE2E2';
+        iconEl.style.color = '#DC2626';
+        iconEl.style.borderColor = '#DC2626';
+        iconEl.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+        titleEl.textContent = 'Verification Link Expired or Invalid';
+        bodyEl.textContent = decodeURIComponent(errorDesc || 'The email confirmation link has expired or has already been used. Please log in or request a new verification link.');
+        btnEl.textContent = 'Go to Sign In →';
+        btnEl.setAttribute('href', '/login');
+        if (countdownEl) countdownEl.style.display = 'none';
+
+        window.history.replaceState(null, '', window.location.pathname);
+      } else if (accessToken && modal && titleEl && bodyEl && pillEl && btnEl) {
+        // 1. Store session tokens
+        localStorage.setItem('vayuthon_token', accessToken);
+        if (refreshToken) {
+          localStorage.setItem('vayuthon_refresh_token', refreshToken);
+        }
+
+        // 2. Display verification success card
+        modal.style.display = 'flex';
+        titleEl.textContent = '🎉 Email Verified Successfully!';
+        pillEl.textContent = 'ACTIVE';
+        bodyEl.textContent = 'Your email address has been confirmed and your builder account is active. Connecting your profile...';
+        
+        // Clean hash from URL for safety & clean look
+        window.history.replaceState(null, '', window.location.pathname);
+
+        // 3. Fetch profile and update UI
+        const apiBase = (window as any).PUBLIC_API_URL || 'http://localhost:8787';
+        fetch(`${apiBase}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data.success && data.user) {
+            localStorage.setItem('vayuthon_user', JSON.stringify(data.user));
+            const roleUpper = (data.user.role || 'BUILDER').toUpperCase();
+            bodyEl.textContent = `Welcome, ${data.user.fullName}! Your ${roleUpper} account is active. Redirecting to your dashboard...`;
+            
+            // Update navigation immediately
+            const dashLink = document.getElementById('nav-dash-link');
+            const dashText = document.getElementById('nav-dash-text');
+            const drawerDashLink = document.getElementById('mobileDrawerDashLink');
+            const drawerDashText = document.getElementById('mobileDrawerDashText');
+            const dashLabel = `${data.user.fullName?.split(' ')[0] || 'My'} Dashboard [${roleUpper}]`;
+            if (dashLink && dashText) {
+              dashText.textContent = dashLabel;
+              dashLink.setAttribute('href', '/dashboard');
+            }
+            if (drawerDashLink && drawerDashText) {
+              drawerDashText.textContent = dashLabel;
+              drawerDashLink.setAttribute('href', '/dashboard');
+            }
+          }
+        })
+        .catch(() => {});
+
+        // 4. Countdown to redirect
+        let secondsLeft = 3;
+        const timer = setInterval(() => {
+          secondsLeft -= 1;
+          if (countdownEl) {
+            countdownEl.textContent = `Redirecting in ${secondsLeft}s...`;
+          }
+          if (secondsLeft <= 0) {
+            clearInterval(timer);
+            window.location.href = '/dashboard';
+          }
+        }, 1000);
+      }
+    } catch (err) {
+      console.warn('[VAYUTHON Auth Callback]', err);
+    }
+
+    // 2. Dynamic navigation state: update Portal Login to Dashboard when authenticated
     try {
       const token = localStorage.getItem('vayuthon_token');
       const userStr = localStorage.getItem('vayuthon_user');
       const dashLink = document.getElementById('nav-dash-link');
       const dashText = document.getElementById('nav-dash-text');
+      const drawerDashLink = document.getElementById('mobileDrawerDashLink');
+      const drawerDashText = document.getElementById('mobileDrawerDashText');
 
-      if (token && dashLink && dashText) {
+      if (token) {
+        let label = 'Dashboard ↗';
         if (userStr) {
           const user = JSON.parse(userStr);
           const roleLabel = (user.role || 'user').toUpperCase();
-          dashText.textContent = `${user.fullName?.split(' ')[0] || 'My'} Dashboard [${roleLabel}]`;
-        } else {
-          dashText.textContent = 'Dashboard ↗';
+          label = `${user.fullName?.split(' ')[0] || 'My'} Dashboard [${roleLabel}]`;
         }
-        dashLink.setAttribute('href', '/dashboard');
+        if (dashLink && dashText) {
+          dashText.textContent = label;
+          dashLink.setAttribute('href', '/dashboard');
+        }
+        if (drawerDashLink && drawerDashText) {
+          drawerDashText.textContent = label;
+          drawerDashLink.setAttribute('href', '/dashboard');
+        }
+        const signOutBtn = document.getElementById('mobileDrawerSignOutBtn');
+        if (signOutBtn) {
+          signOutBtn.style.display = 'flex';
+          signOutBtn.addEventListener('click', () => {
+            localStorage.removeItem('vayuthon_token');
+            localStorage.removeItem('vayuthon_user');
+            window.location.href = '/login';
+          });
+        }
       }
     } catch (e) {
       // safe fallback
     }
+
+    // 3. Mobile drawer toggle & accessibility controller
+    const mobileBtn = document.getElementById('mobileNavBtn');
+    const mobileDrawer = document.getElementById('mobileDrawer');
+    const mobileOverlay = document.getElementById('mobileDrawerOverlay');
+    const mobileClose = document.getElementById('mobileDrawerClose');
+
+    function openMobileDrawer() {
+      mobileDrawer?.classList.add('open');
+      mobileOverlay?.classList.add('open');
+      mobileBtn?.setAttribute('aria-expanded', 'true');
+      mobileDrawer?.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeMobileDrawer() {
+      mobileDrawer?.classList.remove('open');
+      mobileOverlay?.classList.remove('open');
+      mobileBtn?.setAttribute('aria-expanded', 'false');
+      mobileDrawer?.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    }
+
+    mobileBtn?.addEventListener('click', openMobileDrawer);
+    mobileClose?.addEventListener('click', closeMobileDrawer);
+    mobileOverlay?.addEventListener('click', closeMobileDrawer);
+
+    // Close on Escape key press
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && mobileDrawer?.classList.contains('open')) {
+        closeMobileDrawer();
+      }
+    });
+
+    // Close drawer when any nav link inside is tapped
+    mobileDrawer?.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => {
+        closeMobileDrawer();
+      });
+    });
+
+    // 4. Active Navigation Link Highlighting
+    try {
+      const currentPath = window.location.pathname.replace(/\/$/, '') || '/';
+      const dropdownPaths = ['/venue', '/sponsors', '/faq', '/about', '/contact'];
+      if (dropdownPaths.includes(currentPath)) {
+        document.getElementById('moreDropdownTrigger')?.classList.add('active');
+        const mobileMoreBtn = document.getElementById('mobileMoreAccordionBtn');
+        const mobileMorePanel = document.getElementById('mobileMoreAccordionPanel');
+        mobileMoreBtn?.classList.add('active', 'open');
+        mobileMorePanel?.classList.add('open');
+        mobileMoreBtn?.setAttribute('aria-expanded', 'true');
+      }
+      document.querySelectorAll('.nav-menu a, .mobile-drawer-links a, .dropdown-link, .mobile-drawer-sublinks a').forEach((link) => {
+        const linkPath = link.getAttribute('href')?.replace(/\/$/, '') || '/';
+        if (linkPath === currentPath) {
+          link.classList.add('active');
+        }
+      });
+    } catch (e) {
+      // safe fallback
+    }
+
+    // 5. Desktop More Dropdown Click & Outside Click Controller
+    const dropdownTrigger = document.getElementById('moreDropdownTrigger');
+    const dropdownMenu = document.getElementById('moreDropdownMenu');
+
+    dropdownTrigger?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = dropdownMenu?.classList.toggle('open');
+      dropdownTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
+    document.addEventListener('click', (e) => {
+      if (dropdownMenu?.classList.contains('open') && !dropdownMenu.contains(e.target as Node) && e.target !== dropdownTrigger) {
+        dropdownMenu.classList.remove('open');
+        dropdownTrigger?.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && dropdownMenu?.classList.contains('open')) {
+        dropdownMenu.classList.remove('open');
+        dropdownTrigger?.setAttribute('aria-expanded', 'false');
+        dropdownTrigger?.focus();
+      }
+    });
+
+    // 6. Mobile Drawer More Accordion Toggle Controller
+    const mobileMoreBtn = document.getElementById('mobileMoreAccordionBtn');
+    const mobileMorePanel = document.getElementById('mobileMoreAccordionPanel');
+
+    mobileMoreBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = mobileMorePanel?.classList.toggle('open');
+      mobileMoreBtn?.classList.toggle('open', isOpen);
+      mobileMoreBtn?.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
   </script>
 </body>
 </html>

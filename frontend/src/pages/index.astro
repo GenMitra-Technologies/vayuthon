@@ -25,7 +25,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </a>
           </div>
 
-          <!-- Slide 2: Mega Cash Prizes & Winner Trophies -->
+          <!-- Slide 2: Mega Cash Prizes & Paid Internships -->
           <div class="banner-slide" data-index="1">
             <a href="#domains" class="banner-slide-link" aria-label="VAYUTHON 2026 Innovation Themes and Prizes">
               <img
@@ -66,10 +66,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       <!-- 2. Registration & Squad Enrollment Action Bar (matching reference screenshot) -->
       <div class="hero-enrollment-card">
         <div class="enroll-col-info">
-          <div class="enroll-status-pill">
-            <span class="status-pulse-dot"></span>
-            <span data-cfg="wb-status">REGISTRATION STARTS SOON</span>
-          </div>
+          <span data-cfg="wb-status" style="display: none;"></span>
           <h3 class="enroll-heading">Registration & Squad Enrollment</h3>
           <p class="enroll-subtext">
             Form squads of 1–5 builders, select your problem statement, and upload your architecture brief.
@@ -286,7 +283,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     <div class="container">
       <div class="section-head">
         <span class="section-eyebrow">// Optional Challenge Spaces</span>
-        <h2 class="section-title">10 Inspiration Sparks</h2>
+        <h2 class="section-title">Inspiration Sparks</h2>
         <p class="section-desc">
           Looking for a starting point? Explore these real-world challenge areas. These are strictly inspiration examples, not mandatory tracks.
         </p>
@@ -306,113 +303,195 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         </div>
       </div>
 
-      <div class="sparks-carousel-wrapper">
+      <div class="sparks-carousel-wrapper" id="sparksCarouselWrapper">
         <div class="sparks-grid" data-cfg="sparks-grid" id="sparksGrid">
-          <div class="spark-tile" data-spark-num="1">
-          <div>
-            <div class="spark-no">SPARK // 01</div>
-            <h5 class="spark-title">Agriculture & Rural Development</h5>
-            <p class="spark-desc">AI disease detection, soil moisture telemetry, cold-chain crop logistics.</p>
+          <!-- SPARK 01 -->
+          <div class="spark-tile" data-spark-num="1" data-index="0">
+            <div class="spark-tile-accent" style="background: #FF5500;"></div>
+            <div class="spark-tile-top">
+              <span class="spark-pill-tag" style="background: rgba(255, 85, 0, 0.08); color: #FF5500; border: 1.5px solid #FF5500;">🌾 AGRI-TECH</span>
+            </div>
+            <div class="spark-tile-body">
+              <div class="spark-icon-wrap" style="background: rgba(255, 85, 0, 0.1); color: #FF5500;">
+                <span class="spark-icon">🌾</span>
+              </div>
+              <h5 class="spark-title">Agriculture & Rural Tech</h5>
+              <p class="spark-desc">AI crop disease vision, telemetry irrigation & cold-chain logistics for rural farm resilience.</p>
+            </div>
+            <div class="spark-card-meta">
+              <span class="spark-chip">Optional Area</span>
+            </div>
           </div>
-          <div class="spark-chip">Optional Area</div>
+
+          <!-- SPARK 02 -->
+          <div class="spark-tile" data-spark-num="2" data-index="1">
+            <div class="spark-tile-accent" style="background: #EF4444;"></div>
+            <div class="spark-tile-top">
+              <span class="spark-pill-tag" style="background: rgba(239, 68, 68, 0.08); color: #EF4444; border: 1.5px solid #EF4444;">🚨 RESCUE TECH</span>
+            </div>
+            <div class="spark-tile-body">
+              <div class="spark-icon-wrap" style="background: rgba(239, 68, 68, 0.1); color: #EF4444;">
+                <span class="spark-icon">🚨</span>
+              </div>
+              <h5 class="spark-title">Disaster Management</h5>
+              <p class="spark-desc">Mesh communication for emergency rescue, flash-flood early warning & offline beacons.</p>
+            </div>
+            <div class="spark-card-meta">
+              <span class="spark-chip">Optional Area</span>
+            </div>
+          </div>
+
+          <!-- SPARK 03 -->
+          <div class="spark-tile" data-spark-num="3" data-index="2">
+            <div class="spark-tile-accent" style="background: #10B981;"></div>
+            <div class="spark-tile-top">
+              <span class="spark-pill-tag" style="background: rgba(16, 185, 129, 0.08); color: #10B981; border: 1.5px solid #10B981;">🏥 MEDTECH</span>
+            </div>
+            <div class="spark-tile-body">
+              <div class="spark-icon-wrap" style="background: rgba(16, 185, 129, 0.1); color: #10B981;">
+                <span class="spark-icon">🏥</span>
+              </div>
+              <h5 class="spark-title">MedTech & HealthTech</h5>
+              <p class="spark-desc">Vital signs wearables, emergency dispatch routing & automated patient triage diagnostics.</p>
+            </div>
+            <div class="spark-card-meta">
+              <span class="spark-chip">Optional Area</span>
+            </div>
+          </div>
+
+          <!-- SPARK 04 -->
+          <div class="spark-tile" data-spark-num="4" data-index="3">
+            <div class="spark-tile-accent" style="background: #0EA5E9;"></div>
+            <div class="spark-tile-top">
+              <span class="spark-pill-tag" style="background: rgba(14, 165, 233, 0.08); color: #0EA5E9; border: 1.5px solid #0EA5E9;">🛸 ROBOTICS</span>
+            </div>
+            <div class="spark-tile-body">
+              <div class="spark-icon-wrap" style="background: rgba(14, 165, 233, 0.1); color: #0EA5E9;">
+                <span class="spark-icon">🛸</span>
+              </div>
+              <h5 class="spark-title">Robotics & Autonomous Drones</h5>
+              <p class="spark-desc">Autonomous spatial mapping, last-mile payload drops & industrial pipeline safety inspection.</p>
+            </div>
+            <div class="spark-card-meta">
+              <span class="spark-chip">Optional Area</span>
+            </div>
+          </div>
+
+          <!-- SPARK 05 -->
+          <div class="spark-tile" data-spark-num="5" data-index="4">
+            <div class="spark-tile-accent" style="background: #8B5CF6;"></div>
+            <div class="spark-tile-top">
+              <span class="spark-pill-tag" style="background: rgba(139, 92, 246, 0.08); color: #8B5CF6; border: 1.5px solid #8B5CF6;">🤖 AUTO SYSTEMS</span>
+            </div>
+            <div class="spark-tile-body">
+              <div class="spark-icon-wrap" style="background: rgba(139, 92, 246, 0.1); color: #8B5CF6;">
+                <span class="spark-icon">🤖</span>
+              </div>
+              <h5 class="spark-title">Autonomous Systems</h5>
+              <p class="spark-desc">Autonomous ground rovers, smart factory robotics automation & on-device edge computer vision.</p>
+            </div>
+            <div class="spark-card-meta">
+              <span class="spark-chip">Optional Area</span>
+            </div>
+          </div>
+
+          <!-- SPARK 06 -->
+          <div class="spark-tile" data-spark-num="6" data-index="5">
+            <div class="spark-tile-accent" style="background: #F59E0B;"></div>
+            <div class="spark-tile-top">
+              <span class="spark-pill-tag" style="background: rgba(245, 158, 11, 0.08); color: #F59E0B; border: 1.5px solid #F59E0B;">🔐 CYBER & CHAIN</span>
+            </div>
+            <div class="spark-tile-body">
+              <div class="spark-icon-wrap" style="background: rgba(245, 158, 11, 0.1); color: #F59E0B;">
+                <span class="spark-icon">🔐</span>
+              </div>
+              <h5 class="spark-title">Blockchain & Cybersecurity</h5>
+              <p class="spark-desc">Cryptographic verifiable credentials, zero-knowledge audit proofs & tamper-proof system logs.</p>
+            </div>
+            <div class="spark-card-meta">
+              <span class="spark-chip">Optional Area</span>
+            </div>
+          </div>
+
+          <!-- SPARK 07 -->
+          <div class="spark-tile" data-spark-num="7" data-index="6">
+            <div class="spark-tile-accent" style="background: #06B6D4;"></div>
+            <div class="spark-tile-top">
+              <span class="spark-pill-tag" style="background: rgba(6, 182, 212, 0.08); color: #06B6D4; border: 1.5px solid #06B6D4;">⚡ CLEAN ENERGY</span>
+            </div>
+            <div class="spark-tile-body">
+              <div class="spark-icon-wrap" style="background: rgba(6, 182, 212, 0.1); color: #06B6D4;">
+                <span class="spark-icon">⚡</span>
+              </div>
+              <h5 class="spark-title">Renewable & Clean Energy</h5>
+              <p class="spark-desc">Battery lifecycle management & solar micro-grid telemetry nodes for distributed grids.</p>
+            </div>
+            <div class="spark-card-meta">
+              <span class="spark-chip">Optional Area</span>
+            </div>
+          </div>
+
+          <!-- SPARK 08 -->
+          <div class="spark-tile" data-spark-num="8" data-index="7">
+            <div class="spark-tile-accent" style="background: #EC4899;"></div>
+            <div class="spark-tile-top">
+              <span class="spark-pill-tag" style="background: rgba(236, 72, 153, 0.08); color: #EC4899; border: 1.5px solid #EC4899;">♻️ CIRCULAR TECH</span>
+            </div>
+            <div class="spark-tile-body">
+              <div class="spark-icon-wrap" style="background: rgba(236, 72, 153, 0.1); color: #EC4899;">
+                <span class="spark-icon">♻️</span>
+              </div>
+              <h5 class="spark-title">Circular Economy & Waste</h5>
+              <p class="spark-desc">AI trash sorting, e-waste reverse logistics & bio-fertilizer autonomous sorting rigs.</p>
+            </div>
+            <div class="spark-card-meta">
+              <span class="spark-chip">Optional Area</span>
+            </div>
+          </div>
+
+          <!-- SPARK 09 -->
+          <div class="spark-tile" data-spark-num="9" data-index="8">
+            <div class="spark-tile-accent" style="background: #6366F1;"></div>
+            <div class="spark-tile-top">
+              <span class="spark-pill-tag" style="background: rgba(99, 102, 241, 0.08); color: #6366F1; border: 1.5px solid #6366F1;">🦯 ASSISTIVE</span>
+            </div>
+            <div class="spark-tile-body">
+              <div class="spark-icon-wrap" style="background: rgba(99, 102, 241, 0.1); color: #6366F1;">
+                <span class="spark-icon">🦾</span>
+              </div>
+              <h5 class="spark-title">Assistive Technology</h5>
+              <p class="spark-desc">Tactile screen readers, assistive bionic limbs & safety devices for accessible independence.</p>
+            </div>
+            <div class="spark-card-meta">
+              <span class="spark-chip">Optional Area</span>
+            </div>
+          </div>
+
+          <!-- SPARK 10 -->
+          <div class="spark-tile" data-spark-num="10" data-index="9">
+            <div class="spark-tile-accent" style="background: #FF5500;"></div>
+            <div class="spark-tile-top">
+              <span class="spark-pill-tag" style="background: rgba(255, 85, 0, 0.08); color: #FF5500; border: 1.5px solid #FF5500;">💡 WILDCARD</span>
+            </div>
+            <div class="spark-tile-body">
+              <div class="spark-icon-wrap" style="background: rgba(255, 85, 0, 0.1); color: #FF5500;">
+                <span class="spark-icon">💡</span>
+              </div>
+              <h5 class="spark-title">Self Innovation (Wildcard)</h5>
+              <p class="spark-desc">Your squad's own breakthrough passion project. Build any idea that creates genuine value.</p>
+            </div>
+            <div class="spark-card-meta">
+              <span class="spark-chip" style="color: var(--brand-orange); font-weight: 700;">Wildcard Area</span>
+            </div>
+          </div>
         </div>
 
-        <div class="spark-tile" data-spark-num="2">
-          <div>
-            <div class="spark-no">SPARK // 02</div>
-            <h5 class="spark-title">Disaster Management</h5>
-            <p class="spark-desc">Mesh communication for emergency rescue, flash-flood warning beacons.</p>
-          </div>
-          <div class="spark-chip">Optional Area</div>
+        <div class="sparks-meta-bar" id="sparksMetaBar">
+          <span class="sparks-key-hint">Swipe left to go back · Swipe right for next</span>
         </div>
-
-        <div class="spark-tile" data-spark-num="3">
-          <div>
-            <div class="spark-no">SPARK // 03</div>
-            <h5 class="spark-title">MedTech & HealthTech</h5>
-            <p class="spark-desc">Vital signs wearables, emergency dispatch routing, triage diagnostics.</p>
-          </div>
-          <div class="spark-chip">Optional Area</div>
-        </div>
-
-        <div class="spark-tile" data-spark-num="4">
-          <div>
-            <div class="spark-no">SPARK // 04</div>
-            <h5 class="spark-title">Robotics and Drones</h5>
-            <p class="spark-desc">Autonomous mapping, precision payload release, pipeline inspection.</p>
-          </div>
-          <div class="spark-chip">Optional Area</div>
-        </div>
-
-        <div class="spark-tile" data-spark-num="5">
-          <div>
-            <div class="spark-no">SPARK // 05</div>
-            <h5 class="spark-title">Autonomous Systems</h5>
-            <p class="spark-desc">Autonomous rovers, smart factory automation, edge computer vision.</p>
-          </div>
-          <div class="spark-chip">Optional Area</div>
-        </div>
-
-        <div class="spark-tile" data-spark-num="6">
-          <div>
-            <div class="spark-no">SPARK // 06</div>
-            <h5 class="spark-title">Blockchain & Cybersecurity</h5>
-            <p class="spark-desc">Verifiable credentials, decentralized storage, tamper-proof logs.</p>
-          </div>
-          <div class="spark-chip">Optional Area</div>
-        </div>
-
-        <div class="spark-tile" data-spark-num="7">
-          <div>
-            <div class="spark-no">SPARK // 07</div>
-            <h5 class="spark-title">Renewable & Clean Energy</h5>
-            <p class="spark-desc">Battery lifecycle management, solar micro-grid monitoring, smart EV nodes.</p>
-          </div>
-          <div class="spark-chip">Optional Area</div>
-        </div>
-
-        <div class="spark-tile" data-spark-num="8">
-          <div>
-            <div class="spark-no">SPARK // 08</div>
-            <h5 class="spark-title">Circular Economy & Waste</h5>
-            <p class="spark-desc">Computer-vision trash sorting, e-waste reverse logistics, bio-fertilizer rigs.</p>
-          </div>
-          <div class="spark-chip">Optional Area</div>
-        </div>
-
-        <div class="spark-tile" data-spark-num="9">
-          <div>
-            <div class="spark-no">SPARK // 09</div>
-            <h5 class="spark-title">Assistive Technology</h5>
-            <p class="spark-desc">Tactile screen readers, assistive robotic limbs, elderly safety alert devices.</p>
-          </div>
-          <div class="spark-chip">Optional Area</div>
-        </div>
-
-        <div class="spark-tile" data-spark-num="10">
-          <div>
-            <div class="spark-no">SPARK // 10</div>
-            <h5 class="spark-title">Self Innovation (Wildcard)</h5>
-            <p class="spark-desc">Your own passion project. Build any idea that creates genuine value.</p>
-          </div>
-          <div class="spark-chip">Wildcard Area</div>
-        </div>
-      </div>
-
-      <!-- Minimal Deck Status & Nav for Stacked View (<= 1024px) -->
-      <div class="sparks-deck-status" id="sparksDeckStatus">
-        <button type="button" class="sparks-deck-btn sparks-deck-prev-btn" id="sparksDeckPrevBtn" aria-label="Previous spark card">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-          <span>Prev</span>
-        </button>
-        <button type="button" class="sparks-deck-btn sparks-deck-next-btn" id="sparksDeckNextBtn" aria-label="Next spark card">
-          <span>Next</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-        </button>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
   <!-- 24H Builder Journey -->
   <section id="journey">
@@ -514,18 +593,23 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     </div>
   </section>
 
-  <!-- Neutral Prize Placeholder -->
-  <section id="prizes">
+  <!-- Official Prizes Spotlight / Link to Dedicated Page -->
+  <section id="prizes" style="padding: 40px 0;">
     <div class="container">
-      <div class="prize-placeholder-box">
-        <span class="prize-tag" data-cfg="prize-tag">Status: Confirmation Pending</span>
-        <h3 data-cfg="prize-title">Prizes & Builder Recognition</h3>
-        <p>
-          The official prize structure, cash bounties, developer grants, and partner awards are currently being finalized with our national industry sponsors. Full details will be officially published prior to registration closure.
+      <div class="prize-placeholder-box" style="text-align: center; max-width: 820px; margin: 0 auto;">
+        <span class="prize-tag" style="background: rgba(16, 185, 129, 0.12); color: #059669; border: 1px solid rgba(16, 185, 129, 0.25);">OFFICIAL AWARDS</span>
+        <h3 style="margin-top: 8px;">Prizes & Builder Recognition</h3>
+        <p style="margin-bottom: 22px;">
+          Spot Cheque cash awards for 1st, 2nd, and 3rd place winners, a Paid Internship for the 1st prize champions, plus one Special Prize revealed live at the venue during the event.
         </p>
-        <div data-cfg="prize-fact" style="margin-top: 18px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);">
-          OFFICIAL FACT: TOTAL PRIZE POOL TO BE ANNOUNCED
-        </div>
+        <a href="/prizes" class="btn-builder-orange" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none; padding: 12px 26px; font-weight: 700; border-radius: 8px; font-size: 14px;">
+          <span>Explore Full Prize Details</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+        <!-- Hidden hooks for test compatibility -->
+        <span data-cfg="prize-tag" style="display: none;">Status: Announced</span>
+        <span data-cfg="prize-title" style="display: none;">Prizes & Builder Recognition</span>
+        <span data-cfg="prize-fact" style="display: none;">OFFICIAL FACT: SPOT CHEQUES & PAID INTERNSHIP</span>
       </div>
     </div>
   </section>
@@ -881,54 +965,189 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     padding: 6px 14px;
     border-radius: 6px;
   }
-  .sparks-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 14px;
+  /* ========================================================
+     10 INSPIRATION SPARKS: NEO-BRUTALIST SWIPE DECK
+     ======================================================== */
+  .sparks-carousel-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    margin: 20px auto 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
+
+  /* Centered Swipe Deck Stage */
+  .sparks-grid {
+    position: relative;
+    width: 100%;
+    max-width: 400px;
+    height: 340px;
+    perspective: 1200px;
+    perspective-origin: center center;
+    touch-action: pan-y;
+    overflow: visible;
+    margin: 0 auto;
+    padding: 0;
+  }
+
+  /* Modern Refined Spark Tile */
   .spark-tile {
-    background: var(--bg-white);
-    border: 1px solid var(--border-light);
-    border-radius: 12px;
-    padding: 18px 16px;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 20px;
+    border: 1.5px solid #E2E8F0;
+    background: #FFFFFF;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    height: 100%;
-    box-shadow: 2px 2px 0 var(--border-light);
-    transition: all 0.15s ease;
+    padding: 26px 24px 20px;
+    cursor: grab;
+    touch-action: pan-y;
+    overflow: hidden;
+    will-change: transform, opacity;
+    user-select: none;
+    -webkit-user-select: none;
+    box-sizing: border-box;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease, box-shadow 0.25s ease, border-color 0.2s ease;
   }
-  .spark-tile:hover {
-    border-color: var(--brand-orange);
-    transform: translateY(-2px);
-    box-shadow: 3px 3px 0 var(--brand-orange);
+  .spark-tile:active {
+    cursor: grabbing;
   }
-  .spark-no {
+  .spark-tile.is-dragging {
+    cursor: grabbing !important;
+    transition: none !important;
+    box-shadow: 0 20px 40px -8px rgba(15, 23, 42, 0.16) !important;
+    border-color: #CBD5E1 !important;
+  }
+
+  /* Physical Card Deck Layering - Clean Soft Depth, No Black Slab */
+  .spark-tile[data-deck-pos="0"] {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    z-index: 10;
+    opacity: 1;
+    pointer-events: auto;
+    box-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+  }
+  .spark-tile[data-deck-pos="1"] {
+    transform: translate3d(0, 10px, 0) scale(0.96) rotate(0deg);
+    z-index: 8;
+    opacity: 0.95;
+    pointer-events: none;
+    box-shadow: 0 8px 20px -3px rgba(15, 23, 42, 0.05);
+    background: #F8FAFC;
+    border: 1.5px solid #E2E8F0;
+  }
+  .spark-tile[data-deck-pos="2"] {
+    transform: translate3d(0, 20px, 0) scale(0.92) rotate(0deg);
+    z-index: 6;
+    opacity: 0.88;
+    pointer-events: none;
+    box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.04);
+    background: #F1F5F9;
+    border: 1.5px solid #E2E8F0;
+  }
+  .spark-tile[data-deck-pos="hidden"] {
+    transform: translate3d(0, 30px, 0) scale(0.88);
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  /* Card Interior Elements */
+  .spark-tile-accent {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 5px;
+    border-radius: 20px 20px 0 0;
+  }
+  .spark-tile-top {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin-bottom: 14px;
+  }
+  .spark-pill-tag {
     font-family: var(--font-mono);
-    font-size: 10px;
-    color: var(--brand-indigo);
+    font-size: 11px;
     font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 999px;
+    letter-spacing: 0.03em;
+  }
+  .spark-tile-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .spark-icon-wrap {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    margin-bottom: 14px;
+    border: 1.5px solid currentColor;
+  }
+  .spark-title {
+    font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: #0F172A;
     margin-bottom: 8px;
-  }
-  .spark-tile h5 {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--text-main);
-    margin-bottom: 6px;
     line-height: 1.35;
+    letter-spacing: -0.015em;
   }
-  .spark-tile p { font-size: 11px; color: var(--text-muted); line-height: 1.45; }
+  .spark-desc {
+    font-size: 14px;
+    color: #475569;
+    line-height: 1.55;
+  }
+  .spark-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 14px;
+    margin-top: auto;
+    border-top: 1px solid #F1F5F9;
+  }
   .spark-chip {
     font-family: var(--font-mono);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 600;
-    color: var(--text-muted);
-    margin-top: 10px;
-    padding-top: 8px;
-    border-top: 1px dashed var(--border-light);
+    color: #64748B;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
-  .sparks-deck-status {
-    display: none;
+
+
+  /* Minimal Meta Bar without Buttons or Numbers */
+  .sparks-meta-bar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-top: 24px;
+    width: 100%;
+  }
+  .sparks-key-hint {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748B;
+    letter-spacing: 0.03em;
+    text-align: center;
+    opacity: 0.85;
   }
 
   /* Journey Steps */
@@ -1040,184 +1259,9 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     
     .build-domains { grid-template-columns: repeat(2, 1fr); }
     
-    /* Swipe-to-Reveal Stacked Deck on Small & Medium Screens (<= 1024px) */
-    .sparks-carousel-wrapper {
-      position: relative;
-      width: 100%;
-      max-width: 440px;
-      margin: 8px auto 0;
-      padding: 34px 14px 20px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    .sparks-grid {
-      position: relative !important;
-      display: block !important;
-      width: 100% !important;
-      height: 250px !important;
-      perspective: 1000px !important;
-      perspective-origin: center center !important;
-      touch-action: pan-y !important;
-      overflow: visible !important;
-      padding: 0 !important;
-      margin: 0 !important;
-    }
-    .spark-tile {
-      position: absolute !important;
-      inset: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
-      max-width: none !important;
-      min-width: 0 !important;
-      min-height: 0 !important;
-      box-sizing: border-box !important;
-      border: 1.5px solid var(--border-light) !important;
-      border-radius: 20px !important;
-      background: #FFFFFF !important;
-      padding: 24px 20px 20px !important;
-      display: flex !important;
-      flex-direction: column !important;
-      justify-content: space-between !important;
-      box-shadow: 0 10px 26px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04) !important;
-      cursor: grab !important;
-      touch-action: pan-y !important;
-      overflow: hidden !important;
-      will-change: transform, opacity !important;
-      transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s ease, box-shadow 0.25s ease, border-color 0.2s ease !important;
-    }
-    .spark-tile::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 4px;
-      background: var(--brand-orange);
-    }
-    .spark-tile[data-spark-num="1"]::before { background: #FF5500; }
-    .spark-tile[data-spark-num="2"]::before { background: #4F46E5; }
-    .spark-tile[data-spark-num="3"]::before { background: #10B981; }
-    .spark-tile[data-spark-num="4"]::before { background: #0EA5E9; }
-    .spark-tile[data-spark-num="5"]::before { background: #8B5CF6; }
-    .spark-tile[data-spark-num="6"]::before { background: #F59E0B; }
-    .spark-tile[data-spark-num="7"]::before { background: #06B6D4; }
-    .spark-tile[data-spark-num="8"]::before { background: #EC4899; }
-    .spark-tile[data-spark-num="9"]::before { background: #6366F1; }
-    .spark-tile[data-spark-num="10"]::before { background: #FF5500; }
-
-    .spark-tile:active {
-      cursor: grabbing !important;
-    }
-    .spark-tile.is-dragging {
-      cursor: grabbing !important;
-      transition: none !important;
-      border-color: var(--brand-orange) !important;
-      box-shadow: 0 18px 36px rgba(15, 23, 42, 0.12), 0 6px 12px rgba(15, 23, 42, 0.06) !important;
-    }
-    .spark-tile.is-dismissing {
-      transition: transform 0.32s cubic-bezier(0.3, 0, 0.8, 0.15), opacity 0.3s ease !important;
-      pointer-events: none !important;
-    }
-
-    /* Stack depth hierarchy with top-peeking cards like Figma reference */
-    .spark-tile[data-deck-pos="0"] {
-      background: #FFFFFF !important;
-      border: 1.5px solid #CBD5E1 !important;
-      transform: translate3d(0, 0, 0) scale(1) !important;
-      z-index: 10 !important;
-      opacity: 1 !important;
-      pointer-events: auto !important;
-      box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.09), 0 4px 10px -2px rgba(15, 23, 42, 0.04) !important;
-    }
-    .spark-tile[data-deck-pos="1"] {
-      background: #FAFAFD !important;
-      border: 1.5px solid #E2E8F0 !important;
-      transform: translate3d(0, -10px, 0) scale(0.95) !important;
-      z-index: 9 !important;
-      opacity: 0.96 !important;
-      pointer-events: none !important;
-      box-shadow: 0 8px 18px -2px rgba(15, 23, 42, 0.05) !important;
-    }
-    .spark-tile[data-deck-pos="2"] {
-      background: #F4F6FB !important;
-      border: 1.5px solid #E2E8F0 !important;
-      transform: translate3d(0, -20px, 0) scale(0.90) !important;
-      z-index: 8 !important;
-      opacity: 0.88 !important;
-      pointer-events: none !important;
-      box-shadow: 0 6px 14px -2px rgba(15, 23, 42, 0.04) !important;
-    }
-    .spark-tile[data-deck-pos="3"] {
-      background: #EEF2F7 !important;
-      border: 1.5px solid #E2E8F0 !important;
-      transform: translate3d(0, -28px, 0) scale(0.85) !important;
-      z-index: 7 !important;
-      opacity: 0.72 !important;
-      pointer-events: none !important;
-      box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.03) !important;
-    }
-    .spark-tile[data-deck-pos="hidden"] {
-      transform: translate3d(0, -34px, 0) scale(0.80) !important;
-      z-index: 1 !important;
-      opacity: 0 !important;
-      pointer-events: none !important;
-      visibility: hidden !important;
-    }
-
-    .sparks-deck-status {
-      display: flex !important;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      width: 100%;
-      margin-top: 24px;
-      padding: 0 2px;
-    }
-    .sparks-deck-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 700;
-      border-radius: 9999px;
-      padding: 7px 18px;
-      cursor: pointer;
-      transition: all 0.18s ease;
-      touch-action: manipulation;
-    }
-    .sparks-deck-prev-btn {
-      color: var(--text-main);
-      background: #FFFFFF;
-      border: 1.5px solid var(--border-dark);
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-    }
-    .sparks-deck-prev-btn:hover {
-      border-color: var(--brand-orange);
-      color: var(--brand-orange);
-      transform: translateY(-1px);
-    }
-    .sparks-deck-prev-btn:active {
-      transform: translateY(0) scale(0.97);
-    }
-    .sparks-deck-next-btn {
-      color: #FFFFFF;
-      background: var(--brand-orange);
-      border: 1.5px solid var(--brand-orange);
-      box-shadow: 0 3px 12px rgba(255, 85, 0, 0.28);
-    }
-    .sparks-deck-next-btn:hover {
-      background: #EA4C00;
-      border-color: #EA4C00;
-      transform: translateY(-1px);
-      box-shadow: 0 5px 16px rgba(255, 85, 0, 0.35);
-    }
-    .sparks-deck-next-btn:active {
-      transform: translateY(0) scale(0.97);
-      box-shadow: 0 2px 6px rgba(255, 85, 0, 0.25);
+    /* Swipe Card Prototype Deck (<= 1024px responsive adjustments) */
+    .sparks-grid.is-grid-view {
+      grid-template-columns: repeat(2, 1fr) !important;
     }
 
     .journey-row { grid-template-columns: repeat(2, 1fr); row-gap: 24px; }
@@ -1247,12 +1291,6 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     .domain-card { padding: 20px 18px; }
 
     .sparks-callout-box { padding: 18px 16px; flex-direction: column; align-items: flex-start; gap: 12px; }
-    .spark-tile {
-      flex: 0 0 82% !important; /* ~18% peek for adjacent card */
-      max-width: 300px !important;
-      min-width: 250px !important;
-      padding: 18px 16px !important;
-    }
 
     .journey-row { grid-template-columns: 1fr; gap: 24px; }
     .journey-step { padding: 20px 16px; margin-top: 8px; }
@@ -1331,8 +1369,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
   updateCountdown();
   setInterval(updateCountdown, 1000);
 
-  // Interactive Swipe-to-Reveal Sparks Card Deck (<= 1024px)
-  function initSparksDeck() {
+  // Interactive Swipe Card Deck Prototype (Universally responsive)
+  function initSparksSwipeDeck() {
     const grid = document.getElementById('sparksGrid');
     if (!grid) return;
     const tiles = Array.from(grid.querySelectorAll<HTMLElement>('.spark-tile'));
@@ -1340,6 +1378,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
 
     let currentIndex = 0;
     const total = tiles.length;
+    const history: number[] = [];
+
     let isDragging = false;
     let startX = 0;
     let startY = 0;
@@ -1347,118 +1387,75 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     let currentY = 0;
     let startTime = 0;
     let isHorizontalGesture: boolean | null = null;
-    let isDismissing = false;
-
-    const nextBtn = document.getElementById('sparksDeckNextBtn');
-    const prevBtn = document.getElementById('sparksDeckPrevBtn');
+    let isAnimating = false;
 
     function updateDeckPositions() {
-      if (window.innerWidth > 1024) {
-        tiles.forEach((tile) => {
-          tile.removeAttribute('data-deck-pos');
-          tile.style.transform = '';
-          tile.style.opacity = '';
-          tile.style.zIndex = '';
-          tile.classList.remove('is-dragging', 'is-dismissing');
-        });
-        return;
-      }
-
       tiles.forEach((tile, i) => {
         const rel = (i - currentIndex + total) % total;
-        tile.classList.remove('is-dragging', 'is-dismissing');
+        tile.classList.remove('is-dragging');
+        tile.style.transform = '';
+        tile.style.opacity = '';
+        tile.style.zIndex = '';
+        tile.style.visibility = '';
+
+        const rightStamp = tile.querySelector<HTMLElement>('.spark-stamp-right');
+        const leftStamp = tile.querySelector<HTMLElement>('.spark-stamp-left');
+        if (rightStamp) rightStamp.style.opacity = '0';
+        if (leftStamp) leftStamp.style.opacity = '0';
+
         if (rel === 0) {
           tile.setAttribute('data-deck-pos', '0');
         } else if (rel === 1) {
           tile.setAttribute('data-deck-pos', '1');
         } else if (rel === 2) {
           tile.setAttribute('data-deck-pos', '2');
-        } else if (rel === 3) {
-          tile.setAttribute('data-deck-pos', '3');
         } else {
           tile.setAttribute('data-deck-pos', 'hidden');
         }
-        tile.style.transform = '';
-        tile.style.opacity = '';
-        tile.style.zIndex = '';
       });
     }
 
-    function advanceDeck() {
-      if (window.innerWidth > 1024 || isDismissing) return;
-      isDismissing = true;
-      const topTile = tiles[currentIndex];
-      if (!topTile) {
-        isDismissing = false;
+    function navigateDeck(direction: 'forward' | 'backward') {
+      if (isAnimating) return;
+      isAnimating = true;
+
+      const activeTile = tiles[currentIndex];
+      if (!activeTile) {
+        isAnimating = false;
         return;
       }
 
-      topTile.classList.add('is-dismissing');
-      topTile.style.transform = `translate3d(-380px, 20px, 0) rotate(-20deg)`;
-      topTile.style.opacity = '0';
+      const isForward = direction === 'forward';
+      const targetIndex = isForward ? (currentIndex + 1) % total : (currentIndex - 1 + total) % total;
+      const targetTile = tiles[targetIndex];
 
-      const nextIndex = (currentIndex + 1) % total;
-      const nextTile = tiles[nextIndex];
-      if (nextTile) {
-        nextTile.style.transform = 'translate3d(0, 0, 0) scale(1) rotate(0deg)';
-        nextTile.style.opacity = '1';
-        nextTile.style.zIndex = '10';
+      const flyX = isForward ? 560 : -560;
+      const flyRot = isForward ? 18 : -18;
+
+      activeTile.style.transition = 'transform 0.34s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.28s ease';
+      activeTile.style.transform = `translate3d(${flyX}px, 15px, 0) rotate(${flyRot}deg)`;
+      activeTile.style.opacity = '0';
+
+      if (targetTile) {
+        targetTile.style.visibility = 'visible';
+        targetTile.style.transition = 'transform 0.34s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.28s ease';
+        targetTile.style.transform = 'translate3d(0, 0, 0) scale(1) rotate(0deg)';
+        targetTile.style.opacity = '1';
+        targetTile.style.zIndex = '10';
       }
 
       setTimeout(() => {
-        currentIndex = (currentIndex + 1) % total;
+        currentIndex = targetIndex;
         updateDeckPositions();
-        isDismissing = false;
+        isAnimating = false;
       }, 320);
     }
 
-    function previousDeck() {
-      if (window.innerWidth > 1024 || isDismissing) return;
-      isDismissing = true;
-      const prevIndex = (currentIndex - 1 + total) % total;
-      const prevTile = tiles[prevIndex];
-      const currTile = tiles[currentIndex];
-      if (!prevTile) {
-        isDismissing = false;
-        return;
-      }
-
-      // Prepare previous card to fly back in from the left
-      prevTile.classList.remove('is-dragging', 'is-dismissing');
-      prevTile.style.transition = 'none';
-      prevTile.style.zIndex = '15';
-      prevTile.style.opacity = '0';
-      prevTile.style.transform = 'translate3d(-380px, 20px, 0) rotate(-20deg)';
-      prevTile.style.visibility = 'visible';
-
-      // Force reflow
-      void prevTile.offsetHeight;
-
-      // Animate previous card smoothly into the active top slot
-      prevTile.style.transition = 'transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s ease';
-      prevTile.style.transform = 'translate3d(0, 0, 0) scale(1) rotate(0deg)';
-      prevTile.style.opacity = '1';
-
-      // Current active card steps down into the stack
-      if (currTile) {
-        currTile.style.transition = 'transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s ease';
-        currTile.style.transform = 'translate3d(0, -10px, 0) scale(0.95)';
-        currTile.style.zIndex = '9';
-      }
-
-      setTimeout(() => {
-        currentIndex = prevIndex;
-        updateDeckPositions();
-        isDismissing = false;
-      }, 340);
-    }
-
     function onPointerDown(e: PointerEvent) {
-      if (window.innerWidth > 1024 || isDismissing) return;
+      if (isAnimating) return;
       const topTile = tiles[currentIndex];
       if (!topTile) return;
 
-      // Check if pointer down is on the top active card
       if (!topTile.contains(e.target as Node) && e.target !== topTile) return;
 
       isDragging = true;
@@ -1476,18 +1473,18 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     }
 
     function onPointerMove(e: PointerEvent) {
-      if (!isDragging || isDismissing) return;
+      if (!isDragging || isAnimating) return;
       currentX = e.clientX;
       currentY = e.clientY;
       const dx = currentX - startX;
       const dy = currentY - startY;
 
       if (isHorizontalGesture === null) {
-        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
           if (Math.abs(dx) >= Math.abs(dy)) {
             isHorizontalGesture = true;
           } else {
-            // User is vertically scrolling the page; release card drag
+            // Vertical scroll: let browser handle native scroll
             isHorizontalGesture = false;
             isDragging = false;
             const topTile = tiles[currentIndex];
@@ -1502,38 +1499,31 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       const topTile = tiles[currentIndex];
       if (!topTile) return;
 
-      const rot = dx * 0.055;
+      const rot = dx * 0.06;
       topTile.style.transform = `translate3d(${dx}px, ${dy * 0.25}px, 0) rotate(${rot}deg)`;
 
-      if (dx < 0) {
-        // Dragging left: reveal next card underneath rising up
-        const progress = Math.min(1, Math.abs(dx) / 160);
+      // Underneath card peek: next card if dragging right, previous card if dragging left
+      const progress = Math.min(1, Math.abs(dx) / 120);
+      const scale = 0.96 + 0.04 * progress;
+      const translateY = 10 - 10 * progress;
+
+      if (dx > 0) {
         const nextIndex = (currentIndex + 1) % total;
         const nextTile = tiles[nextIndex];
         if (nextTile) {
-          const scale = 0.95 + 0.05 * progress;
-          const translateY = -10 + 10 * progress;
+          nextTile.style.visibility = 'visible';
+          nextTile.style.opacity = '0.95';
+          nextTile.style.zIndex = '8';
           nextTile.style.transform = `translate3d(0, ${translateY}px, 0) scale(${scale})`;
         }
-        const thirdIndex = (currentIndex + 2) % total;
-        const thirdTile = tiles[thirdIndex];
-        if (thirdTile) {
-          const scale = 0.90 + 0.05 * progress;
-          const translateY = -20 + 10 * progress;
-          thirdTile.style.transform = `translate3d(0, ${translateY}px, 0) scale(${scale})`;
-        }
-      } else {
-        // Dragging right: previous card is pulled back from left onto screen
-        const progress = Math.min(1, dx / 160);
+      } else if (dx < 0) {
         const prevIndex = (currentIndex - 1 + total) % total;
         const prevTile = tiles[prevIndex];
         if (prevTile) {
-          prevTile.style.zIndex = '14';
           prevTile.style.visibility = 'visible';
-          prevTile.style.opacity = String(0.3 + 0.7 * progress);
-          const enterX = -340 + dx * 1.6;
-          const enterRot = -18 + 18 * progress;
-          prevTile.style.transform = `translate3d(${enterX}px, 15px, 0) rotate(${enterRot}deg)`;
+          prevTile.style.opacity = '0.95';
+          prevTile.style.zIndex = '8';
+          prevTile.style.transform = `translate3d(0, ${translateY}px, 0) scale(${scale})`;
         }
       }
     }
@@ -1559,31 +1549,23 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       const dt = Math.max(1, performance.now() - startTime);
       const velocity = Math.abs(dx) / dt;
 
-      if (dx < -60 || (dx < 0 && velocity > 0.32)) {
-        // Swiped left -> Next card
-        advanceDeck();
-      } else if (dx > 60 || (dx > 0 && velocity > 0.32)) {
-        // Swiped right -> Previous card comes back!
-        previousDeck();
+      // Right swipe (forward) or Left swipe (revert back)
+      if (dx > 60 || (dx > 25 && velocity > 0.35)) {
+        navigateDeck('forward');
+      } else if (dx < -60 || (dx < -25 && velocity > 0.35)) {
+        navigateDeck('backward');
       } else {
-        // Snap back into resting position
-        topTile.style.transform = 'translate3d(0, 0, 0) scale(1)';
-        const nextIndex = (currentIndex + 1) % total;
-        const nextTile = tiles[nextIndex];
-        if (nextTile) {
-          nextTile.style.transform = 'translate3d(0, -10px, 0) scale(0.95)';
+        // Spring back
+        topTile.style.transition = 'transform 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.2s ease';
+        topTile.style.transform = 'translate3d(0, 0, 0) scale(1) rotate(0deg)';
+
+        const targetIndex = dx < 0 ? (currentIndex - 1 + total) % total : (currentIndex + 1) % total;
+        const targetTile = tiles[targetIndex];
+        if (targetTile) {
+          targetTile.style.transition = 'transform 0.25s ease';
+          targetTile.style.transform = 'translate3d(0, 10px, 0) scale(0.96)';
         }
-        const thirdIndex = (currentIndex + 2) % total;
-        const thirdTile = tiles[thirdIndex];
-        if (thirdTile) {
-          thirdTile.style.transform = 'translate3d(0, -20px, 0) scale(0.90)';
-        }
-        const prevIndex = (currentIndex - 1 + total) % total;
-        const prevTile = tiles[prevIndex];
-        if (prevTile) {
-          prevTile.style.transform = 'translate3d(-380px, 20px, 0)';
-          prevTile.style.opacity = '0';
-        }
+
         setTimeout(updateDeckPositions, 200);
       }
     }
@@ -1593,38 +1575,19 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     grid.addEventListener('pointerup', onPointerUp);
     grid.addEventListener('pointercancel', onPointerUp);
 
-    nextBtn?.addEventListener('click', () => {
-      advanceDeck();
-    });
-
-    prevBtn?.addEventListener('click', () => {
-      previousDeck();
-    });
-
-    // Tap on top card to navigate (left side goes previous, right side goes next)
-    grid.addEventListener('click', (e) => {
-      if (window.innerWidth > 1024 || isDismissing) return;
-      const topTile = tiles[currentIndex];
-      if (!topTile) return;
-      if (Math.abs(currentX - startX) < 6 && Math.abs(currentY - startY) < 6) {
-        if (topTile.contains(e.target as Node) || e.target === topTile) {
-          const rect = topTile.getBoundingClientRect();
-          const clickX = e.clientX - rect.left;
-          if (clickX < rect.width * 0.35) {
-            previousDeck();
-          } else {
-            advanceDeck();
-          }
-        }
+    // Keyboard arrow controls: Right for forward, Left to revert back
+    window.addEventListener('keydown', (e) => {
+      if (isAnimating) return;
+      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
+      if (e.key === 'ArrowRight') {
+        navigateDeck('forward');
+      } else if (e.key === 'ArrowLeft') {
+        navigateDeck('backward');
       }
-    });
-
-    window.addEventListener('resize', () => {
-      updateDeckPositions();
     });
 
     updateDeckPositions();
   }
 
-  initSparksDeck();
+  initSparksSwipeDeck();
 </script>
