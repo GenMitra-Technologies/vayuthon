@@ -320,7 +320,7 @@ export function applyConfigToDOM(
   );
   setText(
     '[data-cfg="footer-venue"]',
-    `Organized by GenMitra Innovations LLP • Host: ${venueName}, AP`
+    'Organized by GenMitra Innovations LLP'
   );
 
   // Announcement strip in Layout
@@ -361,8 +361,8 @@ export function applyConfigToDOM(
   // 9. Inspiration Areas
   if (Array.isArray(parsed.inspirationAreas) && parsed.inspirationAreas.length > 0) {
     parsed.inspirationAreas.forEach((spark) => {
-      const tile = targetDoc.querySelector(`[data-spark-num="${spark.sparkNumber}"]`);
-      if (tile) {
+      const tiles = targetDoc.querySelectorAll(`[data-spark-num="${spark.sparkNumber}"]`);
+      tiles.forEach((tile) => {
         const noEl = tile.querySelector('.spark-no');
         const titleEl = tile.querySelector('.spark-title');
         const descEl = tile.querySelector('.spark-desc');
@@ -372,7 +372,7 @@ export function applyConfigToDOM(
         if (titleEl) titleEl.textContent = spark.name;
         if (descEl) descEl.textContent = spark.description;
         if (chipEl) chipEl.textContent = spark.sparkNumber === 10 ? 'Wildcard Area' : 'Optional Area';
-      }
+      });
     });
   }
 

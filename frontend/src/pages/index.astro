@@ -303,10 +303,134 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         </div>
       </div>
 
-      <div class="sparks-carousel-wrapper" id="sparksCarouselWrapper">
-        <div class="sparks-grid" data-cfg="sparks-grid" id="sparksGrid">
+      <!-- Desktop 5x2 Grid (Strictly as in Image 1) -->
+      <div class="sparks-desktop-grid" data-cfg="sparks-grid" id="sparksDesktopGrid">
+        <!-- SPARK 01 -->
+        <div class="spark-tile" data-spark-num="1">
+          <div class="spark-tile-body">
+            <div class="spark-no">SPARK // 01</div>
+            <h5 class="spark-title">Agriculture & Rural Development</h5>
+            <p class="spark-desc">Smart irrigation telemetry, crop disease vision scanners, rural cold-chain optimization, and precision farming tools.</p>
+          </div>
+          <div class="spark-card-meta">
+            <span class="spark-chip">Optional Area</span>
+          </div>
+        </div>
+
+        <!-- SPARK 02 -->
+        <div class="spark-tile" data-spark-num="2">
+          <div class="spark-tile-body">
+            <div class="spark-no">SPARK // 02</div>
+            <h5 class="spark-title">Disaster Management</h5>
+            <p class="spark-desc">Early flood prediction beacons, seismic warning mesh communications, and emergency rescue responder tools.</p>
+          </div>
+          <div class="spark-card-meta">
+            <span class="spark-chip">Optional Area</span>
+          </div>
+        </div>
+
+        <!-- SPARK 03 -->
+        <div class="spark-tile" data-spark-num="3">
+          <div class="spark-tile-body">
+            <div class="spark-no">SPARK // 03</div>
+            <h5 class="spark-title">MedTech, BioTech & HealthTech</h5>
+            <p class="spark-desc">Point-of-care patient telemetry, remote vitals monitoring wearables, and diagnostic decision-support assistants.</p>
+          </div>
+          <div class="spark-card-meta">
+            <span class="spark-chip">Optional Area</span>
+          </div>
+        </div>
+
+        <!-- SPARK 04 -->
+        <div class="spark-tile" data-spark-num="4">
+          <div class="spark-tile-body">
+            <div class="spark-no">SPARK // 04</div>
+            <h5 class="spark-title">Robotics and Drones</h5>
+            <p class="spark-desc">Autonomous aerial mapping, precision payload delivery, pipeline defect detection, and industrial rovers.</p>
+          </div>
+          <div class="spark-card-meta">
+            <span class="spark-chip">Optional Area</span>
+          </div>
+        </div>
+
+        <!-- SPARK 05 -->
+        <div class="spark-tile" data-spark-num="5">
+          <div class="spark-tile-body">
+            <div class="spark-no">SPARK // 05</div>
+            <h5 class="spark-title">Autonomous Systems & Automation</h5>
+            <p class="spark-desc">Self-navigating rovers, industrial factory automation, edge computer vision, and dynamic dispatch swarms.</p>
+          </div>
+          <div class="spark-card-meta">
+            <span class="spark-chip">Optional Area</span>
+          </div>
+        </div>
+
+        <!-- SPARK 06 -->
+        <div class="spark-tile" data-spark-num="6">
+          <div class="spark-tile-body">
+            <div class="spark-no">SPARK // 06</div>
+            <h5 class="spark-title">Blockchain & Cybersecurity</h5>
+            <p class="spark-desc">Zero-trust credentials, tamper-evident audit trails, decentralized data stores, and vulnerability analysis tools.</p>
+          </div>
+          <div class="spark-card-meta">
+            <span class="spark-chip">Optional Area</span>
+          </div>
+        </div>
+
+        <!-- SPARK 07 -->
+        <div class="spark-tile" data-spark-num="7">
+          <div class="spark-tile-body">
+            <div class="spark-no">SPARK // 07</div>
+            <h5 class="spark-title">Renewable & Sustainable Energy</h5>
+            <p class="spark-desc">Micro-grid power balancing, solar battery management systems, and smart EV charging optimization.</p>
+          </div>
+          <div class="spark-card-meta">
+            <span class="spark-chip">Optional Area</span>
+          </div>
+        </div>
+
+        <!-- SPARK 08 -->
+        <div class="spark-tile" data-spark-num="8">
+          <div class="spark-tile-body">
+            <div class="spark-no">SPARK // 08</div>
+            <h5 class="spark-title">Circular Economy & Waste-to-Wealth</h5>
+            <p class="spark-desc">Computer-vision recyclables sorting, e-waste reverse logistics, and automated bio-fertilizer conversion systems.</p>
+          </div>
+          <div class="spark-card-meta">
+            <span class="spark-chip">Optional Area</span>
+          </div>
+        </div>
+
+        <!-- SPARK 09 -->
+        <div class="spark-tile" data-spark-num="9">
+          <div class="spark-tile-body">
+            <div class="spark-no">SPARK // 09</div>
+            <h5 class="spark-title">Assistive Technology & Independent Living</h5>
+            <p class="spark-desc">Tactile navigation for visually impaired, voice AAC devices, elderly fall detection, and haptic physical interfaces.</p>
+          </div>
+          <div class="spark-card-meta">
+            <span class="spark-chip">Optional Area</span>
+          </div>
+        </div>
+
+        <!-- SPARK 10 -->
+        <div class="spark-tile" data-spark-num="10">
+          <div class="spark-tile-body">
+            <div class="spark-no">SPARK // 10</div>
+            <h5 class="spark-title">Self Innovation (Wildcard)</h5>
+            <p class="spark-desc">Original unconstrained creativity. Build any breakthrough software or hardware that creates genuine value.</p>
+          </div>
+          <div class="spark-card-meta">
+            <span class="spark-chip">Wildcard Area</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Swipe Card Deck (Strictly as in Image 2, only visible <= 768px) -->
+      <div class="sparks-mobile-wrapper" id="sparksMobileWrapper">
+        <div class="sparks-mobile-grid" id="sparksMobileGrid">
           <!-- SPARK 01 -->
-          <div class="spark-tile" data-spark-num="1" data-index="0">
+          <div class="spark-mobile-card spark-tile" data-spark-num="1" data-index="0">
             <div class="spark-tile-accent" style="background: #FF5500;"></div>
             <div class="spark-tile-top">
               <span class="spark-pill-tag" style="background: rgba(255, 85, 0, 0.08); color: #FF5500; border: 1.5px solid #FF5500;">🌾 AGRI-TECH</span>
@@ -315,8 +439,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <div class="spark-icon-wrap" style="background: rgba(255, 85, 0, 0.1); color: #FF5500;">
                 <span class="spark-icon">🌾</span>
               </div>
-              <h5 class="spark-title">Agriculture & Rural Tech</h5>
-              <p class="spark-desc">AI crop disease vision, telemetry irrigation & cold-chain logistics for rural farm resilience.</p>
+              <h5 class="spark-title">Agriculture & Rural Development</h5>
+              <p class="spark-desc">Smart irrigation telemetry, crop disease vision scanners, rural cold-chain optimization, and precision farming tools.</p>
             </div>
             <div class="spark-card-meta">
               <span class="spark-chip">Optional Area</span>
@@ -324,7 +448,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
 
           <!-- SPARK 02 -->
-          <div class="spark-tile" data-spark-num="2" data-index="1">
+          <div class="spark-mobile-card spark-tile" data-spark-num="2" data-index="1">
             <div class="spark-tile-accent" style="background: #EF4444;"></div>
             <div class="spark-tile-top">
               <span class="spark-pill-tag" style="background: rgba(239, 68, 68, 0.08); color: #EF4444; border: 1.5px solid #EF4444;">🚨 RESCUE TECH</span>
@@ -334,7 +458,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
                 <span class="spark-icon">🚨</span>
               </div>
               <h5 class="spark-title">Disaster Management</h5>
-              <p class="spark-desc">Mesh communication for emergency rescue, flash-flood early warning & offline beacons.</p>
+              <p class="spark-desc">Early flood prediction beacons, seismic warning mesh communications, and emergency rescue responder tools.</p>
             </div>
             <div class="spark-card-meta">
               <span class="spark-chip">Optional Area</span>
@@ -342,7 +466,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
 
           <!-- SPARK 03 -->
-          <div class="spark-tile" data-spark-num="3" data-index="2">
+          <div class="spark-mobile-card spark-tile" data-spark-num="3" data-index="2">
             <div class="spark-tile-accent" style="background: #10B981;"></div>
             <div class="spark-tile-top">
               <span class="spark-pill-tag" style="background: rgba(16, 185, 129, 0.08); color: #10B981; border: 1.5px solid #10B981;">🏥 MEDTECH</span>
@@ -351,8 +475,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <div class="spark-icon-wrap" style="background: rgba(16, 185, 129, 0.1); color: #10B981;">
                 <span class="spark-icon">🏥</span>
               </div>
-              <h5 class="spark-title">MedTech & HealthTech</h5>
-              <p class="spark-desc">Vital signs wearables, emergency dispatch routing & automated patient triage diagnostics.</p>
+              <h5 class="spark-title">MedTech, BioTech & HealthTech</h5>
+              <p class="spark-desc">Point-of-care patient telemetry, remote vitals monitoring wearables, and diagnostic decision-support assistants.</p>
             </div>
             <div class="spark-card-meta">
               <span class="spark-chip">Optional Area</span>
@@ -360,7 +484,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
 
           <!-- SPARK 04 -->
-          <div class="spark-tile" data-spark-num="4" data-index="3">
+          <div class="spark-mobile-card spark-tile" data-spark-num="4" data-index="3">
             <div class="spark-tile-accent" style="background: #0EA5E9;"></div>
             <div class="spark-tile-top">
               <span class="spark-pill-tag" style="background: rgba(14, 165, 233, 0.08); color: #0EA5E9; border: 1.5px solid #0EA5E9;">🛸 ROBOTICS</span>
@@ -369,8 +493,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <div class="spark-icon-wrap" style="background: rgba(14, 165, 233, 0.1); color: #0EA5E9;">
                 <span class="spark-icon">🛸</span>
               </div>
-              <h5 class="spark-title">Robotics & Autonomous Drones</h5>
-              <p class="spark-desc">Autonomous spatial mapping, last-mile payload drops & industrial pipeline safety inspection.</p>
+              <h5 class="spark-title">Robotics and Drones</h5>
+              <p class="spark-desc">Autonomous aerial mapping, precision payload delivery, pipeline defect detection, and industrial rovers.</p>
             </div>
             <div class="spark-card-meta">
               <span class="spark-chip">Optional Area</span>
@@ -378,7 +502,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
 
           <!-- SPARK 05 -->
-          <div class="spark-tile" data-spark-num="5" data-index="4">
+          <div class="spark-mobile-card spark-tile" data-spark-num="5" data-index="4">
             <div class="spark-tile-accent" style="background: #8B5CF6;"></div>
             <div class="spark-tile-top">
               <span class="spark-pill-tag" style="background: rgba(139, 92, 246, 0.08); color: #8B5CF6; border: 1.5px solid #8B5CF6;">🤖 AUTO SYSTEMS</span>
@@ -387,8 +511,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <div class="spark-icon-wrap" style="background: rgba(139, 92, 246, 0.1); color: #8B5CF6;">
                 <span class="spark-icon">🤖</span>
               </div>
-              <h5 class="spark-title">Autonomous Systems</h5>
-              <p class="spark-desc">Autonomous ground rovers, smart factory robotics automation & on-device edge computer vision.</p>
+              <h5 class="spark-title">Autonomous Systems & Automation</h5>
+              <p class="spark-desc">Self-navigating rovers, industrial factory automation, edge computer vision, and dynamic dispatch swarms.</p>
             </div>
             <div class="spark-card-meta">
               <span class="spark-chip">Optional Area</span>
@@ -396,7 +520,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
 
           <!-- SPARK 06 -->
-          <div class="spark-tile" data-spark-num="6" data-index="5">
+          <div class="spark-mobile-card spark-tile" data-spark-num="6" data-index="5">
             <div class="spark-tile-accent" style="background: #F59E0B;"></div>
             <div class="spark-tile-top">
               <span class="spark-pill-tag" style="background: rgba(245, 158, 11, 0.08); color: #F59E0B; border: 1.5px solid #F59E0B;">🔐 CYBER & CHAIN</span>
@@ -414,7 +538,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
 
           <!-- SPARK 07 -->
-          <div class="spark-tile" data-spark-num="7" data-index="6">
+          <div class="spark-mobile-card spark-tile" data-spark-num="7" data-index="6">
             <div class="spark-tile-accent" style="background: #06B6D4;"></div>
             <div class="spark-tile-top">
               <span class="spark-pill-tag" style="background: rgba(6, 182, 212, 0.08); color: #06B6D4; border: 1.5px solid #06B6D4;">⚡ CLEAN ENERGY</span>
@@ -423,8 +547,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <div class="spark-icon-wrap" style="background: rgba(6, 182, 212, 0.1); color: #06B6D4;">
                 <span class="spark-icon">⚡</span>
               </div>
-              <h5 class="spark-title">Renewable & Clean Energy</h5>
-              <p class="spark-desc">Battery lifecycle management & solar micro-grid telemetry nodes for distributed grids.</p>
+              <h5 class="spark-title">Renewable & Sustainable Energy</h5>
+              <p class="spark-desc">Micro-grid power balancing, solar battery management systems, and smart EV charging optimization.</p>
             </div>
             <div class="spark-card-meta">
               <span class="spark-chip">Optional Area</span>
@@ -432,7 +556,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
 
           <!-- SPARK 08 -->
-          <div class="spark-tile" data-spark-num="8" data-index="7">
+          <div class="spark-mobile-card spark-tile" data-spark-num="8" data-index="7">
             <div class="spark-tile-accent" style="background: #EC4899;"></div>
             <div class="spark-tile-top">
               <span class="spark-pill-tag" style="background: rgba(236, 72, 153, 0.08); color: #EC4899; border: 1.5px solid #EC4899;">♻️ CIRCULAR TECH</span>
@@ -441,8 +565,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <div class="spark-icon-wrap" style="background: rgba(236, 72, 153, 0.1); color: #EC4899;">
                 <span class="spark-icon">♻️</span>
               </div>
-              <h5 class="spark-title">Circular Economy & Waste</h5>
-              <p class="spark-desc">AI trash sorting, e-waste reverse logistics & bio-fertilizer autonomous sorting rigs.</p>
+              <h5 class="spark-title">Circular Economy & Waste-to-Wealth</h5>
+              <p class="spark-desc">Computer-vision recyclables sorting, e-waste reverse logistics, and automated bio-fertilizer conversion systems.</p>
             </div>
             <div class="spark-card-meta">
               <span class="spark-chip">Optional Area</span>
@@ -450,17 +574,17 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
 
           <!-- SPARK 09 -->
-          <div class="spark-tile" data-spark-num="9" data-index="8">
+          <div class="spark-mobile-card spark-tile" data-spark-num="9" data-index="8">
             <div class="spark-tile-accent" style="background: #6366F1;"></div>
             <div class="spark-tile-top">
-              <span class="spark-pill-tag" style="background: rgba(99, 102, 241, 0.08); color: #6366F1; border: 1.5px solid #6366F1;">🦯 ASSISTIVE</span>
+              <span class="spark-pill-tag" style="background: rgba(99, 102, 241, 0.08); color: #6366F1; border: 1.5px solid #6366F1;">🦾 ASSISTIVE</span>
             </div>
             <div class="spark-tile-body">
               <div class="spark-icon-wrap" style="background: rgba(99, 102, 241, 0.1); color: #6366F1;">
                 <span class="spark-icon">🦾</span>
               </div>
-              <h5 class="spark-title">Assistive Technology</h5>
-              <p class="spark-desc">Tactile screen readers, assistive bionic limbs & safety devices for accessible independence.</p>
+              <h5 class="spark-title">Assistive Technology & Independent Living</h5>
+              <p class="spark-desc">Tactile navigation for visually impaired, voice AAC devices, elderly fall detection, and haptic physical interfaces.</p>
             </div>
             <div class="spark-card-meta">
               <span class="spark-chip">Optional Area</span>
@@ -468,7 +592,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
 
           <!-- SPARK 10 -->
-          <div class="spark-tile" data-spark-num="10" data-index="9">
+          <div class="spark-mobile-card spark-tile" data-spark-num="10" data-index="9">
             <div class="spark-tile-accent" style="background: #FF5500;"></div>
             <div class="spark-tile-top">
               <span class="spark-pill-tag" style="background: rgba(255, 85, 0, 0.08); color: #FF5500; border: 1.5px solid #FF5500;">💡 WILDCARD</span>
@@ -478,7 +602,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
                 <span class="spark-icon">💡</span>
               </div>
               <h5 class="spark-title">Self Innovation (Wildcard)</h5>
-              <p class="spark-desc">Your squad's own breakthrough passion project. Build any idea that creates genuine value.</p>
+              <p class="spark-desc">Original unconstrained creativity. Build any breakthrough software or hardware that creates genuine value.</p>
             </div>
             <div class="spark-card-meta">
               <span class="spark-chip" style="color: var(--brand-orange); font-weight: 700;">Wildcard Area</span>
@@ -610,6 +734,273 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         <span data-cfg="prize-tag" style="display: none;">Status: Announced</span>
         <span data-cfg="prize-title" style="display: none;">Prizes & Builder Recognition</span>
         <span data-cfg="prize-fact" style="display: none;">OFFICIAL FACT: SPOT CHEQUES & PAID INTERNSHIP</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sponsors & Partner Ecosystem Showcase (Smooth Scrolling Carousel) -->
+  <section id="sponsors-showcase" class="sponsors-section">
+    <div class="container">
+      <div class="section-head" style="text-align: center; margin-bottom: 24px;">
+        <div style="display: inline-flex; align-items: center; gap: 8px; background: #FEF3C7; color: #92400E; border: 1.5px solid #F59E0B; padding: 5px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 800; font-family: var(--font-mono); text-transform: uppercase; margin-bottom: 12px; box-shadow: 2px 2px 0 #F59E0B;">
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: #D97706; display: inline-block; animation: pulse 2s infinite;"></span>
+          Applications Open · 2026 Edition
+        </div>
+        <h2 class="section-title">Partner with VAYUTHON 2026</h2>
+        <p class="section-desc" style="max-width: 620px; margin: 0 auto;">
+          Official sponsorship opportunities are now open. Empower 500+ elite software developers, robotics engineers, and deep-tech builders.
+        </p>
+      </div>
+    </div>
+
+    <!-- Dual Scrolling Carousel Marquee (Partnership Tracks & Categories) -->
+    <div class="sponsors-showcase-wrapper">
+      <!-- Row 1: Leftward Scroll -->
+      <div class="sponsors-marquee-container" aria-label="Partnership Tracks Row 1">
+        <div class="sponsors-marquee-track track-left">
+          <!-- Set 1 -->
+          <div class="sponsor-card">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Cloud & Compute</span>
+              <span class="sponsor-tier">API Credits & Infra</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2"><rect width="16" height="16" x="4" y="4" rx="2"/><path d="M8 2v2M12 2v2M16 2v2M8 20v2M12 20v2M16 20v2M2 8h2M2 12h2M2 16h2M20 8h2M20 12h2M20 16h2"/><circle cx="12" cy="12" r="2"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Hardware & IoT</span>
+              <span class="sponsor-tier">Devboards & Sensors</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.45 1-1 1H7v4h10v-4h-2c-.55 0-1-.45-1-1v-2.34M12 2a8 8 0 0 0-8 8c0 3.31 2.69 6 6 6h4c3.31 0 6-2.69 6-6a8 8 0 0 0-8-8z"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Custom Track Bounty</span>
+              <span class="sponsor-tier">Branded Challenges</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">AI & Foundation Models</span>
+              <span class="sponsor-tier">Model Access & SDKs</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Talent & Hiring</span>
+              <span class="sponsor-tier">Direct Interview Pods</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0284C7" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Developer Tooling</span>
+              <span class="sponsor-tier">Pro Licenses & APIs</span>
+            </div>
+          </div>
+
+          <!-- Duplicate Set for Seamless Continuous Loop -->
+          <div class="sponsor-card" aria-hidden="true">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Cloud & Compute</span>
+              <span class="sponsor-tier">API Credits & Infra</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card" aria-hidden="true">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2"><rect width="16" height="16" x="4" y="4" rx="2"/><path d="M8 2v2M12 2v2M16 2v2M8 20v2M12 20v2M16 20v2M2 8h2M2 12h2M2 16h2M20 8h2M20 12h2M20 16h2"/><circle cx="12" cy="12" r="2"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Hardware & IoT</span>
+              <span class="sponsor-tier">Devboards & Sensors</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card" aria-hidden="true">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.45 1-1 1H7v4h10v-4h-2c-.55 0-1-.45-1-1v-2.34M12 2a8 8 0 0 0-8 8c0 3.31 2.69 6 6 6h4c3.31 0 6-2.69 6-6a8 8 0 0 0-8-8z"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Custom Track Bounty</span>
+              <span class="sponsor-tier">Branded Challenges</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card" aria-hidden="true">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">AI & Foundation Models</span>
+              <span class="sponsor-tier">Model Access & SDKs</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card" aria-hidden="true">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Talent & Hiring</span>
+              <span class="sponsor-tier">Direct Interview Pods</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card" aria-hidden="true">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0284C7" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Developer Tooling</span>
+              <span class="sponsor-tier">Pro Licenses & APIs</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Rightward Scroll -->
+      <div class="sponsors-marquee-container" style="margin-top: 14px;" aria-label="Partnership Tracks Row 2">
+        <div class="sponsors-marquee-track track-right">
+          <!-- Set 1 -->
+          <div class="sponsor-card">
+            <div class="sponsor-logo-box" style="padding: 2px;">
+              <img src="/genmitra-logo.png" alt="GenMitra Innovations" width="28" height="28" />
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">GenMitra</span>
+              <span class="sponsor-tier" style="color: var(--brand-orange);">Organizing Partner</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="2"><path d="M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Hacker Fuel & F&B</span>
+              <span class="sponsor-tier">24h Meals & Energy</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09zM12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Startup Incubation</span>
+              <span class="sponsor-tier">Mentorship & Grants</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Academic Alliances</span>
+              <span class="sponsor-tier">Campus Innovation Labs</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E11D48" stroke-width="2"><path d="m3 11 18-5v12L3 14v-3zM11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Community & Media</span>
+              <span class="sponsor-tier">50,000+ Student Reach</span>
+            </div>
+          </div>
+
+          <!-- Duplicate Set for Seamless Continuous Loop -->
+          <div class="sponsor-card" aria-hidden="true">
+            <div class="sponsor-logo-box" style="padding: 2px;">
+              <img src="/genmitra-logo.png" alt="GenMitra Innovations" width="28" height="28" />
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">GenMitra</span>
+              <span class="sponsor-tier" style="color: var(--brand-orange);">Organizing Partner</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card" aria-hidden="true">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="2"><path d="M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Hacker Fuel & F&B</span>
+              <span class="sponsor-tier">24h Meals & Energy</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card" aria-hidden="true">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09zM12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Startup Incubation</span>
+              <span class="sponsor-tier">Mentorship & Grants</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card" aria-hidden="true">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Academic Alliances</span>
+              <span class="sponsor-tier">Campus Innovation Labs</span>
+            </div>
+          </div>
+
+          <div class="sponsor-card" aria-hidden="true">
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E11D48" stroke-width="2"><path d="m3 11 18-5v12L3 14v-3zM11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+            </div>
+            <div class="sponsor-info">
+              <span class="sponsor-name">Community & Media</span>
+              <span class="sponsor-tier">50,000+ Student Reach</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sponsor Callout & Partnership Opportunity Bar -->
+    <div class="container" style="margin-top: 32px;">
+      <div class="sponsors-cta-bar">
+        <div class="sponsors-cta-text">
+          <h4>Looking to recruit top engineers or launch a track bounty?</h4>
+          <p>Partner with VAYUTHON 2026 to engage 500+ top engineering builders, review live prototypes, and recruit verified talent.</p>
+        </div>
+        <a href="/sponsors" class="sponsors-cta-btn">
+          <span>Explore Partnership Decks</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
       </div>
     </div>
   </section>
@@ -966,188 +1357,88 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     border-radius: 6px;
   }
   /* ========================================================
-     10 INSPIRATION SPARKS: NEO-BRUTALIST SWIPE DECK
+     INSPIRATION SPARKS: DESKTOP GRID (Image 1)
      ======================================================== */
-  .sparks-carousel-wrapper {
-    position: relative;
+  .sparks-desktop-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
     width: 100%;
-    max-width: 440px;
-    margin: 20px auto 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    margin-top: 24px;
   }
-
-  /* Centered Swipe Deck Stage */
-  .sparks-grid {
+  .sparks-desktop-grid .spark-tile {
     position: relative;
-    width: 100%;
-    max-width: 400px;
-    height: 340px;
-    perspective: 1200px;
-    perspective-origin: center center;
-    touch-action: pan-y;
-    overflow: visible;
-    margin: 0 auto;
-    padding: 0;
-  }
-
-  /* Modern Refined Spark Tile */
-  .spark-tile {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border-radius: 20px;
-    border: 1.5px solid #E2E8F0;
     background: #FFFFFF;
+    border: 1px solid var(--border-light);
+    border-radius: 12px;
+    padding: 18px 16px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 26px 24px 20px;
-    cursor: grab;
-    touch-action: pan-y;
-    overflow: hidden;
-    will-change: transform, opacity;
-    user-select: none;
-    -webkit-user-select: none;
+    height: 100%;
+    min-height: 200px;
+    box-shadow: 2px 2px 0 var(--border-light);
+    transition: all 0.2s ease;
+    cursor: default;
     box-sizing: border-box;
-    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease, box-shadow 0.25s ease, border-color 0.2s ease;
   }
-  .spark-tile:active {
-    cursor: grabbing;
+  .sparks-desktop-grid .spark-tile:hover {
+    border-color: var(--brand-orange);
+    transform: translateY(-2px);
+    box-shadow: 3px 3px 0 var(--brand-orange);
   }
-  .spark-tile.is-dragging {
-    cursor: grabbing !important;
-    transition: none !important;
-    box-shadow: 0 20px 40px -8px rgba(15, 23, 42, 0.16) !important;
-    border-color: #CBD5E1 !important;
-  }
-
-  /* Physical Card Deck Layering - Clean Soft Depth, No Black Slab */
-  .spark-tile[data-deck-pos="0"] {
-    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
-    z-index: 10;
-    opacity: 1;
-    pointer-events: auto;
-    box-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
-  }
-  .spark-tile[data-deck-pos="1"] {
-    transform: translate3d(0, 10px, 0) scale(0.96) rotate(0deg);
-    z-index: 8;
-    opacity: 0.95;
-    pointer-events: none;
-    box-shadow: 0 8px 20px -3px rgba(15, 23, 42, 0.05);
-    background: #F8FAFC;
-    border: 1.5px solid #E2E8F0;
-  }
-  .spark-tile[data-deck-pos="2"] {
-    transform: translate3d(0, 20px, 0) scale(0.92) rotate(0deg);
-    z-index: 6;
-    opacity: 0.88;
-    pointer-events: none;
-    box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.04);
-    background: #F1F5F9;
-    border: 1.5px solid #E2E8F0;
-  }
-  .spark-tile[data-deck-pos="hidden"] {
-    transform: translate3d(0, 30px, 0) scale(0.88);
-    z-index: 1;
-    opacity: 0;
-    pointer-events: none;
-    visibility: hidden;
-  }
-
-  /* Card Interior Elements */
-  .spark-tile-accent {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 5px;
-    border-radius: 20px 20px 0 0;
-  }
-  .spark-tile-top {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    margin-bottom: 14px;
-  }
-  .spark-pill-tag {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    padding: 4px 12px;
-    border-radius: 999px;
-    letter-spacing: 0.03em;
-  }
-  .spark-tile-body {
+  .sparks-desktop-grid .spark-tile-body {
     flex: 1;
     display: flex;
     flex-direction: column;
-    justify-content: center;
   }
-  .spark-icon-wrap {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 22px;
-    margin-bottom: 14px;
-    border: 1.5px solid currentColor;
+  .sparks-desktop-grid .spark-no {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--brand-indigo);
+    margin-bottom: 8px;
+    letter-spacing: 0.05em;
   }
-  .spark-title {
+  .sparks-desktop-grid .spark-title {
     font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 20px;
+    font-size: 13.5px;
     font-weight: 700;
     color: #0F172A;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
     line-height: 1.35;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.01em;
   }
-  .spark-desc {
-    font-size: 14px;
-    color: #475569;
-    line-height: 1.55;
+  .sparks-desktop-grid .spark-desc {
+    font-size: 11.5px;
+    color: #64748B;
+    line-height: 1.5;
   }
-  .spark-card-meta {
+  .sparks-desktop-grid .spark-card-meta {
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    padding-top: 14px;
-    margin-top: auto;
-    border-top: 1px solid #F1F5F9;
+    padding-top: 10px;
+    margin-top: 14px;
+    border-top: 1px dashed var(--border-light);
   }
-  .spark-chip {
+  .sparks-desktop-grid .spark-chip {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 9.5px;
     font-weight: 600;
     color: #64748B;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
+  }
+  .sparks-desktop-grid .spark-tile[data-spark-num="10"] .spark-chip {
+    color: var(--brand-orange);
+    font-weight: 700;
   }
 
-
-  /* Minimal Meta Bar without Buttons or Numbers */
-  .sparks-meta-bar {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    margin-top: 24px;
-    width: 100%;
-  }
-  .sparks-key-hint {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 500;
-    color: #64748B;
-    letter-spacing: 0.03em;
-    text-align: center;
-    opacity: 0.85;
+  /* ========================================================
+     INSPIRATION SPARKS: MOBILE SWIPE DECK (Image 2)
+     ======================================================== */
+  .sparks-mobile-wrapper {
+    display: none;
   }
 
   /* Journey Steps */
@@ -1259,9 +1550,9 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     
     .build-domains { grid-template-columns: repeat(2, 1fr); }
     
-    /* Swipe Card Prototype Deck (<= 1024px responsive adjustments) */
-    .sparks-grid.is-grid-view {
-      grid-template-columns: repeat(2, 1fr) !important;
+    .sparks-desktop-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
     }
 
     .journey-row { grid-template-columns: repeat(2, 1fr); row-gap: 24px; }
@@ -1270,6 +1561,187 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
   }
 
   @media (max-width: 768px) {
+    /* Hide Desktop Grid on Small Screens */
+    .sparks-desktop-grid {
+      display: none !important;
+    }
+
+    /* Centered Swipe Deck Stage ONLY on Small Screens (<= 768px) */
+    .sparks-mobile-wrapper {
+      position: relative !important;
+      width: 100% !important;
+      max-width: 380px !important;
+      margin: 12px auto 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+    }
+    .sparks-mobile-grid {
+      position: relative !important;
+      display: block !important;
+      width: 100% !important;
+      max-width: 380px !important;
+      height: 350px !important;
+      perspective: 1200px !important;
+      perspective-origin: center center !important;
+      touch-action: pan-y !important;
+      overflow: visible !important;
+      margin: 0 auto !important;
+      padding: 0 !important;
+    }
+    .spark-mobile-card {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      border-radius: 20px !important;
+      border: 1.5px solid #E2E8F0 !important;
+      background: #FFFFFF !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: space-between !important;
+      padding: 24px 22px 18px !important;
+      cursor: grab !important;
+      touch-action: pan-y !important;
+      overflow: hidden !important;
+      will-change: transform, opacity !important;
+      user-select: none !important;
+      -webkit-user-select: none !important;
+      box-sizing: border-box !important;
+      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease, box-shadow 0.25s ease, border-color 0.2s ease !important;
+    }
+    .spark-mobile-card:hover {
+      transform: none !important;
+      box-shadow: none !important;
+    }
+    .spark-mobile-card:active {
+      cursor: grabbing !important;
+    }
+    .spark-mobile-card.is-dragging {
+      cursor: grabbing !important;
+      transition: none !important;
+      box-shadow: 0 20px 40px -8px rgba(15, 23, 42, 0.16) !important;
+      border-color: #CBD5E1 !important;
+    }
+    .spark-mobile-card[data-deck-pos="0"] {
+      transform: translate3d(0, 0, 0) scale(1) rotate(0deg) !important;
+      z-index: 10 !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      visibility: visible !important;
+      box-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.03) !important;
+      background: #FFFFFF !important;
+      border: 1.5px solid #E2E8F0 !important;
+    }
+    .spark-mobile-card[data-deck-pos="1"] {
+      transform: translate3d(0, 10px, 0) scale(0.96) rotate(0deg) !important;
+      z-index: 8 !important;
+      opacity: 0.95 !important;
+      pointer-events: none !important;
+      visibility: visible !important;
+      box-shadow: 0 8px 20px -3px rgba(15, 23, 42, 0.05) !important;
+      background: #F8FAFC !important;
+      border: 1.5px solid #E2E8F0 !important;
+    }
+    .spark-mobile-card[data-deck-pos="2"] {
+      transform: translate3d(0, 20px, 0) scale(0.92) rotate(0deg) !important;
+      z-index: 6 !important;
+      opacity: 0.88 !important;
+      pointer-events: none !important;
+      visibility: visible !important;
+      box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.04) !important;
+      background: #F1F5F9 !important;
+      border: 1.5px solid #E2E8F0 !important;
+    }
+    .spark-mobile-card[data-deck-pos="hidden"] {
+      transform: translate3d(0, 30px, 0) scale(0.88) !important;
+      z-index: 1 !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+    }
+    .spark-mobile-card .spark-tile-accent {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+    }
+    .spark-mobile-card .spark-tile-top {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      margin-bottom: 12px;
+    }
+    .spark-mobile-card .spark-pill-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+    }
+    .spark-mobile-card .spark-tile-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .spark-mobile-card .spark-icon-wrap {
+      width: 44px !important;
+      height: 44px !important;
+      border-radius: 10px !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      font-size: 22px !important;
+      margin-bottom: 12px !important;
+      border: 1.5px solid currentColor !important;
+    }
+    .spark-mobile-card .spark-title {
+      font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+      font-size: 19px !important;
+      font-weight: 700 !important;
+      color: #0F172A !important;
+      margin-bottom: 8px !important;
+      line-height: 1.3 !important;
+    }
+    .spark-mobile-card .spark-desc {
+      font-size: 13.5px !important;
+      color: #475569 !important;
+      line-height: 1.55 !important;
+    }
+    .spark-mobile-card .spark-card-meta {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      padding-top: 10px !important;
+      margin-top: auto !important;
+      border-top: 1px solid #F1F5F9 !important;
+    }
+    .spark-mobile-card .spark-chip {
+      font-family: var(--font-mono) !important;
+      font-size: 10px !important;
+      font-weight: 600 !important;
+      color: #64748B !important;
+      text-transform: uppercase !important;
+      letter-spacing: 0.04em !important;
+    }
+    .sparks-meta-bar {
+      display: flex !important;
+      justify-content: center !important;
+      align-items: center !important;
+      margin-top: 20px !important;
+      width: 100% !important;
+    }
+    .sparks-key-hint {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: #64748B;
+      letter-spacing: 0.03em;
+      text-align: center;
+      opacity: 0.85;
+    }
     .hero-banner-section { padding: 16px 0 24px; }
     .hero-scroll-banner { border-radius: 16px; box-shadow: 4px 4px 0 var(--text-main); }
     .hero-enrollment-card {
@@ -1369,16 +1841,15 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
   updateCountdown();
   setInterval(updateCountdown, 1000);
 
-  // Interactive Swipe Card Deck Prototype (Universally responsive)
+  // Interactive Swipe Card Deck (Only on Small Screens <= 768px)
   function initSparksSwipeDeck() {
-    const grid = document.getElementById('sparksGrid');
+    const grid = document.getElementById('sparksMobileGrid');
     if (!grid) return;
-    const tiles = Array.from(grid.querySelectorAll<HTMLElement>('.spark-tile'));
+    const tiles = Array.from(grid.querySelectorAll<HTMLElement>('.spark-mobile-card'));
     if (!tiles.length) return;
 
     let currentIndex = 0;
     const total = tiles.length;
-    const history: number[] = [];
 
     let isDragging = false;
     let startX = 0;
@@ -1389,7 +1860,24 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     let isHorizontalGesture: boolean | null = null;
     let isAnimating = false;
 
+    function resetDeck() {
+      tiles.forEach((tile) => {
+        tile.removeAttribute('data-deck-pos');
+        tile.classList.remove('is-dragging');
+        tile.style.transform = '';
+        tile.style.opacity = '';
+        tile.style.zIndex = '';
+        tile.style.visibility = '';
+        tile.style.transition = '';
+      });
+    }
+
     function updateDeckPositions() {
+      if (window.innerWidth > 768) {
+        resetDeck();
+        return;
+      }
+
       tiles.forEach((tile, i) => {
         const rel = (i - currentIndex + total) % total;
         tile.classList.remove('is-dragging');
@@ -1397,11 +1885,6 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         tile.style.opacity = '';
         tile.style.zIndex = '';
         tile.style.visibility = '';
-
-        const rightStamp = tile.querySelector<HTMLElement>('.spark-stamp-right');
-        const leftStamp = tile.querySelector<HTMLElement>('.spark-stamp-left');
-        if (rightStamp) rightStamp.style.opacity = '0';
-        if (leftStamp) leftStamp.style.opacity = '0';
 
         if (rel === 0) {
           tile.setAttribute('data-deck-pos', '0');
@@ -1416,7 +1899,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     }
 
     function navigateDeck(direction: 'forward' | 'backward') {
-      if (isAnimating) return;
+      if (window.innerWidth > 768 || isAnimating) return;
       isAnimating = true;
 
       const activeTile = tiles[currentIndex];
@@ -1452,7 +1935,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     }
 
     function onPointerDown(e: PointerEvent) {
-      if (isAnimating) return;
+      if (window.innerWidth > 768 || isAnimating) return;
       const topTile = tiles[currentIndex];
       if (!topTile) return;
 
@@ -1473,7 +1956,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     }
 
     function onPointerMove(e: PointerEvent) {
-      if (!isDragging || isAnimating) return;
+      if (window.innerWidth > 768 || !isDragging || isAnimating) return;
       currentX = e.clientX;
       currentY = e.clientY;
       const dx = currentX - startX;
@@ -1529,7 +2012,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     }
 
     function onPointerUp(e: PointerEvent) {
-      if (!isDragging) return;
+      if (window.innerWidth > 768 || !isDragging) return;
       isDragging = false;
       const topTile = tiles[currentIndex];
       if (!topTile) return;
@@ -1575,9 +2058,13 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     grid.addEventListener('pointerup', onPointerUp);
     grid.addEventListener('pointercancel', onPointerUp);
 
-    // Keyboard arrow controls: Right for forward, Left to revert back
+    window.addEventListener('resize', () => {
+      updateDeckPositions();
+    }, { passive: true });
+
+    // Keyboard arrow controls: Right for forward, Left to revert back (only on mobile / small screen preview)
     window.addEventListener('keydown', (e) => {
-      if (isAnimating) return;
+      if (window.innerWidth > 768 || isAnimating) return;
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
       if (e.key === 'ArrowRight') {
         navigateDeck('forward');
