@@ -580,15 +580,13 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     height: 100%;
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.6s ease-in-out, transform 0.6s ease-in-out;
-    transform: scale(1.015);
+    transition: opacity 0.6s ease-in-out;
     pointer-events: none;
   }
 
   .banner-slide.active {
     opacity: 1;
     visibility: visible;
-    transform: scale(1);
     pointer-events: auto;
     z-index: 1;
   }
@@ -607,11 +605,6 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform 0.35s ease;
-  }
-
-  .banner-slide-link:hover .banner-full-img {
-    transform: scale(1.012);
   }
 
 
