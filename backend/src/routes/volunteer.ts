@@ -15,6 +15,10 @@ volunteerRouter.get('/roster', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
+    if (c.req.query('summary') === 'true') {
+      const summary = await db.getVolunteerCheckInSummary();
+      return c.json({ success: true, ...summary, participants: [] });
+    }
     const participants = await db.listParticipantsForVolunteer();
     const checkedInCount = participants.filter((p: any) => Boolean(p.checked_in_at)).length;
 

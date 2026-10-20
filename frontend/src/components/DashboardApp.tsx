@@ -18,6 +18,7 @@ import ProjectDeliverables from './dashboard/sidebar/ProjectDeliverables';
 import JudgeSuite from './dashboard/sidebar/JudgeSuite';
 import MentorDesk from './dashboard/sidebar/MentorDesk';
 import VolunteerOps from './dashboard/sidebar/VolunteerOps';
+import VolunteerScanner from './dashboard/sidebar/VolunteerScanner';
 import AdminPanel from './dashboard/sidebar/AdminPanel';
 import CheckInPass from './dashboard/sidebar/CheckInPass';
 import StaffOverview from './dashboard/sidebar/StaffOverview';
@@ -28,7 +29,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   participant: ['squad', 'team', 'payment', 'register', 'deliverables'],
   judge: ['judge', 'judgeQueue'],
   mentor: ['mentor', 'mentorTeams'],
-  volunteer: ['volunteer'],
+  volunteer: ['volunteer', 'volunteerScan', 'volunteerRoster'],
   onboarder: ['onboarder'],
   coordinator: ['coordinator'],
   admin: ['admin'],
@@ -67,6 +68,7 @@ export default function DashboardApp() {
   const [mentorTeams, setMentorTeams] = useState<MentorTeam[]>([]);
   const [mentorAssignmentCount, setMentorAssignmentCount] = useState(0);
   const [volunteerParticipants, setVolunteerParticipants] = useState<VolunteerParticipant[]>([]);
+  const [volunteerSummary, setVolunteerSummary] = useState({ totalParticipants: 0, checkedInCount: 0, pendingCount: 0 });
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
   const [adminRegistrations, setAdminRegistrations] = useState<any[]>([]);
   const [adminSubView, setAdminSubView] = useState<AdminSubView>('dashboard');
@@ -196,11 +198,11 @@ export default function DashboardApp() {
           team,
           judgeCount: judgeAssignmentCount,
           mentorCount: mentorAssignmentCount,
-          volunteerCount: volunteerParticipants.length,
+          volunteerCount: volunteerSummary.totalParticipants,
         },
       })
     );
-  }, [activeTab, user, team, judgeAssignmentCount, mentorAssignmentCount, volunteerParticipants.length]);
+  }, [activeTab, user, team, judgeAssignmentCount, mentorAssignmentCount, volunteerSummary.totalParticipants]);
 
   // Some dashboard controls intentionally set a sub-view and active tab in one
   // action (for example, Admin → Event Config). Keep those direct controls
@@ -239,7 +241,7 @@ export default function DashboardApp() {
       } else if (confirmedUser.role === 'mentor') {
         fetchMentorSummary(authToken);
       } else if (confirmedUser.role === 'volunteer') {
-        fetchVolunteerRoster(authToken);
+        fetchVolunteerSummary(authToken);
       } else if (confirmedUser.role === 'admin') {
         // Admin data sets are deliberately loaded only when their dedicated
         // workspace is opened; a dashboard visit must not download every
@@ -303,6 +305,7 @@ export default function DashboardApp() {
     if (!token) return;
     if (user?.role === 'judge' && activeTab === 'judgeQueue') fetchJudgeTeams(token);
     if (user?.role === 'mentor' && activeTab === 'mentorTeams') fetchMentorTeams(token);
+    if (user?.role === 'volunteer' && activeTab === 'volunteerRoster') fetchVolunteerRoster(token);
   }, [activeTab, token, user?.role]);
 
   useEffect(() => {
@@ -399,6 +402,27 @@ export default function DashboardApp() {
       if (res.ok) {
         const data = await res.json();
         setVolunteerParticipants(data.participants || []);
+        setVolunteerSummary({
+          totalParticipants: data.totalParticipants || 0,
+          checkedInCount: data.checkedInCount || 0,
+          pendingCount: data.pendingCount || 0,
+        });
+      }
+    } catch (e) {}
+  };
+
+  const fetchVolunteerSummary = async (authToken: string) => {
+    try {
+      const res = await fetch(`${apiBase}/api/volunteer/roster?summary=true`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setVolunteerSummary({
+          totalParticipants: data.totalParticipants || 0,
+          checkedInCount: data.checkedInCount || 0,
+          pendingCount: data.pendingCount || 0,
+        });
       }
     } catch (e) {}
   };
@@ -516,7 +540,8 @@ export default function DashboardApp() {
     const data = await res.json();
     if (!res.ok || !data.success) throw new Error(data.error || 'Unable to check in this pass.');
     setStatusMsg({ type: 'success', text: `${data.participant.name} checked in successfully.` });
-    fetchVolunteerRoster(token);
+    fetchVolunteerSummary(token);
+    if (activeTab === 'volunteerRoster') fetchVolunteerRoster(token);
   };
 
   if (loading) {
@@ -566,7 +591,7 @@ export default function DashboardApp() {
           setActiveTab={setActiveTab}
           judgeCount={judgeAssignmentCount}
           mentorCount={mentorAssignmentCount}
-          volunteerCount={volunteerParticipants.length}
+          volunteerCount={volunteerSummary.totalParticipants}
           onLogout={handleLogout}
           adminSubView={adminSubView}
           setAdminSubView={setAdminSubView}
@@ -748,13 +773,26 @@ export default function DashboardApp() {
             />
           )}
 
-          {/* SIDEBAR VIEW 5: VOLUNTEER OPS (Strictly volunteer) */}
+          {/* SIDEBAR VIEW 5: VOLUNTEER OVERVIEW (Strictly volunteer) */}
           {activeTab === 'volunteer' && user?.role === 'volunteer' && (
-            <VolunteerOps
-              participants={volunteerParticipants}
-              onCheckInToken={handleTokenCheckIn}
+            <StaffOverview
+              eyebrow="// VOLUNTEER OPERATIONS"
+              title="Arrival desk overview"
+              description="The overview stays lightweight. Open the QR scanner to welcome a builder, or open the arrival roster only when you need to review attendance."
+              countLabel="REGISTERED BUILDERS"
+              count={volunteerSummary.totalParticipants}
+              availability="ready"
+              actionLabel="Open QR scanner"
+              onOpenQueue={() => {
+                setActiveTab('volunteerScan');
+                window.location.hash = 'volunteerScan';
+              }}
             />
           )}
+
+          {activeTab === 'volunteerScan' && user?.role === 'volunteer' && <VolunteerScanner onCheckInToken={handleTokenCheckIn} />}
+
+          {activeTab === 'volunteerRoster' && user?.role === 'volunteer' && <VolunteerOps participants={volunteerParticipants} />}
 
           {activeTab === 'onboarder' && user?.role === 'onboarder' && (
             <StaffOverview

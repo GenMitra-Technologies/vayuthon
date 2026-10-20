@@ -6,6 +6,7 @@ import { authRouter } from '../src/routes/auth.ts';
 import { squadRouter } from '../src/routes/squad.ts';
 import { judgeRouter } from '../src/routes/judge.ts';
 import { adminRouter } from '../src/routes/admin.ts';
+import { volunteerRouter } from '../src/routes/volunteer.ts';
 
 const mockEnv = {
   USE_MOCK_STORAGE: 'true',
@@ -19,6 +20,7 @@ const app = new Hono();
 app.route('/api/auth', authRouter);
 app.route('/api/squad', squadRouter);
 app.route('/api/judge', judgeRouter);
+app.route('/api/volunteer', volunteerRouter);
 app.route('/api/admin', adminRouter);
 
 test('Auth: Register new user succeeds and returns session & role', async () => {
@@ -236,6 +238,30 @@ test('Volunteer: manual participant check-in endpoint is unavailable', async () 
   );
 
   assert.equal(response.status, 404);
+});
+
+test('Volunteer: overview summary does not load the arrival roster', async () => {
+  const db = new DatabaseService(mockEnv);
+  const account = await db.signUpUser({
+    email: `volunteer_summary_${Date.now()}@example.com`,
+    password: 'volunteerPassword123',
+    fullName: 'Volunteer Summary',
+    role: 'volunteer',
+  });
+
+  const response = await app.request(
+    '/api/volunteer/roster?summary=true',
+    { headers: { Authorization: `Bearer ${account.session.access_token}` } },
+    mockEnv,
+  );
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.deepEqual(body.participants, []);
+  assert.equal(typeof body.totalParticipants, 'number');
+  assert.equal(typeof body.checkedInCount, 'number');
+  assert.equal(body.pendingCount, body.totalParticipants - body.checkedInCount);
 });
 
 test('Judge: scoring is blocked until FINAL_JURY and a jury assignment exist', async () => {

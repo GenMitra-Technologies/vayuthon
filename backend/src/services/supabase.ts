@@ -1521,6 +1521,25 @@ export class DatabaseService {
     });
   }
 
+  async getVolunteerCheckInSummary() {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const [totalResult, checkedInResult] = await Promise.all([
+        this.client.from('participants').select('id', { count: 'exact', head: true }),
+        this.client.from('participants').select('id', { count: 'exact', head: true }).not('checked_in_at', 'is', null),
+      ]);
+      if (totalResult.error) throw new Error(`Database error counting participants: ${totalResult.error.message}`);
+      if (checkedInResult.error) throw new Error(`Database error counting checked-in participants: ${checkedInResult.error.message}`);
+      const totalParticipants = totalResult.count || 0;
+      const checkedInCount = checkedInResult.count || 0;
+      return { totalParticipants, checkedInCount, pendingCount: totalParticipants - checkedInCount };
+    }
+
+    const totalParticipants = mockStorage.participants.length;
+    const checkedInCount = mockStorage.participants.filter((participant: any) => Boolean(participant.checked_in_at)).length;
+    return { totalParticipants, checkedInCount, pendingCount: totalParticipants - checkedInCount };
+  }
+
   async getCheckinPassForUser(email: string) {
     this.assertCanExecute();
     const cleanEmail = email.toLowerCase().trim();
