@@ -100,6 +100,7 @@ export type DashboardSection =
   | 'squad'
   | 'team'
   | 'payment'
+  | 'checkinPass'
   | 'register'
   | 'deliverables'
   | 'judge'

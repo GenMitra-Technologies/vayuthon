@@ -128,6 +128,9 @@ export default function DashboardSidebar({
           <button type="button" onClick={() => handleSelect('payment')} className={`dashboard-nav-btn ${currentSection === 'payment' ? 'active' : ''}`}>
             <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h2"/></svg><span>Payment status</span></div>
           </button>
+          <button type="button" onClick={() => handleSelect('checkinPass')} className={`dashboard-nav-btn ${currentSection === 'checkinPass' ? 'active' : ''}`}>
+            <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h3M14 7h3M7 17h3M14 17h3"/></svg><span>Check-in pass</span></div>
+          </button>
           </>
         )}
 

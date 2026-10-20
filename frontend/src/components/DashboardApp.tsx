@@ -25,8 +25,8 @@ import StaffOverview from './dashboard/sidebar/StaffOverview';
 import './dashboard/dashboard.css';
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
-  captain: ['squad', 'team', 'payment', 'register', 'deliverables'],
-  participant: ['squad', 'team', 'payment', 'register', 'deliverables'],
+  captain: ['squad', 'team', 'payment', 'checkinPass', 'register', 'deliverables'],
+  participant: ['squad', 'team', 'payment', 'checkinPass', 'register', 'deliverables'],
   judge: ['judge', 'judgeQueue'],
   mentor: ['mentor', 'mentorTeams'],
   volunteer: ['volunteer', 'volunteerScan', 'volunteerRoster'],
@@ -62,6 +62,7 @@ export default function DashboardApp() {
   const [loading, setLoading] = useState(true);
   const [team, setTeam] = useState<TeamData | null>(null);
   const [checkInPass, setCheckInPass] = useState<{ token: string; name: string; checkedInAt?: string | null; teamName?: string | null } | null>(null);
+  const [checkInPassLoading, setCheckInPassLoading] = useState(false);
   const [judgeTeams, setJudgeTeams] = useState<any[]>([]);
   const [judgeStageOpen, setJudgeStageOpen] = useState<boolean | null>(null);
   const [judgeAssignmentCount, setJudgeAssignmentCount] = useState(0);
@@ -251,7 +252,6 @@ export default function DashboardApp() {
         // unnecessary public configuration request for every staff workspace.
         fetchEventConfig();
         fetchMyTeam(authToken, 'overview');
-        fetchCheckInPass(authToken);
       }
     } catch (e) {
       localStorage.removeItem('vayuthon_token');
@@ -285,20 +285,27 @@ export default function DashboardApp() {
   };
 
   const fetchCheckInPass = async (authToken: string) => {
+    setCheckInPassLoading(true);
     try {
       const res = await fetch(`${apiBase}/api/squad/checkin-pass`, { headers: { Authorization: `Bearer ${authToken}` } });
       if (!res.ok) return;
       const data = await res.json();
-      if (data.pass) setCheckInPass(data.pass);
-    } catch (e) {}
+      setCheckInPass(data.pass || null);
+    } catch (e) {
+      setCheckInPass(null);
+    } finally {
+      setCheckInPassLoading(false);
+    }
   };
 
   // Detail requests are deliberately lazy. The overview is small; roster,
-  // payment, and submission records are only requested on their own screens.
+  // payment, check-in pass, and submission records are requested only on their
+  // dedicated screens.
   useEffect(() => {
     if (!token || (user?.role !== 'captain' && user?.role !== 'participant')) return;
     const scope = activeTab === 'team' ? 'team' : activeTab === 'payment' ? 'payment' : activeTab === 'deliverables' ? 'submission' : null;
     if (scope) fetchMyTeam(token, scope);
+    if (activeTab === 'checkinPass') fetchCheckInPass(token);
   }, [activeTab, token, user?.role]);
 
   useEffect(() => {
@@ -603,10 +610,7 @@ export default function DashboardApp() {
         <main className="dash-main-area">
           {/* SIDEBAR VIEW 1: SQUAD HUB (Strictly captain & participant) */}
           {activeTab === 'squad' && (user?.role === 'captain' || user?.role === 'participant') && (
-            <>
-              <SquadHub user={user} team={team} onGoToRegister={() => setActiveTab('register')} />
-              <CheckInPass pass={checkInPass} />
-            </>
+            <SquadHub user={user} team={team} onGoToRegister={() => setActiveTab('register')} />
           )}
 
           {activeTab === 'team' && (user?.role === 'captain' || user?.role === 'participant') && (
@@ -615,6 +619,10 @@ export default function DashboardApp() {
 
           {activeTab === 'payment' && (user?.role === 'captain' || user?.role === 'participant') && (
             <PaymentWorkspace team={team} />
+          )}
+
+          {activeTab === 'checkinPass' && (user?.role === 'captain' || user?.role === 'participant') && (
+            <CheckInPass pass={checkInPass} loading={checkInPassLoading} />
           )}
 
           {/* SIDEBAR VIEW 1B: PROJECT DELIVERABLES (Sprint Mode) */}
