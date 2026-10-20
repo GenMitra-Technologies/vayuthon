@@ -41,7 +41,43 @@ export function requireAuth(allowedRoles?: AppRole[]) {
       );
     }
 
-    // 1. For admin-only endpoints, enforce ADMIN_API_TOKEN configuration sanity
+    // 1. Primary: Validate user session token against DatabaseService (Supabase Auth / Mock)
+    const db = new DatabaseService(c.env);
+    let user: AuthUser | null = null;
+    try {
+      const u = await db.getUserByToken(token);
+      if (u) {
+        user = {
+          id: u.id,
+          email: u.email,
+          fullName: u.fullName,
+          role: u.role as AppRole,
+        };
+      }
+    } catch (err: any) {
+      console.error('[AuthMiddleware] Error validating session token:', err.message);
+    }
+
+    // 2. If user session is valid, enforce role-based access control (RBAC)
+    if (user) {
+      if (allowedRoles && allowedRoles.length > 0) {
+        if (!allowedRoles.includes(user.role)) {
+          return c.json(
+            {
+              success: false,
+              error: `Forbidden: Role '${user.role}' does not have access to this resource. Required: [${allowedRoles.join(', ')}]`,
+            },
+            403
+          );
+        }
+      }
+
+      c.set('user', user);
+      c.set('role', user.role);
+      return await next();
+    }
+
+    // 3. Secondary: Support break-glass / CI-CD static ADMIN_API_TOKEN for admin-only endpoints
     const isAdminOnly = allowedRoles && allowedRoles.length === 1 && allowedRoles[0] === 'admin';
     const expectedAdminToken = c.env.ADMIN_API_TOKEN;
 
@@ -58,73 +94,29 @@ export function requireAuth(allowedRoles?: AppRole[]) {
           500
         );
       }
-    }
 
-    // 2. Break-glass or configured static ADMIN_API_TOKEN validation
-    if (
-      expectedAdminToken &&
-      expectedAdminToken.length >= 32 &&
-      !expectedAdminToken.toLowerCase().includes('placeholder') &&
-      timingSafeEqual(token, expectedAdminToken)
-    ) {
-      const adminUser: AuthUser = {
-        id: 'system_admin',
-        email: 'admin@vayuthon.genmitra.com',
-        fullName: 'System Administrator',
-        role: 'admin',
-      };
-      c.set('user', adminUser);
-      c.set('role', 'admin');
-      return await next();
-    }
-
-    // 3. Validate token against DatabaseService (Supabase Auth / Mock)
-    const db = new DatabaseService(c.env);
-    let user: AuthUser | null = null;
-    try {
-      const u = await db.getUserByToken(token);
-      if (u) {
-        user = {
-          id: u.id,
-          email: u.email,
-          fullName: u.fullName,
-          role: u.role as AppRole,
+      if (timingSafeEqual(token, expectedAdminToken)) {
+        const adminUser: AuthUser = {
+          id: 'system_admin',
+          email: 'admin@vayuthon.genmitra.com',
+          fullName: 'System Administrator',
+          role: 'admin',
         };
+        c.set('user', adminUser);
+        c.set('role', 'admin');
+        return await next();
       }
-    } catch (err: any) {
-      console.error('[AuthMiddleware] Error validating token:', err.message);
+
       return c.json(
-        { success: false, error: 'Unauthorized: Session verification failed.' },
-        401
+        { success: false, error: 'Forbidden: Invalid admin token or session.' },
+        403
       );
     }
 
-    if (!user) {
-      if (isAdminOnly) {
-        return c.json({ success: false, error: 'Forbidden: Invalid admin token' }, 403);
-      }
-      return c.json(
-        { success: false, error: 'Unauthorized: Invalid or expired session token.' },
-        401
-      );
-    }
-
-    // 3. Verify role permissions if restricted
-    if (allowedRoles && allowedRoles.length > 0) {
-      if (!allowedRoles.includes(user.role)) {
-        return c.json(
-          {
-            success: false,
-            error: `Forbidden: Role '${user.role}' does not have access to this resource. Required: [${allowedRoles.join(', ')}]`,
-          },
-          403
-        );
-      }
-    }
-
-    c.set('user', user);
-    c.set('role', user.role);
-
-    await next();
+    // 4. Default for non-admin endpoints with unresolvable session
+    return c.json(
+      { success: false, error: 'Unauthorized: Invalid or expired session token. Please sign in again.' },
+      401
+    );
   };
 }

@@ -66,6 +66,8 @@ adminRouter.patch('/config', async (c) => {
     'event_date',
     'duration_hours',
     'registration_fee',
+    'spot_registration_enabled',
+    'spot_registration_fee',
     'fee_unit',
     'min_team_size',
     'max_team_size',
@@ -234,7 +236,7 @@ adminRouter.patch('/users/:id/role', async (c) => {
     return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
   }
 
-  const validRoles = ['admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer'];
+  const validRoles = ['admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'coordinator'];
   if (!body.role || !validRoles.includes(body.role)) {
     return c.json(
       {
@@ -255,6 +257,94 @@ adminRouter.patch('/users/:id/role', async (c) => {
     });
   } catch (err: any) {
     console.error('[AdminRoute] Error updating user role:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * Create a staff account directly from the admin workspace.
+ * Email delivery is intentionally not implied here: the admin sets a temporary
+ * password and can share it through their approved event communication channel.
+ */
+adminRouter.post('/staff', async (c) => {
+  let body: any;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const allowedRoles = ['judge', 'mentor', 'volunteer', 'onboarder', 'coordinator'];
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!/^\S+@\S+\.\S+$/.test(email) || fullName.length < 2 || password.length < 8 || !allowedRoles.includes(body.role)) {
+    return c.json({ success: false, error: 'Provide a name, valid email, temporary password (8+ characters), and a staff role.' }, 400);
+  }
+
+  const db = new DatabaseService(c.env);
+  try {
+    const result = await db.signUpUser({
+      email,
+      password,
+      fullName,
+      role: body.role,
+      phone: typeof body.phone === 'string' ? body.phone.trim() : undefined,
+      organization: typeof body.organization === 'string' ? body.organization.trim() : undefined,
+    });
+    return c.json({
+      success: true,
+      message: `${body.role} account added successfully. Share the temporary password securely.`,
+      user: result.user,
+    }, 201);
+  } catch (err: any) {
+    const message = err.message || 'Unable to add staff account';
+    return c.json({ success: false, error: message }, message.includes('already') ? 409 : 400);
+  }
+});
+
+/** Assign an individual mentor or jury member to a squad. */
+adminRouter.post('/assignments', async (c) => {
+  let body: any;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const assignmentType = body.assignmentType;
+  if (typeof body.teamId !== 'string' || (typeof body.staffId !== 'string' && typeof body.staffEmail !== 'string') || !['mentor', 'jury'].includes(assignmentType)) {
+    return c.json({ success: false, error: 'teamId, staffId (or staffEmail), and assignmentType (mentor or jury) are required.' }, 400);
+  }
+
+  const db = new DatabaseService(c.env);
+  try {
+    const profile = typeof body.staffId === 'string'
+      ? await db.getProfile(body.staffId)
+      : await db.getProfileByEmail(body.staffEmail);
+    const expectedRole = assignmentType === 'jury' ? 'judge' : 'mentor';
+    if (!profile || profile.role !== expectedRole) {
+      return c.json({ success: false, error: `Only a ${expectedRole} account can receive this assignment.` }, 400);
+    }
+    const assignment = await db.assignStaffToTeam(body.teamId, profile.id, assignmentType, c.get('user').id);
+    return c.json({ success: true, assignment });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error assigning staff:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/** Remove a mentor or jury assignment from a squad. */
+adminRouter.delete('/assignments/:teamId/:staffId/:assignmentType', async (c) => {
+  const { teamId, staffId, assignmentType } = c.req.param();
+  if (!['mentor', 'jury'].includes(assignmentType)) {
+    return c.json({ success: false, error: 'assignmentType must be mentor or jury.' }, 400);
+  }
+  const db = new DatabaseService(c.env);
+  try {
+    await db.removeStaffAssignment(teamId, staffId, assignmentType as 'mentor' | 'jury');
+    return c.json({ success: true });
+  } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);
   }
 });
@@ -439,5 +529,3 @@ adminRouter.delete('/announcements/:id', async (c) => {
   const deleted = await db.deleteAnnouncement(id);
   return c.json({ success: deleted });
 });
-
-

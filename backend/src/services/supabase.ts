@@ -798,7 +798,12 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('teams')
-        .select('*, participants(*), payments(*)')
+        .select(`
+          id, team_name, problem_statement_title, solution_medium,
+          captain_name, captain_email, captain_phone, status, created_at,
+          participants(name, email, phone, college, degree, graduation_year, is_captain),
+          payments(order_id, provider, amount, status)
+        `)
         .order('created_at', { ascending: false });
       if (error) throw new Error(`Database error listing registrations: ${error.message}`);
       return data || [];
@@ -862,21 +867,11 @@ export class DatabaseService {
 
         if (error) {
           if (error.message.includes('already registered') || error.message.includes('already exists')) {
-            // Find existing user and ensure password and email_confirm are up to date
+            // Never reset an existing account from a registration or staff-add flow.
             const { data: listData } = await this.client.auth.admin.listUsers();
             const existing = listData?.users?.find((u) => u.email?.toLowerCase() === cleanEmail);
             if (existing) {
-              await this.client.auth.admin.updateUserById(existing.id, {
-                password: params.password,
-                email_confirm: true,
-                user_metadata: {
-                  full_name: params.fullName,
-                  role: defaultRole,
-                  phone: params.phone,
-                  organization: params.organization,
-                },
-              });
-              authUser = existing;
+              throw new Error('An account with this email is already registered.');
             } else {
               throw error;
             }
@@ -1048,32 +1043,39 @@ export class DatabaseService {
     this.assertCanExecute();
     if (!token) return null;
 
-    if (this.isLive && this.client) {
-      const { data: { user }, error } = await this.client.auth.getUser(token);
-      if (error || !user) return null;
-
-      const profile = await this.getProfile(user.id);
-      return {
-        id: user.id,
-        email: user.email || '',
-        fullName: profile?.full_name || user.user_metadata?.full_name || 'Builder',
-        role: profile?.role || user.user_metadata?.role || 'participant',
-      };
-    }
-
-    // Mock token parser
+    // 1. Mock token parser (for local/dev session tokens)
     if (token.startsWith('mock-jwt-')) {
       const userId = token.replace('mock-jwt-', '');
-      const profile = mockStorage.profiles.find((p: any) => p.id === userId) as any;
+      let profile = (mockStorage.profiles as any[])?.find((p: any) => p.id === userId);
+      if (!profile && this.isLive && this.client) {
+        try {
+          profile = await this.getProfile(userId);
+        } catch {}
+      }
       if (profile) {
         return {
           id: profile.id,
           email: profile.email,
-          fullName: profile.full_name,
-          role: profile.role,
+          fullName: profile.full_name || profile.fullName || 'Builder',
+          role: profile.role || 'participant',
         };
       }
     }
+
+    // 2. Supabase Auth live JWT parser
+    if (this.isLive && this.client) {
+      const { data: { user }, error } = await this.client.auth.getUser(token);
+      if (!error && user) {
+        const profile = await this.getProfile(user.id);
+        return {
+          id: user.id,
+          email: user.email || '',
+          fullName: profile?.full_name || user.user_metadata?.full_name || 'Builder',
+          role: profile?.role || user.user_metadata?.role || 'participant',
+        };
+      }
+    }
+
     return null;
   }
 
@@ -1089,6 +1091,17 @@ export class DatabaseService {
       return data;
     }
     return mockStorage.profiles.find((p: any) => p.id === userId) || null;
+  }
+
+  async getProfileByEmail(email: string) {
+    this.assertCanExecute();
+    const cleanEmail = email.toLowerCase().trim();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('profiles').select('*').eq('email', cleanEmail).maybeSingle();
+      if (error) throw new Error(`Database error fetching profile: ${error.message}`);
+      return data;
+    }
+    return mockStorage.profiles.find((p: any) => p.email?.toLowerCase() === cleanEmail) || null;
   }
 
   async updateProfile(userId: string, updates: Record<string, unknown>) {
@@ -1110,7 +1123,11 @@ export class DatabaseService {
     return profile;
   }
 
-  async getTeamForUser(userId: string, email: string) {
+  async getTeamForUser(
+    userId: string,
+    email: string,
+    select = '*, participants(*), payments(*), submissions(*)'
+  ) {
     this.assertCanExecute();
     const cleanEmail = email.toLowerCase().trim();
 
@@ -1118,7 +1135,7 @@ export class DatabaseService {
       // Look up team by captain_user_id or captain_email
       const { data, error } = await this.client
         .from('teams')
-        .select('*, participants(*), payments(*), submissions(*)')
+        .select(select)
         .or(`captain_user_id.eq.${userId},captain_email.eq.${cleanEmail}`)
         .order('created_at', { ascending: false })
         .limit(1)
@@ -1138,7 +1155,7 @@ export class DatabaseService {
       if (partData && partData.team_id) {
         const { data: teamData, error: teamError } = await this.client
           .from('teams')
-          .select('*, participants(*), payments(*), submissions(*)')
+          .select(select)
           .eq('id', partData.team_id)
           .maybeSingle();
 
@@ -1234,10 +1251,18 @@ export class DatabaseService {
   async listTeamsForJudge(judgeId: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
+      const teamIds = await this.listAssignedTeamIds(judgeId, 'jury');
+      if (!teamIds.length) return [];
+
       const { data: teams, error } = await this.client
         .from('teams')
-        .select('*, submissions(*), evaluations(*)')
+        .select(`
+          id, team_name, problem_statement_title, solution_medium, status,
+          submissions(title, summary, github_url, demo_video_url, live_demo_url),
+          evaluations(judge_id, total_score, score_innovation, score_feasibility, score_impact, score_presentation, private_feedback)
+        `)
         .in('status', ['confirmed', 'checked_in'])
+        .in('id', teamIds)
         .order('team_name', { ascending: true });
 
       if (error) throw new Error(`Database error listing teams for judge: ${error.message}`);
@@ -1248,17 +1273,18 @@ export class DatabaseService {
       }));
     }
 
-    return mockStorage.teams.map((t: any) => ({
-      ...t,
-      submissions: mockStorage.submissions.filter((s: any) => s.team_id === t.id),
-      myEvaluation: mockStorage.evaluations.find(
-        (e: any) => e.team_id === t.id && e.judge_id === judgeId
-      ) || null,
-    }));
+    return [];
   }
 
   async submitEvaluation(judgeId: string, editionSlug: string, input: any) {
     this.assertCanExecute();
+    const config = await this.getEventConfig(editionSlug);
+    if (config.status !== 'FINAL_JURY') {
+      throw new Error('Jury scoring is unavailable until the event is in FINAL_JURY stage.');
+    }
+    if (!(await this.isAssignedToTeam(input.teamId, judgeId, 'jury'))) {
+      throw new Error('You are not assigned to score this squad.');
+    }
     const evalData = {
       judge_id: judgeId,
       team_id: input.teamId,
@@ -1313,7 +1339,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('profiles')
-        .select('*')
+        .select('id, email, full_name, role, phone, organization, created_at')
         .order('created_at', { ascending: false });
       if (error) throw new Error(`Database error listing profiles: ${error.message}`);
       return data || [];
@@ -1341,23 +1367,79 @@ export class DatabaseService {
     return profile;
   }
 
-  async listTeamsForMentor() {
+  async listTeamsForMentor(mentorId: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
+      const teamIds = await this.listAssignedTeamIds(mentorId, 'mentor');
+      if (!teamIds.length) return [];
+
       const { data: teams, error } = await this.client
         .from('teams')
-        .select('*, submissions(*), participants(*)')
+        .select(`
+          id, team_name, problem_statement_title, solution_medium, status,
+          hardware_details, captain_name, captain_email,
+          submissions(title, summary, github_url, demo_video_url, live_demo_url, tech_stack),
+          participants(name, email, college, is_captain)
+        `)
+        .in('id', teamIds)
         .order('team_name', { ascending: true });
 
       if (error) throw new Error(`Database error listing teams for mentor: ${error.message}`);
       return teams || [];
     }
 
-    return mockStorage.teams.map((t: any) => ({
-      ...t,
-      submissions: mockStorage.submissions.filter((s: any) => s.team_id === t.id),
-      participants: mockStorage.participants.filter((p: any) => p.team_id === t.id),
-    }));
+    return [];
+  }
+
+  async listAssignedTeamIds(staffId: string, assignmentType: 'mentor' | 'jury') {
+    this.assertCanExecute();
+    if (!this.isLive || !this.client) return [];
+
+    const { data, error } = await this.client
+      .from('team_staff_assignments')
+      .select('team_id')
+      .eq('staff_id', staffId)
+      .eq('assignment_type', assignmentType);
+    if (error) throw new Error(`Database error listing staff assignments: ${error.message}`);
+    return (data || []).map((assignment: any) => assignment.team_id);
+  }
+
+  async isAssignedToTeam(teamId: string, staffId: string, assignmentType: 'mentor' | 'jury') {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('team_staff_assignments')
+        .select('id')
+        .eq('team_id', teamId)
+        .eq('staff_id', staffId)
+        .eq('assignment_type', assignmentType)
+        .maybeSingle();
+      if (error) throw new Error(`Database error checking staff assignment: ${error.message}`);
+      return Boolean(data);
+    }
+    return false;
+  }
+
+  async assignStaffToTeam(teamId: string, staffId: string, assignmentType: 'mentor' | 'jury', createdBy: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('team_staff_assignments').upsert(
+        { team_id: teamId, staff_id: staffId, assignment_type: assignmentType, created_by: createdBy },
+        { onConflict: 'team_id,staff_id,assignment_type' }
+      ).select().single();
+      if (error) throw new Error(`Database error assigning staff: ${error.message}`);
+      return data;
+    }
+    return { team_id: teamId, staff_id: staffId, assignment_type: assignmentType };
+  }
+
+  async removeStaffAssignment(teamId: string, staffId: string, assignmentType: 'mentor' | 'jury') {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { error } = await this.client.from('team_staff_assignments').delete()
+        .eq('team_id', teamId).eq('staff_id', staffId).eq('assignment_type', assignmentType);
+      if (error) throw new Error(`Database error removing staff assignment: ${error.message}`);
+    }
   }
 
   async listParticipantsForVolunteer() {
@@ -1365,7 +1447,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('participants')
-        .select('*, teams(id, team_name, solution_medium, status)')
+        .select('id, name, email, phone, college, degree, graduation_year, is_captain, checked_in_at, team_id, teams(id, team_name, solution_medium, status)')
         .order('name', { ascending: true });
 
       if (error) throw new Error(`Database error listing participants for volunteer: ${error.message}`);
@@ -1421,6 +1503,38 @@ export class DatabaseService {
       };
     }
     return null;
+  }
+
+  async getCheckinPassForUser(email: string) {
+    this.assertCanExecute();
+    const cleanEmail = email.toLowerCase().trim();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('participants')
+        .select('id, name, email, checkin_token, checked_in_at, team_id, teams(team_name)')
+        .eq('email', cleanEmail)
+        .maybeSingle();
+      if (error) throw new Error(`Database error fetching check-in pass: ${error.message}`);
+      return data;
+    }
+    return mockStorage.participants.find((p: any) => p.email?.toLowerCase() === cleanEmail) || null;
+  }
+
+  async checkInWithToken(token: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('participants')
+        .update({ checked_in_at: new Date().toISOString() })
+        .eq('checkin_token', token)
+        .select('id, name, email, checked_in_at, team_id, teams(team_name)')
+        .maybeSingle();
+      if (error) throw new Error(`Database error checking in participant: ${error.message}`);
+      return data;
+    }
+    const participant = mockStorage.participants.find((p: any) => p.checkin_token === token) as any;
+    if (participant) participant.checked_in_at = new Date().toISOString();
+    return participant || null;
   }
 
   // ==========================================================================
@@ -1974,4 +2088,3 @@ export class DatabaseService {
     return false;
   }
 }
-

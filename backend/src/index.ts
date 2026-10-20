@@ -93,7 +93,9 @@ app.use(
 
       return allowed.has(origin) ? origin : null;
     },
-    allowMethods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+    // Admin content toggles and delete actions use PUT/DELETE. They must be
+    // listed here so browser preflight succeeds before a protected mutation.
+    allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'x-webhook-signature', 'x-webhook-timestamp', 'x-razorpay-signature'],
   })
 );

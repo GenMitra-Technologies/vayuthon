@@ -17,9 +17,20 @@ judgeRouter.get('/teams', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
+    const editionSlug = c.env.EDITION_SLUG || '2026';
+    const config = await db.getEventConfig(editionSlug);
+    if (config.status !== 'FINAL_JURY') {
+      return c.json({
+        success: true,
+        stageOpen: false,
+        totalTeams: 0,
+        teams: [],
+      });
+    }
     const teams = await db.listTeamsForJudge(user.id);
     return c.json({
       success: true,
+      stageOpen: true,
       totalTeams: teams.length,
       teams: teams.map((t: any) => ({
         id: t.id,

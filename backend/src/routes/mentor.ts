@@ -12,10 +12,11 @@ mentorRouter.use('*', requireAuth(['mentor', 'admin']));
  * GET /api/mentor/teams
  */
 mentorRouter.get('/teams', async (c) => {
+  const user = c.get('user');
   const db = new DatabaseService(c.env);
 
   try {
-    const teams = await db.listTeamsForMentor();
+    const teams = await db.listTeamsForMentor(user.id);
     return c.json({
       success: true,
       totalTeams: teams.length,

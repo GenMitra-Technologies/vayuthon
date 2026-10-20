@@ -10,8 +10,8 @@ interface RegisterFormProps {
   setPassword: (val: string) => void;
   phone: string;
   setPhone: (val: string) => void;
-  role: 'participant' | 'captain' | 'judge' | 'mentor';
-  setRole: (val: 'participant' | 'captain' | 'judge' | 'mentor') => void;
+  role: 'participant' | 'captain';
+  setRole: (val: 'participant' | 'captain') => void;
   organization: string;
   setOrganization: (val: string) => void;
   loading: boolean;
@@ -108,8 +108,6 @@ export default function RegisterForm({
           >
             <option value="participant">Participant</option>
             <option value="captain">Squad Captain</option>
-            <option value="mentor">Mentor</option>
-            <option value="judge">Judge</option>
           </select>
         </div>
       </div>

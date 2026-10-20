@@ -90,3 +90,38 @@ volunteerRouter.post('/checkin', async (c) => {
     return c.json({ success: false, error: err.message }, 500);
   }
 });
+
+/**
+ * Scan/paste a builder's opaque QR payload. The QR contains only a random
+ * participant token; no PII is exposed to the scanner.
+ */
+volunteerRouter.post('/checkin-token', async (c) => {
+  let body: any;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+  const token = typeof body.token === 'string' ? body.token.trim() : '';
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token)) {
+    return c.json({ success: false, error: 'Invalid check-in pass.' }, 400);
+  }
+
+  const db = new DatabaseService(c.env);
+  try {
+    const participant = await db.checkInWithToken(token);
+    if (!participant) return c.json({ success: false, error: 'Check-in pass not found.' }, 404);
+    return c.json({
+      success: true,
+      participant: {
+        id: participant.id,
+        name: participant.name,
+        email: participant.email,
+        checkedInAt: participant.checked_in_at,
+        teamName: (participant.teams as any)?.team_name || null,
+      },
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});

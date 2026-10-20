@@ -8,6 +8,67 @@ export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 // All squad endpoints require authentication (restricted to builders and admin)
 squadRouter.use('*', requireAuth(['captain', 'participant']));
 
+const teamSelects = {
+  overview: 'id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, created_at',
+  team: 'id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, participants(id, name, email, phone, college, degree, graduation_year, is_captain, checked_in_at)',
+  payment: 'id, team_name, status, payments(order_id, provider, amount, status, receipt, verified_at)',
+  submission: 'id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, submissions(*)',
+} as const;
+
+function teamPayload(team: any, user: { id: string; email: string }) {
+  return {
+    id: team.id,
+    teamName: team.team_name,
+    problemStatementTitle: team.problem_statement_title,
+    solutionMedium: team.solution_medium,
+    captain: {
+      name: team.captain_name,
+      email: team.captain_email,
+      phone: team.captain_phone,
+      isMe: team.captain_email === user.email || team.captain_user_id === user.id,
+    },
+    status: team.status,
+    participants: team.participants?.map((p: any) => ({ id: p.id, name: p.name, email: p.email, phone: p.phone, college: p.college, degree: p.degree, graduationYear: p.graduation_year, isCaptain: p.is_captain, checkedInAt: p.checked_in_at })),
+    payment: team.payments?.[0] ? { orderId: team.payments[0].order_id, provider: team.payments[0].provider, amount: team.payments[0].amount, status: team.payments[0].status, receipt: team.payments[0].receipt, verifiedAt: team.payments[0].verified_at } : undefined,
+    submission: team.submissions?.[0] || undefined,
+  };
+}
+
+async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
+  const user = c.get('user');
+  const team = await new DatabaseService(c.env).getTeamForUser(user.id, user.email, teamSelects[scope]);
+  if (!team) return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
+  return c.json({ success: true, team: teamPayload(team, user) });
+}
+
+squadRouter.get('/overview', (c) => getWorkspaceTeam(c, 'overview'));
+squadRouter.get('/team', (c) => getWorkspaceTeam(c, 'team'));
+squadRouter.get('/payment', (c) => getWorkspaceTeam(c, 'payment'));
+squadRouter.get('/submission', (c) => getWorkspaceTeam(c, 'submission'));
+
+/** A personal, opaque check-in credential for the signed-in builder. */
+squadRouter.get('/checkin-pass', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  try {
+    const participant = await db.getCheckinPassForUser(user.email);
+    if (!participant?.checkin_token) {
+      return c.json({ success: false, error: 'No participant check-in pass is linked to this account.' }, 404);
+    }
+    return c.json({
+      success: true,
+      pass: {
+        token: participant.checkin_token,
+        name: participant.name,
+        checkedInAt: participant.checked_in_at,
+        teamName: (participant.teams as any)?.team_name || null,
+      },
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
 /**
  * Fetch current user's team details, roster, payment and submission
  * GET /api/squad/my-team

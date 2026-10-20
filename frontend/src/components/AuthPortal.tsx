@@ -18,7 +18,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [role, setRole] = useState<'participant' | 'captain' | 'judge' | 'mentor'>('participant');
+  const [role, setRole] = useState<'participant' | 'captain'>('participant');
   const [organization, setOrganization] = useState('');
 
   const [loading, setLoading] = useState(false);

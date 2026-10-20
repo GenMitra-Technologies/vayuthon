@@ -130,7 +130,7 @@ export interface EventConfigResponse {
 // Multi-Role & Auth Schemas
 // ============================================================================
 
-export const APP_ROLES = ['admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer'] as const;
+export const APP_ROLES = ['admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'coordinator'] as const;
 export type AppRole = (typeof APP_ROLES)[number];
 
 export const RegisterUserInputSchema = z.object({
@@ -138,7 +138,7 @@ export const RegisterUserInputSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters').max(100),
   fullName: z.string().min(2, 'Full name must be at least 2 characters').max(100).trim(),
   phone: z.string().min(10, 'Phone must be at least 10 digits').max(15).optional(),
-  role: z.enum(['admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer']).default('participant'),
+  role: z.enum(['admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'coordinator']).default('participant'),
   organization: z.string().max(150).optional(),
 });
 

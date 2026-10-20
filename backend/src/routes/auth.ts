@@ -40,7 +40,9 @@ authRouter.post('/register', async (c) => {
       email: input.email,
       password: input.password,
       fullName: input.fullName,
-      role: input.role,
+      // Public sign-up must never be a path to a privileged dashboard role.
+      // Staff accounts are provisioned by an administrator.
+      role: input.role === 'captain' ? 'captain' : 'participant',
       phone: input.phone,
       organization: input.organization,
     });
