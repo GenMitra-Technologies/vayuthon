@@ -213,6 +213,31 @@ test('Role Guard: Judge endpoints reject participant role with 403 Forbidden', a
   assert.equal(resJudge.status, 403);
 });
 
+test('Volunteer: manual participant check-in endpoint is unavailable', async () => {
+  const db = new DatabaseService(mockEnv);
+  const account = await db.signUpUser({
+    email: `volunteer_${Date.now()}@example.com`,
+    password: 'volunteerPassword123',
+    fullName: 'QR Desk Volunteer',
+    role: 'volunteer',
+  });
+
+  const response = await app.request(
+    '/api/volunteer/checkin',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${account.session.access_token}`,
+      },
+      body: JSON.stringify({ participantId: 'a0000000-0000-0000-0000-000000000001', checkedIn: true }),
+    },
+    mockEnv
+  );
+
+  assert.equal(response.status, 404);
+});
+
 test('Judge: scoring is blocked until FINAL_JURY and a jury assignment exist', async () => {
   const email = `evaluator_${Date.now()}@example.com`;
   // Staff accounts are provisioned through the privileged service, never the

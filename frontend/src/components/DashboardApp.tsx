@@ -403,27 +403,6 @@ export default function DashboardApp() {
     } catch (e) {}
   };
 
-  const handleToggleVolunteerCheckIn = async (participantId: string, checkedIn: boolean) => {
-    if (!token) return;
-    try {
-      const res = await fetch(`${apiBase}/api/volunteer/checkin`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ participantId, checkedIn }),
-      });
-      if (res.ok) {
-        fetchVolunteerRoster(token);
-        setStatusMsg({
-          type: 'success',
-          text: checkedIn ? 'Participant marked as checked in successfully!' : 'Check-in undone successfully.',
-        });
-      }
-    } catch (e) {}
-  };
-
   const handleLogout = () => {
     localStorage.removeItem('vayuthon_token');
     localStorage.removeItem('vayuthon_user');
@@ -773,7 +752,6 @@ export default function DashboardApp() {
           {activeTab === 'volunteer' && user?.role === 'volunteer' && (
             <VolunteerOps
               participants={volunteerParticipants}
-              onToggleCheckIn={handleToggleVolunteerCheckIn}
               onCheckInToken={handleTokenCheckIn}
             />
           )}

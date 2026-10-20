@@ -1521,41 +1521,6 @@ export class DatabaseService {
     });
   }
 
-  async updateParticipantCheckIn(participantId: string, checkedIn: boolean) {
-    this.assertCanExecute();
-    const timestamp = checkedIn ? new Date().toISOString() : null;
-
-    if (this.isLive && this.client) {
-      const { data, error } = await this.client
-        .from('participants')
-        .update({ checked_in_at: timestamp })
-        .eq('id', participantId)
-        .select('*, teams(id, team_name, solution_medium, status)')
-        .single();
-
-      if (error) throw new Error(`Database error updating check-in: ${error.message}`);
-      return data;
-    }
-
-    const p = mockStorage.participants.find((item: any) => item.id === participantId) as any;
-    if (p) {
-      p.checked_in_at = timestamp;
-      const team = (mockStorage.teams as any[]).find((t: any) => t.id === p.team_id);
-      return {
-        ...p,
-        teams: team
-          ? {
-              id: team.id,
-              team_name: team.team_name,
-              solution_medium: team.solution_medium,
-              status: team.status,
-            }
-          : null,
-      };
-    }
-    return null;
-  }
-
   async getCheckinPassForUser(email: string) {
     this.assertCanExecute();
     const cleanEmail = email.toLowerCase().trim();

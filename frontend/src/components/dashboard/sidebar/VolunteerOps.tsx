@@ -4,21 +4,17 @@ import type { VolunteerParticipant } from '../types';
 
 interface VolunteerOpsProps {
   participants: VolunteerParticipant[];
-  onToggleCheckIn: (participantId: string, checkedIn: boolean) => Promise<void>;
   onCheckInToken: (token: string) => Promise<void>;
   loading?: boolean;
 }
 
 export default function VolunteerOps({
   participants,
-  onToggleCheckIn,
   onCheckInToken,
   loading,
 }: VolunteerOpsProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'checked_in' | 'pending'>('all');
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [scanToken, setScanToken] = useState('');
   const [scanError, setScanError] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(false);
@@ -44,26 +40,6 @@ export default function VolunteerOps({
     );
   });
 
-  const handleCheckInClick = async (p: VolunteerParticipant) => {
-    setUpdatingId(p.id);
-    try {
-      await onToggleCheckIn(p.id, !p.checkedInAt);
-    } finally {
-      setUpdatingId(null);
-    }
-  };
-
-  const handlePassSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setScanError('');
-    try {
-      await onCheckInToken(scanToken);
-      setScanToken('');
-    } catch (error: any) {
-      setScanError(error.message || 'Unable to check in this pass.');
-    }
-  };
-
   const stopCamera = async () => {
     const scanner = scannerRef.current;
     scannerRef.current = null;
@@ -76,11 +52,9 @@ export default function VolunteerOps({
   };
 
   const submitScannedToken = async (token: string) => {
-    setScanToken(token);
     setScanError('');
     try {
       await onCheckInToken(token);
-      setScanToken('');
     } catch (error: any) {
       setScanError(error.message || 'Unable to check in this pass.');
     }
@@ -142,16 +116,17 @@ export default function VolunteerOps({
         </div>
       </div>
 
-      <form onSubmit={handlePassSubmit} style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '14px', boxShadow: '2px 2px 0 #0B0F19', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-        <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Check-in pass</label>
-        <input value={scanToken} onChange={(e) => setScanToken(e.target.value)} placeholder="QR pass token" aria-label="QR pass token" style={{ flex: '1 1 260px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '7px', fontSize: '12px' }} />
-        <button type="submit" className="btn-builder" disabled={!scanToken.trim()} style={{ padding: '8px 12px', cursor: 'pointer' }}>Check in pass</button>
+      <section style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '14px', boxShadow: '2px 2px 0 #0B0F19', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ flex: '1 1 260px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 800, color: '#0B0F19' }}>QR check-in scanner</div>
+          <div style={{ marginTop: '2px', color: '#64748B', fontSize: '11.5px' }}>Use the camera to scan a builder’s personal QR pass. The roster is status-only.</div>
+        </div>
         <button type="button" onClick={cameraOpen ? stopCamera : startCamera} className="btn-builder-white" disabled={cameraLoading} style={{ padding: '8px 12px', cursor: 'pointer' }}>
           {cameraLoading ? 'Opening camera…' : cameraOpen ? 'Close scanner' : 'Scan QR with camera'}
         </button>
         {scanError && <span style={{ width: '100%', color: '#B91C1C', fontSize: '11px' }}>{scanError}</span>}
         {cameraOpen && <div style={{ width: '100%', maxWidth: '420px', marginTop: '8px' }}><div id="volunteer-qr-camera" /></div>}
-      </form>
+      </section>
 
       {/* KPI Metrics Grid */}
       <div style={{
@@ -322,7 +297,6 @@ export default function VolunteerOps({
                 <th style={{ padding: '14px 18px' }}>COLLEGE</th>
                 <th style={{ padding: '14px 18px' }}>CONTACT</th>
                 <th style={{ padding: '14px 18px' }}>STATUS</th>
-                <th style={{ padding: '14px 18px', textAlign: 'right' }}>ACTION</th>
               </tr>
             </thead>
             <tbody>
@@ -398,27 +372,6 @@ export default function VolunteerOps({
                           PENDING
                         </span>
                       )}
-                    </td>
-                    <td style={{ padding: '14px 18px', textAlign: 'right' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleCheckInClick(p)}
-                        disabled={updatingId === p.id}
-                        style={{
-                          padding: '7px 14px',
-                          borderRadius: '6px',
-                          border: isChecked ? '1px solid #CBD5E1' : '1.5px solid #059669',
-                          background: isChecked ? '#FFFFFF' : '#059669',
-                          color: isChecked ? '#64748B' : '#FFFFFF',
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          fontFamily: 'inherit',
-                          transition: 'all 0.15s ease',
-                        }}
-                      >
-                        {updatingId === p.id ? 'Updating...' : isChecked ? 'Undo Check-In' : '✓ Check In'}
-                      </button>
                     </td>
                   </tr>
                 );

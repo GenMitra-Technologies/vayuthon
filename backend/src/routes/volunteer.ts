@@ -46,52 +46,6 @@ volunteerRouter.get('/roster', async (c) => {
 });
 
 /**
- * Update check-in status for a participant
- * POST /api/volunteer/checkin
- */
-volunteerRouter.post('/checkin', async (c) => {
-  let body: any;
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
-  }
-
-  if (!body.participantId || typeof body.checkedIn !== 'boolean') {
-    return c.json(
-      {
-        success: false,
-        error: 'Missing required fields: participantId (string) and checkedIn (boolean)',
-      },
-      400
-    );
-  }
-
-  const db = new DatabaseService(c.env);
-
-  try {
-    const updated = await db.updateParticipantCheckIn(body.participantId, body.checkedIn);
-    if (!updated) {
-      return c.json({ success: false, error: 'Participant not found' }, 404);
-    }
-
-    return c.json({
-      success: true,
-      message: body.checkedIn ? 'Participant marked as checked in' : 'Check-in undone',
-      participant: {
-        id: updated.id,
-        name: updated.name,
-        email: updated.email,
-        checkedInAt: updated.checked_in_at,
-      },
-    });
-  } catch (err: any) {
-    console.error('[VolunteerRoute] Error updating check-in:', err.message);
-    return c.json({ success: false, error: err.message }, 500);
-  }
-});
-
-/**
  * Scan/paste a builder's opaque QR payload. The QR contains only a random
  * participant token; no PII is exposed to the scanner.
  */
