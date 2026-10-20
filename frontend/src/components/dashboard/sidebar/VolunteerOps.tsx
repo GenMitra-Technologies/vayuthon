@@ -35,7 +35,7 @@ export default function VolunteerOps({ participants }: VolunteerOpsProps) {
 
       <div style={{ background: '#FFFFFF', border: '1.5px solid #0B0F19', borderRadius: '16px', boxShadow: '4px 4px 0 #0B0F19', overflow: 'hidden' }}>
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+          <table style={{ width: '100%', minWidth: '720px', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
             <thead><tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#475569' }}><th style={{ padding: '14px 18px' }}>BUILDER</th><th style={{ padding: '14px 18px' }}>SQUAD</th><th style={{ padding: '14px 18px' }}>COLLEGE</th><th style={{ padding: '14px 18px' }}>CONTACT</th><th style={{ padding: '14px 18px' }}>STATUS</th></tr></thead>
             <tbody>{filtered.map((participant) => {
               const checkedIn = Boolean(participant.checkedInAt);

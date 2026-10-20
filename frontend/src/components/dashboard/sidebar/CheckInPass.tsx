@@ -31,11 +31,11 @@ export default function CheckInPass({ pass, loading = false }: CheckInPassProps)
         <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: '22px', margin: '6px 0 0', color: '#0B0F19' }}>Your personal event pass</h1>
       </div>
       <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
-      {qrImage && <img src={qrImage} width="132" height="132" alt="Personal event check-in QR code" style={{ background: '#FFF', borderRadius: '8px', padding: '6px' }} />}
-      <div style={{ flex: 1, minWidth: '210px' }}>
-        <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: '16px', margin: '4px 0 6px' }}>{checkedIn ? 'You are checked in' : 'Show this QR at the welcome desk'}</h2>
-        <p style={{ color: '#64748B', fontSize: '12px', lineHeight: 1.5, margin: 0 }}>This pass belongs to {pass.name}. A volunteer scans it to record your arrival. Keep it private and do not share screenshots.</p>
-      </div>
+        {qrImage && <img src={qrImage} width="132" height="132" alt="Personal event check-in QR code" style={{ background: '#FFF', borderRadius: '8px', padding: '6px' }} />}
+        <div style={{ flex: 1, minWidth: 'min(210px, 100%)' }}>
+          <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: '16px', margin: '4px 0 6px' }}>{checkedIn ? 'You are checked in' : 'Show this QR at the welcome desk'}</h2>
+          <p style={{ color: '#64748B', fontSize: '12px', lineHeight: 1.5, margin: 0 }}>This pass belongs to {pass.name}. A volunteer scans it to record your arrival. Keep it private and do not share screenshots.</p>
+        </div>
       </div>
     </section>
   );

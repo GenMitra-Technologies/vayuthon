@@ -37,6 +37,17 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+html {
+  overflow-x: hidden;
+}
+
+img,
+video,
+canvas,
+iframe {
+  max-width: 100%;
+}
+
 /* Tactile 24px Dotted Grid Pattern */
 .dot-pattern {
   position: absolute;
@@ -984,6 +995,12 @@ footer.site-footer {
     width: 100%;
     justify-content: space-between;
   }
+
+  /* Inline two-column contact and sponsor forms collapse before their fields
+     become too narrow to use comfortably. */
+  [style*="grid-template-columns: 1fr 1fr"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
 }
 
 /* Extra Small Screens: <= 420px (Compact Mobile / Fold phones) */
@@ -1012,6 +1029,22 @@ footer.site-footer {
   .footer-bottom-right {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+/* Mobile browsers otherwise zoom into compact inputs, leaving the user with a
+   disorienting scaled page after typing. */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .app-header-inner,
+  .app-footer-inner {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
   }
 }
 

@@ -309,4 +309,10 @@
     min-width: 4px;
     max-width: 18px;
   }
+
+  /* Step content uses inline auto-fit grids. One clear column is preferable
+     to an overflowed two-column form on compact phones. */
+  .reg-card [style*="grid-template-columns"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
 }
