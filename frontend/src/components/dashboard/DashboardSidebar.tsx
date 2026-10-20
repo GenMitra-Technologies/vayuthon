@@ -38,6 +38,12 @@ export default function DashboardSidebar({
   const handleSelect = (section: DashboardSection) => {
     setActiveSection?.(section);
     setActiveTab?.(section);
+    // Keep deep links and browser back/forward navigation in sync with the
+    // visible workspace. DashboardApp validates the hash against the verified
+    // server role before rendering the requested section.
+    if (typeof window !== 'undefined' && window.location.hash !== `#${section}`) {
+      window.location.hash = section;
+    }
   };
   const roleStyles: Record<string, { bg: string; text: string; border: string }> = {
     admin: { bg: '#FEE2E2', text: '#DC2626', border: '#FCA5A5' },

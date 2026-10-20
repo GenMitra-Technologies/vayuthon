@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import RegistrationForm from './RegistrationForm';
 import type {
   AuthUser,
@@ -52,6 +52,10 @@ export const isTabAllowedForRole = (role?: string, tab?: DashboardTab): boolean 
 
 export default function DashboardApp() {
   const [user, setUser] = useState<AuthUser | null>(null);
+  // Hash listeners are registered once. Keep the verified role outside their
+  // initial render closure so a stale localStorage role cannot redirect a
+  // freshly authenticated user back to another role's tab.
+  const currentRoleRef = useRef<string>('participant');
   const [token, setToken] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<DashboardTab>('squad');
   const [loading, setLoading] = useState(true);
@@ -115,6 +119,7 @@ export default function DashboardApp() {
         initialRole = u.role || 'participant';
       } catch (e) {}
     }
+    currentRoleRef.current = initialRole;
 
     const defaultRoleTab = getDefaultTabForRole(initialRole);
     let targetTab: DashboardTab = defaultRoleTab;
@@ -136,7 +141,7 @@ export default function DashboardApp() {
 
     const handleSwitchTab = (e: any) => {
       const requested = e.detail as DashboardTab;
-      const currentRole = user?.role || initialRole;
+      const currentRole = currentRoleRef.current;
       if (isTabAllowedForRole(currentRole, requested)) {
         setActiveTab(requested);
         window.location.hash = requested;
@@ -149,7 +154,7 @@ export default function DashboardApp() {
 
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '') as DashboardTab;
-      const currentRole = user?.role || initialRole;
+      const currentRole = currentRoleRef.current;
       if (isTabAllowedForRole(currentRole, hash)) {
         setActiveTab(hash);
       } else {
@@ -197,6 +202,15 @@ export default function DashboardApp() {
     );
   }, [activeTab, user, team, judgeAssignmentCount, mentorAssignmentCount, volunteerParticipants.length]);
 
+  // Some dashboard controls intentionally set a sub-view and active tab in one
+  // action (for example, Admin → Event Config). Keep those direct controls
+  // deep-linkable too, rather than leaving the previous role's hash in place.
+  useEffect(() => {
+    if (!user || !isTabAllowedForRole(user.role, activeTab)) return;
+    const expectedHash = `#${activeTab}`;
+    if (window.location.hash !== expectedHash) window.location.hash = activeTab;
+  }, [activeTab, user?.role]);
+
   const fetchMe = async (authToken: string) => {
     try {
       const res = await fetch(`${apiBase}/api/auth/me`, {
@@ -205,6 +219,7 @@ export default function DashboardApp() {
       if (!res.ok) throw new Error('Session invalid');
       const data = await res.json();
       const confirmedUser: AuthUser = data.user;
+      currentRoleRef.current = confirmedUser.role;
       setUser(confirmedUser);
       localStorage.setItem('vayuthon_user', JSON.stringify(confirmedUser));
 
