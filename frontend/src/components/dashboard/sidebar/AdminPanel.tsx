@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import type { AdminSubView } from '../types';
 import AdminConfigPanel from './admin/AdminConfigPanel';
 import AdminSchedulePanel from './admin/AdminSchedulePanel';
 import AdminPrizesPanel from './admin/AdminPrizesPanel';
@@ -38,24 +39,26 @@ interface SquadRegistration {
   createdAt?: string;
 }
 
-interface AdminTabProps {
+interface AdminPanelProps {
   adminUsers: any[];
   adminRegistrations?: SquadRegistration[];
   onRoleChange: (userId: string, newRole: string) => void;
   onRefresh?: () => void;
   token?: string | null;
+  activeSubView: AdminSubView;
+  setActiveSubView: (v: AdminSubView) => void;
 }
 
-type AdminSubView = 'squads' | 'users' | 'config' | 'schedule' | 'prizes' | 'sponsors' | 'rules' | 'announcements';
 
-export default function AdminTab({
+export default function AdminPanel({
   adminUsers,
   adminRegistrations = [],
   onRoleChange,
   onRefresh,
   token,
-}: AdminTabProps) {
-  const [activeSubView, setActiveSubView] = useState<AdminSubView>('squads');
+  activeSubView,
+  setActiveSubView,
+}: AdminPanelProps) {
   const [exporting, setExporting] = useState(false);
   const [searchSquad, setSearchSquad] = useState('');
   const [mediumFilter, setMediumFilter] = useState<string>('all');
@@ -63,45 +66,18 @@ export default function AdminTab({
   const [searchUser, setSearchUser] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [expandedTeamIds, setExpandedTeamIds] = useState<Record<string, boolean>>({});
-  const [localRegistrations, setLocalRegistrations] = useState<SquadRegistration[]>(adminRegistrations);
-  const [loadingRegistrations, setLoadingRegistrations] = useState(false);
-
+  const [staffName, setStaffName] = useState('');
+  const [staffEmail, setStaffEmail] = useState('');
+  const [staffPassword, setStaffPassword] = useState('');
+  const [staffRole, setStaffRole] = useState<'judge' | 'mentor' | 'volunteer' | 'onboarder' | 'coordinator'>('mentor');
+  const [addingStaff, setAddingStaff] = useState(false);
+  const [assignmentEmail, setAssignmentEmail] = useState('');
+  const [assignmentType, setAssignmentType] = useState<'mentor' | 'jury'>('mentor');
+  const [assigningTeamId, setAssigningTeamId] = useState<string | null>(null);
   const apiBase =
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
     (import.meta as any).env?.PUBLIC_API_URL ||
     'http://localhost:8787';
-
-  // Synchronize incoming prop updates
-  useEffect(() => {
-    if (adminRegistrations && adminRegistrations.length > 0) {
-      setLocalRegistrations(adminRegistrations);
-    }
-  }, [adminRegistrations]);
-
-  // Self-fetch registrations if not provided via props
-  useEffect(() => {
-    const t = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
-    if (t && (!adminRegistrations || adminRegistrations.length === 0)) {
-      fetchRegistrations(t);
-    }
-  }, [token]);
-
-  const fetchRegistrations = async (authToken: string) => {
-    setLoadingRegistrations(true);
-    try {
-      const res = await fetch(`${apiBase}/api/admin/registrations`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setLocalRegistrations(data.teams || []);
-      }
-    } catch (e) {
-      console.error('Failed to load admin registrations', e);
-    } finally {
-      setLoadingRegistrations(false);
-    }
-  };
 
   const roleColors: Record<string, { bg: string; text: string; border: string }> = {
     admin: { bg: '#FEE2E2', text: '#DC2626', border: '#FCA5A5' },
@@ -119,13 +95,13 @@ export default function AdminTab({
   };
 
   // Calculations for Operations KPIs
-  const totalSquads = localRegistrations.length;
+  const totalSquads = adminRegistrations.length;
   let totalBuilders = 0;
   let hardwareHybridCount = 0;
   let softwareCount = 0;
   let confirmedCount = 0;
 
-  localRegistrations.forEach((team) => {
+  adminRegistrations.forEach((team) => {
     totalBuilders += team.participantCount || team.participants?.length || 0;
     if (team.medium === 'hardware' || team.medium === 'hybrid') {
       hardwareHybridCount++;
@@ -144,7 +120,7 @@ export default function AdminTab({
   });
 
   // Filter squads
-  const filteredSquads = localRegistrations.filter((t) => {
+  const filteredSquads = adminRegistrations.filter((t) => {
     const q = searchSquad.toLowerCase().trim();
     const matchesSearch =
       !q ||
@@ -210,18 +186,113 @@ export default function AdminTab({
   };
 
   const handleRefreshAll = () => {
-    const t = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
-    if (t) {
-      fetchRegistrations(t);
-    }
     if (onRefresh) {
       onRefresh();
     }
   };
 
+  const handleAddStaff = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!token) return;
+    setAddingStaff(true);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/staff`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ fullName: staffName, email: staffEmail, password: staffPassword, role: staffRole }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Unable to add staff account.');
+      setStaffName(''); setStaffEmail(''); setStaffPassword('');
+      onRefresh?.();
+    } catch (error: any) {
+      alert(error.message || 'Unable to add staff account.');
+    } finally {
+      setAddingStaff(false);
+    }
+  };
+
+  const handleStaffAssignment = async (event: React.FormEvent, teamId: string) => {
+    event.preventDefault();
+    if (!token) return;
+    setAssigningTeamId(teamId);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/assignments`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ teamId, staffEmail: assignmentEmail, assignmentType }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Unable to assign staff.');
+      setAssignmentEmail('');
+    } catch (error: any) {
+      alert(error.message || 'Unable to assign staff.');
+    } finally {
+      setAssigningTeamId(null);
+    }
+  };
+
+  const subViewHeaders: Record<AdminSubView, { tag: string; title: string; subtitle: string; showExport?: boolean }> = {
+    dashboard: {
+      tag: '// OPERATIONS & GOVERNANCE HQ',
+      title: 'Mission Control Dashboard',
+      subtitle: 'Live hackathon telemetry, squad pipeline metrics, and platform operations overview.',
+      showExport: true,
+    },
+    squads: {
+      tag: '// SQUAD REGISTRATION PIPELINE',
+      title: 'Squad Registrations & Rosters',
+      subtitle: 'Live squad pipeline, participant rosters, payment clearances, and submissions.',
+      showExport: true,
+    },
+    users: {
+      tag: '// IDENTITY & ROLE GOVERNANCE',
+      title: 'User Accounts & Role Permissions',
+      subtitle: 'Manage registered platform users, assign role clearances, and oversee access.',
+      showExport: false,
+    },
+    config: {
+      tag: '// EVENT PARAMETERS & RUNTIME',
+      title: 'Event Configuration & Controls',
+      subtitle: 'Configure registration availability, submission deadlines, and portal settings.',
+      showExport: false,
+    },
+    schedule: {
+      tag: '// 24-HOUR HACKATHON TIMELINE',
+      title: 'Schedule & Milestone Management',
+      subtitle: 'Define checkpoints, mentoring windows, submission cutoff, and judging blocks.',
+      showExport: false,
+    },
+    prizes: {
+      tag: '// PRIZE POOL & AWARDS',
+      title: 'Prizes & Track Awards',
+      subtitle: 'Configure track bounties, prize values, and award distributions.',
+      showExport: false,
+    },
+    sponsors: {
+      tag: '// PARTNERS & SPONSOR TIERS',
+      title: 'Sponsors & Brand Partnerships',
+      subtitle: 'Manage sponsor listings, tiers, links, and partner promotional assets.',
+      showExport: false,
+    },
+    rules: {
+      tag: '// GOVERNANCE & CODE OF CONDUCT',
+      title: 'Rules & Hackathon Guidelines',
+      subtitle: 'Review and update competition rules, safety requirements, and policies.',
+      showExport: false,
+    },
+    announcements: {
+      tag: '// BROADCAST & LIVE COMMUNICATIONS',
+      title: 'Announcements & Live Ticker',
+      subtitle: 'Broadcast real-time alerts and ticker updates to builder desktops.',
+      showExport: false,
+    },
+  };
+
+  const currentHeader = subViewHeaders[activeSubView] || subViewHeaders.dashboard;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {/* Unified Command & Operations Header Card */}
+      {/* Unified Command & Operations Header Card (Single dynamic header, no duplicates) */}
       <div style={{
         background: '#FFFFFF',
         border: '1px solid #CBD5E1',
@@ -236,13 +307,13 @@ export default function AdminTab({
       }}>
         <div>
           <span style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#DC2626', fontWeight: 800 }}>
-            // VAYUTHON V2 OPERATIONS & GOVERNANCE CONSOLE
+            {currentHeader.tag}
           </span>
-          <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: '17px', fontWeight: 800, margin: '2px 0 0', color: '#0B0F19' }}>
-            Mission Control & Administrative Operations
+          <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, margin: '2px 0 0', color: '#0B0F19' }}>
+            {currentHeader.title}
           </h2>
           <p style={{ color: '#64748B', fontSize: '12px', margin: '2px 0 0' }}>
-            Live squad pipeline, participant rosters, payment clearances, and role authorizations in one unified desk.
+            {currentHeader.subtitle}
           </p>
         </div>
 
@@ -266,328 +337,405 @@ export default function AdminTab({
             <span>Refresh</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={exporting}
-            className="btn-builder"
-            style={{
-              padding: '7px 13px',
-              fontSize: '11.5px',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              borderRadius: '6px',
-            }}
-          >
-            <span>⬇</span>
-            <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
-          </button>
+          {currentHeader.showExport && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={exporting}
+              className="btn-builder"
+              style={{
+                padding: '7px 13px',
+                fontSize: '11.5px',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                borderRadius: '6px',
+              }}
+            >
+              <span>⬇</span>
+              <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Operations Telemetry KPI Counters */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-        gap: '10px',
-      }}>
+      {/* Operations Telemetry KPI Counters (Shown on Dashboard & Squads views) */}
+      {(activeSubView === 'dashboard' || activeSubView === 'squads' || !activeSubView) && (
         <div style={{
-          background: '#FFFFFF',
-          border: '1px solid #CBD5E1',
-          borderRadius: '10px',
-          padding: '12px 14px',
-          boxShadow: '2px 2px 0 #0B0F19',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+          gap: '10px',
         }}>
-          <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
-            TOTAL SQUADS
-          </div>
-          <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#0B0F19', marginTop: '2px' }}>
-            {totalSquads}
-          </div>
-          <div style={{ fontSize: '10.5px', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
-            ✓ {confirmedCount} Confirmed
-          </div>
-        </div>
-
-        <div style={{
-          background: '#FFFFFF',
-          border: '1px solid #CBD5E1',
-          borderRadius: '10px',
-          padding: '12px 14px',
-          boxShadow: '2px 2px 0 #0B0F19',
-        }}>
-          <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
-            CONFIRMED BUILDERS
-          </div>
-          <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#10B981', marginTop: '2px' }}>
-            {totalBuilders}
-          </div>
-          <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
-            Across all squads
-          </div>
-        </div>
-
-        <div style={{
-          background: '#FFFFFF',
-          border: '1px solid #CBD5E1',
-          borderRadius: '10px',
-          padding: '12px 14px',
-          boxShadow: '2px 2px 0 #0B0F19',
-        }}>
-          <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
-            HARDWARE / HYBRID
-          </div>
-          <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#FF5500', marginTop: '2px' }}>
-            {hardwareHybridCount}
-          </div>
-          <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
-            {softwareCount} Software AI
-          </div>
-        </div>
-
-        <div style={{
-          background: '#FFFFFF',
-          border: '1px solid #CBD5E1',
-          borderRadius: '10px',
-          padding: '12px 14px',
-          boxShadow: '2px 2px 0 #0B0F19',
-        }}>
-          <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
-            REGISTERED ACCOUNTS
-          </div>
-          <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#4F46E5', marginTop: '2px' }}>
-            {adminUsers.length}
-          </div>
-          <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
-            Platform users
-          </div>
-        </div>
-
-        <div style={{
-          background: '#FFFFFF',
-          border: '1px solid #CBD5E1',
-          borderRadius: '10px',
-          padding: '12px 14px',
-          boxShadow: '2px 2px 0 #0B0F19',
-        }}>
-          <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
-            EDITION
-          </div>
-          <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '16px', fontWeight: 800, color: '#0B0F19', marginTop: '3px' }}>
-            VAYUTHON 2026
-          </div>
-          <div style={{ fontSize: '10px', color: '#10B981', fontWeight: 700, fontFamily: "'Fira Code', monospace" }}>
-            ● RUNTIME ACTIVE
-          </div>
-        </div>
-      </div>
-
-      {/* Sub-view Navigation Switcher */}
-      <div style={{
-        display: 'flex',
-        gap: '8px',
-        borderBottom: '1px solid #E2E8F0',
-        paddingBottom: '10px',
-        alignItems: 'center',
-      }}>
-        <button
-          type="button"
-          onClick={() => setActiveSubView('squads')}
-          style={{
-            padding: '7px 14px',
-            borderRadius: '6px',
-            border: activeSubView === 'squads' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: activeSubView === 'squads' ? '#0B0F19' : '#FFFFFF',
-            color: activeSubView === 'squads' ? '#FFFFFF' : '#475569',
-            fontFamily: "'Syne', sans-serif",
-            fontSize: '12px',
-            fontWeight: 800,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: activeSubView === 'squads' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          <span>📁 Squads</span>
-          <span style={{
-            background: activeSubView === 'squads' ? '#FF5500' : '#E2E8F0',
-            color: activeSubView === 'squads' ? '#FFFFFF' : '#0B0F19',
-            fontSize: '10px',
-            padding: '1px 5px',
-            borderRadius: '8px',
-            fontFamily: "'Fira Code', monospace",
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '10px',
+            padding: '12px 14px',
+            boxShadow: '2px 2px 0 #0B0F19',
           }}>
-            {localRegistrations.length}
-          </span>
-        </button>
+            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+              TOTAL SQUADS
+            </div>
+            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#0B0F19', marginTop: '2px' }}>
+              {totalSquads}
+            </div>
+            <div style={{ fontSize: '10.5px', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
+              ✓ {confirmedCount} Confirmed
+            </div>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setActiveSubView('users')}
-          style={{
-            padding: '7px 14px',
-            borderRadius: '6px',
-            border: activeSubView === 'users' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: activeSubView === 'users' ? '#0B0F19' : '#FFFFFF',
-            color: activeSubView === 'users' ? '#FFFFFF' : '#475569',
-            fontFamily: "'Syne', sans-serif",
-            fontSize: '12px',
-            fontWeight: 800,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: activeSubView === 'users' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          <span>🛡️ Users</span>
-          <span style={{
-            background: activeSubView === 'users' ? '#FF5500' : '#E2E8F0',
-            color: activeSubView === 'users' ? '#FFFFFF' : '#0B0F19',
-            fontSize: '10px',
-            padding: '1px 5px',
-            borderRadius: '8px',
-            fontFamily: "'Fira Code', monospace",
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '10px',
+            padding: '12px 14px',
+            boxShadow: '2px 2px 0 #0B0F19',
           }}>
-            {adminUsers.length}
-          </span>
-        </button>
+            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+              CONFIRMED BUILDERS
+            </div>
+            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#10B981', marginTop: '2px' }}>
+              {totalBuilders}
+            </div>
+            <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
+              Across all squads
+            </div>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setActiveSubView('config')}
-          style={{
-            padding: '7px 14px',
-            borderRadius: '6px',
-            border: activeSubView === 'config' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: activeSubView === 'config' ? '#0B0F19' : '#FFFFFF',
-            color: activeSubView === 'config' ? '#FFFFFF' : '#475569',
-            fontFamily: "'Syne', sans-serif",
-            fontSize: '12px',
-            fontWeight: 800,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: activeSubView === 'config' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          <span>⚙️ Event Config</span>
-        </button>
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '10px',
+            padding: '12px 14px',
+            boxShadow: '2px 2px 0 #0B0F19',
+          }}>
+            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+              HARDWARE / HYBRID
+            </div>
+            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#FF5500', marginTop: '2px' }}>
+              {hardwareHybridCount}
+            </div>
+            <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
+              {softwareCount} Software AI
+            </div>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setActiveSubView('schedule')}
-          style={{
-            padding: '7px 14px',
-            borderRadius: '6px',
-            border: activeSubView === 'schedule' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: activeSubView === 'schedule' ? '#0B0F19' : '#FFFFFF',
-            color: activeSubView === 'schedule' ? '#FFFFFF' : '#475569',
-            fontFamily: "'Syne', sans-serif",
-            fontSize: '12px',
-            fontWeight: 800,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: activeSubView === 'schedule' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          <span>⏱️ Schedule</span>
-        </button>
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '10px',
+            padding: '12px 14px',
+            boxShadow: '2px 2px 0 #0B0F19',
+          }}>
+            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+              REGISTERED ACCOUNTS
+            </div>
+            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#4F46E5', marginTop: '2px' }}>
+              {adminUsers.length}
+            </div>
+            <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
+              Platform users
+            </div>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setActiveSubView('prizes')}
-          style={{
-            padding: '7px 14px',
-            borderRadius: '6px',
-            border: activeSubView === 'prizes' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: activeSubView === 'prizes' ? '#0B0F19' : '#FFFFFF',
-            color: activeSubView === 'prizes' ? '#FFFFFF' : '#475569',
-            fontFamily: "'Syne', sans-serif",
-            fontSize: '12px',
-            fontWeight: 800,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: activeSubView === 'prizes' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          <span>🏆 Prizes</span>
-        </button>
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '10px',
+            padding: '12px 14px',
+            boxShadow: '2px 2px 0 #0B0F19',
+          }}>
+            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+              EDITION
+            </div>
+            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '16px', fontWeight: 800, color: '#0B0F19', marginTop: '3px' }}>
+              VAYUTHON 2026
+            </div>
+            <div style={{ fontSize: '10px', color: '#10B981', fontWeight: 700, fontFamily: "'Fira Code', monospace" }}>
+              ● RUNTIME ACTIVE
+            </div>
+          </div>
+        </div>
+      )}
 
-        <button
-          type="button"
-          onClick={() => setActiveSubView('sponsors')}
-          style={{
-            padding: '7px 14px',
-            borderRadius: '6px',
-            border: activeSubView === 'sponsors' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: activeSubView === 'sponsors' ? '#0B0F19' : '#FFFFFF',
-            color: activeSubView === 'sponsors' ? '#FFFFFF' : '#475569',
-            fontFamily: "'Syne', sans-serif",
-            fontSize: '12px',
-            fontWeight: 800,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: activeSubView === 'sponsors' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          <span>🤝 Sponsors</span>
-        </button>
+      {/* ============================================================== */}
+      {/* SUB-VIEW 0: DASHBOARD (MISSION CONTROL OVERVIEW & QUICK ACTIONS) */}
+      {/* ============================================================== */}
+      {(activeSubView === 'dashboard' || !activeSubView) && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Quick Actions Shortcuts */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gap: '12px',
+          }}>
+            <button
+              type="button"
+              onClick={() => setActiveSubView('squads')}
+              style={{
+                background: '#FFFFFF',
+                border: '1px solid #CBD5E1',
+                borderRadius: '10px',
+                padding: '14px 16px',
+                textAlign: 'left',
+                boxShadow: '2px 2px 0 #0B0F19',
+                cursor: 'pointer',
+                transition: 'transform 0.1s ease',
+              }}
+            >
+              <div style={{ fontSize: '18px', marginBottom: '4px' }}>📁</div>
+              <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
+                Squads Pipeline
+              </div>
+              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                {totalSquads} squads registered ({confirmedCount} confirmed) →
+              </div>
+            </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveSubView('rules')}
-          style={{
-            padding: '7px 14px',
-            borderRadius: '6px',
-            border: activeSubView === 'rules' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: activeSubView === 'rules' ? '#0B0F19' : '#FFFFFF',
-            color: activeSubView === 'rules' ? '#FFFFFF' : '#475569',
-            fontFamily: "'Syne', sans-serif",
-            fontSize: '12px',
-            fontWeight: 800,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: activeSubView === 'rules' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          <span>📜 Rules</span>
-        </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubView('users')}
+              style={{
+                background: '#FFFFFF',
+                border: '1px solid #CBD5E1',
+                borderRadius: '10px',
+                padding: '14px 16px',
+                textAlign: 'left',
+                boxShadow: '2px 2px 0 #0B0F19',
+                cursor: 'pointer',
+                transition: 'transform 0.1s ease',
+              }}
+            >
+              <div style={{ fontSize: '18px', marginBottom: '4px' }}>🛡️</div>
+              <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
+                User Permissions
+              </div>
+              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                {adminUsers.length} platform user accounts →
+              </div>
+            </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveSubView('announcements')}
-          style={{
-            padding: '7px 14px',
-            borderRadius: '6px',
-            border: activeSubView === 'announcements' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: activeSubView === 'announcements' ? '#0B0F19' : '#FFFFFF',
-            color: activeSubView === 'announcements' ? '#FFFFFF' : '#475569',
-            fontFamily: "'Syne', sans-serif",
-            fontSize: '12px',
-            fontWeight: 800,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: activeSubView === 'announcements' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          <span>📢 Announcements & Ticker</span>
-        </button>
-      </div>
+            <button
+              type="button"
+              onClick={() => setActiveSubView('config')}
+              style={{
+                background: '#FFFFFF',
+                border: '1px solid #CBD5E1',
+                borderRadius: '10px',
+                padding: '14px 16px',
+                textAlign: 'left',
+                boxShadow: '2px 2px 0 #0B0F19',
+                cursor: 'pointer',
+                transition: 'transform 0.1s ease',
+              }}
+            >
+              <div style={{ fontSize: '18px', marginBottom: '4px' }}>⚙️</div>
+              <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
+                Event Config
+              </div>
+              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                Registration toggle & submission cutoff →
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSubView('announcements')}
+              style={{
+                background: '#FFFFFF',
+                border: '1px solid #CBD5E1',
+                borderRadius: '10px',
+                padding: '14px 16px',
+                textAlign: 'left',
+                boxShadow: '2px 2px 0 #0B0F19',
+                cursor: 'pointer',
+                transition: 'transform 0.1s ease',
+              }}
+            >
+              <div style={{ fontSize: '18px', marginBottom: '4px' }}>📢</div>
+              <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
+                Live Announcements
+              </div>
+              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                Broadcast live alerts & ticker updates →
+              </div>
+            </button>
+          </div>
+
+          {/* 2-Column Overview: Recent Squads + Recent Users */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gap: '16px',
+          }}>
+            {/* Recent Squads Summary */}
+            <div style={{
+              background: '#FFFFFF',
+              border: '1px solid #CBD5E1',
+              borderRadius: '12px',
+              padding: '16px',
+              boxShadow: '3px 3px 0 #0B0F19',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '15px', fontWeight: 800, margin: 0 }}>
+                  Recent Squad Registrations
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setActiveSubView('squads')}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#FF5500',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  View All ({totalSquads}) →
+                </button>
+              </div>
+
+              {adminRegistrations.length === 0 ? (
+                <div style={{ padding: '24px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                  No squads registered yet.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {adminRegistrations.slice(0, 4).map((sq) => {
+                    const mCol = mediumColors[sq.medium] || mediumColors.software;
+                    return (
+                      <div
+                        key={sq.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '10px 12px',
+                          background: '#F8FAFC',
+                          borderRadius: '8px',
+                          border: '1px solid #E2E8F0',
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: '13px', color: '#0B0F19' }}>
+                            {sq.teamName}
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#64748B' }}>
+                            Captain: {sq.captain?.name} &bull; {sq.participantCount} builders
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                          <span style={{
+                            fontSize: '9.5px',
+                            fontWeight: 700,
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            background: mCol.bg,
+                            color: mCol.text,
+                            textTransform: 'uppercase',
+                          }}>
+                            {sq.medium}
+                          </span>
+                          <span style={{
+                            fontSize: '9.5px',
+                            fontWeight: 700,
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            background: sq.status === 'confirmed' ? '#ECFDF5' : '#FEF3C7',
+                            color: sq.status === 'confirmed' ? '#059669' : '#D97706',
+                            textTransform: 'uppercase',
+                          }}>
+                            {sq.status}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Recent Registered Platform Users */}
+            <div style={{
+              background: '#FFFFFF',
+              border: '1px solid #CBD5E1',
+              borderRadius: '12px',
+              padding: '16px',
+              boxShadow: '3px 3px 0 #0B0F19',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '15px', fontWeight: 800, margin: 0 }}>
+                  Recent Platform Users
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setActiveSubView('users')}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#FF5500',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Manage Users ({adminUsers.length}) →
+                </button>
+              </div>
+
+              {adminUsers.length === 0 ? (
+                <div style={{ padding: '24px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                  No users recorded yet.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {adminUsers.slice(0, 4).map((u) => {
+                    const rCol = roleColors[u.role] || roleColors.participant;
+                    return (
+                      <div
+                        key={u.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '10px 12px',
+                          background: '#F8FAFC',
+                          borderRadius: '8px',
+                          border: '1px solid #E2E8F0',
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: 1, marginRight: '8px' }}>
+                          <div style={{ fontWeight: 700, fontSize: '13px', color: '#0B0F19', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {u.fullName || 'Anonymous'}
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#64748B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {u.email}
+                          </div>
+                        </div>
+                        <span style={{
+                          fontSize: '9.5px',
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: '4px',
+                          background: rCol.bg,
+                          color: rCol.text,
+                          border: `1px solid ${rCol.border}`,
+                          textTransform: 'uppercase',
+                          flexShrink: 0,
+                        }}>
+                          {u.role}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ============================================================== */}
       {/* SUB-VIEW 1: SQUAD REGISTRATIONS & PIPELINE (OPERATIONAL CONSOLE) */}
@@ -680,11 +828,7 @@ export default function AdminTab({
             overflow: 'hidden',
             boxShadow: '3px 3px 0 #0B0F19',
           }}>
-            {loadingRegistrations ? (
-              <div style={{ padding: '30px', textAlign: 'center', fontFamily: "'Fira Code', monospace", fontSize: '12px', color: '#64748B' }}>
-                Loading squad registry from database...
-              </div>
-            ) : filteredSquads.length === 0 ? (
+            {filteredSquads.length === 0 ? (
               <div style={{ padding: '30px', textAlign: 'center', color: '#64748B', fontSize: '12.5px' }}>
                 No squad registrations match the specified criteria.
               </div>
@@ -831,6 +975,14 @@ export default function AdminTab({
                                     </div>
                                   ))}
                                 </div>
+                                <form onSubmit={(event) => handleStaffAssignment(event, team.id)} style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                                  <strong style={{ fontSize: '11px' }}>Assign staff</strong>
+                                  <input required type="email" value={assignmentEmail} onChange={(e) => setAssignmentEmail(e.target.value)} placeholder="Mentor or judge email" style={{ flex: '1 1 190px', padding: '7px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '11px' }} />
+                                  <select value={assignmentType} onChange={(e) => setAssignmentType(e.target.value as 'mentor' | 'jury')} style={{ padding: '7px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '11px' }}>
+                                    <option value="mentor">Mentor</option><option value="jury">Jury</option>
+                                  </select>
+                                  <button type="submit" disabled={assigningTeamId === team.id} className="btn-builder" style={{ padding: '7px 10px', cursor: 'pointer', fontSize: '11px' }}>{assigningTeamId === team.id ? 'Assigning…' : 'Assign'}</button>
+                                </form>
                               </td>
                             </tr>
                           )}
@@ -850,13 +1002,23 @@ export default function AdminTab({
       {/* ============================================================== */}
       {activeSubView === 'users' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <form onSubmit={handleAddStaff} style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: '10px', padding: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'end' }}>
+            <div style={{ width: '100%', fontSize: '12px', fontWeight: 800, color: '#9A3412' }}>Add staff account</div>
+            <input required value={staffName} onChange={(e) => setStaffName(e.target.value)} placeholder="Full name" style={{ flex: '1 1 150px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
+            <input required type="email" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} placeholder="Email" style={{ flex: '1 1 190px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
+            <input required minLength={8} type="password" value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} placeholder="Temporary password" style={{ flex: '1 1 160px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
+            <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as typeof staffRole)} style={{ padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }}>
+              <option value="mentor">Mentor</option><option value="judge">Judge</option><option value="volunteer">Volunteer</option><option value="onboarder">Onboarder</option><option value="coordinator">Coordinator</option>
+            </select>
+            <button type="submit" className="btn-builder" disabled={addingStaff} style={{ padding: '8px 12px', cursor: 'pointer' }}>{addingStaff ? 'Adding…' : 'Add staff'}</button>
+          </form>
           {/* Role Distribution Metrics Row */}
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
             gap: '8px',
           }}>
-            {(['admin', 'judge', 'mentor', 'captain', 'volunteer', 'participant'] as const).map((r) => {
+            {(['admin', 'judge', 'mentor', 'captain', 'volunteer', 'onboarder', 'coordinator', 'participant'] as const).map((r) => {
               const col = roleColors[r] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
               const isSelected = roleFilter === r;
               return (
@@ -916,7 +1078,7 @@ export default function AdminTab({
 
             <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center' }}>
               <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Filter:</span>
-              {(['all', 'admin', 'judge', 'mentor', 'volunteer', 'captain', 'participant'] as const).map((r) => (
+              {(['all', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'captain', 'participant'] as const).map((r) => (
                 <button
                   key={r}
                   type="button"
@@ -1042,6 +1204,8 @@ export default function AdminTab({
                               <option value="judge">Judge</option>
                               <option value="mentor">Mentor</option>
                               <option value="volunteer">Volunteer</option>
+                              <option value="onboarder">Onboarder</option>
+                              <option value="coordinator">Coordinator</option>
                               <option value="admin">Admin</option>
                             </select>
                           </td>

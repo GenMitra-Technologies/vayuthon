@@ -21,7 +21,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [contactPhone, setContactPhone] = useState('+91 7399994699');
   const [contactEmail, setContactEmail] = useState('vayuthon@genmitra.com');
 
-  const authToken = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
+  const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
   useEffect(() => {
     fetchConfig();
@@ -57,12 +57,19 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
     setSaving(true);
     setMsg(null);
 
+    const activeToken = getAuthToken();
+    if (!activeToken) {
+      setMsg({ type: 'error', text: 'You must be signed in with an admin account to update configuration.' });
+      setSaving(false);
+      return;
+    }
+
     try {
       const res = await fetch(`${apiBase}/api/admin/config`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
+          Authorization: `Bearer ${activeToken}`,
         },
         body: JSON.stringify({
           status,
@@ -82,6 +89,10 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
       const data = await res.json();
       if (res.ok && data.success) {
         setMsg({ type: 'success', text: 'Event configuration updated successfully! Changes are live across all public pages.' });
+      } else if (res.status === 401) {
+        setMsg({ type: 'error', text: 'Your admin session has expired. Please sign in again.' });
+      } else if (res.status === 403) {
+        setMsg({ type: 'error', text: data.error || 'Access denied: this action requires an administrator account.' });
       } else {
         setMsg({ type: 'error', text: data.error || 'Failed to update configuration.' });
       }
@@ -97,6 +108,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
     { id: 'REGISTRATION_CLOSED', label: '🔴 Registration Closed', color: '#EF4444', bg: '#FEF2F2' },
     { id: 'DEVELOPMENT', label: '⚡ Sprint in Progress', color: '#FF5500', bg: '#FFF1EB' },
     { id: 'EVALUATION', label: '⚖️ Stage Jury Evaluation', color: '#4F46E5', bg: '#EEF2FF' },
+    { id: 'FINAL_JURY', label: '🏁 Final Jury Scoring', color: '#4338CA', bg: '#EEF2FF' },
     { id: 'RESULTS_PUBLISHED', label: '🏆 Results Published', color: '#D97706', bg: '#FEF3C7' },
   ];
 

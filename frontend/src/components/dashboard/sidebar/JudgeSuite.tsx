@@ -1,6 +1,6 @@
 import React from 'react';
 
-interface JudgeTabProps {
+interface JudgeSuiteProps {
   judgeTeams: any[];
   evaluatingTeamId: string | null;
   setEvaluatingTeamId: (id: string | null) => void;
@@ -18,7 +18,7 @@ interface JudgeTabProps {
   onSaveEvaluation: (teamId: string) => void;
 }
 
-export default function JudgeTab({
+export default function JudgeSuite({
   judgeTeams,
   evaluatingTeamId,
   setEvaluatingTeamId,
@@ -34,7 +34,7 @@ export default function JudgeTab({
   setEvalFeedback,
   savingScore,
   onSaveEvaluation,
-}: JudgeTabProps) {
+}: JudgeSuiteProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{

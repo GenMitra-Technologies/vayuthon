@@ -6,6 +6,7 @@
   align-items: flex-start;
   width: 100%;
   max-width: 100%;
+  min-width: 0;
   box-sizing: border-box;
 }
 
@@ -13,8 +14,8 @@
 .dash-sidebar {
   width: 250px;
   flex-shrink: 0;
-  position: sticky !important;
-  top: 84px !important;
+  position: sticky;
+  top: 84px;
   align-self: start;
   max-height: calc(100vh - 104px);
   overflow-y: auto;
@@ -25,7 +26,11 @@
   box-shadow: 3px 3px 0 #0B0F19;
   box-sizing: border-box;
   z-index: 30;
+  overscroll-behavior: contain;
 }
+
+.dash-sidebar::-webkit-scrollbar { width: 7px; }
+.dash-sidebar::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
 
 /* Sidebar Header & User Profile */
 .dash-sidebar-header {
@@ -99,6 +104,16 @@
   gap: 5px;
 }
 
+.dash-nav-group-label {
+  margin: 12px 8px 3px;
+  color: #94A3B8;
+  font: 800 9px 'Fira Code', monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.dash-nav-group-label:first-child { margin-top: 2px; }
+
 /* Nav Button Styles */
 .dashboard-nav-btn {
   width: 100%;
@@ -123,6 +138,12 @@
   background: #F8FAFC;
   color: #0B0F19;
   border-color: #E2E8F0;
+}
+
+.dashboard-nav-btn:focus-visible,
+.dash-logout-btn:focus-visible {
+  outline: 3px solid #FF5500;
+  outline-offset: 2px;
 }
 
 .dashboard-nav-btn.active {
@@ -215,9 +236,85 @@
 }
 
 .dashboard-nav-btn.active .nav-status-admin {
+
   background: #7F1D1D;
   color: #FECACA;
 }
+
+/* Admin Sub-Navigation */
+.admin-subnav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding-left: 12px;
+  border-left: 2px solid #FEE2E2;
+  margin-left: 8px;
+}
+
+.admin-subnav-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s ease;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  box-sizing: border-box;
+}
+
+.admin-subnav-btn:hover:not(.active) {
+  background: #FEF2F2;
+  color: #0B0F19;
+  border-color: #FEE2E2;
+}
+
+.admin-subnav-btn.active {
+  background: #FFF1EB;
+  color: #C2410C;
+  border-color: #FFD9CC;
+  font-weight: 700;
+}
+
+.admin-subnav-icon {
+  font-size: 12px;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.admin-subnav-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-subnav-count {
+  font-size: 9.5px;
+  font-weight: 800;
+  font-family: 'Fira Code', monospace;
+  background: #E2E8F0;
+  color: #475569;
+  padding: 1px 5px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  transition: all 0.12s ease;
+}
+
+.admin-subnav-count.active {
+  background: #FF5500;
+  color: #FFFFFF;
+}
+
 
 /* Desktop Sign Out */
 .dash-desktop-logout {
@@ -256,6 +353,11 @@
   width: 100%;
   box-sizing: border-box;
 }
+
+/* Inline dashboard panels use flexible grids and tables. Prevent one long
+   email, URL, or data card from widening the workspace beyond its column. */
+.dash-main-area > * { min-width: 0; }
+.dash-main-area :is(p, strong, td, th, span) { overflow-wrap: anywhere; }
 
 .dash-header-card {
   background: #FFFFFF;
@@ -296,6 +398,18 @@
   margin-bottom: 16px;
   box-sizing: border-box;
 }
+
+.dash-eyebrow { margin: 0 0 5px; color: #FF5500; font: 800 10px 'Fira Code', monospace; letter-spacing: .04em; }
+.dash-panel-title { margin: 0; color: #0B0F19; font: 800 20px 'Syne', sans-serif; }
+.dash-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 20px; }
+.dash-detail-grid > div { border: 1px solid #CBD5E1; border-radius: 8px; padding: 12px; background: #FFFFFF; box-shadow: 2px 2px 0 #E2E8F0; }
+.dash-detail-grid span, .dash-roster-row span { display: block; color: #64748B; font: 700 10px 'Fira Code', monospace; text-transform: uppercase; }
+.dash-detail-grid strong { display: block; margin-top: 4px; color: #0B0F19; font-size: 13px; overflow-wrap: anywhere; }
+.dash-roster { margin-top: 18px; border-top: 1px solid #E2E8F0; }
+.dash-roster-row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #F1F5F9; }
+.dash-roster-row strong { display: block; color: #0B0F19; font-size: 13px; }
+.dash-workspace-loading { display: flex; align-items: center; gap: 9px; min-height: 72px; color: #64748B; font: 600 12px 'Fira Code', monospace; }
+.dash-loading-mark { color: #FF5500; letter-spacing: 2px; font-weight: 900; }
 
 .dash-grid-stats {
   display: grid;
@@ -386,13 +500,59 @@
     gap: 12px;
   }
 
-  /* Completely hide sidebar from document flow on small screens */
+  /* Keep every role action reachable on tablets and phones. The desktop rail
+     becomes a compact horizontally-scrollable command strip instead of
+     disappearing behind a partial mobile menu. */
   .dash-sidebar {
-    display: none !important;
+    display: block !important;
+    position: static !important;
+    top: auto !important;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    padding: 8px;
+    border-radius: 10px;
+    box-shadow: 2px 2px 0 #0B0F19;
   }
+
+  .dash-sidebar-header,
+  .dash-desktop-logout,
+  .dash-nav-group-label { display: none; }
+
+  .dash-nav-list {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    padding: 1px;
+  }
+
+  .dashboard-nav-btn {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 36px;
+    padding: 7px 10px;
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+
+  .dashboard-nav-btn.active { box-shadow: 1px 1px 0 #FF5500 !important; }
+  .nav-status-badge { display: none; }
 
   .dash-main-area {
     width: 100%;
+  }
+
+  /* Prevent the inline admin grids and form controls from creating a page-wide
+     horizontal scroll bar on tablets. Individual data tables keep their own
+     scroll container. */
+  .dash-main-area input,
+  .dash-main-area select,
+  .dash-main-area textarea {
+    max-width: 100%;
+    box-sizing: border-box;
   }
 
   .dash-header-card {
@@ -410,6 +570,7 @@
   .dash-card {
     padding: 16px;
   }
+
 }
 
 /* ==========================================================================
@@ -417,6 +578,18 @@
    ========================================================================== */
 
 @media (max-width: 640px) {
+  .dash-sidebar { padding: 6px; border-radius: 8px; }
+
+  .dash-container { gap: 10px; }
+
+  .dashboard-nav-btn {
+    min-height: 34px;
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+
+  .nav-btn-content { gap: 7px; }
+
   .dash-header-card {
     padding: 12px 14px;
   }
@@ -432,6 +605,18 @@
   .dash-card {
     padding: 13px 14px;
     border-radius: 10px;
+  }
+
+
+  .dash-main-area input,
+  .dash-main-area select,
+  .dash-main-area textarea {
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  .dash-main-area [style*="minmax(320px"] {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   .dash-grid-stats {

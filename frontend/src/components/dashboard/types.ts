@@ -2,7 +2,7 @@ export interface AuthUser {
   id: string;
   email: string;
   fullName: string;
-  role: 'admin' | 'judge' | 'mentor' | 'captain' | 'participant' | 'volunteer';
+  role: 'admin' | 'judge' | 'mentor' | 'captain' | 'participant' | 'volunteer' | 'onboarder' | 'coordinator';
   phone?: string;
   organization?: string;
 }
@@ -56,7 +56,7 @@ export interface TeamData {
   hardwareDetails?: string;
   safetyClearanceRequired?: boolean;
   safetyCleared?: boolean;
-  participants: TeamParticipant[];
+  participants?: TeamParticipant[];
   payment?: TeamPayment | null;
   submission?: TeamSubmission | null;
 }
@@ -96,10 +96,21 @@ export interface VolunteerParticipant {
   teamStatus: string;
 }
 
-export type DashboardTab = 'squad' | 'register' | 'judge' | 'mentor' | 'volunteer' | 'admin';
+export type DashboardSection = 'squad' | 'team' | 'payment' | 'register' | 'deliverables' | 'judge' | 'mentor' | 'volunteer' | 'admin';
+export type DashboardTab = DashboardSection; // Backwards-compatible alias
+
+export type AdminSubView =
+  | 'dashboard'
+  | 'squads'
+  | 'users'
+  | 'config'
+  | 'schedule'
+  | 'prizes'
+  | 'sponsors'
+  | 'rules'
+  | 'announcements';
 
 export interface StatusNotification {
   type: 'success' | 'error';
   text: string;
 }
-

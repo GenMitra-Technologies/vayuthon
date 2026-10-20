@@ -93,9 +93,8 @@ const {
                   <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
                   <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                 </svg>
-                <span>Squad Hub</span>
+                <span>Overview</span>
               </div>
-              <span id="dashDropdownSquadBadge" class="dash-dropdown-badge" style="display: none; background: #ECFDF5; color: #059669;">✓</span>
             </button>
 
             <button
@@ -112,6 +111,37 @@ const {
                   <line x1="8" y1="12" x2="16" y2="12"></line>
                 </svg>
                 <span>Register Squad</span>
+              </div>
+            </button>
+
+            <button
+              id="dashDropdownDeliverablesBtn"
+              type="button"
+              data-tab="deliverables"
+              class="dash-dropdown-nav-btn"
+              style="display: none;"
+            >
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                  <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                </svg>
+                <span>Project Deliverables</span>
+              </div>
+            </button>
+
+            <button id="dashDropdownTeamBtn" type="button" data-tab="team" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><path d="M20 8v6M17 11h6"></path></svg>
+                <span>Team Details</span>
+              </div>
+            </button>
+
+            <button id="dashDropdownPaymentBtn" type="button" data-tab="payment" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18"></path><path d="M7 15h2"></path></svg>
+                <span>Payment Status</span>
               </div>
             </button>
 
@@ -229,12 +259,14 @@ const {
     const userRoleEl = document.getElementById('dashDropdownRole');
     const squadBtn = document.getElementById('dashDropdownSquadBtn');
     const registerBtn = document.getElementById('dashDropdownRegisterBtn');
+    const deliverablesBtn = document.getElementById('dashDropdownDeliverablesBtn');
+    const teamBtn = document.getElementById('dashDropdownTeamBtn');
+    const paymentBtn = document.getElementById('dashDropdownPaymentBtn');
     const judgeBtn = document.getElementById('dashDropdownJudgeBtn');
     const mentorBtn = document.getElementById('dashDropdownMentorBtn');
     const volunteerBtn = document.getElementById('dashDropdownVolunteerBtn');
     const adminBtn = document.getElementById('dashDropdownAdminBtn');
     const judgeCountEl = document.getElementById('dashDropdownJudgeCount');
-    const squadBadgeEl = document.getElementById('dashDropdownSquadBadge');
     const headerTabIndicator = document.getElementById('appHeaderActiveTab');
 
     const tabButtons = document.querySelectorAll('.dash-dropdown-nav-btn');
@@ -246,6 +278,9 @@ const {
 
       if (squadBtn) squadBtn.style.display = 'none';
       if (registerBtn) registerBtn.style.display = 'none';
+      if (deliverablesBtn) deliverablesBtn.style.display = 'none';
+      if (teamBtn) teamBtn.style.display = 'none';
+      if (paymentBtn) paymentBtn.style.display = 'none';
       if (judgeBtn) judgeBtn.style.display = 'none';
       if (mentorBtn) mentorBtn.style.display = 'none';
       if (volunteerBtn) volunteerBtn.style.display = 'none';
@@ -253,6 +288,9 @@ const {
 
       if (role === 'captain' || role === 'participant') {
         if (squadBtn) squadBtn.style.display = 'flex';
+        if (deliverablesBtn) deliverablesBtn.style.display = 'flex';
+        if (teamBtn) teamBtn.style.display = 'flex';
+        if (paymentBtn) paymentBtn.style.display = 'flex';
         if (!team && registerBtn) registerBtn.style.display = 'flex';
       } else if (role === 'judge') {
         if (judgeBtn) judgeBtn.style.display = 'flex';
@@ -349,8 +387,11 @@ const {
       });
       if (headerTabIndicator) {
         const labels: Record<string, string> = {
-          squad: '// SQUAD HUB',
+          squad: '// OVERVIEW',
+          team: '// TEAM DETAILS',
+          payment: '// PAYMENT STATUS',
           register: '// REGISTER SQUAD',
+          deliverables: '// PROJECT DELIVERABLES',
           judge: '// JUDGE SUITE',
           mentor: '// MENTOR DESK',
           volunteer: '// VOLUNTEER OPS',
@@ -372,8 +413,8 @@ const {
         applyRoleVisibility(u, null);
 
         const roleTabs: Record<string, string[]> = {
-          captain: ['squad', 'register'],
-          participant: ['squad', 'register'],
+          captain: ['squad', 'team', 'payment', 'register', 'deliverables'],
+          participant: ['squad', 'team', 'payment', 'register', 'deliverables'],
           judge: ['judge'],
           mentor: ['mentor'],
           volunteer: ['volunteer'],
@@ -398,9 +439,6 @@ const {
         if (userNameEl) userNameEl.textContent = data.user.fullName || 'Builder';
         if (userRoleEl) userRoleEl.textContent = (data.user.role || 'participant').toUpperCase();
         applyRoleVisibility(data.user, data.team);
-      }
-      if (data.team) {
-        if (squadBadgeEl) squadBadgeEl.style.display = 'inline-flex';
       }
       if (data.judgeCount !== undefined && judgeCountEl) {
         judgeCountEl.textContent = String(data.judgeCount);

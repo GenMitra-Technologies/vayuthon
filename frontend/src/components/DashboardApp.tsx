@@ -3,23 +3,28 @@ import RegistrationForm from './RegistrationForm';
 import type {
   AuthUser,
   TeamData,
+  DashboardSection,
   DashboardTab,
+  AdminSubView,
   StatusNotification,
   MentorTeam,
   VolunteerParticipant,
 } from './dashboard/types';
 import DashboardSidebar from './dashboard/DashboardSidebar';
-import DashboardHeader from './dashboard/DashboardHeader';
-import SquadHubTab from './dashboard/tabs/SquadHubTab';
-import JudgeTab from './dashboard/tabs/JudgeTab';
-import MentorTab from './dashboard/tabs/MentorTab';
-import VolunteerTab from './dashboard/tabs/VolunteerTab';
-import AdminTab from './dashboard/tabs/AdminTab';
+import SquadHub from './dashboard/sidebar/SquadHub';
+import TeamWorkspace from './dashboard/sidebar/TeamWorkspace';
+import PaymentWorkspace from './dashboard/sidebar/PaymentWorkspace';
+import ProjectDeliverables from './dashboard/sidebar/ProjectDeliverables';
+import JudgeSuite from './dashboard/sidebar/JudgeSuite';
+import MentorDesk from './dashboard/sidebar/MentorDesk';
+import VolunteerOps from './dashboard/sidebar/VolunteerOps';
+import AdminPanel from './dashboard/sidebar/AdminPanel';
+import CheckInPass from './dashboard/sidebar/CheckInPass';
 import './dashboard/dashboard.css';
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
-  captain: ['squad', 'register'],
-  participant: ['squad', 'register'],
+  captain: ['squad', 'team', 'payment', 'register', 'deliverables'],
+  participant: ['squad', 'team', 'payment', 'register', 'deliverables'],
   judge: ['judge'],
   mentor: ['mentor'],
   volunteer: ['volunteer'],
@@ -46,12 +51,19 @@ export default function DashboardApp() {
   const [activeTab, setActiveTab] = useState<DashboardTab>('squad');
   const [loading, setLoading] = useState(true);
   const [team, setTeam] = useState<TeamData | null>(null);
+  const [checkInPass, setCheckInPass] = useState<{ token: string; name: string; checkedInAt?: string | null; teamName?: string | null } | null>(null);
   const [judgeTeams, setJudgeTeams] = useState<any[]>([]);
   const [mentorTeams, setMentorTeams] = useState<MentorTeam[]>([]);
   const [volunteerParticipants, setVolunteerParticipants] = useState<VolunteerParticipant[]>([]);
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
   const [adminRegistrations, setAdminRegistrations] = useState<any[]>([]);
+  const [adminSubView, setAdminSubView] = useState<AdminSubView>('dashboard');
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
+  const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
+  const isSprintActive =
+    eventStatus === 'DEVELOPMENT' ||
+    eventStatus === 'SPRINT_ACTIVE' ||
+    eventStatus === 'SPRINT_IN_PROGRESS';
 
   // Deliverables submission state
   const [subTitle, setSubTitle] = useState('');
@@ -150,6 +162,17 @@ export default function DashboardApp() {
     };
   }, []);
 
+  const fetchEventConfig = async () => {
+    try {
+      const res = await fetch(`${apiBase}/api/config`);
+      if (res.ok) {
+        const data = await res.json();
+        const st = data.config?.status || data.config?.currentPhase;
+        if (st) setEventStatus(st);
+      }
+    } catch (e) {}
+  };
+
   // Synchronize active tab, user, and team state to the header dropdown
   useEffect(() => {
     window.dispatchEvent(
@@ -195,10 +218,15 @@ export default function DashboardApp() {
       } else if (confirmedUser.role === 'volunteer') {
         fetchVolunteerRoster(authToken);
       } else if (confirmedUser.role === 'admin') {
-        fetchAdminUsers(authToken);
-        fetchAdminRegistrations(authToken);
+        // Admin data sets are deliberately loaded only when their dedicated
+        // workspace is opened; a dashboard visit must not download every
+        // roster, payment, and profile in the edition.
       } else if (confirmedUser.role === 'captain' || confirmedUser.role === 'participant') {
-        fetchMyTeam(authToken);
+        // Event status only drives builder-only deliverables access. Avoid an
+        // unnecessary public configuration request for every staff workspace.
+        fetchEventConfig();
+        fetchMyTeam(authToken, 'overview');
+        fetchCheckInPass(authToken);
       }
     } catch (e) {
       localStorage.removeItem('vayuthon_token');
@@ -209,14 +237,14 @@ export default function DashboardApp() {
     }
   };
 
-  const fetchMyTeam = async (authToken: string) => {
+  const fetchMyTeam = async (authToken: string, scope: 'overview' | 'team' | 'payment' | 'submission' = 'overview') => {
     try {
-      const res = await fetch(`${apiBase}/api/squad/my-team`, {
+      const res = await fetch(`${apiBase}/api/squad/${scope}`, {
         headers: { Authorization: `Bearer ${authToken}` },
       });
       if (res.ok) {
         const data = await res.json();
-        setTeam(data.team);
+        setTeam((previous) => ({ ...previous, ...data.team }));
         if (data.team.submission) {
           setSubTitle(data.team.submission.title || '');
           setSubSummary(data.team.submission.summary || '');
@@ -230,6 +258,33 @@ export default function DashboardApp() {
       }
     } catch (e) {}
   };
+
+  const fetchCheckInPass = async (authToken: string) => {
+    try {
+      const res = await fetch(`${apiBase}/api/squad/checkin-pass`, { headers: { Authorization: `Bearer ${authToken}` } });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.pass) setCheckInPass(data.pass);
+    } catch (e) {}
+  };
+
+  // Detail requests are deliberately lazy. The overview is small; roster,
+  // payment, and submission records are only requested on their own screens.
+  useEffect(() => {
+    if (!token || (user?.role !== 'captain' && user?.role !== 'participant')) return;
+    const scope = activeTab === 'team' ? 'team' : activeTab === 'payment' ? 'payment' : activeTab === 'deliverables' ? 'submission' : null;
+    if (scope) fetchMyTeam(token, scope);
+  }, [activeTab, token, user?.role]);
+
+  useEffect(() => {
+    if (!token || user?.role !== 'admin' || activeTab !== 'admin') return;
+    if (adminSubView === 'squads' && adminRegistrations.length === 0) {
+      fetchAdminRegistrations(token);
+    }
+    if (adminSubView === 'users' && adminUsers.length === 0) {
+      fetchAdminUsers(token);
+    }
+  }, [activeTab, adminSubView, token, user?.role]);
 
   const fetchJudgeTeams = async (authToken: string) => {
     try {
@@ -350,7 +405,7 @@ export default function DashboardApp() {
       }
 
       setStatusMsg({ type: 'success', text: 'Project deliverables submitted successfully!' });
-      fetchMyTeam(token);
+      fetchMyTeam(token, 'submission');
     } catch (err: any) {
       setStatusMsg({ type: 'error', text: err.message || 'Submission error' });
     } finally {
@@ -415,6 +470,19 @@ export default function DashboardApp() {
     } catch (e) {}
   };
 
+  const handleTokenCheckIn = async (checkinToken: string) => {
+    if (!token) throw new Error('Your session has expired.');
+    const res = await fetch(`${apiBase}/api/volunteer/checkin-token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ token: checkinToken }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Unable to check in this pass.');
+    setStatusMsg({ type: 'success', text: `${data.participant.name} checked in successfully.` });
+    fetchVolunteerRoster(token);
+  };
+
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '80px 20px', fontFamily: "'Fira Code', monospace" }}>
@@ -464,18 +532,45 @@ export default function DashboardApp() {
           mentorCount={mentorTeams.length}
           volunteerCount={volunteerParticipants.length}
           onLogout={handleLogout}
+          adminSubView={adminSubView}
+          setAdminSubView={setAdminSubView}
+          adminRegistrationCount={adminRegistrations.length}
+          adminUserCount={adminUsers.length}
         />
 
         {/* Right Main Area */}
         <main className="dash-main-area">
-          <DashboardHeader activeTab={activeTab} team={team} />
-
-          {/* TAB 1: SQUAD HUB (Strictly captain & participant) */}
+          {/* SIDEBAR VIEW 1: SQUAD HUB (Strictly captain & participant) */}
           {activeTab === 'squad' && (user?.role === 'captain' || user?.role === 'participant') && (
-            <SquadHubTab
+            <>
+              <SquadHub user={user} team={team} onGoToRegister={() => setActiveTab('register')} />
+              <CheckInPass pass={checkInPass} />
+            </>
+          )}
+
+          {activeTab === 'team' && (user?.role === 'captain' || user?.role === 'participant') && (
+            <TeamWorkspace team={team} />
+          )}
+
+          {activeTab === 'payment' && (user?.role === 'captain' || user?.role === 'participant') && (
+            <PaymentWorkspace team={team} />
+          )}
+
+          {/* SIDEBAR VIEW 1B: PROJECT DELIVERABLES (Sprint Mode) */}
+          {activeTab === 'deliverables' && (user?.role === 'captain' || user?.role === 'participant') && (
+            <ProjectDeliverables
               user={user}
               team={team}
-              onGoToRegister={() => setActiveTab('register')}
+              isSprintActive={isSprintActive}
+              eventStatus={eventStatus}
+              onGoToSquadHub={() => {
+                setActiveTab('squad');
+                window.location.hash = 'squad';
+              }}
+              onGoToRegister={() => {
+                setActiveTab('register');
+                window.location.hash = 'register';
+              }}
               subTitle={subTitle}
               setSubTitle={setSubTitle}
               subSummary={subSummary}
@@ -493,7 +588,7 @@ export default function DashboardApp() {
             />
           )}
 
-          {/* TAB 2: REGISTER SQUAD (Strictly captain & participant) */}
+          {/* SIDEBAR VIEW 2: REGISTER SQUAD (Strictly captain & participant) */}
           {activeTab === 'register' && (user?.role === 'captain' || user?.role === 'participant') && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               {team ? (
@@ -547,7 +642,7 @@ export default function DashboardApp() {
                   isInsideDashboard={true}
                   onSuccess={(newTeamData) => {
                     setStatusMsg({ type: 'success', text: `Squad "${newTeamData.teamName || 'Your squad'}" registered successfully!` });
-                    if (token) fetchMyTeam(token);
+                    if (token) fetchMyTeam(token, 'overview');
                     setActiveTab('squad');
                   }}
                 />
@@ -555,9 +650,9 @@ export default function DashboardApp() {
             </div>
           )}
 
-          {/* TAB 3: JUDGE SUITE (Strictly judge) */}
+          {/* SIDEBAR VIEW 3: JUDGE SUITE (Strictly judge) */}
           {activeTab === 'judge' && user?.role === 'judge' && (
-            <JudgeTab
+            <JudgeSuite
               judgeTeams={judgeTeams}
               evaluatingTeamId={evaluatingTeamId}
               setEvaluatingTeamId={setEvaluatingTeamId}
@@ -576,34 +671,36 @@ export default function DashboardApp() {
             />
           )}
 
-          {/* TAB 4: MENTOR DESK (Strictly mentor) */}
+          {/* SIDEBAR VIEW 4: MENTOR DESK (Strictly mentor) */}
           {activeTab === 'mentor' && user?.role === 'mentor' && (
-            <MentorTab
+            <MentorDesk
               teams={mentorTeams}
             />
           )}
 
-          {/* TAB 5: VOLUNTEER OPS (Strictly volunteer) */}
+          {/* SIDEBAR VIEW 5: VOLUNTEER OPS (Strictly volunteer) */}
           {activeTab === 'volunteer' && user?.role === 'volunteer' && (
-            <VolunteerTab
+            <VolunteerOps
               participants={volunteerParticipants}
               onToggleCheckIn={handleToggleVolunteerCheckIn}
+              onCheckInToken={handleTokenCheckIn}
             />
           )}
 
-          {/* TAB 6: ADMIN PANEL & OPERATIONS CONSOLE (Strictly admin) */}
+          {/* SIDEBAR VIEW 6: ADMIN PANEL & OPERATIONS CONSOLE (Strictly admin) */}
           {activeTab === 'admin' && user?.role === 'admin' && (
-            <AdminTab
+            <AdminPanel
               adminUsers={adminUsers}
               adminRegistrations={adminRegistrations}
               onRoleChange={handleRoleChange}
               onRefresh={() => {
-                if (token) {
-                  fetchAdminUsers(token);
-                  fetchAdminRegistrations(token);
-                }
+                if (!token) return;
+                if (adminSubView === 'users') fetchAdminUsers(token);
+                if (adminSubView === 'squads') fetchAdminRegistrations(token);
               }}
               token={token}
+              activeSubView={adminSubView}
+              setActiveSubView={setAdminSubView}
             />
           )}
 

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import type { MentorTeam } from '../types';
 
-interface MentorTabProps {
+interface MentorDeskProps {
   teams: MentorTeam[];
   loading?: boolean;
 }
 
-export default function MentorTab({ teams, loading }: MentorTabProps) {
+export default function MentorDesk({ teams, loading }: MentorDeskProps) {
   const [filterMedium, setFilterMedium] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});

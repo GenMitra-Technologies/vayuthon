@@ -1835,15 +1835,19 @@ section[id], div[id] {
   .app-header-inner {
     position: relative;
   }
+  /* Dashboard navigation stays visible as the compact workspace strip below
+     the header, so a second hamburger menu would only duplicate controls. */
   .app-header-actions {
-    display: none !important;
-  }
-  .app-header-hamburger {
     display: flex !important;
   }
-  .app-header-dropdown {
-    display: block !important;
+  .app-utility-link { display: none !important; }
+  .app-header-hamburger {
+    display: none !important;
   }
+  .app-header-dropdown {
+    display: none !important;
+  }
+  .app-signout-btn { padding: 6px 10px; font-size: 11px; }
 }
 
 @media (max-width: 480px) {

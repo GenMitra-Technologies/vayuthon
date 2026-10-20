@@ -1,20 +1,24 @@
 import React, { useState } from 'react';
 import type { VolunteerParticipant } from '../types';
 
-interface VolunteerTabProps {
+interface VolunteerOpsProps {
   participants: VolunteerParticipant[];
   onToggleCheckIn: (participantId: string, checkedIn: boolean) => Promise<void>;
+  onCheckInToken: (token: string) => Promise<void>;
   loading?: boolean;
 }
 
-export default function VolunteerTab({
+export default function VolunteerOps({
   participants,
   onToggleCheckIn,
+  onCheckInToken,
   loading,
-}: VolunteerTabProps) {
+}: VolunteerOpsProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'checked_in' | 'pending'>('all');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [scanToken, setScanToken] = useState('');
+  const [scanError, setScanError] = useState('');
 
   const totalCount = participants.length;
   const checkedInCount = participants.filter((p) => Boolean(p.checkedInAt)).length;
@@ -45,6 +49,17 @@ export default function VolunteerTab({
     }
   };
 
+  const handlePassSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setScanError('');
+    try {
+      await onCheckInToken(scanToken);
+      setScanToken('');
+    } catch (error: any) {
+      setScanError(error.message || 'Unable to check in this pass.');
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Top Banner Card */}
@@ -72,6 +87,13 @@ export default function VolunteerTab({
           </p>
         </div>
       </div>
+
+      <form onSubmit={handlePassSubmit} style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '14px', boxShadow: '2px 2px 0 #0B0F19', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+        <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Scan QR into this field</label>
+        <input value={scanToken} onChange={(e) => setScanToken(e.target.value)} placeholder="QR pass token" aria-label="QR pass token" style={{ flex: '1 1 260px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '7px', fontSize: '12px' }} />
+        <button type="submit" className="btn-builder" disabled={!scanToken.trim()} style={{ padding: '8px 12px', cursor: 'pointer' }}>Check in pass</button>
+        {scanError && <span style={{ width: '100%', color: '#B91C1C', fontSize: '11px' }}>{scanError}</span>}
+      </form>
 
       {/* KPI Metrics Grid */}
       <div style={{
@@ -348,46 +370,6 @@ export default function VolunteerTab({
         </div>
       </div>
 
-      {/* Logistics & Venue Desk Quick Reference */}
-      <div style={{
-        background: '#FFFFFF',
-        border: '1px solid #CBD5E1',
-        borderRadius: '16px',
-        padding: '24px 28px',
-        boxShadow: '4px 4px 0 #0B0F19',
-      }}>
-        <h4 style={{ fontFamily: "'Syne', sans-serif", fontSize: '16px', fontWeight: 800, marginBottom: '14px' }}>
-          Venue Logistics & Operations Quick Reference
-        </h4>
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-          gap: '16px',
-          fontSize: '13px',
-        }}>
-          <div style={{ background: '#F8FAFC', padding: '14px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-            <strong style={{ color: '#0B0F19' }}>📶 Venue High-Speed WiFi</strong>
-            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '12px', color: '#475569', marginTop: '4px' }}>
-              SSID: VAYUTHON-BUILDERS-5G<br />
-              Pass: Innovate24H!
-            </div>
-          </div>
-          <div style={{ background: '#F8FAFC', padding: '14px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-            <strong style={{ color: '#0B0F19' }}>🛠 Hardware Lab Desk</strong>
-            <div style={{ color: '#475569', marginTop: '4px' }}>
-              Ground Floor Electronics Lab 3<br />
-              Soldering stations, oscilloscopes, ESP32 kits available 24H.
-            </div>
-          </div>
-          <div style={{ background: '#F8FAFC', padding: '14px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-            <strong style={{ color: '#0B0F19' }}>🚨 Emergency & Helpdesk</strong>
-            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '12px', color: '#DC2626', marginTop: '4px' }}>
-              Hotline: +91 7399994699<br />
-              Medical: Room 102 (Campus Health Center)
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
