@@ -343,3 +343,35 @@ test('Admin: Can list all registered user profiles and update roles', async () =
   assert.equal(roleData.success, true);
   assert.equal(roleData.user.role, 'mentor');
 });
+
+test('Admin: registration detail shows staff assignments and submitted jury scorecards', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const mentor = await db.signUpUser({ email: `mentor_${suffix}@example.com`, password: 'mentorPassword123', fullName: 'Mentor Visible', role: 'mentor' });
+  const judge = await db.signUpUser({ email: `judge_${suffix}@example.com`, password: 'judgePassword123', fullName: 'Judge Visible', role: 'judge' });
+  const team = await db.createTeamAtomic({
+    editionSlug: '2026', teamName: `Visible Assignments ${suffix}`, problemStatement: 'Make assignments auditable', solutionMedium: 'software',
+    captainName: 'Visible Captain', captainEmail: `captain_${suffix}@example.com`, captainPhone: '9876543210', captainConsent: true,
+    participants: [{ name: 'Visible Captain', email: `captain_${suffix}@example.com`, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduation_year: 2026, is_captain: true }],
+    fee: 0, orderId: null, provider: 'mock',
+  });
+
+  await db.assignStaffToTeam(team.team_id, mentor.user.id, 'mentor', mentor.user.id);
+  await db.assignStaffToTeam(team.team_id, judge.user.id, 'jury', judge.user.id);
+  await db.updateConfig('2026', { status: 'FINAL_JURY' });
+  await db.submitEvaluation(judge.user.id, '2026', {
+    teamId: team.team_id, scoreInnovation: 24, scoreFeasibility: 23, scoreImpact: 22, scorePresentation: 25, status: 'submitted',
+  });
+
+  const response = await app.request('/api/admin/registrations', { headers: { Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` } }, mockEnv);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  const visibleTeam = body.teams.find((item) => item.id === team.team_id);
+  assert.ok(visibleTeam);
+  assert.equal(visibleTeam.assignments.length, 2);
+  assert.ok(visibleTeam.assignments.some((assignment) => assignment.assignmentType === 'mentor' && assignment.staff.email === mentor.user.email));
+  assert.ok(visibleTeam.assignments.some((assignment) => assignment.assignmentType === 'jury' && assignment.staff.email === judge.user.email));
+  assert.equal(visibleTeam.evaluations.length, 1);
+  assert.equal(visibleTeam.evaluations[0].status, 'submitted');
+  assert.equal(Number(visibleTeam.evaluations[0].totalScore), 94);
+});

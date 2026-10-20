@@ -47,6 +47,25 @@ adminRouter.get('/registrations', async (c) => {
           status: t.payments[0].status,
         }
         : null,
+      assignments: (t.team_staff_assignments || []).map((assignment: any) => ({
+        id: assignment.id,
+        staffId: assignment.staff_id,
+        assignmentType: assignment.assignment_type,
+        createdAt: assignment.created_at,
+        staff: assignment.staff
+          ? { id: assignment.staff.id, fullName: assignment.staff.full_name, email: assignment.staff.email, role: assignment.staff.role }
+          : null,
+      })),
+      evaluations: (t.evaluations || []).map((evaluation: any) => ({
+        id: evaluation.id,
+        judgeId: evaluation.judge_id,
+        totalScore: evaluation.total_score,
+        status: evaluation.status,
+        updatedAt: evaluation.updated_at,
+        judge: evaluation.judge
+          ? { id: evaluation.judge.id, fullName: evaluation.judge.full_name, email: evaluation.judge.email }
+          : null,
+      })),
       createdAt: t.created_at,
     })),
   });

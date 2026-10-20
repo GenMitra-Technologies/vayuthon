@@ -36,6 +36,21 @@ interface SquadRegistration {
     amount?: number;
     status?: string;
   } | null;
+  assignments?: Array<{
+    id: string;
+    staffId: string;
+    assignmentType: 'mentor' | 'jury';
+    createdAt?: string;
+    staff?: { id: string; fullName: string; email: string; role?: string } | null;
+  }>;
+  evaluations?: Array<{
+    id: string;
+    judgeId: string;
+    totalScore: number | string;
+    status: string;
+    updatedAt?: string;
+    judge?: { id: string; fullName: string; email: string } | null;
+  }>;
   createdAt?: string;
 }
 
@@ -74,6 +89,7 @@ export default function AdminPanel({
   const [assignmentEmail, setAssignmentEmail] = useState('');
   const [assignmentType, setAssignmentType] = useState<'mentor' | 'jury'>('mentor');
   const [assigningTeamId, setAssigningTeamId] = useState<string | null>(null);
+  const [removingAssignmentId, setRemovingAssignmentId] = useState<string | null>(null);
   const apiBase =
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
     (import.meta as any).env?.PUBLIC_API_URL ||
@@ -224,10 +240,29 @@ export default function AdminPanel({
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Unable to assign staff.');
       setAssignmentEmail('');
+      onRefresh?.();
     } catch (error: any) {
       alert(error.message || 'Unable to assign staff.');
     } finally {
       setAssigningTeamId(null);
+    }
+  };
+
+  const handleRemoveAssignment = async (teamId: string, assignment: NonNullable<SquadRegistration['assignments']>[number]) => {
+    if (!token) return;
+    setRemovingAssignmentId(assignment.id);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/assignments/${teamId}/${assignment.staffId}/${assignment.assignmentType}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Unable to remove assignment.');
+      onRefresh?.();
+    } catch (error: any) {
+      alert(error.message || 'Unable to remove assignment.');
+    } finally {
+      setRemovingAssignmentId(null);
     }
   };
 
@@ -852,6 +887,10 @@ export default function AdminPanel({
                       const medStyle = mediumColors[med] || mediumColors.software;
                       const isExpanded = Boolean(expandedTeamIds[team.id]);
                       const participants = team.participants || [];
+                      const assignments = team.assignments || [];
+                      const mentorAssignments = assignments.filter((assignment) => assignment.assignmentType === 'mentor');
+                      const juryAssignments = assignments.filter((assignment) => assignment.assignmentType === 'jury');
+                      const evaluations = team.evaluations || [];
 
                       return (
                         <React.Fragment key={team.id}>
@@ -972,6 +1011,35 @@ export default function AdminPanel({
                                           {p.college} {p.degree ? `(${p.degree})` : ''}
                                         </div>
                                       )}
+                                    </div>
+                                  ))}
+                                </div>
+                                <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #E2E8F0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                                  <div>
+                                    <div style={{ fontSize: '10px', fontWeight: 800, color: '#B45309', fontFamily: "'Fira Code', monospace", marginBottom: '6px' }}>ASSIGNED MENTORS ({mentorAssignments.length})</div>
+                                    {mentorAssignments.length === 0 ? <div style={{ fontSize: '11px', color: '#64748B' }}>No mentor assigned.</div> : mentorAssignments.map((assignment) => (
+                                      <div key={assignment.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '6px', padding: '6px 8px', marginBottom: '5px' }}>
+                                        <div style={{ minWidth: 0 }}><div style={{ fontSize: '11px', fontWeight: 700, overflowWrap: 'anywhere' }}>{assignment.staff?.fullName || assignment.staff?.email || 'Assigned mentor'}</div><div style={{ fontSize: '10px', color: '#78716C', overflowWrap: 'anywhere' }}>{assignment.staff?.email}</div></div>
+                                        <button type="button" onClick={() => handleRemoveAssignment(team.id, assignment)} disabled={removingAssignmentId === assignment.id} style={{ border: '1px solid #F59E0B', background: '#FFFFFF', color: '#B45309', borderRadius: '4px', padding: '3px 6px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>{removingAssignmentId === assignment.id ? '…' : 'Remove'}</button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize: '10px', fontWeight: 800, color: '#4338CA', fontFamily: "'Fira Code', monospace", marginBottom: '6px' }}>ASSIGNED JUDGES ({juryAssignments.length})</div>
+                                    {juryAssignments.length === 0 ? <div style={{ fontSize: '11px', color: '#64748B' }}>No judge assigned.</div> : juryAssignments.map((assignment) => (
+                                      <div key={assignment.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center', background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '6px', padding: '6px 8px', marginBottom: '5px' }}>
+                                        <div style={{ minWidth: 0 }}><div style={{ fontSize: '11px', fontWeight: 700, overflowWrap: 'anywhere' }}>{assignment.staff?.fullName || assignment.staff?.email || 'Assigned judge'}</div><div style={{ fontSize: '10px', color: '#4F46E5', overflowWrap: 'anywhere' }}>{assignment.staff?.email}</div></div>
+                                        <button type="button" onClick={() => handleRemoveAssignment(team.id, assignment)} disabled={removingAssignmentId === assignment.id} style={{ border: '1px solid #818CF8', background: '#FFFFFF', color: '#4338CA', borderRadius: '4px', padding: '3px 6px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}>{removingAssignmentId === assignment.id ? '…' : 'Remove'}</button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                                <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #E2E8F0' }}>
+                                  <div style={{ fontSize: '10px', fontWeight: 800, color: '#047857', fontFamily: "'Fira Code', monospace", marginBottom: '6px' }}>JURY SCORECARDS ({evaluations.length})</div>
+                                  {evaluations.length === 0 ? <div style={{ fontSize: '11px', color: '#64748B' }}>No scorecards submitted yet.</div> : evaluations.map((evaluation) => (
+                                    <div key={evaluation.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'center', background: evaluation.status === 'submitted' ? '#ECFDF5' : '#F8FAFC', border: `1px solid ${evaluation.status === 'submitted' ? '#A7F3D0' : '#CBD5E1'}`, borderRadius: '6px', padding: '7px 9px', marginBottom: '5px', flexWrap: 'wrap' }}>
+                                      <div><strong style={{ fontSize: '11px' }}>{evaluation.judge?.fullName || evaluation.judge?.email || 'Assigned judge'}</strong><div style={{ fontSize: '10px', color: '#64748B' }}>{evaluation.status === 'submitted' ? 'Submitted' : 'Draft'}{evaluation.updatedAt ? ` · ${new Date(evaluation.updatedAt).toLocaleString()}` : ''}</div></div>
+                                      <span style={{ fontFamily: "'Fira Code', monospace", fontSize: '12px', fontWeight: 800, color: evaluation.status === 'submitted' ? '#047857' : '#475569' }}>{Number(evaluation.totalScore || 0)}/100</span>
                                     </div>
                                   ))}
                                 </div>

@@ -60,6 +60,7 @@ const mockStorage = {
   users: [] as Array<Record<string, unknown>>,
   submissions: [] as Array<Record<string, unknown>>,
   evaluations: [] as Array<Record<string, unknown>>,
+  staffAssignments: [] as Array<Record<string, unknown>>,
   scheduleItems: [
     {
       id: 'sch-1',
@@ -802,7 +803,15 @@ export class DatabaseService {
           id, team_name, problem_statement_title, solution_medium,
           captain_name, captain_email, captain_phone, status, created_at,
           participants(name, email, phone, college, degree, graduation_year, is_captain),
-          payments(order_id, provider, amount, status)
+          payments(order_id, provider, amount, status),
+          team_staff_assignments(
+            id, staff_id, assignment_type, created_at,
+            staff:profiles!team_staff_assignments_staff_id_fkey(id, full_name, email, role)
+          ),
+          evaluations(
+            id, judge_id, total_score, status, updated_at,
+            judge:profiles!evaluations_judge_id_fkey(id, full_name, email)
+          )
         `)
         .order('created_at', { ascending: false });
       if (error) throw new Error(`Database error listing registrations: ${error.message}`);
@@ -812,6 +821,18 @@ export class DatabaseService {
       ...t,
       participants: mockStorage.participants.filter((p) => p.team_id === (t as any).id),
       payments: mockStorage.payments.filter((p) => p.team_id === (t as any).id),
+      team_staff_assignments: mockStorage.staffAssignments
+        .filter((assignment: any) => assignment.team_id === (t as any).id)
+        .map((assignment: any) => ({
+          ...assignment,
+          staff: mockStorage.profiles.find((profile: any) => profile.id === assignment.staff_id) || null,
+        })),
+      evaluations: mockStorage.evaluations
+        .filter((evaluation: any) => evaluation.team_id === (t as any).id)
+        .map((evaluation: any) => ({
+          ...evaluation,
+          judge: mockStorage.profiles.find((profile: any) => profile.id === evaluation.judge_id) || null,
+        })),
     }));
   }
 
@@ -1444,7 +1465,11 @@ export class DatabaseService {
 
   async listAssignedTeamIds(staffId: string, assignmentType: 'mentor' | 'jury') {
     this.assertCanExecute();
-    if (!this.isLive || !this.client) return [];
+    if (!this.isLive || !this.client) {
+      return mockStorage.staffAssignments
+        .filter((assignment: any) => assignment.staff_id === staffId && assignment.assignment_type === assignmentType)
+        .map((assignment: any) => assignment.team_id as string);
+    }
 
     const { data, error } = await this.client
       .from('team_staff_assignments')
@@ -1468,7 +1493,9 @@ export class DatabaseService {
       if (error) throw new Error(`Database error checking staff assignment: ${error.message}`);
       return Boolean(data);
     }
-    return false;
+    return mockStorage.staffAssignments.some((assignment: any) =>
+      assignment.team_id === teamId && assignment.staff_id === staffId && assignment.assignment_type === assignmentType
+    );
   }
 
   async assignStaffToTeam(teamId: string, staffId: string, assignmentType: 'mentor' | 'jury', createdBy: string) {
@@ -1481,7 +1508,20 @@ export class DatabaseService {
       if (error) throw new Error(`Database error assigning staff: ${error.message}`);
       return data;
     }
-    return { team_id: teamId, staff_id: staffId, assignment_type: assignmentType };
+    const existing = mockStorage.staffAssignments.find((assignment: any) =>
+      assignment.team_id === teamId && assignment.staff_id === staffId && assignment.assignment_type === assignmentType
+    );
+    if (existing) return existing;
+    const assignment = {
+      id: `assignment_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      team_id: teamId,
+      staff_id: staffId,
+      assignment_type: assignmentType,
+      created_by: createdBy,
+      created_at: new Date().toISOString(),
+    };
+    mockStorage.staffAssignments.push(assignment);
+    return assignment;
   }
 
   async removeStaffAssignment(teamId: string, staffId: string, assignmentType: 'mentor' | 'jury') {
@@ -1490,7 +1530,12 @@ export class DatabaseService {
       const { error } = await this.client.from('team_staff_assignments').delete()
         .eq('team_id', teamId).eq('staff_id', staffId).eq('assignment_type', assignmentType);
       if (error) throw new Error(`Database error removing staff assignment: ${error.message}`);
+      return;
     }
+    const assignmentIndex = mockStorage.staffAssignments.findIndex((assignment: any) =>
+      assignment.team_id === teamId && assignment.staff_id === staffId && assignment.assignment_type === assignmentType
+    );
+    if (assignmentIndex >= 0) mockStorage.staffAssignments.splice(assignmentIndex, 1);
   }
 
   async listParticipantsForVolunteer() {
