@@ -4,6 +4,9 @@
   "type": "module",
   "private": true,
   "description": "VAYUTHON V2 Lightweight Astro Static Site based on approved Concept B",
+  "engines": {
+    "node": ">=22.22.0"
+  },
   "scripts": {
     "dev": "rm -rf node_modules/.vite .astro && astro dev --port 4321",
     "build": "astro build",
