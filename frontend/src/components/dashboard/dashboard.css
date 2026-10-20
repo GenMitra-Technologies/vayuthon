@@ -359,6 +359,56 @@
 .dash-main-area > * { min-width: 0; }
 .dash-main-area :is(p, strong, td, th, span) { overflow-wrap: anywhere; }
 
+/* Role workspaces: keep empty and locked states concise, aligned, and visually
+   consistent with the VAYUTHON dashboard rather than stretching a notice over
+   the entire desktop canvas. */
+.judge-locked-state {
+  min-height: 154px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 28px;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  border-radius: 16px;
+  box-shadow: 3px 3px 0 #0B0F19;
+  box-sizing: border-box;
+}
+
+.judge-locked-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #F59E0B;
+  border-radius: 10px;
+  background: #FFFFFF;
+  color: #B45309;
+  font: 800 25px/1 'Syne', sans-serif;
+}
+
+.judge-locked-eyebrow {
+  margin-bottom: 4px;
+  color: #B45309;
+  font: 800 10px 'Fira Code', monospace;
+  letter-spacing: .05em;
+}
+
+.judge-locked-state h2 {
+  margin: 0;
+  color: #0B0F19;
+  font: 800 19px/1.25 'Syne', sans-serif;
+}
+
+.judge-locked-state p {
+  max-width: 700px;
+  margin: 5px 0 0;
+  color: #92400E;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
 .dash-header-card {
   background: #FFFFFF;
   border: 1px solid #CBD5E1;
@@ -617,6 +667,12 @@
 
   .dash-main-area [style*="minmax(320px"] {
     grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .judge-locked-state {
+    min-height: 0;
+    align-items: flex-start;
+    padding: 18px;
   }
 
   .dash-grid-stats {

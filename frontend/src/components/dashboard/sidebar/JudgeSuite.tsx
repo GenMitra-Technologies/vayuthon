@@ -37,8 +37,21 @@ export default function JudgeSuite({
   savingScore,
   onSaveEvaluation,
 }: JudgeSuiteProps) {
+  if (stageOpen === false) {
+    return (
+      <section className="judge-locked-state">
+        <div className="judge-locked-icon" aria-hidden="true">⌁</div>
+        <div>
+          <div className="judge-locked-eyebrow">// EVALUATION QUEUE</div>
+          <h2>Jury evaluation is not open</h2>
+          <p>Scoring unlocks when an administrator moves the event to the <strong>FINAL_JURY</strong> stage. Assigned submissions will appear here automatically.</p>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="judge-workspace" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{
         background: '#FFFFFF',
         border: '1px solid #CBD5E1',
@@ -57,12 +70,7 @@ export default function JudgeSuite({
         </p>
       </div>
 
-      {stageOpen === false ? (
-        <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '16px', padding: '32px', textAlign: 'center' }}>
-          <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '17px', margin: '0 0 8px', color: '#92400E' }}>Jury evaluation is not open</h3>
-          <p style={{ color: '#A16207', fontSize: '13px', margin: 0, lineHeight: 1.5 }}>An administrator must move the event to FINAL_JURY before assigned judges can view submissions or save scores.</p>
-        </div>
-      ) : judgeTeams.length === 0 ? (
+      {judgeTeams.length === 0 ? (
         <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '16px', padding: '40px', textAlign: 'center' }}>
           <p style={{ color: '#64748B' }}>No squads are assigned to your evaluation queue yet.</p>
         </div>
