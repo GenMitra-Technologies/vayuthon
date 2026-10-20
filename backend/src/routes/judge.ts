@@ -89,6 +89,8 @@ judgeRouter.post('/evaluate', async (c) => {
     });
   } catch (err: any) {
     console.error('[JudgeRoute] Evaluation error:', err.message);
-    return c.json({ success: false, error: err.message }, 500);
+    const message = err.message || 'Unable to save scorecard';
+    const isAccessDenied = message.includes('FINAL_JURY') || message.includes('not assigned');
+    return c.json({ success: false, error: message }, isAccessDenied ? 403 : 500);
   }
 });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
+import { DatabaseService } from '../src/services/supabase.ts';
 import { authRouter } from '../src/routes/auth.ts';
 import { squadRouter } from '../src/routes/squad.ts';
 import { judgeRouter } from '../src/routes/judge.ts';
@@ -83,7 +84,7 @@ test('Auth: Duplicate registration is rejected with 409 Conflict', async () => {
   assert.equal(data.success, false);
 });
 
-test('Auth: Login with valid credentials succeeds and returns role', async () => {
+test('Auth: Login with valid public-registration credentials succeeds as participant', async () => {
   const email = `login_user_${Date.now()}@example.com`;
   await app.request(
     '/api/auth/register',
@@ -94,6 +95,7 @@ test('Auth: Login with valid credentials succeeds and returns role', async () =>
         email,
         password: 'securePassword123',
         fullName: 'Login Tester',
+        // Public sign-up intentionally cannot create a staff account.
         role: 'judge',
       }),
     },
@@ -116,7 +118,7 @@ test('Auth: Login with valid credentials succeeds and returns role', async () =>
   assert.equal(resLogin.status, 200);
   const data = await resLogin.json();
   assert.equal(data.success, true);
-  assert.equal(data.user.role, 'judge');
+  assert.equal(data.user.role, 'participant');
   assert.ok(data.session.access_token);
 });
 
@@ -211,23 +213,18 @@ test('Role Guard: Judge endpoints reject participant role with 403 Forbidden', a
   assert.equal(resJudge.status, 403);
 });
 
-test('Judge: Judge role can view squads and submit evaluation scorecard', async () => {
+test('Judge: scoring is blocked until FINAL_JURY and a jury assignment exist', async () => {
   const email = `evaluator_${Date.now()}@example.com`;
-  const regRes = await app.request(
-    '/api/auth/register',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email,
-        password: 'judgePassword123',
-        fullName: 'Dr. Jane Judge',
-        role: 'judge',
-      }),
-    },
-    mockEnv
-  );
-  const { session } = await regRes.json();
+  // Staff accounts are provisioned through the privileged service, never the
+  // public registration route.
+  const db = new DatabaseService(mockEnv);
+  const provisioned = await db.signUpUser({
+    email,
+    password: 'judgePassword123',
+    fullName: 'Dr. Jane Judge',
+    role: 'judge',
+  });
+  const { session } = provisioned;
 
   // Can view teams list
   const resTeams = await app.request(
@@ -261,10 +258,10 @@ test('Judge: Judge role can view squads and submit evaluation scorecard', async 
     mockEnv
   );
 
-  assert.equal(resEval.status, 200);
+  assert.equal(resEval.status, 403);
   const evalData = await resEval.json();
-  assert.equal(evalData.success, true);
-  assert.equal(evalData.evaluation.total_score, 94);
+  assert.equal(evalData.success, false);
+  assert.match(evalData.error, /FINAL_JURY/);
 });
 
 test('Admin: Can list all registered user profiles and update roles', async () => {

@@ -999,15 +999,20 @@ export class DatabaseService {
       if (error) throw new Error(error.message);
       if (!data.user || !data.session) throw new Error('Authentication failed');
 
-      // Fetch profile with role
-      const profile = await this.getProfile(data.user.id);
+      // Authentication and an application profile are separate concerns. Older
+      // accounts (or accounts created while a migration was unavailable) can
+      // have a valid Supabase session without a matching public profile. Do
+      // not turn that successful authentication into a misleading 401.
+      const profile = await this.getOrRestoreProfile(data.user);
 
       return {
         user: {
           id: data.user.id,
           email: data.user.email,
           fullName: profile?.full_name || data.user.user_metadata?.full_name || 'Builder',
-          role: profile?.role || data.user.user_metadata?.role || 'participant',
+          // Roles only come from the server-managed profile. user_metadata is
+          // editable by the account owner and must never grant a staff role.
+          role: profile?.role || 'participant',
         },
         session: data.session,
       };
@@ -1066,17 +1071,63 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data: { user }, error } = await this.client.auth.getUser(token);
       if (!error && user) {
-        const profile = await this.getProfile(user.id);
+        const profile = await this.getOrRestoreProfile(user);
         return {
           id: user.id,
           email: user.email || '',
           fullName: profile?.full_name || user.user_metadata?.full_name || 'Builder',
-          role: profile?.role || user.user_metadata?.role || 'participant',
+          role: profile?.role || 'participant',
         };
       }
     }
 
     return null;
+  }
+
+  /**
+   * Returns a server-managed profile for an authenticated Supabase user.
+   * A missing profile must not invalidate an otherwise valid session: it is
+   * repaired when possible and otherwise receives the least-privileged role.
+   */
+  private async getOrRestoreProfile(user: any) {
+    if (!this.client || !user?.id) return null;
+
+    try {
+      const profile = await this.getProfile(user.id);
+      if (profile) return profile;
+    } catch (error: any) {
+      console.error('[SupabaseService] Profile lookup after authentication failed:', error?.message || error);
+    }
+
+    const email = typeof user.email === 'string' ? user.email.toLowerCase().trim() : '';
+    if (!email) return null;
+
+    const fullName = typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()
+      ? user.user_metadata.full_name.trim()
+      : email.split('@')[0] || 'Builder';
+
+    const { data, error } = await this.client
+      .from('profiles')
+      .upsert(
+        {
+          id: user.id,
+          email,
+          full_name: fullName,
+          // Never copy a role from user_metadata: it is user-editable.
+          role: 'participant',
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id', ignoreDuplicates: true }
+      )
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      console.error('[SupabaseService] Profile restoration after authentication failed:', error.message);
+      return null;
+    }
+
+    return data;
   }
 
   async getProfile(userId: string) {
