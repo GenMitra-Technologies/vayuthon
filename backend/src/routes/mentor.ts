@@ -16,6 +16,10 @@ mentorRouter.get('/teams', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
+    if (c.req.query('summary') === 'true') {
+      const teamIds = await db.listAssignedTeamIds(user.id, 'mentor');
+      return c.json({ success: true, totalTeams: teamIds.length, teams: [] });
+    }
     const teams = await db.listTeamsForMentor(user.id);
     return c.json({
       success: true,

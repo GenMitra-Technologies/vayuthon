@@ -96,7 +96,20 @@ export interface VolunteerParticipant {
   teamStatus: string;
 }
 
-export type DashboardSection = 'squad' | 'team' | 'payment' | 'register' | 'deliverables' | 'judge' | 'mentor' | 'volunteer' | 'admin';
+export type DashboardSection =
+  | 'squad'
+  | 'team'
+  | 'payment'
+  | 'register'
+  | 'deliverables'
+  | 'judge'
+  | 'judgeQueue'
+  | 'mentor'
+  | 'mentorTeams'
+  | 'volunteer'
+  | 'onboarder'
+  | 'coordinator'
+  | 'admin';
 export type DashboardTab = DashboardSection; // Backwards-compatible alias
 
 export type AdminSubView =

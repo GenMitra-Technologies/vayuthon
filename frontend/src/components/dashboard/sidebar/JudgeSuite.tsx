@@ -2,6 +2,7 @@ import React from 'react';
 
 interface JudgeSuiteProps {
   judgeTeams: any[];
+  stageOpen: boolean | null;
   evaluatingTeamId: string | null;
   setEvaluatingTeamId: (id: string | null) => void;
   scoreInnov: number;
@@ -20,6 +21,7 @@ interface JudgeSuiteProps {
 
 export default function JudgeSuite({
   judgeTeams,
+  stageOpen,
   evaluatingTeamId,
   setEvaluatingTeamId,
   scoreInnov,
@@ -55,9 +57,14 @@ export default function JudgeSuite({
         </p>
       </div>
 
-      {judgeTeams.length === 0 ? (
+      {stageOpen === false ? (
+        <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '16px', padding: '32px', textAlign: 'center' }}>
+          <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '17px', margin: '0 0 8px', color: '#92400E' }}>Jury evaluation is not open</h3>
+          <p style={{ color: '#A16207', fontSize: '13px', margin: 0, lineHeight: 1.5 }}>An administrator must move the event to FINAL_JURY before assigned judges can view submissions or save scores.</p>
+        </div>
+      ) : judgeTeams.length === 0 ? (
         <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '16px', padding: '40px', textAlign: 'center' }}>
-          <p style={{ color: '#64748B' }}>No confirmed squads available for evaluation currently.</p>
+          <p style={{ color: '#64748B' }}>No squads are assigned to your evaluation queue yet.</p>
         </div>
       ) : (
         judgeTeams.map((t) => (

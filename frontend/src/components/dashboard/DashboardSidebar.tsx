@@ -165,45 +165,30 @@ export default function DashboardSidebar({
           </button>
         )}
 
-        {/* Judge Suite (Strictly for judge role only) */}
+        {/* Judge workspace (Strictly for judge role only) */}
         {user?.role === 'judge' && (
-          <button
-            type="button"
-            onClick={() => handleSelect('judge')}
-            className={`dashboard-nav-btn ${currentSection === 'judge' ? 'active' : ''}`}
-          >
-            <div className="nav-btn-content">
-              <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-              </svg>
-              <span>Judge Suite</span>
-            </div>
-            <span className="nav-status-badge nav-status-count">
-              {judgeCount}
-            </span>
-          </button>
+          <>
+            <button type="button" onClick={() => handleSelect('judge')} className={`dashboard-nav-btn ${currentSection === 'judge' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>Overview</span></div>
+            </button>
+            <button type="button" onClick={() => handleSelect('judgeQueue')} className={`dashboard-nav-btn ${currentSection === 'judgeQueue' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Evaluation queue</span></div>
+              <span className="nav-status-badge nav-status-count">{judgeCount}</span>
+            </button>
+          </>
         )}
 
-        {/* Mentor Desk (Strictly for mentor role only) */}
+        {/* Mentor workspace (Strictly for mentor role only) */}
         {user?.role === 'mentor' && (
-          <button
-            type="button"
-            onClick={() => handleSelect('mentor')}
-            className={`dashboard-nav-btn ${currentSection === 'mentor' ? 'active' : ''}`}
-          >
-            <div className="nav-btn-content">
-              <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-              </svg>
-              <span>Mentor Desk</span>
-            </div>
-            <span className="nav-status-badge" style={{ background: '#FEF3C7', color: '#D97706', border: '1px solid #FDE68A' }}>
-              {mentorCount || 'Hub'}
-            </span>
-          </button>
+          <>
+            <button type="button" onClick={() => handleSelect('mentor')} className={`dashboard-nav-btn ${currentSection === 'mentor' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>Overview</span></div>
+            </button>
+            <button type="button" onClick={() => handleSelect('mentorTeams')} className={`dashboard-nav-btn ${currentSection === 'mentorTeams' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span>Assigned squads</span></div>
+              <span className="nav-status-badge nav-status-count">{mentorCount}</span>
+            </button>
+          </>
         )}
 
         {/* Volunteer Ops (Strictly for volunteer role only) */}
@@ -223,6 +208,18 @@ export default function DashboardSidebar({
             <span className="nav-status-badge" style={{ background: '#F3E8FF', color: '#9333EA', border: '1px solid #D8B4FE' }}>
               {volunteerCount ? `${volunteerCount}` : 'Desk'}
             </span>
+          </button>
+        )}
+
+        {user?.role === 'onboarder' && (
+          <button type="button" onClick={() => handleSelect('onboarder')} className={`dashboard-nav-btn ${currentSection === 'onboarder' ? 'active' : ''}`}>
+            <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/><path d="M19 8v6M16 11h6"/></svg><span>Onboarder desk</span></div>
+          </button>
+        )}
+
+        {user?.role === 'coordinator' && (
+          <button type="button" onClick={() => handleSelect('coordinator')} className={`dashboard-nav-btn ${currentSection === 'coordinator' ? 'active' : ''}`}>
+            <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12h8M12 8v8"/></svg><span>Coordinator desk</span></div>
           </button>
         )}
 

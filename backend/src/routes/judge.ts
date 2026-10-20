@@ -27,6 +27,10 @@ judgeRouter.get('/teams', async (c) => {
         teams: [],
       });
     }
+    if (c.req.query('summary') === 'true') {
+      const teamIds = await db.listAssignedTeamIds(user.id, 'jury');
+      return c.json({ success: true, stageOpen: true, totalTeams: teamIds.length, teams: [] });
+    }
     const teams = await db.listTeamsForJudge(user.id);
     return c.json({
       success: true,

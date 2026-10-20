@@ -20,14 +20,17 @@ import MentorDesk from './dashboard/sidebar/MentorDesk';
 import VolunteerOps from './dashboard/sidebar/VolunteerOps';
 import AdminPanel from './dashboard/sidebar/AdminPanel';
 import CheckInPass from './dashboard/sidebar/CheckInPass';
+import StaffOverview from './dashboard/sidebar/StaffOverview';
 import './dashboard/dashboard.css';
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   captain: ['squad', 'team', 'payment', 'register', 'deliverables'],
   participant: ['squad', 'team', 'payment', 'register', 'deliverables'],
-  judge: ['judge'],
-  mentor: ['mentor'],
+  judge: ['judge', 'judgeQueue'],
+  mentor: ['mentor', 'mentorTeams'],
   volunteer: ['volunteer'],
+  onboarder: ['onboarder'],
+  coordinator: ['coordinator'],
   admin: ['admin'],
 };
 
@@ -35,6 +38,8 @@ export const getDefaultTabForRole = (role?: string): DashboardTab => {
   if (role === 'judge') return 'judge';
   if (role === 'mentor') return 'mentor';
   if (role === 'volunteer') return 'volunteer';
+  if (role === 'onboarder') return 'onboarder';
+  if (role === 'coordinator') return 'coordinator';
   if (role === 'admin') return 'admin';
   return 'squad';
 };
@@ -53,7 +58,10 @@ export default function DashboardApp() {
   const [team, setTeam] = useState<TeamData | null>(null);
   const [checkInPass, setCheckInPass] = useState<{ token: string; name: string; checkedInAt?: string | null; teamName?: string | null } | null>(null);
   const [judgeTeams, setJudgeTeams] = useState<any[]>([]);
+  const [judgeStageOpen, setJudgeStageOpen] = useState<boolean | null>(null);
+  const [judgeAssignmentCount, setJudgeAssignmentCount] = useState(0);
   const [mentorTeams, setMentorTeams] = useState<MentorTeam[]>([]);
+  const [mentorAssignmentCount, setMentorAssignmentCount] = useState(0);
   const [volunteerParticipants, setVolunteerParticipants] = useState<VolunteerParticipant[]>([]);
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
   const [adminRegistrations, setAdminRegistrations] = useState<any[]>([]);
@@ -181,13 +189,13 @@ export default function DashboardApp() {
           activeTab,
           user,
           team,
-          judgeCount: judgeTeams.length,
-          mentorCount: mentorTeams.length,
+          judgeCount: judgeAssignmentCount,
+          mentorCount: mentorAssignmentCount,
           volunteerCount: volunteerParticipants.length,
         },
       })
     );
-  }, [activeTab, user, team, judgeTeams.length, mentorTeams.length, volunteerParticipants.length]);
+  }, [activeTab, user, team, judgeAssignmentCount, mentorAssignmentCount, volunteerParticipants.length]);
 
   const fetchMe = async (authToken: string) => {
     try {
@@ -212,9 +220,9 @@ export default function DashboardApp() {
 
       // Strictly query only role-authorized APIs
       if (confirmedUser.role === 'judge') {
-        fetchJudgeTeams(authToken);
+        fetchJudgeSummary(authToken);
       } else if (confirmedUser.role === 'mentor') {
-        fetchMentorTeams(authToken);
+        fetchMentorSummary(authToken);
       } else if (confirmedUser.role === 'volunteer') {
         fetchVolunteerRoster(authToken);
       } else if (confirmedUser.role === 'admin') {
@@ -277,6 +285,12 @@ export default function DashboardApp() {
   }, [activeTab, token, user?.role]);
 
   useEffect(() => {
+    if (!token) return;
+    if (user?.role === 'judge' && activeTab === 'judgeQueue') fetchJudgeTeams(token);
+    if (user?.role === 'mentor' && activeTab === 'mentorTeams') fetchMentorTeams(token);
+  }, [activeTab, token, user?.role]);
+
+  useEffect(() => {
     if (!token || user?.role !== 'admin' || activeTab !== 'admin') return;
     if (adminSubView === 'squads' && adminRegistrations.length === 0) {
       fetchAdminRegistrations(token);
@@ -293,7 +307,22 @@ export default function DashboardApp() {
       });
       if (res.ok) {
         const data = await res.json();
+        setJudgeStageOpen(data.stageOpen !== false);
+        setJudgeAssignmentCount(data.totalTeams || 0);
         setJudgeTeams(data.teams || []);
+      }
+    } catch (e) {}
+  };
+
+  const fetchJudgeSummary = async (authToken: string) => {
+    try {
+      const res = await fetch(`${apiBase}/api/judge/teams?summary=true`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setJudgeStageOpen(data.stageOpen !== false);
+        setJudgeAssignmentCount(data.totalTeams || 0);
       }
     } catch (e) {}
   };
@@ -329,7 +358,20 @@ export default function DashboardApp() {
       });
       if (res.ok) {
         const data = await res.json();
+        setMentorAssignmentCount(data.totalTeams || 0);
         setMentorTeams(data.teams || []);
+      }
+    } catch (e) {}
+  };
+
+  const fetchMentorSummary = async (authToken: string) => {
+    try {
+      const res = await fetch(`${apiBase}/api/mentor/teams?summary=true`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMentorAssignmentCount(data.totalTeams || 0);
       }
     } catch (e) {}
   };
@@ -528,8 +570,8 @@ export default function DashboardApp() {
           team={team}
           activeTab={activeTab}
           setActiveTab={setActiveTab}
-          judgeCount={judgeTeams.length}
-          mentorCount={mentorTeams.length}
+          judgeCount={judgeAssignmentCount}
+          mentorCount={mentorAssignmentCount}
           volunteerCount={volunteerParticipants.length}
           onLogout={handleLogout}
           adminSubView={adminSubView}
@@ -650,10 +692,28 @@ export default function DashboardApp() {
             </div>
           )}
 
-          {/* SIDEBAR VIEW 3: JUDGE SUITE (Strictly judge) */}
+          {/* SIDEBAR VIEW 3: JUDGE OVERVIEW (Strictly judge) */}
           {activeTab === 'judge' && user?.role === 'judge' && (
+            <StaffOverview
+              eyebrow="// JURY EVALUATION"
+              title="Evaluation overview"
+              description={judgeStageOpen === false ? 'Jury scoring becomes available when an administrator opens the FINAL_JURY stage. Your assigned squads remain protected until then.' : 'Only squads assigned to you are available in your evaluation queue. Open the queue when you are ready to review submissions.'}
+              countLabel="ASSIGNED SQUADS"
+              count={judgeAssignmentCount}
+              availability={judgeStageOpen === false ? 'closed' : judgeStageOpen === true ? 'open' : 'ready'}
+              actionLabel="Open evaluation queue"
+              onOpenQueue={() => {
+                setActiveTab('judgeQueue');
+                window.location.hash = 'judgeQueue';
+              }}
+            />
+          )}
+
+          {/* SIDEBAR VIEW 3B: JUDGE EVALUATION QUEUE (Strictly judge) */}
+          {activeTab === 'judgeQueue' && user?.role === 'judge' && (
             <JudgeSuite
               judgeTeams={judgeTeams}
+              stageOpen={judgeStageOpen}
               evaluatingTeamId={evaluatingTeamId}
               setEvaluatingTeamId={setEvaluatingTeamId}
               scoreInnov={scoreInnov}
@@ -671,8 +731,24 @@ export default function DashboardApp() {
             />
           )}
 
-          {/* SIDEBAR VIEW 4: MENTOR DESK (Strictly mentor) */}
+          {/* SIDEBAR VIEW 4: MENTOR OVERVIEW (Strictly mentor) */}
           {activeTab === 'mentor' && user?.role === 'mentor' && (
+            <StaffOverview
+              eyebrow="// MENTORSHIP"
+              title="Mentor overview"
+              description="Your squad information is intentionally kept out of this overview. Open the assigned squads page only when you need to prepare for a mentoring session."
+              countLabel="ASSIGNED SQUADS"
+              count={mentorAssignmentCount}
+              actionLabel="View assigned squads"
+              onOpenQueue={() => {
+                setActiveTab('mentorTeams');
+                window.location.hash = 'mentorTeams';
+              }}
+            />
+          )}
+
+          {/* SIDEBAR VIEW 4B: MENTOR ASSIGNMENTS (Strictly mentor) */}
+          {activeTab === 'mentorTeams' && user?.role === 'mentor' && (
             <MentorDesk
               teams={mentorTeams}
             />
@@ -684,6 +760,24 @@ export default function DashboardApp() {
               participants={volunteerParticipants}
               onToggleCheckIn={handleToggleVolunteerCheckIn}
               onCheckInToken={handleTokenCheckIn}
+            />
+          )}
+
+          {activeTab === 'onboarder' && user?.role === 'onboarder' && (
+            <StaffOverview
+              eyebrow="// ONBOARDING"
+              title="Onboarder desk"
+              description="You have a dedicated onboarding workspace. Spot-registration controls appear here only after an administrator enables and configures that workflow for this edition."
+              availability="ready"
+            />
+          )}
+
+          {activeTab === 'coordinator' && user?.role === 'coordinator' && (
+            <StaffOverview
+              eyebrow="// EVENT COORDINATION"
+              title="Coordinator desk"
+              description="Your role is active. Operational tools are intentionally scoped by the event administrator and will appear here when assigned to your coordination desk."
+              availability="ready"
             />
           )}
 
