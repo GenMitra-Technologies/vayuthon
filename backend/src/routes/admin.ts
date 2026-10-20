@@ -259,3 +259,185 @@ adminRouter.patch('/users/:id/role', async (c) => {
   }
 });
 
+/**
+ * GET /api/admin/config
+ * Read complete operational config for admin editor
+ */
+adminRouter.get('/config', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const cfg = await db.getEventConfig(editionSlug);
+  return c.json({ success: true, config: cfg });
+});
+
+// ============================================================================
+// ADMIN SCHEDULE ENDPOINTS
+// ============================================================================
+
+adminRouter.get('/schedule', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const items = await db.getSchedule(editionSlug, true);
+  return c.json({ success: true, schedule: items });
+});
+
+adminRouter.post('/schedule', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const body = await c.req.json();
+  const db = new DatabaseService(c.env);
+  const item = await db.createScheduleItem(editionSlug, body);
+  return c.json({ success: true, item }, 201);
+});
+
+adminRouter.put('/schedule/:id', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json();
+  const db = new DatabaseService(c.env);
+  const updated = await db.updateScheduleItem(id, body);
+  return c.json({ success: true, item: updated });
+});
+
+adminRouter.delete('/schedule/:id', async (c) => {
+  const id = c.req.param('id');
+  const db = new DatabaseService(c.env);
+  const deleted = await db.deleteScheduleItem(id);
+  return c.json({ success: deleted });
+});
+
+// ============================================================================
+// ADMIN PRIZES ENDPOINTS
+// ============================================================================
+
+adminRouter.get('/prizes', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const prizes = await db.getPrizes(editionSlug, true);
+  return c.json({ success: true, prizes });
+});
+
+adminRouter.post('/prizes', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const body = await c.req.json();
+  const db = new DatabaseService(c.env);
+  const prize = await db.createPrize(editionSlug, body);
+  return c.json({ success: true, prize }, 201);
+});
+
+adminRouter.put('/prizes/:id', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json();
+  const db = new DatabaseService(c.env);
+  const updated = await db.updatePrize(id, body);
+  return c.json({ success: true, prize: updated });
+});
+
+adminRouter.delete('/prizes/:id', async (c) => {
+  const id = c.req.param('id');
+  const db = new DatabaseService(c.env);
+  const deleted = await db.deletePrize(id);
+  return c.json({ success: deleted });
+});
+
+// ============================================================================
+// ADMIN SPONSORS ENDPOINTS
+// ============================================================================
+
+adminRouter.get('/sponsors', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const sponsors = await db.getSponsors(editionSlug, true);
+  return c.json({ success: true, sponsors });
+});
+
+adminRouter.post('/sponsors', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const body = await c.req.json();
+  const db = new DatabaseService(c.env);
+  const sponsor = await db.createSponsor(editionSlug, body);
+  return c.json({ success: true, sponsor }, 201);
+});
+
+adminRouter.put('/sponsors/:id', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json();
+  const db = new DatabaseService(c.env);
+  const updated = await db.updateSponsor(id, body);
+  return c.json({ success: true, sponsor: updated });
+});
+
+adminRouter.delete('/sponsors/:id', async (c) => {
+  const id = c.req.param('id');
+  const db = new DatabaseService(c.env);
+  const deleted = await db.deleteSponsor(id);
+  return c.json({ success: deleted });
+});
+
+// ============================================================================
+// ADMIN RULES & GUIDELINES ENDPOINTS
+// ============================================================================
+
+adminRouter.get('/rules', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const rules = await db.getRules(editionSlug, true);
+  return c.json({ success: true, rules });
+});
+
+adminRouter.post('/rules', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const body = await c.req.json();
+  const db = new DatabaseService(c.env);
+  const rule = await db.createRule(editionSlug, body);
+  return c.json({ success: true, rule }, 201);
+});
+
+adminRouter.put('/rules/:id', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json();
+  const db = new DatabaseService(c.env);
+  const updated = await db.updateRule(id, body);
+  return c.json({ success: true, rule: updated });
+});
+
+adminRouter.delete('/rules/:id', async (c) => {
+  const id = c.req.param('id');
+  const db = new DatabaseService(c.env);
+  const deleted = await db.deleteRule(id);
+  return c.json({ success: deleted });
+});
+
+// ============================================================================
+// ADMIN ANNOUNCEMENTS ENDPOINTS
+// ============================================================================
+
+adminRouter.get('/announcements', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const announcements = await db.getAnnouncements(editionSlug, true);
+  return c.json({ success: true, announcements });
+});
+
+adminRouter.post('/announcements', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const body = await c.req.json();
+  const db = new DatabaseService(c.env);
+  const announcement = await db.createAnnouncement(editionSlug, body);
+  return c.json({ success: true, announcement }, 201);
+});
+
+adminRouter.put('/announcements/:id', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json();
+  const db = new DatabaseService(c.env);
+  const updated = await db.updateAnnouncement(id, body);
+  return c.json({ success: true, announcement: updated });
+});
+
+adminRouter.delete('/announcements/:id', async (c) => {
+  const id = c.req.param('id');
+  const db = new DatabaseService(c.env);
+  const deleted = await db.deleteAnnouncement(id);
+  return c.json({ success: deleted });
+});
+
+

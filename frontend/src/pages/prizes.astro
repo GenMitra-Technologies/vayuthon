@@ -57,7 +57,7 @@ import Layout from '../layouts/Layout.astro';
       </div>
 
       <!-- Top 3 Podium Cards -->
-      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 40px; align-items: stretch;">
+      <div id="podium-cards-container" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 40px; align-items: stretch;">
         
         <!-- 2nd Place -->
         <div class="neo-card" style="display: flex; flex-direction: column; justify-content: space-between; order: 1;">
@@ -189,7 +189,7 @@ import Layout from '../layouts/Layout.astro';
 
       <!-- CTA -->
       <div style="margin-top: 40px; text-align: center;">
-        <a href="/register" class="btn-builder-orange" style="font-size: 15px; padding: 12px 32px;">
+        <a href="/dashboard?action=register" class="btn-builder-orange" style="font-size: 15px; padding: 12px 32px;">
           Register Squad for VAYUTHON
         </a>
       </div>
@@ -207,4 +207,9 @@ import Layout from '../layouts/Layout.astro';
       }
     }
   </style>
+
+  <script>
+    import { syncPrizesPodium } from '../utils/content-sync';
+    syncPrizesPodium('podium-cards-container');
+  </script>
 </Layout>

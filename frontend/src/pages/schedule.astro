@@ -44,7 +44,7 @@ import Layout from '../layouts/Layout.astro';
       </div>
 
       <!-- Tentative Phases -->
-      <div style="display: flex; flex-direction: column; gap: 20px;">
+      <div id="schedule-timeline-container" style="display: flex; flex-direction: column; gap: 20px;">
         
         <!-- Day 1 Header -->
         <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 4px;">
@@ -143,4 +143,9 @@ import Layout from '../layouts/Layout.astro';
 
     </div>
   </section>
+
+  <script>
+    import { syncScheduleTimeline } from '../utils/content-sync';
+    syncScheduleTimeline('schedule-timeline-container');
+  </script>
 </Layout>

@@ -117,7 +117,7 @@ const {
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           <span id="nav-dash-text">Portal Login</span>
         </a>
-        <a href="/register" class="btn-builder nav-action-register" data-cfg="nav-reg-btn">
+        <a href="/dashboard?action=register" class="btn-builder nav-action-register" data-cfg="nav-reg-btn">
           <span class="nav-reg-text-full" data-cfg="nav-reg-text">Register Squad</span>
           <span class="nav-reg-text-compact">Register</span>
           <svg class="nav-reg-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
@@ -194,7 +194,7 @@ const {
         </li>
       </ul>
       <div class="mobile-drawer-actions">
-        <a href="/register" class="btn-builder-orange" style="justify-content: center; text-align: center;">Register Squad Now</a>
+        <a href="/dashboard?action=register" class="btn-builder-orange" style="justify-content: center; text-align: center;">Register Squad</a>
         <a href="/login" id="mobileDrawerDashLink" class="btn-builder-white" style="justify-content: center; text-align: center;">
           <span id="mobileDrawerDashText">Portal Login / Dashboard</span>
         </a>
@@ -459,15 +459,20 @@ const {
             // Update navigation immediately
             const dashLink = document.getElementById('nav-dash-link');
             const dashText = document.getElementById('nav-dash-text');
+            const regBtn = document.querySelector('.nav-action-register');
             const drawerDashLink = document.getElementById('mobileDrawerDashLink');
             const drawerDashText = document.getElementById('mobileDrawerDashText');
-            const dashLabel = `${data.user.fullName?.split(' ')[0] || 'My'} Dashboard [${roleUpper}]`;
             if (dashLink && dashText) {
-              dashText.textContent = dashLabel;
+              dashText.textContent = 'Dashboard';
               dashLink.setAttribute('href', '/dashboard');
+              dashLink.classList.remove('btn-builder-white');
+              dashLink.classList.add('btn-builder');
+            }
+            if (regBtn) {
+              (regBtn as HTMLElement).style.setProperty('display', 'none', 'important');
             }
             if (drawerDashLink && drawerDashText) {
-              drawerDashText.textContent = dashLabel;
+              drawerDashText.textContent = 'Dashboard';
               drawerDashLink.setAttribute('href', '/dashboard');
             }
           }
@@ -494,25 +499,24 @@ const {
     // 2. Dynamic navigation state: update Portal Login to Dashboard when authenticated
     try {
       const token = localStorage.getItem('vayuthon_token');
-      const userStr = localStorage.getItem('vayuthon_user');
       const dashLink = document.getElementById('nav-dash-link');
       const dashText = document.getElementById('nav-dash-text');
+      const regBtn = document.querySelector('.nav-action-register');
       const drawerDashLink = document.getElementById('mobileDrawerDashLink');
       const drawerDashText = document.getElementById('mobileDrawerDashText');
 
       if (token) {
-        let label = 'Dashboard ↗';
-        if (userStr) {
-          const user = JSON.parse(userStr);
-          const roleLabel = (user.role || 'user').toUpperCase();
-          label = `${user.fullName?.split(' ')[0] || 'My'} Dashboard [${roleLabel}]`;
+        if (regBtn) {
+          (regBtn as HTMLElement).style.setProperty('display', 'none', 'important');
         }
         if (dashLink && dashText) {
-          dashText.textContent = label;
+          dashText.textContent = 'Dashboard';
           dashLink.setAttribute('href', '/dashboard');
+          dashLink.classList.remove('btn-builder-white');
+          dashLink.classList.add('btn-builder');
         }
         if (drawerDashLink && drawerDashText) {
-          drawerDashText.textContent = label;
+          drawerDashText.textContent = 'Dashboard';
           drawerDashLink.setAttribute('href', '/dashboard');
         }
         const signOutBtn = document.getElementById('mobileDrawerSignOutBtn');
@@ -676,6 +680,11 @@ const {
         }
       });
     });
+
+    // 9. Sync Top Live Marquee Ticker
+    import('../utils/content-sync').then(({ syncLayoutTicker }) => {
+      syncLayoutTicker();
+    }).catch(() => {});
   </script>
 </body>
 </html>

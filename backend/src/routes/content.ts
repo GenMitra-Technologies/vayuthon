@@ -1,0 +1,70 @@
+import { Hono } from 'hono';
+import { DatabaseService } from '../services/supabase.ts';
+
+export const contentRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+/**
+ * GET /api/content/config
+ * Public event operational status and general configuration
+ */
+contentRouter.get('/config', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const cfg = await db.getEventConfig(editionSlug);
+  return c.json({ success: true, config: cfg });
+});
+
+/**
+ * GET /api/content/schedule
+ * Public list of active schedule milestones
+ */
+contentRouter.get('/schedule', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const items = await db.getSchedule(editionSlug, false);
+  return c.json({ success: true, schedule: items });
+});
+
+/**
+ * GET /api/content/prizes
+ * Public list of active awards, podium cash, and spot cheques
+ */
+contentRouter.get('/prizes', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const prizes = await db.getPrizes(editionSlug, false);
+  return c.json({ success: true, prizes });
+});
+
+/**
+ * GET /api/content/sponsors
+ * Public list of active partner brands and sponsor tiers
+ */
+contentRouter.get('/sponsors', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const sponsors = await db.getSponsors(editionSlug, false);
+  return c.json({ success: true, sponsors });
+});
+
+/**
+ * GET /api/content/rules
+ * Public list of active rulebook sections and guidelines
+ */
+contentRouter.get('/rules', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const rules = await db.getRules(editionSlug, false);
+  return c.json({ success: true, rules });
+});
+
+/**
+ * GET /api/content/announcements
+ * Public list of active broadcast tickers and banner alerts
+ */
+contentRouter.get('/announcements', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const announcements = await db.getAnnouncements(editionSlug, false);
+  return c.json({ success: true, announcements });
+});

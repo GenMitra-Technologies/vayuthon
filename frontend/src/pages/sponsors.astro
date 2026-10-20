@@ -444,5 +444,9 @@ import Layout from '../layouts/Layout.astro';
       if (msg) msg.style.display = 'block';
       form.style.display = 'none';
     });
+
+    import('../utils/content-sync').then(({ syncSponsorsMarquee }) => {
+      syncSponsorsMarquee();
+    }).catch(() => {});
   </script>
 </Layout>

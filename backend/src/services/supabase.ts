@@ -60,6 +60,371 @@ const mockStorage = {
   users: [] as Array<Record<string, unknown>>,
   submissions: [] as Array<Record<string, unknown>>,
   evaluations: [] as Array<Record<string, unknown>>,
+  scheduleItems: [
+    {
+      id: 'sch-1',
+      edition_slug: '2026',
+      day_number: 1,
+      day_label: 'DAY 01 // SATURDAY MORNING TO NIGHT',
+      time_slot: '08:30 AM - 10:00 AM',
+      title: 'Arrival, Desk Verification & Sprint Kickoff',
+      description: 'Squad check-in at Chalapathi University (Mothdaka, Guntur), badge distribution, Wi-Fi setup, followed by the opening address and official countdown initiation.',
+      badge_text: 'CHECK-IN & KICKOFF',
+      badge_color: 'indigo',
+      display_order: 1,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'sch-2',
+      edition_slug: '2026',
+      day_number: 1,
+      day_label: 'DAY 01 // SATURDAY MORNING TO NIGHT',
+      time_slot: '10:00 AM',
+      title: 'Sprint Begins & Architecture Brief Lock',
+      description: 'Clock starts ticking! Squads set up dev environments, power up testbenches, and verify mentor pairing.',
+      badge_text: 'HACKATHON COMMENCES',
+      badge_color: 'orange',
+      display_order: 2,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'sch-3',
+      edition_slug: '2026',
+      day_number: 1,
+      day_label: 'DAY 01 // SATURDAY MORNING TO NIGHT',
+      time_slot: '01:00 PM - 02:00 PM',
+      title: 'Lunch & Builder Recharge',
+      description: 'Wholesome hot lunch served in the campus dining hall. Meet fellow builders and exchange architectural ideas.',
+      badge_text: 'MEAL BREAK',
+      badge_color: 'emerald',
+      display_order: 3,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'sch-4',
+      edition_slug: '2026',
+      day_number: 1,
+      day_label: 'DAY 01 // SATURDAY MORNING TO NIGHT',
+      time_slot: '04:30 PM - 06:30 PM',
+      title: 'Checkpoint 01: Mentor Architecture & Safety Audit',
+      description: 'Domain mentors visit team pods to inspect system architecture, hardware wire harnesses, and provide actionable feedback.',
+      badge_text: 'MENTOR CHECKPOINT',
+      badge_color: 'indigo',
+      display_order: 4,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'sch-5',
+      edition_slug: '2026',
+      day_number: 1,
+      day_label: 'DAY 01 // SATURDAY MORNING TO NIGHT',
+      time_slot: '08:30 PM - 09:30 PM',
+      title: 'Dinner & Midnight Surge Kickoff',
+      description: 'Dinner served. High-energy snacks and caffeine stations open for the overnight build sprint.',
+      badge_text: 'MEAL BREAK',
+      badge_color: 'emerald',
+      display_order: 5,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'sch-6',
+      edition_slug: '2026',
+      day_number: 2,
+      day_label: 'DAY 02 // SUNDAY MORNING TO VALEDICTORY',
+      time_slot: '07:00 AM - 08:00 AM',
+      title: 'Breakfast & Final Sprint Prep',
+      description: 'South Indian breakfast and filter coffee. Final 2 hours for testing, bug squashing, and presentation prep.',
+      badge_text: 'FINAL SPRINT',
+      badge_color: 'orange',
+      display_order: 6,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'sch-7',
+      edition_slug: '2026',
+      day_number: 2,
+      day_label: 'DAY 02 // SUNDAY MORNING TO VALEDICTORY',
+      time_slot: '09:00 AM',
+      title: 'Official Code Freeze & Portal Submission Lock',
+      description: 'All GitHub commits and video links must be submitted to the dashboard. Portal locks automatically.',
+      badge_text: 'CODE FREEZE',
+      badge_color: 'slate',
+      display_order: 7,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'sch-8',
+      edition_slug: '2026',
+      day_number: 2,
+      day_label: 'DAY 02 // SUNDAY MORNING TO VALEDICTORY',
+      time_slot: '10:00 AM - 01:00 PM',
+      title: 'Grand Jury Evaluations & Live Demonstrations',
+      description: 'Squads pitch directly to industry jury panels with working hardware and live software tests. Strictly no mock slide decks.',
+      badge_text: 'STAGE JURY',
+      badge_color: 'indigo',
+      display_order: 8,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'sch-9',
+      edition_slug: '2026',
+      day_number: 2,
+      day_label: 'DAY 02 // SUNDAY MORNING TO VALEDICTORY',
+      time_slot: '01:30 PM - 02:30 PM',
+      title: 'Valedictory & Spot Cheque Disbursement',
+      description: 'Closing ceremony, grand prize announcements, on-stage Spot Cheque handover, and internship letter awards.',
+      badge_text: 'AWARDS CEREMONY',
+      badge_color: 'emerald',
+      display_order: 9,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+  ] as Array<Record<string, unknown>>,
+  prizes: [
+    {
+      id: 'prz-1',
+      edition_slug: '2026',
+      category: 'podium',
+      rank_or_title: '1st Place Champion',
+      cash_amount: 'Spot Cheque Cash Prize',
+      perks: [
+        'Guaranteed Spot Cheque on Stage',
+        'Exclusive Paid Internship Letter',
+        'Grand Champion Winner Trophy',
+        'Merit Certificates & Exclusive Swag Kit',
+      ],
+      icon_or_emoji: '🥇',
+      sponsor_partner: null,
+      is_spot_cheque: true,
+      has_internship: true,
+      display_order: 1,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'prz-2',
+      edition_slug: '2026',
+      category: 'podium',
+      rank_or_title: '2nd Place Runner-Up',
+      cash_amount: 'Spot Cheque Cash Prize',
+      perks: [
+        'Guaranteed Spot Cheque on Stage',
+        'Runner-Up Trophy',
+        'Merit Certificates & Swag Kit',
+        'Direct Fast-Track Interview Access',
+      ],
+      icon_or_emoji: '🥈',
+      sponsor_partner: null,
+      is_spot_cheque: true,
+      has_internship: false,
+      display_order: 2,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'prz-3',
+      edition_slug: '2026',
+      category: 'podium',
+      rank_or_title: '3rd Place Second Runner-Up',
+      cash_amount: 'Spot Cheque Cash Prize',
+      perks: [
+        'Guaranteed Spot Cheque on Stage',
+        'Second Runner-Up Trophy',
+        'Merit Certificates & Swag Kit',
+        'Direct Fast-Track Interview Access',
+      ],
+      icon_or_emoji: '🥉',
+      sponsor_partner: null,
+      is_spot_cheque: true,
+      has_internship: false,
+      display_order: 3,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'prz-4',
+      edition_slug: '2026',
+      category: 'special_award',
+      rank_or_title: 'Mystery Innovation Award',
+      cash_amount: 'Revealed at Venue',
+      perks: [
+        'Announced live on the grand stage',
+        'Honoring the most audacious deep-tech prototype',
+        'Presented by Guest of Honour',
+      ],
+      icon_or_emoji: '🎁',
+      sponsor_partner: null,
+      is_spot_cheque: true,
+      has_internship: false,
+      display_order: 4,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+  ] as Array<Record<string, unknown>>,
+  sponsors: [
+    {
+      id: 'spn-1',
+      edition_slug: '2026',
+      name: 'Cloud & Compute Partner',
+      tier: 'diamond',
+      subtitle: 'Cloud Infrastructure & API Credits',
+      logo_url: null,
+      website_url: 'https://vayuthon.genmitra.com',
+      display_order: 1,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'spn-2',
+      edition_slug: '2026',
+      name: 'Robotics & Hardware Devboards',
+      tier: 'gold',
+      subtitle: 'Microcontrollers & Sensor Suites',
+      logo_url: null,
+      website_url: 'https://vayuthon.genmitra.com',
+      display_order: 2,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'spn-3',
+      edition_slug: '2026',
+      name: 'Developer Tooling & SDKs',
+      tier: 'gold',
+      subtitle: 'Developer APIs & Production Tooling',
+      logo_url: null,
+      website_url: 'https://vayuthon.genmitra.com',
+      display_order: 3,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'spn-4',
+      edition_slug: '2026',
+      name: 'Student Tech Ecosystem',
+      tier: 'partner',
+      subtitle: 'Campus Outreach & Builder Community',
+      logo_url: null,
+      website_url: 'https://vayuthon.genmitra.com',
+      display_order: 4,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+  ] as Array<Record<string, unknown>>,
+  rules: [
+    {
+      id: 'rul-1',
+      edition_slug: '2026',
+      section_number: '01',
+      section_title: 'Eligibility & Squad Formation',
+      category: 'eligibility',
+      accent_color: 'indigo',
+      bullet_points: [
+        'Who can participate: All enrolled undergraduate, postgraduate, diploma, and doctoral students across India. Fresh graduates (Batch of 2024 onwards) are also eligible.',
+        'Squad Size: Minimum 1 member (solo builder), maximum 5 members per squad.',
+        'Cross-College Squads Allowed: Team members do NOT need to belong to the same college, department, or year. Inter-institutional teams are enthusiastically welcomed!',
+        'Team Lead: Every squad must appoint a Team Leader who handles registration, primary communication, and project check-in.',
+      ],
+      display_order: 1,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'rul-2',
+      edition_slug: '2026',
+      section_number: '02',
+      section_title: 'Code, Hardware & AI Usage Policy',
+      category: 'code_policy',
+      accent_color: 'orange',
+      bullet_points: [
+        'Fresh Work Rule: All primary code, circuit wiring, and CAD files must be developed during the hackathon period.',
+        'Open Source Libraries & Packages: You are free and encouraged to use third-party open source frameworks, SDKs, npm packages, PyPI modules, and cloud APIs.',
+        'Hardware & Devboards: Squads must bring their own target hardware (Arduinos, ESP32, Raspberry Pis, sensors, wiring, devboards). Wiring and assembly must be done during the sprint.',
+        'AI Tools Allowed: Modern AI coding assistants (Copilot, Claude, Gemini, ChatGPT) are permitted, provided the team writes their own prompts and understands every line of generated code.',
+      ],
+      display_order: 2,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'rul-3',
+      edition_slug: '2026',
+      section_number: '03',
+      section_title: 'Evaluation Rubric & Judging Criteria',
+      category: 'evaluation',
+      accent_color: 'indigo',
+      bullet_points: [
+        'Innovation & Audacity (25 Marks): Novelty of the approach, non-triviality of the problem, and bold execution.',
+        'Technical Architecture & Complexity (25 Marks): Code quality, system design, hardware integration, and performance.',
+        'Real-World Impact & Utility (25 Marks): Viability, potential for deployment, and real-world benefit to end users.',
+        'Live Demo & Presentation Defense (25 Marks): A working live demonstration under judge scrutiny. Absolutely zero fake mockups or non-working slide presentations.',
+      ],
+      display_order: 3,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'rul-4',
+      edition_slug: '2026',
+      section_number: '04',
+      section_title: 'Code of Conduct & Intellectual Property',
+      category: 'conduct',
+      accent_color: 'emerald',
+      bullet_points: [
+        '100% Student IP: You own everything you build. Neither the organizers nor sponsors claim any rights to your code, prototypes, or inventions.',
+        'Zero Tolerance Harassment Policy: VAYUTHON is a respectful, welcoming space for all builders regardless of background, gender, or experience.',
+        'Safety First: No hazardous chemicals, pyrotechnics, or high-voltage mains without verified supervision by the safety committee.',
+        'Integrity: Plagiarism or presenting pre-built finished products will result in instant disqualification.',
+      ],
+      display_order: 4,
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+  ] as Array<Record<string, unknown>>,
+  announcements: [
+    {
+      id: 'ann-1',
+      edition_slug: '2026',
+      message: 'VAYUTHON 2026 // OPEN INNOVATION HACKATHON // CHALAPATHI UNIVERSITY, GUNTUR // 24-HOUR HARDWARE & SOFTWARE SPRINT // REGISTRATIONS OPEN // CASH PRIZES & SPOT CHEQUES',
+      type: 'ticker',
+      severity: 'info',
+      target_audience: 'all',
+      action_url: '/dashboard?action=register',
+      action_text: 'Register Now',
+      is_active: true,
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+  ] as Array<Record<string, unknown>>,
 };
 
 export class DatabaseService {
@@ -478,28 +843,75 @@ export class DatabaseService {
     const defaultRole = params.role || 'participant';
 
     if (this.isLive && this.client) {
-      // 1. Sign up with Supabase Auth
-      const { data, error } = await this.client.auth.signUp({
-        email: cleanEmail,
-        password: params.password,
-        options: {
-          data: {
+      // 1. Sign up with Supabase Auth (using admin service role for auto-confirmed active accounts)
+      let authUser: any = null;
+      let session: any = null;
+
+      try {
+        const { data, error } = await this.client.auth.admin.createUser({
+          email: cleanEmail,
+          password: params.password,
+          email_confirm: true,
+          user_metadata: {
             full_name: params.fullName,
             role: defaultRole,
             phone: params.phone,
             organization: params.organization,
           },
-        },
-      });
+        });
 
-      if (error) throw new Error(error.message);
-      if (!data.user) throw new Error('User creation failed');
+        if (error) {
+          if (error.message.includes('already registered') || error.message.includes('already exists')) {
+            // Find existing user and ensure password and email_confirm are up to date
+            const { data: listData } = await this.client.auth.admin.listUsers();
+            const existing = listData?.users?.find((u) => u.email?.toLowerCase() === cleanEmail);
+            if (existing) {
+              await this.client.auth.admin.updateUserById(existing.id, {
+                password: params.password,
+                email_confirm: true,
+                user_metadata: {
+                  full_name: params.fullName,
+                  role: defaultRole,
+                  phone: params.phone,
+                  organization: params.organization,
+                },
+              });
+              authUser = existing;
+            } else {
+              throw error;
+            }
+          } else {
+            throw error;
+          }
+        } else {
+          authUser = data.user;
+        }
+      } catch (adminErr: any) {
+        // Fallback to client auth signUp
+        const { data, error } = await this.client.auth.signUp({
+          email: cleanEmail,
+          password: params.password,
+          options: {
+            data: {
+              full_name: params.fullName,
+              role: defaultRole,
+              phone: params.phone,
+              organization: params.organization,
+            },
+          },
+        });
+        if (error) throw new Error(error.message);
+        authUser = data.user;
+        session = data.session;
+      }
+
+      if (!authUser) throw new Error('User creation failed');
 
       // 2. Ensure profile exists in public.profiles (service role bypasses RLS)
       const { error: profileErr } = await this.client
         .from('profiles')
         .upsert({
-          id: data.user.id,
+          id: authUser.id,
           email: cleanEmail,
           full_name: params.fullName,
           role: defaultRole,
@@ -513,18 +925,18 @@ export class DatabaseService {
       // 3. Automatically link captain profile to teams matching email
       await this.client
         .from('teams')
-        .update({ captain_user_id: data.user.id })
+        .update({ captain_user_id: authUser.id })
         .eq('captain_email', cleanEmail)
         .is('captain_user_id', null);
 
       return {
         user: {
-          id: data.user.id,
+          id: authUser.id,
           email: cleanEmail,
           fullName: params.fullName,
           role: defaultRole,
         },
-        session: data.session,
+        session: session,
       };
     }
 
@@ -713,12 +1125,42 @@ export class DatabaseService {
         .maybeSingle();
 
       if (error) throw new Error(`Database error fetching team: ${error.message}`);
-      return data;
+      if (data) return data;
+
+      // Also check if user is a member in participants table
+      const { data: partData, error: partError } = await this.client
+        .from('participants')
+        .select('team_id')
+        .or(`user_id.eq.${userId},email.eq.${cleanEmail}`)
+        .limit(1)
+        .maybeSingle();
+
+      if (partData && partData.team_id) {
+        const { data: teamData, error: teamError } = await this.client
+          .from('teams')
+          .select('*, participants(*), payments(*), submissions(*)')
+          .eq('id', partData.team_id)
+          .maybeSingle();
+
+        if (teamError) throw new Error(`Database error fetching team for member: ${teamError.message}`);
+        return teamData;
+      }
+
+      return null;
     }
 
-    const team = mockStorage.teams.find(
+    let team = mockStorage.teams.find(
       (t: any) => t.captain_user_id === userId || t.captain_email === cleanEmail
     ) as any;
+
+    if (!team) {
+      const part = mockStorage.participants.find(
+        (p: any) => p.user_id === userId || p.email === cleanEmail
+      ) as any;
+      if (part) {
+        team = mockStorage.teams.find((t: any) => t.id === part.team_id);
+      }
+    }
 
     if (!team) return null;
 
@@ -898,4 +1340,638 @@ export class DatabaseService {
     }
     return profile;
   }
+
+  async listTeamsForMentor() {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data: teams, error } = await this.client
+        .from('teams')
+        .select('*, submissions(*), participants(*)')
+        .order('team_name', { ascending: true });
+
+      if (error) throw new Error(`Database error listing teams for mentor: ${error.message}`);
+      return teams || [];
+    }
+
+    return mockStorage.teams.map((t: any) => ({
+      ...t,
+      submissions: mockStorage.submissions.filter((s: any) => s.team_id === t.id),
+      participants: mockStorage.participants.filter((p: any) => p.team_id === t.id),
+    }));
+  }
+
+  async listParticipantsForVolunteer() {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('participants')
+        .select('*, teams(id, team_name, solution_medium, status)')
+        .order('name', { ascending: true });
+
+      if (error) throw new Error(`Database error listing participants for volunteer: ${error.message}`);
+      return data || [];
+    }
+
+    return mockStorage.participants.map((p: any) => {
+      const team = (mockStorage.teams as any[]).find((t: any) => t.id === p.team_id);
+      return {
+        ...p,
+        teams: team
+          ? {
+              id: team.id,
+              team_name: team.team_name,
+              solution_medium: team.solution_medium,
+              status: team.status,
+            }
+          : null,
+      };
+    });
+  }
+
+  async updateParticipantCheckIn(participantId: string, checkedIn: boolean) {
+    this.assertCanExecute();
+    const timestamp = checkedIn ? new Date().toISOString() : null;
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('participants')
+        .update({ checked_in_at: timestamp })
+        .eq('id', participantId)
+        .select('*, teams(id, team_name, solution_medium, status)')
+        .single();
+
+      if (error) throw new Error(`Database error updating check-in: ${error.message}`);
+      return data;
+    }
+
+    const p = mockStorage.participants.find((item: any) => item.id === participantId) as any;
+    if (p) {
+      p.checked_in_at = timestamp;
+      const team = (mockStorage.teams as any[]).find((t: any) => t.id === p.team_id);
+      return {
+        ...p,
+        teams: team
+          ? {
+              id: team.id,
+              team_name: team.team_name,
+              solution_medium: team.solution_medium,
+              status: team.status,
+            }
+          : null,
+      };
+    }
+    return null;
+  }
+
+  // ==========================================================================
+  // SCHEDULE ITEMS MANAGEMENT
+  // ==========================================================================
+
+  async getSchedule(editionSlug: string, all = false) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      try {
+        let query = this.client
+          .from('schedule_items')
+          .select('*')
+          .eq('edition_slug', editionSlug)
+          .order('day_number', { ascending: true })
+          .order('display_order', { ascending: true });
+        if (!all) {
+          query = query.eq('is_active', true);
+        }
+        const { data, error } = await query;
+        if (!error && data) return data;
+        if (error && error.code !== 'PGRST205') {
+          console.warn('[DatabaseService] Supabase schedule_items query error:', error.message);
+        }
+      } catch (err: any) {
+        console.warn('[DatabaseService] Schedule fallback error:', err.message);
+      }
+    }
+    return (mockStorage.scheduleItems as any[])
+      .filter((item) => item.edition_slug === editionSlug && (all || item.is_active))
+      .sort((a, b) => a.day_number - b.day_number || a.display_order - b.display_order);
+  }
+
+  async createScheduleItem(editionSlug: string, itemData: Record<string, any>) {
+    this.assertCanExecute();
+    const newItem = {
+      id: itemData.id || `sch-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      edition_slug: editionSlug,
+      day_number: Number(itemData.day_number || 1),
+      day_label: itemData.day_label || 'DAY 01 // SATURDAY',
+      time_slot: itemData.time_slot || '09:00 AM',
+      title: itemData.title || 'Schedule Item',
+      description: itemData.description || '',
+      badge_text: itemData.badge_text || 'MILESTONE',
+      badge_color: itemData.badge_color || 'indigo',
+      display_order: Number(itemData.display_order || 0),
+      is_active: itemData.is_active !== false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      try {
+        const { data, error } = await this.client
+          .from('schedule_items')
+          .insert(newItem)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+      } catch (err: any) {
+        console.warn('[DatabaseService] createScheduleItem live insert error:', err.message);
+      }
+    }
+
+    mockStorage.scheduleItems.push(newItem);
+    return newItem;
+  }
+
+  async updateScheduleItem(id: string, updates: Record<string, any>) {
+    this.assertCanExecute();
+    const updatePayload = {
+      ...updates,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      try {
+        const { data, error } = await this.client
+          .from('schedule_items')
+          .update(updatePayload)
+          .eq('id', id)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+      } catch (err: any) {
+        console.warn('[DatabaseService] updateScheduleItem live error:', err.message);
+      }
+    }
+
+    const item = (mockStorage.scheduleItems as any[]).find((i) => i.id === id);
+    if (!item) throw new Error(`Schedule item '${id}' not found`);
+    Object.assign(item, updatePayload);
+    return item;
+  }
+
+  async deleteScheduleItem(id: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      try {
+        const { error } = await this.client.from('schedule_items').delete().eq('id', id);
+        if (!error) return true;
+      } catch (err: any) {
+        console.warn('[DatabaseService] deleteScheduleItem live error:', err.message);
+      }
+    }
+
+    const index = (mockStorage.scheduleItems as any[]).findIndex((i) => i.id === id);
+    if (index !== -1) {
+      mockStorage.scheduleItems.splice(index, 1);
+      return true;
+    }
+    return false;
+  }
+
+  // ==========================================================================
+  // PRIZES & AWARDS MANAGEMENT
+  // ==========================================================================
+
+  async getPrizes(editionSlug: string, all = false) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      try {
+        let query = this.client
+          .from('prizes')
+          .select('*')
+          .eq('edition_slug', editionSlug)
+          .order('display_order', { ascending: true });
+        if (!all) {
+          query = query.eq('is_active', true);
+        }
+        const { data, error } = await query;
+        if (!error && data) return data;
+        if (error && error.code !== 'PGRST205') {
+          console.warn('[DatabaseService] Supabase prizes query error:', error.message);
+        }
+      } catch (err: any) {
+        console.warn('[DatabaseService] Prizes fallback error:', err.message);
+      }
+    }
+    return (mockStorage.prizes as any[])
+      .filter((p) => p.edition_slug === editionSlug && (all || p.is_active))
+      .sort((a, b) => a.display_order - b.display_order);
+  }
+
+  async createPrize(editionSlug: string, prizeData: Record<string, any>) {
+    this.assertCanExecute();
+    const newPrize = {
+      id: prizeData.id || `prz-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      edition_slug: editionSlug,
+      category: prizeData.category || 'podium',
+      rank_or_title: prizeData.rank_or_title || 'Award Category',
+      cash_amount: prizeData.cash_amount || 'Spot Cheque Cash Prize',
+      perks: Array.isArray(prizeData.perks) ? prizeData.perks : [],
+      icon_or_emoji: prizeData.icon_or_emoji || '🏆',
+      sponsor_partner: prizeData.sponsor_partner || null,
+      is_spot_cheque: prizeData.is_spot_cheque !== false,
+      has_internship: prizeData.has_internship === true,
+      display_order: Number(prizeData.display_order || 0),
+      is_active: prizeData.is_active !== false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      try {
+        const { data, error } = await this.client
+          .from('prizes')
+          .insert(newPrize)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+      } catch (err: any) {
+        console.warn('[DatabaseService] createPrize live error:', err.message);
+      }
+    }
+
+    mockStorage.prizes.push(newPrize);
+    return newPrize;
+  }
+
+  async updatePrize(id: string, updates: Record<string, any>) {
+    this.assertCanExecute();
+    const updatePayload = {
+      ...updates,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      try {
+        const { data, error } = await this.client
+          .from('prizes')
+          .update(updatePayload)
+          .eq('id', id)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+      } catch (err: any) {
+        console.warn('[DatabaseService] updatePrize live error:', err.message);
+      }
+    }
+
+    const prize = (mockStorage.prizes as any[]).find((p) => p.id === id);
+    if (!prize) throw new Error(`Prize '${id}' not found`);
+    Object.assign(prize, updatePayload);
+    return prize;
+  }
+
+  async deletePrize(id: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      try {
+        const { error } = await this.client.from('prizes').delete().eq('id', id);
+        if (!error) return true;
+      } catch (err: any) {
+        console.warn('[DatabaseService] deletePrize live error:', err.message);
+      }
+    }
+
+    const index = (mockStorage.prizes as any[]).findIndex((p) => p.id === id);
+    if (index !== -1) {
+      mockStorage.prizes.splice(index, 1);
+      return true;
+    }
+    return false;
+  }
+
+  // ==========================================================================
+  // SPONSORS & PARTNERS MANAGEMENT
+  // ==========================================================================
+
+  async getSponsors(editionSlug: string, all = false) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      try {
+        let query = this.client
+          .from('sponsors')
+          .select('*')
+          .eq('edition_slug', editionSlug)
+          .order('display_order', { ascending: true });
+        if (!all) {
+          query = query.eq('is_active', true);
+        }
+        const { data, error } = await query;
+        if (!error && data) return data;
+        if (error && error.code !== 'PGRST205') {
+          console.warn('[DatabaseService] Supabase sponsors query error:', error.message);
+        }
+      } catch (err: any) {
+        console.warn('[DatabaseService] Sponsors fallback error:', err.message);
+      }
+    }
+    return (mockStorage.sponsors as any[])
+      .filter((s) => s.edition_slug === editionSlug && (all || s.is_active))
+      .sort((a, b) => a.display_order - b.display_order);
+  }
+
+  async createSponsor(editionSlug: string, sponsorData: Record<string, any>) {
+    this.assertCanExecute();
+    const newSponsor = {
+      id: sponsorData.id || `spn-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      edition_slug: editionSlug,
+      name: sponsorData.name || 'Sponsor Name',
+      tier: sponsorData.tier || 'partner',
+      subtitle: sponsorData.subtitle || '',
+      logo_url: sponsorData.logo_url || null,
+      website_url: sponsorData.website_url || 'https://vayuthon.genmitra.com',
+      display_order: Number(sponsorData.display_order || 0),
+      is_active: sponsorData.is_active !== false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      try {
+        const { data, error } = await this.client
+          .from('sponsors')
+          .insert(newSponsor)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+      } catch (err: any) {
+        console.warn('[DatabaseService] createSponsor live error:', err.message);
+      }
+    }
+
+    mockStorage.sponsors.push(newSponsor);
+    return newSponsor;
+  }
+
+  async updateSponsor(id: string, updates: Record<string, any>) {
+    this.assertCanExecute();
+    const updatePayload = {
+      ...updates,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      try {
+        const { data, error } = await this.client
+          .from('sponsors')
+          .update(updatePayload)
+          .eq('id', id)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+      } catch (err: any) {
+        console.warn('[DatabaseService] updateSponsor live error:', err.message);
+      }
+    }
+
+    const sponsor = (mockStorage.sponsors as any[]).find((s) => s.id === id);
+    if (!sponsor) throw new Error(`Sponsor '${id}' not found`);
+    Object.assign(sponsor, updatePayload);
+    return sponsor;
+  }
+
+  async deleteSponsor(id: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      try {
+        const { error } = await this.client.from('sponsors').delete().eq('id', id);
+        if (!error) return true;
+      } catch (err: any) {
+        console.warn('[DatabaseService] deleteSponsor live error:', err.message);
+      }
+    }
+
+    const index = (mockStorage.sponsors as any[]).findIndex((s) => s.id === id);
+    if (index !== -1) {
+      mockStorage.sponsors.splice(index, 1);
+      return true;
+    }
+    return false;
+  }
+
+  // ==========================================================================
+  // RULES & POLICIES MANAGEMENT
+  // ==========================================================================
+
+  async getRules(editionSlug: string, all = false) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      try {
+        let query = this.client
+          .from('rules')
+          .select('*')
+          .eq('edition_slug', editionSlug)
+          .order('display_order', { ascending: true });
+        if (!all) {
+          query = query.eq('is_active', true);
+        }
+        const { data, error } = await query;
+        if (!error && data) return data;
+        if (error && error.code !== 'PGRST205') {
+          console.warn('[DatabaseService] Supabase rules query error:', error.message);
+        }
+      } catch (err: any) {
+        console.warn('[DatabaseService] Rules fallback error:', err.message);
+      }
+    }
+    return (mockStorage.rules as any[])
+      .filter((r) => r.edition_slug === editionSlug && (all || r.is_active))
+      .sort((a, b) => a.display_order - b.display_order);
+  }
+
+  async createRule(editionSlug: string, ruleData: Record<string, any>) {
+    this.assertCanExecute();
+    const newRule = {
+      id: ruleData.id || `rul-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      edition_slug: editionSlug,
+      section_number: String(ruleData.section_number || '01').padStart(2, '0'),
+      section_title: ruleData.section_title || 'Rulebook Section',
+      category: ruleData.category || 'general',
+      accent_color: ruleData.accent_color || 'indigo',
+      bullet_points: Array.isArray(ruleData.bullet_points) ? ruleData.bullet_points : [],
+      display_order: Number(ruleData.display_order || 0),
+      is_active: ruleData.is_active !== false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      try {
+        const { data, error } = await this.client
+          .from('rules')
+          .insert(newRule)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+      } catch (err: any) {
+        console.warn('[DatabaseService] createRule live error:', err.message);
+      }
+    }
+
+    mockStorage.rules.push(newRule);
+    return newRule;
+  }
+
+  async updateRule(id: string, updates: Record<string, any>) {
+    this.assertCanExecute();
+    const updatePayload = {
+      ...updates,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      try {
+        const { data, error } = await this.client
+          .from('rules')
+          .update(updatePayload)
+          .eq('id', id)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+      } catch (err: any) {
+        console.warn('[DatabaseService] updateRule live error:', err.message);
+      }
+    }
+
+    const rule = (mockStorage.rules as any[]).find((r) => r.id === id);
+    if (!rule) throw new Error(`Rule '${id}' not found`);
+    Object.assign(rule, updatePayload);
+    return rule;
+  }
+
+  async deleteRule(id: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      try {
+        const { error } = await this.client.from('rules').delete().eq('id', id);
+        if (!error) return true;
+      } catch (err: any) {
+        console.warn('[DatabaseService] deleteRule live error:', err.message);
+      }
+    }
+
+    const index = (mockStorage.rules as any[]).findIndex((r) => r.id === id);
+    if (index !== -1) {
+      mockStorage.rules.splice(index, 1);
+      return true;
+    }
+    return false;
+  }
+
+  // ==========================================================================
+  // ANNOUNCEMENTS & TICKER MANAGEMENT
+  // ==========================================================================
+
+  async getAnnouncements(editionSlug: string, all = false) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      try {
+        let query = this.client
+          .from('announcements')
+          .select('*')
+          .eq('edition_slug', editionSlug)
+          .order('created_at', { ascending: false });
+        if (!all) {
+          query = query.eq('is_active', true);
+        }
+        const { data, error } = await query;
+        if (!error && data) return data;
+        if (error && error.code !== 'PGRST205') {
+          console.warn('[DatabaseService] Supabase announcements query error:', error.message);
+        }
+      } catch (err: any) {
+        console.warn('[DatabaseService] Announcements fallback error:', err.message);
+      }
+    }
+    return (mockStorage.announcements as any[])
+      .filter((a) => a.edition_slug === editionSlug && (all || a.is_active))
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  async createAnnouncement(editionSlug: string, annData: Record<string, any>) {
+    this.assertCanExecute();
+    const newAnn = {
+      id: annData.id || `ann-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      edition_slug: editionSlug,
+      message: annData.message || 'Announcement Message',
+      type: annData.type || 'ticker',
+      severity: annData.severity || 'info',
+      target_audience: annData.target_audience || 'all',
+      action_url: annData.action_url || null,
+      action_text: annData.action_text || null,
+      is_active: annData.is_active !== false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      try {
+        const { data, error } = await this.client
+          .from('announcements')
+          .insert(newAnn)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+      } catch (err: any) {
+        console.warn('[DatabaseService] createAnnouncement live error:', err.message);
+      }
+    }
+
+    mockStorage.announcements.push(newAnn);
+    return newAnn;
+  }
+
+  async updateAnnouncement(id: string, updates: Record<string, any>) {
+    this.assertCanExecute();
+    const updatePayload = {
+      ...updates,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      try {
+        const { data, error } = await this.client
+          .from('announcements')
+          .update(updatePayload)
+          .eq('id', id)
+          .select('*')
+          .single();
+        if (!error && data) return data;
+      } catch (err: any) {
+        console.warn('[DatabaseService] updateAnnouncement live error:', err.message);
+      }
+    }
+
+    const ann = (mockStorage.announcements as any[]).find((a) => a.id === id);
+    if (!ann) throw new Error(`Announcement '${id}' not found`);
+    Object.assign(ann, updatePayload);
+    return ann;
+  }
+
+  async deleteAnnouncement(id: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      try {
+        const { error } = await this.client.from('announcements').delete().eq('id', id);
+        if (!error) return true;
+      } catch (err: any) {
+        console.warn('[DatabaseService] deleteAnnouncement live error:', err.message);
+      }
+    }
+
+    const index = (mockStorage.announcements as any[]).findIndex((a) => a.id === id);
+    if (index !== -1) {
+      mockStorage.announcements.splice(index, 1);
+      return true;
+    }
+    return false;
+  }
 }
+

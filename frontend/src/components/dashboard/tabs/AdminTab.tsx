@@ -1,0 +1,1078 @@
+import React, { useState, useEffect } from 'react';
+import AdminConfigPanel from './admin/AdminConfigPanel';
+import AdminSchedulePanel from './admin/AdminSchedulePanel';
+import AdminPrizesPanel from './admin/AdminPrizesPanel';
+import AdminSponsorsPanel from './admin/AdminSponsorsPanel';
+import AdminRulesPanel from './admin/AdminRulesPanel';
+import AdminAnnouncementsPanel from './admin/AdminAnnouncementsPanel';
+
+interface Participant {
+  name: string;
+  email: string;
+  phone?: string;
+  college?: string;
+  degree?: string;
+  graduationYear?: number;
+  isCaptain?: boolean;
+}
+
+interface SquadRegistration {
+  id: string;
+  teamName: string;
+  problemStatement: string;
+  medium: string;
+  captain: {
+    name: string;
+    email: string;
+    phone: string;
+  };
+  status: string;
+  participantCount: number;
+  participants?: Participant[];
+  payment?: {
+    orderId?: string;
+    provider?: string;
+    amount?: number;
+    status?: string;
+  } | null;
+  createdAt?: string;
+}
+
+interface AdminTabProps {
+  adminUsers: any[];
+  adminRegistrations?: SquadRegistration[];
+  onRoleChange: (userId: string, newRole: string) => void;
+  onRefresh?: () => void;
+  token?: string | null;
+}
+
+type AdminSubView = 'squads' | 'users' | 'config' | 'schedule' | 'prizes' | 'sponsors' | 'rules' | 'announcements';
+
+export default function AdminTab({
+  adminUsers,
+  adminRegistrations = [],
+  onRoleChange,
+  onRefresh,
+  token,
+}: AdminTabProps) {
+  const [activeSubView, setActiveSubView] = useState<AdminSubView>('squads');
+  const [exporting, setExporting] = useState(false);
+  const [searchSquad, setSearchSquad] = useState('');
+  const [mediumFilter, setMediumFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [searchUser, setSearchUser] = useState('');
+  const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [expandedTeamIds, setExpandedTeamIds] = useState<Record<string, boolean>>({});
+  const [localRegistrations, setLocalRegistrations] = useState<SquadRegistration[]>(adminRegistrations);
+  const [loadingRegistrations, setLoadingRegistrations] = useState(false);
+
+  const apiBase =
+    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
+    (import.meta as any).env?.PUBLIC_API_URL ||
+    'http://localhost:8787';
+
+  // Synchronize incoming prop updates
+  useEffect(() => {
+    if (adminRegistrations && adminRegistrations.length > 0) {
+      setLocalRegistrations(adminRegistrations);
+    }
+  }, [adminRegistrations]);
+
+  // Self-fetch registrations if not provided via props
+  useEffect(() => {
+    const t = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
+    if (t && (!adminRegistrations || adminRegistrations.length === 0)) {
+      fetchRegistrations(t);
+    }
+  }, [token]);
+
+  const fetchRegistrations = async (authToken: string) => {
+    setLoadingRegistrations(true);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/registrations`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setLocalRegistrations(data.teams || []);
+      }
+    } catch (e) {
+      console.error('Failed to load admin registrations', e);
+    } finally {
+      setLoadingRegistrations(false);
+    }
+  };
+
+  const roleColors: Record<string, { bg: string; text: string; border: string }> = {
+    admin: { bg: '#FEE2E2', text: '#DC2626', border: '#FCA5A5' },
+    judge: { bg: '#EEF2FF', text: '#4F46E5', border: '#C7D2FE' },
+    mentor: { bg: '#FEF3C7', text: '#D97706', border: '#FDE68A' },
+    captain: { bg: '#FFF1EB', text: '#FF5500', border: '#FFD9CC' },
+    participant: { bg: '#F1F5F9', text: '#475569', border: '#CBD5E1' },
+    volunteer: { bg: '#F3E8FF', text: '#9333EA', border: '#D8B4FE' },
+  };
+
+  const mediumColors: Record<string, { bg: string; text: string; border: string }> = {
+    software: { bg: '#EFF6FF', text: '#2563EB', border: '#BFDBFE' },
+    hardware: { bg: '#FFF7ED', text: '#EA580C', border: '#FED7AA' },
+    hybrid: { bg: '#FAF5FF', text: '#7E22CE', border: '#E9D5FF' },
+  };
+
+  // Calculations for Operations KPIs
+  const totalSquads = localRegistrations.length;
+  let totalBuilders = 0;
+  let hardwareHybridCount = 0;
+  let softwareCount = 0;
+  let confirmedCount = 0;
+
+  localRegistrations.forEach((team) => {
+    totalBuilders += team.participantCount || team.participants?.length || 0;
+    if (team.medium === 'hardware' || team.medium === 'hybrid') {
+      hardwareHybridCount++;
+    }
+    if (team.medium === 'software') {
+      softwareCount++;
+    }
+    if (team.status === 'confirmed' || team.payment?.status === 'captured') {
+      confirmedCount++;
+    }
+  });
+
+  const roleCounts: Record<string, number> = {};
+  adminUsers.forEach((u) => {
+    roleCounts[u.role] = (roleCounts[u.role] || 0) + 1;
+  });
+
+  // Filter squads
+  const filteredSquads = localRegistrations.filter((t) => {
+    const q = searchSquad.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      (t.teamName || '').toLowerCase().includes(q) ||
+      (t.problemStatement || '').toLowerCase().includes(q) ||
+      (t.captain?.name || '').toLowerCase().includes(q) ||
+      (t.captain?.email || '').toLowerCase().includes(q);
+
+    const matchesMedium = mediumFilter === 'all' || (t.medium || '').toLowerCase() === mediumFilter;
+    const matchesStatus =
+      statusFilter === 'all' ||
+      (statusFilter === 'confirmed' && (t.status === 'confirmed' || t.payment?.status === 'captured')) ||
+      (statusFilter === 'pending' && t.status !== 'confirmed' && t.payment?.status !== 'captured');
+
+    return matchesSearch && matchesMedium && matchesStatus;
+  });
+
+  // Filter users
+  const filteredUsers = adminUsers.filter((u) => {
+    const q = searchUser.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      (u.fullName || '').toLowerCase().includes(q) ||
+      (u.email || '').toLowerCase().includes(q) ||
+      (u.role || '').toLowerCase().includes(q) ||
+      (u.organization || '').toLowerCase().includes(q);
+
+    const matchesRole = roleFilter === 'all' || (u.role || '').toLowerCase() === roleFilter;
+
+    return matchesSearch && matchesRole;
+  });
+
+  const toggleExpandTeam = (teamId: string) => {
+    setExpandedTeamIds((prev) => ({
+      ...prev,
+      [teamId]: !prev[teamId],
+    }));
+  };
+
+  const handleExportCsv = async () => {
+    const t = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
+    if (!t) return;
+    setExporting(true);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/export/csv`, {
+        headers: { Authorization: `Bearer ${t}` },
+      });
+      if (!res.ok) throw new Error('Export failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'vayuthon_v2_participants.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      alert('Failed to export CSV: ' + e.message);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleRefreshAll = () => {
+    const t = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
+    if (t) {
+      fetchRegistrations(t);
+    }
+    if (onRefresh) {
+      onRefresh();
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* Unified Command & Operations Header Card */}
+      <div style={{
+        background: '#FFFFFF',
+        border: '1px solid #CBD5E1',
+        borderRadius: '12px',
+        padding: '16px 20px',
+        boxShadow: '3px 3px 0 #0B0F19',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '12px',
+      }}>
+        <div>
+          <span style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#DC2626', fontWeight: 800 }}>
+            // VAYUTHON V2 OPERATIONS & GOVERNANCE CONSOLE
+          </span>
+          <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: '17px', fontWeight: 800, margin: '2px 0 0', color: '#0B0F19' }}>
+            Mission Control & Administrative Operations
+          </h2>
+          <p style={{ color: '#64748B', fontSize: '12px', margin: '2px 0 0' }}>
+            Live squad pipeline, participant rosters, payment clearances, and role authorizations in one unified desk.
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={handleRefreshAll}
+            className="btn-builder-white"
+            style={{
+              padding: '7px 12px',
+              fontSize: '11.5px',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              borderRadius: '6px',
+            }}
+            title="Refresh telemetry"
+          >
+            <span>⟳</span>
+            <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={exporting}
+            className="btn-builder"
+            style={{
+              padding: '7px 13px',
+              fontSize: '11.5px',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              borderRadius: '6px',
+            }}
+          >
+            <span>⬇</span>
+            <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Operations Telemetry KPI Counters */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+        gap: '10px',
+      }}>
+        <div style={{
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
+          borderRadius: '10px',
+          padding: '12px 14px',
+          boxShadow: '2px 2px 0 #0B0F19',
+        }}>
+          <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+            TOTAL SQUADS
+          </div>
+          <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#0B0F19', marginTop: '2px' }}>
+            {totalSquads}
+          </div>
+          <div style={{ fontSize: '10.5px', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
+            ✓ {confirmedCount} Confirmed
+          </div>
+        </div>
+
+        <div style={{
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
+          borderRadius: '10px',
+          padding: '12px 14px',
+          boxShadow: '2px 2px 0 #0B0F19',
+        }}>
+          <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+            CONFIRMED BUILDERS
+          </div>
+          <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#10B981', marginTop: '2px' }}>
+            {totalBuilders}
+          </div>
+          <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
+            Across all squads
+          </div>
+        </div>
+
+        <div style={{
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
+          borderRadius: '10px',
+          padding: '12px 14px',
+          boxShadow: '2px 2px 0 #0B0F19',
+        }}>
+          <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+            HARDWARE / HYBRID
+          </div>
+          <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#FF5500', marginTop: '2px' }}>
+            {hardwareHybridCount}
+          </div>
+          <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
+            {softwareCount} Software AI
+          </div>
+        </div>
+
+        <div style={{
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
+          borderRadius: '10px',
+          padding: '12px 14px',
+          boxShadow: '2px 2px 0 #0B0F19',
+        }}>
+          <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+            REGISTERED ACCOUNTS
+          </div>
+          <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#4F46E5', marginTop: '2px' }}>
+            {adminUsers.length}
+          </div>
+          <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
+            Platform users
+          </div>
+        </div>
+
+        <div style={{
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
+          borderRadius: '10px',
+          padding: '12px 14px',
+          boxShadow: '2px 2px 0 #0B0F19',
+        }}>
+          <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+            EDITION
+          </div>
+          <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '16px', fontWeight: 800, color: '#0B0F19', marginTop: '3px' }}>
+            VAYUTHON 2026
+          </div>
+          <div style={{ fontSize: '10px', color: '#10B981', fontWeight: 700, fontFamily: "'Fira Code', monospace" }}>
+            ● RUNTIME ACTIVE
+          </div>
+        </div>
+      </div>
+
+      {/* Sub-view Navigation Switcher */}
+      <div style={{
+        display: 'flex',
+        gap: '8px',
+        borderBottom: '1px solid #E2E8F0',
+        paddingBottom: '10px',
+        alignItems: 'center',
+      }}>
+        <button
+          type="button"
+          onClick={() => setActiveSubView('squads')}
+          style={{
+            padding: '7px 14px',
+            borderRadius: '6px',
+            border: activeSubView === 'squads' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: activeSubView === 'squads' ? '#0B0F19' : '#FFFFFF',
+            color: activeSubView === 'squads' ? '#FFFFFF' : '#475569',
+            fontFamily: "'Syne', sans-serif",
+            fontSize: '12px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            boxShadow: activeSubView === 'squads' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          <span>📁 Squads</span>
+          <span style={{
+            background: activeSubView === 'squads' ? '#FF5500' : '#E2E8F0',
+            color: activeSubView === 'squads' ? '#FFFFFF' : '#0B0F19',
+            fontSize: '10px',
+            padding: '1px 5px',
+            borderRadius: '8px',
+            fontFamily: "'Fira Code', monospace",
+          }}>
+            {localRegistrations.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubView('users')}
+          style={{
+            padding: '7px 14px',
+            borderRadius: '6px',
+            border: activeSubView === 'users' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: activeSubView === 'users' ? '#0B0F19' : '#FFFFFF',
+            color: activeSubView === 'users' ? '#FFFFFF' : '#475569',
+            fontFamily: "'Syne', sans-serif",
+            fontSize: '12px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            boxShadow: activeSubView === 'users' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          <span>🛡️ Users</span>
+          <span style={{
+            background: activeSubView === 'users' ? '#FF5500' : '#E2E8F0',
+            color: activeSubView === 'users' ? '#FFFFFF' : '#0B0F19',
+            fontSize: '10px',
+            padding: '1px 5px',
+            borderRadius: '8px',
+            fontFamily: "'Fira Code', monospace",
+          }}>
+            {adminUsers.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubView('config')}
+          style={{
+            padding: '7px 14px',
+            borderRadius: '6px',
+            border: activeSubView === 'config' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: activeSubView === 'config' ? '#0B0F19' : '#FFFFFF',
+            color: activeSubView === 'config' ? '#FFFFFF' : '#475569',
+            fontFamily: "'Syne', sans-serif",
+            fontSize: '12px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            boxShadow: activeSubView === 'config' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          <span>⚙️ Event Config</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubView('schedule')}
+          style={{
+            padding: '7px 14px',
+            borderRadius: '6px',
+            border: activeSubView === 'schedule' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: activeSubView === 'schedule' ? '#0B0F19' : '#FFFFFF',
+            color: activeSubView === 'schedule' ? '#FFFFFF' : '#475569',
+            fontFamily: "'Syne', sans-serif",
+            fontSize: '12px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            boxShadow: activeSubView === 'schedule' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          <span>⏱️ Schedule</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubView('prizes')}
+          style={{
+            padding: '7px 14px',
+            borderRadius: '6px',
+            border: activeSubView === 'prizes' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: activeSubView === 'prizes' ? '#0B0F19' : '#FFFFFF',
+            color: activeSubView === 'prizes' ? '#FFFFFF' : '#475569',
+            fontFamily: "'Syne', sans-serif",
+            fontSize: '12px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            boxShadow: activeSubView === 'prizes' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          <span>🏆 Prizes</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubView('sponsors')}
+          style={{
+            padding: '7px 14px',
+            borderRadius: '6px',
+            border: activeSubView === 'sponsors' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: activeSubView === 'sponsors' ? '#0B0F19' : '#FFFFFF',
+            color: activeSubView === 'sponsors' ? '#FFFFFF' : '#475569',
+            fontFamily: "'Syne', sans-serif",
+            fontSize: '12px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            boxShadow: activeSubView === 'sponsors' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          <span>🤝 Sponsors</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubView('rules')}
+          style={{
+            padding: '7px 14px',
+            borderRadius: '6px',
+            border: activeSubView === 'rules' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: activeSubView === 'rules' ? '#0B0F19' : '#FFFFFF',
+            color: activeSubView === 'rules' ? '#FFFFFF' : '#475569',
+            fontFamily: "'Syne', sans-serif",
+            fontSize: '12px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            boxShadow: activeSubView === 'rules' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          <span>📜 Rules</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubView('announcements')}
+          style={{
+            padding: '7px 14px',
+            borderRadius: '6px',
+            border: activeSubView === 'announcements' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: activeSubView === 'announcements' ? '#0B0F19' : '#FFFFFF',
+            color: activeSubView === 'announcements' ? '#FFFFFF' : '#475569',
+            fontFamily: "'Syne', sans-serif",
+            fontSize: '12px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            boxShadow: activeSubView === 'announcements' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          <span>📢 Announcements & Ticker</span>
+        </button>
+      </div>
+
+      {/* ============================================================== */}
+      {/* SUB-VIEW 1: SQUAD REGISTRATIONS & PIPELINE (OPERATIONAL CONSOLE) */}
+      {/* ============================================================== */}
+      {activeSubView === 'squads' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {/* Filter Bar */}
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '10px',
+            padding: '10px 14px',
+            boxShadow: '2px 2px 0 #0B0F19',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}>
+            <div style={{ display: 'flex', gap: '8px', flex: '1 1 260px' }}>
+              <input
+                type="text"
+                placeholder="Search squads by name, statement, captain..."
+                value={searchSquad}
+                onChange={(e) => setSearchSquad(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid #CBD5E1',
+                  fontSize: '12px',
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Track:</span>
+              {(['all', 'software', 'hardware', 'hybrid'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMediumFilter(m)}
+                  style={{
+                    padding: '4px 8px',
+                    borderRadius: '5px',
+                    border: '1px solid',
+                    borderColor: mediumFilter === m ? '#0B0F19' : '#E2E8F0',
+                    background: mediumFilter === m ? '#0B0F19' : '#FFFFFF',
+                    color: mediumFilter === m ? '#FFFFFF' : '#475569',
+                    fontSize: '10.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {m}
+                </button>
+              ))}
+
+              <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600, marginLeft: '4px' }}>Status:</span>
+              {(['all', 'confirmed', 'pending'] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setStatusFilter(s)}
+                  style={{
+                    padding: '4px 8px',
+                    borderRadius: '5px',
+                    border: '1px solid',
+                    borderColor: statusFilter === s ? '#0B0F19' : '#E2E8F0',
+                    background: statusFilter === s ? '#0B0F19' : '#FFFFFF',
+                    color: statusFilter === s ? '#FFFFFF' : '#475569',
+                    fontSize: '10.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Squad Table Card */}
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '12px',
+            overflow: 'hidden',
+            boxShadow: '3px 3px 0 #0B0F19',
+          }}>
+            {loadingRegistrations ? (
+              <div style={{ padding: '30px', textAlign: 'center', fontFamily: "'Fira Code', monospace", fontSize: '12px', color: '#64748B' }}>
+                Loading squad registry from database...
+              </div>
+            ) : filteredSquads.length === 0 ? (
+              <div style={{ padding: '30px', textAlign: 'center', color: '#64748B', fontSize: '12.5px' }}>
+                No squad registrations match the specified criteria.
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
+                  <thead>
+                    <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#475569' }}>
+                      <th style={{ padding: '10px 14px' }}>TEAM NAME</th>
+                      <th style={{ padding: '10px 14px' }}>TRACK</th>
+                      <th style={{ padding: '10px 14px' }}>CAPTAIN</th>
+                      <th style={{ padding: '10px 14px' }}>ROSTER</th>
+                      <th style={{ padding: '10px 14px' }}>PROBLEM STATEMENT</th>
+                      <th style={{ padding: '10px 14px' }}>STATUS</th>
+                      <th style={{ padding: '10px 14px' }}>ACTIONS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredSquads.map((team) => {
+                      const med = (team.medium || 'software').toLowerCase();
+                      const medStyle = mediumColors[med] || mediumColors.software;
+                      const isExpanded = Boolean(expandedTeamIds[team.id]);
+                      const participants = team.participants || [];
+
+                      return (
+                        <React.Fragment key={team.id}>
+                          <tr style={{ borderBottom: isExpanded ? 'none' : '1px solid #E2E8F0' }}>
+                            <td style={{ padding: '10px 14px', fontWeight: 800, color: '#0B0F19' }}>
+                              <div style={{ fontSize: '12.5px' }}>{team.teamName}</div>
+                              {team.createdAt && (
+                                <div style={{ fontSize: '10px', color: '#94A3B8', fontFamily: "'Fira Code', monospace" }}>
+                                  {new Date(team.createdAt).toLocaleDateString()}
+                                </div>
+                              )}
+                            </td>
+
+                            <td style={{ padding: '10px 14px' }}>
+                              <span style={{
+                                fontFamily: "'Fira Code', monospace",
+                                fontSize: '9.5px',
+                                fontWeight: 800,
+                                textTransform: 'uppercase',
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                background: medStyle.bg,
+                                color: medStyle.text,
+                                border: `1px solid ${medStyle.border}`,
+                              }}>
+                                {team.medium}
+                              </span>
+                            </td>
+
+                            <td style={{ padding: '10px 14px' }}>
+                              <div style={{ fontWeight: 600, fontSize: '12px' }}>{team.captain.name}</div>
+                              <div style={{ fontSize: '10.5px', color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+                                {team.captain.email}
+                              </div>
+                            </td>
+
+                            <td style={{ padding: '10px 14px', fontFamily: "'Fira Code', monospace", fontSize: '11px' }}>
+                              <span style={{ fontWeight: 700 }}>
+                                {team.participantCount || participants.length} builders
+                              </span>
+                            </td>
+
+                            <td style={{ padding: '10px 14px', maxWidth: '280px', fontSize: '11.5px', color: '#334155', lineHeight: 1.4 }}>
+                              {team.problemStatement}
+                            </td>
+
+                            <td style={{ padding: '10px 14px' }}>
+                              <span style={{
+                                fontFamily: "'Fira Code', monospace",
+                                fontSize: '9.5px',
+                                fontWeight: 800,
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                textTransform: 'uppercase',
+                                background: team.status === 'confirmed' || team.payment?.status === 'captured' ? '#ECFDF5' : '#FEF3C7',
+                                color: team.status === 'confirmed' || team.payment?.status === 'captured' ? '#059669' : '#D97706',
+                                border: team.status === 'confirmed' || team.payment?.status === 'captured' ? '1px solid #A7F3D0' : '1px solid #FDE68A',
+                              }}>
+                                {team.status === 'confirmed' || team.payment?.status === 'captured' ? 'CONFIRMED' : team.status || 'PENDING'}
+                              </span>
+                            </td>
+
+                            <td style={{ padding: '10px 14px' }}>
+                              <button
+                                type="button"
+                                onClick={() => toggleExpandTeam(team.id)}
+                                style={{
+                                  background: isExpanded ? '#0B0F19' : '#F1F5F9',
+                                  color: isExpanded ? '#FFFFFF' : '#0B0F19',
+                                  border: '1px solid #CBD5E1',
+                                  borderRadius: '5px',
+                                  padding: '4px 8px',
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '3px',
+                                }}
+                              >
+                                <span>{isExpanded ? '▲ Hide' : '▼ Roster'}</span>
+                              </button>
+                            </td>
+                          </tr>
+
+                          {/* Expandable Member Details Row */}
+                          {isExpanded && (
+                            <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #CBD5E1' }}>
+                              <td colSpan={7} style={{ padding: '12px 16px' }}>
+                                <div style={{ fontSize: '11px', fontWeight: 800, marginBottom: '6px', color: '#0B0F19', fontFamily: "'Syne', sans-serif" }}>
+                                  ROSTER MEMBERS ({participants.length}):
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
+                                  {participants.map((p, pIdx) => (
+                                    <div
+                                      key={pIdx}
+                                      style={{
+                                        background: '#FFFFFF',
+                                        border: '1px solid #E2E8F0',
+                                        borderRadius: '6px',
+                                        padding: '8px 12px',
+                                        fontSize: '11px',
+                                      }}
+                                    >
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <span style={{ fontWeight: 700, color: '#0B0F19' }}>{p.name}</span>
+                                        {p.isCaptain && (
+                                          <span style={{ fontSize: '9px', fontWeight: 800, color: '#FF5500', background: '#FFF1EB', padding: '1px 5px', borderRadius: '3px' }}>
+                                            CAPTAIN
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div style={{ color: '#64748B', fontFamily: "'Fira Code', monospace", fontSize: '10px', marginTop: '2px' }}>
+                                        {p.email} • {p.phone || 'No phone'}
+                                      </div>
+                                      {(p.college || p.degree) && (
+                                        <div style={{ color: '#475569', fontSize: '10px', marginTop: '2px' }}>
+                                          {p.college} {p.degree ? `(${p.degree})` : ''}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* SUB-VIEW 2: USER PRIVILEGES & ROLE AUTHORITY                  */}
+      {/* ============================================================== */}
+      {activeSubView === 'users' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {/* Role Distribution Metrics Row */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
+            gap: '8px',
+          }}>
+            {(['admin', 'judge', 'mentor', 'captain', 'volunteer', 'participant'] as const).map((r) => {
+              const col = roleColors[r] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
+              const isSelected = roleFilter === r;
+              return (
+                <div
+                  key={r}
+                  onClick={() => setRoleFilter(isSelected ? 'all' : r)}
+                  style={{
+                    background: col.bg,
+                    border: `1.5px solid ${isSelected ? '#0B0F19' : col.border}`,
+                    borderRadius: '8px',
+                    padding: '8px 10px',
+                    cursor: 'pointer',
+                    boxShadow: isSelected ? '2px 2px 0 #0B0F19' : 'none',
+                    transition: 'all 0.15s ease',
+                  }}
+                  title={`Filter by ${r}`}
+                >
+                  <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '9px', color: col.text, fontWeight: 800, textTransform: 'uppercase' }}>
+                    {r}
+                  </div>
+                  <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '15px', fontWeight: 800, color: col.text, marginTop: '2px' }}>
+                    {roleCounts[r] || 0}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* User Filter Bar */}
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '10px',
+            padding: '10px 14px',
+            boxShadow: '2px 2px 0 #0B0F19',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}>
+            <div style={{ display: 'flex', gap: '8px', flex: '1 1 260px' }}>
+              <input
+                type="text"
+                placeholder="Search users by name, email, role, or college..."
+                value={searchUser}
+                onChange={(e) => setSearchUser(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid #CBD5E1',
+                  fontSize: '12px',
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Filter:</span>
+              {(['all', 'admin', 'judge', 'mentor', 'volunteer', 'captain', 'participant'] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setRoleFilter(r)}
+                  style={{
+                    padding: '4px 8px',
+                    borderRadius: '5px',
+                    border: '1px solid',
+                    borderColor: roleFilter === r ? '#0B0F19' : '#E2E8F0',
+                    background: roleFilter === r ? '#0B0F19' : '#FFFFFF',
+                    color: roleFilter === r ? '#FFFFFF' : '#475569',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* User Table Card */}
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '12px',
+            overflow: 'hidden',
+            boxShadow: '3px 3px 0 #0B0F19',
+          }}>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
+                <thead>
+                  <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#475569' }}>
+                    <th style={{ padding: '10px 14px' }}>USER IDENTITY</th>
+                    <th style={{ padding: '10px 14px' }}>EMAIL ADDRESS</th>
+                    <th style={{ padding: '10px 14px' }}>ORGANIZATION</th>
+                    <th style={{ padding: '10px 14px' }}>ROLE</th>
+                    <th style={{ padding: '10px 14px' }}>REASSIGN PRIVILEGES</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} style={{ padding: '28px', textAlign: 'center', color: '#64748B', fontSize: '12px' }}>
+                        No users match the search criteria.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredUsers.map((u) => {
+                      const col = roleColors[u.role] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
+                      return (
+                        <tr key={u.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                          <td style={{ padding: '10px 14px', fontWeight: 700, color: '#0B0F19' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <div style={{
+                                width: '26px',
+                                height: '26px',
+                                borderRadius: '50%',
+                                background: '#0B0F19',
+                                color: '#FFFFFF',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontWeight: 800,
+                                fontSize: '11px',
+                              }}>
+                                {(u.fullName?.charAt(0) || 'U').toUpperCase()}
+                              </div>
+                              <div>
+                                <div style={{ fontSize: '12.5px' }}>{u.fullName}</div>
+                                {u.phone && (
+                                  <div style={{ fontSize: '10px', color: '#94A3B8', fontFamily: "'Fira Code', monospace" }}>
+                                    {u.phone}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+
+                          <td style={{ padding: '10px 14px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#475569' }}>
+                            {u.email}
+                          </td>
+
+                          <td style={{ padding: '10px 14px', color: '#64748B', fontSize: '11.5px' }}>
+                            {u.organization || '—'}
+                          </td>
+
+                          <td style={{ padding: '10px 14px' }}>
+                            <span style={{
+                              fontSize: '10px',
+                              fontWeight: 800,
+                              padding: '2px 7px',
+                              borderRadius: '4px',
+                              background: col.bg,
+                              color: col.text,
+                              border: `1px solid ${col.border}`,
+                              textTransform: 'uppercase',
+                              fontFamily: "'Fira Code', monospace",
+                            }}>
+                              {u.role}
+                            </span>
+                          </td>
+
+                          <td style={{ padding: '10px 14px' }}>
+                            <select
+                              value={u.role}
+                              onChange={(e) => onRoleChange(u.id, e.target.value)}
+                              style={{
+                                padding: '4px 8px',
+                                borderRadius: '5px',
+                                border: '1px solid #CBD5E1',
+                                fontSize: '11px',
+                                background: '#FFFFFF',
+                                fontFamily: 'inherit',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <option value="participant">Participant</option>
+                              <option value="captain">Captain</option>
+                              <option value="judge">Judge</option>
+                              <option value="mentor">Mentor</option>
+                              <option value="volunteer">Volunteer</option>
+                              <option value="admin">Admin</option>
+                            </select>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUBVIEW 3: EVENT CONFIG */}
+      {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} />}
+
+      {/* SUBVIEW 4: SCHEDULE ITINERARY */}
+      {activeSubView === 'schedule' && <AdminSchedulePanel apiBase={apiBase} token={token || ''} />}
+
+      {/* SUBVIEW 5: PRIZES & PODIUMS */}
+      {activeSubView === 'prizes' && <AdminPrizesPanel apiBase={apiBase} token={token || ''} />}
+
+      {/* SUBVIEW 6: SPONSORS & PARTNERS */}
+      {activeSubView === 'sponsors' && <AdminSponsorsPanel apiBase={apiBase} token={token || ''} />}
+
+      {/* SUBVIEW 7: RULES & GUIDELINES */}
+      {activeSubView === 'rules' && <AdminRulesPanel apiBase={apiBase} token={token || ''} />}
+
+      {/* SUBVIEW 8: ANNOUNCEMENTS & TICKER */}
+      {activeSubView === 'announcements' && <AdminAnnouncementsPanel apiBase={apiBase} token={token || ''} />}
+    </div>
+  );
+}

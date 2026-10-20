@@ -9,6 +9,9 @@ import { adminRouter } from './routes/admin.ts';
 import { authRouter } from './routes/auth.ts';
 import { squadRouter } from './routes/squad.ts';
 import { judgeRouter } from './routes/judge.ts';
+import { mentorRouter } from './routes/mentor.ts';
+import { volunteerRouter } from './routes/volunteer.ts';
+import { contentRouter } from './routes/content.ts';
 import { rateLimiter } from './middleware/rate-limiter.ts';
 
 export interface Env {
@@ -121,6 +124,9 @@ app.route('/api/admin', adminRouter);
 app.route('/api/auth', authRouter);
 app.route('/api/squad', squadRouter);
 app.route('/api/judge', judgeRouter);
+app.route('/api/mentor', mentorRouter);
+app.route('/api/volunteer', volunteerRouter);
+app.route('/api/content', contentRouter);
 
 // Global 404
 app.notFound((c) => {

@@ -27,6 +27,9 @@ supabase/.branches/
 .env.local
 .env*.local
 !.env.example
+local_test_credentials.md
+*test_credentials*
+*local_creds*
 
 # Logs & Debug
 *.log

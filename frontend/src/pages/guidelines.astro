@@ -32,7 +32,7 @@ import Layout from '../layouts/Layout.astro';
       <div style="display: grid; grid-template-columns: 1.8fr 1fr; gap: 36px; align-items: start;">
         
         <!-- Left: Rulebook Sections -->
-        <div style="display: flex; flex-direction: column; gap: 32px;">
+        <div id="rules-sections-container" style="display: flex; flex-direction: column; gap: 32px;">
           
           <!-- 1. Eligibility & Team Formation -->
           <div class="neo-card">
@@ -173,4 +173,9 @@ import Layout from '../layouts/Layout.astro';
       }
     }
   </style>
+
+  <script>
+    import { syncGuidelinesRules } from '../utils/content-sync';
+    syncGuidelinesRules('rules-sections-container');
+  </script>
 </Layout>
