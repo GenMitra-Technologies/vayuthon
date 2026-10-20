@@ -128,6 +128,11 @@ BEGIN
 END $$;
 
 -- Public Read Policies for Active Content
+DROP POLICY IF EXISTS "Public can view active schedule items" ON public.schedule_items;
+DROP POLICY IF EXISTS "Public can view active prizes" ON public.prizes;
+DROP POLICY IF EXISTS "Public can view active sponsors" ON public.sponsors;
+DROP POLICY IF EXISTS "Public can view active rules" ON public.rules;
+DROP POLICY IF EXISTS "Public can view active announcements" ON public.announcements;
 CREATE POLICY "Public can view active schedule items"
     ON public.schedule_items FOR SELECT
     USING (is_active = true);

@@ -181,6 +181,8 @@ BEGIN
 END $$;
 
 -- Policies for Profiles:
+DROP POLICY IF EXISTS "Users can read own profile" ON public.profiles;
+DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
 CREATE POLICY "Users can read own profile"
     ON public.profiles FOR SELECT
     TO authenticated
@@ -193,6 +195,8 @@ CREATE POLICY "Users can update own profile"
     WITH CHECK (id = auth.uid());
 
 -- Policies for Submissions:
+DROP POLICY IF EXISTS "Captains and members can view own submission" ON public.submissions;
+DROP POLICY IF EXISTS "Captains can create or update submission" ON public.submissions;
 CREATE POLICY "Captains and members can view own submission"
     ON public.submissions FOR SELECT
     TO authenticated
@@ -220,6 +224,7 @@ CREATE POLICY "Captains can create or update submission"
     );
 
 -- Policies for Evaluations:
+DROP POLICY IF EXISTS "Judges can view and manage their evaluations" ON public.evaluations;
 CREATE POLICY "Judges can view and manage their evaluations"
     ON public.evaluations FOR ALL
     TO authenticated

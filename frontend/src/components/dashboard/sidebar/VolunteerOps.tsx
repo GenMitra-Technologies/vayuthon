@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import type { Html5Qrcode } from 'html5-qrcode';
 import type { VolunteerParticipant } from '../types';
 
 interface VolunteerOpsProps {
@@ -19,6 +20,9 @@ export default function VolunteerOps({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [scanToken, setScanToken] = useState('');
   const [scanError, setScanError] = useState('');
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraLoading, setCameraLoading] = useState(false);
+  const scannerRef = useRef<Html5Qrcode | null>(null);
 
   const totalCount = participants.length;
   const checkedInCount = participants.filter((p) => Boolean(p.checkedInAt)).length;
@@ -60,6 +64,56 @@ export default function VolunteerOps({
     }
   };
 
+  const stopCamera = async () => {
+    const scanner = scannerRef.current;
+    scannerRef.current = null;
+    if (scanner) {
+      try { await scanner.stop(); } catch (_) {}
+      try { await scanner.clear(); } catch (_) {}
+    }
+    setCameraOpen(false);
+    setCameraLoading(false);
+  };
+
+  const submitScannedToken = async (token: string) => {
+    setScanToken(token);
+    setScanError('');
+    try {
+      await onCheckInToken(token);
+      setScanToken('');
+    } catch (error: any) {
+      setScanError(error.message || 'Unable to check in this pass.');
+    }
+  };
+
+  const startCamera = async () => {
+    setScanError('');
+    setCameraOpen(true);
+    setCameraLoading(true);
+    window.setTimeout(async () => {
+      try {
+        const { Html5Qrcode } = await import('html5-qrcode');
+        const scanner = new Html5Qrcode('volunteer-qr-camera');
+        scannerRef.current = scanner;
+        await scanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText) => {
+            await stopCamera();
+            await submitScannedToken(decodedText);
+          },
+          () => undefined,
+        );
+        setCameraLoading(false);
+      } catch (error: any) {
+        setScanError(error?.message || 'Camera access was unavailable. Allow camera permission and try again.');
+        await stopCamera();
+      }
+    }, 0);
+  };
+
+  useEffect(() => () => { void stopCamera(); }, []);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Top Banner Card */}
@@ -89,10 +143,14 @@ export default function VolunteerOps({
       </div>
 
       <form onSubmit={handlePassSubmit} style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '14px', boxShadow: '2px 2px 0 #0B0F19', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-        <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Scan QR into this field</label>
+        <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Check-in pass</label>
         <input value={scanToken} onChange={(e) => setScanToken(e.target.value)} placeholder="QR pass token" aria-label="QR pass token" style={{ flex: '1 1 260px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '7px', fontSize: '12px' }} />
         <button type="submit" className="btn-builder" disabled={!scanToken.trim()} style={{ padding: '8px 12px', cursor: 'pointer' }}>Check in pass</button>
+        <button type="button" onClick={cameraOpen ? stopCamera : startCamera} className="btn-builder-white" disabled={cameraLoading} style={{ padding: '8px 12px', cursor: 'pointer' }}>
+          {cameraLoading ? 'Opening camera…' : cameraOpen ? 'Close scanner' : 'Scan QR with camera'}
+        </button>
         {scanError && <span style={{ width: '100%', color: '#B91C1C', fontSize: '11px' }}>{scanError}</span>}
+        {cameraOpen && <div style={{ width: '100%', maxWidth: '420px', marginTop: '8px' }}><div id="volunteer-qr-camera" /></div>}
       </form>
 
       {/* KPI Metrics Grid */}
