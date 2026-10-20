@@ -1,0 +1,35 @@
+export interface Participant {
+  name: string;
+  email: string;
+  phone: string;
+  college: string;
+  degree: string;
+  graduationYear: number;
+  isCaptain: boolean;
+}
+
+export type SolutionMedium = 'software' | 'hardware' | 'hybrid' | 'deeptech_other';
+export type PaymentProvider = 'razorpay' | 'cashfree';
+
+export interface RegistrationSuccessData {
+  teamId?: string;
+  teamCode?: string;
+  teamName?: string;
+  amount?: number;
+  provider?: string;
+  paymentId?: string;
+  orderId?: string;
+  [key: string]: any;
+}
+
+export interface RegistrationFormProps {
+  initialCaptain?: {
+    name?: string;
+    email?: string;
+    phone?: string;
+    college?: string;
+  };
+  onSuccess?: (teamData: RegistrationSuccessData) => void;
+  onCancel?: () => void;
+  isInsideDashboard?: boolean;
+}

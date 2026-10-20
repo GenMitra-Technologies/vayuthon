@@ -1,0 +1,453 @@
+/* Dashboard Clean Layout & Modular Styles */
+
+.dash-container {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Sidebar Desktop Container */
+.dash-sidebar {
+  width: 250px;
+  flex-shrink: 0;
+  position: sticky !important;
+  top: 84px !important;
+  align-self: start;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 3px 3px 0 #0B0F19;
+  box-sizing: border-box;
+  z-index: 30;
+}
+
+/* Sidebar Header & User Profile */
+.dash-sidebar-header {
+  margin-bottom: 12px;
+}
+
+.dash-user-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.dash-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: #0B0F19;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 13.5px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  flex-shrink: 0;
+  border: 1.5px solid #FF5500;
+}
+
+.dash-user-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.dash-user-name {
+  font-weight: 800;
+  font-size: 12.5px;
+  color: #0B0F19;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.dash-user-meta {
+  margin-top: 3px;
+}
+
+.dash-user-role-badge {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 1.5px 6px;
+  border-radius: 9999px;
+  font-family: 'Fira Code', monospace;
+}
+
+/* Mobile Logout Button (Hidden on Desktop) */
+.dash-mobile-logout-btn {
+  display: none;
+}
+
+/* Navigation List (Desktop: Vertical Stack) */
+.dash-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* Nav Button Styles */
+.dashboard-nav-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  box-sizing: border-box;
+}
+
+.dashboard-nav-btn:hover:not(.active) {
+  background: #F8FAFC;
+  color: #0B0F19;
+  border-color: #E2E8F0;
+}
+
+.dashboard-nav-btn.active {
+  background: #0B0F19 !important;
+  color: #FFFFFF !important;
+  border: 1px solid #0B0F19 !important;
+  box-shadow: 2px 2px 0 #FF5500 !important;
+  font-weight: 700;
+}
+
+.nav-btn-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.nav-icon {
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.dashboard-nav-btn.active .nav-icon {
+  color: #FF5500;
+}
+
+.dashboard-nav-btn:not(.active) .nav-icon {
+  color: #64748B;
+}
+
+/* Status Badges */
+.nav-status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.nav-status-active {
+  background: #ECFDF5;
+  color: #059669;
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+
+.nav-status-alert {
+  background: #FFF1EB;
+  color: #FF5500;
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+}
+
+.nav-status-count {
+  background: #EEF2FF;
+  color: #4F46E5;
+  padding: 1px 7px;
+  font-family: 'Fira Code', monospace;
+}
+
+.nav-status-admin {
+  background: #FEE2E2;
+  color: #DC2626;
+  padding: 1.5px 6px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Active Nav Button Badge adjustments */
+.dashboard-nav-btn.active .nav-status-active {
+  background: #064E3B;
+  color: #6EE7B7;
+}
+
+.dashboard-nav-btn.active .nav-status-alert {
+  background: #FF5500;
+  color: #FFFFFF;
+}
+
+.dashboard-nav-btn.active .nav-status-count {
+  background: #312E81;
+  color: #C7D2FE;
+}
+
+.dashboard-nav-btn.active .nav-status-admin {
+  background: #7F1D1D;
+  color: #FECACA;
+}
+
+/* Desktop Sign Out */
+.dash-desktop-logout {
+  border-top: 1px solid #F1F5F9;
+  padding-top: 12px;
+  margin-top: 14px;
+}
+
+.dash-logout-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #F1F5F9;
+  background: transparent;
+  color: #64748B;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  transition: all 0.15s ease;
+}
+
+.dash-logout-btn:hover {
+  background: #FEF2F2;
+  color: #DC2626;
+  border-color: #FECACA;
+}
+
+/* Main Area */
+.dash-main-area {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.dash-header-card {
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 14px;
+  padding: 22px 26px;
+  margin-bottom: 20px;
+  box-shadow: 3px 3px 0 #0B0F19;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.dash-title {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: #0B0F19;
+}
+
+.dash-subtitle {
+  color: #64748B;
+  font-size: 12px;
+  margin: 3px 0 0;
+  line-height: 1.45;
+}
+
+.dash-card {
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 12px;
+  padding: 18px 20px;
+  box-shadow: 3px 3px 0 #0B0F19;
+  margin-bottom: 16px;
+  box-sizing: border-box;
+}
+
+.dash-grid-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.dash-stat-box {
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 13px 15px;
+  box-shadow: 2px 2px 0 #0B0F19;
+  box-sizing: border-box;
+}
+
+.dash-stat-label {
+  font-size: 10px;
+  font-family: 'Fira Code', monospace;
+  color: #64748B;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+.dash-stat-value {
+  font-size: 15px;
+  font-weight: 800;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  color: #0B0F19;
+}
+
+.dash-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.dash-table th {
+  text-align: left;
+  padding: 9px 12px;
+  background: #F8FAFC;
+  color: #475569;
+  font-family: 'Fira Code', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.dash-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #F1F5F9;
+  color: #1E293B;
+  font-size: 12px;
+}
+
+.dash-alert-success {
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+
+.dash-alert-error {
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #991B1B;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+
+/* ==========================================================================
+   RESPONSIVE LAYOUT FOR TABLETS & SMALL SCREENS (<= 960px)
+   Hide sidebar from page flow — navigation is cleanly accessed via
+   the header hamburger dropdown menu.
+   ========================================================================== */
+
+@media (max-width: 960px) {
+  .dash-container {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Completely hide sidebar from document flow on small screens */
+  .dash-sidebar {
+    display: none !important;
+  }
+
+  .dash-main-area {
+    width: 100%;
+  }
+
+  .dash-header-card {
+    padding: 14px 16px;
+  }
+
+  .dash-title {
+    font-size: 15.5px;
+  }
+
+  .dash-subtitle {
+    font-size: 11.5px;
+  }
+
+  .dash-card {
+    padding: 16px;
+  }
+}
+
+/* ==========================================================================
+   MOBILE ULTRA-COMPACT (< 640px)
+   ========================================================================== */
+
+@media (max-width: 640px) {
+  .dash-header-card {
+    padding: 12px 14px;
+  }
+
+  .dash-title {
+    font-size: 14.5px;
+  }
+
+  .dash-subtitle {
+    font-size: 11px;
+  }
+
+  .dash-card {
+    padding: 13px 14px;
+    border-radius: 10px;
+  }
+
+  .dash-grid-stats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .dash-stat-box {
+    padding: 10px 12px;
+  }
+
+  .dash-stat-label {
+    font-size: 9.5px;
+  }
+
+  .dash-stat-value {
+    font-size: 13.5px;
+  }
+}

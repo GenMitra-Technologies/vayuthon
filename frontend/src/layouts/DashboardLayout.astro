@@ -29,7 +29,7 @@ const {
 
   <!-- Dedicated Application Workspace Header -->
   <header class="app-header">
-    <div class="container app-header-inner">
+    <div class="container app-header-inner" style="max-width: 1560px; padding: 0 24px;">
       <div class="app-brand-cluster">
         <a href="/dashboard" class="app-brand-link">
           <img src="/vayuthon-logo.png" alt="VAYUTHON Logo" class="brand-logo-img" />
@@ -37,6 +37,7 @@ const {
         <span class="app-portal-tag">// PORTAL WORKSPACE</span>
       </div>
 
+      <!-- Desktop Header Actions -->
       <div class="app-header-actions">
         <a href="/" target="_blank" rel="noopener noreferrer" class="app-utility-link">
           <span>Public Site</span>
@@ -49,6 +50,152 @@ const {
           Sign Out
         </button>
       </div>
+
+      <!-- Mobile Hamburger Button (Hidden on Desktop) -->
+      <button
+        id="appHeaderHamburgerBtn"
+        class="app-header-hamburger"
+        aria-label="Toggle Portal Navigation Menu"
+        aria-expanded="false"
+        aria-controls="appHeaderDropdown"
+        type="button"
+      >
+        <span class="hamburger-bar"></span>
+        <span class="hamburger-bar"></span>
+        <span class="hamburger-bar"></span>
+      </button>
+
+      <!-- Mobile Dropdown Menu (Dashboard Sidebar Navigation) -->
+      <div id="appHeaderDropdown" class="app-header-dropdown" role="menu" aria-hidden="true">
+        <div class="app-dropdown-inner">
+          <!-- User Profile Row -->
+          <div class="dash-dropdown-user-row">
+            <div id="dashDropdownAvatar" class="dash-dropdown-avatar">B</div>
+            <div class="dash-dropdown-user-details">
+              <div id="dashDropdownName" class="dash-dropdown-user-name">Builder</div>
+              <span id="dashDropdownRole" class="dash-dropdown-role-badge">PARTICIPANT</span>
+            </div>
+          </div>
+
+          <!-- Dashboard Sidebar Navigation Tabs -->
+          <div class="dash-dropdown-nav-list">
+            <button
+              id="dashDropdownSquadBtn"
+              type="button"
+              data-tab="squad"
+              class="dash-dropdown-nav-btn"
+              style="display: none;"
+            >
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                <span>Squad Hub</span>
+              </div>
+              <span id="dashDropdownSquadBadge" class="dash-dropdown-badge" style="display: none; background: #ECFDF5; color: #059669;">✓</span>
+            </button>
+
+            <button
+              id="dashDropdownRegisterBtn"
+              type="button"
+              data-tab="register"
+              class="dash-dropdown-nav-btn"
+              style="display: none;"
+            >
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="8" x2="12" y2="16"></line>
+                  <line x1="8" y1="12" x2="16" y2="12"></line>
+                </svg>
+                <span>Register Squad</span>
+              </div>
+            </button>
+
+            <button
+              id="dashDropdownJudgeBtn"
+              type="button"
+              data-tab="judge"
+              class="dash-dropdown-nav-btn"
+              style="display: none;"
+            >
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                <span>Judge Suite</span>
+              </div>
+              <span id="dashDropdownJudgeCount" class="dash-dropdown-badge" style="background: #EEF2FF; color: #4F46E5;">0</span>
+            </button>
+
+            <button
+              id="dashDropdownMentorBtn"
+              type="button"
+              data-tab="mentor"
+              class="dash-dropdown-nav-btn"
+              style="display: none;"
+            >
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                </svg>
+                <span>Mentor Desk</span>
+              </div>
+              <span class="dash-dropdown-badge" style="background: #FEF3C7; color: #D97706;">HUB</span>
+            </button>
+
+            <button
+              id="dashDropdownVolunteerBtn"
+              type="button"
+              data-tab="volunteer"
+              class="dash-dropdown-nav-btn"
+              style="display: none;"
+            >
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 11l3 3L22 4"></path>
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                </svg>
+                <span>Volunteer Ops</span>
+              </div>
+              <span class="dash-dropdown-badge" style="background: #F3E8FF; color: #9333EA;">DESK</span>
+            </button>
+
+            <button
+              id="dashDropdownAdminBtn"
+              type="button"
+              data-tab="admin"
+              class="dash-dropdown-nav-btn"
+              style="display: none;"
+            >
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+                <span>Admin Panel</span>
+              </div>
+              <span class="dash-dropdown-badge" style="background: #FEE2E2; color: #DC2626;">ADMIN</span>
+            </button>
+          </div>
+
+          <div class="app-dropdown-divider"></div>
+
+          <!-- Sign Out -->
+          <div class="app-dropdown-footer">
+            <button id="appHeaderDropdownLogoutBtn" type="button" class="app-dropdown-signout-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -58,7 +205,7 @@ const {
 
   <!-- Clean Minimalist Application Footer -->
   <footer class="app-footer">
-    <div class="container app-footer-inner">
+    <div class="container app-footer-inner" style="max-width: 1560px; padding: 0 24px;">
       <div class="app-footer-left">
         <span class="app-footer-badge">VAYUTHON 2026</span>
         <span>BUILD ANY SOFTWARE &bull; SOLDER ANY HARDWARE &bull; DEFINE YOUR OWN CHALLENGE</span>
@@ -74,13 +221,191 @@ const {
   </footer>
 
   <script>
-    // Header logout action
-    const logoutBtn = document.getElementById('appHeaderLogoutBtn');
-    logoutBtn?.addEventListener('click', () => {
+    // Elements
+    const hamburgerBtn = document.getElementById('appHeaderHamburgerBtn');
+    const dropdownMenu = document.getElementById('appHeaderDropdown');
+    const userAvatarEl = document.getElementById('dashDropdownAvatar');
+    const userNameEl = document.getElementById('dashDropdownName');
+    const userRoleEl = document.getElementById('dashDropdownRole');
+    const squadBtn = document.getElementById('dashDropdownSquadBtn');
+    const registerBtn = document.getElementById('dashDropdownRegisterBtn');
+    const judgeBtn = document.getElementById('dashDropdownJudgeBtn');
+    const mentorBtn = document.getElementById('dashDropdownMentorBtn');
+    const volunteerBtn = document.getElementById('dashDropdownVolunteerBtn');
+    const adminBtn = document.getElementById('dashDropdownAdminBtn');
+    const judgeCountEl = document.getElementById('dashDropdownJudgeCount');
+    const squadBadgeEl = document.getElementById('dashDropdownSquadBadge');
+    const headerTabIndicator = document.getElementById('appHeaderActiveTab');
+
+    const tabButtons = document.querySelectorAll('.dash-dropdown-nav-btn');
+
+    // Strict role visibility helper: grant ONLY their role access, not all
+    function applyRoleVisibility(user: any, team: any) {
+      if (!user) return;
+      const role = user.role || 'participant';
+
+      if (squadBtn) squadBtn.style.display = 'none';
+      if (registerBtn) registerBtn.style.display = 'none';
+      if (judgeBtn) judgeBtn.style.display = 'none';
+      if (mentorBtn) mentorBtn.style.display = 'none';
+      if (volunteerBtn) volunteerBtn.style.display = 'none';
+      if (adminBtn) adminBtn.style.display = 'none';
+
+      if (role === 'captain' || role === 'participant') {
+        if (squadBtn) squadBtn.style.display = 'flex';
+        if (!team && registerBtn) registerBtn.style.display = 'flex';
+      } else if (role === 'judge') {
+        if (judgeBtn) judgeBtn.style.display = 'flex';
+      } else if (role === 'mentor') {
+        if (mentorBtn) mentorBtn.style.display = 'flex';
+      } else if (role === 'volunteer') {
+        if (volunteerBtn) volunteerBtn.style.display = 'flex';
+      } else if (role === 'admin') {
+        if (adminBtn) adminBtn.style.display = 'flex';
+      }
+    }
+
+    // Sign out logic
+    const performSignOut = () => {
       localStorage.removeItem('vayuthon_token');
       localStorage.removeItem('vayuthon_user');
       window.location.href = '/login';
+    };
+
+    const desktopLogoutBtn = document.getElementById('appHeaderLogoutBtn');
+    desktopLogoutBtn?.addEventListener('click', performSignOut);
+
+    const mobileDropdownLogoutBtn = document.getElementById('appHeaderDropdownLogoutBtn');
+    mobileDropdownLogoutBtn?.addEventListener('click', performSignOut);
+
+    // Mobile Hamburger & Dropdown Toggle
+    function toggleDropdown() {
+      const isOpen = dropdownMenu?.classList.contains('open');
+      if (isOpen) {
+        closeDropdown();
+      } else {
+        openDropdown();
+      }
+    }
+
+    function openDropdown() {
+      dropdownMenu?.classList.add('open');
+      hamburgerBtn?.classList.add('open');
+      hamburgerBtn?.setAttribute('aria-expanded', 'true');
+      dropdownMenu?.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeDropdown() {
+      dropdownMenu?.classList.remove('open');
+      hamburgerBtn?.classList.remove('open');
+      hamburgerBtn?.setAttribute('aria-expanded', 'false');
+      dropdownMenu?.setAttribute('aria-hidden', 'true');
+    }
+
+    hamburgerBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleDropdown();
     });
+
+    // Close when clicking outside
+    document.addEventListener('click', (e) => {
+      if (
+        dropdownMenu?.classList.contains('open') &&
+        !dropdownMenu.contains(e.target as Node) &&
+        !hamburgerBtn?.contains(e.target as Node)
+      ) {
+        closeDropdown();
+      }
+    });
+
+    // Close on Escape key
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && dropdownMenu?.classList.contains('open')) {
+        closeDropdown();
+      }
+    });
+
+    // Handle tab switching from dropdown buttons
+    tabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-tab');
+        if (tab) {
+          window.dispatchEvent(new CustomEvent('vayuthon:switch-tab', { detail: tab }));
+          window.location.hash = tab;
+          updateActiveTabUI(tab);
+          closeDropdown();
+        }
+      });
+    });
+
+    function updateActiveTabUI(activeTab: string) {
+      tabButtons.forEach((btn) => {
+        const tab = btn.getAttribute('data-tab');
+        if (tab === activeTab) {
+          btn.classList.add('active');
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+      if (headerTabIndicator) {
+        const labels: Record<string, string> = {
+          squad: '// SQUAD HUB',
+          register: '// REGISTER SQUAD',
+          judge: '// JUDGE SUITE',
+          mentor: '// MENTOR DESK',
+          volunteer: '// VOLUNTEER OPS',
+          admin: '// ADMIN PANEL'
+        };
+        headerTabIndicator.textContent = labels[activeTab] || '// WORKSPACE';
+      }
+    }
+
+    // Initialize from localStorage immediately
+    try {
+      const storedUser = localStorage.getItem('vayuthon_user');
+      if (storedUser) {
+        const u = JSON.parse(storedUser);
+        const role = u.role || 'participant';
+        if (userAvatarEl) userAvatarEl.textContent = (u.fullName?.charAt(0) || 'B').toUpperCase();
+        if (userNameEl) userNameEl.textContent = u.fullName || 'Builder';
+        if (userRoleEl) userRoleEl.textContent = role.toUpperCase();
+        applyRoleVisibility(u, null);
+
+        const roleTabs: Record<string, string[]> = {
+          captain: ['squad', 'register'],
+          participant: ['squad', 'register'],
+          judge: ['judge'],
+          mentor: ['mentor'],
+          volunteer: ['volunteer'],
+          admin: ['admin'],
+        };
+        const allowed = roleTabs[role] || ['squad'];
+        let hash = window.location.hash.replace('#', '');
+        if (!allowed.includes(hash)) {
+          hash = allowed[0];
+        }
+        updateActiveTabUI(hash);
+      }
+    } catch (e) {}
+
+    // Synchronize with React state changes
+    window.addEventListener('vayuthon:sync-dashboard', ((e: CustomEvent) => {
+      const data = e.detail;
+      if (!data) return;
+      if (data.activeTab) updateActiveTabUI(data.activeTab);
+      if (data.user) {
+        if (userAvatarEl) userAvatarEl.textContent = (data.user.fullName?.charAt(0) || 'B').toUpperCase();
+        if (userNameEl) userNameEl.textContent = data.user.fullName || 'Builder';
+        if (userRoleEl) userRoleEl.textContent = (data.user.role || 'participant').toUpperCase();
+        applyRoleVisibility(data.user, data.team);
+      }
+      if (data.team) {
+        if (squadBadgeEl) squadBadgeEl.style.display = 'inline-flex';
+      }
+      if (data.judgeCount !== undefined && judgeCountEl) {
+        judgeCountEl.textContent = String(data.judgeCount);
+      }
+    }) as EventListener);
   </script>
 </body>
 </html>

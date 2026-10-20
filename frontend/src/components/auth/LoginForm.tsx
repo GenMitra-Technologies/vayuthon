@@ -1,0 +1,72 @@
+import React from 'react';
+
+interface LoginFormProps {
+  email: string;
+  setEmail: (val: string) => void;
+  password: string;
+  setPassword: (val: string) => void;
+  loading: boolean;
+  onSubmit: (e: React.FormEvent) => void;
+}
+
+export default function LoginForm({
+  email,
+  setEmail,
+  password,
+  setPassword,
+  loading,
+  onSubmit,
+}: LoginFormProps) {
+  return (
+    <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+      <div>
+        <label className="auth-label">
+          EMAIL ADDRESS
+        </label>
+        <input
+          type="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="captain@example.com"
+          className="auth-input"
+        />
+      </div>
+
+      <div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+          <label className="auth-label" style={{ marginBottom: 0 }}>
+            PASSWORD
+          </label>
+        </div>
+        <input
+          type="password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="••••••••"
+          className="auth-input"
+        />
+      </div>
+
+      <button
+        type="submit"
+        disabled={loading}
+        className="btn-builder"
+        style={{
+          width: '100%',
+          justifyContent: 'center',
+          padding: '12px',
+          marginTop: '6px',
+          cursor: loading ? 'not-allowed' : 'pointer',
+          opacity: loading ? 0.7 : 1,
+        }}
+      >
+        {loading ? 'Authenticating...' : 'Sign In to Dashboard'}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+          <path d="M5 12h14M12 5l7 7-7 7" />
+        </svg>
+      </button>
+    </form>
+  );
+}

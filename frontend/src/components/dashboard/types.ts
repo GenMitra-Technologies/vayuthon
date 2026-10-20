@@ -1,0 +1,105 @@
+export interface AuthUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: 'admin' | 'judge' | 'mentor' | 'captain' | 'participant' | 'volunteer';
+  phone?: string;
+  organization?: string;
+}
+
+export interface TeamParticipant {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  college: string;
+  degree: string;
+  graduationYear: number;
+  isCaptain: boolean;
+  checkedInAt?: string | null;
+}
+
+export interface TeamPayment {
+  orderId: string;
+  provider: string;
+  amount: number;
+  status: string;
+  receipt: string;
+  verifiedAt?: string;
+}
+
+export interface TeamSubmission {
+  id: string;
+  title: string;
+  summary: string;
+  github_url: string;
+  demo_video_url?: string;
+  live_demo_url?: string;
+  pitch_deck_url?: string;
+  tech_stack: string[];
+  status: string;
+  submitted_at: string;
+}
+
+export interface TeamData {
+  id: string;
+  teamName: string;
+  problemStatementTitle: string;
+  solutionMedium: string;
+  captain: {
+    name: string;
+    email: string;
+    phone: string;
+    isMe: boolean;
+  };
+  status: string;
+  hardwareDetails?: string;
+  safetyClearanceRequired?: boolean;
+  safetyCleared?: boolean;
+  participants: TeamParticipant[];
+  payment?: TeamPayment | null;
+  submission?: TeamSubmission | null;
+}
+
+export interface MentorTeam {
+  id: string;
+  teamName: string;
+  problemStatement: string;
+  medium: string;
+  status: string;
+  hardwareDetails?: string;
+  captainName: string;
+  captainEmail: string;
+  participantCount: number;
+  participants: Array<{
+    name: string;
+    email: string;
+    college: string;
+    isCaptain: boolean;
+  }>;
+  submission?: TeamSubmission | null;
+}
+
+export interface VolunteerParticipant {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  college: string;
+  degree: string;
+  graduationYear: number;
+  isCaptain: boolean;
+  checkedInAt?: string | null;
+  teamId: string;
+  teamName: string;
+  solutionMedium: string;
+  teamStatus: string;
+}
+
+export type DashboardTab = 'squad' | 'register' | 'judge' | 'mentor' | 'volunteer' | 'admin';
+
+export interface StatusNotification {
+  type: 'success' | 'error';
+  text: string;
+}
+

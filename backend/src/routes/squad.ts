@@ -5,8 +5,8 @@ import { SubmitProjectInputSchema } from '../types/index.ts';
 
 export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 
-// All squad endpoints require authentication
-squadRouter.use('*', requireAuth());
+// All squad endpoints require authentication (restricted to builders and admin)
+squadRouter.use('*', requireAuth(['captain', 'participant']));
 
 /**
  * Fetch current user's team details, roster, payment and submission
@@ -57,13 +57,13 @@ squadRouter.get('/my-team', async (c) => {
       })),
       payment: team.payments?.[0]
         ? {
-            orderId: team.payments[0].order_id,
-            provider: team.payments[0].provider,
-            amount: team.payments[0].amount,
-            status: team.payments[0].status,
-            receipt: team.payments[0].receipt,
-            verifiedAt: team.payments[0].verified_at,
-          }
+          orderId: team.payments[0].order_id,
+          provider: team.payments[0].provider,
+          amount: team.payments[0].amount,
+          status: team.payments[0].status,
+          receipt: team.payments[0].receipt,
+          verifiedAt: team.payments[0].verified_at,
+        }
         : null,
       submission: team.submissions?.[0] || null,
       createdAt: team.created_at,

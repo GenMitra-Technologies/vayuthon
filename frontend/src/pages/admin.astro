@@ -2,182 +2,27 @@
 import DashboardLayout from '../layouts/DashboardLayout.astro';
 ---
 
-<DashboardLayout title="Admin Operations Portal — VAYUTHON V2">
-  <div class="dashboard-section">
-    <div class="container">
-      <div class="section-head" style="text-align: left; margin-bottom: 30px;">
-        <span class="section-eyebrow">// OPERATIONS CONSOLE</span>
-        <h1 class="section-title">VAYUTHON V2 Administration</h1>
-        <p class="section-desc" style="margin: 0;">
-          Launch-critical administrative capabilities: monitor squad registrations, verify payments, and export directories.
-        </p>
-      </div>
-
-      <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 16px; padding: 26px; box-shadow: 4px 4px 0 #0B0F19; margin-bottom: 24px;">
-        <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap;">
-          <input
-            id="admin-token-input"
-            type="password"
-            placeholder="Enter Admin API Token..."
-            style="flex: 1; min-width: 260px; padding: 10px 14px; border-radius: 8px; border: 1px solid #CBD5E1; font-family: 'Fira Code', monospace; font-size: 13px;"
-          />
-          <button id="btn-load-admin" class="btn-builder" type="button">
-            Authenticate & Load Data
-          </button>
-          <button id="btn-export-csv" class="btn-builder-white" type="button" style="display: none;">
-            Export CSV Directory
-          </button>
-        </div>
-        <div id="admin-status-msg" style="margin-top: 10px; font-size: 12px; font-family: 'Fira Code', monospace; color: #64748B;"></div>
-      </div>
-
-      <!-- Stats Grid -->
-      <div id="admin-stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-bottom: 28px; display: none;">
-        <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px; box-shadow: 2px 2px 0 #E2E8F0;">
-          <div style="font-family: 'Fira Code', monospace; font-size: 11px; color: #64748B;">TOTAL SQUADS</div>
-          <div id="stat-total-teams" style="font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: #0B0F19;">0</div>
-        </div>
-        <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px; box-shadow: 2px 2px 0 #E2E8F0;">
-          <div style="font-family: 'Fira Code', monospace; font-size: 11px; color: #64748B;">CONFIRMED BUILDERS</div>
-          <div id="stat-total-builders" style="font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: #10B981;">0</div>
-        </div>
-        <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px; box-shadow: 2px 2px 0 #E2E8F0;">
-          <div style="font-family: 'Fira Code', monospace; font-size: 11px; color: #64748B;">HARDWARE / HYBRID</div>
-          <div id="stat-total-hw" style="font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: #FF5500;">0</div>
-        </div>
-        <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px; box-shadow: 2px 2px 0 #E2E8F0;">
-          <div style="font-family: 'Fira Code', monospace; font-size: 11px; color: #64748B;">EDITION STATUS</div>
-          <div id="stat-edition-status" style="font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; color: #DC2626;">REGISTRATION CLOSED</div>
-        </div>
-      </div>
-
-      <!-- Table Container -->
-      <div id="admin-table-container" style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 16px; overflow: hidden; box-shadow: 4px 4px 0 #0B0F19; display: none;">
-        <div style="overflow-x: auto;">
-          <table style="width: 100%; border-collapse: collapse; font-size: 13px; text-align: left;">
-            <thead>
-              <tr style="background: #F8FAFC; border-bottom: 2px solid #E2E8F0; font-family: 'Fira Code', monospace; font-size: 11px; color: #475569;">
-                <th style="padding: 14px 18px;">TEAM NAME</th>
-                <th style="padding: 14px 18px;">MEDIUM</th>
-                <th style="padding: 14px 18px;">CAPTAIN</th>
-                <th style="padding: 14px 18px;">SQUAD SIZE</th>
-                <th style="padding: 14px 18px;">PROBLEM STATEMENT</th>
-                <th style="padding: 14px 18px;">STATUS</th>
-              </tr>
-            </thead>
-            <tbody id="admin-teams-tbody">
-              <!-- Rendered via JS -->
-            </tbody>
-          </table>
-        </div>
-      </div>
+<DashboardLayout title="Admin Operations Console — VAYUTHON V2">
+  <div style="min-height: 60vh; display: flex; align-items: center; justify-content: center; padding: 40px 20px;">
+    <div style="background: #FFFFFF; border: 1.5px solid #0B0F19; border-radius: 16px; padding: 36px 32px; max-width: 520px; text-align: center; box-shadow: 4px 4px 0 #0B0F19;">
+      <span style="font-family: 'Fira Code', monospace; font-size: 11px; color: #DC2626; font-weight: 800;">
+        // CONSOLIDATED COMMAND CENTER
+      </span>
+      <h2 style="font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 900; margin: 8px 0 12px; color: #0B0F19;">
+        Redirecting to Unified Admin Dashboard...
+      </h2>
+      <p style="color: #64748B; font-size: 14px; margin-bottom: 24px; line-height: 1.55;">
+        The Operational Console has been merged into the central VAYUTHON V2 Dashboard under your administrative privileges.
+      </p>
+      <a href="/dashboard#admin" class="btn-builder" style="text-decoration: none; padding: 11px 24px; display: inline-flex; align-items: center; gap: 8px;">
+        <span>Open Admin Dashboard Now</span>
+        <span>→</span>
+      </a>
     </div>
   </div>
 
   <script>
-    const apiBase = (import.meta as any).env?.PUBLIC_API_URL || 'http://localhost:8787';
-    const btnLoad = document.getElementById('btn-load-admin');
-    const tokenInput = document.getElementById('admin-token-input') as HTMLInputElement;
-    const statusMsg = document.getElementById('admin-status-msg');
-    const statsGrid = document.getElementById('admin-stats-grid');
-    const tableContainer = document.getElementById('admin-table-container');
-    const tbody = document.getElementById('admin-teams-tbody');
-    const btnExport = document.getElementById('btn-export-csv');
-
-    btnLoad?.addEventListener('click', async () => {
-      const token = tokenInput?.value?.trim();
-      if (!token) {
-        if (statusMsg) statusMsg.textContent = 'Please enter your Admin Bearer Token.';
-        return;
-      }
-
-      if (statusMsg) statusMsg.textContent = 'Authenticating with V2 API...';
-
-      try {
-        const res = await fetch(`${apiBase}/api/admin/registrations`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-
-        if (!res.ok) {
-          throw new Error(`Authentication failed (${res.status})`);
-        }
-
-        const data = await res.json();
-        if (statusMsg) statusMsg.textContent = `✓ Authenticated. Loaded ${data.totalTeams} squad registrations.`;
-
-        // Update stats
-        if (statsGrid) statsGrid.style.display = 'grid';
-        if (tableContainer) tableContainer.style.display = 'block';
-        if (btnExport) btnExport.style.display = 'inline-flex';
-
-        const totalTeamsEl = document.getElementById('stat-total-teams');
-        const totalBuildersEl = document.getElementById('stat-total-builders');
-        const totalHwEl = document.getElementById('stat-total-hw');
-
-        if (totalTeamsEl) totalTeamsEl.textContent = data.totalTeams.toString();
-
-        let totalBuilders = 0;
-        let totalHw = 0;
-
-        if (tbody) {
-          tbody.innerHTML = '';
-          for (const team of data.teams) {
-            totalBuilders += team.participantCount || 0;
-            if (team.medium === 'hardware' || team.medium === 'hybrid') totalHw++;
-
-            const tr = document.createElement('tr');
-            tr.style.borderBottom = '1px solid #E2E8F0';
-            tr.innerHTML = `
-              <td style="padding: 14px 18px; font-weight: 700;">${team.teamName}</td>
-              <td style="padding: 14px 18px; font-family: 'Fira Code', monospace; font-size: 11px; text-transform: uppercase;">${team.medium}</td>
-              <td style="padding: 14px 18px;">
-                <div>${team.captain.name}</div>
-                <div style="font-size: 11px; color: #64748B;">${team.captain.email}</div>
-              </td>
-              <td style="padding: 14px 18px; font-family: 'Fira Code', monospace;">${team.participantCount} builders</td>
-              <td style="padding: 14px 18px; max-width: 320px; font-size: 12px; color: #334155;">${team.problemStatement}</td>
-              <td style="padding: 14px 18px;">
-                <span style="font-family: 'Fira Code', monospace; font-size: 10px; font-weight: 700; background: #ECFDF5; color: #059669; padding: 4px 8px; border-radius: 4px; text-transform: uppercase;">
-                  ${team.status}
-                </span>
-              </td>
-            `;
-            tbody.appendChild(tr);
-          }
-        }
-
-        if (totalBuildersEl) totalBuildersEl.textContent = totalBuilders.toString();
-        if (totalHwEl) totalHwEl.textContent = totalHw.toString();
-      } catch (err: any) {
-        if (statusMsg) statusMsg.textContent = `❌ ${err.message}. Check token or backend status.`;
-      }
-    });
-
-    btnExport?.addEventListener('click', async () => {
-      const token = tokenInput?.value?.trim();
-      if (!token) {
-        if (statusMsg) statusMsg.textContent = 'Please enter admin token first.';
-        return;
-      }
-      try {
-        if (statusMsg) statusMsg.textContent = 'Generating secure CSV export...';
-        const res = await fetch(`${apiBase}/api/admin/export/csv`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        if (!res.ok) throw new Error(`Export failed (${res.status})`);
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'vayuthon_v2_participants.csv';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        if (statusMsg) statusMsg.textContent = '✓ CSV directory downloaded securely.';
-      } catch (err: any) {
-        if (statusMsg) statusMsg.textContent = `❌ ${err.message}`;
-      }
-    });
+    // Automatically transition to the consolidated dashboard
+    window.location.replace('/dashboard#admin');
   </script>
 </DashboardLayout>
