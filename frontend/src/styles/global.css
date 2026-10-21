@@ -1372,66 +1372,6 @@ footer.site-footer {
   box-shadow: 6px 6px 0 var(--brand-indigo);
 }
 
-/* Public subpage composition
-   Keeps each route's existing content intact while applying the compact,
-   card-based visual language used by the approved UI revision. */
-body.public-subpage {
-  background-color: #F8FAFC;
-}
-
-body.public-subpage > section:not(.page-hero) {
-  padding: 18px 0 34px !important;
-  background: transparent !important;
-  border: 0 !important;
-}
-
-body.public-subpage > section:not(.page-hero) > .container {
-  position: relative;
-  box-sizing: border-box;
-  padding-top: 32px;
-  padding-bottom: 32px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 2px solid var(--text-main);
-  border-radius: 20px;
-  box-shadow: 5px 5px 0 var(--text-main);
-}
-
-body.public-subpage > section:nth-of-type(3n):not(.page-hero) > .container {
-  box-shadow: 5px 5px 0 var(--brand-orange);
-}
-
-body.public-subpage > section:nth-of-type(3n + 1):not(.page-hero) > .container {
-  box-shadow: 5px 5px 0 var(--brand-indigo);
-}
-
-body.public-subpage > section:not(.page-hero) > .container > * {
-  min-width: 0;
-}
-
-body.public-subpage .page-hero + section {
-  padding-top: 10px !important;
-}
-
-@media (max-width: 768px) {
-  body.public-subpage > section:not(.page-hero) {
-    padding: 12px 0 24px !important;
-  }
-
-  body.public-subpage > section:not(.page-hero) > .container,
-  body.public-subpage .page-hero > .container {
-    padding: 22px 18px;
-    border-radius: 16px;
-    box-shadow: 4px 4px 0 var(--text-main);
-  }
-}
-
-@media (max-width: 420px) {
-  body.public-subpage > section:not(.page-hero) > .container,
-  body.public-subpage .page-hero > .container {
-    padding: 18px 14px;
-  }
-}
-
 /* Badge Tags */
 .badge-tag {
   display: inline-flex;
