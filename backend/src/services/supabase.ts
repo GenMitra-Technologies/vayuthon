@@ -6,6 +6,11 @@ export interface SupabaseEnv {
   SUPABASE_ANON_KEY?: string;
 }
 
+// A participant's token is only a credential, not proof of admission. The
+// linked squad must be confirmed before the token can be shown or accepted.
+const isCheckinEligibleTeamStatus = (status: unknown) =>
+  status === 'confirmed' || status === 'checked_in';
+
 // In-memory mock storage for local testing when Supabase keys are absent
 const mockStorage = {
   config: {
@@ -582,6 +587,7 @@ export class DatabaseService {
         id: `p_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         team_id: teamId,
         edition_slug: params.editionSlug,
+        checkin_token: crypto.randomUUID(),
         ...p,
         email: (p.email as string).toLowerCase().trim(),
       });
@@ -1744,30 +1750,51 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('participants')
-        .select('id, name, email, checkin_token, checked_in_at, team_id, teams(team_name)')
+        .select('id, name, email, checkin_token, checked_in_at, team_id, teams(team_name, status)')
         .eq('email', cleanEmail)
         .maybeSingle();
       if (error) throw new Error(`Database error fetching check-in pass: ${error.message}`);
       return data;
     }
-    return mockStorage.participants.find((p: any) => p.email?.toLowerCase() === cleanEmail) || null;
+    const participant = mockStorage.participants.find((p: any) => p.email?.toLowerCase() === cleanEmail) as any;
+    if (!participant) return null;
+    const team = mockStorage.teams.find((item: any) => item.id === participant.team_id) as any;
+    return {
+      ...participant,
+      teams: team ? { team_name: team.team_name, status: team.status } : null,
+    };
   }
 
   async checkInWithToken(token: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
+      const { data: candidate, error: candidateError } = await this.client
+        .from('participants')
+        .select('id, name, email, checkin_token, checked_in_at, team_id, teams(team_name, status)')
+        .eq('checkin_token', token)
+        .maybeSingle();
+      if (candidateError) throw new Error(`Database error validating check-in pass: ${candidateError.message}`);
+      if (!candidate) return null;
+      if (!isCheckinEligibleTeamStatus((candidate.teams as any)?.status)) {
+        return { participant: candidate, eligible: false };
+      }
+
       const { data, error } = await this.client
         .from('participants')
         .update({ checked_in_at: new Date().toISOString() })
         .eq('checkin_token', token)
-        .select('id, name, email, checked_in_at, team_id, teams(team_name)')
+        .select('id, name, email, checked_in_at, team_id, teams(team_name, status)')
         .maybeSingle();
       if (error) throw new Error(`Database error checking in participant: ${error.message}`);
-      return data;
+      return data ? { participant: data, eligible: true } : null;
     }
     const participant = mockStorage.participants.find((p: any) => p.checkin_token === token) as any;
-    if (participant) participant.checked_in_at = new Date().toISOString();
-    return participant || null;
+    if (!participant) return null;
+    const team = mockStorage.teams.find((item: any) => item.id === participant.team_id) as any;
+    const payload = { ...participant, teams: team ? { team_name: team.team_name, status: team.status } : null };
+    if (!isCheckinEligibleTeamStatus(team?.status)) return { participant: payload, eligible: false };
+    participant.checked_in_at = new Date().toISOString();
+    return { participant: { ...payload, checked_in_at: participant.checked_in_at }, eligible: true };
   }
 
   async getCoordinatorOverview(coordinatorId: string, editionSlug: string) {

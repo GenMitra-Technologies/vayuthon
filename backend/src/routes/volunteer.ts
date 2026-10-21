@@ -67,8 +67,16 @@ volunteerRouter.post('/checkin-token', async (c) => {
 
   const db = new DatabaseService(c.env);
   try {
-    const participant = await db.checkInWithToken(token);
-    if (!participant) return c.json({ success: false, error: 'Check-in pass not found.' }, 404);
+    const checkIn = await db.checkInWithToken(token);
+    if (!checkIn) return c.json({ success: false, error: 'Check-in pass not found.' }, 404);
+    if (!checkIn.eligible) {
+      return c.json({
+        success: false,
+        code: 'PAYMENT_PENDING',
+        error: 'Payment is pending. Please direct this squad to the onboarding payment desk.',
+      }, 409);
+    }
+    const participant = checkIn.participant;
     return c.json({
       success: true,
       participant: {

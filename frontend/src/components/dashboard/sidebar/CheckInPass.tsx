@@ -19,7 +19,7 @@ export default function CheckInPass({ pass, loading = false }: CheckInPassProps)
       <section style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '16px', padding: '28px', boxShadow: '4px 4px 0 #0B0F19' }}>
         <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', fontWeight: 800, color: '#FF5500' }}>// CHECK-IN PASS</div>
         <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: '22px', margin: '6px 0 8px', color: '#0B0F19' }}>{loading ? 'Loading your event pass…' : 'Your event pass is not available yet'}</h1>
-        <p style={{ margin: 0, color: '#64748B', fontSize: '13px', lineHeight: 1.55 }}>{loading ? 'Retrieving your secure personal QR pass.' : 'Register for or join a squad first. Your personal QR pass will appear here automatically once you are listed as a participant.'}</p>
+        <p style={{ margin: 0, color: '#64748B', fontSize: '13px', lineHeight: 1.55 }}>{loading ? 'Retrieving your secure personal QR pass.' : 'Your personal QR pass is issued only after your squad payment has been confirmed by the onboarding desk.'}</p>
       </section>
     );
   }

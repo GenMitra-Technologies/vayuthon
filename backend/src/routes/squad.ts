@@ -100,6 +100,13 @@ squadRouter.get('/checkin-pass', async (c) => {
     if (!participant?.checkin_token) {
       return c.json({ success: false, error: 'No participant check-in pass is linked to this account.' }, 404);
     }
+    if (!['confirmed', 'checked_in'].includes((participant.teams as any)?.status)) {
+      return c.json({
+        success: false,
+        code: 'PAYMENT_PENDING',
+        error: 'Your check-in pass will be available after payment is confirmed by the onboarding desk.',
+      }, 403);
+    }
     return c.json({
       success: true,
       pass: {

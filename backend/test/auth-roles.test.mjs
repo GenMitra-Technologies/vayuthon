@@ -316,6 +316,74 @@ test('Onboarder: provisions a captain who can complete spot registration after p
   assert.equal(body.payment.provider, 'cash_on_site');
 });
 
+test('Cash-on-site squads receive no check-in pass until an onboarder confirms payment', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const onboarder = await db.signUpUser({
+    email: `cash_desk_${suffix}@example.com`, password: 'onboarderPassword123', fullName: 'Cash Desk', role: 'onboarder',
+  });
+  const volunteer = await db.signUpUser({
+    email: `cash_volunteer_${suffix}@example.com`, password: 'volunteerPassword123', fullName: 'Arrival Volunteer', role: 'volunteer',
+  });
+  const captainEmail = `cash_captain_${suffix}@example.com`;
+  const captain = await db.signUpUser({
+    email: captainEmail, password: 'captainPassword123', fullName: 'Cash Captain', role: 'captain', spotRegistrationAuthorized: true,
+  });
+  await db.updateConfig('2026', {
+    status: 'REGISTRATION_CLOSED', spot_registration_enabled: true, spot_registration_fee: 250, spot_registration_payment_mode: 'both',
+  });
+
+  const registration = await app.request('/api/squad/spot-register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${captain.session.access_token}` },
+    body: JSON.stringify({
+      teamName: `Cash-gated Squad ${suffix}`, problemStatementTitle: 'Gate QR passes on payment confirmation', solutionMedium: 'software', captainConsent: true, preferredProvider: 'cash_on_site',
+      participants: [{ name: 'Cash Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
+    }),
+  }, mockEnv);
+  assert.equal(registration.status, 201);
+  const registered = await registration.json();
+  assert.equal(registered.status, 'pending_payment');
+
+  const hiddenPass = await app.request('/api/squad/checkin-pass', {
+    headers: { Authorization: `Bearer ${captain.session.access_token}` },
+  }, mockEnv);
+  assert.equal(hiddenPass.status, 403);
+  assert.equal((await hiddenPass.json()).code, 'PAYMENT_PENDING');
+
+  // A pre-existing token must still be rejected by the volunteer scanner.
+  const storedPass = await db.getCheckinPassForUser(captainEmail);
+  const beforePaymentScan = await app.request('/api/volunteer/checkin-token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${volunteer.session.access_token}` },
+    body: JSON.stringify({ token: storedPass.checkin_token }),
+  }, mockEnv);
+  assert.equal(beforePaymentScan.status, 409);
+  assert.equal((await beforePaymentScan.json()).code, 'PAYMENT_PENDING');
+
+  const confirmation = await app.request(`/api/onboarder/cash-payments/${registered.payment.orderId}/confirm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${onboarder.session.access_token}` },
+    body: JSON.stringify({ method: 'cash' }),
+  }, mockEnv);
+  assert.equal(confirmation.status, 200);
+
+  const issuedPass = await app.request('/api/squad/checkin-pass', {
+    headers: { Authorization: `Bearer ${captain.session.access_token}` },
+  }, mockEnv);
+  assert.equal(issuedPass.status, 200);
+  const pass = await issuedPass.json();
+  assert.equal(pass.pass.token, storedPass.checkin_token);
+
+  const paidScan = await app.request('/api/volunteer/checkin-token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${volunteer.session.access_token}` },
+    body: JSON.stringify({ token: pass.pass.token }),
+  }, mockEnv);
+  assert.equal(paidScan.status, 200);
+  assert.equal((await paidScan.json()).success, true);
+});
+
 test('Onboarder: dashboard portal setting permits spot checkout without the legacy environment flag', async () => {
   const db = new DatabaseService(mockEnv);
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
