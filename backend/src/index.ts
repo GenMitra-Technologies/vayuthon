@@ -13,6 +13,7 @@ import { mentorRouter } from './routes/mentor.ts';
 import { volunteerRouter } from './routes/volunteer.ts';
 import { onboarderRouter } from './routes/onboarder.ts';
 import { contentRouter } from './routes/content.ts';
+import { feedbackRouter } from './routes/feedback.ts';
 import { rateLimiter } from './middleware/rate-limiter.ts';
 
 export interface Env {
@@ -134,6 +135,7 @@ app.route('/api/mentor', mentorRouter);
 app.route('/api/volunteer', volunteerRouter);
 app.route('/api/onboarder', onboarderRouter);
 app.route('/api/content', contentRouter);
+app.route('/api/feedback', feedbackRouter);
 
 // Global 404
 app.notFound((c) => {

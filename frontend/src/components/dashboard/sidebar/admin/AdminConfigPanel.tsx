@@ -17,6 +17,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [spotRegistrationEnabled, setSpotRegistrationEnabled] = useState(false);
   const [spotRegistrationFee, setSpotRegistrationFee] = useState(0);
   const [spotRegistrationPaymentMode, setSpotRegistrationPaymentMode] = useState<'portal' | 'cash' | 'both'>('both');
+  const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
   const [venueName, setVenueName] = useState('Chalapathi University');
   const [venueAddress, setVenueAddress] = useState('AR Nagar, Mothdaka, Guntur, Andhra Pradesh');
   const [totalPrizePool, setTotalPrizePool] = useState('Announcing Soon');
@@ -44,6 +45,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         if (cfg.spotRegistrationEnabled !== undefined) setSpotRegistrationEnabled(Boolean(cfg.spotRegistrationEnabled));
         if (cfg.spotRegistrationFee !== undefined) setSpotRegistrationFee(cfg.spotRegistrationFee);
         if (['portal', 'cash', 'both'].includes(cfg.spotRegistrationPaymentMode)) setSpotRegistrationPaymentMode(cfg.spotRegistrationPaymentMode);
+        if (cfg.projectFeedbackEnabled !== undefined) setProjectFeedbackEnabled(Boolean(cfg.projectFeedbackEnabled));
         if (cfg.venue?.name) setVenueName(cfg.venue.name);
         if (cfg.venue?.address) setVenueAddress(cfg.venue.address);
         if (cfg.totalPrizePool) setTotalPrizePool(cfg.totalPrizePool);
@@ -86,6 +88,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           spot_registration_enabled: spotRegistrationEnabled,
           spot_registration_fee: Number(spotRegistrationFee),
           spot_registration_payment_mode: spotRegistrationPaymentMode,
+          project_feedback_enabled: projectFeedbackEnabled,
           venue_name: venueName,
           venue_address: venueAddress,
           total_prize_pool: totalPrizePool,
@@ -185,6 +188,12 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
               );
             })}
           </div>
+        </div>
+
+        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", marginBottom: '6px' }}>Project feedback QR</div>
+          <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px' }}>Show squad feedback QR codes only while feedback collection is open. Public feedback links return unavailable immediately when disabled.</p>
+          <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}><input type="checkbox" checked={projectFeedbackEnabled} onChange={(event) => setProjectFeedbackEnabled(event.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}/> Enable public project feedback</label>
         </div>
 
         {/* Operational Parameters Grid */}

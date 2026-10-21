@@ -25,6 +25,7 @@ export interface TeamPayment {
   provider: string;
   amount: number;
   status: string;
+  feedbackToken?: string;
   receipt: string;
   verifiedAt?: string;
 }
@@ -112,6 +113,8 @@ export type DashboardSection =
   | 'volunteerScan'
   | 'volunteerRoster'
   | 'onboarder'
+  | 'onboarderPayments'
+  | 'onboarderVisitors'
   | 'coordinator'
   | 'admin';
 export type DashboardTab = DashboardSection; // Backwards-compatible alias

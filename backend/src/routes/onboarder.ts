@@ -55,9 +55,26 @@ onboarderRouter.post('/cash-payments/:orderId/confirm', async (c) => {
   const orderId = c.req.param('orderId');
   if (!/^cash_[A-Za-z0-9_-]+$/.test(orderId)) return c.json({ success: false, error: 'Invalid cash receipt reference.' }, 400);
   try {
-    const result = await new DatabaseService(c.env).confirmCashPayment(orderId, c.get('user').id);
+    const body = await c.req.json().catch(() => ({}));
+    const method = body.method === 'upi' ? 'upi' : 'cash';
+    const reference = typeof body.reference === 'string' ? body.reference.trim() : '';
+    if (method === 'upi' && reference.length < 6) return c.json({ success: false, error: 'Enter the UTR number for a UPI payment.' }, 400);
+    const result = await new DatabaseService(c.env).confirmCashPayment(orderId, c.get('user').id, method, reference || undefined);
     return c.json({ message: result.duplicate ? 'Cash payment was already confirmed.' : 'Cash payment received and squad confirmed.', ...result });
   } catch (err: any) {
     return c.json({ success: false, error: err.message || 'Unable to confirm cash payment.' }, 400);
   }
+});
+
+onboarderRouter.get('/payments/:teamId', async (c) => {
+  const team = await new DatabaseService(c.env).findPaymentCollection(c.req.param('teamId'));
+  if (!team) return c.json({ success: false, error: 'No squad found for this team ID.' }, 404);
+  return c.json({ success: true, team: { id: team.id, teamName: team.team_name, captainName: team.captain_name, captainPhone: team.captain_phone, status: team.status, payment: team.payments?.[0] || null } });
+});
+
+onboarderRouter.post('/visitors', async (c) => {
+  const body: any = await c.req.json().catch(() => null);
+  if (!body || typeof body.fullName !== 'string' || body.fullName.trim().length < 2) return c.json({ success: false, error: 'Visitor name is required.' }, 400);
+  const visitor = await new DatabaseService(c.env).recordVisitor({ editionSlug: c.env.EDITION_SLUG || '2026', fullName: body.fullName.trim(), phone: typeof body.phone === 'string' ? body.phone.trim() : undefined, email: typeof body.email === 'string' ? body.email.trim().toLowerCase() : undefined, organization: typeof body.organization === 'string' ? body.organization.trim() : undefined, purpose: typeof body.purpose === 'string' ? body.purpose.trim() : undefined, recordedBy: c.get('user').id });
+  return c.json({ success: true, visitor }, 201);
 });

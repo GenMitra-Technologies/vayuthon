@@ -23,6 +23,8 @@ import AdminPanel from './dashboard/sidebar/AdminPanel';
 import CheckInPass from './dashboard/sidebar/CheckInPass';
 import StaffOverview from './dashboard/sidebar/StaffOverview';
 import OnboarderDesk from './dashboard/sidebar/OnboarderDesk';
+import OnboarderPaymentDesk from './dashboard/sidebar/OnboarderPaymentDesk';
+import VisitorDesk from './dashboard/sidebar/VisitorDesk';
 import './dashboard/dashboard.css';
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
@@ -31,7 +33,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   judge: ['judge', 'judgeQueue'],
   mentor: ['mentor', 'mentorTeams'],
   volunteer: ['volunteer', 'volunteerScan', 'volunteerRoster'],
-  onboarder: ['onboarder'],
+  onboarder: ['onboarder', 'onboarderPayments', 'onboarderVisitors'],
   coordinator: ['coordinator'],
   admin: ['admin'],
 };
@@ -77,6 +79,7 @@ export default function DashboardApp() {
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
   const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
   const [spotPaymentMode, setSpotPaymentMode] = useState<'portal' | 'cash' | 'both'>('both');
+  const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
   const isSprintActive =
     eventStatus === 'DEVELOPMENT' ||
     eventStatus === 'SPRINT_ACTIVE' ||
@@ -189,6 +192,7 @@ export default function DashboardApp() {
         if (st) setEventStatus(st);
         const paymentMode = data.config?.spotRegistrationPaymentMode;
         if (paymentMode === 'portal' || paymentMode === 'cash' || paymentMode === 'both') setSpotPaymentMode(paymentMode);
+        setProjectFeedbackEnabled(Boolean(data.config?.projectFeedbackEnabled));
       }
     } catch (e) {}
   };
@@ -614,7 +618,7 @@ export default function DashboardApp() {
         <main className="dash-main-area">
           {/* SIDEBAR VIEW 1: SQUAD HUB (Strictly captain & participant) */}
           {activeTab === 'squad' && (user?.role === 'captain' || user?.role === 'participant') && (
-            <SquadHub user={user} team={team} onGoToRegister={() => setActiveTab('register')} />
+            <SquadHub user={user} team={team} feedbackEnabled={projectFeedbackEnabled} onGoToRegister={() => setActiveTab('register')} />
           )}
 
           {activeTab === 'team' && (user?.role === 'captain' || user?.role === 'participant') && (
@@ -813,6 +817,8 @@ export default function DashboardApp() {
           {activeTab === 'onboarder' && user?.role === 'onboarder' && (
             <OnboarderDesk apiBase={apiBase} token={token} />
           )}
+          {activeTab === 'onboarderPayments' && user?.role === 'onboarder' && <OnboarderPaymentDesk apiBase={apiBase} token={token} />}
+          {activeTab === 'onboarderVisitors' && user?.role === 'onboarder' && <VisitorDesk apiBase={apiBase} token={token} />}
 
           {activeTab === 'coordinator' && user?.role === 'coordinator' && (
             <StaffOverview

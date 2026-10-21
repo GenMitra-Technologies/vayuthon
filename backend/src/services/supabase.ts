@@ -32,6 +32,7 @@ const mockStorage = {
     spot_registration_enabled: false,
     spot_registration_fee: 0,
     spot_registration_payment_mode: 'both',
+    project_feedback_enabled: false,
     fee_unit: 'per_team',
     currency: 'INR',
     event_format: 'in_person',
@@ -561,6 +562,7 @@ export class DatabaseService {
       captain_email: params.captainEmail.toLowerCase().trim(),
       captain_phone: params.captainPhone.trim(),
       status: params.fee <= 0 ? 'confirmed' : 'pending_payment',
+      feedback_token: `feedback_${Math.random().toString(36).slice(2, 16)}`,
       created_at: new Date().toISOString(),
     };
     mockStorage.teams.push(team);
@@ -704,14 +706,14 @@ export class DatabaseService {
     return mockStorage.payments.find((p) => (p as any).order_id === orderId) || null;
   }
 
-  async confirmCashPayment(orderId: string, confirmedBy: string) {
+  async confirmCashPayment(orderId: string, confirmedBy: string, method: 'cash' | 'upi' = 'cash', reference?: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
       const { data: payment, error } = await this.client.from('payments').select('id, team_id, provider, status').eq('order_id', orderId).maybeSingle();
       if (error || !payment) throw new Error('Cash payment record was not found.');
       if (payment.provider !== 'cash_on_site') throw new Error('Only on-site cash payments can be confirmed here.');
       if (payment.status === 'success') return { success: true, duplicate: true, teamId: payment.team_id };
-      const { error: paymentError } = await this.client.from('payments').update({ status: 'success', payment_id: `cash_received_${confirmedBy}`, verified_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', payment.id);
+      const { error: paymentError } = await this.client.from('payments').update({ status: 'success', payment_id: reference || `cash_received_${confirmedBy}`, collection_method: method, collection_reference: reference || null, verified_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', payment.id);
       if (paymentError) throw new Error(paymentError.message);
       const { error: teamError } = await this.client.from('teams').update({ status: 'confirmed', updated_at: new Date().toISOString() }).eq('id', payment.team_id);
       if (teamError) throw new Error(teamError.message);
@@ -721,10 +723,39 @@ export class DatabaseService {
     if (!payment) throw new Error('Cash payment record was not found.');
     if (payment.provider !== 'cash_on_site') throw new Error('Only on-site cash payments can be confirmed here.');
     if (payment.status === 'success') return { success: true, duplicate: true, teamId: payment.team_id };
-    payment.status = 'success'; payment.payment_id = `cash_received_${confirmedBy}`; payment.verified_at = new Date().toISOString();
+    payment.status = 'success'; payment.payment_id = reference || `cash_received_${confirmedBy}`; payment.collection_method = method; payment.collection_reference = reference || null; payment.verified_at = new Date().toISOString();
     const team = mockStorage.teams.find((item: any) => item.id === payment.team_id) as any;
     if (team) team.status = 'confirmed';
     return { success: true, duplicate: false, teamId: payment.team_id };
+  }
+
+  async findPaymentCollection(query: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('teams').select('id, team_name, captain_name, captain_phone, status, payments(order_id, amount, status, provider, receipt)').eq('id', query).maybeSingle();
+      if (error) throw new Error(error.message); return data;
+    }
+    const team = mockStorage.teams.find((item: any) => item.id === query) as any;
+    if (!team) return null;
+    return { ...team, payments: mockStorage.payments.filter((item: any) => item.team_id === team.id) };
+  }
+
+  async recordVisitor(params: { editionSlug: string; fullName: string; phone?: string; email?: string; organization?: string; purpose?: string; recordedBy: string }) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) { const { data, error } = await this.client.from('visitors').insert({ edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy }).select().single(); if (error) throw new Error(error.message); return data; }
+    const visitor = { id: `visitor_${Date.now()}`, edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy, checked_in_at: new Date().toISOString() }; (mockStorage as any).visitors ||= []; (mockStorage as any).visitors.push(visitor); return visitor;
+  }
+
+  async getFeedbackTeam(token: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) { const { data, error } = await this.client.from('teams').select('id, edition_slug, team_name, problem_statement_title, solution_medium').eq('feedback_token', token).maybeSingle(); if (error) throw new Error(error.message); return data; }
+    return mockStorage.teams.find((item: any) => item.feedback_token === token) || null;
+  }
+
+  async recordProjectFeedback(params: { teamId: string; editionSlug: string; name?: string; email?: string; rating: number; feedback: string }) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) { const { data, error } = await this.client.from('project_feedback').insert({ team_id: params.teamId, edition_slug: params.editionSlug, visitor_name: params.name || null, visitor_email: params.email || null, rating: params.rating, feedback: params.feedback }).select().single(); if (error) throw new Error(error.message); return data; }
+    const entry = { id: `feedback_${Date.now()}`, team_id: params.teamId, edition_slug: params.editionSlug, visitor_name: params.name || null, visitor_email: params.email || null, rating: params.rating, feedback: params.feedback, created_at: new Date().toISOString() }; (mockStorage as any).projectFeedback ||= []; (mockStorage as any).projectFeedback.push(entry); return entry;
   }
 
   async markPaymentRefunded(orderId: string) {
