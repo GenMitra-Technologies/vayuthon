@@ -38,7 +38,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   mentor: ['mentor', 'mentorTeams'],
   volunteer: ['volunteer', 'volunteerScan', 'volunteerVisitors', 'volunteerRoster'],
   onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections'],
-  coordinator: ['coordinator'],
+  coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents'],
   admin: ['admin'],
 };
 
@@ -829,9 +829,9 @@ export default function DashboardApp() {
           {activeTab === 'onboarderVisitorList' && user?.role === 'onboarder' && <OnboarderVisitorList apiBase={apiBase} token={token} />}
           {activeTab === 'onboarderCollections' && user?.role === 'onboarder' && <OnboarderVisitorCollections apiBase={apiBase} token={token} />}
 
-          {activeTab === 'coordinator' && user?.role === 'coordinator' && (
-            <CoordinatorDesk apiBase={apiBase} token={token} />
-          )}
+          {activeTab === 'coordinator' && user?.role === 'coordinator' && <CoordinatorDesk apiBase={apiBase} token={token} view="overview" />}
+          {activeTab === 'coordinatorTasks' && user?.role === 'coordinator' && <CoordinatorDesk apiBase={apiBase} token={token} view="tasks" />}
+          {activeTab === 'coordinatorIncidents' && user?.role === 'coordinator' && <CoordinatorDesk apiBase={apiBase} token={token} view="incidents" />}
 
           {/* SIDEBAR VIEW 6: ADMIN PANEL & OPERATIONS CONSOLE (Strictly admin) */}
           {activeTab === 'admin' && user?.role === 'admin' && (

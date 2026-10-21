@@ -445,13 +445,55 @@ test('Coordinator: sees only assigned work and can report incidents', async () =
   const overview = await app.request('/api/coordinator/overview', { headers }, mockEnv);
   assert.equal(overview.status, 200);
   const overviewBody = await overview.json();
-  assert.equal(overviewBody.assignments.length, 1);
-  assert.equal(overviewBody.assignments[0].id, assignment.id);
+  assert.equal(typeof overviewBody.counts.squads, 'number');
+  const assignments = await app.request('/api/coordinator/assignments', { headers }, mockEnv);
+  assert.equal(assignments.status, 200);
+  const assignmentsBody = await assignments.json();
+  assert.equal(assignmentsBody.assignments.length, 1);
+  assert.equal(assignmentsBody.assignments[0].id, assignment.id);
 
   const update = await app.request(`/api/coordinator/assignments/${assignment.id}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'in_progress' }) }, mockEnv);
   assert.equal(update.status, 200);
   const incident = await app.request('/api/coordinator/incidents', { method: 'POST', headers, body: JSON.stringify({ title: 'Power issue', description: 'Extension board needs replacement.', zone: 'Registration desk', severity: 'high' }) }, mockEnv);
   assert.equal(incident.status, 201);
+});
+
+test('Admin: can reassign and unassign coordinator tasks', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const first = await db.signUpUser({ email: `admin_coord_a_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'First Coordinator', role: 'coordinator' });
+  const second = await db.signUpUser({ email: `admin_coord_b_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Second Coordinator', role: 'coordinator' });
+  const assignment = await db.createCoordinatorAssignment({ editionSlug: '2026', coordinatorId: first.user.id, assignmentType: 'shift', zone: 'Main hall', instructions: 'Cover the opening shift.', createdBy: first.user.id });
+  const adminHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` };
+
+  const reassigned = await app.request(`/api/admin/coordinator-assignments/${assignment.id}`, { method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ coordinatorId: second.user.id }) }, mockEnv);
+  assert.equal(reassigned.status, 200);
+  const reassignedBody = await reassigned.json();
+  assert.equal(reassignedBody.assignment.coordinator_id, second.user.id);
+  assert.equal(reassignedBody.assignment.status, 'assigned');
+
+  const removed = await app.request(`/api/admin/coordinator-assignments/${assignment.id}`, { method: 'DELETE', headers: adminHeaders }, mockEnv);
+  assert.equal(removed.status, 200);
+});
+
+test('Admin: can create an unassigned coordinator task before assigning it', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const coordinator = await db.signUpUser({ email: `admin_queue_coord_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Queue Coordinator', role: 'coordinator' });
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` };
+  const created = await app.request('/api/admin/coordinator-assignments', { method: 'POST', headers, body: JSON.stringify({ assignmentType: 'resources', zone: 'Main hall', instructions: 'Prepare spare extension boards.' }) }, mockEnv);
+  assert.equal(created.status, 201);
+  const createdBody = await created.json();
+  assert.equal(createdBody.assignment.coordinator_id, null);
+  assert.equal(createdBody.assignment.status, 'unassigned');
+
+  const assigned = await app.request(`/api/admin/coordinator-assignments/${createdBody.assignment.id}`, { method: 'PATCH', headers, body: JSON.stringify({ coordinatorId: coordinator.user.id }) }, mockEnv);
+  assert.equal(assigned.status, 200);
+  const returnedToQueue = await app.request(`/api/admin/coordinator-assignments/${createdBody.assignment.id}`, { method: 'PATCH', headers, body: JSON.stringify({ coordinatorId: '' }) }, mockEnv);
+  assert.equal(returnedToQueue.status, 200);
+  const queuedBody = await returnedToQueue.json();
+  assert.equal(queuedBody.assignment.coordinator_id, null);
+  assert.equal(queuedBody.assignment.status, 'unassigned');
 });
 
 test('Judge: scoring is blocked until FINAL_JURY and a jury assignment exist', async () => {

@@ -224,9 +224,7 @@ export default function DashboardSidebar({
         )}
 
         {user?.role === 'coordinator' && (
-          <button type="button" onClick={() => handleSelect('coordinator')} className={`dashboard-nav-btn ${currentSection === 'coordinator' ? 'active' : ''}`}>
-            <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12h8M12 8v8"/></svg><span>Coordinator desk</span></div>
-          </button>
+          <><button type="button" onClick={() => handleSelect('coordinator')} className={`dashboard-nav-btn ${currentSection === 'coordinator' ? 'active' : ''}`}><div className="nav-btn-content"><span>Overview</span></div></button><button type="button" onClick={() => handleSelect('coordinatorTasks')} className={`dashboard-nav-btn ${currentSection === 'coordinatorTasks' ? 'active' : ''}`}><div className="nav-btn-content"><span>My tasks</span></div></button><button type="button" onClick={() => handleSelect('coordinatorIncidents')} className={`dashboard-nav-btn ${currentSection === 'coordinatorIncidents' ? 'active' : ''}`}><div className="nav-btn-content"><span>Incidents</span></div></button></>
         )}
 
         {/* Admin Direct Navigation Menu (Replacing Admin Panel with Dashboard & direct menu items) */}

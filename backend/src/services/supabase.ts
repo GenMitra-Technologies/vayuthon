@@ -78,7 +78,7 @@ const mockStorage = {
       id: 'sch-1',
       edition_slug: '2026',
       day_number: 1,
-      day_label: 'DAY 01 // SATURDAY MORNING TO NIGHT',
+      day_label: 'DAY 01 // SATURDAY // MAIN PROGRAMME & OVERNIGHT SPRINT',
       time_slot: '08:30 AM - 10:00 AM',
       title: 'Arrival, Desk Verification & Sprint Kickoff',
       description: 'Squad check-in at Chalapathi University (Mothdaka, Guntur), badge distribution, Wi-Fi setup, followed by the opening address and official countdown initiation.',
@@ -93,7 +93,7 @@ const mockStorage = {
       id: 'sch-2',
       edition_slug: '2026',
       day_number: 1,
-      day_label: 'DAY 01 // SATURDAY MORNING TO NIGHT',
+      day_label: 'DAY 01 // SATURDAY // MAIN PROGRAMME & OVERNIGHT SPRINT',
       time_slot: '10:00 AM',
       title: 'Sprint Begins & Architecture Brief Lock',
       description: 'Clock starts ticking! Squads set up dev environments, power up testbenches, and verify mentor pairing.',
@@ -108,7 +108,7 @@ const mockStorage = {
       id: 'sch-3',
       edition_slug: '2026',
       day_number: 1,
-      day_label: 'DAY 01 // SATURDAY MORNING TO NIGHT',
+      day_label: 'DAY 01 // SATURDAY // MAIN PROGRAMME & OVERNIGHT SPRINT',
       time_slot: '01:00 PM - 02:00 PM',
       title: 'Lunch & Builder Recharge',
       description: 'Wholesome hot lunch served in the campus dining hall. Meet fellow builders and exchange architectural ideas.',
@@ -123,11 +123,11 @@ const mockStorage = {
       id: 'sch-4',
       edition_slug: '2026',
       day_number: 1,
-      day_label: 'DAY 01 // SATURDAY MORNING TO NIGHT',
-      time_slot: '04:30 PM - 06:30 PM',
-      title: 'Checkpoint 01: Mentor Architecture & Safety Audit',
-      description: 'Domain mentors visit team pods to inspect system architecture, hardware wire harnesses, and provide actionable feedback.',
-      badge_text: 'MENTOR CHECKPOINT',
+      day_label: 'DAY 01 // SATURDAY // MAIN PROGRAMME & OVERNIGHT SPRINT',
+      time_slot: '03:30 PM - 06:00 PM',
+      title: 'Build Challenge, Games & Mentor Checkpoint',
+      description: 'A Saturday-only mix of rapid challenges, community games, mentor rounds, and safety or architecture feedback.',
+      badge_text: 'SATURDAY PROGRAMME',
       badge_color: 'indigo',
       display_order: 4,
       is_active: true,
@@ -138,12 +138,12 @@ const mockStorage = {
       id: 'sch-5',
       edition_slug: '2026',
       day_number: 1,
-      day_label: 'DAY 01 // SATURDAY MORNING TO NIGHT',
-      time_slot: '08:30 PM - 09:30 PM',
-      title: 'Dinner & Midnight Surge Kickoff',
-      description: 'Dinner served. High-energy snacks and caffeine stations open for the overnight build sprint.',
-      badge_text: 'MEAL BREAK',
-      badge_color: 'emerald',
+      day_label: 'DAY 01 // SATURDAY // MAIN PROGRAMME & OVERNIGHT SPRINT',
+      time_slot: '07:30 PM - 09:00 PM',
+      title: 'Dinner, Prototype Pulse & Night Sprint',
+      description: 'Dinner, a prototype pulse check, and the transition into the overnight build sprint.',
+      badge_text: 'NIGHT SPRINT',
+      badge_color: 'orange',
       display_order: 5,
       is_active: true,
       created_at: '2026-10-20T00:00:00.000Z',
@@ -152,13 +152,13 @@ const mockStorage = {
     {
       id: 'sch-6',
       edition_slug: '2026',
-      day_number: 2,
-      day_label: 'DAY 02 // SUNDAY MORNING TO VALEDICTORY',
-      time_slot: '07:00 AM - 08:00 AM',
-      title: 'Breakfast & Final Sprint Prep',
-      description: 'South Indian breakfast and filter coffee. Final 2 hours for testing, bug squashing, and presentation prep.',
-      badge_text: 'FINAL SPRINT',
-      badge_color: 'orange',
+      day_number: 1,
+      day_label: 'DAY 01 // SATURDAY // MAIN PROGRAMME & OVERNIGHT SPRINT',
+      time_slot: '10:00 PM - 11:30 PM',
+      title: 'Night Games & Community Challenge',
+      description: 'Optional late-night fun events and collaborative maker challenges run alongside the active build floor.',
+      badge_text: 'FUN EVENT',
+      badge_color: 'indigo',
       display_order: 6,
       is_active: true,
       created_at: '2026-10-20T00:00:00.000Z',
@@ -167,13 +167,13 @@ const mockStorage = {
     {
       id: 'sch-7',
       edition_slug: '2026',
-      day_number: 2,
-      day_label: 'DAY 02 // SUNDAY MORNING TO VALEDICTORY',
-      time_slot: '09:00 AM',
-      title: 'Official Code Freeze & Portal Submission Lock',
-      description: 'All GitHub commits and video links must be submitted to the dashboard. Portal locks automatically.',
-      badge_text: 'CODE FREEZE',
-      badge_color: 'slate',
+      day_number: 1,
+      day_label: 'DAY 01 // SATURDAY // MAIN PROGRAMME & OVERNIGHT SPRINT',
+      time_slot: '12:00 AM - 02:00 AM',
+      title: 'Midnight Makers’ Hour',
+      description: 'A midnight community break with snacks, music, and an optional rapid-build challenge before squads return to work.',
+      badge_text: 'MIDNIGHT EVENT',
+      badge_color: 'orange',
       display_order: 7,
       is_active: true,
       created_at: '2026-10-20T00:00:00.000Z',
@@ -182,13 +182,13 @@ const mockStorage = {
     {
       id: 'sch-8',
       edition_slug: '2026',
-      day_number: 2,
-      day_label: 'DAY 02 // SUNDAY MORNING TO VALEDICTORY',
-      time_slot: '10:00 AM - 01:00 PM',
-      title: 'Grand Jury Evaluations & Live Demonstrations',
-      description: 'Squads pitch directly to industry jury panels with working hardware and live software tests. Strictly no mock slide decks.',
-      badge_text: 'STAGE JURY',
-      badge_color: 'indigo',
+      day_number: 1,
+      day_label: 'DAY 01 // SATURDAY // MAIN PROGRAMME & OVERNIGHT SPRINT',
+      time_slot: '04:30 AM - 05:30 AM',
+      title: 'Early-Morning Firecamp & Recharge',
+      description: 'A supervised early-morning firecamp and recharge break for overnight builders; workspace activity continues for squads that opt out.',
+      badge_text: 'FIRECAMP',
+      badge_color: 'emerald',
       display_order: 8,
       is_active: true,
       created_at: '2026-10-20T00:00:00.000Z',
@@ -198,10 +198,10 @@ const mockStorage = {
       id: 'sch-9',
       edition_slug: '2026',
       day_number: 2,
-      day_label: 'DAY 02 // SUNDAY MORNING TO VALEDICTORY',
-      time_slot: '01:30 PM - 02:30 PM',
-      title: 'Valedictory & Spot Cheque Disbursement',
-      description: 'Closing ceremony, grand prize announcements, on-stage Spot Cheque handover, and internship letter awards.',
+      day_label: 'DAY 02 // SUNDAY MORNING // FINALE & AWARDS',
+      time_slot: '07:00 AM - 10:00 AM',
+      title: 'Final Review, Prize Distribution & Valedictory',
+      description: 'Final submission review, selected live demonstrations, winner recognition, prize distribution, spot-cheque handover, and closing remarks.',
       badge_text: 'AWARDS CEREMONY',
       badge_color: 'emerald',
       display_order: 9,
@@ -1787,6 +1787,40 @@ export class DatabaseService {
     return { assignments, incidents, counts: { squads: mockStorage.teams.filter((team: any) => team.edition_slug === editionSlug).length, builders: mockStorage.participants.length, verifiedVisitors: ((mockStorage as any).visitors || []).filter((visitor: any) => visitor.edition_slug === editionSlug && visitor.verified_at).length } };
   }
 
+  async getCoordinatorSummary(editionSlug: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const [squadsResult, buildersResult, visitorsResult] = await Promise.all([
+        this.client.from('teams').select('id', { count: 'exact', head: true }).eq('edition_slug', editionSlug),
+        this.client.from('participants').select('id', { count: 'exact', head: true }).eq('edition_slug', editionSlug),
+        this.client.from('visitors').select('id', { count: 'exact', head: true }).eq('edition_slug', editionSlug).not('verified_at', 'is', null),
+      ]);
+      for (const result of [squadsResult, buildersResult, visitorsResult]) if (result.error) throw new Error(result.error.message);
+      return { squads: squadsResult.count || 0, builders: buildersResult.count || 0, verifiedVisitors: visitorsResult.count || 0 };
+    }
+    return { squads: mockStorage.teams.filter((team: any) => team.edition_slug === editionSlug).length, builders: mockStorage.participants.length, verifiedVisitors: ((mockStorage as any).visitors || []).filter((visitor: any) => visitor.edition_slug === editionSlug && visitor.verified_at).length };
+  }
+
+  async listCoordinatorAssignments(coordinatorId: string, editionSlug: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('coordinator_assignments').select('id, assignment_type, zone, shift_start, shift_end, instructions, status, completion_note, updated_at').eq('edition_slug', editionSlug).eq('coordinator_id', coordinatorId).order('shift_start', { ascending: true, nullsFirst: false });
+      if (error) throw new Error(error.message);
+      return data || [];
+    }
+    return mockStorage.coordinatorAssignments.filter((item: any) => item.edition_slug === editionSlug && item.coordinator_id === coordinatorId);
+  }
+
+  async listCoordinatorIncidents(coordinatorId: string, editionSlug: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('operational_incidents').select('id, title, description, zone, severity, status, created_at, updated_at').eq('edition_slug', editionSlug).or(`reported_by.eq.${coordinatorId},assigned_to.eq.${coordinatorId}`).order('created_at', { ascending: false }).limit(30);
+      if (error) throw new Error(error.message);
+      return data || [];
+    }
+    return mockStorage.operationalIncidents.filter((item: any) => item.edition_slug === editionSlug && (item.reported_by === coordinatorId || item.assigned_to === coordinatorId));
+  }
+
   async updateCoordinatorAssignment(id: string, coordinatorId: string, status: string, completionNote?: string) {
     this.assertCanExecute();
     const changes = { status, completion_note: completionNote || null, updated_at: new Date().toISOString() };
@@ -1800,11 +1834,24 @@ export class DatabaseService {
     return assignment || null;
   }
 
-  async createCoordinatorAssignment(params: { editionSlug: string; coordinatorId: string; assignmentType: string; zone: string; shiftStart?: string | null; shiftEnd?: string | null; instructions: string; createdBy: string }) {
+  async createCoordinatorAssignment(params: { editionSlug: string; coordinatorId?: string | null; assignmentType: string; zone: string; shiftStart?: string | null; shiftEnd?: string | null; instructions: string; createdBy: string }) {
     this.assertCanExecute();
-    const record = { edition_slug: params.editionSlug, coordinator_id: params.coordinatorId, assignment_type: params.assignmentType, zone: params.zone, shift_start: params.shiftStart || null, shift_end: params.shiftEnd || null, instructions: params.instructions, created_by: params.createdBy };
+    const record = { edition_slug: params.editionSlug, coordinator_id: params.coordinatorId || null, assignment_type: params.assignmentType, zone: params.zone, shift_start: params.shiftStart || null, shift_end: params.shiftEnd || null, instructions: params.instructions, created_by: params.createdBy };
     if (this.isLive && this.client) { const { data, error } = await this.client.from('coordinator_assignments').insert(record).select().single(); if (error) throw new Error(error.message); return data; }
-    const assignment = { id: `coord_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, ...record, status: 'assigned', completion_note: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }; mockStorage.coordinatorAssignments.push(assignment); return assignment;
+    const assignment = { id: `coord_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, ...record, status: params.coordinatorId ? 'assigned' : 'unassigned', completion_note: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }; mockStorage.coordinatorAssignments.push(assignment); return assignment;
+  }
+
+  async reassignCoordinatorAssignment(id: string, coordinatorId?: string | null) {
+    this.assertCanExecute();
+    const changes = { coordinator_id: coordinatorId || null, status: coordinatorId ? 'assigned' : 'unassigned', completion_note: null, updated_at: new Date().toISOString() };
+    if (this.isLive && this.client) { const { data, error } = await this.client.from('coordinator_assignments').update(changes).eq('id', id).select().maybeSingle(); if (error) throw new Error(error.message); return data; }
+    const assignment = mockStorage.coordinatorAssignments.find((item: any) => item.id === id) as any; if (assignment) Object.assign(assignment, changes); return assignment || null;
+  }
+
+  async removeCoordinatorAssignment(id: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) { const { error, count } = await this.client.from('coordinator_assignments').delete({ count: 'exact' }).eq('id', id); if (error) throw new Error(error.message); return (count || 0) > 0; }
+    const index = mockStorage.coordinatorAssignments.findIndex((item: any) => item.id === id); if (index < 0) return false; mockStorage.coordinatorAssignments.splice(index, 1); return true;
   }
 
   async listCoordinatorOperations(editionSlug: string) {

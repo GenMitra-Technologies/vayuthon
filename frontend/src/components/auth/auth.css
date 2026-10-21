@@ -104,3 +104,10 @@
   align-items: center;
   gap: 8px;
 }
+
+@media (max-width: 420px) {
+  .auth-card { padding: 24px 18px; }
+  .auth-grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .auth-tabs { overflow-x: auto; overscroll-behavior-x: contain; }
+  .auth-tab-btn { min-width: 132px; flex: 0 0 auto; }
+}

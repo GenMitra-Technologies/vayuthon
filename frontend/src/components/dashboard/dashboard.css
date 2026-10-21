@@ -248,6 +248,31 @@
   line-height: 1.55;
 }
 
+/* Coordinator task creation uses labelled fields instead of bare controls,
+   so the form remains legible and contained at every dashboard width. */
+.coordinator-task-form {
+  width: min(100%, 760px);
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+}
+.coordinator-task-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.coordinator-task-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: #334155;
+  font: 700 11px 'Fira Code', monospace;
+}
+.coordinator-task-field > span { display: flex; align-items: baseline; gap: 6px; }
+.coordinator-task-field em { color: #94A3B8; font-style: normal; font-weight: 500; }
+.coordinator-task-field-wide { grid-column: 1 / -1; }
+.coordinator-task-actions { display: flex; }
+
 .dashboard-status-pill {
   display: inline-flex;
   align-items: center;
@@ -428,13 +453,34 @@
   flex: 1;
   min-width: 0;
   width: 100%;
+  max-width: 100%;
   box-sizing: border-box;
 }
 
 /* Inline dashboard panels use flexible grids and tables. Prevent one long
    email, URL, or data card from widening the workspace beyond its column. */
-.dash-main-area > * { min-width: 0; }
+.dash-main-area > * { min-width: 0; max-width: 100%; }
 .dash-main-area :is(p, strong, td, th, span) { overflow-wrap: anywhere; }
+
+/* Dashboard views are largely composed from local inline flex/grid layouts.
+   Apply a safe responsive baseline so an unwrapped action row, form field, or
+   long value cannot widen the page while the browser is resized. Data tables
+   retain their own explicit scroll wrappers. */
+.dash-main-area :is(form, fieldset, label) { min-width: 0; max-width: 100%; }
+.dash-main-area :is(input, select, textarea) { max-width: 100%; box-sizing: border-box; }
+.dash-main-area [style*="display: flex"] { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.dash-main-area [style*="display: grid"] { min-width: 0; max-width: 100%; }
+
+/* Tab bars deliberately preserve their labels on one line and scroll inside
+   their own row rather than overflowing the dashboard canvas. */
+.dashboard-tab-row {
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 1px 3px 5px 1px;
+}
+.dashboard-tab-row > button { flex: 0 0 auto; white-space: nowrap; }
 
 /* Role workspaces: keep empty and locked states concise, aligned, and visually
    consistent with the VAYUTHON dashboard rather than stretching a notice over
@@ -710,6 +756,8 @@
    useful and can overflow once the dashboard padding is accounted for. */
 @media (max-width: 700px) {
   .dashboard-panel { padding: 20px; }
+  .coordinator-task-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .coordinator-task-field-wide { grid-column: auto; }
   .visitor-form-grid { grid-template-columns: 1fr; }
   .visitor-form-wide { grid-column: auto; }
   .visitor-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

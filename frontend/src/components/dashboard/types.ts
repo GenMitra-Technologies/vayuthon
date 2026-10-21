@@ -122,6 +122,8 @@ export type DashboardSection =
   | 'onboarderVisitorList'
   | 'onboarderCollections'
   | 'coordinator'
+  | 'coordinatorTasks'
+  | 'coordinatorIncidents'
   | 'admin';
 export type DashboardTab = DashboardSection; // Backwards-compatible alias
 

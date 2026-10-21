@@ -7,9 +7,23 @@ coordinatorRouter.use('*', requireAuth(['coordinator', 'admin']));
 
 coordinatorRouter.get('/overview', async (c) => {
   try {
-    const overview = await new DatabaseService(c.env).getCoordinatorOverview(c.get('user').id, c.env.EDITION_SLUG || '2026');
-    return c.json({ success: true, ...overview });
+    const counts = await new DatabaseService(c.env).getCoordinatorSummary(c.env.EDITION_SLUG || '2026');
+    return c.json({ success: true, counts });
   } catch (err: any) { return c.json({ success: false, error: err.message || 'Unable to load coordinator operations.' }, 500); }
+});
+
+coordinatorRouter.get('/assignments', async (c) => {
+  try {
+    const assignments = await new DatabaseService(c.env).listCoordinatorAssignments(c.get('user').id, c.env.EDITION_SLUG || '2026');
+    return c.json({ success: true, assignments });
+  } catch (err: any) { return c.json({ success: false, error: err.message || 'Unable to load assignments.' }, 500); }
+});
+
+coordinatorRouter.get('/incidents', async (c) => {
+  try {
+    const incidents = await new DatabaseService(c.env).listCoordinatorIncidents(c.get('user').id, c.env.EDITION_SLUG || '2026');
+    return c.json({ success: true, incidents });
+  } catch (err: any) { return c.json({ success: false, error: err.message || 'Unable to load incidents.' }, 500); }
 });
 
 coordinatorRouter.patch('/assignments/:id', async (c) => {
