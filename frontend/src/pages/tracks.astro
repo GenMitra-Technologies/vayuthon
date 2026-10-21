@@ -302,12 +302,26 @@ import Layout from '../layouts/Layout.astro';
       padding: 12px 14px;
     }
     .spark-ideas-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      cursor: pointer;
+      user-select: none;
       font-family: var(--font-mono);
       font-size: 10px;
       font-weight: 700;
       color: var(--brand-indigo);
       letter-spacing: 0.05em;
       margin-bottom: 6px;
+    }
+    .spark-ideas-title::after {
+      content: '+';
+      font-size: 15px;
+      line-height: 1;
+    }
+    .spark-ideas-title[aria-expanded='true']::after {
+      content: '−';
     }
     .spark-ideas-box ul {
       list-style: disc;
@@ -320,6 +334,9 @@ import Layout from '../layouts/Layout.astro';
       color: var(--text-body);
       line-height: 1.45;
     }
+    .spark-ideas-title[aria-expanded='false'] + ul {
+      display: none;
+    }
 
     @media (max-width: 900px) {
       .sparks-container {
@@ -327,4 +344,25 @@ import Layout from '../layouts/Layout.astro';
       }
     }
   </style>
+
+  <script>
+    document.querySelectorAll<HTMLElement>('.spark-ideas-title').forEach((title) => {
+      title.setAttribute('role', 'button');
+      title.setAttribute('tabindex', '0');
+      title.setAttribute('aria-expanded', 'false');
+
+      const toggle = () => {
+        const expanded = title.getAttribute('aria-expanded') === 'true';
+        title.setAttribute('aria-expanded', String(!expanded));
+      };
+
+      title.addEventListener('click', toggle);
+      title.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          toggle();
+        }
+      });
+    });
+  </script>
 </Layout>
