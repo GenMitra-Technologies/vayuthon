@@ -96,8 +96,8 @@ export default function AdminPanel({
   const [removingAssignmentId, setRemovingAssignmentId] = useState<string | null>(null);
   const apiBase =
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    (import.meta as any).env?.PUBLIC_API_URL ||
-    'http://localhost:8787';
+    import.meta.env.PUBLIC_API_URL ||
+    'https://vayuthon-api.genmitratechnologies.workers.dev';
 
   const roleColors: Record<string, { bg: string; text: string; border: string }> = {
     admin: { bg: '#FEE2E2', text: '#DC2626', border: '#FCA5A5' },

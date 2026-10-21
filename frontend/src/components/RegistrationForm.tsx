@@ -176,8 +176,8 @@ export default function RegistrationForm({
     try {
       const apiBase =
         (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-        (import.meta as any).env?.PUBLIC_API_URL ||
-        'http://localhost:8787';
+        import.meta.env.PUBLIC_API_URL ||
+        'https://vayuthon-api.genmitratechnologies.workers.dev';
 
       const token = authToken ?? (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
@@ -235,8 +235,8 @@ export default function RegistrationForm({
     try {
       const apiBase =
         (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-        (import.meta as any).env?.PUBLIC_API_URL ||
-        'http://localhost:8787';
+        import.meta.env.PUBLIC_API_URL ||
+        'https://vayuthon-api.genmitratechnologies.workers.dev';
 
       const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
 

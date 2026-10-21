@@ -27,8 +27,8 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
 
   const apiBase =
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    (import.meta as any).env?.PUBLIC_API_URL ||
-    'http://localhost:8787';
+    import.meta.env.PUBLIC_API_URL ||
+    'https://vayuthon-api.genmitratechnologies.workers.dev';
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

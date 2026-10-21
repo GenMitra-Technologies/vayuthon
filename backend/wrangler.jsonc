@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "vayuthon-v2-api",
+  "name": "vayuthon-api-local",
   "main": "src/index.ts",
   "compatibility_date": "2025-02-24",
   "compatibility_flags": ["nodejs_compat"],
@@ -36,14 +36,15 @@
         }
       ]
     },
-    "production": {
-      "name": "vayuthon-v2-api-production",
+    "live": {
+      "name": "vayuthon-api",
       "vars": {
         "EDITION_SLUG": "2026",
         "ENVIRONMENT": "production",
         "ALLOW_SIMULATED_PAYMENTS": "false",
-        "PUBLIC_SITE_URL": "https://vayuthon.genmitra.com",
-        "API_BASE_URL": "https://vayuthon-v2-api.genmitratechnologies.workers.dev"
+        "ALLOWED_ORIGINS": "https://vayuthon.pages.dev",
+        "PUBLIC_SITE_URL": "https://vayuthon.pages.dev",
+        "API_BASE_URL": "https://vayuthon-api.genmitratechnologies.workers.dev"
       },
       "ratelimits": [
         {
