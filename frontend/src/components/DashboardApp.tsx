@@ -21,6 +21,7 @@ import VolunteerOps from './dashboard/sidebar/VolunteerOps';
 import VolunteerScanner from './dashboard/sidebar/VolunteerScanner';
 import VisitorVerificationDesk from './dashboard/sidebar/VisitorVerificationDesk';
 import CoordinatorDesk from './dashboard/sidebar/CoordinatorDesk';
+import CoordinatorContentDesk from './dashboard/sidebar/CoordinatorContentDesk';
 import AdminPanel from './dashboard/sidebar/AdminPanel';
 import CheckInPass from './dashboard/sidebar/CheckInPass';
 import StaffOverview from './dashboard/sidebar/StaffOverview';
@@ -38,7 +39,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   mentor: ['mentor', 'mentorTeams'],
   volunteer: ['volunteer', 'volunteerScan', 'volunteerVisitors', 'volunteerRoster'],
   onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections'],
-  coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents'],
+  coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent'],
   admin: ['admin'],
 };
 
@@ -106,6 +107,7 @@ export default function DashboardApp() {
   const [scorePres, setScorePres] = useState<number>(20);
   const [evalFeedback, setEvalFeedback] = useState('');
   const [savingScore, setSavingScore] = useState(false);
+  const [coordinatorCapabilities, setCoordinatorCapabilities] = useState<{ canManageOperations: boolean; canManageContent: boolean } | null>(null);
 
   const apiBase =
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
@@ -264,6 +266,24 @@ export default function DashboardApp() {
         // unnecessary public configuration request for every staff workspace.
         fetchEventConfig();
         fetchMyTeam(authToken, 'overview');
+      } else if (confirmedUser.role === 'coordinator') {
+        try {
+          const capabilityResponse = await fetch(`${apiBase}/api/coordinator/capabilities`, { headers: { Authorization: `Bearer ${authToken}` } });
+          const capabilityData = await capabilityResponse.json();
+          if (!capabilityResponse.ok || !capabilityData.success) throw new Error('Unable to load coordinator access');
+          const capabilities = capabilityData.capabilities;
+          setCoordinatorCapabilities(capabilities);
+          setActiveTab((current) => {
+            const operationsTab = current === 'coordinator' || current === 'coordinatorTasks' || current === 'coordinatorIncidents';
+            if (operationsTab && !capabilities.canManageOperations) return 'coordinatorContent';
+            if (current === 'coordinatorContent' && !capabilities.canManageContent) return 'coordinator';
+            return current;
+          });
+        } catch {
+          // Keep established operations access available while a non-critical
+          // capability lookup is temporarily unavailable.
+          setCoordinatorCapabilities({ canManageOperations: true, canManageContent: false });
+        }
       }
     } catch (e) {
       localStorage.removeItem('vayuthon_token');
@@ -611,6 +631,7 @@ export default function DashboardApp() {
           judgeCount={judgeAssignmentCount}
           mentorCount={mentorAssignmentCount}
           volunteerCount={volunteerSummary.totalParticipants}
+          coordinatorCapabilities={coordinatorCapabilities}
           onLogout={handleLogout}
           adminSubView={adminSubView}
           setAdminSubView={setAdminSubView}
@@ -832,6 +853,7 @@ export default function DashboardApp() {
           {activeTab === 'coordinator' && user?.role === 'coordinator' && <CoordinatorDesk apiBase={apiBase} token={token} view="overview" />}
           {activeTab === 'coordinatorTasks' && user?.role === 'coordinator' && <CoordinatorDesk apiBase={apiBase} token={token} view="tasks" />}
           {activeTab === 'coordinatorIncidents' && user?.role === 'coordinator' && <CoordinatorDesk apiBase={apiBase} token={token} view="incidents" />}
+          {activeTab === 'coordinatorContent' && user?.role === 'coordinator' && <CoordinatorContentDesk apiBase={apiBase} token={token} />}
 
           {/* SIDEBAR VIEW 6: ADMIN PANEL & OPERATIONS CONSOLE (Strictly admin) */}
           {activeTab === 'admin' && user?.role === 'admin' && (

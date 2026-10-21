@@ -341,11 +341,15 @@ adminRouter.post('/staff', async (c) => {
   }
 
   const allowedRoles = ['judge', 'mentor', 'volunteer', 'onboarder', 'coordinator'];
+  const coordinatorWorkstreams = ['operations', 'content', 'both'];
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
   const password = typeof body.password === 'string' ? body.password : '';
   if (!/^\S+@\S+\.\S+$/.test(email) || fullName.length < 2 || password.length < 8 || !allowedRoles.includes(body.role)) {
     return c.json({ success: false, error: 'Provide a name, valid email, temporary password (8+ characters), and a staff role.' }, 400);
+  }
+  if (body.role === 'coordinator' && body.coordinatorWorkstream && !coordinatorWorkstreams.includes(body.coordinatorWorkstream)) {
+    return c.json({ success: false, error: 'Invalid coordinator workstream.' }, 400);
   }
 
   const db = new DatabaseService(c.env);
@@ -358,6 +362,12 @@ adminRouter.post('/staff', async (c) => {
       phone: typeof body.phone === 'string' ? body.phone.trim() : undefined,
       organization: typeof body.organization === 'string' ? body.organization.trim() : undefined,
     });
+    if (body.role === 'coordinator') {
+      const workstream = body.coordinatorWorkstream;
+      const canManageOperations = workstream !== 'content';
+      const canManageContent = workstream === 'content' || workstream === 'both';
+      await db.setCoordinatorCapabilities(result.user.id, { canManageOperations, canManageContent });
+    }
     return c.json({
       success: true,
       message: `${body.role} account added successfully. Share the temporary password securely.`,
@@ -373,9 +383,25 @@ adminRouter.get('/coordinator-operations', async (c) => {
   try {
     const db = new DatabaseService(c.env);
     const [operations, profiles] = await Promise.all([db.listCoordinatorOperations(c.env.EDITION_SLUG || '2026'), db.listAllUsers()]);
-    const coordinators = profiles.filter((profile: any) => profile.role === 'coordinator').map((profile: any) => ({ id: profile.id, fullName: profile.full_name, email: profile.email }));
+    const coordinatorProfiles = profiles.filter((profile: any) => profile.role === 'coordinator');
+    const capabilities = await db.listCoordinatorCapabilities(coordinatorProfiles.map((profile: any) => profile.id));
+    const coordinators = coordinatorProfiles.map((profile: any) => ({ id: profile.id, fullName: profile.full_name, email: profile.email, ...capabilities[profile.id] }));
     return c.json({ success: true, coordinators, ...operations });
   } catch (err: any) { return c.json({ success: false, error: err.message || 'Unable to load coordinator operations.' }, 500); }
+});
+
+adminRouter.put('/coordinator-capabilities/:id', async (c) => {
+  const body: any = await c.req.json().catch(() => null);
+  const canManageOperations = body?.canManageOperations === true;
+  const canManageContent = body?.canManageContent === true;
+  if (!canManageOperations && !canManageContent) return c.json({ success: false, error: 'Select at least one coordinator workstream.' }, 400);
+  try {
+    const db = new DatabaseService(c.env);
+    const profile = await db.getProfile(c.req.param('id'));
+    if (!profile || profile.role !== 'coordinator') return c.json({ success: false, error: 'Capabilities can only be set for a coordinator.' }, 400);
+    const capabilities = await db.setCoordinatorCapabilities(c.req.param('id'), { canManageOperations, canManageContent });
+    return c.json({ success: true, capabilities });
+  } catch (err: any) { return c.json({ success: false, error: err.message || 'Unable to update coordinator capabilities.' }, 500); }
 });
 
 adminRouter.post('/coordinator-assignments', async (c) => {
@@ -389,7 +415,7 @@ adminRouter.post('/coordinator-assignments', async (c) => {
   if (!['zone', 'shift', 'session', 'volunteers', 'resources', 'announcements'].includes(assignmentType) || instructions.length < 3 || instructions.length > 1500 || (shiftStart && Number.isNaN(Date.parse(shiftStart))) || (shiftEnd && Number.isNaN(Date.parse(shiftEnd))) || (shiftStart && shiftEnd && Date.parse(shiftEnd) <= Date.parse(shiftStart))) return c.json({ success: false, error: 'Provide a task type, valid instructions, and valid shift times.' }, 400);
   try {
     const db = new DatabaseService(c.env);
-    if (coordinatorId) { const profile = await db.getProfile(coordinatorId); if (!profile || profile.role !== 'coordinator') return c.json({ success: false, error: 'Tasks can only be assigned to a coordinator account.' }, 400); }
+    if (coordinatorId) { const profile = await db.getProfile(coordinatorId); const capabilities = await db.getCoordinatorCapabilities(coordinatorId); if (!profile || profile.role !== 'coordinator' || !capabilities.can_manage_operations) return c.json({ success: false, error: 'Tasks can only be assigned to an operations coordinator.' }, 400); }
     const assignment = await db.createCoordinatorAssignment({ editionSlug: c.env.EDITION_SLUG || '2026', coordinatorId, assignmentType, zone, shiftStart, shiftEnd, instructions, createdBy: c.get('user').id });
     return c.json({ success: true, assignment }, 201);
   } catch (err: any) { return c.json({ success: false, error: err.message || 'Unable to create assignment.' }, 500); }
@@ -400,7 +426,7 @@ adminRouter.patch('/coordinator-assignments/:id', async (c) => {
   const coordinatorId = typeof body?.coordinatorId === 'string' && body.coordinatorId ? body.coordinatorId : null;
   try {
     const db = new DatabaseService(c.env);
-    if (coordinatorId) { const profile = await db.getProfile(coordinatorId); if (!profile || profile.role !== 'coordinator') return c.json({ success: false, error: 'Tasks can only be reassigned to a coordinator account.' }, 400); }
+    if (coordinatorId) { const profile = await db.getProfile(coordinatorId); const capabilities = await db.getCoordinatorCapabilities(coordinatorId); if (!profile || profile.role !== 'coordinator' || !capabilities.can_manage_operations) return c.json({ success: false, error: 'Tasks can only be reassigned to an operations coordinator.' }, 400); }
     const assignment = await db.reassignCoordinatorAssignment(c.req.param('id'), coordinatorId);
     if (!assignment) return c.json({ success: false, error: 'Assignment not found.' }, 404);
     return c.json({ success: true, assignment });

@@ -124,6 +124,7 @@ export type DashboardSection =
   | 'coordinator'
   | 'coordinatorTasks'
   | 'coordinatorIncidents'
+  | 'coordinatorContent'
   | 'admin';
 export type DashboardTab = DashboardSection; // Backwards-compatible alias
 

@@ -73,6 +73,7 @@ const mockStorage = {
   staffAssignments: [] as Array<Record<string, unknown>>,
   coordinatorAssignments: [] as Array<Record<string, unknown>>,
   operationalIncidents: [] as Array<Record<string, unknown>>,
+  coordinatorCapabilities: {} as Record<string, { can_manage_operations: boolean; can_manage_content: boolean; updated_at: string }>,
   scheduleItems: [
     {
       id: 'sch-1',
@@ -1852,6 +1853,39 @@ export class DatabaseService {
     this.assertCanExecute();
     if (this.isLive && this.client) { const { error, count } = await this.client.from('coordinator_assignments').delete({ count: 'exact' }).eq('id', id); if (error) throw new Error(error.message); return (count || 0) > 0; }
     const index = mockStorage.coordinatorAssignments.findIndex((item: any) => item.id === id); if (index < 0) return false; mockStorage.coordinatorAssignments.splice(index, 1); return true;
+  }
+
+  async getCoordinatorCapabilities(coordinatorId: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('coordinator_capabilities').select('can_manage_operations, can_manage_content').eq('coordinator_id', coordinatorId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data || { can_manage_operations: true, can_manage_content: false };
+    }
+    return mockStorage.coordinatorCapabilities[coordinatorId] || { can_manage_operations: true, can_manage_content: false };
+  }
+
+  async listCoordinatorCapabilities(coordinatorIds: string[]) {
+    this.assertCanExecute();
+    if (!coordinatorIds.length) return {} as Record<string, any>;
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('coordinator_capabilities').select('coordinator_id, can_manage_operations, can_manage_content').in('coordinator_id', coordinatorIds);
+      if (error) throw new Error(error.message);
+      return Object.fromEntries((data || []).map((item: any) => [item.coordinator_id, item]));
+    }
+    return Object.fromEntries(coordinatorIds.map((id) => [id, mockStorage.coordinatorCapabilities[id] || { can_manage_operations: true, can_manage_content: false }]));
+  }
+
+  async setCoordinatorCapabilities(coordinatorId: string, capabilities: { canManageOperations: boolean; canManageContent: boolean }) {
+    this.assertCanExecute();
+    const record = { coordinator_id: coordinatorId, can_manage_operations: capabilities.canManageOperations, can_manage_content: capabilities.canManageContent, updated_at: new Date().toISOString() };
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('coordinator_capabilities').upsert(record).select('can_manage_operations, can_manage_content').single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    mockStorage.coordinatorCapabilities[coordinatorId] = record;
+    return record;
   }
 
   async listCoordinatorOperations(editionSlug: string) {

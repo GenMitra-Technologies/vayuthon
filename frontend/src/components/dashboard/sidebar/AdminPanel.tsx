@@ -88,6 +88,7 @@ export default function AdminPanel({
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
   const [staffRole, setStaffRole] = useState<'judge' | 'mentor' | 'volunteer' | 'onboarder' | 'coordinator'>('mentor');
+  const [staffCoordinatorWorkstream, setStaffCoordinatorWorkstream] = useState<'operations' | 'content' | 'both'>('operations');
   const [addingStaff, setAddingStaff] = useState(false);
   const [assignmentEmail, setAssignmentEmail] = useState('');
   const [assignmentType, setAssignmentType] = useState<'mentor' | 'jury'>('mentor');
@@ -218,11 +219,11 @@ export default function AdminPanel({
       const res = await fetch(`${apiBase}/api/admin/staff`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ fullName: staffName, email: staffEmail, password: staffPassword, role: staffRole }),
+        body: JSON.stringify({ fullName: staffName, email: staffEmail, password: staffPassword, role: staffRole, coordinatorWorkstream: staffRole === 'coordinator' ? staffCoordinatorWorkstream : undefined }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Unable to add staff account.');
-      setStaffName(''); setStaffEmail(''); setStaffPassword('');
+      setStaffName(''); setStaffEmail(''); setStaffPassword(''); setStaffCoordinatorWorkstream('operations');
       onRefresh?.();
     } catch (error: any) {
       alert(error.message || 'Unable to add staff account.');
@@ -1105,6 +1106,7 @@ export default function AdminPanel({
             <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as typeof staffRole)} style={{ padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }}>
               <option value="mentor">Mentor</option><option value="judge">Judge</option><option value="volunteer">Volunteer</option><option value="onboarder">Onboarder</option><option value="coordinator">Coordinator</option>
             </select>
+            {staffRole === 'coordinator' && <select value={staffCoordinatorWorkstream} onChange={(e) => setStaffCoordinatorWorkstream(e.target.value as typeof staffCoordinatorWorkstream)} aria-label="Coordinator workstream" style={{ padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }}><option value="operations">Operations</option><option value="content">Content</option><option value="both">Operations + content</option></select>}
             <button type="submit" className="btn-builder" disabled={addingStaff} style={{ padding: '8px 12px', cursor: 'pointer' }}>{addingStaff ? 'Adding…' : 'Add staff'}</button>
           </form>
           {/* Role Distribution Metrics Row */}

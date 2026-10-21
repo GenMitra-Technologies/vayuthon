@@ -458,6 +458,32 @@ test('Coordinator: sees only assigned work and can report incidents', async () =
   assert.equal(incident.status, 201);
 });
 
+test('Coordinator workstreams restrict operations and permit content publication', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const contentCoordinator = await db.signUpUser({ email: `content_coord_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Content Coordinator', role: 'coordinator' });
+  await db.setCoordinatorCapabilities(contentCoordinator.user.id, { canManageOperations: false, canManageContent: true });
+  const coordinatorHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${contentCoordinator.session.access_token}` };
+
+  const capabilities = await app.request('/api/coordinator/capabilities', { headers: coordinatorHeaders }, mockEnv);
+  assert.equal(capabilities.status, 200);
+  assert.deepEqual((await capabilities.json()).capabilities, { canManageOperations: false, canManageContent: true });
+  const overview = await app.request('/api/coordinator/overview', { headers: coordinatorHeaders }, mockEnv);
+  assert.equal(overview.status, 403);
+  const content = await app.request('/api/coordinator/content/announcements', { headers: coordinatorHeaders }, mockEnv);
+  assert.equal(content.status, 200);
+  const contentBody = await content.json();
+  assert.ok(contentBody.items.length > 0);
+
+  const publication = await app.request(`/api/coordinator/content/announcements/${contentBody.items[0].id}`, { method: 'PATCH', headers: coordinatorHeaders, body: JSON.stringify({ isActive: false }) }, mockEnv);
+  assert.equal(publication.status, 200);
+  assert.equal((await publication.json()).item.is_active, false);
+
+  const adminHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` };
+  const assignment = await app.request('/api/admin/coordinator-assignments', { method: 'POST', headers: adminHeaders, body: JSON.stringify({ assignmentType: 'zone', coordinatorId: contentCoordinator.user.id, instructions: 'This must not be assigned.' }) }, mockEnv);
+  assert.equal(assignment.status, 400);
+});
+
 test('Admin: can reassign and unassign coordinator tasks', async () => {
   const db = new DatabaseService(mockEnv);
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;

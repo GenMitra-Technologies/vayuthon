@@ -16,6 +16,7 @@ interface DashboardSidebarProps {
   setAdminSubView?: (v: AdminSubView) => void;
   adminRegistrationCount?: number;
   adminUserCount?: number;
+  coordinatorCapabilities?: { canManageOperations: boolean; canManageContent: boolean } | null;
 }
 
 export default function DashboardSidebar({
@@ -33,6 +34,7 @@ export default function DashboardSidebar({
   setAdminSubView,
   adminRegistrationCount = 0,
   adminUserCount = 0,
+  coordinatorCapabilities,
 }: DashboardSidebarProps) {
   const currentSection = activeSection || activeTab || 'squad';
   const handleSelect = (section: DashboardSection) => {
@@ -224,7 +226,7 @@ export default function DashboardSidebar({
         )}
 
         {user?.role === 'coordinator' && (
-          <><button type="button" onClick={() => handleSelect('coordinator')} className={`dashboard-nav-btn ${currentSection === 'coordinator' ? 'active' : ''}`}><div className="nav-btn-content"><span>Overview</span></div></button><button type="button" onClick={() => handleSelect('coordinatorTasks')} className={`dashboard-nav-btn ${currentSection === 'coordinatorTasks' ? 'active' : ''}`}><div className="nav-btn-content"><span>My tasks</span></div></button><button type="button" onClick={() => handleSelect('coordinatorIncidents')} className={`dashboard-nav-btn ${currentSection === 'coordinatorIncidents' ? 'active' : ''}`}><div className="nav-btn-content"><span>Incidents</span></div></button></>
+          <>{coordinatorCapabilities?.canManageOperations !== false && <><button type="button" onClick={() => handleSelect('coordinator')} className={`dashboard-nav-btn ${currentSection === 'coordinator' ? 'active' : ''}`}><div className="nav-btn-content"><span>Overview</span></div></button><button type="button" onClick={() => handleSelect('coordinatorTasks')} className={`dashboard-nav-btn ${currentSection === 'coordinatorTasks' ? 'active' : ''}`}><div className="nav-btn-content"><span>My tasks</span></div></button><button type="button" onClick={() => handleSelect('coordinatorIncidents')} className={`dashboard-nav-btn ${currentSection === 'coordinatorIncidents' ? 'active' : ''}`}><div className="nav-btn-content"><span>Incidents</span></div></button></>}{coordinatorCapabilities?.canManageContent && <button type="button" onClick={() => handleSelect('coordinatorContent')} className={`dashboard-nav-btn ${currentSection === 'coordinatorContent' ? 'active' : ''}`}><div className="nav-btn-content"><span>Content</span></div></button>}</>
         )}
 
         {/* Admin Direct Navigation Menu (Replacing Admin Panel with Dashboard & direct menu items) */}
