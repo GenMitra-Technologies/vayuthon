@@ -115,6 +115,8 @@ export type DashboardSection =
   | 'onboarder'
   | 'onboarderPayments'
   | 'onboarderVisitors'
+  | 'onboarderVisitorList'
+  | 'onboarderCollections'
   | 'coordinator'
   | 'admin';
 export type DashboardTab = DashboardSection; // Backwards-compatible alias
@@ -124,6 +126,7 @@ export type AdminSubView =
   | 'squads'
   | 'users'
   | 'visitors'
+  | 'collections'
   | 'config'
   | 'schedule'
   | 'prizes'

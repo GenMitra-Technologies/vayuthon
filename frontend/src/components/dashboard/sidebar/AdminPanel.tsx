@@ -287,9 +287,15 @@ export default function AdminPanel({
       showExport: false,
     },
     visitors: {
-      tag: '// VISITOR ADMISSION & COLLECTIONS',
-      title: 'Visitor Register & Collections',
-      subtitle: 'Review visitor admissions and all cash and UPI collections recorded at onboarder desks.',
+      tag: '// VISITOR ADMISSION REGISTER',
+      title: 'Visitor List',
+      subtitle: 'Review all visitor admissions recorded at onboarder desks.',
+      showExport: false,
+    },
+    collections: {
+      tag: '// VISITOR COLLECTIONS',
+      title: 'Visitor Collections',
+      subtitle: 'Review cash and UPI visitor-admission collections separately from the visitor register.',
       showExport: false,
     },
     config: {
@@ -1295,7 +1301,8 @@ export default function AdminPanel({
         </div>
       )}
 
-      {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}
+      {activeSubView === 'collections' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="collections" />}
 
       {/* SUBVIEW 3: EVENT CONFIG */}
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} />}

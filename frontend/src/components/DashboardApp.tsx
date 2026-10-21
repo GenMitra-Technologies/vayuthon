@@ -25,6 +25,7 @@ import StaffOverview from './dashboard/sidebar/StaffOverview';
 import OnboarderDesk from './dashboard/sidebar/OnboarderDesk';
 import OnboarderPaymentDesk from './dashboard/sidebar/OnboarderPaymentDesk';
 import VisitorDesk from './dashboard/sidebar/VisitorDesk';
+import { OnboarderVisitorCollections, OnboarderVisitorList } from './dashboard/sidebar/VisitorReports';
 import './dashboard/dashboard.css';
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
@@ -33,7 +34,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   judge: ['judge', 'judgeQueue'],
   mentor: ['mentor', 'mentorTeams'],
   volunteer: ['volunteer', 'volunteerScan', 'volunteerRoster'],
-  onboarder: ['onboarder', 'onboarderPayments', 'onboarderVisitors'],
+  onboarder: ['onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections'],
   coordinator: ['coordinator'],
   admin: ['admin'],
 };
@@ -819,6 +820,8 @@ export default function DashboardApp() {
           )}
           {activeTab === 'onboarderPayments' && user?.role === 'onboarder' && <OnboarderPaymentDesk apiBase={apiBase} token={token} />}
           {activeTab === 'onboarderVisitors' && user?.role === 'onboarder' && <VisitorDesk apiBase={apiBase} token={token} />}
+          {activeTab === 'onboarderVisitorList' && user?.role === 'onboarder' && <OnboarderVisitorList apiBase={apiBase} token={token} />}
+          {activeTab === 'onboarderCollections' && user?.role === 'onboarder' && <OnboarderVisitorCollections apiBase={apiBase} token={token} />}
 
           {activeTab === 'coordinator' && user?.role === 'coordinator' && (
             <StaffOverview

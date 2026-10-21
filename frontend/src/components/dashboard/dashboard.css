@@ -266,6 +266,36 @@
   color: #15803D;
 }
 
+/* Visitor admission is split into registration, register, and collection views. */
+.visitor-admission-form { display: grid; gap: 18px; }
+.visitor-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.visitor-form-wide { grid-column: 1 / -1; }
+.visitor-payment-strip { display: flex; align-items: end; gap: 14px; flex-wrap: wrap; padding: 16px; border: 1px solid #E2E8F0; background: #F8FAFC; border-radius: 10px; }
+.visitor-payment-strip .dashboard-status-pill { margin: 0 4px 8px 0; }
+.visitor-payment-strip .form-label { flex: 1 1 220px; }
+.visitor-form-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.visitor-form-actions .btn-builder-orange { border: 0; cursor: pointer; }
+
+.visitor-report { display: grid; gap: 22px; }
+.visitor-report-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.visitor-refresh { flex: 0 0 auto; min-height: 36px; cursor: pointer; }
+.visitor-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.visitor-stat-grid article { min-width: 0; padding: 16px; border: 1px solid #CBD5E1; border-radius: 10px; background: #FFFFFF; }
+.visitor-stat-grid article span, .visitor-stat-grid article small { display: block; color: #64748B; font-size: 11px; line-height: 1.35; }
+.visitor-stat-grid article span { font: 800 10px 'Fira Code', monospace; text-transform: uppercase; letter-spacing: .04em; }
+.visitor-stat-grid article strong { display: block; margin: 6px 0 4px; color: #0B0F19; font: 800 24px/1 'Syne', sans-serif; }
+.visitor-stat-grid .visitor-stat-total { background: #0B0F19; border-color: #0B0F19; box-shadow: 3px 3px 0 #FF5500; }
+.visitor-stat-grid .visitor-stat-total span, .visitor-stat-grid .visitor-stat-total small { color: #CBD5E1; }
+.visitor-stat-grid .visitor-stat-total strong { color: #FFFFFF; }
+.visitor-table-scroll { width: 100%; overflow-x: auto; border: 1px solid #CBD5E1; border-radius: 10px; }
+.visitor-table { width: 100%; min-width: 840px; border-collapse: collapse; text-align: left; }
+.visitor-table th { padding: 12px 14px; background: #F8FAFC; border-bottom: 1px solid #CBD5E1; color: #475569; font: 800 10px 'Fira Code', monospace; text-transform: uppercase; }
+.visitor-table td { padding: 13px 14px; border-bottom: 1px solid #F1F5F9; color: #475569; font-size: 12px; vertical-align: top; }
+.visitor-table tbody tr:last-child td { border-bottom: 0; }
+.visitor-table strong { color: #0B0F19; font-size: 12px; }
+.visitor-table small { display: block; margin-top: 3px; color: #94A3B8; font: 10px 'Fira Code', monospace; }
+.visitor-error { margin: 0; padding: 10px 12px; border: 1px solid #FCA5A5; border-radius: 8px; background: #FEF2F2; color: #B91C1C; font-size: 12px; }
+
 /* Active Nav Button Badge adjustments */
 .dashboard-nav-btn.active .nav-status-active {
   background: #064E3B;
@@ -679,6 +709,11 @@
 /* Narrow tablets and landscape phones: a second card column is no longer
    useful and can overflow once the dashboard padding is accounted for. */
 @media (max-width: 700px) {
+  .dashboard-panel { padding: 20px; }
+  .visitor-form-grid { grid-template-columns: 1fr; }
+  .visitor-form-wide { grid-column: auto; }
+  .visitor-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
   .dash-main-area [style*="grid-template-columns"] {
     grid-template-columns: minmax(0, 1fr) !important;
   }
@@ -772,6 +807,15 @@
   .dash-stat-value {
     font-size: 13.5px;
   }
+
+  .visitor-report-head { flex-direction: column; }
+  .visitor-refresh { width: 100%; }
+  .visitor-payment-strip { align-items: stretch; }
+  .visitor-payment-strip .form-label { flex-basis: 100%; }
+  .visitor-form-actions { align-items: stretch; }
+  .visitor-form-actions .btn-builder-orange { width: 100%; }
+  .visitor-stat-grid { grid-template-columns: 1fr; }
+  .visitor-stat-grid article strong { font-size: 22px; }
 
   .judge-locked-state {
     flex-direction: column;

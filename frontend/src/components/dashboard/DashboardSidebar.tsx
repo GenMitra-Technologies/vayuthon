@@ -217,7 +217,7 @@ export default function DashboardSidebar({
         )}
 
         {user?.role === 'onboarder' && (
-          <><button type="button" onClick={() => handleSelect('onboarder')} className={`dashboard-nav-btn ${currentSection === 'onboarder' ? 'active' : ''}`}><div className="nav-btn-content"><span>Captain accounts</span></div></button><button type="button" onClick={() => handleSelect('onboarderPayments')} className={`dashboard-nav-btn ${currentSection === 'onboarderPayments' ? 'active' : ''}`}><div className="nav-btn-content"><span>Payment collection</span></div></button><button type="button" onClick={() => handleSelect('onboarderVisitors')} className={`dashboard-nav-btn ${currentSection === 'onboarderVisitors' ? 'active' : ''}`}><div className="nav-btn-content"><span>Visitor log</span></div></button></>
+          <><button type="button" onClick={() => handleSelect('onboarder')} className={`dashboard-nav-btn ${currentSection === 'onboarder' ? 'active' : ''}`}><div className="nav-btn-content"><span>Captain accounts</span></div></button><button type="button" onClick={() => handleSelect('onboarderPayments')} className={`dashboard-nav-btn ${currentSection === 'onboarderPayments' ? 'active' : ''}`}><div className="nav-btn-content"><span>Squad collection</span></div></button><div className="dash-nav-group-label">Visitor desk</div><button type="button" onClick={() => handleSelect('onboarderVisitors')} className={`dashboard-nav-btn ${currentSection === 'onboarderVisitors' ? 'active' : ''}`}><div className="nav-btn-content"><span>Register visitor</span></div></button><button type="button" onClick={() => handleSelect('onboarderVisitorList')} className={`dashboard-nav-btn ${currentSection === 'onboarderVisitorList' ? 'active' : ''}`}><div className="nav-btn-content"><span>Visitor list</span></div></button><button type="button" onClick={() => handleSelect('onboarderCollections')} className={`dashboard-nav-btn ${currentSection === 'onboarderCollections' ? 'active' : ''}`}><div className="nav-btn-content"><span>Visitor collections</span></div></button></>
         )}
 
         {user?.role === 'coordinator' && (
@@ -311,6 +311,21 @@ export default function DashboardSidebar({
               <div className="nav-btn-content">
                 <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
                 <span>Visitors</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSection?.('admin');
+                setActiveTab?.('admin');
+                setAdminSubView?.('collections');
+              }}
+              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'collections' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18" /><path d="m7 16 4-5 3 3 5-7" /></svg>
+                <span>Collections</span>
               </div>
             </button>
 
