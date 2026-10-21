@@ -3,6 +3,24 @@ import { DatabaseService } from '../services/supabase.ts';
 
 export const contentRouter = new Hono<{ Bindings: Record<string, string> }>();
 
+const publicSponsor = (sponsor: Record<string, unknown>) => ({
+  id: sponsor.id,
+  name: sponsor.name,
+  tier: sponsor.tier,
+  category: sponsor.category,
+  subtitle: sponsor.subtitle,
+  logo_url: sponsor.logo_url,
+  website_url: sponsor.website_url,
+  display_order: sponsor.display_order,
+  is_featured: sponsor.is_featured,
+  featured_message: sponsor.featured_message,
+  banner_url: sponsor.banner_url,
+  offer_url: sponsor.offer_is_approved === true ? sponsor.offer_url : null,
+  offer_label: sponsor.offer_is_approved === true ? sponsor.offer_label : null,
+  offer_description: sponsor.offer_is_approved === true ? sponsor.offer_description : null,
+  offer_instructions: sponsor.offer_is_approved === true ? sponsor.offer_instructions : null,
+});
+
 /**
  * GET /api/content/config
  * Public event operational status and general configuration
@@ -49,7 +67,7 @@ contentRouter.get('/sponsors', async (c) => {
   ]);
   return c.json({
     success: true,
-    sponsors,
+    sponsors: sponsors.map(publicSponsor),
     showPartnershipCategoriesWithSponsors: Boolean(config.show_partnership_categories_with_sponsors),
   });
 });

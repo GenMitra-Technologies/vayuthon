@@ -5,6 +5,93 @@ import { requireAuth } from '../middleware/auth.ts';
 
 export const adminRouter = new Hono<{ Bindings: Record<string, string> }>();
 
+const sponsorTiers = new Set(['title', 'platinum', 'diamond', 'gold', 'silver', 'associate', 'partner', 'technology', 'prize', 'hardware', 'knowledge', 'community']);
+
+const cleanOptionalText = (value: unknown, maxLength: number) => {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string') throw new Error('Sponsor text fields must be strings.');
+  const text = value.trim();
+  if (text.length > maxLength) throw new Error(`Sponsor text is limited to ${maxLength} characters.`);
+  return text || null;
+};
+
+const cleanOptionalUrl = (value: unknown, field: string, allowSiteAsset = false) => {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string') throw new Error(`${field} must be a URL.`);
+  const candidate = value.trim();
+  if (allowSiteAsset && candidate.startsWith('/')) return candidate;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== 'https:') throw new Error();
+    return url.toString();
+  } catch {
+    throw new Error(`${field} must be a secure HTTPS URL${allowSiteAsset ? ' or a site asset path beginning with /' : ''}.`);
+  }
+};
+
+const cleanOptionalTimestamp = (value: unknown, field: string) => {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) throw new Error(`${field} must be a valid date and time.`);
+  return new Date(value).toISOString();
+};
+
+const sponsorPayload = (body: Record<string, unknown>, partial = false) => {
+  const result: Record<string, unknown> = {};
+  const assignText = (key: string, max: number) => {
+    const value = cleanOptionalText(body[key], max);
+    if (value !== undefined) result[key] = value;
+  };
+  const assignUrl = (key: string, label: string, allowSiteAsset = false) => {
+    const value = cleanOptionalUrl(body[key], label, allowSiteAsset);
+    if (value !== undefined) result[key] = value;
+  };
+  const assignBoolean = (key: string) => {
+    if (body[key] !== undefined) {
+      if (typeof body[key] !== 'boolean') throw new Error(`${key} must be a boolean.`);
+      result[key] = body[key];
+    }
+  };
+
+  if (!partial || body.name !== undefined) {
+    const name = cleanOptionalText(body.name, 120);
+    if (!name || name.length < 2) throw new Error('Sponsor name must contain at least two characters.');
+    result.name = name;
+  }
+  if (!partial || body.tier !== undefined) {
+    if (typeof body.tier !== 'string' || !sponsorTiers.has(body.tier)) throw new Error('Select a valid sponsorship tier.');
+    result.tier = body.tier;
+  }
+  assignText('category', 80);
+  assignText('subtitle', 280);
+  assignText('featured_message', 320);
+  assignText('offer_label', 60);
+  assignText('offer_description', 500);
+  assignText('offer_instructions', 700);
+  assignUrl('logo_url', 'Logo URL', true);
+  assignUrl('banner_url', 'Banner artwork URL', true);
+  assignUrl('website_url', 'Official website URL');
+  assignUrl('offer_url', 'Offer URL');
+  ['is_active', 'is_confirmed', 'is_approved', 'is_featured', 'offer_is_approved'].forEach(assignBoolean);
+  if (body.display_order !== undefined) {
+    const order = Number(body.display_order);
+    if (!Number.isInteger(order) || order < 0 || order > 100000) throw new Error('Display priority must be a whole number between 0 and 100000.');
+    result.display_order = order;
+  }
+  const from = cleanOptionalTimestamp(body.published_from, 'Publication start');
+  const until = cleanOptionalTimestamp(body.published_until, 'Publication end');
+  if (from !== undefined) result.published_from = from;
+  if (until !== undefined) result.published_until = until;
+  const effectiveFrom = from === undefined ? null : from;
+  const effectiveUntil = until === undefined ? null : until;
+  if (effectiveFrom && effectiveUntil && new Date(effectiveUntil).getTime() <= new Date(effectiveFrom).getTime()) {
+    throw new Error('Publication end must be after the publication start.');
+  }
+  return result;
+};
+
 // Strict Bearer Auth middleware for admin endpoints (supports Supabase admin JWT and ADMIN_API_TOKEN)
 adminRouter.use('*', requireAuth(['admin']));
 
@@ -634,18 +721,28 @@ adminRouter.get('/sponsors', async (c) => {
 
 adminRouter.post('/sponsors', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
-  const body = await c.req.json();
+  let body: Record<string, unknown>;
+  try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed sponsor payload.' }, 400); }
   const db = new DatabaseService(c.env);
-  const sponsor = await db.createSponsor(editionSlug, body);
-  return c.json({ success: true, sponsor }, 201);
+  try {
+    const sponsor = await db.createSponsor(editionSlug, sponsorPayload(body));
+    return c.json({ success: true, sponsor }, 201);
+  } catch (error: any) {
+    return c.json({ success: false, error: error.message || 'Unable to create sponsor.' }, 400);
+  }
 });
 
 adminRouter.put('/sponsors/:id', async (c) => {
   const id = c.req.param('id');
-  const body = await c.req.json();
+  let body: Record<string, unknown>;
+  try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed sponsor payload.' }, 400); }
   const db = new DatabaseService(c.env);
-  const updated = await db.updateSponsor(id, body);
-  return c.json({ success: true, sponsor: updated });
+  try {
+    const updated = await db.updateSponsor(id, sponsorPayload(body, true));
+    return c.json({ success: true, sponsor: updated });
+  } catch (error: any) {
+    return c.json({ success: false, error: error.message || 'Unable to update sponsor.' }, 400);
+  }
 });
 
 adminRouter.delete('/sponsors/:id', async (c) => {

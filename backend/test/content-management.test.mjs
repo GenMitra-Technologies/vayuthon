@@ -49,7 +49,7 @@ test('Content Management Suite: Public Content Endpoints', async (t) => {
     const data = await res.json();
     assert.equal(data.success, true);
     assert.ok(Array.isArray(data.sponsors));
-    assert.ok(data.sponsors.length >= 3);
+    assert.equal(data.sponsors.length, 0);
     assert.equal(data.showPartnershipCategoriesWithSponsors, false);
   });
 
@@ -76,6 +76,8 @@ test('Content Management Suite: Admin RBAC & CRUD Controls', async (t) => {
   await t.test('Unauthorized access to admin content routes is rejected (401)', async () => {
     const res = await app.request('/api/admin/schedule', {}, mockEnv);
     assert.equal(res.status, 401);
+    const sponsorEdit = await app.request('/api/admin/sponsors/not-a-sponsor', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is_active: true }) }, mockEnv);
+    assert.equal(sponsorEdit.status, 401);
   });
 
   await t.test('Admin Schedule CRUD: Create, Update, Delete', async () => {
@@ -166,6 +168,14 @@ test('Content Management Suite: Admin RBAC & CRUD Controls', async (t) => {
         subtitle: 'Enterprise AI & Cloud Infrastructure',
         website_url: 'https://genmitra.com',
         display_order: 1,
+        is_active: true,
+        is_confirmed: true,
+        is_approved: true,
+        is_featured: true,
+        featured_message: 'Approved sponsor message',
+        offer_url: 'https://genmitra.com/resources',
+        offer_label: 'Explore resources',
+        offer_is_approved: true,
       }),
     }, mockEnv);
     assert.equal(createRes.status, 201);
@@ -180,6 +190,27 @@ test('Content Management Suite: Admin RBAC & CRUD Controls', async (t) => {
     assert.equal(updateRes.status, 200);
     const updateData = await updateRes.json();
     assert.equal(updateData.sponsor.subtitle, 'Updated Cloud Infrastructure');
+
+    const publicRes = await app.request('/api/content/sponsors', {}, mockEnv);
+    const publicData = await publicRes.json();
+    assert.equal(publicRes.status, 200);
+    assert.equal(publicData.sponsors.length, 1);
+    assert.equal(publicData.sponsors[0].name, 'GenMitra Technologies');
+    assert.equal(publicData.sponsors[0].is_featured, true);
+
+    const expiredRes = await app.request('/api/admin/sponsors', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ name: 'Expired Partner', tier: 'partner', is_active: true, is_confirmed: true, is_approved: true, published_until: '2020-01-01T00:00:00Z' }),
+    }, mockEnv);
+    assert.equal(expiredRes.status, 201);
+    const afterExpired = await (await app.request('/api/content/sponsors', {}, mockEnv)).json();
+    assert.equal(afterExpired.sponsors.length, 1);
+
+    const invalidUrlRes = await app.request('/api/admin/sponsors', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ name: 'Unsafe Link', tier: 'partner', website_url: 'javascript:alert(1)' }),
+    }, mockEnv);
+    assert.equal(invalidUrlRes.status, 400);
 
     const deleteRes = await app.request(`/api/admin/sponsors/${sponsorId}`, {
       method: 'DELETE',

@@ -314,6 +314,19 @@ const mockStorage = {
       website_url: 'https://vayuthon.genmitra.com',
       display_order: 1,
       is_active: true,
+      is_confirmed: false,
+      is_approved: false,
+      is_featured: false,
+      category: 'cloud',
+      featured_message: '',
+      banner_url: null,
+      offer_url: null,
+      offer_label: null,
+      offer_description: null,
+      offer_instructions: null,
+      offer_is_approved: false,
+      published_from: null,
+      published_until: null,
       created_at: '2026-10-20T00:00:00.000Z',
       updated_at: '2026-10-20T00:00:00.000Z',
     },
@@ -327,6 +340,19 @@ const mockStorage = {
       website_url: 'https://vayuthon.genmitra.com',
       display_order: 2,
       is_active: true,
+      is_confirmed: false,
+      is_approved: false,
+      is_featured: false,
+      category: 'hardware',
+      featured_message: '',
+      banner_url: null,
+      offer_url: null,
+      offer_label: null,
+      offer_description: null,
+      offer_instructions: null,
+      offer_is_approved: false,
+      published_from: null,
+      published_until: null,
       created_at: '2026-10-20T00:00:00.000Z',
       updated_at: '2026-10-20T00:00:00.000Z',
     },
@@ -340,6 +366,19 @@ const mockStorage = {
       website_url: 'https://vayuthon.genmitra.com',
       display_order: 3,
       is_active: true,
+      is_confirmed: false,
+      is_approved: false,
+      is_featured: false,
+      category: 'developer-tools',
+      featured_message: '',
+      banner_url: null,
+      offer_url: null,
+      offer_label: null,
+      offer_description: null,
+      offer_instructions: null,
+      offer_is_approved: false,
+      published_from: null,
+      published_until: null,
       created_at: '2026-10-20T00:00:00.000Z',
       updated_at: '2026-10-20T00:00:00.000Z',
     },
@@ -353,6 +392,19 @@ const mockStorage = {
       website_url: 'https://vayuthon.genmitra.com',
       display_order: 4,
       is_active: true,
+      is_confirmed: false,
+      is_approved: false,
+      is_featured: false,
+      category: 'community',
+      featured_message: '',
+      banner_url: null,
+      offer_url: null,
+      offer_label: null,
+      offer_description: null,
+      offer_instructions: null,
+      offer_is_approved: false,
+      published_from: null,
+      published_until: null,
       created_at: '2026-10-20T00:00:00.000Z',
       updated_at: '2026-10-20T00:00:00.000Z',
     },
@@ -2175,26 +2227,31 @@ export class DatabaseService {
   async getSponsors(editionSlug: string, all = false) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
-      try {
-        let query = this.client
-          .from('sponsors')
-          .select('*')
-          .eq('edition_slug', editionSlug)
-          .order('display_order', { ascending: true });
-        if (!all) {
-          query = query.eq('is_active', true);
-        }
-        const { data, error } = await query;
-        if (!error && data) return data;
-        if (error && error.code !== 'PGRST205') {
-          console.warn('[DatabaseService] Supabase sponsors query error:', error.message);
-        }
-      } catch (err: any) {
-        console.warn('[DatabaseService] Sponsors fallback error:', err.message);
+      let query = this.client
+        .from('sponsors')
+        .select('*')
+        .eq('edition_slug', editionSlug)
+        .order('display_order', { ascending: true });
+      if (!all) {
+        const now = new Date().toISOString();
+        query = query
+          .eq('is_active', true)
+          .eq('is_confirmed', true)
+          .eq('is_approved', true)
+          .or(`published_from.is.null,published_from.lte.${now}`)
+          .or(`published_until.is.null,published_until.gte.${now}`);
       }
+      const { data, error } = await query;
+      if (error) throw new Error(`Database error fetching sponsors: ${error.message}`);
+      return data || [];
     }
+    const now = Date.now();
     return (mockStorage.sponsors as any[])
-      .filter((s) => s.edition_slug === editionSlug && (all || s.is_active))
+      .filter((s) => s.edition_slug === editionSlug && (all || (
+        s.is_active && s.is_confirmed && s.is_approved
+        && (!s.published_from || new Date(s.published_from).getTime() <= now)
+        && (!s.published_until || new Date(s.published_until).getTime() >= now)
+      )))
       .sort((a, b) => a.display_order - b.display_order);
   }
 
@@ -2207,24 +2264,34 @@ export class DatabaseService {
       tier: sponsorData.tier || 'partner',
       subtitle: sponsorData.subtitle || '',
       logo_url: sponsorData.logo_url || null,
-      website_url: sponsorData.website_url || 'https://vayuthon.genmitra.com',
+      website_url: sponsorData.website_url || null,
       display_order: Number(sponsorData.display_order || 0),
-      is_active: sponsorData.is_active !== false,
+      category: sponsorData.category || 'partner',
+      is_active: sponsorData.is_active === true,
+      is_confirmed: sponsorData.is_confirmed === true,
+      is_approved: sponsorData.is_approved === true,
+      is_featured: sponsorData.is_featured === true,
+      featured_message: sponsorData.featured_message || '',
+      banner_url: sponsorData.banner_url || null,
+      offer_url: sponsorData.offer_url || null,
+      offer_label: sponsorData.offer_label || null,
+      offer_description: sponsorData.offer_description || null,
+      offer_instructions: sponsorData.offer_instructions || null,
+      offer_is_approved: sponsorData.offer_is_approved === true,
+      published_from: sponsorData.published_from || null,
+      published_until: sponsorData.published_until || null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
     if (this.isLive && this.client) {
-      try {
-        const { data, error } = await this.client
-          .from('sponsors')
-          .insert(newSponsor)
-          .select('*')
-          .single();
-        if (!error && data) return data;
-      } catch (err: any) {
-        console.warn('[DatabaseService] createSponsor live error:', err.message);
-      }
+      const { data, error } = await this.client
+        .from('sponsors')
+        .insert(newSponsor)
+        .select('*')
+        .single();
+      if (error || !data) throw new Error(`Database error creating sponsor: ${error?.message || 'No record returned'}`);
+      return data;
     }
 
     mockStorage.sponsors.push(newSponsor);
@@ -2239,17 +2306,14 @@ export class DatabaseService {
     };
 
     if (this.isLive && this.client) {
-      try {
-        const { data, error } = await this.client
-          .from('sponsors')
-          .update(updatePayload)
-          .eq('id', id)
-          .select('*')
-          .single();
-        if (!error && data) return data;
-      } catch (err: any) {
-        console.warn('[DatabaseService] updateSponsor live error:', err.message);
-      }
+      const { data, error } = await this.client
+        .from('sponsors')
+        .update(updatePayload)
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (error || !data) throw new Error(`Database error updating sponsor: ${error?.message || 'No record returned'}`);
+      return data;
     }
 
     const sponsor = (mockStorage.sponsors as any[]).find((s) => s.id === id);
@@ -2261,12 +2325,9 @@ export class DatabaseService {
   async deleteSponsor(id: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
-      try {
-        const { error } = await this.client.from('sponsors').delete().eq('id', id);
-        if (!error) return true;
-      } catch (err: any) {
-        console.warn('[DatabaseService] deleteSponsor live error:', err.message);
-      }
+      const { error } = await this.client.from('sponsors').delete().eq('id', id);
+      if (error) throw new Error(`Database error deleting sponsor: ${error.message}`);
+      return true;
     }
 
     const index = (mockStorage.sponsors as any[]).findIndex((s) => s.id === id);

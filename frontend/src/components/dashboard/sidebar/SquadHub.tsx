@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { TeamData, AuthUser } from '../types';
+import SponsorZone from './SponsorZone';
 
 interface SquadHubProps {
   user: AuthUser | null;
   team: TeamData | null;
   onGoToRegister: () => void;
   feedbackEnabled?: boolean;
+  apiBase: string;
 }
 
 export default function SquadHub({
@@ -14,12 +16,14 @@ export default function SquadHub({
   team,
   onGoToRegister,
   feedbackEnabled = false,
+  apiBase,
 }: SquadHubProps) {
   const [feedbackQr, setFeedbackQr] = useState('');
   const feedbackUrl = team?.feedbackToken && typeof window !== 'undefined' ? `${window.location.origin}/feedback?team=${team.feedbackToken}` : '';
   useEffect(() => { if (feedbackEnabled && feedbackUrl) QRCode.toDataURL(feedbackUrl, { width: 180, margin: 1 }).then(setFeedbackQr).catch(() => setFeedbackQr('')); else setFeedbackQr(''); }, [feedbackEnabled, feedbackUrl]);
   if (!team) {
     return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div style={{
         background: '#FFFFFF',
         border: '1px solid #CBD5E1',
@@ -59,6 +63,8 @@ export default function SquadHub({
             + Register Squad Now →
           </button>
         </div>
+      </div>
+      <SponsorZone apiBase={apiBase} />
       </div>
     );
   }
@@ -162,6 +168,7 @@ export default function SquadHub({
         {feedbackEnabled && feedbackQr && <div style={{ marginTop: '18px', paddingTop: '16px', borderTop: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}><img src={feedbackQr} width="110" height="110" alt="Project feedback QR code" style={{ padding: 5, background: '#fff', border: '1px solid #CBD5E1', borderRadius: 8 }}/><div><strong style={{ fontSize: 13 }}>Project feedback QR</strong><p style={{ margin: '4px 0 0', fontSize: 12, color: '#64748B' }}>Display this at your project desk. Visitors can view your project and leave feedback while collection is enabled.</p></div></div>}
 
       </div>
+      <SponsorZone apiBase={apiBase} />
     </div>
   );
 }

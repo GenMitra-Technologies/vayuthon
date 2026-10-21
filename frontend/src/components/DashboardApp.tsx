@@ -643,7 +643,7 @@ export default function DashboardApp() {
         <main className="dash-main-area">
           {/* SIDEBAR VIEW 1: SQUAD HUB (Strictly captain & participant) */}
           {activeTab === 'squad' && (user?.role === 'captain' || user?.role === 'participant') && (
-            <SquadHub user={user} team={team} feedbackEnabled={projectFeedbackEnabled} onGoToRegister={() => setActiveTab('register')} />
+            <SquadHub user={user} team={team} feedbackEnabled={projectFeedbackEnabled} apiBase={apiBase} onGoToRegister={() => setActiveTab('register')} />
           )}
 
           {activeTab === 'team' && (user?.role === 'captain' || user?.role === 'participant') && (
