@@ -10,6 +10,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
   <!-- Hero Section: Clean Scrolling Banner + Action Enrollment Bar -->
   <section class="hero-banner-section">
     <div class="container">
+      <div class="hero-refresh-grid">
       <!-- 1. Full Image Scrolling Billboard (No Text Overlays, Click to Redirect) -->
       <div class="hero-scroll-banner" id="heroScrollBanner" tabindex="0" aria-label="Featured Hackathon Banners">
         <div class="banner-track" id="bannerTrack">
@@ -126,6 +127,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           <span data-cfg="wb-fee">₹999 (TEAM OR SOLO)</span>
           <span data-cfg="wb-venue">CHALAPATHI UNIVERSITY, AP</span>
         </div>
+      </div>
       </div>
     </div>
   </section>
@@ -1029,17 +1031,29 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     position: relative;
   }
 
+  .hero-refresh-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.75fr);
+    gap: 22px;
+    align-items: stretch;
+    padding: 18px;
+    background: linear-gradient(135deg, #EEF2FF 0%, #FFFFFF 58%, #FFF7ED 100%);
+    border: 2px solid var(--text-main);
+    border-radius: 24px;
+    box-shadow: 6px 6px 0 var(--brand-indigo);
+  }
+
   /* 1. Large Rounded Scroll Banner Billboard */
   .hero-scroll-banner {
     position: relative;
     border-radius: 24px;
     border: 2px solid var(--text-main);
-    box-shadow: 6px 6px 0 var(--text-main);
+    box-shadow: 4px 4px 0 var(--text-main);
     overflow: hidden;
     background: #0B0F19;
     width: 100%;
     aspect-ratio: 1376 / 768;
-    max-height: 540px;
+    min-height: 100%;
   }
 
   .banner-track {
@@ -1088,13 +1102,13 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     background: var(--bg-white);
     border: 2px solid var(--text-main);
     border-radius: 20px;
-    box-shadow: 6px 6px 0 var(--text-main);
-    padding: 24px 30px;
-    margin-top: 24px;
+    box-shadow: 4px 4px 0 var(--brand-orange);
+    padding: 24px;
+    margin-top: 0;
     display: grid;
-    grid-template-columns: 1.2fr 0.9fr 1.1fr;
-    gap: 28px;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    align-content: center;
   }
 
   .enroll-status-pill {
@@ -1207,6 +1221,22 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     width: 100%;
     justify-content: center;
     text-align: center;
+  }
+
+  @media (max-width: 1080px) {
+    .hero-refresh-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hero-scroll-banner {
+      min-height: 0;
+    }
+    .hero-enrollment-card {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .enroll-col-actions {
+      grid-column: 1 / -1;
+      flex-direction: row;
+    }
   }
 
   /* Comparison Section */
