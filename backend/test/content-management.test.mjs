@@ -50,6 +50,7 @@ test('Content Management Suite: Public Content Endpoints', async (t) => {
     assert.equal(data.success, true);
     assert.ok(Array.isArray(data.sponsors));
     assert.ok(data.sponsors.length >= 3);
+    assert.equal(data.showPartnershipCategoriesWithSponsors, false);
   });
 
   await t.test('GET /api/content/rules returns active rulebook sections', async () => {

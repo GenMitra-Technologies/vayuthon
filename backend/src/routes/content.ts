@@ -43,8 +43,15 @@ contentRouter.get('/prizes', async (c) => {
 contentRouter.get('/sponsors', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
-  const sponsors = await db.getSponsors(editionSlug, false);
-  return c.json({ success: true, sponsors });
+  const [sponsors, config] = await Promise.all([
+    db.getSponsors(editionSlug, false),
+    db.getEventConfig(editionSlug),
+  ]);
+  return c.json({
+    success: true,
+    sponsors,
+    showPartnershipCategoriesWithSponsors: Boolean(config.show_partnership_categories_with_sponsors),
+  });
 });
 
 /**

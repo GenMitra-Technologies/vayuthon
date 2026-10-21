@@ -243,12 +243,9 @@ export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
     const sponsors = data.sponsors.filter((s: any) => s.is_active);
     if (sponsors.length === 0) return;
 
-    const track = document.querySelector('.sponsors-marquee-track.track-left');
-    if (!track) return;
-
-    let cardsHtml = '';
+    let sponsorCards = '';
     sponsors.forEach((s: any) => {
-      cardsHtml += `
+      sponsorCards += `
         <div class="sponsor-card">
           <div class="sponsor-logo-box">
             ${s.logo_url ? `<img src="${escapeHtml(s.logo_url)}" alt="${escapeHtml(s.name)}" style="max-height: 22px; max-width: 22px; object-fit: contain;" />` : `<span>🤝</span>`}
@@ -261,8 +258,14 @@ export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
       `;
     });
 
-    // Duplicate set to preserve seamless infinite marquee loop
-    track.innerHTML = cardsHtml + cardsHtml;
+    const includePartnershipCategories = data.showPartnershipCategoriesWithSponsors === true;
+    document.querySelectorAll<HTMLElement>('.sponsors-marquee-track').forEach((track) => {
+      if (!track.dataset.partnershipCards) track.dataset.partnershipCards = track.innerHTML;
+      const partnershipCards = includePartnershipCategories ? track.dataset.partnershipCards : '';
+      // Duplicate the complete set to preserve the seamless marquee loop.
+      const visibleCards = sponsorCards + partnershipCards;
+      track.innerHTML = visibleCards + visibleCards;
+    });
   } catch {
     // Keep fallback HTML
   }

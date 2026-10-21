@@ -44,6 +44,7 @@ configRouter.get('/', async (c) => {
       allowSolo: config.allow_solo,
       eligibilitySummary: config.eligibility_summary,
       registrationFee: Number(config.registration_fee),
+      showPartnershipCategoriesWithSponsors: Boolean(config.show_partnership_categories_with_sponsors),
       publicCheckoutEnabled: Boolean(config.public_checkout_enabled),
       spotRegistrationEnabled: Boolean(config.spot_registration_enabled),
       spotRegistrationFee: Number(config.spot_registration_fee || 0),

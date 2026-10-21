@@ -122,6 +122,7 @@ adminRouter.patch('/config', async (c) => {
     'event_date',
     'duration_hours',
     'registration_fee',
+    'show_partnership_categories_with_sponsors',
     'public_checkout_enabled',
     'enabled_payment_gateways',
     'spot_registration_enabled',
@@ -185,6 +186,10 @@ adminRouter.patch('/config', async (c) => {
   const currentConfig = await db.getEventConfig(editionSlug);
   if ('public_checkout_enabled' in filteredUpdates && typeof filteredUpdates.public_checkout_enabled !== 'boolean') {
     return c.json({ success: false, error: 'public_checkout_enabled must be a boolean.' }, 400);
+  }
+  if ('show_partnership_categories_with_sponsors' in filteredUpdates
+    && typeof filteredUpdates.show_partnership_categories_with_sponsors !== 'boolean') {
+    return c.json({ success: false, error: 'show_partnership_categories_with_sponsors must be a boolean.' }, 400);
   }
   if ('enabled_payment_gateways' in filteredUpdates) {
     const gateways = filteredUpdates.enabled_payment_gateways;

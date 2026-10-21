@@ -21,6 +21,8 @@ export default function AdminSponsorsPanel({ apiBase, token }: AdminSponsorsPane
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savingDisplaySetting, setSavingDisplaySetting] = useState(false);
+  const [showPartnershipCategoriesWithSponsors, setShowPartnershipCategoriesWithSponsors] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Form state
@@ -40,17 +42,47 @@ export default function AdminSponsorsPanel({ apiBase, token }: AdminSponsorsPane
   const fetchSponsors = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${apiBase}/api/admin/sponsors`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const [sponsorsResponse, configResponse] = await Promise.all([
+        fetch(`${apiBase}/api/admin/sponsors`, { headers: { Authorization: `Bearer ${authToken}` } }),
+        fetch(`${apiBase}/api/admin/config`, { headers: { Authorization: `Bearer ${authToken}` } }),
+      ]);
+      if (sponsorsResponse.ok) {
+        const data = await sponsorsResponse.json();
         setSponsors(data.sponsors || []);
+      }
+      if (configResponse.ok) {
+        const data = await configResponse.json();
+        setShowPartnershipCategoriesWithSponsors(Boolean(data.config?.show_partnership_categories_with_sponsors));
       }
     } catch (e: any) {
       setMsg({ type: 'error', text: 'Failed to load sponsors: ' + e.message });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handlePlaceholderDisplayChange = async (enabled: boolean) => {
+    setSavingDisplaySetting(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/config`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ show_partnership_categories_with_sponsors: enabled }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Unable to save display setting.');
+      setShowPartnershipCategoriesWithSponsors(enabled);
+      setMsg({ type: 'success', text: enabled
+        ? 'Partnership categories will remain visible with published sponsors.'
+        : 'Partnership categories now appear only when no active sponsors are published.' });
+    } catch (error: any) {
+      setMsg({ type: 'error', text: error.message || 'Unable to save display setting.' });
+    } finally {
+      setSavingDisplaySetting(false);
     }
   };
 
@@ -181,6 +213,24 @@ export default function AdminSponsorsPanel({ apiBase, token }: AdminSponsorsPane
           {showAddForm ? '✕ Close Form' : '➕ Add Sponsor'}
         </button>
       </div>
+
+      <section style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '10px', padding: '13px 14px' }}>
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: '9px', cursor: savingDisplaySetting ? 'wait' : 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={showPartnershipCategoriesWithSponsors}
+            disabled={savingDisplaySetting}
+            onChange={(event) => handlePlaceholderDisplayChange(event.target.checked)}
+            style={{ marginTop: '2px' }}
+          />
+          <span>
+            <span style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: '#0B0F19' }}>Keep partnership categories visible with active sponsors</span>
+            <span style={{ display: 'block', marginTop: '3px', fontSize: '11px', color: '#64748B', lineHeight: 1.45 }}>
+              Off by default: the public marquee shows these opportunity cards only until at least one active sponsor is published.
+            </span>
+          </span>
+        </label>
+      </section>
 
       {/* Add Sponsor Form */}
       {showAddForm && (

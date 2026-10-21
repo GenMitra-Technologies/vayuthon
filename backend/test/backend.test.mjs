@@ -340,6 +340,35 @@ test('PATCH /api/admin/config normalizes timezone-aware timestamps and updates c
   assert.equal(revertedCfg.config.end_at, null);
 });
 
+test('PATCH /api/admin/config controls whether partnership categories accompany active sponsors', async () => {
+  const adminHeaders = {
+    Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}`,
+    'Content-Type': 'application/json',
+  };
+
+  const enableRes = await app.request('/api/admin/config', {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ show_partnership_categories_with_sponsors: true }),
+  }, mockEnv);
+  assert.equal(enableRes.status, 200);
+  assert.equal((await enableRes.json()).config.show_partnership_categories_with_sponsors, true);
+
+  const invalidRes = await app.request('/api/admin/config', {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ show_partnership_categories_with_sponsors: 'yes' }),
+  }, mockEnv);
+  assert.equal(invalidRes.status, 400);
+
+  const resetRes = await app.request('/api/admin/config', {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ show_partnership_categories_with_sponsors: false }),
+  }, mockEnv);
+  assert.equal(resetRes.status, 200);
+});
+
 // ----------------------------------------------------------------------------
 // 2. Admin Authentication Tests
 // ----------------------------------------------------------------------------
