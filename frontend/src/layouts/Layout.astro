@@ -10,6 +10,7 @@ const {
   title = 'VAYUTHON 2026 — Open Innovation Hackathon',
   description = 'India’s 24-hour Open Innovation Hackathon organized by GenMitra Innovations LLP at Chalapathi University. Build software, hardware, or hybrid innovations. Bring any problem worth solving.',
 } = Astro.props;
+const isIndexPage = Astro.url.pathname === '/';
 ---
 
 <!DOCTYPE html>
@@ -24,7 +25,7 @@ const {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Syne:wght@700;800;900&display=swap" rel="stylesheet" />
 </head>
-<body>
+<body class={isIndexPage ? undefined : 'public-subpage'}>
   <div class="dot-pattern"></div>
 
   <!-- Top Announcement Strip -->
