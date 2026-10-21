@@ -33,6 +33,9 @@ const mockStorage = {
     spot_registration_fee: 0,
     spot_registration_payment_mode: 'both',
     project_feedback_enabled: false,
+    visitor_payment_required: false,
+    visitor_fee: 0,
+    visitor_payment_mode: 'both',
     fee_unit: 'per_team',
     currency: 'INR',
     event_format: 'in_person',
@@ -740,10 +743,10 @@ export class DatabaseService {
     return { ...team, payments: mockStorage.payments.filter((item: any) => item.team_id === team.id) };
   }
 
-  async recordVisitor(params: { editionSlug: string; fullName: string; phone?: string; email?: string; organization?: string; purpose?: string; recordedBy: string }) {
+  async recordVisitor(params: { editionSlug: string; fullName: string; phone?: string; email?: string; organization?: string; purpose?: string; recordedBy: string; fee: number; paymentStatus: 'not_required' | 'paid'; paymentMethod?: 'cash' | 'upi'; paymentReference?: string }) {
     this.assertCanExecute();
-    if (this.isLive && this.client) { const { data, error } = await this.client.from('visitors').insert({ edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy }).select().single(); if (error) throw new Error(error.message); return data; }
-    const visitor = { id: `visitor_${Date.now()}`, edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy, checked_in_at: new Date().toISOString() }; (mockStorage as any).visitors ||= []; (mockStorage as any).visitors.push(visitor); return visitor;
+    if (this.isLive && this.client) { const { data, error } = await this.client.from('visitors').insert({ edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy, fee: params.fee, payment_status: params.paymentStatus, payment_method: params.paymentMethod || null, payment_reference: params.paymentReference || null }).select().single(); if (error) throw new Error(error.message); return data; }
+    const visitor = { id: `visitor_${Date.now()}`, edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy, fee: params.fee, payment_status: params.paymentStatus, payment_method: params.paymentMethod || null, payment_reference: params.paymentReference || null, checked_in_at: new Date().toISOString() }; (mockStorage as any).visitors ||= []; (mockStorage as any).visitors.push(visitor); return visitor;
   }
 
   async getFeedbackTeam(token: string) {

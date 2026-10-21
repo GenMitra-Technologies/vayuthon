@@ -75,6 +75,14 @@ onboarderRouter.get('/payments/:teamId', async (c) => {
 onboarderRouter.post('/visitors', async (c) => {
   const body: any = await c.req.json().catch(() => null);
   if (!body || typeof body.fullName !== 'string' || body.fullName.trim().length < 2) return c.json({ success: false, error: 'Visitor name is required.' }, 400);
-  const visitor = await new DatabaseService(c.env).recordVisitor({ editionSlug: c.env.EDITION_SLUG || '2026', fullName: body.fullName.trim(), phone: typeof body.phone === 'string' ? body.phone.trim() : undefined, email: typeof body.email === 'string' ? body.email.trim().toLowerCase() : undefined, organization: typeof body.organization === 'string' ? body.organization.trim() : undefined, purpose: typeof body.purpose === 'string' ? body.purpose.trim() : undefined, recordedBy: c.get('user').id });
+  const db = new DatabaseService(c.env); const editionSlug = c.env.EDITION_SLUG || '2026'; const config = await db.getEventConfig(editionSlug);
+  const fee = config.visitor_payment_required ? Number(config.visitor_fee || 0) : 0;
+  const method = body.paymentMethod === 'upi' ? 'upi' : body.paymentMethod === 'cash' ? 'cash' : undefined;
+  const reference = typeof body.paymentReference === 'string' ? body.paymentReference.trim() : '';
+  if (fee > 0 && !method) return c.json({ success: false, error: 'Select cash or UPI payment before recording this visitor.' }, 400);
+  if (method === 'upi' && reference.length < 6) return c.json({ success: false, error: 'Enter the UTR number for a UPI visitor payment.' }, 400);
+  const mode = config.visitor_payment_mode || 'both';
+  if (method && mode !== 'both' && method !== mode) return c.json({ success: false, error: `Visitor payments are currently ${mode.toUpperCase()} only.` }, 403);
+  const visitor = await db.recordVisitor({ editionSlug, fullName: body.fullName.trim(), phone: typeof body.phone === 'string' ? body.phone.trim() : undefined, email: typeof body.email === 'string' ? body.email.trim().toLowerCase() : undefined, organization: typeof body.organization === 'string' ? body.organization.trim() : undefined, purpose: typeof body.purpose === 'string' ? body.purpose.trim() : undefined, recordedBy: c.get('user').id, fee, paymentStatus: fee > 0 ? 'paid' : 'not_required', paymentMethod: method, paymentReference: reference || undefined });
   return c.json({ success: true, visitor }, 201);
 });

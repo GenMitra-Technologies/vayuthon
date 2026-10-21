@@ -18,6 +18,9 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [spotRegistrationFee, setSpotRegistrationFee] = useState(0);
   const [spotRegistrationPaymentMode, setSpotRegistrationPaymentMode] = useState<'portal' | 'cash' | 'both'>('both');
   const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
+  const [visitorPaymentRequired, setVisitorPaymentRequired] = useState(false);
+  const [visitorFee, setVisitorFee] = useState(0);
+  const [visitorPaymentMode, setVisitorPaymentMode] = useState<'cash' | 'upi' | 'both'>('both');
   const [venueName, setVenueName] = useState('Chalapathi University');
   const [venueAddress, setVenueAddress] = useState('AR Nagar, Mothdaka, Guntur, Andhra Pradesh');
   const [totalPrizePool, setTotalPrizePool] = useState('Announcing Soon');
@@ -46,6 +49,9 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         if (cfg.spotRegistrationFee !== undefined) setSpotRegistrationFee(cfg.spotRegistrationFee);
         if (['portal', 'cash', 'both'].includes(cfg.spotRegistrationPaymentMode)) setSpotRegistrationPaymentMode(cfg.spotRegistrationPaymentMode);
         if (cfg.projectFeedbackEnabled !== undefined) setProjectFeedbackEnabled(Boolean(cfg.projectFeedbackEnabled));
+        if (cfg.visitorPaymentRequired !== undefined) setVisitorPaymentRequired(Boolean(cfg.visitorPaymentRequired));
+        if (cfg.visitorFee !== undefined) setVisitorFee(cfg.visitorFee);
+        if (['cash', 'upi', 'both'].includes(cfg.visitorPaymentMode)) setVisitorPaymentMode(cfg.visitorPaymentMode);
         if (cfg.venue?.name) setVenueName(cfg.venue.name);
         if (cfg.venue?.address) setVenueAddress(cfg.venue.address);
         if (cfg.totalPrizePool) setTotalPrizePool(cfg.totalPrizePool);
@@ -89,6 +95,9 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           spot_registration_fee: Number(spotRegistrationFee),
           spot_registration_payment_mode: spotRegistrationPaymentMode,
           project_feedback_enabled: projectFeedbackEnabled,
+          visitor_payment_required: visitorPaymentRequired,
+          visitor_fee: Number(visitorFee),
+          visitor_payment_mode: visitorPaymentMode,
           venue_name: venueName,
           venue_address: venueAddress,
           total_prize_pool: totalPrizePool,
@@ -188,6 +197,12 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
               );
             })}
           </div>
+        </div>
+
+        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", marginBottom: '6px' }}>Visitor entry payment</div>
+          <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px' }}>Keep visitor admission fees separate from squad fees. UPI entries require a UTR at the desk.</p>
+          <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'end' }}><label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 700 }}><input type="checkbox" checked={visitorPaymentRequired} onChange={(event) => setVisitorPaymentRequired(event.target.checked)}/> Require visitor payment</label><label style={{ fontSize: '11px', fontWeight: 700 }}>Fee (₹)<input disabled={!visitorPaymentRequired} type="number" min="0" className="form-input" value={visitorFee} onChange={(event) => setVisitorFee(Number(event.target.value))}/></label><label style={{ fontSize: '11px', fontWeight: 700 }}>Payment mode<select disabled={!visitorPaymentRequired} className="form-input" value={visitorPaymentMode} onChange={(event) => setVisitorPaymentMode(event.target.value as 'cash' | 'upi' | 'both')}><option value="both">Cash or UPI</option><option value="cash">Cash only</option><option value="upi">UPI only</option></select></label></div>
         </div>
 
         <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
