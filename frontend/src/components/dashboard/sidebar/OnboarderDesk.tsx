@@ -21,7 +21,6 @@ export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [captain, setCaptain] = useState({ fullName: '', email: '', phone: '', organization: '', password: '' });
-  const [cashOrderId, setCashOrderId] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -79,16 +78,6 @@ export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
     } catch (err: any) { setError(err.message || 'Unable to create captain account.'); } finally { setSubmitting(false); }
   };
 
-  const confirmCash = async (event: React.FormEvent) => {
-    event.preventDefault(); setSubmitting(true); setError(null); setNotice(null);
-    try {
-      const response = await fetch(`${apiBase}/api/onboarder/cash-payments/${encodeURIComponent(cashOrderId.trim())}/confirm`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to confirm cash payment.');
-      setNotice(data.message); setCashOrderId('');
-    } catch (err: any) { setError(err.message || 'Unable to confirm cash payment.'); } finally { setSubmitting(false); }
-  };
-
   return (
     <div style={{ display: 'grid', gap: '18px' }}>
       <section className="dashboard-panel">
@@ -108,14 +97,10 @@ export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
         <div className="dashboard-eyebrow">// CAPTAIN ACCOUNT</div>
         <h2 className="dashboard-panel-title">Create captain access</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-          {([['fullName', 'Captain full name', 'text'], ['email', 'Email address', 'email'], ['phone', 'Phone number', 'tel'], ['organization', 'College / organization', 'text'], ['password', 'Temporary password', 'password']] as const).map(([field, label, type]) => <label key={field} className="form-label">{label}<input required={field !== 'phone' && field !== 'organization'} minLength={field === 'password' ? 8 : undefined} type={type} className="form-input" value={captain[field]} onChange={(event) => setCaptain({ ...captain, [field]: event.target.value })} /></label>)}
+          {([['fullName', 'Captain full name', 'text'], ['email', 'Email address', 'email'], ['phone', 'Phone number', 'tel'], ['organization', 'College / organization', 'text'], ['password', 'Temporary password', 'password']] as const).map(([field, label, type]) => <label key={field} className="form-label">{label}<input required={field !== 'phone' && field !== 'organization'} minLength={field === 'password' ? 8 : field === 'fullName' ? 2 : undefined} maxLength={field === 'fullName' ? 70 : field === 'email' ? 254 : field === 'phone' ? 10 : field === 'organization' ? 120 : 128} pattern={field === 'fullName' ? "[A-Za-z][A-Za-z .'-]{1,69}" : field === 'phone' ? '[6-9][0-9]{9}' : undefined} inputMode={field === 'phone' ? 'numeric' : undefined} type={type} className="form-input" value={captain[field]} onChange={(event) => setCaptain({ ...captain, [field]: field === 'phone' ? event.target.value.replace(/\D/g, '').slice(0, 10) : event.target.value })} /></label>)}
         </div>
         <button className="btn-builder-orange" type="submit" disabled={submitting} style={{ justifySelf: 'start', border: 'none', cursor: submitting ? 'not-allowed' : 'pointer' }}>{submitting ? 'Creating…' : 'Create captain account →'}</button>
       </form>
-      {config.paymentMode !== 'portal' && <form className="dashboard-panel" onSubmit={confirmCash} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'end', gap: '12px' }}>
-        <div style={{ flex: '1 1 260px' }}><div className="dashboard-eyebrow">// CASH CONFIRMATION</div><h2 className="dashboard-panel-title">Confirm cash received</h2><label className="form-label">Cash receipt reference<input required className="form-input" placeholder="cash_…" value={cashOrderId} onChange={(event) => setCashOrderId(event.target.value)} /></label></div>
-        <button className="btn-builder" type="submit" disabled={submitting} style={{ cursor: submitting ? 'not-allowed' : 'pointer' }}>Confirm payment</button>
-      </form>}
     </div>
   );
 }

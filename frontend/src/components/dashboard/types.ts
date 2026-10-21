@@ -6,6 +6,7 @@ export interface AuthUser {
   phone?: string;
   organization?: string;
   spotRegistrationAuthorized?: boolean;
+  publicId?: string;
 }
 
 export interface TeamParticipant {
@@ -45,6 +46,7 @@ export interface TeamSubmission {
 
 export interface TeamData {
   id: string;
+  publicId?: string;
   teamName: string;
   problemStatementTitle: string;
   solutionMedium: string;
@@ -113,6 +115,7 @@ export type DashboardSection =
   | 'volunteerScan'
   | 'volunteerRoster'
   | 'onboarder'
+  | 'onboarderOverview'
   | 'onboarderPayments'
   | 'onboarderVisitors'
   | 'onboarderVisitorList'

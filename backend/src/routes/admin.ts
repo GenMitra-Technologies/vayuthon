@@ -20,6 +20,7 @@ adminRouter.get('/visitors', async (c) => {
       success: true,
       visitors: visitors.map((visitor: any) => ({
         id: visitor.id,
+        publicId: visitor.public_id,
         fullName: visitor.full_name,
         phone: visitor.phone,
         email: visitor.email,

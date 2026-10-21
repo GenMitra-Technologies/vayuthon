@@ -557,6 +557,7 @@ export class DatabaseService {
     const teamId = `team_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const team = {
       id: teamId,
+      public_id: `VAYU26-SQ-${String(mockStorage.teams.length + 1).padStart(4, '0')}`,
       edition_slug: params.editionSlug,
       team_name: params.teamName.trim(),
       problem_statement_title: params.problemStatement.trim(),
@@ -735,10 +736,11 @@ export class DatabaseService {
   async findPaymentCollection(query: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
-      const { data, error } = await this.client.from('teams').select('id, team_name, captain_name, captain_phone, status, payments(order_id, amount, status, provider, receipt)').eq('id', query).maybeSingle();
+      const column = /^VAYU\d{2}-SQ-\d+$/i.test(query) ? 'public_id' : 'id';
+      const { data, error } = await this.client.from('teams').select('id, public_id, team_name, captain_name, captain_phone, status, payments(order_id, amount, status, provider, receipt)').eq(column, query).maybeSingle();
       if (error) throw new Error(error.message); return data;
     }
-    const team = mockStorage.teams.find((item: any) => item.id === query) as any;
+    const team = mockStorage.teams.find((item: any) => item.id === query || item.public_id === query) as any;
     if (!team) return null;
     return { ...team, payments: mockStorage.payments.filter((item: any) => item.team_id === team.id) };
   }
@@ -746,7 +748,8 @@ export class DatabaseService {
   async recordVisitor(params: { editionSlug: string; fullName: string; phone?: string; email?: string; organization?: string; purpose?: string; recordedBy: string; fee: number; paymentStatus: 'not_required' | 'paid'; paymentMethod?: 'cash' | 'upi'; paymentReference?: string }) {
     this.assertCanExecute();
     if (this.isLive && this.client) { const { data, error } = await this.client.from('visitors').insert({ edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy, fee: params.fee, payment_status: params.paymentStatus, payment_method: params.paymentMethod || null, payment_reference: params.paymentReference || null }).select().single(); if (error) throw new Error(error.message); return data; }
-    const visitor = { id: `visitor_${Date.now()}`, edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy, fee: params.fee, payment_status: params.paymentStatus, payment_method: params.paymentMethod || null, payment_reference: params.paymentReference || null, checked_in_at: new Date().toISOString() }; (mockStorage as any).visitors ||= []; (mockStorage as any).visitors.push(visitor); return visitor;
+    const visitors = ((mockStorage as any).visitors ||= []);
+    const visitor = { id: `visitor_${Date.now()}`, public_id: `VAYU26-VS-${String(visitors.length + 1).padStart(4, '0')}`, edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy, fee: params.fee, payment_status: params.paymentStatus, payment_method: params.paymentMethod || null, payment_reference: params.paymentReference || null, checked_in_at: new Date().toISOString() }; visitors.push(visitor); return visitor;
   }
 
   async listVisitors(editionSlug: string) {
@@ -754,7 +757,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('visitors')
-        .select('id, full_name, phone, email, organization, purpose, fee, payment_status, payment_method, payment_reference, checked_in_at, recorded_by')
+        .select('id, public_id, full_name, phone, email, organization, purpose, fee, payment_status, payment_method, payment_reference, checked_in_at, recorded_by')
         .eq('edition_slug', editionSlug)
         .order('checked_in_at', { ascending: false });
       if (error) throw new Error(`Database error loading visitors: ${error.message}`);
@@ -763,6 +766,26 @@ export class DatabaseService {
     return ((mockStorage as any).visitors || [])
       .filter((visitor: any) => visitor.edition_slug === editionSlug)
       .sort((a: any, b: any) => String(b.checked_in_at).localeCompare(String(a.checked_in_at)));
+  }
+
+  async getOnboarderOverview(editionSlug: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.rpc('get_onboarder_overview', { p_edition_slug: editionSlug });
+      if (error) throw new Error(`Database error loading onboarder overview: ${error.message}`);
+      return data;
+    }
+    const teams = mockStorage.teams.filter((team: any) => team.edition_slug === editionSlug) as any[];
+    const visitors = (((mockStorage as any).visitors || []) as any[]).filter((visitor) => visitor.edition_slug === editionSlug);
+    const paidVisitors = visitors.filter((visitor) => visitor.payment_status === 'paid');
+    const totalFor = (method?: 'cash' | 'upi') => paidVisitors.filter((visitor) => !method || visitor.payment_method === method).reduce((total, visitor) => total + Number(visitor.fee || 0), 0);
+    return {
+      squads: { total: teams.length, confirmed: teams.filter((team) => ['confirmed', 'checked_in'].includes(team.status)).length, pending: teams.filter((team) => team.status === 'pending_payment').length },
+      visitors: { total: visitors.length, paid: paidVisitors.length },
+      collections: { cash: totalFor('cash'), upi: totalFor('upi') },
+      recentSquads: [...teams].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 5).map((team) => ({ public_id: team.public_id || team.id, team_name: team.team_name, status: team.status, created_at: team.created_at })),
+      recentVisitors: [...visitors].sort((a, b) => String(b.checked_in_at).localeCompare(String(a.checked_in_at))).slice(0, 5).map((visitor) => ({ public_id: visitor.public_id || visitor.id, full_name: visitor.full_name, payment_status: visitor.payment_status, checked_in_at: visitor.checked_in_at })),
+    };
   }
 
   async getFeedbackTeam(token: string) {

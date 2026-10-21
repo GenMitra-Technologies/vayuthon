@@ -23,6 +23,7 @@ import AdminPanel from './dashboard/sidebar/AdminPanel';
 import CheckInPass from './dashboard/sidebar/CheckInPass';
 import StaffOverview from './dashboard/sidebar/StaffOverview';
 import OnboarderDesk from './dashboard/sidebar/OnboarderDesk';
+import OnboarderOverview from './dashboard/sidebar/OnboarderOverview';
 import OnboarderPaymentDesk from './dashboard/sidebar/OnboarderPaymentDesk';
 import VisitorDesk from './dashboard/sidebar/VisitorDesk';
 import { OnboarderVisitorCollections, OnboarderVisitorList } from './dashboard/sidebar/VisitorReports';
@@ -34,7 +35,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   judge: ['judge', 'judgeQueue'],
   mentor: ['mentor', 'mentorTeams'],
   volunteer: ['volunteer', 'volunteerScan', 'volunteerRoster'],
-  onboarder: ['onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections'],
+  onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections'],
   coordinator: ['coordinator'],
   admin: ['admin'],
 };
@@ -43,7 +44,7 @@ export const getDefaultTabForRole = (role?: string): DashboardTab => {
   if (role === 'judge') return 'judge';
   if (role === 'mentor') return 'mentor';
   if (role === 'volunteer') return 'volunteer';
-  if (role === 'onboarder') return 'onboarder';
+  if (role === 'onboarder') return 'onboarderOverview';
   if (role === 'coordinator') return 'coordinator';
   if (role === 'admin') return 'admin';
   return 'squad';
@@ -818,6 +819,7 @@ export default function DashboardApp() {
           {activeTab === 'onboarder' && user?.role === 'onboarder' && (
             <OnboarderDesk apiBase={apiBase} token={token} />
           )}
+          {activeTab === 'onboarderOverview' && user?.role === 'onboarder' && <OnboarderOverview apiBase={apiBase} token={token} />}
           {activeTab === 'onboarderPayments' && user?.role === 'onboarder' && <OnboarderPaymentDesk apiBase={apiBase} token={token} />}
           {activeTab === 'onboarderVisitors' && user?.role === 'onboarder' && <VisitorDesk apiBase={apiBase} token={token} />}
           {activeTab === 'onboarderVisitorList' && user?.role === 'onboarder' && <OnboarderVisitorList apiBase={apiBase} token={token} />}

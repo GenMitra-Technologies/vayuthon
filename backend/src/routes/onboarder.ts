@@ -26,13 +26,23 @@ onboarderRouter.get('/config', async (c) => {
   });
 });
 
+onboarderRouter.get('/overview', async (c) => {
+  try {
+    const overview = await new DatabaseService(c.env).getOnboarderOverview(c.env.EDITION_SLUG || '2026');
+    return c.json({ success: true, overview });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Unable to load the onboarder overview.' }, 500);
+  }
+});
+
 onboarderRouter.post('/captains', async (c) => {
   let body: any;
   try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload.' }, 400); }
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
   const password = typeof body.password === 'string' ? body.password : '';
-  if (!/^\S+@\S+\.\S+$/.test(email) || fullName.length < 2 || password.length < 8) {
+  const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+  if (!/^[A-Za-z][A-Za-z .'-]{1,69}$/.test(fullName) || !/^\S+@\S+\.\S+$/.test(email) || password.length < 8 || (phone && !/^[6-9]\d{9}$/.test(phone))) {
     return c.json({ success: false, error: 'Provide the captain’s name, valid email, and a temporary password of at least 8 characters.' }, 400);
   }
   const db = new DatabaseService(c.env);
@@ -41,7 +51,7 @@ onboarderRouter.post('/captains', async (c) => {
   try {
     const result = await db.signUpUser({
       email, password, fullName, role: 'captain', spotRegistrationAuthorized: true,
-      phone: typeof body.phone === 'string' ? body.phone.trim() : undefined,
+      phone: phone || undefined,
       organization: typeof body.organization === 'string' ? body.organization.trim() : undefined,
     });
     return c.json({ success: true, message: 'Captain account created. The captain must sign in and complete squad registration and authorization.', user: result.user }, 201);
@@ -69,12 +79,20 @@ onboarderRouter.post('/cash-payments/:orderId/confirm', async (c) => {
 onboarderRouter.get('/payments/:teamId', async (c) => {
   const team = await new DatabaseService(c.env).findPaymentCollection(c.req.param('teamId'));
   if (!team) return c.json({ success: false, error: 'No squad found for this team ID.' }, 404);
-  return c.json({ success: true, team: { id: team.id, teamName: team.team_name, captainName: team.captain_name, captainPhone: team.captain_phone, status: team.status, payment: team.payments?.[0] || null } });
+  return c.json({ success: true, team: { id: team.id, publicId: team.public_id, teamName: team.team_name, captainName: team.captain_name, captainPhone: team.captain_phone, status: team.status, payment: team.payments?.[0] || null } });
 });
 
 onboarderRouter.post('/visitors', async (c) => {
   const body: any = await c.req.json().catch(() => null);
-  if (!body || typeof body.fullName !== 'string' || body.fullName.trim().length < 2) return c.json({ success: false, error: 'Visitor name is required.' }, 400);
+  const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : '';
+  const phone = typeof body?.phone === 'string' ? body.phone.trim() : '';
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const organization = typeof body?.organization === 'string' ? body.organization.trim() : '';
+  const purpose = typeof body?.purpose === 'string' ? body.purpose.trim() : '';
+  if (!body || !/^[A-Za-z][A-Za-z .'-]{1,69}$/.test(fullName)) return c.json({ success: false, error: 'Enter a visitor name between 2 and 70 letters.' }, 400);
+  if (phone && !/^[6-9]\d{9}$/.test(phone)) return c.json({ success: false, error: 'Enter a valid 10-digit Indian phone number.' }, 400);
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) return c.json({ success: false, error: 'Enter a valid email address.' }, 400);
+  if (organization.length > 120 || purpose.length > 240) return c.json({ success: false, error: 'Organisation or visit purpose is too long.' }, 400);
   const db = new DatabaseService(c.env); const editionSlug = c.env.EDITION_SLUG || '2026'; const config = await db.getEventConfig(editionSlug);
   const fee = config.visitor_payment_required ? Number(config.visitor_fee || 0) : 0;
   const method = body.paymentMethod === 'upi' ? 'upi' : body.paymentMethod === 'cash' ? 'cash' : undefined;
@@ -83,7 +101,7 @@ onboarderRouter.post('/visitors', async (c) => {
   if (method === 'upi' && reference.length < 6) return c.json({ success: false, error: 'Enter the UTR number for a UPI visitor payment.' }, 400);
   const mode = config.visitor_payment_mode || 'both';
   if (method && mode !== 'both' && method !== mode) return c.json({ success: false, error: `Visitor payments are currently ${mode.toUpperCase()} only.` }, 403);
-  const visitor = await db.recordVisitor({ editionSlug, fullName: body.fullName.trim(), phone: typeof body.phone === 'string' ? body.phone.trim() : undefined, email: typeof body.email === 'string' ? body.email.trim().toLowerCase() : undefined, organization: typeof body.organization === 'string' ? body.organization.trim() : undefined, purpose: typeof body.purpose === 'string' ? body.purpose.trim() : undefined, recordedBy: c.get('user').id, fee, paymentStatus: fee > 0 ? 'paid' : 'not_required', paymentMethod: method, paymentReference: reference || undefined });
+  const visitor = await db.recordVisitor({ editionSlug, fullName, phone: phone || undefined, email: email || undefined, organization: organization || undefined, purpose: purpose || undefined, recordedBy: c.get('user').id, fee, paymentStatus: fee > 0 ? 'paid' : 'not_required', paymentMethod: method, paymentReference: reference || undefined });
   return c.json({ success: true, visitor }, 201);
 });
 
@@ -99,6 +117,7 @@ onboarderRouter.get('/visitors', async (c) => {
       success: true,
       visitors: visitors.map((visitor: any) => ({
         id: visitor.id,
+        publicId: visitor.public_id,
         fullName: visitor.full_name,
         phone: visitor.phone,
         email: visitor.email,

@@ -11,15 +11,16 @@ export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 squadRouter.use('*', requireAuth(['captain', 'participant']));
 
 const teamSelects = {
-  overview: 'id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, created_at',
-  team: 'id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, participants(id, name, email, phone, college, degree, graduation_year, is_captain, checked_in_at)',
-  payment: 'id, team_name, status, payments(order_id, provider, amount, status, receipt, verified_at)',
-  submission: 'id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, submissions(*)',
+  overview: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, created_at',
+  team: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, participants(id, name, email, phone, college, degree, graduation_year, is_captain, checked_in_at)',
+  payment: 'id, public_id, team_name, status, payments(order_id, provider, amount, status, receipt, verified_at)',
+  submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, submissions(*)',
 } as const;
 
 function teamPayload(team: any, user: { id: string; email: string }) {
   return {
     id: team.id,
+    publicId: team.public_id,
     teamName: team.team_name,
     problemStatementTitle: team.problem_statement_title,
     solutionMedium: team.solution_medium,
@@ -137,6 +138,7 @@ squadRouter.get('/my-team', async (c) => {
     success: true,
     team: {
       id: team.id,
+      publicId: team.public_id,
       teamName: team.team_name,
       problemStatementTitle: team.problem_statement_title,
       solutionMedium: team.solution_medium,

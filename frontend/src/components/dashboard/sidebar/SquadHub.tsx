@@ -87,6 +87,7 @@ export default function SquadHub({
             <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, margin: '2px 0 6px', color: '#0B0F19' }}>
               {team.teamName}
             </h1>
+            {team.publicId && <p style={{ margin: '0 0 6px', fontFamily: "'Fira Code', monospace", fontWeight: 700, fontSize: '11px', color: '#4F46E5' }}>{team.publicId}</p>}
             <p style={{ margin: 0, fontSize: '12.5px', color: '#334155', maxWidth: '650px' }}>
               <strong>Challenge:</strong> {team.problemStatementTitle}
             </p>
