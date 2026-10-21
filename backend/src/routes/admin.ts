@@ -122,6 +122,8 @@ adminRouter.patch('/config', async (c) => {
     'event_date',
     'duration_hours',
     'registration_fee',
+    'public_checkout_enabled',
+    'enabled_payment_gateways',
     'spot_registration_enabled',
     'spot_registration_fee',
     'spot_registration_payment_mode',
@@ -181,6 +183,25 @@ adminRouter.patch('/config', async (c) => {
 
   // Verify event-time invariants across current config and incoming updates
   const currentConfig = await db.getEventConfig(editionSlug);
+  if ('public_checkout_enabled' in filteredUpdates && typeof filteredUpdates.public_checkout_enabled !== 'boolean') {
+    return c.json({ success: false, error: 'public_checkout_enabled must be a boolean.' }, 400);
+  }
+  if ('enabled_payment_gateways' in filteredUpdates) {
+    const gateways = filteredUpdates.enabled_payment_gateways;
+    if (!Array.isArray(gateways) || gateways.some((gateway) => gateway !== 'razorpay' && gateway !== 'cashfree')) {
+      return c.json({ success: false, error: 'enabled_payment_gateways may contain only razorpay and cashfree.' }, 400);
+    }
+    filteredUpdates.enabled_payment_gateways = [...new Set(gateways)];
+  }
+  const nextPublicCheckoutEnabled = 'public_checkout_enabled' in filteredUpdates
+    ? filteredUpdates.public_checkout_enabled === true
+    : currentConfig.public_checkout_enabled === true;
+  const nextEnabledGateways = 'enabled_payment_gateways' in filteredUpdates
+    ? filteredUpdates.enabled_payment_gateways as string[]
+    : Array.isArray(currentConfig.enabled_payment_gateways) ? currentConfig.enabled_payment_gateways : [];
+  if (nextPublicCheckoutEnabled && nextEnabledGateways.length === 0) {
+    return c.json({ success: false, error: 'Select at least one payment gateway before enabling public checkout.' }, 400);
+  }
   const nextTimeStatus = 'time_status' in filteredUpdates ? filteredUpdates.time_status : currentConfig.time_status;
   const nextStartAt = 'start_at' in filteredUpdates ? filteredUpdates.start_at : currentConfig.start_at;
   const nextEndAt = 'end_at' in filteredUpdates ? filteredUpdates.end_at : currentConfig.end_at;

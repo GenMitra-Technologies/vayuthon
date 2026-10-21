@@ -44,6 +44,7 @@ configRouter.get('/', async (c) => {
       allowSolo: config.allow_solo,
       eligibilitySummary: config.eligibility_summary,
       registrationFee: Number(config.registration_fee),
+      publicCheckoutEnabled: Boolean(config.public_checkout_enabled),
       spotRegistrationEnabled: Boolean(config.spot_registration_enabled),
       spotRegistrationFee: Number(config.spot_registration_fee || 0),
       spotRegistrationPaymentMode: config.spot_registration_payment_mode || 'both',
@@ -66,7 +67,9 @@ configRouter.get('/', async (c) => {
         phone: config.contact_phone,
         websiteUrl: config.website_url,
       },
-      enabledPaymentGateways: config.enabled_payment_gateways,
+      enabledPaymentGateways: Array.isArray(config.enabled_payment_gateways)
+        ? config.enabled_payment_gateways.filter((gateway: unknown) => gateway === 'razorpay' || gateway === 'cashfree')
+        : [],
     },
     inspirationAreas: inspiration.map((item: any) => ({
       sparkNumber: item.spark_number,

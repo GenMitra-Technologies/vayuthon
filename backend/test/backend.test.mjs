@@ -513,10 +513,9 @@ test('POST /api/registrations rejects registration when status is REGISTRATION_C
   assert.ok(data.error.includes('closed'));
 });
 
-test('POST /api/registrations rejects checkout with 403 when live payments are disabled (ENABLE_PAID_REGISTRATION is not true)', async () => {
+test('POST /api/registrations rejects checkout with 403 when public checkout is disabled by event administration', async () => {
   const db = new DatabaseService(mockEnv);
-  // Temporarily set status open, but do NOT enable paid registration in env
-  await db.updateConfig('2026', { status: 'REGISTRATION_OPEN', registration_close_at: '2027-12-31T23:59:59Z' });
+  await db.updateConfig('2026', { status: 'REGISTRATION_OPEN', public_checkout_enabled: false, registration_close_at: '2027-12-31T23:59:59Z' });
 
   const res = await app.request(
     '/api/registrations',
@@ -545,19 +544,43 @@ test('POST /api/registrations rejects checkout with 403 when live payments are d
   );
   assert.equal(res.status, 403);
   const data = await res.json();
-  assert.ok(data.error.includes('Paid registration is currently under review'));
+  assert.ok(data.error.includes('Portal checkout is not enabled'));
 
   // Reset to REGISTRATION_CLOSED
   await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED' });
 });
 
-test('POST /api/registrations creates team atomically and initializes payment order of ₹999 per team when open and paid registration enabled', async () => {
-  const paidEnv = {
-    ...mockEnv,
-    ENABLE_PAID_REGISTRATION: 'true',
-  };
+test('POST /api/registrations rejects a gateway disabled by event administration', async () => {
+  const db = new DatabaseService(mockEnv);
+  await db.updateConfig('2026', {
+    status: 'REGISTRATION_OPEN',
+    public_checkout_enabled: true,
+    enabled_payment_gateways: ['cashfree'],
+    registration_close_at: '2027-12-31T23:59:59Z',
+  });
+
+  const res = await app.request('/api/registrations', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      editionSlug: '2026',
+      teamName: 'Blocked Gateway Squad',
+      problemStatementTitle: 'Energy-efficient campus grid monitoring',
+      captainConsent: true,
+      preferredProvider: 'razorpay',
+      participants: [{ name: 'Gateway Tester', email: 'gateway.tester@example.com', phone: '9876543210', college: 'University', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
+    }),
+  }, mockEnv);
+
+  assert.equal(res.status, 403);
+  assert.ok((await res.json()).error.includes('not enabled by event administration'));
+  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED', public_checkout_enabled: false, enabled_payment_gateways: ['razorpay', 'cashfree'] });
+});
+
+test('POST /api/registrations creates team atomically when public checkout is enabled by event administration', async () => {
+  const paidEnv = mockEnv;
   const db = new DatabaseService(paidEnv);
-  await db.updateConfig('2026', { status: 'REGISTRATION_OPEN', registration_close_at: '2027-12-31T23:59:59Z' });
+  await db.updateConfig('2026', { status: 'REGISTRATION_OPEN', public_checkout_enabled: true, enabled_payment_gateways: ['razorpay', 'cashfree'], registration_close_at: '2027-12-31T23:59:59Z' });
 
   const res = await app.request(
     '/api/registrations',
@@ -599,10 +622,7 @@ test('POST /api/registrations creates team atomically and initializes payment or
 });
 
 test('POST /api/registrations rejects duplicate team name and duplicate participant email across submissions', async () => {
-  const paidEnv = {
-    ...mockEnv,
-    ENABLE_PAID_REGISTRATION: 'true',
-  };
+  const paidEnv = mockEnv;
 
   // Duplicate team name
   const resDupTeam = await app.request(
@@ -662,10 +682,7 @@ test('POST /api/registrations rejects duplicate team name and duplicate particip
 });
 
 test('Payment-order creation charges ₹999 exactly once per team (99900 paise) without multiplying by member count', async () => {
-  const paidEnv = {
-    ...mockEnv,
-    ENABLE_PAID_REGISTRATION: 'true',
-  };
+  const paidEnv = mockEnv;
 
   // Register a 4-builder squad
   const payload = {
@@ -726,7 +743,7 @@ test('Payment-order creation charges ₹999 exactly once per team (99900 paise) 
 
   // Reset status to REGISTRATION_CLOSED as per requirements
   const db = new DatabaseService(paidEnv);
-  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED' });
+  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED', public_checkout_enabled: false });
 });
 
 // ----------------------------------------------------------------------------
@@ -2280,11 +2297,7 @@ test('Cashfree webhook: delayed PAYMENT_FAILED_WEBHOOK on refunded order reflect
 });
 
 test('Paid registration initialization with Cashfree returns paymentSessionId in sandbox mode', async () => {
-  // Temporarily enable paid registration for explicit testing
-  const paidEnv = {
-    ...mockEnv,
-    ENABLE_PAID_REGISTRATION: 'true',
-  };
+  const paidEnv = mockEnv;
 
   const payload = {
     editionSlug: '2026',
@@ -2308,7 +2321,7 @@ test('Paid registration initialization with Cashfree returns paymentSessionId in
 
   // Open registration for explicit testing
   const db = new DatabaseService(paidEnv);
-  await db.updateConfig('2026', { status: 'REGISTRATION_OPEN', registration_close_at: '2027-12-31T23:59:59Z', registration_fee: 999.00 });
+  await db.updateConfig('2026', { status: 'REGISTRATION_OPEN', public_checkout_enabled: true, enabled_payment_gateways: ['razorpay', 'cashfree'], registration_close_at: '2027-12-31T23:59:59Z', registration_fee: 999.00 });
 
   const res = await app.request(
     '/api/registrations',
@@ -2330,7 +2343,7 @@ test('Paid registration initialization with Cashfree returns paymentSessionId in
   assert.ok(data.payment.paymentSessionId.startsWith('session_sim_'));
 
   // Reset config back to safe defaults (CLOSED, 999.00)
-  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED', registration_fee: 999.00 });
+  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED', public_checkout_enabled: false, registration_fee: 999.00 });
 });
 
 // ----------------------------------------------------------------------------

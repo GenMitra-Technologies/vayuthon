@@ -83,12 +83,12 @@ registrationsRouter.post('/', async (c) => {
   const baseFee = Number(config.registration_fee || 0);
   let totalFee = 0;
   if (baseFee > 0) {
-    // Keep paid registration disabled until explicitly enabled and confirmed by organizers
-    if (c.env.ENABLE_PAID_REGISTRATION !== 'true') {
+    // Public checkout is controlled by the event administrator in event_config.
+    if (config.public_checkout_enabled !== true) {
       return c.json(
         {
           success: false,
-          error: 'Paid registration is currently under review by event organizers. Checkout is temporarily disabled.',
+          error: 'Portal checkout is not enabled by event administration.',
         },
         403
       );
@@ -107,6 +107,15 @@ registrationsRouter.post('/', async (c) => {
   // 5. Initialize payment order if fee > 0
   let orderResult = null;
   const provider = totalFee > 0 ? input.preferredProvider : 'free_exemption';
+
+  if (totalFee > 0) {
+    const enabledGateways = Array.isArray(config.enabled_payment_gateways)
+      ? config.enabled_payment_gateways.filter((gateway: unknown): gateway is 'razorpay' | 'cashfree' => gateway === 'razorpay' || gateway === 'cashfree')
+      : [];
+    if ((provider !== 'razorpay' && provider !== 'cashfree') || !enabledGateways.includes(provider)) {
+      return c.json({ success: false, error: 'The selected payment gateway is not enabled by event administration.' }, 403);
+    }
+  }
 
   try {
     orderResult = await paymentService.createOrder(provider, {

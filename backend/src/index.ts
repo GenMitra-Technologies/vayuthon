@@ -23,7 +23,6 @@ export interface Env {
   PUBLIC_SITE_URL?: string;
   API_BASE_URL?: string;
   ALLOWED_ORIGINS?: string;
-  ENABLE_PAID_REGISTRATION?: string;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   SUPABASE_ANON_KEY?: string;
