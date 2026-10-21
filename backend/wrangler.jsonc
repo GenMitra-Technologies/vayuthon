@@ -38,13 +38,19 @@
     },
     "live": {
       "name": "vayuthon-api",
+      "routes": [
+        {
+          "pattern": "vayuthonapi.genmitra.com",
+          "custom_domain": true
+        }
+      ],
       "vars": {
         "EDITION_SLUG": "2026",
         "ENVIRONMENT": "production",
         "ALLOW_SIMULATED_PAYMENTS": "false",
-        "ALLOWED_ORIGINS": "https://vayuthon.pages.dev",
-        "PUBLIC_SITE_URL": "https://vayuthon.pages.dev",
-        "API_BASE_URL": "https://vayuthon-api.genmitratechnologies.workers.dev"
+        "ALLOWED_ORIGINS": "https://vayuthon.genmitra.com",
+        "PUBLIC_SITE_URL": "https://vayuthon.genmitra.com",
+        "API_BASE_URL": "https://vayuthonapi.genmitra.com"
       },
       "ratelimits": [
         {

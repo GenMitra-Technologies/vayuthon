@@ -493,7 +493,7 @@ const structuredData = {
         window.history.replaceState(null, '', window.location.pathname);
 
         // 3. Fetch profile and update UI
-        const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'https://vayuthon-api.genmitratechnologies.workers.dev';
+        const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
         fetch(`${apiBase}/api/auth/me`, {
           headers: { Authorization: `Bearer ${accessToken}` }
         })

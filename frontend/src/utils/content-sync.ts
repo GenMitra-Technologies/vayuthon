@@ -9,7 +9,7 @@ function getApiBase(customBase?: string): string {
   if (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) {
     return (window as any).PUBLIC_API_URL;
   }
-  return import.meta.env.PUBLIC_API_URL || 'https://vayuthon-api.genmitratechnologies.workers.dev';
+  return import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
 }
 
 /**
