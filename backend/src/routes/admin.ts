@@ -66,7 +66,12 @@ const sponsorPayload = (body: Record<string, unknown>, partial = false) => {
   }
   assignText('category', 80);
   assignText('subtitle', 280);
-  assignText('featured_message', 320);
+  // featured_message is intentionally NOT NULL in the database so a featured
+  // sponsor can safely render its fallback copy. Unlike the other optional
+  // text fields, an empty input must therefore remain an empty string rather
+  // than being normalized to null.
+  const featuredMessage = cleanOptionalText(body.featured_message, 320);
+  if (featuredMessage !== undefined) result.featured_message = featuredMessage ?? '';
   assignText('offer_label', 60);
   assignText('offer_description', 500);
   assignText('offer_instructions', 700);

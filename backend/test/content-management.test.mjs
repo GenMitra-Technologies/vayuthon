@@ -185,11 +185,17 @@ test('Content Management Suite: Admin RBAC & CRUD Controls', async (t) => {
     const updateRes = await app.request(`/api/admin/sponsors/${sponsorId}`, {
       method: 'PUT',
       headers: adminHeaders,
-      body: JSON.stringify({ subtitle: 'Updated Cloud Infrastructure' }),
+      body: JSON.stringify({
+        subtitle: 'Updated Cloud Infrastructure',
+        // An empty featured message must remain a safe empty string because
+        // the database column is intentionally NOT NULL.
+        featured_message: '',
+      }),
     }, mockEnv);
     assert.equal(updateRes.status, 200);
     const updateData = await updateRes.json();
     assert.equal(updateData.sponsor.subtitle, 'Updated Cloud Infrastructure');
+    assert.equal(updateData.sponsor.featured_message, '');
 
     const publicRes = await app.request('/api/content/sponsors', {}, mockEnv);
     const publicData = await publicRes.json();
