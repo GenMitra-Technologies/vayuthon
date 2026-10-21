@@ -299,6 +299,21 @@ export default function DashboardSidebar({
               </span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSection?.('admin');
+                setActiveTab?.('admin');
+                setAdminSubView?.('visitors');
+              }}
+              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'visitors' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
+                <span>Visitors</span>
+              </div>
+            </button>
+
             {/* 4. Event Config */}
             <div className="dash-nav-group-label">Event setup</div>
             <button

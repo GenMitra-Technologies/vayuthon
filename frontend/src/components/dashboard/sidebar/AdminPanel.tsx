@@ -6,6 +6,7 @@ import AdminPrizesPanel from './admin/AdminPrizesPanel';
 import AdminSponsorsPanel from './admin/AdminSponsorsPanel';
 import AdminRulesPanel from './admin/AdminRulesPanel';
 import AdminAnnouncementsPanel from './admin/AdminAnnouncementsPanel';
+import AdminVisitorPanel from './admin/AdminVisitorPanel';
 
 interface Participant {
   name: string;
@@ -283,6 +284,12 @@ export default function AdminPanel({
       tag: '// IDENTITY & ROLE GOVERNANCE',
       title: 'User Accounts & Role Permissions',
       subtitle: 'Manage registered platform users, assign role clearances, and oversee access.',
+      showExport: false,
+    },
+    visitors: {
+      tag: '// VISITOR ADMISSION & COLLECTIONS',
+      title: 'Visitor Register & Collections',
+      subtitle: 'Review visitor admissions and all cash and UPI collections recorded at onboarder desks.',
       showExport: false,
     },
     config: {
@@ -1287,6 +1294,8 @@ export default function AdminPanel({
           </div>
         </div>
       )}
+
+      {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} />}
 
       {/* SUBVIEW 3: EVENT CONFIG */}
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} />}

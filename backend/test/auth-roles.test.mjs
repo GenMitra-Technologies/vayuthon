@@ -325,6 +325,32 @@ test('Onboarder: participant cannot use staff-only spot registration', async () 
   assert.equal(response.status, 403);
 });
 
+test('Visitor ledger: onboarder and admin see separate cash and UPI totals', async () => {
+  const db = new DatabaseService(mockEnv);
+  const onboarder = await db.signUpUser({
+    email: `visitor_desk_${Date.now()}@example.com`, password: 'onboarderPassword123', fullName: 'Visitor Desk', role: 'onboarder',
+  });
+  await db.updateConfig('2026', { visitor_payment_required: true, visitor_fee: 100, visitor_payment_mode: 'both' });
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${onboarder.session.access_token}` };
+
+  for (const [fullName, paymentMethod, paymentReference] of [['Cash Visitor', 'cash', ''], ['UPI Visitor', 'upi', '123456789012']]) {
+    const response = await app.request('/api/onboarder/visitors', { method: 'POST', headers, body: JSON.stringify({ fullName, paymentMethod, paymentReference }) }, mockEnv);
+    assert.equal(response.status, 201);
+  }
+
+  const onboarderResponse = await app.request('/api/onboarder/visitors', { headers: { Authorization: headers.Authorization } }, mockEnv);
+  const onboarderBody = await onboarderResponse.json();
+  assert.equal(onboarderResponse.status, 200);
+  assert.equal(onboarderBody.summary.cashAmount, 100);
+  assert.equal(onboarderBody.summary.upiAmount, 100);
+  assert.equal(onboarderBody.summary.totalCollected, 200);
+
+  const adminResponse = await app.request('/api/admin/visitors', { headers: { Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` } }, mockEnv);
+  const adminBody = await adminResponse.json();
+  assert.equal(adminResponse.status, 200);
+  assert.ok(adminBody.summary.totalCollected >= 200);
+});
+
 test('Judge: scoring is blocked until FINAL_JURY and a jury assignment exist', async () => {
   const email = `evaluator_${Date.now()}@example.com`;
   // Staff accounts are provisioned through the privileged service, never the

@@ -123,6 +123,7 @@ export type AdminSubView =
   | 'dashboard'
   | 'squads'
   | 'users'
+  | 'visitors'
   | 'config'
   | 'schedule'
   | 'prizes'

@@ -749,6 +749,22 @@ export class DatabaseService {
     const visitor = { id: `visitor_${Date.now()}`, edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy, fee: params.fee, payment_status: params.paymentStatus, payment_method: params.paymentMethod || null, payment_reference: params.paymentReference || null, checked_in_at: new Date().toISOString() }; (mockStorage as any).visitors ||= []; (mockStorage as any).visitors.push(visitor); return visitor;
   }
 
+  async listVisitors(editionSlug: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('visitors')
+        .select('id, full_name, phone, email, organization, purpose, fee, payment_status, payment_method, payment_reference, checked_in_at, recorded_by')
+        .eq('edition_slug', editionSlug)
+        .order('checked_in_at', { ascending: false });
+      if (error) throw new Error(`Database error loading visitors: ${error.message}`);
+      return data || [];
+    }
+    return ((mockStorage as any).visitors || [])
+      .filter((visitor: any) => visitor.edition_slug === editionSlug)
+      .sort((a: any, b: any) => String(b.checked_in_at).localeCompare(String(a.checked_in_at)));
+  }
+
   async getFeedbackTeam(token: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) { const { data, error } = await this.client.from('teams').select('id, edition_slug, team_name, problem_statement_title, solution_medium').eq('feedback_token', token).maybeSingle(); if (error) throw new Error(error.message); return data; }

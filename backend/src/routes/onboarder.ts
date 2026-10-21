@@ -86,3 +86,39 @@ onboarderRouter.post('/visitors', async (c) => {
   const visitor = await db.recordVisitor({ editionSlug, fullName: body.fullName.trim(), phone: typeof body.phone === 'string' ? body.phone.trim() : undefined, email: typeof body.email === 'string' ? body.email.trim().toLowerCase() : undefined, organization: typeof body.organization === 'string' ? body.organization.trim() : undefined, purpose: typeof body.purpose === 'string' ? body.purpose.trim() : undefined, recordedBy: c.get('user').id, fee, paymentStatus: fee > 0 ? 'paid' : 'not_required', paymentMethod: method, paymentReference: reference || undefined });
   return c.json({ success: true, visitor }, 201);
 });
+
+onboarderRouter.get('/visitors', async (c) => {
+  try {
+    const visitors = await new DatabaseService(c.env).listVisitors(c.env.EDITION_SLUG || '2026');
+    const paidVisitors = visitors.filter((visitor: any) => visitor.payment_status === 'paid');
+    const amountFor = (method?: 'cash' | 'upi') => paidVisitors
+      .filter((visitor: any) => !method || visitor.payment_method === method)
+      .reduce((total: number, visitor: any) => total + Number(visitor.fee || 0), 0);
+
+    return c.json({
+      success: true,
+      visitors: visitors.map((visitor: any) => ({
+        id: visitor.id,
+        fullName: visitor.full_name,
+        phone: visitor.phone,
+        email: visitor.email,
+        organization: visitor.organization,
+        purpose: visitor.purpose,
+        fee: Number(visitor.fee || 0),
+        paymentStatus: visitor.payment_status,
+        paymentMethod: visitor.payment_method,
+        paymentReference: visitor.payment_reference,
+        checkedInAt: visitor.checked_in_at,
+      })),
+      summary: {
+        totalVisitors: visitors.length,
+        paidVisitors: paidVisitors.length,
+        cashAmount: amountFor('cash'),
+        upiAmount: amountFor('upi'),
+        totalCollected: amountFor(),
+      },
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Unable to load the visitor register.' }, 500);
+  }
+});
