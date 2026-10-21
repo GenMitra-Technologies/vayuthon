@@ -23,7 +23,7 @@ export const RegisterTeamInputSchema = z.object({
     errorMap: () => ({ message: 'Captain must confirm accuracy and participant consent.' }),
   }),
   hardwareDetails: z.string().max(1000).optional(),
-  preferredProvider: z.enum(['razorpay', 'cashfree', 'free_exemption']).default('razorpay'),
+  preferredProvider: z.enum(['razorpay', 'cashfree', 'cash_on_site', 'free_exemption']).default('razorpay'),
   participants: z.array(ParticipantInputSchema).min(1, 'At least 1 member required').max(5, 'Maximum 5 members allowed'),
 }).refine((data) => {
   // Ensure at least one participant is marked as captain
@@ -47,7 +47,7 @@ export type RegisterTeamInput = z.infer<typeof RegisterTeamInputSchema>;
 // Payment Types
 // ============================================================================
 
-export type PaymentProviderName = 'razorpay' | 'cashfree' | 'free_exemption';
+export type PaymentProviderName = 'razorpay' | 'cashfree' | 'cash_on_site' | 'free_exemption';
 
 export interface CreateOrderParams {
   teamId: string;

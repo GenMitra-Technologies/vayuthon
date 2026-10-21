@@ -87,6 +87,7 @@ adminRouter.patch('/config', async (c) => {
     'registration_fee',
     'spot_registration_enabled',
     'spot_registration_fee',
+    'spot_registration_payment_mode',
     'fee_unit',
     'min_team_size',
     'max_team_size',

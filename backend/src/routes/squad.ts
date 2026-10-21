@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import { SubmitProjectInputSchema } from '../types/index.ts';
+import { RegisterTeamInputSchema } from '../types/index.ts';
+import { PaymentService } from '../services/payment-service.ts';
 
 export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -45,6 +47,48 @@ squadRouter.get('/overview', (c) => getWorkspaceTeam(c, 'overview'));
 squadRouter.get('/team', (c) => getWorkspaceTeam(c, 'team'));
 squadRouter.get('/payment', (c) => getWorkspaceTeam(c, 'payment'));
 squadRouter.get('/submission', (c) => getWorkspaceTeam(c, 'submission'));
+
+/** Complete a desk-issued spot registration. Only the captain account created
+ * by an onboarder can bypass the public registration window or select cash. */
+squadRouter.post('/spot-register', async (c) => {
+  const user = c.get('user');
+  const parsed = RegisterTeamInputSchema.safeParse(await c.req.json());
+  if (!parsed.success) return c.json({ success: false, error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  const input = parsed.data;
+  const db = new DatabaseService(c.env);
+  const profile = await db.getProfile(user.id);
+  if (!profile?.spot_registration_authorized) return c.json({ success: false, error: 'This account has not been authorized for on-site registration.' }, 403);
+  const config = await db.getEventConfig(input.editionSlug);
+  if (!config.spot_registration_enabled) return c.json({ success: false, error: 'On-site registration is not currently enabled.' }, 403);
+  if (input.participants.some((participant) => participant.isCaptain && participant.email !== user.email)) {
+    return c.json({ success: false, error: 'The signed-in desk-issued captain must remain the squad captain.' }, 403);
+  }
+  if (input.participants.length < config.min_team_size || input.participants.length > config.max_team_size) {
+    return c.json({ success: false, error: `Squad size must be between ${config.min_team_size} and ${config.max_team_size} members.` }, 400);
+  }
+  const fee = Number(config.spot_registration_fee || 0);
+  const mode = config.spot_registration_payment_mode || 'both';
+  const requestedProvider = fee > 0 ? input.preferredProvider : 'free_exemption';
+  if (requestedProvider === 'cash_on_site' && !['cash', 'both'].includes(mode)) return c.json({ success: false, error: 'Cash payment is not enabled for on-site registration.' }, 403);
+  if (requestedProvider !== 'cash_on_site' && fee > 0 && !['portal', 'both'].includes(mode)) return c.json({ success: false, error: 'Portal payment is not enabled for on-site registration.' }, 403);
+  if (fee > 0 && requestedProvider !== 'cash_on_site' && c.env.ENABLE_PAID_REGISTRATION !== 'true') return c.json({ success: false, error: 'Portal checkout is not enabled by event administration.' }, 403);
+  const captain = input.participants.find((participant) => participant.isCaptain)!;
+  let orderResult: any;
+  try {
+    orderResult = requestedProvider === 'cash_on_site'
+      ? { orderId: `cash_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, amountSubunits: Math.round(fee * 100) }
+      : await new PaymentService(c.env).createOrder(requestedProvider, { teamId: `spot_draft_${Date.now()}`, teamName: input.teamName, editionSlug: input.editionSlug, amount: fee, amountSubunits: Math.round(fee * 100), currency: config.currency || 'INR', customer: { name: captain.name, email: captain.email, phone: captain.phone } });
+    const result = await db.createTeamAtomic({
+      editionSlug: input.editionSlug, teamName: input.teamName, problemStatement: input.problemStatementTitle, solutionMedium: input.solutionMedium,
+      captainName: captain.name, captainEmail: captain.email, captainPhone: captain.phone, captainConsent: input.captainConsent,
+      participants: input.participants.map((participant) => ({ name: participant.name, email: participant.email, phone: participant.phone, college: participant.college, degree: participant.degree, graduation_year: participant.graduationYear, is_captain: participant.isCaptain })),
+      fee, orderId: orderResult?.orderId || null, provider: requestedProvider, isSpotRegistration: true,
+    });
+    return c.json({ success: true, teamId: result.team_id, teamName: input.teamName, status: result.status, payment: { required: fee > 0, fee, feeUnit: 'per_team', currency: config.currency || 'INR', provider: requestedProvider, orderId: orderResult?.orderId, amountSubunits: orderResult?.amountSubunits, paymentSessionId: orderResult?.paymentSessionId, status: fee > 0 ? 'unpaid' : 'paid' } }, 201);
+  } catch (err: any) {
+    return c.json({ success: false, error: 'Spot registration failed', message: err.message }, 400);
+  }
+});
 
 /** A personal, opaque check-in credential for the signed-in builder. */
 squadRouter.get('/checkin-pass', async (c) => {

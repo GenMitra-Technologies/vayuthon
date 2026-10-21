@@ -1,14 +1,11 @@
 import { Hono } from 'hono';
 import { requireAuth } from '../middleware/auth.ts';
 import { DatabaseService } from '../services/supabase.ts';
-import { PaymentService } from '../services/payment-service.ts';
-import { RegisterTeamInputSchema } from '../types/index.ts';
 
 export const onboarderRouter = new Hono<{ Bindings: Record<string, string> }>();
 
-// Spot registration is intentionally a staff-only workflow. It remains
-// available after public registration has closed, but only when an admin has
-// explicitly enabled it in Event Config.
+// Onboarders provision captain access and confirm cash they physically receive.
+// The captain completes their own squad roster and authorization after sign-in.
 onboarderRouter.use('*', requireAuth(['onboarder', 'admin']));
 
 onboarderRouter.get('/config', async (c) => {
@@ -24,101 +21,43 @@ onboarderRouter.get('/config', async (c) => {
       currency: config.currency || 'INR',
       minTeamSize: config.min_team_size,
       maxTeamSize: config.max_team_size,
+      paymentMode: config.spot_registration_payment_mode || 'both',
     },
   });
 });
 
-onboarderRouter.post('/registrations', async (c) => {
-  const body = await c.req.json();
-  const parsed = RegisterTeamInputSchema.safeParse(body);
-  if (!parsed.success) {
-    return c.json({ success: false, error: 'Validation failed', details: parsed.error.flatten() }, 400);
+onboarderRouter.post('/captains', async (c) => {
+  let body: any;
+  try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload.' }, 400); }
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!/^\S+@\S+\.\S+$/.test(email) || fullName.length < 2 || password.length < 8) {
+    return c.json({ success: false, error: 'Provide the captain’s name, valid email, and a temporary password of at least 8 characters.' }, 400);
   }
-
-  const input = parsed.data;
   const db = new DatabaseService(c.env);
-  const config = await db.getEventConfig(input.editionSlug);
-
-  if (!config.spot_registration_enabled) {
-    return c.json({ success: false, error: 'Spot registration is not enabled for this edition.' }, 403);
-  }
-
-  if (input.participants.length < config.min_team_size || input.participants.length > config.max_team_size) {
-    return c.json({
-      success: false,
-      error: `Squad size must be between ${config.min_team_size} and ${config.max_team_size} members. Received: ${input.participants.length}`,
-    }, 400);
-  }
-
-  const fee = Number(config.spot_registration_fee || 0);
-  if (fee > 0 && c.env.ENABLE_PAID_REGISTRATION !== 'true') {
-    return c.json({ success: false, error: 'Spot-registration checkout is not enabled by event administration.' }, 403);
-  }
-
-  const captain = input.participants.find((participant) => participant.isCaptain) || input.participants[0];
-  const provider = fee > 0 ? input.preferredProvider : 'free_exemption';
-  const paymentService = new PaymentService(c.env);
-
-  let orderResult;
+  const config = await db.getEventConfig(c.env.EDITION_SLUG || '2026');
+  if (!config.spot_registration_enabled) return c.json({ success: false, error: 'Spot registration is not enabled for this edition.' }, 403);
   try {
-    orderResult = await paymentService.createOrder(provider, {
-      teamId: `spot_draft_${Date.now()}`,
-      teamName: input.teamName,
-      editionSlug: input.editionSlug,
-      amount: fee,
-      amountSubunits: Math.round(fee * 100),
-      currency: config.currency || 'INR',
-      customer: { name: captain.name, email: captain.email, phone: captain.phone },
+    const result = await db.signUpUser({
+      email, password, fullName, role: 'captain', spotRegistrationAuthorized: true,
+      phone: typeof body.phone === 'string' ? body.phone.trim() : undefined,
+      organization: typeof body.organization === 'string' ? body.organization.trim() : undefined,
     });
+    return c.json({ success: true, message: 'Captain account created. The captain must sign in and complete squad registration and authorization.', user: result.user }, 201);
   } catch (err: any) {
-    return c.json({ success: false, error: 'Payment order initialization failed', message: err.message }, 502);
+    const message = err.message || 'Unable to create captain account.';
+    return c.json({ success: false, error: message }, message.includes('already') ? 409 : 400);
   }
+});
 
+onboarderRouter.post('/cash-payments/:orderId/confirm', async (c) => {
+  const orderId = c.req.param('orderId');
+  if (!/^cash_[A-Za-z0-9_-]+$/.test(orderId)) return c.json({ success: false, error: 'Invalid cash receipt reference.' }, 400);
   try {
-    const result = await db.createTeamAtomic({
-      editionSlug: input.editionSlug,
-      teamName: input.teamName,
-      problemStatement: input.problemStatementTitle,
-      solutionMedium: input.solutionMedium,
-      captainName: captain.name,
-      captainEmail: captain.email,
-      captainPhone: captain.phone,
-      captainConsent: input.captainConsent,
-      participants: input.participants.map((participant) => ({
-        name: participant.name,
-        email: participant.email,
-        phone: participant.phone,
-        college: participant.college,
-        degree: participant.degree,
-        graduation_year: participant.graduationYear,
-        is_captain: participant.isCaptain,
-      })),
-      fee,
-      orderId: orderResult?.orderId || null,
-      provider,
-    });
-
-    return c.json({
-      success: true,
-      message: fee > 0
-        ? 'Spot registration created. Complete checkout to confirm the squad.'
-        : 'Squad registered and confirmed through on-site registration.',
-      teamId: result.team_id,
-      teamName: input.teamName,
-      status: result.status,
-      payment: {
-        required: fee > 0,
-        fee,
-        feeUnit: 'per_team',
-        currency: config.currency || 'INR',
-        provider,
-        orderId: orderResult?.orderId,
-        amountSubunits: orderResult?.amountSubunits,
-        paymentSessionId: orderResult?.paymentSessionId,
-        status: fee > 0 ? 'unpaid' : 'paid',
-      },
-    }, 201);
+    const result = await new DatabaseService(c.env).confirmCashPayment(orderId, c.get('user').id);
+    return c.json({ message: result.duplicate ? 'Cash payment was already confirmed.' : 'Cash payment received and squad confirmed.', ...result });
   } catch (err: any) {
-    return c.json({ success: false, error: 'Spot registration failed', message: err.message }, 400);
+    return c.json({ success: false, error: err.message || 'Unable to confirm cash payment.' }, 400);
   }
 });

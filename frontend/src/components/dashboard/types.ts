@@ -5,6 +5,7 @@ export interface AuthUser {
   role: 'admin' | 'judge' | 'mentor' | 'captain' | 'participant' | 'volunteer' | 'onboarder' | 'coordinator';
   phone?: string;
   organization?: string;
+  spotRegistrationAuthorized?: boolean;
 }
 
 export interface TeamParticipant {

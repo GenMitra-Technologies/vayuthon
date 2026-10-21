@@ -266,7 +266,7 @@ test('Volunteer: overview summary does not load the arrival roster', async () =>
   assert.equal(body.pendingCount, body.totalParticipants - body.checkedInCount);
 });
 
-test('Onboarder: enabled spot registration bypasses public registration closure', async () => {
+test('Onboarder: provisions a captain who can complete spot registration after public closure', async () => {
   const db = new DatabaseService(mockEnv);
   const onboarder = await db.signUpUser({
     email: `onboarder_${Date.now()}@example.com`,
@@ -278,11 +278,12 @@ test('Onboarder: enabled spot registration bypasses public registration closure'
   await db.updateConfig('2026', {
     status: 'REGISTRATION_CLOSED',
     spot_registration_enabled: true,
-    spot_registration_fee: 0,
+    spot_registration_fee: 250,
   });
 
-  const response = await app.request(
-    '/api/onboarder/registrations',
+  const captainEmail = `walkin_${suffix}@example.com`;
+  const provisionResponse = await app.request(
+    '/api/onboarder/captains',
     {
       method: 'POST',
       headers: {
@@ -290,29 +291,27 @@ test('Onboarder: enabled spot registration bypasses public registration closure'
         Authorization: `Bearer ${onboarder.session.access_token}`,
       },
       body: JSON.stringify({
-        teamName: `Walk-in Squad ${suffix}`,
-        problemStatementTitle: 'Make on-site registration reliable',
-        solutionMedium: 'software',
-        captainConsent: true,
-        participants: [{
-          name: 'Walk-in Captain',
-          email: `walkin_${suffix}@example.com`,
-          phone: '9876543210',
-          college: 'Vayuthon Institute',
-          degree: 'B.Tech',
-          graduationYear: 2026,
-          isCaptain: true,
-        }],
+        fullName: 'Walk-in Captain', email: captainEmail, password: 'captainPassword123', phone: '9876543210', organization: 'Vayuthon Institute',
       }),
     },
     mockEnv,
   );
 
+  assert.equal(provisionResponse.status, 201);
+  const captain = await db.signInUser({ email: captainEmail, password: 'captainPassword123' });
+  const response = await app.request('/api/squad/spot-register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${captain.session.access_token}` },
+    body: JSON.stringify({
+      teamName: `Walk-in Squad ${suffix}`, problemStatementTitle: 'Make on-site registration reliable', solutionMedium: 'software', captainConsent: true, preferredProvider: 'cash_on_site',
+      participants: [{ name: 'Walk-in Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
+    }),
+  }, mockEnv);
   assert.equal(response.status, 201);
   const body = await response.json();
   assert.equal(body.success, true);
-  assert.equal(body.status, 'confirmed');
-  assert.equal(body.payment.required, false);
+  assert.equal(body.status, 'pending_payment');
+  assert.equal(body.payment.provider, 'cash_on_site');
 });
 
 test('Onboarder: participant cannot use staff-only spot registration', async () => {

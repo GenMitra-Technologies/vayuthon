@@ -31,6 +31,7 @@ const mockStorage = {
     registration_fee: 999.00,
     spot_registration_enabled: false,
     spot_registration_fee: 0,
+    spot_registration_payment_mode: 'both',
     fee_unit: 'per_team',
     currency: 'INR',
     event_format: 'in_person',
@@ -503,10 +504,12 @@ export class DatabaseService {
     fee: number;
     orderId: string | null;
     provider: string;
+    isSpotRegistration?: boolean;
   }) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
-      const { data, error } = await this.client.rpc('create_team_with_participants', {
+      const { data, error } = await this.client.rpc(
+        params.isSpotRegistration ? 'create_spot_team_with_participants' : 'create_team_with_participants', {
         p_edition_slug: params.editionSlug,
         p_team_name: params.teamName,
         p_problem_statement: params.problemStatement,
@@ -701,6 +704,29 @@ export class DatabaseService {
     return mockStorage.payments.find((p) => (p as any).order_id === orderId) || null;
   }
 
+  async confirmCashPayment(orderId: string, confirmedBy: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data: payment, error } = await this.client.from('payments').select('id, team_id, provider, status').eq('order_id', orderId).maybeSingle();
+      if (error || !payment) throw new Error('Cash payment record was not found.');
+      if (payment.provider !== 'cash_on_site') throw new Error('Only on-site cash payments can be confirmed here.');
+      if (payment.status === 'success') return { success: true, duplicate: true, teamId: payment.team_id };
+      const { error: paymentError } = await this.client.from('payments').update({ status: 'success', payment_id: `cash_received_${confirmedBy}`, verified_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', payment.id);
+      if (paymentError) throw new Error(paymentError.message);
+      const { error: teamError } = await this.client.from('teams').update({ status: 'confirmed', updated_at: new Date().toISOString() }).eq('id', payment.team_id);
+      if (teamError) throw new Error(teamError.message);
+      return { success: true, duplicate: false, teamId: payment.team_id };
+    }
+    const payment = mockStorage.payments.find((item: any) => item.order_id === orderId) as any;
+    if (!payment) throw new Error('Cash payment record was not found.');
+    if (payment.provider !== 'cash_on_site') throw new Error('Only on-site cash payments can be confirmed here.');
+    if (payment.status === 'success') return { success: true, duplicate: true, teamId: payment.team_id };
+    payment.status = 'success'; payment.payment_id = `cash_received_${confirmedBy}`; payment.verified_at = new Date().toISOString();
+    const team = mockStorage.teams.find((item: any) => item.id === payment.team_id) as any;
+    if (team) team.status = 'confirmed';
+    return { success: true, duplicate: false, teamId: payment.team_id };
+  }
+
   async markPaymentRefunded(orderId: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
@@ -865,6 +891,7 @@ export class DatabaseService {
     role?: string;
     phone?: string;
     organization?: string;
+    spotRegistrationAuthorized?: boolean;
   }) {
     this.assertCanExecute();
     const cleanEmail = params.email.toLowerCase().trim();
@@ -935,6 +962,7 @@ export class DatabaseService {
           role: defaultRole,
           phone: params.phone || null,
           organization: params.organization || null,
+          spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
           updated_at: new Date().toISOString(),
         });
 
@@ -973,6 +1001,7 @@ export class DatabaseService {
       role: defaultRole,
       phone: params.phone || null,
       organization: params.organization || null,
+      spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
       created_at: new Date().toISOString(),
     };
     mockStorage.users.push(mockUser);
@@ -983,6 +1012,7 @@ export class DatabaseService {
       role: defaultRole,
       phone: params.phone || null,
       organization: params.organization || null,
+      spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     });

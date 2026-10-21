@@ -9,7 +9,7 @@ export interface Participant {
 }
 
 export type SolutionMedium = 'software' | 'hardware' | 'hybrid' | 'deeptech_other';
-export type PaymentProvider = 'razorpay' | 'cashfree';
+export type PaymentProvider = 'razorpay' | 'cashfree' | 'cash_on_site';
 
 export interface RegistrationSuccessData {
   teamId?: string;
@@ -35,4 +35,5 @@ export interface RegistrationFormProps {
   endpoint?: string;
   authToken?: string | null;
   registrationLabel?: string;
+  spotPaymentMode?: 'portal' | 'cash' | 'both';
 }

@@ -76,6 +76,7 @@ export default function DashboardApp() {
   const [adminSubView, setAdminSubView] = useState<AdminSubView>('dashboard');
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
   const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
+  const [spotPaymentMode, setSpotPaymentMode] = useState<'portal' | 'cash' | 'both'>('both');
   const isSprintActive =
     eventStatus === 'DEVELOPMENT' ||
     eventStatus === 'SPRINT_ACTIVE' ||
@@ -186,6 +187,8 @@ export default function DashboardApp() {
         const data = await res.json();
         const st = data.config?.status || data.config?.currentPhase;
         if (st) setEventStatus(st);
+        const paymentMode = data.config?.spotRegistrationPaymentMode;
+        if (paymentMode === 'portal' || paymentMode === 'cash' || paymentMode === 'both') setSpotPaymentMode(paymentMode);
       }
     } catch (e) {}
   };
@@ -710,6 +713,10 @@ export default function DashboardApp() {
                     college: user?.organization,
                   }}
                   isInsideDashboard={true}
+                  endpoint={user?.spotRegistrationAuthorized ? '/api/squad/spot-register' : '/api/registrations'}
+                  authToken={token}
+                  registrationLabel={user?.spotRegistrationAuthorized ? 'ON-SITE SQUAD REGISTRATION' : 'SQUAD REGISTRATION'}
+                  spotPaymentMode={user?.spotRegistrationAuthorized ? spotPaymentMode : undefined}
                   onSuccess={(newTeamData) => {
                     setStatusMsg({ type: 'success', text: `Squad "${newTeamData.teamName || 'Your squad'}" registered successfully!` });
                     if (token) fetchMyTeam(token, 'overview');

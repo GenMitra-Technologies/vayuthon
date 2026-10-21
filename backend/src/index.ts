@@ -103,7 +103,9 @@ app.use(
 
 // 4. Rate Limiting on sensitive mutation endpoints (30 req / min)
 app.use('/api/registrations', rateLimiter({ limit: 30, windowSeconds: 60 }));
-app.use('/api/onboarder/registrations', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/onboarder/captains', rateLimiter({ limit: 20, windowSeconds: 60 }));
+app.use('/api/onboarder/cash-payments/*', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/squad/spot-register', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/payments/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));

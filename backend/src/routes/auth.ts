@@ -125,7 +125,7 @@ authRouter.get('/me', requireAuth(), async (c) => {
     success: true,
     user: {
       ...user,
-      ...(profile ? { phone: profile.phone, organization: profile.organization, bio: profile.bio } : {}),
+      ...(profile ? { phone: profile.phone, organization: profile.organization, bio: profile.bio, spotRegistrationAuthorized: Boolean(profile.spot_registration_authorized) } : {}),
     },
   });
 });

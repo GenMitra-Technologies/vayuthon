@@ -22,6 +22,9 @@ registrationsRouter.post('/', async (c) => {
   }
 
   const input = parseResult.data;
+  if (input.preferredProvider === 'cash_on_site') {
+    return c.json({ success: false, error: 'Cash payment is available only through an onboarder-issued spot-registration account.' }, 403);
+  }
   const db = new DatabaseService(c.env);
   const paymentService = new PaymentService(c.env);
 

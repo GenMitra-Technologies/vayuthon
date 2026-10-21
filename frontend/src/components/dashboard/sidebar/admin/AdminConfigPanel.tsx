@@ -16,6 +16,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [registrationFee, setRegistrationFee] = useState(999);
   const [spotRegistrationEnabled, setSpotRegistrationEnabled] = useState(false);
   const [spotRegistrationFee, setSpotRegistrationFee] = useState(0);
+  const [spotRegistrationPaymentMode, setSpotRegistrationPaymentMode] = useState<'portal' | 'cash' | 'both'>('both');
   const [venueName, setVenueName] = useState('Chalapathi University');
   const [venueAddress, setVenueAddress] = useState('AR Nagar, Mothdaka, Guntur, Andhra Pradesh');
   const [totalPrizePool, setTotalPrizePool] = useState('Announcing Soon');
@@ -42,6 +43,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         if (cfg.registrationFee !== undefined) setRegistrationFee(cfg.registrationFee);
         if (cfg.spotRegistrationEnabled !== undefined) setSpotRegistrationEnabled(Boolean(cfg.spotRegistrationEnabled));
         if (cfg.spotRegistrationFee !== undefined) setSpotRegistrationFee(cfg.spotRegistrationFee);
+        if (['portal', 'cash', 'both'].includes(cfg.spotRegistrationPaymentMode)) setSpotRegistrationPaymentMode(cfg.spotRegistrationPaymentMode);
         if (cfg.venue?.name) setVenueName(cfg.venue.name);
         if (cfg.venue?.address) setVenueAddress(cfg.venue.address);
         if (cfg.totalPrizePool) setTotalPrizePool(cfg.totalPrizePool);
@@ -83,6 +85,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           registration_fee: Number(registrationFee),
           spot_registration_enabled: spotRegistrationEnabled,
           spot_registration_fee: Number(spotRegistrationFee),
+          spot_registration_payment_mode: spotRegistrationPaymentMode,
           venue_name: venueName,
           venue_address: venueAddress,
           total_prize_pool: totalPrizePool,
@@ -318,6 +321,16 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
                 onChange={(event) => setSpotRegistrationFee(Number(event.target.value))}
                 style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box', background: spotRegistrationEnabled ? '#FFFFFF' : '#F1F5F9' }}
               />
+            </div>
+            <div style={{ width: 'min(260px, 100%)' }}>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                Allowed payment method
+              </label>
+              <select disabled={!spotRegistrationEnabled} value={spotRegistrationPaymentMode} onChange={(event) => setSpotRegistrationPaymentMode(event.target.value as 'portal' | 'cash' | 'both')} style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', background: spotRegistrationEnabled ? '#FFFFFF' : '#F1F5F9' }}>
+                <option value="both">Portal or cash to onboarder</option>
+                <option value="portal">Portal payment only</option>
+                <option value="cash">Cash to onboarder only</option>
+              </select>
             </div>
           </div>
         </div>

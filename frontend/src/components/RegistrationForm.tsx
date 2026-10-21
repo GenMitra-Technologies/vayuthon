@@ -29,6 +29,7 @@ export default function RegistrationForm({
   endpoint = '/api/registrations',
   authToken,
   registrationLabel = 'SQUAD REGISTRATION',
+  spotPaymentMode,
 }: RegistrationFormProps = {}) {
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [teamName, setTeamName] = useState('');
@@ -49,6 +50,10 @@ export default function RegistrationForm({
       isCaptain: true,
     },
   ]);
+
+  useEffect(() => {
+    if (spotPaymentMode === 'cash') setPreferredProvider('cash_on_site');
+  }, [spotPaymentMode]);
 
   useEffect(() => {
     if (initialCaptain) {
@@ -388,7 +393,8 @@ export default function RegistrationForm({
           setConsent={setConsent}
           loading={loading}
           onSubmit={handleSubmit}
-          onBack={() => setCurrentStep(2)}
+        onBack={() => setCurrentStep(2)}
+          spotPaymentMode={spotPaymentMode}
         />
       )}
     </div>

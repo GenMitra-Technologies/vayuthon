@@ -46,6 +46,7 @@ configRouter.get('/', async (c) => {
       registrationFee: Number(config.registration_fee),
       spotRegistrationEnabled: Boolean(config.spot_registration_enabled),
       spotRegistrationFee: Number(config.spot_registration_fee || 0),
+      spotRegistrationPaymentMode: config.spot_registration_payment_mode || 'both',
       feeUnit: config.fee_unit,
       currency: config.currency,
       eventFormat: config.event_format,
