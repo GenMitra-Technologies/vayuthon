@@ -44,6 +44,8 @@ configRouter.get('/', async (c) => {
       allowSolo: config.allow_solo,
       eligibilitySummary: config.eligibility_summary,
       registrationFee: Number(config.registration_fee),
+      spotRegistrationEnabled: Boolean(config.spot_registration_enabled),
+      spotRegistrationFee: Number(config.spot_registration_fee || 0),
       feeUnit: config.fee_unit,
       currency: config.currency,
       eventFormat: config.event_format,

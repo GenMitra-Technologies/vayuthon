@@ -22,6 +22,7 @@ import VolunteerScanner from './dashboard/sidebar/VolunteerScanner';
 import AdminPanel from './dashboard/sidebar/AdminPanel';
 import CheckInPass from './dashboard/sidebar/CheckInPass';
 import StaffOverview from './dashboard/sidebar/StaffOverview';
+import OnboarderDesk from './dashboard/sidebar/OnboarderDesk';
 import './dashboard/dashboard.css';
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
@@ -803,12 +804,7 @@ export default function DashboardApp() {
           {activeTab === 'volunteerRoster' && user?.role === 'volunteer' && <VolunteerOps participants={volunteerParticipants} />}
 
           {activeTab === 'onboarder' && user?.role === 'onboarder' && (
-            <StaffOverview
-              eyebrow="// ONBOARDING"
-              title="Onboarder desk"
-              description="You have a dedicated onboarding workspace. Spot-registration controls appear here only after an administrator enables and configures that workflow for this edition."
-              availability="ready"
-            />
+            <OnboarderDesk apiBase={apiBase} token={token} />
           )}
 
           {activeTab === 'coordinator' && user?.role === 'coordinator' && (

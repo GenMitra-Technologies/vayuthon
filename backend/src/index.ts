@@ -11,6 +11,7 @@ import { squadRouter } from './routes/squad.ts';
 import { judgeRouter } from './routes/judge.ts';
 import { mentorRouter } from './routes/mentor.ts';
 import { volunteerRouter } from './routes/volunteer.ts';
+import { onboarderRouter } from './routes/onboarder.ts';
 import { contentRouter } from './routes/content.ts';
 import { rateLimiter } from './middleware/rate-limiter.ts';
 
@@ -102,6 +103,7 @@ app.use(
 
 // 4. Rate Limiting on sensitive mutation endpoints (30 req / min)
 app.use('/api/registrations', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/onboarder/registrations', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/payments/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));
@@ -128,6 +130,7 @@ app.route('/api/squad', squadRouter);
 app.route('/api/judge', judgeRouter);
 app.route('/api/mentor', mentorRouter);
 app.route('/api/volunteer', volunteerRouter);
+app.route('/api/onboarder', onboarderRouter);
 app.route('/api/content', contentRouter);
 
 // Global 404

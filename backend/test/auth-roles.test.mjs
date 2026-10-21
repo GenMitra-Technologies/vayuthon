@@ -7,6 +7,7 @@ import { squadRouter } from '../src/routes/squad.ts';
 import { judgeRouter } from '../src/routes/judge.ts';
 import { adminRouter } from '../src/routes/admin.ts';
 import { volunteerRouter } from '../src/routes/volunteer.ts';
+import { onboarderRouter } from '../src/routes/onboarder.ts';
 
 const mockEnv = {
   USE_MOCK_STORAGE: 'true',
@@ -21,6 +22,7 @@ app.route('/api/auth', authRouter);
 app.route('/api/squad', squadRouter);
 app.route('/api/judge', judgeRouter);
 app.route('/api/volunteer', volunteerRouter);
+app.route('/api/onboarder', onboarderRouter);
 app.route('/api/admin', adminRouter);
 
 test('Auth: Register new user succeeds and returns session & role', async () => {
@@ -262,6 +264,66 @@ test('Volunteer: overview summary does not load the arrival roster', async () =>
   assert.equal(typeof body.totalParticipants, 'number');
   assert.equal(typeof body.checkedInCount, 'number');
   assert.equal(body.pendingCount, body.totalParticipants - body.checkedInCount);
+});
+
+test('Onboarder: enabled spot registration bypasses public registration closure', async () => {
+  const db = new DatabaseService(mockEnv);
+  const onboarder = await db.signUpUser({
+    email: `onboarder_${Date.now()}@example.com`,
+    password: 'onboarderPassword123',
+    fullName: 'On-site Registration Desk',
+    role: 'onboarder',
+  });
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  await db.updateConfig('2026', {
+    status: 'REGISTRATION_CLOSED',
+    spot_registration_enabled: true,
+    spot_registration_fee: 0,
+  });
+
+  const response = await app.request(
+    '/api/onboarder/registrations',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${onboarder.session.access_token}`,
+      },
+      body: JSON.stringify({
+        teamName: `Walk-in Squad ${suffix}`,
+        problemStatementTitle: 'Make on-site registration reliable',
+        solutionMedium: 'software',
+        captainConsent: true,
+        participants: [{
+          name: 'Walk-in Captain',
+          email: `walkin_${suffix}@example.com`,
+          phone: '9876543210',
+          college: 'Vayuthon Institute',
+          degree: 'B.Tech',
+          graduationYear: 2026,
+          isCaptain: true,
+        }],
+      }),
+    },
+    mockEnv,
+  );
+
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.equal(body.status, 'confirmed');
+  assert.equal(body.payment.required, false);
+});
+
+test('Onboarder: participant cannot use staff-only spot registration', async () => {
+  const db = new DatabaseService(mockEnv);
+  const participant = await db.signUpUser({
+    email: `spot_builder_${Date.now()}@example.com`, password: 'builderPassword123', fullName: 'Builder', role: 'participant',
+  });
+  const response = await app.request('/api/onboarder/config', {
+    headers: { Authorization: `Bearer ${participant.session.access_token}` },
+  }, mockEnv);
+  assert.equal(response.status, 403);
 });
 
 test('Judge: scoring is blocked until FINAL_JURY and a jury assignment exist', async () => {

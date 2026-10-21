@@ -14,6 +14,8 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [eventDate, setEventDate] = useState('2026-12-19');
   const [durationHours, setDurationHours] = useState(24);
   const [registrationFee, setRegistrationFee] = useState(999);
+  const [spotRegistrationEnabled, setSpotRegistrationEnabled] = useState(false);
+  const [spotRegistrationFee, setSpotRegistrationFee] = useState(0);
   const [venueName, setVenueName] = useState('Chalapathi University');
   const [venueAddress, setVenueAddress] = useState('AR Nagar, Mothdaka, Guntur, Andhra Pradesh');
   const [totalPrizePool, setTotalPrizePool] = useState('Announcing Soon');
@@ -38,6 +40,8 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         if (cfg.eventDate) setEventDate(cfg.eventDate);
         if (cfg.durationHours) setDurationHours(cfg.durationHours);
         if (cfg.registrationFee !== undefined) setRegistrationFee(cfg.registrationFee);
+        if (cfg.spotRegistrationEnabled !== undefined) setSpotRegistrationEnabled(Boolean(cfg.spotRegistrationEnabled));
+        if (cfg.spotRegistrationFee !== undefined) setSpotRegistrationFee(cfg.spotRegistrationFee);
         if (cfg.venue?.name) setVenueName(cfg.venue.name);
         if (cfg.venue?.address) setVenueAddress(cfg.venue.address);
         if (cfg.totalPrizePool) setTotalPrizePool(cfg.totalPrizePool);
@@ -77,6 +81,8 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           event_date: eventDate,
           duration_hours: Number(durationHours),
           registration_fee: Number(registrationFee),
+          spot_registration_enabled: spotRegistrationEnabled,
+          spot_registration_fee: Number(spotRegistrationFee),
           venue_name: venueName,
           venue_address: venueAddress,
           total_prize_pool: totalPrizePool,
@@ -278,6 +284,40 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
                   required
                 />
               </div>
+            </div>
+          </div>
+        </div>
+
+        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
+            On-site spot registration
+          </div>
+          <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 14px', lineHeight: 1.5 }}>
+            Lets assigned onboarders register walk-in squads even after public registration has closed. This fee is separate from the public squad fee and is charged once per squad.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'end' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12px', fontWeight: 700, color: '#334155', cursor: 'pointer', minHeight: '36px' }}>
+              <input
+                type="checkbox"
+                checked={spotRegistrationEnabled}
+                onChange={(event) => setSpotRegistrationEnabled(event.target.checked)}
+                style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}
+              />
+              Enable on-site registration
+            </label>
+            <div style={{ width: 'min(220px, 100%)' }}>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                On-site fee (₹ INR / squad)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                disabled={!spotRegistrationEnabled}
+                value={spotRegistrationFee}
+                onChange={(event) => setSpotRegistrationFee(Number(event.target.value))}
+                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box', background: spotRegistrationEnabled ? '#FFFFFF' : '#F1F5F9' }}
+              />
             </div>
           </div>
         </div>

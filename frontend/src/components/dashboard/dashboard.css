@@ -219,6 +219,53 @@
   text-transform: uppercase;
 }
 
+/* Lightweight role overview panels used by scoped staff workspaces. */
+.dashboard-panel {
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: 4px 4px 0 #0B0F19;
+  box-sizing: border-box;
+}
+
+.dashboard-eyebrow {
+  color: #4F46E5;
+  font: 800 10px 'Fira Code', monospace;
+}
+
+.dashboard-panel-title {
+  margin: 6px 0 8px;
+  color: #0B0F19;
+  font: 800 22px/1.2 'Syne', sans-serif;
+}
+
+.dashboard-panel-copy {
+  max-width: 720px;
+  margin: 0;
+  color: #64748B;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.dashboard-status-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 27px;
+  padding: 4px 9px;
+  border: 1px solid #CBD5E1;
+  border-radius: 6px;
+  background: #F8FAFC;
+  color: #475569;
+  font: 800 10px 'Fira Code', monospace;
+}
+
+.dashboard-status-success {
+  border-color: #86EFAC;
+  background: #ECFDF5;
+  color: #15803D;
+}
+
 /* Active Nav Button Badge adjustments */
 .dashboard-nav-btn.active .nav-status-active {
   background: #064E3B;

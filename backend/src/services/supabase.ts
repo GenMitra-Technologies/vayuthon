@@ -29,6 +29,8 @@ const mockStorage = {
     allow_solo: true,
     eligibility_summary: 'Open to undergraduate, postgraduate, and diploma students from recognized universities across India. Inter-college and multidisciplinary squads encouraged.',
     registration_fee: 999.00,
+    spot_registration_enabled: false,
+    spot_registration_fee: 0,
     fee_unit: 'per_team',
     currency: 'INR',
     event_format: 'in_person',

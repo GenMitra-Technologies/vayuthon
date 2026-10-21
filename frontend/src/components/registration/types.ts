@@ -32,4 +32,7 @@ export interface RegistrationFormProps {
   onSuccess?: (teamData: RegistrationSuccessData) => void;
   onCancel?: () => void;
   isInsideDashboard?: boolean;
+  endpoint?: string;
+  authToken?: string | null;
+  registrationLabel?: string;
 }

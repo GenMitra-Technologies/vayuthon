@@ -26,6 +26,9 @@ export default function RegistrationForm({
   onSuccess,
   onCancel,
   isInsideDashboard,
+  endpoint = '/api/registrations',
+  authToken,
+  registrationLabel = 'SQUAD REGISTRATION',
 }: RegistrationFormProps = {}) {
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [teamName, setTeamName] = useState('');
@@ -171,12 +174,13 @@ export default function RegistrationForm({
         (import.meta as any).env?.PUBLIC_API_URL ||
         'http://localhost:8787';
 
-      const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
+      const token = authToken ?? (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
       const payload = {
         teamName: teamName.trim(),
-        problemTitle: problemTitle.trim(),
+        problemStatementTitle: problemTitle.trim(),
         solutionMedium,
+        captainConsent: true,
         hardwareDetails: hardwareDetails.trim() || undefined,
         preferredProvider,
         participants: participants.map((p) => ({
@@ -190,7 +194,7 @@ export default function RegistrationForm({
         })),
       };
 
-      const res = await fetch(`${apiBase}/api/registrations`, {
+      const res = await fetch(`${apiBase}${endpoint}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -205,10 +209,11 @@ export default function RegistrationForm({
         throw new Error(data.error || 'Failed to submit squad registration.');
       }
 
-      setSuccessData(data.data);
+      const result = data.data || data;
+      setSuccessData(result);
 
-      if (onSuccess && data.data?.status === 'confirmed') {
-        onSuccess(data.data);
+      if (onSuccess && result.status === 'confirmed') {
+        onSuccess(result);
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'An unexpected error occurred. Please try again.');
@@ -289,7 +294,7 @@ export default function RegistrationForm({
       <div className="reg-header">
         <div>
           <span className="reg-tag">
-            // SQUAD REGISTRATION • STEP {currentStep} OF 3
+            // {registrationLabel} • STEP {currentStep} OF 3
           </span>
           <h2 className="reg-title">
             {currentStep === 1 && 'Squad Identity & Challenge'}

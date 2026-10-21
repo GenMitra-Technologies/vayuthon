@@ -218,7 +218,7 @@ export default function DashboardSidebar({
 
         {user?.role === 'onboarder' && (
           <button type="button" onClick={() => handleSelect('onboarder')} className={`dashboard-nav-btn ${currentSection === 'onboarder' ? 'active' : ''}`}>
-            <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/><path d="M19 8v6M16 11h6"/></svg><span>Onboarder desk</span></div>
+            <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/><path d="M19 8v6M16 11h6"/></svg><span>On-site registration</span></div>
           </button>
         )}
 
