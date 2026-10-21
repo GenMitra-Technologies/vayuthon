@@ -35,15 +35,13 @@ export default function VolunteerOps({ participants }: VolunteerOpsProps) {
 
       <div style={{ background: '#FFFFFF', border: '1.5px solid #0B0F19', borderRadius: '16px', boxShadow: '4px 4px 0 #0B0F19', overflow: 'hidden' }}>
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', minWidth: '720px', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
-            <thead><tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#475569' }}><th style={{ padding: '14px 18px' }}>BUILDER</th><th style={{ padding: '14px 18px' }}>SQUAD</th><th style={{ padding: '14px 18px' }}>COLLEGE</th><th style={{ padding: '14px 18px' }}>CONTACT</th><th style={{ padding: '14px 18px' }}>STATUS</th></tr></thead>
+          <table style={{ width: '100%', minWidth: '520px', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+            <thead><tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#475569' }}><th style={{ padding: '14px 18px' }}>BUILDER</th><th style={{ padding: '14px 18px' }}>SQUAD</th><th style={{ padding: '14px 18px' }}>STATUS</th></tr></thead>
             <tbody>{filtered.map((participant) => {
               const checkedIn = Boolean(participant.checkedInAt);
               return <tr key={participant.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                 <td style={{ padding: '14px 18px' }}><div style={{ fontWeight: 700, color: '#0B0F19' }}>{participant.name}{participant.isCaptain && <span style={{ marginLeft: '6px', fontSize: '10px', fontWeight: 800, padding: '1px 5px', borderRadius: '4px', background: '#FFF1EB', color: '#FF5500', border: '1px solid #FFD9CC' }}>CAPTAIN</span>}</div><div style={{ fontSize: '11px', color: '#64748B' }}>{participant.degree} ({participant.graduationYear})</div></td>
                 <td style={{ padding: '14px 18px' }}><div style={{ fontWeight: 600, color: '#0B0F19' }}>{participant.teamName}</div><span style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', textTransform: 'uppercase', color: '#64748B' }}>{participant.solutionMedium}</span></td>
-                <td style={{ padding: '14px 18px', fontSize: '12px', color: '#475569', maxWidth: '200px' }}>{participant.college}</td>
-                <td style={{ padding: '14px 18px', fontFamily: "'Fira Code', monospace", fontSize: '11.5px', color: '#334155' }}><div>{participant.phone}</div><div style={{ fontSize: '11px', color: '#64748B' }}>{participant.email}</div></td>
                 <td style={{ padding: '14px 18px' }}><span style={{ fontFamily: "'Fira Code', monospace", fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '4px', background: checkedIn ? '#ECFDF5' : '#F1F5F9', color: checkedIn ? '#059669' : '#64748B', border: `1px solid ${checkedIn ? '#A7F3D0' : '#CBD5E1'}` }}>{checkedIn ? '✓ CHECKED IN' : 'PENDING'}</span></td>
               </tr>;
             })}</tbody>
