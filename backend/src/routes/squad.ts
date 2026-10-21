@@ -73,7 +73,6 @@ squadRouter.post('/spot-register', async (c) => {
   const requestedProvider = fee > 0 ? input.preferredProvider : 'free_exemption';
   if (requestedProvider === 'cash_on_site' && !['cash', 'both'].includes(mode)) return c.json({ success: false, error: 'Cash payment is not enabled for on-site registration.' }, 403);
   if (requestedProvider !== 'cash_on_site' && fee > 0 && !['portal', 'both'].includes(mode)) return c.json({ success: false, error: 'Portal payment is not enabled for on-site registration.' }, 403);
-  if (fee > 0 && requestedProvider !== 'cash_on_site' && c.env.ENABLE_PAID_REGISTRATION !== 'true') return c.json({ success: false, error: 'Portal checkout is not enabled by event administration.' }, 403);
   const captain = input.participants.find((participant) => participant.isCaptain)!;
   let orderResult: any;
   try {

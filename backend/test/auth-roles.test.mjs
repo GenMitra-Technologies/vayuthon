@@ -314,6 +314,28 @@ test('Onboarder: provisions a captain who can complete spot registration after p
   assert.equal(body.payment.provider, 'cash_on_site');
 });
 
+test('Onboarder: dashboard portal setting permits spot checkout without the legacy environment flag', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const captainEmail = `portal_walkin_${suffix}@example.com`;
+  const captain = await db.signUpUser({ email: captainEmail, password: 'captainPassword123', fullName: 'Portal Walk-in Captain', role: 'captain', spotRegistrationAuthorized: true });
+  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED', spot_registration_enabled: true, spot_registration_fee: 250, spot_registration_payment_mode: 'both' });
+
+  const response = await app.request('/api/squad/spot-register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${captain.session.access_token}` },
+    body: JSON.stringify({
+      teamName: `Portal Walk-in Squad ${suffix}`, problemStatementTitle: 'Verify dashboard-controlled portal checkout', solutionMedium: 'software', captainConsent: true, preferredProvider: 'razorpay',
+      participants: [{ name: 'Portal Walk-in Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
+    }),
+  }, mockEnv);
+
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.equal(body.payment.provider, 'razorpay');
+});
+
 test('Onboarder: participant cannot use staff-only spot registration', async () => {
   const db = new DatabaseService(mockEnv);
   const participant = await db.signUpUser({
@@ -349,6 +371,27 @@ test('Visitor ledger: onboarder and admin see separate cash and UPI totals', asy
   const adminBody = await adminResponse.json();
   assert.equal(adminResponse.status, 200);
   assert.ok(adminBody.summary.totalCollected >= 200);
+});
+
+test('Visitor registration: dashboard closure blocks onboarder admissions', async () => {
+  const db = new DatabaseService(mockEnv);
+  const onboarder = await db.signUpUser({
+    email: `visitor_closed_${Date.now()}@example.com`, password: 'onboarderPassword123', fullName: 'Closed Visitor Desk', role: 'onboarder',
+  });
+  await db.updateConfig('2026', { visitor_registration_enabled: false });
+
+  try {
+    const response = await app.request('/api/onboarder/visitors', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${onboarder.session.access_token}` },
+      body: JSON.stringify({ fullName: 'Closed Admission Visitor' }),
+    }, mockEnv);
+    assert.equal(response.status, 403);
+    const body = await response.json();
+    assert.equal(body.error, 'Visitor registration is currently closed.');
+  } finally {
+    await db.updateConfig('2026', { visitor_registration_enabled: true });
+  }
 });
 
 test('Judge: scoring is blocked until FINAL_JURY and a jury assignment exist', async () => {

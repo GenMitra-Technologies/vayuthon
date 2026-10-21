@@ -94,6 +94,7 @@ onboarderRouter.post('/visitors', async (c) => {
   if (email && !/^\S+@\S+\.\S+$/.test(email)) return c.json({ success: false, error: 'Enter a valid email address.' }, 400);
   if (organization.length > 120 || purpose.length > 240) return c.json({ success: false, error: 'Organisation or visit purpose is too long.' }, 400);
   const db = new DatabaseService(c.env); const editionSlug = c.env.EDITION_SLUG || '2026'; const config = await db.getEventConfig(editionSlug);
+  if (config.visitor_registration_enabled === false) return c.json({ success: false, error: 'Visitor registration is currently closed.' }, 403);
   const fee = config.visitor_payment_required ? Number(config.visitor_fee || 0) : 0;
   const method = body.paymentMethod === 'upi' ? 'upi' : body.paymentMethod === 'cash' ? 'cash' : undefined;
   const reference = typeof body.paymentReference === 'string' ? body.paymentReference.trim() : '';

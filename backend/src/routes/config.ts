@@ -48,6 +48,7 @@ configRouter.get('/', async (c) => {
       spotRegistrationFee: Number(config.spot_registration_fee || 0),
       spotRegistrationPaymentMode: config.spot_registration_payment_mode || 'both',
       projectFeedbackEnabled: Boolean(config.project_feedback_enabled),
+      visitorRegistrationEnabled: config.visitor_registration_enabled !== false,
       visitorPaymentRequired: Boolean(config.visitor_payment_required),
       visitorFee: Number(config.visitor_fee || 0),
       visitorPaymentMode: config.visitor_payment_mode || 'both',

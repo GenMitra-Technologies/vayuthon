@@ -33,6 +33,9 @@ const mockStorage = {
     spot_registration_fee: 0,
     spot_registration_payment_mode: 'both',
     project_feedback_enabled: false,
+    // Preserve the historical behaviour for local/dev environments: visitor
+    // admissions remain available until an administrator explicitly closes them.
+    visitor_registration_enabled: true,
     visitor_payment_required: false,
     visitor_fee: 0,
     visitor_payment_mode: 'both',

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { AdminSubView } from '../types';
 import AdminConfigPanel from './admin/AdminConfigPanel';
+import AdminPaymentConfigPanel from './admin/AdminPaymentConfigPanel';
 import AdminSchedulePanel from './admin/AdminSchedulePanel';
 import AdminPrizesPanel from './admin/AdminPrizesPanel';
 import AdminSponsorsPanel from './admin/AdminSponsorsPanel';
@@ -301,7 +302,13 @@ export default function AdminPanel({
     config: {
       tag: '// EVENT PARAMETERS & RUNTIME',
       title: 'Event Configuration & Controls',
-      subtitle: 'Configure registration availability, submission deadlines, and portal settings.',
+      subtitle: 'Configure registration availability, submission deadlines, and event details.',
+      showExport: false,
+    },
+    payments: {
+      tag: '// CHECKOUT & DESK COLLECTIONS',
+      title: 'Payment Settings',
+      subtitle: 'Control on-site squad checkout and visitor admission payment methods.',
       showExport: false,
     },
     schedule: {
@@ -1306,6 +1313,7 @@ export default function AdminPanel({
 
       {/* SUBVIEW 3: EVENT CONFIG */}
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'payments' && <AdminPaymentConfigPanel apiBase={apiBase} token={token || ''} />}
 
       {/* SUBVIEW 4: SCHEDULE ITINERARY */}
       {activeSubView === 'schedule' && <AdminSchedulePanel apiBase={apiBase} token={token || ''} />}
