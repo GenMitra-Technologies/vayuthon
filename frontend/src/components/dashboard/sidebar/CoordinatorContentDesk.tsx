@@ -64,15 +64,15 @@ export default function CoordinatorContentDesk({ apiBase, token }: { apiBase: st
     <div className="dashboard-eyebrow">// CONTENT WORKSTREAM</div>
     <h1 className="dashboard-panel-title">Publish event content</h1>
     <p className="dashboard-panel-copy">Review public content and publish or unpublish items. Content creation and copy changes remain under administrator review.</p>
-    <div className="dashboard-tab-row" style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-      {resources.map(([key, label]) => <button key={key} type="button" className="btn-builder-white" onClick={() => setResource(key)} style={{ border: resource === key ? '2px solid #0B0F19' : undefined }}>{label}</button>)}
+    <div className="dashboard-tab-row coordinator-content-tabs" role="tablist" aria-label="Content categories">
+      {resources.map(([key, label]) => <button key={key} type="button" className="btn-builder-white" role="tab" aria-selected={resource === key} onClick={() => setResource(key)}>{label}</button>)}
     </div>
-    {error && <p className="visitor-error" style={{ marginTop: 14 }}>{error}</p>}
-    <div style={{ display: 'grid', gap: 10, marginTop: 16 }}>
-      {loading ? <p className="dashboard-panel-copy">Loading {resource}…</p> : items.length ? items.map((item) => <article key={item.id} style={{ border: '1px solid #E2E8F0', borderRadius: 8, padding: 12, display: 'flex', gap: 12, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
-        <div style={{ minWidth: 0 }}><strong style={{ display: 'block' }}>{labelFor(resource, item)}</strong><small style={{ color: '#64748B' }}>Status: {item.is_active ? 'Published' : 'Hidden'}</small></div>
+    {error && <p className="dashboard-alert">{error}</p>}
+    <div className="dashboard-list">
+      {loading ? <p className="dashboard-empty">Loading {resource}…</p> : items.length ? items.map((item) => <article key={item.id} className="dashboard-list-card">
+        <div className="dashboard-list-card-copy"><strong>{labelFor(resource, item)}</strong><span>Status: {item.is_active ? 'Published' : 'Hidden'}</span></div>
         <button className="btn-builder-white" type="button" disabled={saving === item.id} onClick={() => setPublished(item)}>{item.is_active ? 'Unpublish' : 'Publish'}</button>
-      </article>) : <p className="dashboard-panel-copy">No {resource} items.</p>}
+      </article>) : <p className="dashboard-empty">No {resource} items.</p>}
     </div>
   </section>;
 }

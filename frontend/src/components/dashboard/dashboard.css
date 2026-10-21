@@ -248,6 +248,45 @@
   line-height: 1.55;
 }
 
+/* Shared form and list primitives for dashboard workspaces. Components use
+   these instead of inline fixed widths so cards and fields remain contained
+   as the navigation rail changes between desktop and mobile layouts. */
+.dashboard-workspace { display: grid; gap: 16px; min-width: 0; }
+.dashboard-form { width: min(100%, 840px); margin-top: 20px; }
+.dashboard-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.dashboard-field { display: grid; gap: 7px; min-width: 0; color: #334155; font: 700 11px 'Fira Code', monospace; }
+.dashboard-field > span { display: flex; gap: 6px; align-items: baseline; }
+.dashboard-field em { color: #94A3B8; font-style: normal; font-weight: 500; }
+.dashboard-field-wide { grid-column: 1 / -1; }
+.dashboard-control {
+  width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px;
+  border: 1px solid #CBD5E1; border-radius: 8px; background: #FFFFFF;
+  color: #0B0F19; font: 500 13px 'Plus Jakarta Sans', sans-serif;
+  box-sizing: border-box; box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+}
+.dashboard-control::placeholder { color: #94A3B8; }
+.dashboard-control:focus { outline: 3px solid rgba(79, 70, 229, .18); border-color: #4F46E5; }
+.dashboard-control:disabled { cursor: not-allowed; background: #F8FAFC; color: #94A3B8; }
+.dashboard-textarea { min-height: 126px; resize: vertical; line-height: 1.5; }
+.dashboard-form-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.dashboard-form-actions .btn-builder-orange { border: 0; }
+.dashboard-list { display: grid; gap: 12px; margin-top: 20px; }
+.dashboard-list-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 260px); gap: 16px;
+  align-items: end; padding: 16px; border: 1px solid #E2E8F0; border-radius: 10px;
+  background: #FFFFFF; box-sizing: border-box;
+}
+.dashboard-list-card-copy { min-width: 0; }
+.dashboard-list-card-copy strong { display: block; color: #0B0F19; font-size: 14px; }
+.dashboard-list-card-copy span { display: block; margin-top: 3px; color: #64748B; font-size: 12px; }
+.dashboard-list-card-copy p { margin: 8px 0 0; color: #475569; font-size: 12.5px; line-height: 1.55; }
+.dashboard-card-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dashboard-danger-button { border: 1px solid #FCA5A5; border-radius: 7px; background: #FFFFFF; color: #B91C1C; padding: 8px 11px; cursor: pointer; font: 700 12px 'Plus Jakarta Sans', sans-serif; }
+.dashboard-danger-button:hover:not(:disabled) { background: #FEF2F2; }
+.dashboard-danger-button:disabled { opacity: .55; cursor: not-allowed; }
+.dashboard-empty { margin: 0; padding: 18px; color: #64748B; border: 1px dashed #CBD5E1; border-radius: 9px; font-size: 13px; }
+.dashboard-alert { margin: 0; padding: 11px 13px; color: #B91C1C; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; font-size: 13px; }
+
 /* Coordinator task creation uses labelled fields instead of bare controls,
    so the form remains legible and contained at every dashboard width. */
 .coordinator-task-form {
@@ -481,6 +520,10 @@
   padding: 1px 3px 5px 1px;
 }
 .dashboard-tab-row > button { flex: 0 0 auto; white-space: nowrap; }
+.dashboard-tab-row > button[aria-selected="true"] { border: 2px solid #0B0F19; box-shadow: 2px 2px 0 #CBD5E1; }
+.coordinator-content-tabs { margin-top: 18px; }
+.dashboard-loading-state { padding: 28px; color: #64748B; }
+.coordinator-stat-grid { margin-top: 20px; }
 
 /* Role workspaces: keep empty and locked states concise, aligned, and visually
    consistent with the VAYUTHON dashboard rather than stretching a notice over
@@ -756,6 +799,9 @@
    useful and can overflow once the dashboard padding is accounted for. */
 @media (max-width: 700px) {
   .dashboard-panel { padding: 20px; }
+  .dashboard-form-grid, .dashboard-list-card { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-field-wide { grid-column: auto; }
+  .dashboard-card-actions { grid-column: auto; }
   .coordinator-task-form-grid { grid-template-columns: minmax(0, 1fr); }
   .coordinator-task-field-wide { grid-column: auto; }
   .visitor-form-grid { grid-template-columns: 1fr; }
