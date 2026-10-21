@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { AdminSubView } from '../types';
 import AdminConfigPanel from './admin/AdminConfigPanel';
 import AdminPaymentConfigPanel from './admin/AdminPaymentConfigPanel';
+import AdminCoordinatorOperationsPanel from './admin/AdminCoordinatorOperationsPanel';
 import AdminSchedulePanel from './admin/AdminSchedulePanel';
 import AdminPrizesPanel from './admin/AdminPrizesPanel';
 import AdminSponsorsPanel from './admin/AdminSponsorsPanel';
@@ -309,6 +310,12 @@ export default function AdminPanel({
       tag: '// CHECKOUT & DESK COLLECTIONS',
       title: 'Payment Settings',
       subtitle: 'Control on-site squad checkout and visitor admission payment methods.',
+      showExport: false,
+    },
+    coordinatorOps: {
+      tag: '// ON-GROUND OPERATIONS',
+      title: 'Coordinator Operations',
+      subtitle: 'Assign operational work, monitor task status, and resolve incident escalations.',
       showExport: false,
     },
     schedule: {
@@ -1314,6 +1321,7 @@ export default function AdminPanel({
       {/* SUBVIEW 3: EVENT CONFIG */}
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'payments' && <AdminPaymentConfigPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'coordinatorOps' && <AdminCoordinatorOperationsPanel apiBase={apiBase} token={token || ''} />}
 
       {/* SUBVIEW 4: SCHEDULE ITINERARY */}
       {activeSubView === 'schedule' && <AdminSchedulePanel apiBase={apiBase} token={token || ''} />}

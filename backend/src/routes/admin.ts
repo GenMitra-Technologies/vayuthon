@@ -369,6 +369,45 @@ adminRouter.post('/staff', async (c) => {
   }
 });
 
+adminRouter.get('/coordinator-operations', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const [operations, profiles] = await Promise.all([db.listCoordinatorOperations(c.env.EDITION_SLUG || '2026'), db.listAllUsers()]);
+    const coordinators = profiles.filter((profile: any) => profile.role === 'coordinator').map((profile: any) => ({ id: profile.id, fullName: profile.full_name, email: profile.email }));
+    return c.json({ success: true, coordinators, ...operations });
+  } catch (err: any) { return c.json({ success: false, error: err.message || 'Unable to load coordinator operations.' }, 500); }
+});
+
+adminRouter.post('/coordinator-assignments', async (c) => {
+  const body: any = await c.req.json().catch(() => null);
+  const assignmentType = body?.assignmentType;
+  const coordinatorId = typeof body?.coordinatorId === 'string' ? body.coordinatorId : '';
+  const zone = typeof body?.zone === 'string' ? body.zone.trim().slice(0, 120) : '';
+  const instructions = typeof body?.instructions === 'string' ? body.instructions.trim() : '';
+  const shiftStart = typeof body?.shiftStart === 'string' && body.shiftStart ? body.shiftStart : null;
+  const shiftEnd = typeof body?.shiftEnd === 'string' && body.shiftEnd ? body.shiftEnd : null;
+  if (!coordinatorId || !['zone', 'shift', 'session', 'volunteers', 'resources', 'announcements'].includes(assignmentType) || instructions.length < 3 || instructions.length > 1500 || (shiftStart && Number.isNaN(Date.parse(shiftStart))) || (shiftEnd && Number.isNaN(Date.parse(shiftEnd))) || (shiftStart && shiftEnd && Date.parse(shiftEnd) <= Date.parse(shiftStart))) return c.json({ success: false, error: 'Provide a coordinator, task type, valid instructions, and valid shift times.' }, 400);
+  try {
+    const db = new DatabaseService(c.env);
+    const profile = await db.getProfile(coordinatorId);
+    if (!profile || profile.role !== 'coordinator') return c.json({ success: false, error: 'Assignments can only be given to a coordinator account.' }, 400);
+    const assignment = await db.createCoordinatorAssignment({ editionSlug: c.env.EDITION_SLUG || '2026', coordinatorId, assignmentType, zone, shiftStart, shiftEnd, instructions, createdBy: c.get('user').id });
+    return c.json({ success: true, assignment }, 201);
+  } catch (err: any) { return c.json({ success: false, error: err.message || 'Unable to create assignment.' }, 500); }
+});
+
+adminRouter.patch('/coordinator-incidents/:id', async (c) => {
+  const body: any = await c.req.json().catch(() => null);
+  const status = body?.status;
+  const resolutionNote = typeof body?.resolutionNote === 'string' ? body.resolutionNote.trim() : '';
+  if (!['open', 'in_progress', 'resolved'].includes(status) || resolutionNote.length > 1000) return c.json({ success: false, error: 'Provide a valid incident status and optional resolution note.' }, 400);
+  try {
+    const incident = await new DatabaseService(c.env).updateOperationalIncident(c.req.param('id'), { status, resolution_note: resolutionNote || null });
+    if (!incident) return c.json({ success: false, error: 'Incident not found.' }, 404);
+    return c.json({ success: true, incident });
+  } catch (err: any) { return c.json({ success: false, error: err.message || 'Unable to update incident.' }, 500); }
+});
+
 /** Assign an individual mentor or jury member to a squad. */
 adminRouter.post('/assignments', async (c) => {
   let body: any;

@@ -71,6 +71,8 @@ const mockStorage = {
   submissions: [] as Array<Record<string, unknown>>,
   evaluations: [] as Array<Record<string, unknown>>,
   staffAssignments: [] as Array<Record<string, unknown>>,
+  coordinatorAssignments: [] as Array<Record<string, unknown>>,
+  operationalIncidents: [] as Array<Record<string, unknown>>,
   scheduleItems: [
     {
       id: 'sch-1',
@@ -1765,6 +1767,72 @@ export class DatabaseService {
     const participant = mockStorage.participants.find((p: any) => p.checkin_token === token) as any;
     if (participant) participant.checked_in_at = new Date().toISOString();
     return participant || null;
+  }
+
+  async getCoordinatorOverview(coordinatorId: string, editionSlug: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const [assignmentsResult, incidentsResult, squadsResult, buildersResult, visitorsResult] = await Promise.all([
+        this.client.from('coordinator_assignments').select('id, assignment_type, zone, shift_start, shift_end, instructions, status, completion_note, updated_at').eq('edition_slug', editionSlug).eq('coordinator_id', coordinatorId).order('shift_start', { ascending: true, nullsFirst: false }),
+        this.client.from('operational_incidents').select('id, title, description, zone, severity, status, created_at, updated_at').eq('edition_slug', editionSlug).or(`reported_by.eq.${coordinatorId},assigned_to.eq.${coordinatorId}`).order('created_at', { ascending: false }).limit(30),
+        this.client.from('teams').select('id', { count: 'exact', head: true }).eq('edition_slug', editionSlug),
+        this.client.from('participants').select('id', { count: 'exact', head: true }).eq('edition_slug', editionSlug),
+        this.client.from('visitors').select('id', { count: 'exact', head: true }).eq('edition_slug', editionSlug).not('verified_at', 'is', null),
+      ]);
+      for (const result of [assignmentsResult, incidentsResult, squadsResult, buildersResult, visitorsResult]) if (result.error) throw new Error(result.error.message);
+      return { assignments: assignmentsResult.data || [], incidents: incidentsResult.data || [], counts: { squads: squadsResult.count || 0, builders: buildersResult.count || 0, verifiedVisitors: visitorsResult.count || 0 } };
+    }
+    const assignments = mockStorage.coordinatorAssignments.filter((item: any) => item.edition_slug === editionSlug && item.coordinator_id === coordinatorId);
+    const incidents = mockStorage.operationalIncidents.filter((item: any) => item.edition_slug === editionSlug && (item.reported_by === coordinatorId || item.assigned_to === coordinatorId));
+    return { assignments, incidents, counts: { squads: mockStorage.teams.filter((team: any) => team.edition_slug === editionSlug).length, builders: mockStorage.participants.length, verifiedVisitors: ((mockStorage as any).visitors || []).filter((visitor: any) => visitor.edition_slug === editionSlug && visitor.verified_at).length } };
+  }
+
+  async updateCoordinatorAssignment(id: string, coordinatorId: string, status: string, completionNote?: string) {
+    this.assertCanExecute();
+    const changes = { status, completion_note: completionNote || null, updated_at: new Date().toISOString() };
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('coordinator_assignments').update(changes).eq('id', id).eq('coordinator_id', coordinatorId).select('id, assignment_type, zone, shift_start, shift_end, instructions, status, completion_note, updated_at').maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const assignment = mockStorage.coordinatorAssignments.find((item: any) => item.id === id && item.coordinator_id === coordinatorId) as any;
+    if (assignment) Object.assign(assignment, changes);
+    return assignment || null;
+  }
+
+  async createCoordinatorAssignment(params: { editionSlug: string; coordinatorId: string; assignmentType: string; zone: string; shiftStart?: string | null; shiftEnd?: string | null; instructions: string; createdBy: string }) {
+    this.assertCanExecute();
+    const record = { edition_slug: params.editionSlug, coordinator_id: params.coordinatorId, assignment_type: params.assignmentType, zone: params.zone, shift_start: params.shiftStart || null, shift_end: params.shiftEnd || null, instructions: params.instructions, created_by: params.createdBy };
+    if (this.isLive && this.client) { const { data, error } = await this.client.from('coordinator_assignments').insert(record).select().single(); if (error) throw new Error(error.message); return data; }
+    const assignment = { id: `coord_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, ...record, status: 'assigned', completion_note: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }; mockStorage.coordinatorAssignments.push(assignment); return assignment;
+  }
+
+  async listCoordinatorOperations(editionSlug: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const [assignmentsResult, incidentsResult] = await Promise.all([
+        this.client.from('coordinator_assignments').select('*').eq('edition_slug', editionSlug).order('created_at', { ascending: false }).limit(200),
+        this.client.from('operational_incidents').select('*').eq('edition_slug', editionSlug).order('created_at', { ascending: false }).limit(200),
+      ]);
+      if (assignmentsResult.error) throw new Error(assignmentsResult.error.message);
+      if (incidentsResult.error) throw new Error(incidentsResult.error.message);
+      return { assignments: assignmentsResult.data || [], incidents: incidentsResult.data || [] };
+    }
+    return { assignments: mockStorage.coordinatorAssignments.filter((item: any) => item.edition_slug === editionSlug), incidents: mockStorage.operationalIncidents.filter((item: any) => item.edition_slug === editionSlug) };
+  }
+
+  async createOperationalIncident(params: { editionSlug: string; title: string; description: string; zone: string; severity: string; reportedBy: string }) {
+    this.assertCanExecute();
+    const record = { edition_slug: params.editionSlug, title: params.title, description: params.description, zone: params.zone, severity: params.severity, reported_by: params.reportedBy };
+    if (this.isLive && this.client) { const { data, error } = await this.client.from('operational_incidents').insert(record).select().single(); if (error) throw new Error(error.message); return data; }
+    const incident = { id: `incident_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, ...record, status: 'open', assigned_to: null, resolution_note: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }; mockStorage.operationalIncidents.push(incident); return incident;
+  }
+
+  async updateOperationalIncident(id: string, updates: Record<string, unknown>) {
+    this.assertCanExecute();
+    const changes = { ...updates, updated_at: new Date().toISOString() };
+    if (this.isLive && this.client) { const { data, error } = await this.client.from('operational_incidents').update(changes).eq('id', id).select().maybeSingle(); if (error) throw new Error(error.message); return data; }
+    const incident = mockStorage.operationalIncidents.find((item: any) => item.id === id) as any; if (incident) Object.assign(incident, changes); return incident || null;
   }
 
   // ==========================================================================

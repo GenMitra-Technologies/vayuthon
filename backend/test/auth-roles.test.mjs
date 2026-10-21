@@ -7,6 +7,7 @@ import { squadRouter } from '../src/routes/squad.ts';
 import { judgeRouter } from '../src/routes/judge.ts';
 import { adminRouter } from '../src/routes/admin.ts';
 import { volunteerRouter } from '../src/routes/volunteer.ts';
+import { coordinatorRouter } from '../src/routes/coordinator.ts';
 import { onboarderRouter } from '../src/routes/onboarder.ts';
 
 const mockEnv = {
@@ -22,6 +23,7 @@ app.route('/api/auth', authRouter);
 app.route('/api/squad', squadRouter);
 app.route('/api/judge', judgeRouter);
 app.route('/api/volunteer', volunteerRouter);
+app.route('/api/coordinator', coordinatorRouter);
 app.route('/api/onboarder', onboarderRouter);
 app.route('/api/admin', adminRouter);
 
@@ -429,6 +431,27 @@ test('Volunteer: can verify a visitor admission without visitor desk access', as
   }, mockEnv);
   assert.equal(repeated.status, 200);
   assert.equal((await repeated.json()).alreadyVerified, true);
+});
+
+test('Coordinator: sees only assigned work and can report incidents', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const coordinator = await db.signUpUser({ email: `coordinator_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Venue Coordinator', role: 'coordinator' });
+  const anotherCoordinator = await db.signUpUser({ email: `coordinator_other_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Other Coordinator', role: 'coordinator' });
+  const assignment = await db.createCoordinatorAssignment({ editionSlug: '2026', coordinatorId: coordinator.user.id, assignmentType: 'zone', zone: 'Registration desk', instructions: 'Keep the registration queue moving.', createdBy: coordinator.user.id });
+  await db.createCoordinatorAssignment({ editionSlug: '2026', coordinatorId: anotherCoordinator.user.id, assignmentType: 'resources', zone: 'Stage', instructions: 'Check projector availability.', createdBy: anotherCoordinator.user.id });
+
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${coordinator.session.access_token}` };
+  const overview = await app.request('/api/coordinator/overview', { headers }, mockEnv);
+  assert.equal(overview.status, 200);
+  const overviewBody = await overview.json();
+  assert.equal(overviewBody.assignments.length, 1);
+  assert.equal(overviewBody.assignments[0].id, assignment.id);
+
+  const update = await app.request(`/api/coordinator/assignments/${assignment.id}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'in_progress' }) }, mockEnv);
+  assert.equal(update.status, 200);
+  const incident = await app.request('/api/coordinator/incidents', { method: 'POST', headers, body: JSON.stringify({ title: 'Power issue', description: 'Extension board needs replacement.', zone: 'Registration desk', severity: 'high' }) }, mockEnv);
+  assert.equal(incident.status, 201);
 });
 
 test('Judge: scoring is blocked until FINAL_JURY and a jury assignment exist', async () => {

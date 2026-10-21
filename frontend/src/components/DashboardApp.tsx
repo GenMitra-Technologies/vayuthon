@@ -20,6 +20,7 @@ import MentorDesk from './dashboard/sidebar/MentorDesk';
 import VolunteerOps from './dashboard/sidebar/VolunteerOps';
 import VolunteerScanner from './dashboard/sidebar/VolunteerScanner';
 import VisitorVerificationDesk from './dashboard/sidebar/VisitorVerificationDesk';
+import CoordinatorDesk from './dashboard/sidebar/CoordinatorDesk';
 import AdminPanel from './dashboard/sidebar/AdminPanel';
 import CheckInPass from './dashboard/sidebar/CheckInPass';
 import StaffOverview from './dashboard/sidebar/StaffOverview';
@@ -829,12 +830,7 @@ export default function DashboardApp() {
           {activeTab === 'onboarderCollections' && user?.role === 'onboarder' && <OnboarderVisitorCollections apiBase={apiBase} token={token} />}
 
           {activeTab === 'coordinator' && user?.role === 'coordinator' && (
-            <StaffOverview
-              eyebrow="// EVENT COORDINATION"
-              title="Coordinator desk"
-              description="Your role is active. Operational tools are intentionally scoped by the event administrator and will appear here when assigned to your coordination desk."
-              availability="ready"
-            />
+            <CoordinatorDesk apiBase={apiBase} token={token} />
           )}
 
           {/* SIDEBAR VIEW 6: ADMIN PANEL & OPERATIONS CONSOLE (Strictly admin) */}

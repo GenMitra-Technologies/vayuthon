@@ -133,6 +133,7 @@ export type AdminSubView =
   | 'collections'
   | 'config'
   | 'payments'
+  | 'coordinatorOps'
   | 'schedule'
   | 'prizes'
   | 'sponsors'
