@@ -22,7 +22,6 @@ import {
 export interface EventConfigVenue {
   name?: string;
   address?: string;
-  status?: 'proposed' | 'confirmed' | string;
 }
 
 export interface EventConfigContact {
@@ -39,7 +38,6 @@ export interface EventConfigData {
   timezone?: string;
   eventDate?: string;
   eventDateDisplay?: string;
-  dateStatus?: 'planned' | 'confirmed' | string;
   durationHours?: number;
   timeStatus?: string;
   startAt?: string | null;
@@ -137,9 +135,9 @@ export function formatRegistrationStatus(status?: string, minTeam = 1, maxTeam =
 
   return {
     isOpen: false,
-    pill: 'Registration: Closed',
-    workbench: 'REGISTRATION_CLOSED',
-    ctaText: 'Opening Date To Be Announced',
+    pill: 'Registration: Starts soon',
+    workbench: 'Start soon',
+    ctaText: 'Registration Starts Soon',
     statusColor: '#F59E0B',
   };
 }
@@ -268,9 +266,8 @@ export function applyConfigToDOM(
   const dateInfo = formatEventDateDisplay(cfg.eventDate, cfg.eventDateDisplay);
   const durInfo = formatDurationDisplay(cfg.durationHours);
 
-  const dateLabel = cfg.dateStatus === 'confirmed' ? dateInfo.short : 'Planned 19–20 Dec 2026';
-  setText('[data-cfg="pill-date-duration"]', `${dateLabel} ${durInfo.pill}`);
-  setText('[data-cfg="wb-event-date"]', cfg.dateStatus === 'confirmed' ? dateInfo.workbench : 'PLANNED 19–20 DECEMBER 2026 · CONFIRMATION PENDING');
+  setText('[data-cfg="pill-date-duration"]', `${dateInfo.short} ${durInfo.pill}`);
+  setText('[data-cfg="wb-event-date"]', dateInfo.workbench);
   setText('[data-cfg="wb-duration"]', durInfo.workbench);
 
   // 3. Timezone & Start/End time
@@ -302,30 +299,24 @@ export function applyConfigToDOM(
   if (regStatus.isOpen) {
     targetDoc.querySelectorAll('[data-cfg="reg-cta"]').forEach((el) => {
       el.setAttribute('aria-disabled', 'false');
-      const target = el.getAttribute('data-registration-href');
-      if (target) el.setAttribute('href', target);
-      el.removeAttribute('tabindex');
     });
   } else {
     targetDoc.querySelectorAll('[data-cfg="reg-cta"]').forEach((el) => {
       el.setAttribute('aria-disabled', 'true');
-      el.removeAttribute('href');
-      el.setAttribute('tabindex', '-1');
     });
   }
 
   // 6. Venue & Campus Info
   const venueName = cfg.venue?.name || 'Chalapathi University';
-  const venueConfirmed = cfg.venue?.status === 'confirmed';
-  setText('[data-cfg="pill-venue"]', `${venueConfirmed ? '' : 'Proposed: '}${venueName}, AP`);
-  setText('[data-cfg="wb-venue"]', `${venueName.toUpperCase()}, AP (${venueConfirmed ? 'CONFIRMED' : 'PROPOSED'})`);
+  setText('[data-cfg="pill-venue"]', `${venueName}, AP`);
+  setText('[data-cfg="wb-venue"]', `${venueName.toUpperCase()}, AP`);
   setText(
     '[data-cfg="sprint-venue"]',
-    `Proposed venue: ${venueName}, Mothadaka (AP). Facilities remain pending written confirmation.`
+    `Arrive at ${venueName}, Mothdaka (AP). Grab your workbench, power strip, and high-speed Wi-Fi.`
   );
   setText(
     '[data-cfg="rules-venue-text"]',
-    `Workspace, power, equipment, and internet arrangements at ${venueName} are pending confirmation.`
+    `Dedicated workbenches, soldering zones, and 24/7 power sockets at ${venueName}.`
   );
   setText(
     '[data-cfg="footer-venue"]',
@@ -335,7 +326,7 @@ export function applyConfigToDOM(
   // Announcement strip in Layout
   setText(
     '[data-cfg="strip-event-info"]',
-    `${cfg.dateStatus === 'confirmed' ? dateInfo.short.toUpperCase() : 'PLANNED 19–20 DEC 2026'} • ${venueConfirmed ? '' : 'PROPOSED: '}${venueName.toUpperCase()} • ${durInfo.strip}`
+    `${venueName.toUpperCase()} • ${dateInfo.short.toUpperCase()} • ${durInfo.strip}`
   );
 
   // 7. Contact Information

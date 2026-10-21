@@ -185,11 +185,11 @@ export async function syncPrizesPodium(containerId: string = 'podium-cards-conta
               ${escapeHtml(prize.rank_or_title)}
             </h2>
             <div style="font-family: var(--font-mono); font-size: 18px; font-weight: 800; color: ${isFirst ? 'var(--brand-orange)' : isSecond ? 'var(--brand-indigo)' : '#059669'}; margin-bottom: 10px;">
-              ${escapeHtml(prize.cash_amount || prize.amount_display || 'Funding pending — amount TBA')}
+              ${escapeHtml(prize.amount_display || 'Spot Cheque Award')}
             </div>
             <div style="display: inline-flex; gap: 8px; align-items: center; margin-bottom: 14px;">
               ${prize.is_spot_cheque ? '<span style="background: var(--brand-orange); color: #FFFFFF; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px;">💵 SPOT CHEQUE</span>' : ''}
-              ${(prize.has_internship || prize.is_internship) ? '<span style="background: rgba(16, 185, 129, 0.2); color: #34D399; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.4);">💼 PAID INTERNSHIP</span>' : ''}
+              ${prize.is_internship ? '<span style="background: rgba(16, 185, 129, 0.2); color: #34D399; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.4);">💼 PAID INTERNSHIP</span>' : ''}
             </div>
             <p style="font-size: 13px; line-height: 1.6; color: ${bodyColor}; margin-bottom: 16px;">
               ${escapeHtml(prize.description || '')}

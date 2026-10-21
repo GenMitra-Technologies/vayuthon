@@ -15,7 +15,6 @@ import { coordinatorRouter } from './routes/coordinator.ts';
 import { onboarderRouter } from './routes/onboarder.ts';
 import { contentRouter } from './routes/content.ts';
 import { feedbackRouter } from './routes/feedback.ts';
-import { inquiriesRouter } from './routes/inquiries.ts';
 import { rateLimiter } from './middleware/rate-limiter.ts';
 
 export interface Env {
@@ -113,7 +112,6 @@ app.use('/api/payments/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/auth/login', rateLimiter({ limit: 30, windowSeconds: 60 }));
-app.use('/api/inquiries', rateLimiter({ limit: 10, windowSeconds: 60 }));
 
 // Health Check
 app.get('/api/health', (c) => {
@@ -140,7 +138,6 @@ app.route('/api/coordinator', coordinatorRouter);
 app.route('/api/onboarder', onboarderRouter);
 app.route('/api/content', contentRouter);
 app.route('/api/feedback', feedbackRouter);
-app.route('/api/inquiries', inquiriesRouter);
 
 // Global 404
 app.notFound((c) => {

@@ -17,7 +17,6 @@ const mockStorage = {
     current_phase: 'REGISTRATION_CLOSED',
     timezone: 'Asia/Kolkata',
     event_date: '2026-12-19',
-    date_status: 'planned',
     duration_hours: 24,
     time_status: 'tba',
     start_at: null,
@@ -44,9 +43,8 @@ const mockStorage = {
     currency: 'INR',
     event_format: 'in_person',
     venue_name: 'Chalapathi University',
-    venue_address: 'Mothadaka, Guntur, Andhra Pradesh',
-    venue_status: 'proposed',
-    total_prize_pool: 'Funding pending — amounts to be announced',
+    venue_address: 'AR Nagar, Mothdaka, Guntur, Andhra Pradesh',
+    total_prize_pool: 'Announcing Soon',
     prize_status: 'tba',
     contact_email: 'vayuthon@genmitra.com',
     contact_phone: '+91 7399994699',
@@ -430,12 +428,12 @@ const mockStorage = {
     {
       id: 'ann-1',
       edition_slug: '2026',
-      message: 'VAYUTHON 2026 // 24-HOUR OPEN-INNOVATION HACKATHON // REGISTRATION OPENING DATE TO BE ANNOUNCED // DATE AND VENUE CONFIRMATION PENDING',
+      message: 'VAYUTHON 2026 // OPEN INNOVATION HACKATHON // CHALAPATHI UNIVERSITY, GUNTUR // 24-HOUR HARDWARE & SOFTWARE SPRINT // REGISTRATIONS OPEN // CASH PRIZES & SPOT CHEQUES',
       type: 'ticker',
       severity: 'info',
       target_audience: 'all',
-      action_url: null,
-      action_text: null,
+      action_url: '/dashboard?action=register',
+      action_text: 'Register Now',
       is_active: true,
       created_at: '2026-10-20T00:00:00.000Z',
       updated_at: '2026-10-20T00:00:00.000Z',
@@ -1001,45 +999,6 @@ export class DatabaseService {
     }
     Object.assign(mockStorage.config, updates);
     return mockStorage.config;
-  }
-
-  async createPublicInquiry(editionSlug: string, input: {
-    inquiryType: 'contact' | 'sponsorship';
-    name: string;
-    organization?: string;
-    email: string;
-    phone?: string;
-    subject?: string;
-    message: string;
-    sponsorshipTier?: string;
-  }) {
-    this.assertCanExecute();
-    const record = {
-      id: crypto.randomUUID(),
-      edition_slug: editionSlug,
-      inquiry_type: input.inquiryType,
-      name: input.name,
-      organization: input.organization || null,
-      email: input.email,
-      phone: input.phone || null,
-      subject: input.subject || null,
-      message: input.message,
-      sponsorship_tier: input.sponsorshipTier || null,
-      status: 'new',
-      created_at: new Date().toISOString(),
-    };
-
-    if (this.isLive && this.client) {
-      const { data, error } = await this.client
-        .from('public_inquiries')
-        .insert(record)
-        .select('id, created_at')
-        .single();
-      if (error) throw new Error(`Unable to deliver enquiry: ${error.message}`);
-      return data;
-    }
-
-    return record;
   }
 
   // ============================================================================
@@ -2001,7 +1960,7 @@ export class DatabaseService {
       badge_text: itemData.badge_text || 'MILESTONE',
       badge_color: itemData.badge_color || 'indigo',
       display_order: Number(itemData.display_order || 0),
-      is_active: itemData.is_active === true,
+      is_active: itemData.is_active !== false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -2106,14 +2065,14 @@ export class DatabaseService {
       edition_slug: editionSlug,
       category: prizeData.category || 'podium',
       rank_or_title: prizeData.rank_or_title || 'Award Category',
-      cash_amount: prizeData.cash_amount || 'Funding pending — amount TBA',
+      cash_amount: prizeData.cash_amount || 'Spot Cheque Cash Prize',
       perks: Array.isArray(prizeData.perks) ? prizeData.perks : [],
       icon_or_emoji: prizeData.icon_or_emoji || '🏆',
       sponsor_partner: prizeData.sponsor_partner || null,
-      is_spot_cheque: prizeData.is_spot_cheque === true,
+      is_spot_cheque: prizeData.is_spot_cheque !== false,
       has_internship: prizeData.has_internship === true,
       display_order: Number(prizeData.display_order || 0),
-      is_active: prizeData.is_active === true,
+      is_active: prizeData.is_active !== false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -2222,7 +2181,7 @@ export class DatabaseService {
       logo_url: sponsorData.logo_url || null,
       website_url: sponsorData.website_url || 'https://vayuthon.genmitra.com',
       display_order: Number(sponsorData.display_order || 0),
-      is_active: sponsorData.is_active === true,
+      is_active: sponsorData.is_active !== false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -2440,7 +2399,7 @@ export class DatabaseService {
       target_audience: annData.target_audience || 'all',
       action_url: annData.action_url || null,
       action_text: annData.action_text || null,
-      is_active: annData.is_active === true,
+      is_active: annData.is_active !== false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };

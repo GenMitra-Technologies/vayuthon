@@ -28,7 +28,7 @@ export default function ProjectDeliverables({
   user,
   team,
   isSprintActive,
-  eventStatus = 'REGISTRATION_CLOSED',
+  eventStatus = 'REGISTRATION_OPEN',
   onGoToSquadHub,
   onGoToRegister,
   subTitle,
@@ -78,14 +78,14 @@ export default function ProjectDeliverables({
         <p style={{ color: '#64748B', fontSize: '14px', maxWidth: '520px', margin: '0 auto 24px', lineHeight: 1.55 }}>
           Project deliverables must be submitted on behalf of a confirmed squad. You are signed in as <strong>{user?.email}</strong>.
         </p>
-        {eventStatus === 'REGISTRATION_OPEN' && <button
+        <button
           type="button"
           onClick={onGoToRegister}
           className="btn-builder-orange"
           style={{ padding: '12px 28px', fontSize: '14px', cursor: 'pointer', border: 'none' }}
         >
           + Register Squad Now →
-        </button>}
+        </button>
       </div>
     );
   }

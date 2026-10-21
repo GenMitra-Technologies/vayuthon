@@ -291,8 +291,7 @@ const {
         if (deliverablesBtn) deliverablesBtn.style.display = 'flex';
         if (teamBtn) teamBtn.style.display = 'flex';
         if (paymentBtn) paymentBtn.style.display = 'flex';
-        // Registration remains hidden unless the dashboard application has
-        // independently verified an open event configuration.
+        if (!team && registerBtn) registerBtn.style.display = 'flex';
       } else if (role === 'judge') {
         if (judgeBtn) judgeBtn.style.display = 'flex';
       } else if (role === 'mentor') {

@@ -82,7 +82,7 @@ export default function DashboardApp() {
   const [adminRegistrations, setAdminRegistrations] = useState<any[]>([]);
   const [adminSubView, setAdminSubView] = useState<AdminSubView>('dashboard');
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
-  const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_CLOSED');
+  const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
   const [spotPaymentMode, setSpotPaymentMode] = useState<'portal' | 'cash' | 'both'>('both');
   const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
   const isSprintActive =
@@ -637,14 +637,13 @@ export default function DashboardApp() {
           setAdminSubView={setAdminSubView}
           adminRegistrationCount={adminRegistrations.length}
           adminUserCount={adminUsers.length}
-          eventStatus={eventStatus}
         />
 
         {/* Right Main Area */}
         <main className="dash-main-area">
           {/* SIDEBAR VIEW 1: SQUAD HUB (Strictly captain & participant) */}
           {activeTab === 'squad' && (user?.role === 'captain' || user?.role === 'participant') && (
-            <SquadHub user={user} team={team} feedbackEnabled={projectFeedbackEnabled} eventStatus={eventStatus} onGoToRegister={() => setActiveTab('register')} />
+            <SquadHub user={user} team={team} feedbackEnabled={projectFeedbackEnabled} onGoToRegister={() => setActiveTab('register')} />
           )}
 
           {activeTab === 'team' && (user?.role === 'captain' || user?.role === 'participant') && (
@@ -734,7 +733,7 @@ export default function DashboardApp() {
                     View Squad in Squad Hub →
                   </button>
                 </div>
-              ) : eventStatus === 'REGISTRATION_OPEN' ? (
+              ) : (
                 <RegistrationForm
                   initialCaptain={{
                     name: user?.fullName,
@@ -753,14 +752,6 @@ export default function DashboardApp() {
                     setActiveTab('squad');
                   }}
                 />
-              ) : (
-                <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '16px', padding: '36px 28px', boxShadow: '4px 4px 0 #0B0F19', textAlign: 'center' }}>
-                  <div style={{ fontSize: '32px', marginBottom: '12px' }}>📅</div>
-                  <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '22px', fontWeight: 800, marginBottom: '8px' }}>Registration Is Closed</h3>
-                  <p style={{ color: '#64748B', fontSize: '14px', maxWidth: '560px', margin: '0 auto', lineHeight: 1.6 }}>
-                    The opening date will be announced through official VAYUTHON channels. The fee remains ₹999 per squad for 1–5 members, including solo participants.
-                  </p>
-                </div>
               )}
             </div>
           )}

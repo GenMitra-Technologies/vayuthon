@@ -21,34 +21,17 @@ contentRouter.get('/config', async (c) => {
 contentRouter.get('/schedule', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
-  const cfg = await db.getEventConfig(editionSlug);
-  if ((cfg.date_status || 'planned') !== 'confirmed' || (cfg.venue_status || 'proposed') !== 'confirmed') {
-    return c.json({ success: true, schedule: [], draft: true });
-  }
   const items = await db.getSchedule(editionSlug, false);
   return c.json({ success: true, schedule: items });
 });
 
 /**
  * GET /api/content/prizes
- * Public list of active awards. Funding-dependent claims remain suppressed
- * until prize_status is explicitly published.
+ * Public list of active awards, podium cash, and spot cheques
  */
 contentRouter.get('/prizes', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
-  const cfg = await db.getEventConfig(editionSlug);
-  if ((cfg.prize_status || 'tba') !== 'published') {
-    return c.json({
-      success: true,
-      prizes: [
-        { category: 'podium', rank_or_title: '1st Place', cash_amount: 'Funding pending — amount TBA', perks: ['Overall placement under the common judging rubric'], icon_or_emoji: '🥇', is_spot_cheque: false, has_internship: false, is_active: true },
-        { category: 'podium', rank_or_title: '2nd Place', cash_amount: 'Funding pending — amount TBA', perks: ['Overall placement under the common judging rubric'], icon_or_emoji: '🥈', is_spot_cheque: false, has_internship: false, is_active: true },
-        { category: 'podium', rank_or_title: '3rd Place', cash_amount: 'Funding pending — amount TBA', perks: ['Overall placement under the common judging rubric'], icon_or_emoji: '🥉', is_spot_cheque: false, has_internship: false, is_active: true },
-      ],
-      fundingStatus: 'pending',
-    });
-  }
   const prizes = await db.getPrizes(editionSlug, false);
   return c.json({ success: true, prizes });
 });
@@ -60,7 +43,7 @@ contentRouter.get('/prizes', async (c) => {
 contentRouter.get('/sponsors', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
-  const sponsors = (await db.getSponsors(editionSlug, false)).filter((s: any) => Boolean(s.logo_url));
+  const sponsors = await db.getSponsors(editionSlug, false);
   return c.json({ success: true, sponsors });
 });
 

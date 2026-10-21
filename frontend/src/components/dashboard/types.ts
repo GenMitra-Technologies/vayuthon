@@ -47,7 +47,6 @@ export interface TeamSubmission {
 export interface TeamData {
   id: string;
   publicId?: string;
-  feedbackToken?: string;
   teamName: string;
   problemStatementTitle: string;
   solutionMedium: string;

@@ -87,7 +87,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
       if (res.ok) {
         const data = await res.json();
         setItems((prev) => [...prev, data.item]);
-        setMsg({ type: 'success', text: 'Draft schedule milestone created. Review it before publishing.' });
+        setMsg({ type: 'success', text: 'New schedule milestone created!' });
         setShowAddForm(false);
         setTitle('');
         setTimeSlot('');
@@ -321,7 +321,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
               disabled={saving}
               style={{ padding: '6px 16px', borderRadius: '6px', border: '1px solid #0B0F19', background: '#0B0F19', color: '#FFFFFF', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
             >
-              {saving ? 'Creating...' : 'Save Draft Milestone'}
+              {saving ? 'Creating...' : 'Publish Milestone'}
             </button>
           </div>
         </form>

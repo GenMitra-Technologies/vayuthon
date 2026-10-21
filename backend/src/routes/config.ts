@@ -28,7 +28,6 @@ configRouter.get('/', async (c) => {
       timezone: config.timezone || 'Asia/Kolkata',
       eventDate: config.event_date || '2026-12-19',
       eventDateDisplay: formatCalendarDate(config.event_date || '2026-12-19'),
-      dateStatus: config.date_status || 'planned',
       durationHours: Number(config.duration_hours || 24),
       timeStatus: config.time_status || 'tba',
       startAt: config.start_at || null,
@@ -59,7 +58,6 @@ configRouter.get('/', async (c) => {
       venue: {
         name: config.venue_name,
         address: config.venue_address,
-        status: config.venue_status || 'proposed',
       },
       totalPrizePool: config.total_prize_pool,
       prizeStatus: config.prize_status,

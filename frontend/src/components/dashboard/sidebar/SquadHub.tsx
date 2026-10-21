@@ -7,7 +7,6 @@ interface SquadHubProps {
   team: TeamData | null;
   onGoToRegister: () => void;
   feedbackEnabled?: boolean;
-  eventStatus?: string;
 }
 
 export default function SquadHub({
@@ -15,7 +14,6 @@ export default function SquadHub({
   team,
   onGoToRegister,
   feedbackEnabled = false,
-  eventStatus = 'REGISTRATION_CLOSED',
 }: SquadHubProps) {
   const [feedbackQr, setFeedbackQr] = useState('');
   const feedbackUrl = team?.feedbackToken && typeof window !== 'undefined' ? `${window.location.origin}/feedback?team=${team.feedbackToken}` : '';
@@ -49,17 +47,17 @@ export default function SquadHub({
           No Squad Registered Under This Account
         </h3>
         <p style={{ color: '#64748B', fontSize: '14px', maxWidth: '540px', margin: '0 auto 24px', lineHeight: 1.55 }}>
-          You are currently logged in with <strong>{user?.email}</strong>. {eventStatus === 'REGISTRATION_OPEN' ? 'Registration is available.' : 'Registration is closed; the opening date will be announced.'}
+          You are currently logged in with <strong>{user?.email}</strong>. Launch your squad registration in under 2 minutes.
         </p>
         <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
-          {eventStatus === 'REGISTRATION_OPEN' && <button
+          <button
             type="button"
             onClick={onGoToRegister}
             className="btn-builder-orange"
             style={{ padding: '12px 28px', fontSize: '14px', cursor: 'pointer', border: 'none' }}
           >
             + Register Squad Now →
-          </button>}
+          </button>
         </div>
       </div>
     );
