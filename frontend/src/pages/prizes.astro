@@ -7,7 +7,7 @@ import Layout from '../layouts/Layout.astro';
   description="Prizes for VAYUTHON 2026: 1st, 2nd, 3rd place Spot Cheque cash awards, Paid Internship for the Champion, plus an exclusive special prize revealed at the venue."
 >
   <!-- Page Hero -->
-  <section class="page-hero">
+  <section class="page-hero prizes-hero">
     <div class="container">
       <div class="page-hero-eyebrow">
         <span>// PRIZES & SPOT CHEQUES</span>
@@ -34,8 +34,8 @@ import Layout from '../layouts/Layout.astro';
     <div class="container">
       
       <!-- Spot Cheque Highlight Callout Banner -->
-      <div class="neo-card" style="margin-bottom: 36px; background: #0B0F19; color: #FFFFFF; border-color: var(--brand-orange); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px;">
-        <div style="max-width: 720px;">
+      <div class="neo-card prize-callout" style="margin-bottom: 36px; background: #0B0F19; color: #FFFFFF; border-color: var(--brand-orange); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px;">
+        <div class="prize-callout-copy" style="max-width: 720px;">
           <div style="display: inline-flex; align-items: center; gap: 8px; background: var(--brand-orange); color: #FFFFFF; padding: 4px 10px; border-radius: 6px; font-family: var(--font-mono); font-size: 11px; font-weight: 800; margin-bottom: 10px;">
             ⚡ INSTANT ON-STAGE DISBURSEMENT
           </div>
@@ -46,7 +46,7 @@ import Layout from '../layouts/Layout.astro';
             No long waiting periods or bureaucratic delays. Cash awards for 1st, 2nd, and 3rd place are physically presented as <strong>Spot Cheques directly to the winning squads on the grand stage</strong> during the closing ceremony.
           </p>
         </div>
-        <div style="padding: 14px 20px; background: rgba(255, 85, 0, 0.15); border: 2px solid var(--brand-orange); border-radius: 12px; text-align: center;">
+        <div class="prize-callout-status" style="padding: 14px 20px; background: rgba(255, 85, 0, 0.15); border: 2px solid var(--brand-orange); border-radius: 12px; text-align: center;">
           <div style="font-family: var(--font-mono); font-size: 12px; font-weight: 800; color: var(--brand-orange);">
             DISBURSEMENT
           </div>
@@ -57,10 +57,10 @@ import Layout from '../layouts/Layout.astro';
       </div>
 
       <!-- Top 3 Podium Cards -->
-      <div id="podium-cards-container" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 40px; align-items: stretch;">
+      <div id="podium-cards-container" class="prize-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 40px; align-items: stretch;">
         
         <!-- 2nd Place -->
-        <div class="neo-card" style="display: flex; flex-direction: column; justify-content: space-between; order: 1;">
+        <div class="neo-card prize-card prize-card--second" style="display: flex; flex-direction: column; justify-content: space-between; order: 1;">
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
               <span class="badge-tag badge-tag-indigo">PODIUM 02</span>
@@ -86,7 +86,7 @@ import Layout from '../layouts/Layout.astro';
         </div>
 
         <!-- 1st Place (Champion) -->
-        <div class="neo-card neo-card-accent-orange" style="display: flex; flex-direction: column; justify-content: space-between; transform: translateY(-8px); border-width: 2.5px; order: 2; background: #0B0F19; color: #FFFFFF;">
+        <div class="neo-card neo-card-accent-orange prize-card prize-card--first" style="display: flex; flex-direction: column; justify-content: space-between; transform: translateY(-8px); border-width: 2.5px; order: 2; background: #0B0F19; color: #FFFFFF;">
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
               <span class="badge-tag" style="background: var(--brand-orange); color: #FFFFFF; font-weight: 800;">PODIUM 01 // GRAND CHAMPION</span>
@@ -118,7 +118,7 @@ import Layout from '../layouts/Layout.astro';
         </div>
 
         <!-- 3rd Place -->
-        <div class="neo-card" style="display: flex; flex-direction: column; justify-content: space-between; order: 3;">
+        <div class="neo-card prize-card prize-card--third" style="display: flex; flex-direction: column; justify-content: space-between; order: 3;">
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
               <span class="badge-tag badge-tag-emerald">PODIUM 03</span>
@@ -146,7 +146,7 @@ import Layout from '../layouts/Layout.astro';
       </div>
 
       <!-- Special Mystery Prize Card (Revealed at Venue) -->
-      <div class="neo-card neo-card-accent-orange" style="margin-bottom: 40px; background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%); border-width: 2px;">
+      <div class="neo-card neo-card-accent-orange prize-special" style="margin-bottom: 40px; background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%); border-width: 2px;">
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px;">
           <div style="max-width: 680px;">
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
@@ -175,7 +175,7 @@ import Layout from '../layouts/Layout.astro';
       </div>
 
       <!-- Universal Certificates for All Participants -->
-      <div class="neo-card" style="background: #F8FAFC;">
+      <div class="neo-card prize-certificate" style="background: #F8FAFC;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
           <h3 style="font-family: var(--font-display); font-size: 18px; font-weight: 800; margin: 0;">
             Participation Certificates for All Builders
@@ -188,7 +188,7 @@ import Layout from '../layouts/Layout.astro';
       </div>
 
       <!-- CTA -->
-      <div style="margin-top: 40px; text-align: center;">
+      <div class="prize-cta" style="margin-top: 40px; text-align: center;">
         <a href="/dashboard?action=register" class="btn-builder-orange" style="font-size: 15px; padding: 12px 32px;">
           Register Squad for VAYUTHON
         </a>
@@ -197,7 +197,7 @@ import Layout from '../layouts/Layout.astro';
     </div>
   </section>
 
-  <style>
+  <style is:global>
     .prizes-content > .container {
       display: grid;
       gap: 28px;
@@ -206,26 +206,193 @@ import Layout from '../layouts/Layout.astro';
       margin-top: 0 !important;
       margin-bottom: 0 !important;
     }
-    #podium-cards-container {
-      gap: 20px !important;
+    .prize-callout {
+      display: flex !important;
+      padding: 24px !important;
     }
-    #podium-cards-container .neo-card {
-      padding: 22px;
+    .prize-callout-copy {
+      min-width: 0;
+    }
+    .prize-callout-status {
+      min-width: 170px;
+    }
+    #podium-cards-container {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 24px !important;
+      align-items: stretch !important;
+    }
+    #podium-cards-container .prize-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+      height: 100%;
+    }
+    .prize-card--first {
+      order: 1 !important;
+      color: var(--text-main) !important;
+      background: #FFFFFF !important;
+      border-width: 2px !important;
+      transform: none !important;
+    }
+    .prize-card--second {
+      order: 2 !important;
+    }
+    .prize-card--third,
+    .prize-card--other {
+      order: 3 !important;
+    }
+    .prize-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+    .prize-rank {
+      background: #EEF2FF;
+      color: var(--brand-indigo);
+    }
+    .prize-card--first .prize-rank {
+      color: #fff;
+      background: var(--brand-orange);
+    }
+    .prize-card--third .prize-rank {
+      color: #047857;
+      background: #ECFDF5;
+    }
+    .prize-card-icon {
+      flex: 0 0 auto;
+      font-size: 28px;
+      line-height: 1;
+    }
+    .prize-card--first .prize-card-icon {
+      font-size: 28px;
+    }
+    .prize-card h2 {
+      margin: 0 0 6px;
+      color: var(--text-main);
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      overflow-wrap: anywhere;
+    }
+    .prize-card--first h2 {
+      color: var(--text-main) !important;
+      font-size: 24px;
+      font-weight: 800;
+    }
+    .prize-amount {
+      margin-bottom: 10px;
+      color: var(--brand-indigo);
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 800;
+      overflow-wrap: anywhere;
+    }
+    .prize-card--first .prize-amount {
+      color: var(--brand-orange);
+    }
+    .prize-card--third .prize-amount {
+      color: #059669;
+    }
+    .prize-flags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      min-height: 22px;
+      margin-bottom: 14px;
+    }
+    .prize-flag {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .prize-flag--cheque {
+      color: #fff;
+      background: var(--brand-orange);
+    }
+    .prize-flag--internship {
+      color: #047857;
+      border: 1px solid #6EE7B7;
+      background: #ECFDF5;
+    }
+    .prize-card--first .prize-flag--internship {
+      color: #047857;
+      border-color: #6EE7B7;
+      background: #ECFDF5;
+    }
+    .prize-card-copy {
+      margin: 0 0 16px;
+      color: var(--text-body);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .prize-card--first .prize-card-copy {
+      color: var(--text-body) !important;
+    }
+    .prize-perks {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 0;
+      padding: 14px 0 0;
+      border-top: 1px dashed var(--border-light);
+      list-style: none;
+      font-size: 12px;
+    }
+    .prize-card--first .prize-perks {
+      color: var(--text-main) !important;
+      border-color: var(--border-light) !important;
+    }
+    .prize-card--first > div > p,
+    .prize-card--first > ul {
+      color: var(--text-body) !important;
+    }
+    .prize-card--first > ul {
+      border-color: var(--border-light) !important;
+    }
+    .prize-special > div,
+    .prize-certificate > div:first-child {
+      min-width: 0;
+    }
+    .prize-cta .btn-builder-orange {
+      max-width: 100%;
     }
     @media (max-width: 900px) {
-      div[style*="grid-template-columns: repeat(3, 1fr)"] {
+      #podium-cards-container {
         grid-template-columns: 1fr !important;
       }
-      .neo-card-accent-orange[style*="transform: translateY(-8px)"] {
-        transform: none !important;
-      }
     }
-    @media (max-width: 600px) {
+    @media (max-width: 680px) {
+      .prizes-content {
+        padding-top: 32px !important;
+      }
       .prizes-content > .container {
         gap: 20px;
       }
-      #podium-cards-container .neo-card {
-        padding: 18px;
+      .prize-callout {
+        align-items: stretch !important;
+        flex-direction: column;
+      }
+      .prize-callout-status {
+        min-width: 0;
+        width: 100%;
+      }
+      .prize-special > div,
+      .prize-certificate > div:first-child {
+        align-items: flex-start !important;
+      }
+      .prize-certificate > div:first-child {
+        flex-direction: column;
+      }
+      .prize-cta .btn-builder-orange {
+        display: flex;
+        width: 100%;
+        justify-content: center;
       }
     }
   </style>

@@ -7,7 +7,7 @@ import Layout from '../layouts/Layout.astro';
   description="Tentative schedule for VAYUTHON 2026 at Chalapathi University, Mothdaka, Guntur. Event runs Saturday morning to Sunday morning."
 >
   <!-- Page Hero -->
-  <section class="page-hero">
+  <section class="page-hero schedule-hero">
     <div class="container">
       <div class="page-hero-eyebrow">
         <span>// TENTATIVE EVENT FLOW</span>
@@ -18,20 +18,20 @@ import Layout from '../layouts/Layout.astro';
       </p>
 
       <div class="page-quick-stats">
-        <div class="stat-pill">📅 Saturday Morning – Sunday Morning</div>
+        <div class="stat-pill" data-schedule-summary="weekend-span">📅 Saturday Morning – Sunday Morning</div>
         <div class="stat-pill">⏱️ 24h Non-Stop Sprint</div>
-        <div class="stat-pill">🔥 Saturday Night Events & Firecamp</div>
+        <div class="stat-pill" data-schedule-summary="night-firecamp">🔥 Saturday Night Events & Firecamp</div>
         <div class="stat-pill">📍 Mothdaka, Guntur, AP</div>
       </div>
     </div>
   </section>
 
   <!-- Schedule Outline -->
-  <section style="padding: 48px 0 80px;">
-    <div class="container" style="max-width: 860px;">
+  <section class="schedule-content" style="padding: 48px 0 80px;">
+    <div class="container schedule-shell" style="max-width: 860px;">
       
       <!-- Notice Box -->
-      <div class="neo-card neo-card-accent-orange" style="margin-bottom: 32px; background: #FFFDF9;">
+      <div class="neo-card neo-card-accent-orange schedule-notice" style="margin-bottom: 32px; background: #FFFDF9;">
         <div style="display: flex; gap: 12px; align-items: flex-start;">
           <span style="font-size: 20px;">ℹ️</span>
           <div>
@@ -44,17 +44,17 @@ import Layout from '../layouts/Layout.astro';
       </div>
 
       <!-- Tentative Phases -->
-      <div id="schedule-timeline-container" style="display: flex; flex-direction: column; gap: 20px;">
+      <div id="schedule-timeline-container" class="schedule-timeline" style="display: flex; flex-direction: column; gap: 20px;">
         
         <!-- Day 1 Header -->
-        <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 4px;">
+        <div class="schedule-day schedule-day--one" style="display: flex; align-items: center; gap: 14px; margin-bottom: 4px;">
           <span style="background: var(--brand-orange); color: #FFFFFF; font-family: var(--font-mono); font-size: 13px; font-weight: 800; padding: 6px 14px; border-radius: 8px; border: 1.5px solid var(--text-main); box-shadow: 2px 2px 0 var(--text-main);">
             DAY 01 // SATURDAY // MAIN PROGRAMME & OVERNIGHT SPRINT
           </span>
           <div style="flex: 1; height: 2px; background: var(--border-dark);"></div>
         </div>
 
-        <div class="neo-card">
+        <div class="neo-card schedule-event">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <span class="badge-tag badge-tag-indigo">SATURDAY MORNING</span>
             <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); font-weight: 700;">CHECK-IN & KICKOFF</span>
@@ -67,7 +67,7 @@ import Layout from '../layouts/Layout.astro';
           </p>
         </div>
 
-        <div class="neo-card">
+        <div class="neo-card schedule-event">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <span class="badge-tag badge-tag-emerald">SATURDAY AFTERNOON</span>
             <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); font-weight: 700;">MEAL 1 & MENTOR REVIEW</span>
@@ -80,7 +80,7 @@ import Layout from '../layouts/Layout.astro';
           </p>
         </div>
 
-        <div class="neo-card">
+        <div class="neo-card schedule-event">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <span class="badge-tag badge-tag-orange">SATURDAY EVENING & NIGHT</span>
             <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); font-weight: 700;">MEAL 2 & NIGHT SPRINT</span>
@@ -94,14 +94,14 @@ import Layout from '../layouts/Layout.astro';
         </div>
 
         <!-- Day 2 Header -->
-        <div style="display: flex; align-items: center; gap: 14px; margin: 16px 0 4px;">
+        <div class="schedule-day schedule-day--two" style="display: flex; align-items: center; gap: 14px; margin: 16px 0 4px;">
           <span style="background: var(--brand-indigo); color: #FFFFFF; font-family: var(--font-mono); font-size: 13px; font-weight: 800; padding: 6px 14px; border-radius: 8px; border: 1.5px solid var(--text-main); box-shadow: 2px 2px 0 var(--text-main);">
             DAY 02 // SUNDAY MORNING // FINALE & AWARDS
           </span>
           <div style="flex: 1; height: 2px; background: var(--border-dark);"></div>
         </div>
 
-        <div class="neo-card" style="border-left: 6px solid #DC2626;">
+        <div class="neo-card schedule-event schedule-event--critical" style="border-left: 6px solid #DC2626;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <span class="badge-tag" style="background: #FEE2E2; color: #DC2626; border: 1px solid #FCA5A5;">SUNDAY MORNING</span>
             <span style="font-family: var(--font-mono); font-size: 11px; color: #DC2626; font-weight: 800;">CODE FREEZE</span>
@@ -114,7 +114,7 @@ import Layout from '../layouts/Layout.astro';
           </p>
         </div>
 
-        <div class="neo-card neo-card-accent-orange">
+        <div class="neo-card neo-card-accent-orange schedule-event schedule-event--finale">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <span class="badge-tag badge-tag-orange">SUNDAY MORNING</span>
             <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); font-weight: 700;">GRAND FINALE</span>
@@ -130,7 +130,7 @@ import Layout from '../layouts/Layout.astro';
       </div>
 
       <!-- Meal & Stay Clarification Box -->
-      <div class="neo-card" style="margin-top: 36px; background: #F8FAFC;">
+      <div class="neo-card schedule-footnote" style="margin-top: 36px; background: #F8FAFC;">
         <h4 style="font-family: var(--font-display); font-size: 16px; font-weight: 800; margin: 0 0 10px;">
           Important Note Regarding Meals & Concluding Time
         </h4>
@@ -143,6 +143,203 @@ import Layout from '../layouts/Layout.astro';
 
     </div>
   </section>
+
+  <style is:global>
+    .schedule-content {
+      overflow: clip;
+    }
+    .schedule-hero {
+      overflow: hidden;
+    }
+    .schedule-hero > .container,
+    .schedule-hero .page-hero-title,
+    .schedule-hero .page-hero-desc,
+    .schedule-hero .page-quick-stats {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .schedule-hero .page-hero-title,
+    .schedule-hero .page-hero-desc,
+    .schedule-hero .stat-pill {
+      overflow-wrap: anywhere;
+    }
+    .schedule-hero .stat-pill {
+      max-width: 100%;
+      white-space: normal;
+    }
+    .schedule-shell {
+      width: min(100%, 980px);
+    }
+    .schedule-notice {
+      padding: clamp(18px, 3vw, 26px);
+    }
+    .schedule-timeline {
+      position: relative;
+      gap: 18px !important;
+      padding-left: 28px;
+    }
+    .schedule-timeline::before {
+      content: '';
+      position: absolute;
+      top: 18px;
+      bottom: 18px;
+      left: 7px;
+      width: 3px;
+      border-radius: 999px;
+      background: linear-gradient(var(--brand-orange), var(--brand-indigo));
+    }
+    .schedule-day {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      position: relative;
+      margin: 10px 0 2px !important;
+      min-width: 0;
+    }
+    .schedule-day::before,
+    .schedule-event::before {
+      content: '';
+      position: absolute;
+      left: -21px;
+      top: 50%;
+      width: 13px;
+      height: 13px;
+      border: 3px solid var(--text-main);
+      border-radius: 50%;
+      background: var(--brand-orange);
+      transform: translate(-50%, -50%);
+      z-index: 2;
+    }
+    .schedule-day--two::before {
+      background: var(--brand-indigo);
+    }
+    .schedule-day > span {
+      padding: 6px 14px;
+      max-width: 100%;
+      color: #fff;
+      border: 1.5px solid var(--text-main);
+      border-radius: 8px;
+      background: var(--brand-orange);
+      box-shadow: 2px 2px 0 var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 800;
+      white-space: normal;
+      line-height: 1.35;
+    }
+    .schedule-day--two > span {
+      background: var(--brand-indigo);
+    }
+    .schedule-day > div {
+      flex: 1;
+      height: 2px;
+      min-width: 24px;
+      background: var(--border-dark);
+    }
+    .schedule-event {
+      position: relative;
+      min-width: 0;
+      padding: clamp(18px, 3vw, 24px);
+    }
+    .schedule-event::before {
+      top: 30px;
+      width: 9px;
+      height: 9px;
+      border-width: 2px;
+      background: #fff;
+    }
+    .schedule-event > div:first-child {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      margin-bottom: 8px;
+    }
+    .schedule-event > div:first-child > span:last-child {
+      margin-left: auto;
+      overflow-wrap: anywhere;
+    }
+    .schedule-event h3,
+    .schedule-event p {
+      overflow-wrap: anywhere;
+    }
+    .schedule-event h3 {
+      margin: 0 0 6px;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .schedule-event p {
+      margin: 0;
+      color: var(--text-body);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .schedule-event-label {
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .schedule-badge--critical {
+      color: #DC2626;
+      border: 1px solid #FCA5A5;
+      background: #FEE2E2;
+    }
+    .schedule-event-label--critical {
+      color: #DC2626;
+      font-weight: 800;
+    }
+    .schedule-event--critical::before {
+      background: #DC2626;
+    }
+    .schedule-event--critical {
+      border-left: 6px solid #DC2626;
+    }
+    .schedule-event--finale::before {
+      background: var(--brand-orange);
+    }
+    .schedule-footnote {
+      padding: clamp(18px, 3vw, 24px);
+    }
+    @media (max-width: 640px) {
+      .schedule-hero .page-quick-stats {
+        display: grid;
+        justify-items: start;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+      .schedule-content {
+        padding-top: 32px !important;
+      }
+      .schedule-timeline {
+        padding-left: 20px;
+      }
+      .schedule-timeline::before {
+        left: 4px;
+      }
+      .schedule-day::before,
+      .schedule-event::before {
+        left: -16px;
+      }
+      .schedule-day {
+        align-items: flex-start !important;
+      }
+      .schedule-day > span {
+        display: block;
+        width: 100%;
+        font-size: 11px !important;
+        padding: 7px 10px !important;
+      }
+      .schedule-day > div {
+        display: none;
+      }
+      .schedule-event > div:first-child > span:last-child {
+        width: 100%;
+        margin-left: 0;
+      }
+    }
+  </style>
 
   <script>
     import { syncScheduleTimeline } from '../utils/content-sync';
