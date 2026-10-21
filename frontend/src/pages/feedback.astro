@@ -2,6 +2,47 @@
 import '../styles/global.css';
 ---
 <html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width"/><title>Project Feedback — VAYUTHON</title></head><body><main class="page-shell" style="max-width:720px;padding:48px 20px"><section class="dashboard-panel"><div class="dashboard-eyebrow">// VAYUTHON PROJECT FEEDBACK</div><h1 id="title" class="dashboard-panel-title">Loading project…</h1><p id="project" class="dashboard-panel-copy"></p><form id="form" style="display:none;margin-top:22px"><label class="form-label">Your name (optional)<input class="form-input" name="name"/></label><label class="form-label">Email (optional)<input class="form-input" name="email" type="email"/></label><label class="form-label">Rating<select class="form-input" name="rating"><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3">3 — Useful</option><option value="2">2 — Needs work</option><option value="1">1 — Poor</option></select></label><label class="form-label">Feedback<textarea class="form-textarea" required minlength="3" name="feedback" rows="5" placeholder="What did you like, or what could this project improve?"></textarea></label><button class="btn-builder-orange" style="border:none;cursor:pointer" type="submit">Send feedback</button></form><p id="message" class="dashboard-panel-copy" style="margin-top:16px"></p></section></main><script>
-const api=(window.PUBLIC_API_URL)||import.meta.env.PUBLIC_API_URL||'http://localhost:8787'; const token=new URLSearchParams(location.search).get('team'); const title=document.querySelector('#title'), project=document.querySelector('#project'), form=document.querySelector('#form'), message=document.querySelector('#message');
-if(!token){title.textContent='Invalid feedback link';}else{fetch(`${api}/api/feedback/${token}`).then(async r=>({r,d:await r.json()})).then(({r,d})=>{if(!r.ok)throw Error(d.error);title.textContent=d.project.teamName;project.textContent=`${d.project.problemStatement} · ${d.project.medium}`;form.style.display='block';}).catch(e=>{title.textContent='Feedback unavailable';message.textContent=e.message;});form.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(form);const res=await fetch(`${api}/api/feedback/${token}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:fd.get('name'),email:fd.get('email'),rating:Number(fd.get('rating')),feedback:fd.get('feedback')})});const d=await res.json();message.textContent=d.message||d.error;if(res.ok)form.reset();});}
+  const api = (window as Window & { PUBLIC_API_URL?: string }).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'http://localhost:8787';
+  const token = new URLSearchParams(location.search).get('team');
+  const title = document.querySelector<HTMLElement>('#title');
+  const project = document.querySelector<HTMLElement>('#project');
+  const form = document.querySelector<HTMLFormElement>('#form');
+  const message = document.querySelector<HTMLElement>('#message');
+
+  if (title && project && form && message) {
+    if (!token) {
+      title.textContent = 'Invalid feedback link';
+    } else {
+      fetch(`${api}/api/feedback/${token}`)
+        .then(async (response) => ({ response, data: await response.json() }))
+        .then(({ response, data }) => {
+          if (!response.ok) throw new Error(data.error);
+          title.textContent = data.project.teamName;
+          project.textContent = `${data.project.problemStatement} · ${data.project.medium}`;
+          form.style.display = 'block';
+        })
+        .catch((error: Error) => {
+          title.textContent = 'Feedback unavailable';
+          message.textContent = error.message;
+        });
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const formData = new FormData(form);
+        const response = await fetch(`${api}/api/feedback/${token}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: formData.get('name'),
+            email: formData.get('email'),
+            rating: Number(formData.get('rating')),
+            feedback: formData.get('feedback'),
+          }),
+        });
+        const data = await response.json();
+        message.textContent = data.message || data.error;
+        if (response.ok) form.reset();
+      });
+    }
+  }
 </script></body></html>

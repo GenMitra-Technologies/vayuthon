@@ -1,215 +1,36 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { eventFacts } from '../config/event';
+
+const placements = [
+  { icon: '🥇', title: '1st Place' },
+  { icon: '🥈', title: '2nd Place' },
+  { icon: '🥉', title: '3rd Place' },
+];
 ---
 
-<Layout 
-  title="Prizes & Spot Cheque Awards — VAYUTHON 2026"
-  description="Prizes for VAYUTHON 2026: 1st, 2nd, 3rd place Spot Cheque cash awards, Paid Internship for the Champion, plus an exclusive special prize revealed at the venue."
->
-  <!-- Page Hero -->
-  <section class="page-hero">
-    <div class="container">
-      <div class="page-hero-eyebrow">
-        <span>// PRIZES & SPOT CHEQUES</span>
-      </div>
-      <h1 class="page-hero-title">Prize Pool & Spot Cheque Awards</h1>
-      <p class="page-hero-desc">
-        All cash prizes are distributed via <strong>Spot Cheques directly on stage</strong> during the valedictory ceremony! Plus, a prestigious <strong>Paid Internship</strong> is awarded exclusively to the 1st place champion squad.
-      </p>
+<Layout title="Awards & Funding Status — VAYUTHON 2026" description="VAYUTHON 2026 recognizes the top three eligible projects. Prize funding and amounts will be published only after funding is secured.">
+  <section class="page-hero"><div class="container">
+    <div class="page-hero-eyebrow"><span>// AWARDS STATUS</span></div>
+    <h1 class="page-hero-title">Recognition Without Unfunded Promises</h1>
+    <p class="page-hero-desc">{eventFacts.prizeLabel} No cash amount, spot cheque, internship, or special award is currently guaranteed.</p>
+    <div class="page-quick-stats"><div class="stat-pill">🏆 Top 3 Eligible Projects</div><div class="stat-pill">⚖️ One Common Rubric</div><div class="stat-pill">💰 Funding Pending</div></div>
+  </div></section>
 
-      <div class="page-quick-stats">
-        <div class="stat-pill" style="border-color: var(--brand-orange); color: var(--brand-orange); background: #FFF7ED;">
-          💵 Spot Cheque Awards on Stage
-        </div>
-        <div class="stat-pill">🥇 1st Place: Spot Cheque + Paid Internship</div>
-        <div class="stat-pill">🥈 2nd Place: Spot Cheque Cash</div>
-        <div class="stat-pill">🥉 3rd Place: Spot Cheque Cash</div>
-        <div class="stat-pill">🎁 1 Special Prize (Venue Reveal)</div>
-      </div>
+  <section style="padding:48px 0 80px;"><div class="container">
+    <div class="award-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-bottom:32px;">
+      {placements.map((placement) => <article class="neo-card" style="text-align:center;">
+        <div style="font-size:40px;margin-bottom:10px;">{placement.icon}</div>
+        <h2 style="font-size:20px;margin:0 0 8px;">{placement.title}</h2>
+        <p style="font-weight:800;color:var(--brand-orange);margin:0 0 10px;">Funding pending — amount TBA</p>
+        <p style="font-size:13px;line-height:1.6;color:var(--text-body);margin:0;">Overall placement under the approved common judging rubric.</p>
+      </article>)}
     </div>
-  </section>
-
-  <!-- Prize Section -->
-  <section style="padding: 48px 0 80px;">
-    <div class="container">
-      
-      <!-- Spot Cheque Highlight Callout Banner -->
-      <div class="neo-card" style="margin-bottom: 36px; background: #0B0F19; color: #FFFFFF; border-color: var(--brand-orange); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px;">
-        <div style="max-width: 720px;">
-          <div style="display: inline-flex; align-items: center; gap: 8px; background: var(--brand-orange); color: #FFFFFF; padding: 4px 10px; border-radius: 6px; font-family: var(--font-mono); font-size: 11px; font-weight: 800; margin-bottom: 10px;">
-            ⚡ INSTANT ON-STAGE DISBURSEMENT
-          </div>
-          <h2 style="font-family: var(--font-display); font-size: 22px; font-weight: 900; color: #FFFFFF; margin: 0 0 6px;">
-            Guaranteed Spot Cheque Handover
-          </h2>
-          <p style="font-size: 14px; color: #CBD5E1; margin: 0; line-height: 1.6;">
-            No long waiting periods or bureaucratic delays. Cash awards for 1st, 2nd, and 3rd place are physically presented as <strong>Spot Cheques directly to the winning squads on the grand stage</strong> during the closing ceremony.
-          </p>
-        </div>
-        <div style="padding: 14px 20px; background: rgba(255, 85, 0, 0.15); border: 2px solid var(--brand-orange); border-radius: 12px; text-align: center;">
-          <div style="font-family: var(--font-mono); font-size: 12px; font-weight: 800; color: var(--brand-orange);">
-            DISBURSEMENT
-          </div>
-          <div style="font-size: 16px; font-weight: 900; color: #FFFFFF; margin-top: 2px;">
-            Spot Cheque 💵
-          </div>
-        </div>
-      </div>
-
-      <!-- Top 3 Podium Cards -->
-      <div id="podium-cards-container" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 40px; align-items: stretch;">
-        
-        <!-- 2nd Place -->
-        <div class="neo-card" style="display: flex; flex-direction: column; justify-content: space-between; order: 1;">
-          <div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-              <span class="badge-tag badge-tag-indigo">PODIUM 02</span>
-              <span style="font-size: 28px;">🥈</span>
-            </div>
-            <h2 style="font-family: var(--font-display); font-size: 24px; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">
-              2nd Place
-            </h2>
-            <div style="font-family: var(--font-mono); font-size: 18px; font-weight: 800; color: var(--brand-indigo); margin-bottom: 10px;">
-              Cash Prize (Spot Cheque)
-            </div>
-            <div style="display: inline-block; background: #EEF2FF; color: var(--brand-indigo); font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; margin-bottom: 14px;">
-              💵 SPOT CHEQUE
-            </div>
-            <p style="font-size: 13px; line-height: 1.6; color: var(--text-body); margin-bottom: 16px;">
-              Awarded for outstanding technical execution, working prototype depth, and rigorous engineering poise.
-            </p>
-          </div>
-          <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; border-top: 1px dashed var(--border-light); padding-top: 14px;">
-            <li>✓ <strong>Spot Cheque</strong> handed over on stage</li>
-            <li>✓ Certified Podia Certificates of Excellence</li>
-          </ul>
-        </div>
-
-        <!-- 1st Place (Champion) -->
-        <div class="neo-card neo-card-accent-orange" style="display: flex; flex-direction: column; justify-content: space-between; transform: translateY(-8px); border-width: 2.5px; order: 2; background: #0B0F19; color: #FFFFFF;">
-          <div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-              <span class="badge-tag" style="background: var(--brand-orange); color: #FFFFFF; font-weight: 800;">PODIUM 01 // GRAND CHAMPION</span>
-              <span style="font-size: 32px;">🥇</span>
-            </div>
-            <h2 style="font-family: var(--font-display); font-size: 28px; font-weight: 900; color: #FFFFFF; margin-bottom: 6px;">
-              1st Place Winner
-            </h2>
-            <div style="font-family: var(--font-mono); font-size: 20px; font-weight: 800; color: var(--brand-orange); margin-bottom: 10px;">
-              Grand Cash Prize + Paid Internship
-            </div>
-            <div style="display: inline-flex; gap: 8px; align-items: center; margin-bottom: 14px;">
-              <span style="background: var(--brand-orange); color: #FFFFFF; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px;">
-                💵 SPOT CHEQUE
-              </span>
-              <span style="background: rgba(16, 185, 129, 0.2); color: #34D399; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.4);">
-                💼 PAID INTERNSHIP
-              </span>
-            </div>
-            <p style="font-size: 13px; line-height: 1.6; color: #94A3B8; margin-bottom: 16px;">
-              The undisputed champion squad of VAYUTHON 2026. Awarded for breakthrough originality, working prototype quality, and stellar live defense.
-            </p>
-          </div>
-          <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; border-top: 1px dashed rgba(255,255,255,0.2); padding-top: 14px; color: #E2E8F0;">
-            <li>✓ <strong>Spot Cheque</strong> handed over on stage</li>
-            <li>✓ <strong>Paid Internship Offer</strong> exclusively for the 1st Place Champion squad</li>
-            <li>✓ Winner Certificates of Excellence</li>
-          </ul>
-        </div>
-
-        <!-- 3rd Place -->
-        <div class="neo-card" style="display: flex; flex-direction: column; justify-content: space-between; order: 3;">
-          <div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-              <span class="badge-tag badge-tag-emerald">PODIUM 03</span>
-              <span style="font-size: 28px;">🥉</span>
-            </div>
-            <h2 style="font-family: var(--font-display); font-size: 24px; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">
-              3rd Place
-            </h2>
-            <div style="font-family: var(--font-mono); font-size: 18px; font-weight: 800; color: #059669; margin-bottom: 10px;">
-              Cash Prize (Spot Cheque)
-            </div>
-            <div style="display: inline-block; background: #ECFDF5; color: #047857; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; margin-bottom: 14px;">
-              💵 SPOT CHEQUE
-            </div>
-            <p style="font-size: 13px; line-height: 1.6; color: var(--text-body); margin-bottom: 16px;">
-              Awarded to high-caliber squads demonstrating innovative utility, solid hardware/software builds, and great presentation.
-            </p>
-          </div>
-          <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; border-top: 1px dashed var(--border-light); padding-top: 14px;">
-            <li>✓ <strong>Spot Cheque</strong> handed over on stage</li>
-            <li>✓ Certified Podia Certificates of Excellence</li>
-          </ul>
-        </div>
-
-      </div>
-
-      <!-- Special Mystery Prize Card (Revealed at Venue) -->
-      <div class="neo-card neo-card-accent-orange" style="margin-bottom: 40px; background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%); border-width: 2px;">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px;">
-          <div style="max-width: 680px;">
-            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-              <span class="badge-tag" style="background: var(--brand-orange); color: #FFFFFF; font-weight: 800;">
-                SPECIAL AWARD // VENUE REVEAL
-              </span>
-              <span style="font-size: 20px;">🎁</span>
-            </div>
-            <h3 style="font-family: var(--font-display); font-size: 22px; font-weight: 900; color: var(--text-main); margin: 0 0 8px;">
-              One Exclusive Special Prize
-            </h3>
-            <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0;">
-              In addition to the 1st, 2nd, and 3rd place podium spot cheques, a unique <strong>Special Prize</strong> will be awarded. The category criteria and bounty details for this prize will be <strong>revealed exclusively on stage at the venue during the event</strong>!
-            </p>
-          </div>
-
-          <div style="padding: 16px 20px; background: var(--bg-white); border: 2px dashed var(--brand-orange); border-radius: 12px; text-align: center;">
-            <div style="font-family: var(--font-mono); font-size: 12px; font-weight: 800; color: var(--brand-orange);">
-              STATUS // SECRET
-            </div>
-            <div style="font-size: 14px; font-weight: 800; color: var(--text-main); margin-top: 4px;">
-              Revealed at Venue 📍
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Universal Certificates for All Participants -->
-      <div class="neo-card" style="background: #F8FAFC;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h3 style="font-family: var(--font-display); font-size: 18px; font-weight: 800; margin: 0;">
-            Participation Certificates for All Builders
-          </h3>
-          <span class="badge-tag badge-tag-indigo">ALL PARTICIPANTS</span>
-        </div>
-        <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0;">
-          Every registered builder who participates and submits their project during the 24-hour sprint will receive an official, verified <strong>Certificate of Participation</strong> jointly issued by Chalapathi University and GenMitra Innovations LLP.
-        </p>
-      </div>
-
-      <!-- CTA -->
-      <div style="margin-top: 40px; text-align: center;">
-        <a href="/dashboard?action=register" class="btn-builder-orange" style="font-size: 15px; padding: 12px 32px;">
-          Register Squad for VAYUTHON
-        </a>
-      </div>
-
+    <div class="neo-card neo-card-accent-indigo" style="max-width:900px;margin:0 auto;">
+      <span class="badge-tag badge-tag-indigo">PUBLICATION RULE</span>
+      <h2 style="font-size:22px;margin:12px 0 8px;">What may be announced later</h2>
+      <p style="font-size:14px;line-height:1.7;color:var(--text-body);margin:0;">Cash awards, internships, or optional sponsor-funded awards will be published only after funding, eligibility, terms, and fulfilment responsibilities are confirmed in writing. Sponsor-funded awards must use the same open-innovation judging framework and cannot create mandatory tracks.</p>
     </div>
-  </section>
-
-  <style>
-    @media (max-width: 900px) {
-      div[style*="grid-template-columns: repeat(3, 1fr)"] {
-        grid-template-columns: 1fr !important;
-      }
-      .neo-card-accent-orange[style*="transform: translateY(-8px)"] {
-        transform: none !important;
-      }
-    }
-  </style>
-
-  <script>
-    import { syncPrizesPodium } from '../utils/content-sync';
-    syncPrizesPodium('podium-cards-container');
-  </script>
+  </div></section>
+  <style>@media (max-width:760px){.award-grid{grid-template-columns:1fr!important;}}</style>
 </Layout>

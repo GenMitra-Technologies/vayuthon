@@ -10,14 +10,16 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const [status, setStatus] = useState('REGISTRATION_OPEN');
+  const [status, setStatus] = useState('REGISTRATION_CLOSED');
   const [eventDate, setEventDate] = useState('2026-12-19');
+  const [dateStatus, setDateStatus] = useState<'planned' | 'confirmed'>('planned');
   const [durationHours, setDurationHours] = useState(24);
   const [registrationFee, setRegistrationFee] = useState(999);
   const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
   const [venueName, setVenueName] = useState('Chalapathi University');
-  const [venueAddress, setVenueAddress] = useState('AR Nagar, Mothdaka, Guntur, Andhra Pradesh');
-  const [totalPrizePool, setTotalPrizePool] = useState('Announcing Soon');
+  const [venueAddress, setVenueAddress] = useState('Mothadaka, Guntur, Andhra Pradesh');
+  const [venueStatus, setVenueStatus] = useState<'proposed' | 'confirmed'>('proposed');
+  const [totalPrizePool, setTotalPrizePool] = useState('Funding pending — amounts to be announced');
   const [prizeStatus, setPrizeStatus] = useState('tba');
   const [contactPhone, setContactPhone] = useState('+91 7399994699');
   const [contactEmail, setContactEmail] = useState('vayuthon@genmitra.com');
@@ -37,11 +39,13 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         const cfg = data.config || {};
         if (cfg.status) setStatus(cfg.status);
         if (cfg.eventDate) setEventDate(cfg.eventDate);
+        if (cfg.dateStatus === 'planned' || cfg.dateStatus === 'confirmed') setDateStatus(cfg.dateStatus);
         if (cfg.durationHours) setDurationHours(cfg.durationHours);
         if (cfg.registrationFee !== undefined) setRegistrationFee(cfg.registrationFee);
         if (cfg.projectFeedbackEnabled !== undefined) setProjectFeedbackEnabled(Boolean(cfg.projectFeedbackEnabled));
         if (cfg.venue?.name) setVenueName(cfg.venue.name);
         if (cfg.venue?.address) setVenueAddress(cfg.venue.address);
+        if (cfg.venue?.status === 'proposed' || cfg.venue?.status === 'confirmed') setVenueStatus(cfg.venue.status);
         if (cfg.totalPrizePool) setTotalPrizePool(cfg.totalPrizePool);
         if (cfg.prizeStatus) setPrizeStatus(cfg.prizeStatus);
         if (cfg.contact?.phone) setContactPhone(cfg.contact.phone);
@@ -77,11 +81,13 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           status,
           current_phase: status,
           event_date: eventDate,
+          date_status: dateStatus,
           duration_hours: Number(durationHours),
           registration_fee: Number(registrationFee),
           project_feedback_enabled: projectFeedbackEnabled,
           venue_name: venueName,
           venue_address: venueAddress,
+          venue_status: venueStatus,
           total_prize_pool: totalPrizePool,
           prize_status: prizeStatus,
           contact_phone: contactPhone,
@@ -208,6 +214,10 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
                   required
                 />
               </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>Date publication status</label>
+                <select value={dateStatus} onChange={(e) => setDateStatus(e.target.value as 'planned' | 'confirmed')} style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1' }}><option value="planned">Planned — confirmation pending</option><option value="confirmed">Confirmed</option></select>
+              </div>
 
               <div>
                 <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
@@ -273,6 +283,10 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
                   style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box', resize: 'vertical' }}
                   required
                 />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>Venue publication status</label>
+                <select value={venueStatus} onChange={(e) => setVenueStatus(e.target.value as 'proposed' | 'confirmed')} style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1' }}><option value="proposed">Proposed — written confirmation pending</option><option value="confirmed">Confirmed</option></select>
               </div>
 
               <div>

@@ -1,27 +1,26 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { eventFacts } from '../config/event';
 ---
 
-<Layout title="Squad Registration — Authentication Required | VAYUTHON 2026">
+<Layout title="Registration Closed — VAYUTHON 2026" description="VAYUTHON 2026 registration is closed. The opening date will be announced through official GenMitra channels.">
   <section style="padding: 70px 0 100px;">
     <div class="container" style="max-width: 680px; margin: 0 auto; text-align: center;">
       <div style="background: #FFFFFF; border: 2px solid #0B0F19; border-radius: 16px; padding: 48px 32px; box-shadow: 6px 6px 0 #0B0F19;">
         <div style="width: 60px; height: 60px; border-radius: 14px; background: #FFF1EB; border: 1.5px solid #FFD9CC; color: #FF5500; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; font-size: 26px;">
-          🔒
+          📅
         </div>
         <span style="font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: var(--brand-indigo); letter-spacing: 0.05em; text-transform: uppercase;">
-          // PORTAL ACCESS REQUIRED
+          // REGISTRATION STATUS
         </span>
         <h1 style="font-family: var(--font-display); font-size: 26px; font-weight: 800; margin: 8px 0 12px; color: var(--text-main);">
-          Sign In to Register Your Squad
+          Registration Is Not Open
         </h1>
         <p style="color: var(--text-muted); font-size: 14.5px; line-height: 1.6; margin-bottom: 28px;">
-          Squad registration is exclusively available inside your authenticated builder dashboard. Please sign in with your account or create a builder profile to register your squad.
+          The registration opening date will be announced through official VAYUTHON and GenMitra channels. When registration opens, the fee will be <strong>₹{eventFacts.registrationFee} per squad</strong> for 1–5 members, including solo participants.
         </p>
         <div style="display: flex; gap: 14px; justify-content: center; flex-wrap: wrap;">
-          <a href="/login" class="btn-builder-orange" style="padding: 13px 30px; font-size: 14px;">
-            Sign In / Create Account →
-          </a>
+          <a href="/guidelines" class="btn-builder-orange" style="padding: 13px 30px; font-size: 14px;">Review Guidelines →</a>
           <a href="/" class="btn-builder" style="padding: 13px 24px; font-size: 14px;">
             Return Home
           </a>
@@ -29,14 +28,4 @@ import Layout from '../layouts/Layout.astro';
       </div>
     </div>
   </section>
-
-  <script>
-    // Registration is only available inside dashboard after login
-    const token = localStorage.getItem('vayuthon_token');
-    if (token) {
-      window.location.replace('/dashboard?action=register');
-    } else {
-      window.location.replace('/login');
-    }
-  </script>
 </Layout>

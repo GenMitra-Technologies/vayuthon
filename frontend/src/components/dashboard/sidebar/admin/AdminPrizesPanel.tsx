@@ -29,12 +29,12 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
   // Form state
   const [category, setCategory] = useState<'podium' | 'track_bounty' | 'special_award'>('podium');
   const [rankOrTitle, setRankOrTitle] = useState('');
-  const [cashAmount, setCashAmount] = useState('Spot Cheque Cash Prize');
+  const [cashAmount, setCashAmount] = useState('Funding pending — amount TBA');
   const [iconOrEmoji, setIconOrEmoji] = useState('🏆');
-  const [isSpotCheque, setIsSpotCheque] = useState(true);
+  const [isSpotCheque, setIsSpotCheque] = useState(false);
   const [hasInternship, setHasInternship] = useState(false);
   const [sponsorPartner, setSponsorPartner] = useState('');
-  const [perksText, setPerksText] = useState('Guaranteed Spot Cheque on Stage\nWinner Trophy\nMerit Certificate');
+  const [perksText, setPerksText] = useState('Overall placement under the common judging rubric\nFinal benefits subject to confirmed funding');
   const [displayOrder, setDisplayOrder] = useState(1);
 
   const authToken = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
@@ -162,7 +162,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
       {/* Action Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ fontSize: '12px', color: '#64748B' }}>
-          Configure podium cash, on-stage Spot Cheques, and track bounties shown on <code style={{ fontFamily: "'Fira Code', monospace" }}>/prizes</code>.
+          Configure awards shown on <code style={{ fontFamily: "'Fira Code', monospace" }}>/prizes</code>. Publish cash, internships, or sponsor-funded awards only after written confirmation.
         </div>
         <button
           type="button"
@@ -206,8 +206,8 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
                 style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1' }}
               >
                 <option value="podium">Main Podium (1st, 2nd, 3rd)</option>
-                <option value="track_bounty">Domain / Track Bounty</option>
-                <option value="special_award">Special / Surprise Award</option>
+                <option value="track_bounty">Optional Sponsor-Funded Award</option>
+                <option value="special_award">Confirmed Special Award</option>
               </select>
             </div>
 
@@ -227,7 +227,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
               <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Cash Amount / Prize Value</label>
               <input
                 type="text"
-                placeholder="e.g. ₹50,000 Spot Cheque"
+                placeholder="e.g. Funding pending — amount TBA"
                 value={cashAmount}
                 onChange={(e) => setCashAmount(e.target.value)}
                 style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}

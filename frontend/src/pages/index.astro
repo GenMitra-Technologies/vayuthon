@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { formatCalendarDate, formatCalendarDateShort } from '../utils/timezone';
+import { eventFacts } from '../config/event';
 
 const eventDateDisplay = formatCalendarDate('2026-12-19');
 const eventDateShort = formatCalendarDateShort('2026-12-19');
@@ -10,106 +11,30 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
   <!-- Hero Section: Clean Scrolling Banner + Action Enrollment Bar -->
   <section class="hero-banner-section">
     <div class="container">
-      <!-- 1. Full Image Scrolling Billboard (No Text Overlays, Click to Redirect) -->
-      <div class="hero-scroll-banner" id="heroScrollBanner" tabindex="0" aria-label="Featured Hackathon Banners">
-        <div class="banner-track" id="bannerTrack">
-          <!-- Slide 1: Hackathon Kickoff & Registrations Open -->
-          <div class="banner-slide active" data-index="0">
-            <a href="/dashboard?action=register" class="banner-slide-link" aria-label="VAYUTHON 2026 Kickoff — Register Squad">
-              <img
-                src="/banners/banner_hackathon_kickoff.jpg"
-                alt="VAYUTHON 2026 Hackathon Kickoff — Registrations Open"
-                class="banner-full-img"
-                loading="eager"
-              />
-            </a>
-          </div>
-
-          <!-- Slide 2: Mega Cash Prizes & Paid Internships -->
-          <div class="banner-slide" data-index="1">
-            <a href="#domains" class="banner-slide-link" aria-label="VAYUTHON 2026 Innovation Themes and Prizes">
-              <img
-                src="/banners/banner_prize_bounties.jpg"
-                alt="VAYUTHON 2026 Prize Pool and Innovation Themes"
-                class="banner-full-img"
-                loading="lazy"
-              />
-            </a>
-          </div>
-
-          <!-- Slide 3: 24-Hour Rapid Prototyping Sprint -->
-          <div class="banner-slide" data-index="2">
-            <a href="#schedule" class="banner-slide-link" aria-label="VAYUTHON 2026 24-Hour Non-Stop Sprint Schedule">
-              <img
-                src="/banners/banner_rapid_sprint.jpg"
-                alt="24-Hour Rapid Prototyping Sprint — Code, Solder, Ship"
-                class="banner-full-img"
-                loading="lazy"
-              />
-            </a>
-          </div>
-
-          <!-- Slide 4: Student & Developer Squad Network -->
-          <div class="banner-slide" data-index="3">
-            <a href="/dashboard?action=register" class="banner-slide-link" aria-label="Register Squad Now">
-              <img
-                src="/banners/banner_campus_network.jpg"
-                alt="Form Squads of 1 to 5 Builders — Genuine Open Innovation"
-                class="banner-full-img"
-                loading="lazy"
-              />
-            </a>
-          </div>
-        </div>
+      <div class="neo-card neo-card-accent-indigo" style="margin-bottom:18px;text-align:center;background:linear-gradient(135deg,#EEF2FF,#FFFFFF);">
+        <span class="badge-tag badge-tag-indigo">REGISTRATION CLOSED</span>
+        <h1 style="font-family:var(--font-display);font-size:clamp(30px,5vw,58px);line-height:1.05;margin:16px auto 12px;max-width:900px;">Build Any Meaningful Idea in 24 Hours</h1>
+        <p style="max-width:760px;margin:0 auto 18px;color:var(--text-body);line-height:1.7;">{eventFacts.competitionLabel}</p>
+        <div class="page-quick-stats" style="justify-content:center;"><div class="stat-pill">📅 {eventFacts.plannedDateLabel}</div><div class="stat-pill">📍 Proposed venue · confirmation pending</div><div class="stat-pill">₹999 per squad · 1–5 members</div></div>
       </div>
 
       <!-- 2. Registration & Squad Enrollment Action Bar (matching reference screenshot) -->
       <div class="hero-enrollment-card">
         <div class="enroll-col-info">
           <span data-cfg="wb-status" style="display: none;"></span>
-          <h3 class="enroll-heading">Registration & Squad Enrollment</h3>
+          <h3 class="enroll-heading">Registration Is Closed</h3>
           <p class="enroll-subtext">
-            Form squads of 1–5 builders, select your problem statement, and upload your architecture brief.
+            Opening date to be announced. The fee remains ₹999 per squad for 1–5 members, including solo participants.
           </p>
         </div>
 
-        <div class="enroll-col-countdown">
-          <div class="countdown-tagline">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            <span>CLOSES IN</span>
-          </div>
-          <div class="countdown-display-boxes" id="heroCountdownTimer">
-            <div class="cd-digit-box">
-              <span class="cd-num" id="cdDays">61</span>
-              <span class="cd-unit">DAYS</span>
-            </div>
-            <span class="cd-colon">:</span>
-            <div class="cd-digit-box">
-              <span class="cd-num" id="cdHours">23</span>
-              <span class="cd-unit">HOURS</span>
-            </div>
-            <span class="cd-colon">:</span>
-            <div class="cd-digit-box">
-              <span class="cd-num" id="cdMinutes">53</span>
-              <span class="cd-unit">MINUTES</span>
-            </div>
-            <span class="cd-colon">:</span>
-            <div class="cd-digit-box">
-              <span class="cd-num" id="cdSeconds">30</span>
-              <span class="cd-unit">SECONDS</span>
-            </div>
-          </div>
-        </div>
+        <div class="enroll-col-countdown"><div class="countdown-tagline"><span>OPENING DATE</span></div><strong style="font-family:var(--font-mono);font-size:15px;">TO BE ANNOUNCED</strong></div>
 
         <div class="enroll-col-actions">
-          <a href="/dashboard?action=register" class="btn-builder" data-cfg="reg-cta" style="padding: 13px 22px; font-size: 13.5px;" aria-disabled="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            <span data-cfg="reg-cta-text">Register Team Now</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </a>
+          <span class="btn-builder" data-cfg="reg-cta" style="padding:13px 22px;font-size:13.5px;opacity:.65;cursor:not-allowed;" aria-disabled="true"><span data-cfg="reg-cta-text">Opening Date To Be Announced</span></span>
           <a href="#open-mandate" class="btn-builder-white" style="padding: 13px 20px; font-size: 13.5px;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-            <span>Explore Themes & Tracks</span>
+            <span>Explore Optional Sparks</span>
           </a>
         </div>
 
@@ -118,13 +43,13 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           <span data-cfg="hero-tagline">Innovation at the speed of wind.</span>
           <span data-cfg="pill-date-duration">{eventDateShort} (24 Hours)</span>
           <span data-cfg="pill-time">Time: To be announced</span>
-          <span data-cfg="pill-venue">Chalapathi University, AP</span>
+          <span data-cfg="pill-venue">Proposed: Chalapathi University, AP</span>
           <span data-cfg="pill-fee">₹999 / Team</span>
-          <span data-cfg="pill-status">Registration: Starts soon</span>
+          <span data-cfg="pill-status">Registration: Closed</span>
           <span data-cfg="wb-event-date">{eventDateDisplay.toUpperCase()}</span>
           <span data-cfg="wb-duration">24 HOURS NON-STOP</span>
           <span data-cfg="wb-fee">₹999 (TEAM OR SOLO)</span>
-          <span data-cfg="wb-venue">CHALAPATHI UNIVERSITY, AP</span>
+          <span data-cfg="wb-venue">CHALAPATHI UNIVERSITY, AP (PROPOSED)</span>
         </div>
       </div>
     </div>
@@ -137,7 +62,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         <span class="section-eyebrow">// Rethinking Hackathons</span>
         <h2 class="section-title">Why Open Innovation Matters</h2>
         <p class="section-desc">
-          Most hackathons force you into a narrow corridor of company-assigned problem statements. VAYUTHON breaks the mold.
+          Choose the problem, medium, and solution. The sparks guide you without restricting you.
         </p>
       </div>
 
@@ -198,7 +123,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         <span class="section-eyebrow">// Mediums & Tech</span>
         <h2 class="section-title">What Can You Build?</h2>
         <p class="section-desc">
-          Whatever solves a genuine problem. Code, solder, connect, or invent. Here are four exemplary disciplines:
+          Build software, hardware, connected systems, or something entirely new.
         </p>
       </div>
 
@@ -212,7 +137,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <span class="domain-code">/dev/software</span>
             </div>
             <h4>Pure Software & AI</h4>
-            <p>Web applications, mobile tools, autonomous AI agents, developer tooling, distributed backends, analytics dashboards.</p>
+            <p>Web and mobile apps, AI agents, developer tools, backends, and analytics.</p>
           </div>
           <div class="domain-tags">
             <span class="domain-tag">React / Next</span>
@@ -230,7 +155,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <span class="domain-code">/dev/hardware</span>
             </div>
             <h4>Hardware & Robotics</h4>
-            <p>Drones, UAV flight controllers, rovers, microcontrollers (ESP32, STM32, Arduino), custom PCBs, sensor telemetry nodes.</p>
+            <p>Drones, rovers, microcontrollers, custom PCBs, and sensor networks.</p>
           </div>
           <div class="domain-tags">
             <span class="domain-tag">Embedded C</span>
@@ -248,7 +173,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <span class="domain-code">/dev/hybrid</span>
             </div>
             <h4>Connected Cyber-Physical</h4>
-            <p>Edge IoT communicating with cloud AI, smart energy monitors, automated irrigation rigs, remote medical tele-health devices.</p>
+            <p>Edge IoT, cloud AI, smart energy, automation, and remote health devices.</p>
           </div>
           <div class="domain-tags">
             <span class="domain-tag">MQTT</span>
@@ -266,7 +191,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <span class="domain-code">/dev/wildcard</span>
             </div>
             <h4>Deep Tech & Wildcards</h4>
-            <p>Zero-knowledge cryptographic security, circular economy bio-reactors, accessibility hardware for independent living.</p>
+            <p>Cryptography, circular systems, biotech, and accessible hardware.</p>
           </div>
           <div class="domain-tags">
             <span class="domain-tag">ZK Proofs</span>
@@ -285,7 +210,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         <span class="section-eyebrow">// Optional Challenge Spaces</span>
         <h2 class="section-title">Inspiration Sparks</h2>
         <p class="section-desc">
-          Looking for a starting point? Explore these real-world challenge areas. These are strictly inspiration examples, not mandatory tracks.
+          Explore optional challenge areas or bring a completely original problem.
         </p>
       </div>
 
@@ -296,7 +221,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             <span>“These are inspiration areas, not restrictions. Bring any problem worth solving.”</span>
           </h4>
-          <p>You do not need to register under or restrict your submission to any of these areas.</p>
+          <p>You are not required to register under any of these areas.</p>
         </div>
         <div class="sparks-badge-pill">
           100% OPTIONAL SPARK TOPICS
@@ -632,25 +557,25 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         <div class="journey-step">
           <span class="journey-step-num">STEP 01</span>
           <h4>Squad Formation</h4>
-          <p>Register solo or form a squad of up to 5 members. Lock in your core hypothesis and technical stack.</p>
+          <p>Register solo or with up to 5 members, then define your problem and stack.</p>
         </div>
 
         <div class="journey-step">
           <span class="journey-step-num">STEP 02</span>
           <h4>Campus Check-in</h4>
-          <p data-cfg="sprint-venue">Arrive at Chalapathi University, Mothdaka (AP). Grab your workbench, power strip, and high-speed Wi-Fi.</p>
+          <p data-cfg="sprint-venue">Proposed venue: Chalapathi University, Mothadaka. Workspace, equipment, power, and internet arrangements remain pending confirmation.</p>
         </div>
 
         <div class="journey-step">
           <span class="journey-step-num">STEP 03</span>
           <h4>24H Rapid Sprint</h4>
-          <p>Build without interruption. Access on-site technical mentors for hardware debugging, architecture, and code reviews.</p>
+          <p>Build during the 24-hour sprint; the final support programme will be published after staffing and venue arrangements are approved.</p>
         </div>
 
         <div class="journey-step">
           <span class="journey-step-num">STEP 04</span>
           <h4>Stage Demos & Jury</h4>
-          <p>Demonstrate your working software or physical hardware prototype live to our industry jury.</p>
+          <p>Present a working prototype and defend your decisions before the jury.</p>
         </div>
       </div>
     </div>
@@ -698,7 +623,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </h4>
           <div class="rule-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            <span data-cfg="rules-venue"><strong>Hardware Lab Space:</strong> <span data-cfg="rules-venue-text">Dedicated workbenches, soldering zones, and 24/7 power sockets at Chalapathi University.</span></span>
+            <span data-cfg="rules-venue"><strong>Facilities:</strong> <span data-cfg="rules-venue-text">Workspace, power, equipment, and internet arrangements are pending confirmation.</span></span>
           </div>
           <div class="rule-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -721,19 +646,19 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
   <section id="prizes" style="padding: 40px 0;">
     <div class="container">
       <div class="prize-placeholder-box" style="text-align: center; max-width: 820px; margin: 0 auto;">
-        <span class="prize-tag" style="background: rgba(16, 185, 129, 0.12); color: #059669; border: 1px solid rgba(16, 185, 129, 0.25);">OFFICIAL AWARDS</span>
+        <span class="prize-tag" style="background: rgba(16, 185, 129, 0.12); color: #059669; border: 1px solid rgba(16, 185, 129, 0.25);">AWARDS STATUS</span>
         <h3 style="margin-top: 8px;">Prizes & Builder Recognition</h3>
         <p style="margin-bottom: 22px;">
-          Spot Cheque cash awards for 1st, 2nd, and 3rd place winners, a Paid Internship for the 1st prize champions, plus one Special Prize revealed live at the venue during the event.
+          The top three eligible projects will be recognized. Prize funding and amounts will be announced only after funding is secured.
         </p>
         <a href="/prizes" class="btn-builder-orange" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none; padding: 12px 26px; font-weight: 700; border-radius: 8px; font-size: 14px;">
           <span>Explore Full Prize Details</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
         </a>
         <!-- Hidden hooks for test compatibility -->
-        <span data-cfg="prize-tag" style="display: none;">Status: Announced</span>
+        <span data-cfg="prize-tag" style="display: none;">Status: Confirmation Pending</span>
         <span data-cfg="prize-title" style="display: none;">Prizes & Builder Recognition</span>
-        <span data-cfg="prize-fact" style="display: none;">OFFICIAL FACT: SPOT CHEQUES & PAID INTERNSHIP</span>
+        <span data-cfg="prize-fact" style="display: none;">OFFICIAL FACT: PRIZE FUNDING PENDING</span>
       </div>
     </div>
   </section>
@@ -748,7 +673,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         </div>
         <h2 class="section-title">Partner with VAYUTHON 2026</h2>
         <p class="section-desc" style="max-width: 620px; margin: 0 auto;">
-          Official sponsorship opportunities are now open. Empower 500+ elite software developers, robotics engineers, and deep-tech builders.
+          Help us work toward a target of 500+ software, robotics, and deep-tech builders.
         </p>
       </div>
     </div>
@@ -784,8 +709,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.45 1-1 1H7v4h10v-4h-2c-.55 0-1-.45-1-1v-2.34M12 2a8 8 0 0 0-8 8c0 3.31 2.69 6 6 6h4c3.31 0 6-2.69 6-6a8 8 0 0 0-8-8z"/></svg>
             </div>
             <div class="sponsor-info">
-              <span class="sponsor-name">Custom Track Bounty</span>
-              <span class="sponsor-tier">Branded Challenges</span>
+              <span class="sponsor-name">Sponsor-Funded Award</span>
+              <span class="sponsor-tier">Common Rubric</span>
             </div>
           </div>
 
@@ -804,8 +729,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
             </div>
             <div class="sponsor-info">
-              <span class="sponsor-name">Talent & Hiring</span>
-              <span class="sponsor-tier">Direct Interview Pods</span>
+              <span class="sponsor-name">Candidate Engagement</span>
+              <span class="sponsor-tier">Consent-Based Only</span>
             </div>
           </div>
 
@@ -845,8 +770,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.45 1-1 1H7v4h10v-4h-2c-.55 0-1-.45-1-1v-2.34M12 2a8 8 0 0 0-8 8c0 3.31 2.69 6 6 6h4c3.31 0 6-2.69 6-6a8 8 0 0 0-8-8z"/></svg>
             </div>
             <div class="sponsor-info">
-              <span class="sponsor-name">Custom Track Bounty</span>
-              <span class="sponsor-tier">Branded Challenges</span>
+              <span class="sponsor-name">Sponsor-Funded Award</span>
+              <span class="sponsor-tier">Common Rubric</span>
             </div>
           </div>
 
@@ -865,8 +790,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
             </div>
             <div class="sponsor-info">
-              <span class="sponsor-name">Talent & Hiring</span>
-              <span class="sponsor-tier">Direct Interview Pods</span>
+              <span class="sponsor-name">Candidate Engagement</span>
+              <span class="sponsor-tier">Consent-Based Only</span>
             </div>
           </div>
 
@@ -902,7 +827,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
             <div class="sponsor-info">
               <span class="sponsor-name">Hacker Fuel & F&B</span>
-              <span class="sponsor-tier">24h Meals & Energy</span>
+              <span class="sponsor-tier">Subject to Agreement</span>
             </div>
           </div>
 
@@ -932,7 +857,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
             <div class="sponsor-info">
               <span class="sponsor-name">Community & Media</span>
-              <span class="sponsor-tier">50,000+ Student Reach</span>
+              <span class="sponsor-tier">Proposed Outreach</span>
             </div>
           </div>
 
@@ -953,7 +878,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
             <div class="sponsor-info">
               <span class="sponsor-name">Hacker Fuel & F&B</span>
-              <span class="sponsor-tier">24h Meals & Energy</span>
+              <span class="sponsor-tier">Subject to Agreement</span>
             </div>
           </div>
 
@@ -983,7 +908,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
             <div class="sponsor-info">
               <span class="sponsor-name">Community & Media</span>
-              <span class="sponsor-tier">50,000+ Student Reach</span>
+              <span class="sponsor-tier">Proposed Outreach</span>
             </div>
           </div>
         </div>
@@ -994,8 +919,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     <div class="container" style="margin-top: 32px;">
       <div class="sponsors-cta-bar">
         <div class="sponsors-cta-text">
-          <h4>Looking to recruit top engineers or launch a track bounty?</h4>
-          <p>Partner with VAYUTHON 2026 to engage 500+ top engineering builders, review live prototypes, and recruit verified talent.</p>
+          <h4>Looking to support open innovation?</h4>
+          <p>Explore proposed packages and conditional brand-kit opportunities.</p>
         </div>
         <a href="/sponsors" class="sponsors-cta-btn">
           <span>Explore Partnership Decks</span>
@@ -1010,12 +935,9 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     <div class="container">
       <h2>Your Problem. Your Idea. Your Build.</h2>
       <p>
-        Don't let a corporate theme restrict your imagination. Register your squad for VAYUTHON 2026 and build what matters.
+        Registration is closed. Prepare your idea while the opening date is being finalized.
       </p>
-      <a href="/dashboard?action=register" class="btn-builder-orange" data-cfg="final-reg-cta" style="padding: 16px 36px; font-size: 15px;" aria-disabled="true">
-        <span data-cfg="final-reg-cta-text">Registration Starts Soon</span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-      </a>
+      <span class="btn-builder-orange" data-cfg="final-reg-cta" style="padding:16px 36px;font-size:15px;opacity:.7;cursor:not-allowed;" aria-disabled="true"><span data-cfg="final-reg-cta-text">Opening Date To Be Announced</span></span>
     </div>
   </section>
 </Layout>
@@ -1784,62 +1706,6 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
   import { fetchAndApplyRuntimeConfig } from '../utils/runtime-config';
   const apiUrl = (import.meta as any).env?.PUBLIC_API_URL || 'https://vayuthon-v2-api-staging.genmitratechnologies.workers.dev';
   fetchAndApplyRuntimeConfig(apiUrl);
-
-  // Automatic Rolling Billboard Controller
-  const slides = document.querySelectorAll('.banner-slide');
-  let currentSlide = 0;
-  let bannerTimer: ReturnType<typeof setInterval> | null = null;
-
-  function showSlide(index: number) {
-    if (!slides.length) return;
-    slides.forEach((s) => s.classList.remove('active'));
-    currentSlide = (index + slides.length) % slides.length;
-    slides[currentSlide]?.classList.add('active');
-  }
-
-  function nextSlide() {
-    showSlide(currentSlide + 1);
-  }
-
-  function startAutoPlay() {
-    stopAutoPlay();
-    bannerTimer = setInterval(nextSlide, 5000);
-  }
-
-  function stopAutoPlay() {
-    if (bannerTimer) clearInterval(bannerTimer);
-  }
-
-  const bannerEl = document.getElementById('heroScrollBanner');
-  bannerEl?.addEventListener('mouseenter', stopAutoPlay);
-  bannerEl?.addEventListener('mouseleave', startAutoPlay);
-  startAutoPlay();
-
-  // Live Real-Time Countdown to Event Date: Dec 19, 2026, 09:00:00 IST
-  const targetDate = new Date('2026-12-19T09:00:00+05:30').getTime();
-
-  function updateCountdown() {
-    const now = new Date().getTime();
-    const diff = Math.max(0, targetDate - now);
-
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-    const cdDays = document.getElementById('cdDays');
-    const cdHours = document.getElementById('cdHours');
-    const cdMinutes = document.getElementById('cdMinutes');
-    const cdSeconds = document.getElementById('cdSeconds');
-
-    if (cdDays) cdDays.textContent = String(days).padStart(2, '0');
-    if (cdHours) cdHours.textContent = String(hours).padStart(2, '0');
-    if (cdMinutes) cdMinutes.textContent = String(minutes).padStart(2, '0');
-    if (cdSeconds) cdSeconds.textContent = String(seconds).padStart(2, '0');
-  }
-
-  updateCountdown();
-  setInterval(updateCountdown, 1000);
 
   // Interactive Swipe Card Deck (Only on Small Screens <= 768px)
   function initSparksSwipeDeck() {

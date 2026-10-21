@@ -4,7 +4,7 @@ import Layout from '../layouts/Layout.astro';
 
 <Layout 
   title="Contact & Helpdesk — VAYUTHON 2026"
-  description="Contact student coordinators, campus helpdesk, and technical support for VAYUTHON 2026 at Chalapathi University, Mothdaka, Guntur, AP."
+  description="Contact the VAYUTHON 2026 organizing team. The proposed venue is Chalapathi University, Mothadaka, Guntur; confirmation is pending."
 >
   <!-- Page Hero -->
   <section class="page-hero">
@@ -14,13 +14,13 @@ import Layout from '../layouts/Layout.astro';
       </div>
       <h1 class="page-hero-title">Contact & Helpdesk Directory</h1>
       <p class="page-hero-desc">
-        Need assistance with team registration, travel transit to Mothdaka, or project queries? Our organizing team is on standby to assist you.
+        Get help with registration, payments, travel, or project questions.
       </p>
 
       <div class="page-quick-stats">
         <div class="stat-pill">📞 Helpline: +91 7399994699</div>
         <div class="stat-pill">✉️ vayuthon@genmitra.com</div>
-        <div class="stat-pill">📍 Mothdaka, Guntur, AP</div>
+        <div class="stat-pill">📍 Proposed venue: Mothadaka, Guntur, AP</div>
       </div>
     </div>
   </section>
@@ -54,7 +54,7 @@ import Layout from '../layouts/Layout.astro';
           <span class="badge-tag badge-tag-indigo" style="margin-bottom: 8px;">WHATSAPP SUPPORT</span>
           <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 6px;">Live WhatsApp Support</h3>
           <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-            Instant answers regarding transit, reporting on Saturday morning, and team queries.
+            Fast help with travel, reporting times, and team queries.
           </p>
           <a href="https://wa.me/917399994699" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: #059669; text-decoration: none;">
             💬 Chat on WhatsApp (+91 7399994699)
@@ -67,7 +67,7 @@ import Layout from '../layouts/Layout.astro';
           <span class="badge-tag badge-tag-purple" style="margin-bottom: 8px;">CAMPUS DESK</span>
           <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 6px;">Chalapathi University</h3>
           <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-            Mothdaka, Guntur District, Andhra Pradesh.
+            Proposed: Mothadaka, Guntur District, Andhra Pradesh. Written venue confirmation is pending.
           </p>
           <div style="font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--text-main);">
             Campus Coordination Office
@@ -89,7 +89,7 @@ import Layout from '../layouts/Layout.astro';
               Send a Direct Message
             </h2>
             <p style="font-size: 13px; color: var(--text-muted); margin: 0;">
-              Leave a message and our organizing committee will reach back via phone or email.
+              We’ll reply by phone or email.
             </p>
           </div>
 
@@ -97,31 +97,31 @@ import Layout from '../layouts/Layout.astro';
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
               <div>
                 <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">YOUR NAME *</label>
-                <input type="text" required placeholder="Full Name" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
+                <input name="name" type="text" required minlength="2" maxlength="120" placeholder="Full Name" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
               </div>
               <div>
                 <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">PHONE / WHATSAPP *</label>
-                <input type="tel" required placeholder="+91 98765 43210" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
+                <input name="phone" type="tel" required maxlength="20" placeholder="+91 98765 43210" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
               </div>
             </div>
 
             <div>
               <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">EMAIL ADDRESS *</label>
-              <input type="email" required placeholder="you@example.com" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
+              <input name="email" type="email" required placeholder="you@example.com" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
             </div>
 
             <div>
               <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">SUBJECT</label>
-              <select style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px; background: #FFFFFF;">
+              <select name="subject" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px; background: #FFFFFF;">
                 <option value="registration">Registration / Payment Query</option>
-                <option value="transit">Travel & Transit to Mothdaka</option>
+                <option value="transit">Travel & Proposed Venue</option>
                 <option value="general">General Inquiry</option>
               </select>
             </div>
 
             <div>
               <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">MESSAGE *</label>
-              <textarea rows="4" required placeholder="How can we assist your squad?" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;"></textarea>
+              <textarea name="message" rows="4" required minlength="10" maxlength="3000" placeholder="How can we help?" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;"></textarea>
             </div>
 
             <button type="submit" class="btn-builder-orange" style="justify-content: center; font-size: 14px; padding: 12px;">
@@ -129,9 +129,7 @@ import Layout from '../layouts/Layout.astro';
             </button>
           </form>
 
-          <div id="contactSuccessMsg" style="display: none; padding: 14px; margin-top: 14px; background: #ECFDF5; border: 1.5px solid #059669; border-radius: 8px; color: #065F46; font-size: 13px; text-align: center;">
-            ✓ Your message has been sent to the VAYUTHON helpdesk. We will reach back promptly.
-          </div>
+          <div id="contactSuccessMsg" role="status" aria-live="polite" style="display:none;padding:14px;margin-top:14px;border-radius:8px;font-size:13px;text-align:center;"></div>
         </div>
 
         <!-- Campus Address & Community Card -->
@@ -141,11 +139,10 @@ import Layout from '../layouts/Layout.astro';
             <span class="badge-tag badge-tag-indigo" style="margin-bottom: 10px;">CAMPUS LOCATION</span>
             <h3 style="font-size: 17px; font-weight: 800; margin-bottom: 8px;">Chalapathi University</h3>
             <p style="font-size: 13px; line-height: 1.6; color: var(--text-body); margin-bottom: 12px;">
-              Mothdaka, Guntur District,<br />
-              Andhra Pradesh, India.
+              Proposed: Mothadaka, Guntur District,<br />Andhra Pradesh, India.<br />Written confirmation pending.
             </p>
             <div style="margin-top: 14px;">
-              <a href="https://maps.google.com/?q=Chalapathi+University+Mothdaka+Guntur" target="_blank" rel="noopener noreferrer" class="btn-builder-white" style="font-size: 12px; padding: 8px 14px;">
+              <a href="https://maps.google.com/?q=Chalapathi+University+Mothadaka+Guntur" target="_blank" rel="noopener noreferrer" class="btn-builder-white" style="font-size: 12px; padding: 8px 14px;">
                 Open in Google Maps ↗
               </a>
             </div>
@@ -155,7 +152,7 @@ import Layout from '../layouts/Layout.astro';
             <span class="badge-tag" style="background: #059669; color: #FFFFFF; margin-bottom: 10px;">COMMUNITY</span>
             <h3 style="font-size: 17px; font-weight: 800; color: #FFFFFF; margin-bottom: 8px;">WhatsApp Builder Network</h3>
             <p style="font-size: 13px; line-height: 1.5; color: #94A3B8; margin-bottom: 16px;">
-              Get in touch directly with our student support team on WhatsApp for fast turnarounds.
+              Message the student support team for a quick response.
             </p>
             <a href="https://wa.me/917399994699" target="_blank" rel="noopener noreferrer" class="btn-builder-orange" style="justify-content: center; box-shadow: none;">
               Open WhatsApp Support
@@ -182,10 +179,32 @@ import Layout from '../layouts/Layout.astro';
     const cForm = document.getElementById('contactDirectForm');
     const cMsg = document.getElementById('contactSuccessMsg');
 
-    cForm?.addEventListener('submit', (e) => {
+    cForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (cMsg) cMsg.style.display = 'block';
-      cForm.style.display = 'none';
+      if (!cMsg || !(cForm instanceof HTMLFormElement)) return;
+      const submit = cForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      cMsg.style.display = 'block';
+      cMsg.style.background = '#F8FAFC';
+      cMsg.style.color = '#475569';
+      cMsg.textContent = 'Delivering your message…';
+      const values = Object.fromEntries(new FormData(cForm));
+      try {
+        const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'http://localhost:8787';
+        const response = await fetch(`${apiBase.replace(/\/$/, '')}/api/inquiries`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inquiryType: 'contact', ...values }) });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || 'Delivery failed');
+        cForm.reset();
+        cMsg.style.background = '#ECFDF5';
+        cMsg.style.color = '#065F46';
+        cMsg.textContent = `✓ Message delivered. Keep the reference: ${result.inquiryId}`;
+      } catch {
+        cMsg.style.background = '#FEF2F2';
+        cMsg.style.color = '#991B1B';
+        cMsg.textContent = 'Unable to deliver this message. Please email vayuthon@genmitra.com.';
+      } finally {
+        if (submit) submit.disabled = false;
+      }
     });
   </script>
 </Layout>

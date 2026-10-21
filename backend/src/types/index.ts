@@ -43,6 +43,17 @@ export const RegisterTeamInputSchema = z.object({
 export type ParticipantInput = z.infer<typeof ParticipantInputSchema>;
 export type RegisterTeamInput = z.infer<typeof RegisterTeamInputSchema>;
 
+export const PublicInquiryInputSchema = z.object({
+  inquiryType: z.enum(['contact', 'sponsorship']),
+  name: z.string().trim().min(2).max(120),
+  organization: z.string().trim().max(180).optional().or(z.literal('')),
+  email: z.string().email().toLowerCase().trim(),
+  phone: z.string().trim().max(20).optional().or(z.literal('')),
+  subject: z.string().trim().max(160).optional().or(z.literal('')),
+  message: z.string().trim().min(10).max(3000),
+  sponsorshipTier: z.enum(['associate', 'gold', 'platinum', 'title', 'custom']).optional(),
+});
+
 // ============================================================================
 // Payment Types
 // ============================================================================
@@ -93,6 +104,7 @@ export interface EventConfigResponse {
   timezone: string;
   eventDate: string;
   eventDateDisplay: string;
+  dateStatus: 'planned' | 'confirmed';
   durationHours: number;
   timeStatus: 'tba' | 'confirmed';
   startAt: string | null;
@@ -115,6 +127,7 @@ export interface EventConfigResponse {
   venue: {
     name: string;
     address: string;
+    status: 'proposed' | 'confirmed';
   };
   totalPrizePool: string;
   prizeStatus: 'tba' | 'published' | 'awarded';

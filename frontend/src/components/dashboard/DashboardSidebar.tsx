@@ -17,6 +17,7 @@ interface DashboardSidebarProps {
   adminRegistrationCount?: number;
   adminUserCount?: number;
   coordinatorCapabilities?: { canManageOperations: boolean; canManageContent: boolean } | null;
+  eventStatus?: string;
 }
 
 export default function DashboardSidebar({
@@ -35,6 +36,7 @@ export default function DashboardSidebar({
   adminRegistrationCount = 0,
   adminUserCount = 0,
   coordinatorCapabilities,
+  eventStatus = 'REGISTRATION_CLOSED',
 }: DashboardSidebarProps) {
   const currentSection = activeSection || activeTab || 'squad';
   const handleSelect = (section: DashboardSection) => {
@@ -156,7 +158,7 @@ export default function DashboardSidebar({
         )}
 
         {/* Register Squad (Only for captain or participant who does not have a squad yet) */}
-        {(user?.role === 'captain' || user?.role === 'participant') && !team && (
+        {(user?.role === 'captain' || user?.role === 'participant') && !team && eventStatus === 'REGISTRATION_OPEN' && (
           <button
             type="button"
             onClick={() => handleSelect('register')}

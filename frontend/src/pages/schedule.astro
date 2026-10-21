@@ -4,7 +4,7 @@ import Layout from '../layouts/Layout.astro';
 
 <Layout 
   title="Event Schedule & Timeline (Tentative) — VAYUTHON 2026"
-  description="Tentative schedule for VAYUTHON 2026 at Chalapathi University, Mothdaka, Guntur. Event runs Saturday morning to Sunday morning."
+  description="Draft programme outline for VAYUTHON 2026. Planned dates and proposed venue remain pending confirmation; exact times are not published."
 >
   <!-- Page Hero -->
   <section class="page-hero">
@@ -14,14 +14,14 @@ import Layout from '../layouts/Layout.astro';
       </div>
       <h1 class="page-hero-title">Schedule & Event Overview</h1>
       <p class="page-hero-desc">
-        VAYUTHON is a 24-hour sprint running from <strong>Saturday morning to Sunday morning</strong>. Saturday carries the main programme, community events, and overnight build experience; Sunday morning is reserved for the final review and awards.
+        A draft 24-hour flow with the main programme on Saturday and final review and recognition on Sunday morning. Exact times remain unapproved.
       </p>
 
       <div class="page-quick-stats">
         <div class="stat-pill">📅 Saturday Morning – Sunday Morning</div>
         <div class="stat-pill">⏱️ 24h Non-Stop Sprint</div>
-        <div class="stat-pill">🔥 Saturday Night Events & Firecamp</div>
-        <div class="stat-pill">📍 Mothdaka, Guntur, AP</div>
+        <div class="stat-pill">🔥 Overnight activities pending approval</div>
+        <div class="stat-pill">📍 Proposed: Mothadaka, Guntur, AP</div>
       </div>
     </div>
   </section>
@@ -37,7 +37,7 @@ import Layout from '../layouts/Layout.astro';
           <div>
             <strong style="color: var(--text-main); font-size: 15px;">Schedule Announcement Notice</strong>
             <p style="font-size: 13px; color: var(--text-body); margin: 4px 0 0; line-height: 1.5;">
-              The exact schedule and time slots are being finalized by the organizing committee. The timeline below reflects the planned overall structure. The confirmed minute-by-minute itinerary will be updated here and shared with registered team leads via email and the WhatsApp network.
+              This programme remains in draft. Exact times, activities, venue facilities, mentors, jury, catering, and safety arrangements will be published only after approval.
             </p>
           </div>
         </div>
@@ -63,7 +63,7 @@ import Layout from '../layouts/Layout.astro';
             Arrival, Desk Verification & Sprint Kickoff
           </h3>
           <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0;">
-            Squad check-in at Chalapathi University (Mothdaka, Guntur), badge distribution, Wi-Fi connectivity setup, followed by the opening address and official countdown initiation.
+            Proposed flow: check-in, event briefing, and sprint kickoff. Badge, internet, and desk arrangements remain pending confirmation.
           </p>
         </div>
 
@@ -76,7 +76,7 @@ import Layout from '../layouts/Layout.astro';
             Lunch & Mentorship Evaluation
           </h3>
           <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0;">
-            Lunch provided for all participants. Mentors conduct rounds to inspect chosen architectures, provide feasibility feedback, and help squads scope their deliverables.
+            Saturday lunch and a mentor checkpoint are planned, subject to catering and mentor confirmation.
           </p>
         </div>
 
@@ -89,7 +89,7 @@ import Layout from '../layouts/Layout.astro';
             Dinner, Night Events & The Overnight Build Sprint
           </h3>
           <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0;">
-            Dinner is followed by prototype pulse checks, optional late-night games, a midnight makers’ hour, and the core overnight build sprint. A supervised early-morning firecamp offers a recharge break for overnight builders.
+            Saturday dinner, prototype checks, optional activities, overnight building, and an early-morning gathering are proposed, subject to approval and safety planning.
           </p>
         </div>
 
@@ -110,7 +110,7 @@ import Layout from '../layouts/Layout.astro';
             Final Review & Project Submissions
           </h3>
           <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0;">
-            Final submissions are reviewed and selected squads prepare their live demonstrations. The morning stays focused on the closing programme rather than additional event tracks.
+            Judges review final submissions while selected squads prepare live demonstrations.
           </p>
         </div>
 
@@ -123,7 +123,7 @@ import Layout from '../layouts/Layout.astro';
             Prize Distribution & Valedictory Ceremony
           </h3>
           <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0;">
-            Selected prototype demonstrations, winner recognition, spot-cheque handover, prize distribution, and closing remarks. The hackathon officially wraps up on Sunday morning.
+            Proposed final review, selected demonstrations, recognition of the top three eligible projects, and closing remarks. Prize funding remains pending.
           </p>
         </div>
 
@@ -136,7 +136,7 @@ import Layout from '../layouts/Layout.astro';
         </h4>
         <ul style="list-style: disc; padding-left: 20px; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--text-body);">
           <li><strong>Event Duration:</strong> Saturday morning to Sunday morning.</li>
-          <li><strong>Meals Provided:</strong> Food is provided for <strong>Saturday Lunch</strong> and <strong>Saturday Dinner</strong> only.</li>
+          <li><strong>Meals Planned:</strong> <strong>Saturday lunch</strong> and <strong>Saturday dinner</strong>, subject to confirmation.</li>
           <li><strong>Sunday Morning:</strong> Reserved for final review, prize distribution, and valedictory; the event wraps up in the morning.</li>
         </ul>
       </div>
@@ -144,8 +144,4 @@ import Layout from '../layouts/Layout.astro';
     </div>
   </section>
 
-  <script>
-    import { syncScheduleTimeline } from '../utils/content-sync';
-    syncScheduleTimeline('schedule-timeline-container');
-  </script>
 </Layout>

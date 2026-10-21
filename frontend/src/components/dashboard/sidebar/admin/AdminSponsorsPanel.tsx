@@ -162,7 +162,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: AdminSponsorsPane
       {/* Action Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ fontSize: '12px', color: '#64748B' }}>
-          Manage partners and sponsor tracks shown on <code style={{ fontFamily: "'Fira Code', monospace" }}>/sponsors</code> and the homepage marquee.
+          Manage confirmed partners shown on <code style={{ fontFamily: "'Fira Code', monospace" }}>/sponsors</code>. Partnership opportunities belong in the proposed packages section, not the confirmed sponsor list.
         </div>
         <button
           type="button"
