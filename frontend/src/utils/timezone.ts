@@ -1,5 +1,5 @@
 /**
- * Frontend Timezone & Date Formatting Utilities for VAYUTHON V2
+ * Frontend Timezone & Date Formatting Utilities for VAYUTHON
  * 
  * Rules:
  * - Application timezone is strictly 'Asia/Kolkata' (IST, UTC+05:30).

@@ -1,7 +1,7 @@
 /**
- * VAYUTHON V2 Runtime Database-Driven Configuration
+ * VAYUTHON Runtime Database-Driven Configuration
  * 
- * Fetches operational event configuration from the V2 API at runtime
+ * Fetches operational event configuration from the event API at runtime
  * and safely updates the public homepage DOM using textContent.
  * 
  * Invariants:
@@ -16,6 +16,7 @@
 import {
   formatCalendarDate,
   formatCalendarDateShort,
+  formatDateTimeIST,
   formatStartEndTimeDisplay,
 } from './timezone.ts';
 
@@ -139,6 +140,78 @@ export function formatRegistrationStatus(status?: string, minTeam = 1, maxTeam =
     workbench: 'Start soon',
     ctaText: 'Registration Starts Soon',
     statusColor: '#F59E0B',
+  };
+}
+
+export type RegistrationCountdownState = {
+  mode: 'closing' | 'opens-on' | 'closed' | 'open-no-deadline';
+  label: string;
+  targetAt: string | null;
+  display: string | null;
+};
+
+/**
+ * Determines the registration clock from the authoritative operational state.
+ * A live ticking clock is only permitted while registration is open and a
+ * future closing timestamp has been configured. This prevents an event-date
+ * fallback from being mistaken for a registration deadline.
+ */
+export function getRegistrationCountdownState(
+  status?: string,
+  registrationOpenAt?: string | null,
+  registrationCloseAt?: string | null,
+  now: number = Date.now()
+): RegistrationCountdownState {
+  const parseTimestamp = (value?: string | null) => {
+    if (!value) return null;
+    const timestamp = new Date(value).getTime();
+    return Number.isFinite(timestamp) ? { value, timestamp } : null;
+  };
+
+  const registrationOpen = parseTimestamp(registrationOpenAt);
+  const registrationClose = parseTimestamp(registrationCloseAt);
+
+  if (registrationOpen && registrationOpen.timestamp > now) {
+    return {
+      mode: 'opens-on',
+      label: 'REGISTRATION OPENS',
+      targetAt: null,
+      display: formatDateTimeIST(registrationOpen.value),
+    };
+  }
+
+  if (status === 'REGISTRATION_OPEN' && registrationClose && registrationClose.timestamp > now) {
+    return {
+      mode: 'closing',
+      label: 'CLOSES IN',
+      targetAt: registrationClose.value,
+      display: null,
+    };
+  }
+
+  if (status === 'REGISTRATION_OPEN' && registrationClose && registrationClose.timestamp <= now) {
+    return {
+      mode: 'closed',
+      label: 'REGISTRATION CLOSED',
+      targetAt: null,
+      display: 'Registration deadline has passed',
+    };
+  }
+
+  if (status === 'REGISTRATION_OPEN') {
+    return {
+      mode: 'open-no-deadline',
+      label: 'REGISTRATION OPEN',
+      targetAt: null,
+      display: 'Closing time to be announced',
+    };
+  }
+
+  return {
+    mode: 'closed',
+    label: 'REGISTRATION CLOSED',
+    targetAt: null,
+    display: 'Opening date to be announced',
   };
 }
 
@@ -284,6 +357,14 @@ export function applyConfigToDOM(
 
   // 5. Registration status & CTAs
   const regStatus = formatRegistrationStatus(cfg.status, cfg.minTeamSize, cfg.maxTeamSize);
+  const registrationClock = getRegistrationCountdownState(
+    cfg.status,
+    cfg.registrationOpenAt,
+    cfg.registrationCloseAt,
+  );
+  const registrationAvailable = regStatus.isOpen && (
+    registrationClock.mode === 'closing' || registrationClock.mode === 'open-no-deadline'
+  );
   setText('[data-cfg="pill-status"]', regStatus.pill);
   setText('[data-cfg="wb-status"]', regStatus.workbench);
 
@@ -293,10 +374,11 @@ export function applyConfigToDOM(
   }
 
   // Update CTA button labels
-  setText('[data-cfg="reg-cta-text"]', regStatus.ctaText);
-  setText('[data-cfg="final-reg-cta-text"]', regStatus.ctaText);
+  const ctaText = registrationAvailable ? regStatus.ctaText : 'Registration Starts Soon';
+  setText('[data-cfg="reg-cta-text"]', ctaText);
+  setText('[data-cfg="final-reg-cta-text"]', ctaText);
 
-  if (regStatus.isOpen) {
+  if (registrationAvailable) {
     targetDoc.querySelectorAll('[data-cfg="reg-cta"]').forEach((el) => {
       el.setAttribute('aria-disabled', 'false');
     });
@@ -390,7 +472,7 @@ export async function fetchAndApplyRuntimeConfig(
 ): Promise<{ success: boolean; data?: EventConfigResponse; error?: string }> {
   try {
     if (!apiUrl) {
-      console.warn('[VAYUTHON V2] No PUBLIC_API_URL provided. Preserving safe static fallback.');
+      console.warn('[VAYUTHON] No PUBLIC_API_URL provided. Preserving safe static fallback.');
       return { success: false, error: 'No API URL provided' };
     }
 
@@ -407,7 +489,7 @@ export async function fetchAndApplyRuntimeConfig(
 
     if (!res.ok) {
       console.warn(
-        `[VAYUTHON V2] Failed to fetch runtime config: HTTP ${res.status}. Preserving safe static fallback.`
+        `[VAYUTHON] Failed to fetch runtime config: HTTP ${res.status}. Preserving safe static fallback.`
       );
       return { success: false, error: `HTTP ${res.status}` };
     }
@@ -417,7 +499,7 @@ export async function fetchAndApplyRuntimeConfig(
 
     if (!applied) {
       console.warn(
-        '[VAYUTHON V2] Invalid runtime config payload structure. Preserving safe static fallback.'
+        '[VAYUTHON] Invalid runtime config payload structure. Preserving safe static fallback.'
       );
       return { success: false, data: json, error: 'Invalid config structure' };
     }
@@ -425,7 +507,7 @@ export async function fetchAndApplyRuntimeConfig(
     return { success: true, data: json };
   } catch (err: any) {
     console.warn(
-      '[VAYUTHON V2] Error loading runtime config. Preserving safe static fallback:',
+      '[VAYUTHON] Error loading runtime config. Preserving safe static fallback:',
       err?.message || err
     );
     return { success: false, error: err?.message || 'Network error' };

@@ -4,12 +4,45 @@ import '../styles/global.css';
 interface Props {
   title?: string;
   description?: string;
+  noindex?: boolean;
+  image?: string;
 }
 
 const {
   title = 'VAYUTHON 2026 — Open Innovation Hackathon',
   description = 'India’s 24-hour Open Innovation Hackathon organized by GenMitra Innovations LLP at Chalapathi University. Build software, hardware, or hybrid innovations. Bring any problem worth solving.',
+  noindex = false,
+  image = '/banners/banner_hackathon_kickoff.jpg',
 } = Astro.props;
+
+const configuredSiteUrl = import.meta.env.PUBLIC_SITE_URL || 'https://vayuthon.genmitra.com';
+const siteUrl = configuredSiteUrl.replace(/\/+$/, '');
+const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
+const socialImage = new URL(image, `${siteUrl}/`).toString();
+const robots = noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${siteUrl}/#organization`,
+      name: 'GenMitra Innovations LLP',
+      url: siteUrl,
+      logo: `${siteUrl}/vayuthon-logo.png`,
+      email: 'vayuthon@genmitra.com',
+      telephone: '+91 7399994699',
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${siteUrl}/#website`,
+      url: siteUrl,
+      name: 'VAYUTHON 2026',
+      description: 'VAYUTHON 2026 is a 24-hour open innovation hackathon for student builders in India.',
+      publisher: { '@id': `${siteUrl}/#organization` },
+      inLanguage: 'en-IN',
+    },
+  ],
+};
 ---
 
 <!DOCTYPE html>
@@ -20,6 +53,21 @@ const {
   <link rel="icon" type="image/png" href="/vayuthon-logo.png" />
   <title>{title}</title>
   <meta name="description" content={description} />
+  <meta name="robots" content={robots} />
+  <link rel="canonical" href={canonicalUrl} />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_IN" />
+  <meta property="og:site_name" content="VAYUTHON 2026" />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonicalUrl} />
+  <meta property="og:image" content={socialImage} />
+  <meta property="og:image:alt" content="VAYUTHON 2026 open innovation hackathon" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={socialImage} />
+  <script type="application/ld+json" set:html={JSON.stringify(structuredData)}></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Syne:wght@700;800;900&display=swap" rel="stylesheet" />

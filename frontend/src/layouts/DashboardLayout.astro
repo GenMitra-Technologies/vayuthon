@@ -7,9 +7,13 @@ interface Props {
 }
 
 const {
-  title = 'Portal Hub — VAYUTHON V2',
+  title = 'Portal Hub — VAYUTHON',
   description = 'Participant and Squad management workspace for VAYUTHON 2026.',
 } = Astro.props;
+
+const configuredSiteUrl = import.meta.env.PUBLIC_SITE_URL || 'https://vayuthon.genmitra.com';
+const siteUrl = configuredSiteUrl.replace(/\/+$/, '');
+const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 ---
 
 <!DOCTYPE html>
@@ -20,6 +24,8 @@ const {
   <link rel="icon" type="image/png" href="/vayuthon-logo.png" />
   <title>{title}</title>
   <meta name="description" content={description} />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <link rel="canonical" href={canonicalUrl} />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Syne:wght@700;800;900&display=swap" rel="stylesheet" />

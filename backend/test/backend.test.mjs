@@ -285,6 +285,38 @@ test('PATCH /api/admin/config normalizes timezone-aware timestamps and updates c
   );
   assert.equal(invalidDateRes.status, 400);
 
+  // 3f. Registration window is stored as IST-normalized instants and cannot close before it opens.
+  const registrationWindowRes = await app.request(
+    '/api/admin/config',
+    {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        registration_open_at: '2026-11-01T10:00:00',
+        registration_close_at: '2026-11-30T18:00:00',
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(registrationWindowRes.status, 200);
+  const registrationWindowData = await registrationWindowRes.json();
+  assert.equal(registrationWindowData.config.registration_open_at, '2026-11-01T04:30:00.000Z');
+  assert.equal(registrationWindowData.config.registration_close_at, '2026-11-30T12:30:00.000Z');
+
+  const reversedRegistrationWindowRes = await app.request(
+    '/api/admin/config',
+    {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        registration_open_at: '2026-12-01T10:00:00',
+        registration_close_at: '2026-11-30T18:00:00',
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(reversedRegistrationWindowRes.status, 400);
+
   // 4. Restore back to clean initial TBA state
   const revertRes = await app.request(
     '/api/admin/config',
@@ -295,6 +327,8 @@ test('PATCH /api/admin/config normalizes timezone-aware timestamps and updates c
         time_status: 'tba',
         start_at: null,
         end_at: null,
+        registration_open_at: null,
+        registration_close_at: null,
       }),
     },
     mockEnv
@@ -2686,4 +2720,3 @@ test('Cashfree createOrder passes dynamically configured return_url and notify_u
     globalThis.fetch = originalFetch;
   }
 });
-

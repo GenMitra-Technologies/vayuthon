@@ -6,7 +6,10 @@ const eventDateDisplay = formatCalendarDate('2026-12-19');
 const eventDateShort = formatCalendarDateShort('2026-12-19');
 ---
 
-<Layout title="VAYUTHON 2026 — Open Innovation Hackathon">
+<Layout
+  title="VAYUTHON 2026 | 24-Hour Open Innovation Hackathon in Guntur"
+  description="Join VAYUTHON 2026, a 24-hour open innovation hackathon in Guntur, Andhra Pradesh. Student squads of 1–5 can build software, hardware, or hybrid solutions for any meaningful problem."
+>
   <!-- Hero Section: Clean Scrolling Banner + Action Enrollment Bar -->
   <section class="hero-banner-section">
     <div class="container">
@@ -68,7 +71,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       <div class="hero-enrollment-card">
         <div class="enroll-col-info">
           <span data-cfg="wb-status" style="display: none;"></span>
-          <h3 class="enroll-heading">Registration & Squad Enrollment</h3>
+          <h1 class="enroll-heading">VAYUTHON 2026 Open Innovation Hackathon</h1>
           <p class="enroll-subtext">
             Form squads of 1–5 builders, select your problem statement, and upload your architecture brief.
           </p>
@@ -77,29 +80,30 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         <div class="enroll-col-countdown">
           <div class="countdown-tagline">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            <span>CLOSES IN</span>
+            <span id="registrationCountdownLabel">REGISTRATION STATUS</span>
           </div>
           <div class="countdown-display-boxes" id="heroCountdownTimer">
             <div class="cd-digit-box">
-              <span class="cd-num" id="cdDays">61</span>
+              <span class="cd-num" id="cdDays">--</span>
               <span class="cd-unit">DAYS</span>
             </div>
             <span class="cd-colon">:</span>
             <div class="cd-digit-box">
-              <span class="cd-num" id="cdHours">23</span>
+              <span class="cd-num" id="cdHours">--</span>
               <span class="cd-unit">HOURS</span>
             </div>
             <span class="cd-colon">:</span>
             <div class="cd-digit-box">
-              <span class="cd-num" id="cdMinutes">53</span>
+              <span class="cd-num" id="cdMinutes">--</span>
               <span class="cd-unit">MINUTES</span>
             </div>
             <span class="cd-colon">:</span>
             <div class="cd-digit-box">
-              <span class="cd-num" id="cdSeconds">30</span>
+              <span class="cd-num" id="cdSeconds">--</span>
               <span class="cd-unit">SECONDS</span>
             </div>
           </div>
+          <span class="countdown-schedule" id="registrationCountdownSchedule">Opening date to be announced</span>
         </div>
 
         <div class="enroll-col-actions">
@@ -1211,6 +1215,15 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     line-height: 1;
     margin-top: -12px;
   }
+  .countdown-schedule {
+    min-height: 15px;
+    margin-top: 7px;
+    font-size: 10px;
+    line-height: 1.35;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
 
   .enroll-col-actions {
     display: flex;
@@ -1811,9 +1824,8 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
 </style>
 
 <script>
-  import { fetchAndApplyRuntimeConfig } from '../utils/runtime-config';
+  import { fetchAndApplyRuntimeConfig, getRegistrationCountdownState } from '../utils/runtime-config';
   const apiUrl = (import.meta as any).env?.PUBLIC_API_URL || 'https://vayuthon-v2-api-staging.genmitratechnologies.workers.dev';
-  fetchAndApplyRuntimeConfig(apiUrl);
 
   // Automatic Rolling Billboard Controller
   const slides = document.querySelectorAll('.banner-slide');
@@ -1845,31 +1857,64 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
   bannerEl?.addEventListener('mouseleave', startAutoPlay);
   startAutoPlay();
 
-  // Live Real-Time Countdown to Event Date: Dec 19, 2026, 09:00:00 IST
-  const targetDate = new Date('2026-12-19T09:00:00+05:30').getTime();
+  let registrationCountdownTimer: ReturnType<typeof setInterval> | null = null;
 
-  function updateCountdown() {
-    const now = new Date().getTime();
-    const diff = Math.max(0, targetDate - now);
-
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
+  function setCountdownDigits(days: number | string, hours: number | string, minutes: number | string, seconds: number | string) {
     const cdDays = document.getElementById('cdDays');
     const cdHours = document.getElementById('cdHours');
     const cdMinutes = document.getElementById('cdMinutes');
     const cdSeconds = document.getElementById('cdSeconds');
 
-    if (cdDays) cdDays.textContent = String(days).padStart(2, '0');
-    if (cdHours) cdHours.textContent = String(hours).padStart(2, '0');
-    if (cdMinutes) cdMinutes.textContent = String(minutes).padStart(2, '0');
-    if (cdSeconds) cdSeconds.textContent = String(seconds).padStart(2, '0');
+    if (cdDays) cdDays.textContent = typeof days === 'number' ? String(days).padStart(2, '0') : days;
+    if (cdHours) cdHours.textContent = typeof hours === 'number' ? String(hours).padStart(2, '0') : hours;
+    if (cdMinutes) cdMinutes.textContent = typeof minutes === 'number' ? String(minutes).padStart(2, '0') : minutes;
+    if (cdSeconds) cdSeconds.textContent = typeof seconds === 'number' ? String(seconds).padStart(2, '0') : seconds;
   }
 
-  updateCountdown();
-  setInterval(updateCountdown, 1000);
+  function applyRegistrationCountdown(config: any) {
+    if (registrationCountdownTimer) clearInterval(registrationCountdownTimer);
+
+    const state = getRegistrationCountdownState(
+      config?.status,
+      config?.registrationOpenAt,
+      config?.registrationCloseAt,
+    );
+    const label = document.getElementById('registrationCountdownLabel');
+    const schedule = document.getElementById('registrationCountdownSchedule');
+    const timer = document.getElementById('heroCountdownTimer');
+    if (label) label.textContent = state.label;
+
+    if (state.mode !== 'closing' || !state.targetAt) {
+      setCountdownDigits('--', '--', '--', '--');
+      if (schedule) schedule.textContent = state.display || 'Date to be announced';
+      if (timer) timer.setAttribute('aria-label', state.label);
+      return;
+    }
+
+    const targetDate = new Date(state.targetAt).getTime();
+    const updateCountdown = () => {
+      const diff = Math.max(0, targetDate - Date.now());
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+      setCountdownDigits(days, hours, minutes, seconds);
+
+      if (diff <= 0 && registrationCountdownTimer) {
+        clearInterval(registrationCountdownTimer);
+        registrationCountdownTimer = null;
+      }
+    };
+
+    if (schedule) schedule.textContent = 'Registration deadline';
+    if (timer) timer.setAttribute('aria-label', 'Registration closes in');
+    updateCountdown();
+    registrationCountdownTimer = setInterval(updateCountdown, 1000);
+  }
+
+  void fetchAndApplyRuntimeConfig(apiUrl).then((result) => {
+    applyRegistrationCountdown(result.data?.config);
+  });
 
   // Interactive Swipe Card Deck (Only on Small Screens <= 768px)
   function initSparksSwipeDeck() {

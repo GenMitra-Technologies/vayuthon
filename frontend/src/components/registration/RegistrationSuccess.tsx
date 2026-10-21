@@ -84,7 +84,7 @@ export default function RegistrationSuccess({
             {verifyingPayment ? 'Verifying with Server...' : `Pay ₹${successData.payment.fee} via ${successData.payment.provider} →`}
           </button>
           <p style={{ fontSize: '12px', color: '#64748B', marginTop: '10px' }}>
-            Payment status is verified directly by the V2 API before final confirmation.
+            Payment status is verified directly by the event API before final confirmation.
           </p>
         </div>
       )}

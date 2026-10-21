@@ -193,7 +193,7 @@ export default function AdminPanel({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'vayuthon_v2_participants.csv';
+      a.download = 'vayuthon_participants.csv';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

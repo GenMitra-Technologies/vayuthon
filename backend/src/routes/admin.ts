@@ -185,6 +185,23 @@ adminRouter.patch('/config', async (c) => {
   const nextStartAt = 'start_at' in filteredUpdates ? filteredUpdates.start_at : currentConfig.start_at;
   const nextEndAt = 'end_at' in filteredUpdates ? filteredUpdates.end_at : currentConfig.end_at;
   const nextDuration = 'duration_hours' in filteredUpdates ? Number(filteredUpdates.duration_hours) : Number(currentConfig.duration_hours || 24);
+  const nextRegistrationOpenAt = 'registration_open_at' in filteredUpdates
+    ? filteredUpdates.registration_open_at
+    : currentConfig.registration_open_at;
+  const nextRegistrationCloseAt = 'registration_close_at' in filteredUpdates
+    ? filteredUpdates.registration_close_at
+    : currentConfig.registration_close_at;
+
+  if (nextRegistrationOpenAt && nextRegistrationCloseAt) {
+    const registrationOpenTime = new Date(String(nextRegistrationOpenAt)).getTime();
+    const registrationCloseTime = new Date(String(nextRegistrationCloseAt)).getTime();
+    if (!Number.isFinite(registrationOpenTime) || !Number.isFinite(registrationCloseTime) || registrationCloseTime <= registrationOpenTime) {
+      return c.json({
+        success: false,
+        error: 'Invalid registration window: registration_close_at must be after registration_open_at.',
+      }, 400);
+    }
+  }
 
   if (nextTimeStatus === 'tba') {
     if (nextStartAt !== null || nextEndAt !== null) {
@@ -262,7 +279,7 @@ adminRouter.get('/export/csv', async (c) => {
 
   return c.text(rows.join('\n'), 200, {
     'Content-Type': 'text/csv; charset=UTF-8',
-    'Content-Disposition': 'attachment; filename="vayuthon_v2_participants.csv"',
+    'Content-Disposition': 'attachment; filename="vayuthon_participants.csv"',
   });
 });
 

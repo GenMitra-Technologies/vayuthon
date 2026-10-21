@@ -4,6 +4,7 @@ import {
   parseEventConfig,
   formatFeeDisplay,
   formatRegistrationStatus,
+  getRegistrationCountdownState,
   formatEventDateDisplay,
   formatDurationDisplay,
   formatTimeAnnouncement,
@@ -106,7 +107,7 @@ function createMockDocument(initialHtml = {}) {
   return doc;
 }
 
-describe('VAYUTHON V2 Runtime Database-Driven Frontend', () => {
+describe('VAYUTHON Runtime Database-Driven Frontend', () => {
   describe('Fee Display Invariants', () => {
     it('always displays fee as ₹999 per team without multiplication by participant count', () => {
       const feeInfo = formatFeeDisplay(999, 'per_team', 'INR');
@@ -162,6 +163,46 @@ describe('VAYUTHON V2 Runtime Database-Driven Frontend', () => {
       assert.equal(openStatus.workbench, 'REGISTRATION_OPEN');
       assert.equal(openStatus.ctaText, 'Register Squad (1–5 Members)');
       assert.equal(openStatus.statusColor, '#10B981');
+    });
+
+    it('only starts a ticking registration clock for an open registration with a future closing time', () => {
+      const now = Date.parse('2026-10-21T06:30:00.000Z');
+      const closing = getRegistrationCountdownState(
+        'REGISTRATION_OPEN',
+        '2026-10-20T04:30:00.000Z',
+        '2026-10-22T04:30:00.000Z',
+        now,
+      );
+      assert.equal(closing.mode, 'closing');
+      assert.equal(closing.label, 'CLOSES IN');
+      assert.equal(closing.targetAt, '2026-10-22T04:30:00.000Z');
+    });
+
+    it('shows an opening date without a ticking deadline before registration starts', () => {
+      const now = Date.parse('2026-10-21T06:30:00.000Z');
+      const upcoming = getRegistrationCountdownState(
+        'REGISTRATION_OPEN',
+        '2026-11-01T04:30:00.000Z',
+        '2026-11-30T04:30:00.000Z',
+        now,
+      );
+      assert.equal(upcoming.mode, 'opens-on');
+      assert.equal(upcoming.targetAt, null);
+      assert.equal(upcoming.label, 'REGISTRATION OPENS');
+      assert.match(upcoming.display, /1 Nov 2026/);
+    });
+
+    it('never falls back to the event date after a registration deadline has passed', () => {
+      const now = Date.parse('2026-10-21T06:30:00.000Z');
+      const closed = getRegistrationCountdownState(
+        'REGISTRATION_OPEN',
+        '2026-10-01T04:30:00.000Z',
+        '2026-10-20T04:30:00.000Z',
+        now,
+      );
+      assert.equal(closed.mode, 'closed');
+      assert.equal(closed.targetAt, null);
+      assert.equal(closed.label, 'REGISTRATION CLOSED');
     });
   });
 

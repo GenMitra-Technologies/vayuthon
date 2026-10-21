@@ -5,6 +5,21 @@ interface AdminConfigPanelProps {
   token?: string | null;
 }
 
+const toIstDateTimeLocal = (value?: string | null) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(date).reduce<Record<string, string>>((result, part) => {
+    if (part.type !== 'literal') result[part.type] = part.value;
+    return result;
+  }, {});
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+};
+
 export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -13,6 +28,8 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [status, setStatus] = useState('REGISTRATION_OPEN');
   const [eventDate, setEventDate] = useState('2026-12-19');
   const [durationHours, setDurationHours] = useState(24);
+  const [registrationOpenAt, setRegistrationOpenAt] = useState('');
+  const [registrationCloseAt, setRegistrationCloseAt] = useState('');
   const [registrationFee, setRegistrationFee] = useState(999);
   const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
   const [venueName, setVenueName] = useState('Chalapathi University');
@@ -38,6 +55,8 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         if (cfg.status) setStatus(cfg.status);
         if (cfg.eventDate) setEventDate(cfg.eventDate);
         if (cfg.durationHours) setDurationHours(cfg.durationHours);
+        setRegistrationOpenAt(toIstDateTimeLocal(cfg.registrationOpenAt));
+        setRegistrationCloseAt(toIstDateTimeLocal(cfg.registrationCloseAt));
         if (cfg.registrationFee !== undefined) setRegistrationFee(cfg.registrationFee);
         if (cfg.projectFeedbackEnabled !== undefined) setProjectFeedbackEnabled(Boolean(cfg.projectFeedbackEnabled));
         if (cfg.venue?.name) setVenueName(cfg.venue.name);
@@ -66,6 +85,12 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
       return;
     }
 
+    if (registrationOpenAt && registrationCloseAt && new Date(registrationCloseAt).getTime() <= new Date(registrationOpenAt).getTime()) {
+      setMsg({ type: 'error', text: 'Registration closing time must be after the opening time.' });
+      setSaving(false);
+      return;
+    }
+
     try {
       const res = await fetch(`${apiBase}/api/admin/config`, {
         method: 'PATCH',
@@ -78,6 +103,8 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           current_phase: status,
           event_date: eventDate,
           duration_hours: Number(durationHours),
+          registration_open_at: registrationOpenAt || null,
+          registration_close_at: registrationCloseAt || null,
           registration_fee: Number(registrationFee),
           project_feedback_enabled: projectFeedbackEnabled,
           venue_name: venueName,
@@ -178,6 +205,39 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
+            Registration window
+          </div>
+          <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px', lineHeight: 1.5 }}>
+            Set dates in IST. The public countdown runs only after registration is open and has a future closing time. Leave either field blank when that date is not confirmed.
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                Registration opens (IST)
+              </label>
+              <input
+                type="datetime-local"
+                value={registrationOpenAt}
+                onChange={(event) => setRegistrationOpenAt(event.target.value)}
+                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                Registration closes (IST)
+              </label>
+              <input
+                type="datetime-local"
+                value={registrationCloseAt}
+                onChange={(event) => setRegistrationCloseAt(event.target.value)}
+                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+              />
+            </div>
           </div>
         </div>
 
