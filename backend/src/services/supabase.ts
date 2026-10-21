@@ -752,7 +752,7 @@ export class DatabaseService {
     this.assertCanExecute();
     if (this.isLive && this.client) { const { data, error } = await this.client.from('visitors').insert({ edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy, fee: params.fee, payment_status: params.paymentStatus, payment_method: params.paymentMethod || null, payment_reference: params.paymentReference || null }).select().single(); if (error) throw new Error(error.message); return data; }
     const visitors = ((mockStorage as any).visitors ||= []);
-    const visitor = { id: `visitor_${Date.now()}`, public_id: `VAYU26-VS-${String(visitors.length + 1).padStart(4, '0')}`, edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy, fee: params.fee, payment_status: params.paymentStatus, payment_method: params.paymentMethod || null, payment_reference: params.paymentReference || null, checked_in_at: new Date().toISOString() }; visitors.push(visitor); return visitor;
+    const visitor = { id: `visitor_${Date.now()}`, public_id: `VAYU26-VS-${String(visitors.length + 1).padStart(4, '0')}`, edition_slug: params.editionSlug, full_name: params.fullName, phone: params.phone || null, email: params.email || null, organization: params.organization || null, purpose: params.purpose || null, recorded_by: params.recordedBy, fee: params.fee, payment_status: params.paymentStatus, payment_method: params.paymentMethod || null, payment_reference: params.paymentReference || null, checked_in_at: new Date().toISOString(), verified_at: null, verified_by: null }; visitors.push(visitor); return visitor;
   }
 
   async listVisitors(editionSlug: string) {
@@ -769,6 +769,48 @@ export class DatabaseService {
     return ((mockStorage as any).visitors || [])
       .filter((visitor: any) => visitor.edition_slug === editionSlug)
       .sort((a: any, b: any) => String(b.checked_in_at).localeCompare(String(a.checked_in_at)));
+  }
+
+  async verifyVisitor(publicId: string, editionSlug: string, verifiedBy: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data: existing, error: findError } = await this.client
+        .from('visitors')
+        .select('id, public_id, full_name, organization, purpose, payment_status, verified_at')
+        .eq('edition_slug', editionSlug)
+        .eq('public_id', publicId)
+        .maybeSingle();
+      if (findError) throw new Error(`Database error finding visitor: ${findError.message}`);
+      if (!existing) return null;
+      if (existing.verified_at) return { visitor: existing, alreadyVerified: true };
+
+      const { data: verified, error: verifyError } = await this.client
+        .from('visitors')
+        .update({ verified_at: new Date().toISOString(), verified_by: verifiedBy })
+        .eq('id', existing.id)
+        .is('verified_at', null)
+        .select('id, public_id, full_name, organization, purpose, payment_status, verified_at')
+        .maybeSingle();
+      if (verifyError) throw new Error(`Database error verifying visitor: ${verifyError.message}`);
+      if (verified) return { visitor: verified, alreadyVerified: false };
+
+      const { data: concurrent, error: concurrentError } = await this.client
+        .from('visitors')
+        .select('id, public_id, full_name, organization, purpose, payment_status, verified_at')
+        .eq('id', existing.id)
+        .maybeSingle();
+      if (concurrentError) throw new Error(`Database error loading verified visitor: ${concurrentError.message}`);
+      return concurrent ? { visitor: concurrent, alreadyVerified: true } : null;
+    }
+
+    const visitor = ((mockStorage as any).visitors || []).find((item: any) =>
+      item.edition_slug === editionSlug && String(item.public_id).toUpperCase() === publicId.toUpperCase()
+    ) as any;
+    if (!visitor) return null;
+    if (visitor.verified_at) return { visitor, alreadyVerified: true };
+    visitor.verified_at = new Date().toISOString();
+    visitor.verified_by = verifiedBy;
+    return { visitor, alreadyVerified: false };
   }
 
   async getOnboarderOverview(editionSlug: string) {

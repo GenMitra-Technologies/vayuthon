@@ -19,6 +19,7 @@ import JudgeSuite from './dashboard/sidebar/JudgeSuite';
 import MentorDesk from './dashboard/sidebar/MentorDesk';
 import VolunteerOps from './dashboard/sidebar/VolunteerOps';
 import VolunteerScanner from './dashboard/sidebar/VolunteerScanner';
+import VisitorVerificationDesk from './dashboard/sidebar/VisitorVerificationDesk';
 import AdminPanel from './dashboard/sidebar/AdminPanel';
 import CheckInPass from './dashboard/sidebar/CheckInPass';
 import StaffOverview from './dashboard/sidebar/StaffOverview';
@@ -34,7 +35,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   participant: ['squad', 'team', 'payment', 'checkinPass', 'register', 'deliverables'],
   judge: ['judge', 'judgeQueue'],
   mentor: ['mentor', 'mentorTeams'],
-  volunteer: ['volunteer', 'volunteerScan', 'volunteerRoster'],
+  volunteer: ['volunteer', 'volunteerScan', 'volunteerVisitors', 'volunteerRoster'],
   onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections'],
   coordinator: ['coordinator'],
   admin: ['admin'],
@@ -813,6 +814,8 @@ export default function DashboardApp() {
           )}
 
           {activeTab === 'volunteerScan' && user?.role === 'volunteer' && <VolunteerScanner onCheckInToken={handleTokenCheckIn} />}
+
+          {activeTab === 'volunteerVisitors' && user?.role === 'volunteer' && <VisitorVerificationDesk apiBase={apiBase} token={token} />}
 
           {activeTab === 'volunteerRoster' && user?.role === 'volunteer' && <VolunteerOps participants={volunteerParticipants} />}
 

@@ -394,6 +394,43 @@ test('Visitor registration: dashboard closure blocks onboarder admissions', asyn
   }
 });
 
+test('Volunteer: can verify a visitor admission without visitor desk access', async () => {
+  const db = new DatabaseService(mockEnv);
+  await db.updateConfig('2026', { visitor_registration_enabled: true, visitor_payment_required: false });
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const onboarder = await db.signUpUser({
+    email: `visitor_onboarder_${suffix}@example.com`, password: 'onboarderPassword123', fullName: 'Visitor Onboarder', role: 'onboarder',
+  });
+  const volunteer = await db.signUpUser({
+    email: `visitor_volunteer_${suffix}@example.com`, password: 'volunteerPassword123', fullName: 'Visitor Volunteer', role: 'volunteer',
+  });
+  const registration = await app.request('/api/onboarder/visitors', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${onboarder.session.access_token}` },
+    body: JSON.stringify({ fullName: 'Verified Visitor' }),
+  }, mockEnv);
+  assert.equal(registration.status, 201);
+  const registeredVisitor = await registration.json();
+
+  const verification = await app.request(`/api/volunteer/visitors/${registeredVisitor.visitor.public_id}/verify`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${volunteer.session.access_token}` },
+  }, mockEnv);
+  assert.equal(verification.status, 200);
+  const verified = await verification.json();
+  assert.equal(verified.success, true);
+  assert.equal(verified.alreadyVerified, false);
+  assert.equal(verified.visitor.public_id, registeredVisitor.visitor.public_id);
+  assert.ok(verified.visitor.verified_at);
+
+  const repeated = await app.request(`/api/volunteer/visitors/${registeredVisitor.visitor.public_id}/verify`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${volunteer.session.access_token}` },
+  }, mockEnv);
+  assert.equal(repeated.status, 200);
+  assert.equal((await repeated.json()).alreadyVerified, true);
+});
+
 test('Judge: scoring is blocked until FINAL_JURY and a jury assignment exist', async () => {
   const email = `evaluator_${Date.now()}@example.com`;
   // Staff accounts are provisioned through the privileged service, never the

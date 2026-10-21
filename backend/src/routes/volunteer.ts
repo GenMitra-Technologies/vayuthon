@@ -83,3 +83,27 @@ volunteerRouter.post('/checkin-token', async (c) => {
     return c.json({ success: false, error: err.message }, 500);
   }
 });
+
+/**
+ * Verify a visitor admission by its printed/public VAYU visitor ID. This is
+ * deliberately separate from recording visitor admissions, which remains an
+ * onboarder-only capability.
+ */
+volunteerRouter.post('/visitors/:publicId/verify', async (c) => {
+  const publicId = c.req.param('publicId').trim().toUpperCase();
+  if (!/^VAYU\d{2}-VS-\d+$/.test(publicId)) {
+    return c.json({ success: false, error: 'Enter a valid VAYU visitor ID.' }, 400);
+  }
+
+  try {
+    const result = await new DatabaseService(c.env).verifyVisitor(
+      publicId,
+      c.env.EDITION_SLUG || '2026',
+      c.get('user').id,
+    );
+    if (!result) return c.json({ success: false, error: 'Visitor admission not found.' }, 404);
+    return c.json({ success: true, alreadyVerified: result.alreadyVerified, visitor: result.visitor });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Unable to verify this visitor.' }, 500);
+  }
+});

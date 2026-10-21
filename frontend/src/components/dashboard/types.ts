@@ -113,6 +113,7 @@ export type DashboardSection =
   | 'mentorTeams'
   | 'volunteer'
   | 'volunteerScan'
+  | 'volunteerVisitors'
   | 'volunteerRoster'
   | 'onboarder'
   | 'onboarderOverview'

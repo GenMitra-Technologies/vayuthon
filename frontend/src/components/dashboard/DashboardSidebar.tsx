@@ -209,6 +209,9 @@ export default function DashboardSidebar({
             <button type="button" onClick={() => handleSelect('volunteerScan')} className={`dashboard-nav-btn ${currentSection === 'volunteerScan' ? 'active' : ''}`}>
               <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h3M14 7h3M7 17h3M14 17h3"/></svg><span>Scan QR pass</span></div>
             </button>
+            <button type="button" onClick={() => handleSelect('volunteerVisitors')} className={`dashboard-nav-btn ${currentSection === 'volunteerVisitors' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg><span>Verify visitor</span></div>
+            </button>
             <button type="button" onClick={() => handleSelect('volunteerRoster')} className={`dashboard-nav-btn ${currentSection === 'volunteerRoster' ? 'active' : ''}`}>
               <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg><span>Arrival roster</span></div>
               <span className="nav-status-badge nav-status-count">{volunteerCount}</span>
