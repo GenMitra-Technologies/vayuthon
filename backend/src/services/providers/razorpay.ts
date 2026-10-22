@@ -73,7 +73,9 @@ export class RazorpayProvider {
     const payload = {
       amount: params.amountSubunits,
       currency: params.currency || 'INR',
-      receipt: `RCPT-${params.teamId.substring(0, 8)}`,
+      // A captain may intentionally change gateways and later return to
+      // Razorpay. Each provider order needs its own unique receipt.
+      receipt: `RCPT-${params.teamId.substring(0, 8)}-${Date.now().toString(36)}`,
       notes: {
         team_id: params.teamId,
         team_name: params.teamName,

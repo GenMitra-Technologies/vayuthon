@@ -449,7 +449,7 @@ test('Captain: pending Razorpay order can be reopened with secure checkout detai
     phone: '9876543210',
   });
 
-  await db.updateConfig('2026', { public_checkout_enabled: true, enabled_payment_gateways: ['razorpay'] });
+  await db.updateConfig('2026', { public_checkout_enabled: true, enabled_payment_gateways: ['razorpay', 'cashfree'] });
   const orderId = `order_retry_rzp_${suffix}`;
   await db.createTeamAtomic({
     editionSlug: '2026',
@@ -478,6 +478,28 @@ test('Captain: pending Razorpay order can be reopened with secure checkout detai
   assert.equal(body.payment.checkoutKeyId, mockEnv.RAZORPAY_KEY_ID);
   assert.equal(body.payment.amountSubunits, 99900);
   assert.equal(body.payment.reused, true);
+
+  const optionsResponse = await app.request('/api/squad/payment/gateways', {
+    headers: { Authorization: `Bearer ${captain.session.access_token}` },
+  }, mockEnv);
+  assert.equal(optionsResponse.status, 200);
+  assert.deepEqual((await optionsResponse.json()).gateways, ['razorpay', 'cashfree']);
+
+  const switchResponse = await app.request('/api/squad/payment/retry', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${captain.session.access_token}` },
+    body: JSON.stringify({ provider: 'cashfree' }),
+  }, mockEnv);
+  assert.equal(switchResponse.status, 201);
+  const switched = await switchResponse.json();
+  assert.equal(switched.success, true);
+  assert.equal(switched.payment.provider, 'cashfree');
+  assert.ok(switched.payment.paymentSessionId.startsWith('session_sim_'));
+
+  const switchedTeam = await db.getTeamForUser(captain.user.id, captainEmail);
+  assert.equal(switchedTeam.payments.length, 2);
+  assert.ok(switchedTeam.payments.some((attempt) => attempt.provider === 'razorpay'));
+  assert.ok(switchedTeam.payments.some((attempt) => attempt.provider === 'cashfree'));
 
   await db.updateConfig('2026', { public_checkout_enabled: false, enabled_payment_gateways: ['razorpay', 'cashfree'] });
 });

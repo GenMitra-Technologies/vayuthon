@@ -57,6 +57,27 @@ squadRouter.get('/team', (c) => getWorkspaceTeam(c, 'team'));
 squadRouter.get('/payment', (c) => getWorkspaceTeam(c, 'payment'));
 squadRouter.get('/submission', (c) => getWorkspaceTeam(c, 'submission'));
 
+// Loaded only when the captain opens the gateway picker. Keeping this separate
+// avoids adding event-config reads to every Payment Status page load.
+squadRouter.get('/payment/gateways', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const team = await db.getTeamForUser(
+    user.id,
+    user.email,
+    'id, edition_slug, status, payments(provider, status, created_at)'
+  );
+  if (!team) return c.json({ success: false, error: 'No squad registration was found for this account.' }, 404);
+  if (['confirmed', 'checked_in'].includes(team.status) || (team.payments || []).some((payment: any) => payment.status === 'success')) {
+    return c.json({ success: true, gateways: [], locked: true });
+  }
+  const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
+  const gateways = config.public_checkout_enabled === true && Array.isArray(config.enabled_payment_gateways)
+    ? config.enabled_payment_gateways.filter((gateway: unknown) => gateway === 'razorpay' || gateway === 'cashfree')
+    : [];
+  return c.json({ success: true, gateways, locked: false });
+});
+
 /** Reopen an unpaid online checkout for the signed-in squad. Reusable orders
  * stay attached to the same payment record to avoid multiple payable orders. */
 squadRouter.post('/payment/retry', async (c) => {
@@ -82,22 +103,39 @@ squadRouter.post('/payment/retry', async (c) => {
 
   const current = payments[0];
   if (!current) return c.json({ success: false, error: 'No payment order was found for this squad.' }, 404);
-  if (current.provider !== 'cashfree' && current.provider !== 'razorpay') {
+  let requestedProvider: 'razorpay' | 'cashfree' | undefined;
+  try {
+    const body = await c.req.json<{ provider?: unknown }>();
+    if (body.provider === 'razorpay' || body.provider === 'cashfree') requestedProvider = body.provider;
+    else if (body.provider !== undefined) return c.json({ success: false, error: 'Unsupported payment gateway.' }, 400);
+  } catch {
+    // An empty body means continue with the current provider.
+  }
+  const targetProvider = requestedProvider || current.provider;
+  if (targetProvider !== 'cashfree' && targetProvider !== 'razorpay') {
     return c.json({ success: false, error: 'Online retry is available only for Razorpay or Cashfree payments.' }, 400);
   }
 
   const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
   const enabledGateways = Array.isArray(config.enabled_payment_gateways) ? config.enabled_payment_gateways : [];
-  if (config.public_checkout_enabled !== true || !enabledGateways.includes(current.provider)) {
-    return c.json({ success: false, error: `${current.provider === 'razorpay' ? 'Razorpay' : 'Cashfree'} checkout is not currently enabled by event administration.` }, 403);
+  if (config.public_checkout_enabled !== true || !enabledGateways.includes(targetProvider)) {
+    return c.json({ success: false, error: `${targetProvider === 'razorpay' ? 'Razorpay' : 'Cashfree'} checkout is not currently enabled by event administration.` }, 403);
   }
 
   const paymentService = new PaymentService(c.env);
   try {
-    if (current.provider === 'razorpay') {
-      const existingOrder = await paymentService.getRazorpayOrder(current.order_id);
-      const expectedAmount = Number(current.amount_subunits || Math.round(Number(current.amount) * 100));
-      const expectedCurrency = String(current.currency || 'INR').toUpperCase();
+    const targetPayment = payments.find((payment: any) => payment.provider === targetProvider);
+    const amount = Number(current.amount);
+    const amountSubunits = Number(current.amount_subunits || Math.round(amount * 100));
+    const currency = String(current.currency || 'INR').toUpperCase();
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(amountSubunits) || amountSubunits <= 0) {
+      return c.json({ success: false, error: 'The stored payment amount is invalid. Contact event administration.' }, 409);
+    }
+
+    if (targetProvider === 'razorpay' && targetPayment) {
+      const existingOrder = await paymentService.getRazorpayOrder(targetPayment.order_id);
+      const expectedAmount = Number(targetPayment.amount_subunits || Math.round(Number(targetPayment.amount) * 100));
+      const expectedCurrency = String(targetPayment.currency || 'INR').toUpperCase();
       if (existingOrder.amountSubunits && existingOrder.amountSubunits !== expectedAmount) {
         return c.json({ success: false, error: 'The Razorpay order amount does not match the stored payment.' }, 409);
       }
@@ -106,7 +144,7 @@ squadRouter.post('/payment/retry', async (c) => {
       }
       if (existingOrder.status === 'paid') {
         await db.markPaymentSuccess({
-          orderId: current.order_id,
+          orderId: targetPayment.order_id,
           capturedAmountSubunits: existingOrder.amountPaidSubunits || existingOrder.amountSubunits,
           capturedCurrency: existingOrder.currency,
         });
@@ -122,10 +160,10 @@ squadRouter.post('/payment/retry', async (c) => {
         status: 'pending_payment',
         payment: {
           provider: 'razorpay',
-          orderId: current.order_id,
+          orderId: targetPayment.order_id,
           checkoutKeyId,
           amountSubunits: expectedAmount,
-          amount: Number(current.amount),
+          amount: Number(targetPayment.amount),
           currency: expectedCurrency,
           customer: { name: team.captain_name, email: team.captain_email, phone: team.captain_phone },
           reused: true,
@@ -133,44 +171,40 @@ squadRouter.post('/payment/retry', async (c) => {
       });
     }
 
-    const existingOrder = await paymentService.getCashfreeOrder(current.order_id);
-    if (existingOrder?.status === 'PAID') {
+    if (targetProvider === 'cashfree' && targetPayment) {
+      const existingOrder = await paymentService.getCashfreeOrder(targetPayment.order_id);
+      if (existingOrder?.status === 'PAID') {
       await db.markPaymentSuccess({
-        orderId: current.order_id,
+        orderId: targetPayment.order_id,
         capturedAmountSubunits: existingOrder.amount ? Math.round(existingOrder.amount * 100) : undefined,
         capturedCurrency: existingOrder.currency || undefined,
       });
       return c.json({ success: true, status: 'confirmed', alreadyPaid: true });
+      }
+
+      if (existingOrder?.status === 'ACTIVE' && existingOrder.paymentSessionId) {
+        return c.json({
+          success: true,
+          status: 'pending_payment',
+          payment: {
+            provider: 'cashfree',
+            orderId: targetPayment.order_id,
+            paymentSessionId: existingOrder.paymentSessionId,
+            amount: Number(targetPayment.amount),
+            currency: targetPayment.currency || 'INR',
+            reused: true,
+          },
+        });
+      }
     }
 
-    if (existingOrder?.status === 'ACTIVE' && existingOrder.paymentSessionId) {
-      return c.json({
-        success: true,
-        status: 'pending_payment',
-        payment: {
-          provider: 'cashfree',
-          orderId: current.order_id,
-          paymentSessionId: existingOrder.paymentSessionId,
-          amount: Number(current.amount),
-          currency: current.currency || 'INR',
-          reused: true,
-        },
-      });
-    }
-
-    const amount = Number(current.amount);
-    const amountSubunits = Number(current.amount_subunits || Math.round(amount * 100));
-    if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(amountSubunits) || amountSubunits <= 0) {
-      return c.json({ success: false, error: 'The stored payment amount is invalid. Contact event administration.' }, 409);
-    }
-
-    const order = await paymentService.createOrder('cashfree', {
+    const order = await paymentService.createOrder(targetProvider, {
       teamId: team.id,
       teamName: team.team_name,
       editionSlug: team.edition_slug || c.env.EDITION_SLUG || '2026',
       amount,
       amountSubunits,
-      currency: current.currency || 'INR',
+      currency,
       customer: {
         name: team.captain_name,
         email: team.captain_email,
@@ -181,11 +215,11 @@ squadRouter.post('/payment/retry', async (c) => {
     await db.createPaymentAttempt({
       teamId: team.id,
       editionSlug: team.edition_slug || c.env.EDITION_SLUG || '2026',
-      provider: 'cashfree',
+      provider: targetProvider,
       orderId: order.orderId,
       amount,
       amountSubunits: order.amountSubunits,
-      currency: order.currency || current.currency || 'INR',
+      currency: order.currency || currency,
       receipt: current.receipt || `RCPT-${String(team.id).slice(0, 8)}`,
     });
 
@@ -193,11 +227,14 @@ squadRouter.post('/payment/retry', async (c) => {
       success: true,
       status: 'pending_payment',
       payment: {
-        provider: 'cashfree',
-        orderId: order.orderId,
-        paymentSessionId: order.paymentSessionId,
-        amount,
-        currency: order.currency || current.currency || 'INR',
+          provider: targetProvider,
+          orderId: order.orderId,
+          paymentSessionId: order.paymentSessionId,
+          checkoutKeyId: order.checkoutKeyId,
+          amountSubunits: order.amountSubunits,
+          amount,
+          currency: order.currency || currency,
+          customer: targetProvider === 'razorpay' ? { name: team.captain_name, email: team.captain_email, phone: team.captain_phone } : undefined,
         reused: false,
       },
     }, 201);

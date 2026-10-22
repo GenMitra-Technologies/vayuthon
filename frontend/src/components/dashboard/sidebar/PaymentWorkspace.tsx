@@ -7,6 +7,9 @@ import { openRazorpayCheckout } from '../../../utils/razorpay';
 export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { team: TeamData | null; apiBase: string; onPaymentUpdated?: () => void | Promise<void> }) {
   const [qr, setQr] = useState('');
   const [retrying, setRetrying] = useState(false);
+  const [showGatewayPicker, setShowGatewayPicker] = useState(false);
+  const [loadingGateways, setLoadingGateways] = useState(false);
+  const [gatewayOptions, setGatewayOptions] = useState<Array<'razorpay' | 'cashfree'>>([]);
   const [message, setMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
   useEffect(() => { if (team?.id) QRCode.toDataURL(`team:${team.id}`, { width: 180, margin: 1 }).then(setQr).catch(() => setQr('')); }, [team?.id]);
   if (!team) return <div className="dash-card"><h2 className="dash-panel-title">No payment record</h2><p className="dash-subtitle">Payment details are available after a squad is registered.</p></div>;
@@ -16,7 +19,32 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
   const isPaid = payment?.status === 'success';
   const canRetry = (payment?.provider === 'cashfree' || payment?.provider === 'razorpay') && !isPaid;
 
-  const retryPayment = async () => {
+  const loadGatewayOptions = async () => {
+    if (loadingGateways) return;
+    if (showGatewayPicker) {
+      setShowGatewayPicker(false);
+      return;
+    }
+    setLoadingGateways(true);
+    setMessage(null);
+    try {
+      const token = localStorage.getItem('vayuthon_token');
+      if (!token) throw new Error('Your session has expired. Please sign in again.');
+      const response = await fetch(`${apiBase}/api/squad/payment/gateways`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load available gateways.');
+      setGatewayOptions((data.gateways || []).filter((gateway: string) => gateway === 'razorpay' || gateway === 'cashfree'));
+      setShowGatewayPicker(true);
+    } catch (error: any) {
+      setMessage({ type: 'error', text: error.message || 'Unable to load available gateways.' });
+    } finally {
+      setLoadingGateways(false);
+    }
+  };
+
+  const retryPayment = async (requestedProvider?: 'razorpay' | 'cashfree') => {
     if (!payment || !canRetry || retrying) return;
     setRetrying(true);
     setMessage(null);
@@ -26,7 +54,11 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
 
       const retryResponse = await fetch(`${apiBase}/api/squad/payment/retry`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(requestedProvider ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(requestedProvider ? { body: JSON.stringify({ provider: requestedProvider }) } : {}),
       });
       const retryData = await retryResponse.json();
       if (!retryResponse.ok || !retryData.success) throw new Error(retryData.error || 'Unable to restart payment.');
@@ -39,6 +71,7 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
 
       const orderId = retryData.payment?.orderId;
       const provider = retryData.payment?.provider;
+      setShowGatewayPicker(false);
       if (!orderId) throw new Error('The gateway did not return a usable payment order.');
       let paymentId: string | undefined;
       let signature: string | undefined;
@@ -95,6 +128,68 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
     }
   };
 
-  return <section className="dash-card"><p className="dash-eyebrow">// REGISTRATION PAYMENT</p><h2 className="dash-panel-title">Payment status</h2>{payment ? <><div className="dash-detail-grid"><Detail label="Status" value={payment.status} /><Detail label="Amount" value={`₹${payment.amount}`} /><Detail label="Provider" value={payment.provider} /><Detail label="Receipt" value={payment.receipt} /></div><div style={{ marginTop: 18, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>{isOnSiteCollection && qr && <img src={qr} width="108" height="108" alt="Squad payment collection QR" style={{ background: '#fff', border: '1px solid #CBD5E1', borderRadius: 8, padding: 5 }}/>}<div style={{ display: 'grid', gap: 12, maxWidth: 560 }}><p className="dash-subtitle" style={{ margin: 0 }}>{isOnSiteCollection ? 'At the onboarding desk, show this QR so staff can find your squad and record cash or UPI collection.' : isPaid ? 'Your online payment has been verified. Your event check-in pass will become available according to event operations.' : 'Online payment is still pending. Complete secure gateway checkout before your squad is confirmed or a check-in pass is issued.'}</p>{canRetry && <button type="button" className="btn-builder-primary" onClick={retryPayment} disabled={retrying} style={{ justifySelf: 'start' }}>{retrying ? 'Opening secure checkout…' : payment.status === 'failed' ? 'Pay again' : 'Continue payment'}</button>}{message && <p role="status" style={{ margin: 0, fontSize: 13, fontWeight: 700, color: message.type === 'success' ? '#047857' : message.type === 'error' ? '#B91C1C' : '#475569' }}>{message.text}</p>}</div></div></> : <p className="dash-subtitle">No payment has been recorded for this squad.</p>}</section>;
+  return (
+    <section className="dash-card">
+      <p className="dash-eyebrow">// REGISTRATION PAYMENT</p>
+      <h2 className="dash-panel-title">Payment status</h2>
+      {payment ? (
+        <>
+          <div className="dash-detail-grid">
+            <Detail label="Status" value={formatPaymentStatus(payment.status)} />
+            <Detail label="Amount" value={`₹${payment.amount}`} />
+            <Detail label="Provider" value={payment.provider === 'cashfree' ? 'Cashfree' : payment.provider === 'razorpay' ? 'Razorpay' : 'On-site collection'} />
+            <Detail label="Receipt" value={payment.receipt} />
+          </div>
+          <div className="payment-workspace-body">
+            {isOnSiteCollection && qr && (
+              <img className="payment-collection-qr" src={qr} width="108" height="108" alt="Squad payment collection QR" />
+            )}
+            <div className="payment-workspace-copy">
+              <p className="dash-subtitle">
+                {isOnSiteCollection
+                  ? 'At the onboarding desk, show this QR so staff can find your squad and record cash or UPI collection.'
+                  : isPaid
+                    ? 'Your online payment has been verified. Your event check-in pass will become available according to event operations.'
+                    : 'Online payment is still pending. Complete secure gateway checkout before your squad is confirmed or a check-in pass is issued.'}
+              </p>
+              {canRetry && (
+                <div className="payment-workspace-actions">
+                  <button type="button" className="btn-builder-orange" onClick={() => retryPayment()} disabled={retrying}>
+                    {retrying ? 'Opening secure checkout…' : payment.status === 'failed' ? 'Pay again →' : 'Continue payment →'}
+                  </button>
+                  <span>Secure checkout via {payment.provider === 'razorpay' ? 'Razorpay' : 'Cashfree'}</span>
+                  <button type="button" className="payment-change-gateway" onClick={loadGatewayOptions} disabled={retrying || loadingGateways}>
+                    {loadingGateways ? 'Loading gateways…' : showGatewayPicker ? 'Cancel change' : 'Change gateway'}
+                  </button>
+                </div>
+              )}
+              {canRetry && showGatewayPicker && (
+                <div className="payment-gateway-picker">
+                  <strong>Choose another gateway</strong>
+                  <p>Your existing attempt stays in payment history. Only complete payment once.</p>
+                  <div>
+                    {gatewayOptions.filter((gateway) => gateway !== payment.provider).map((gateway) => (
+                      <button key={gateway} type="button" onClick={() => retryPayment(gateway)} disabled={retrying}>
+                        Pay with {gateway === 'razorpay' ? 'Razorpay' : 'Cashfree'} →
+                      </button>
+                    ))}
+                    {gatewayOptions.filter((gateway) => gateway !== payment.provider).length === 0 && <span>No other gateway is currently enabled.</span>}
+                  </div>
+                </div>
+              )}
+              {message && <p role="status" className={`payment-workspace-message is-${message.type}`}>{message.text}</p>}
+            </div>
+          </div>
+        </>
+      ) : <p className="dash-subtitle">No payment has been recorded for this squad.</p>}
+    </section>
+  );
 }
 function Detail({ label, value }: { label: string; value?: string }) { return <div><span>{label}</span><strong>{value || '—'}</strong></div>; }
+function formatPaymentStatus(status: string) {
+  if (status === 'success') return 'Paid & verified';
+  if (status === 'failed') return 'Payment failed';
+  if (status === 'refunded') return 'Refunded';
+  if (status === 'processing') return 'Processing';
+  return 'Payment initiated';
+}
