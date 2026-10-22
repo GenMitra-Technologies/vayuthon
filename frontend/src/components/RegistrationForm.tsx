@@ -21,6 +21,49 @@ import './registration/registration.css';
 
 export type { RegistrationFormProps, Participant, SolutionMedium, PaymentProvider };
 
+type CashfreeCheckoutResult = {
+  error?: { message?: string };
+  redirect?: boolean;
+  paymentDetails?: unknown;
+};
+
+type CashfreeCheckout = {
+  checkout: (options: { paymentSessionId: string; redirectTarget: '_modal' }) => Promise<CashfreeCheckoutResult>;
+};
+
+type CashfreeFactory = (options: { mode: 'sandbox' | 'production' }) => CashfreeCheckout;
+
+const CASHFREE_SDK_URL = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+
+function loadCashfreeCheckout(): Promise<CashfreeFactory> {
+  if (typeof window === 'undefined') return Promise.reject(new Error('Cashfree checkout is only available in a browser.'));
+
+  const existing = (window as Window & { Cashfree?: CashfreeFactory }).Cashfree;
+  if (existing) return Promise.resolve(existing);
+
+  return new Promise((resolve, reject) => {
+    const script = document.querySelector<HTMLScriptElement>('script[data-cashfree-checkout]') || document.createElement('script');
+    const finish = () => {
+      const factory = (window as Window & { Cashfree?: CashfreeFactory }).Cashfree;
+      if (factory) resolve(factory);
+      else reject(new Error('Cashfree checkout did not load. Please disable blocking extensions and try again.'));
+    };
+
+    if (script.dataset.cashfreeCheckout) {
+      script.addEventListener('load', finish, { once: true });
+      script.addEventListener('error', () => reject(new Error('Cashfree checkout could not be loaded.')), { once: true });
+      return;
+    }
+
+    script.src = CASHFREE_SDK_URL;
+    script.async = true;
+    script.dataset.cashfreeCheckout = 'true';
+    script.addEventListener('load', finish, { once: true });
+    script.addEventListener('error', () => reject(new Error('Cashfree checkout could not be loaded.')), { once: true });
+    document.head.appendChild(script);
+  });
+}
+
 export default function RegistrationForm({
   initialCaptain,
   onSuccess,
@@ -238,9 +281,33 @@ export default function RegistrationForm({
         import.meta.env.PUBLIC_API_URL ||
         'https://vayuthonapi.genmitra.com';
 
-      const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
-
       const orderId = successData.payment.orderId;
+
+      if (!orderId) throw new Error('Payment order is missing. Please contact event administration.');
+
+      if (successData.payment.provider === 'cashfree') {
+        const paymentSessionId = successData.payment.paymentSessionId;
+        if (!paymentSessionId) {
+          throw new Error('Cashfree did not return a checkout session. Please try registering again or contact event administration.');
+        }
+
+        const Cashfree = await loadCashfreeCheckout();
+        const mode = import.meta.env.PUBLIC_CASHFREE_MODE === 'production' ? 'production' : 'sandbox';
+        const checkoutResult = await Cashfree({ mode }).checkout({
+          paymentSessionId,
+          redirectTarget: '_modal',
+        });
+
+        if (checkoutResult.error) {
+          throw new Error(checkoutResult.error.message || 'Cashfree checkout could not be opened.');
+        }
+
+        // Closing the modal or an incomplete attempt is not a successful
+        // payment. Leave the squad pending and let the captain retry safely.
+        if (!checkoutResult.paymentDetails) return;
+      }
+
+      const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
       const verifyRes = await fetch(`${apiBase}/api/payments/verify`, {
         method: 'POST',
         headers: {
@@ -249,7 +316,6 @@ export default function RegistrationForm({
         },
         body: JSON.stringify({
           orderId,
-          paymentId: `sim_pay_${Date.now()}`,
           provider: successData.payment.provider,
         }),
       });

@@ -18,8 +18,12 @@ export default function RegistrationSuccess({
   onLaunchPayment,
   onSuccess,
 }: RegistrationSuccessProps) {
-  const isPaid = successData?.payment?.status === 'unpaid';
-  const isConfirmed = successData?.status === 'confirmed' || (!isPaid && successData?.teamId);
+  // A team record is created before its gateway payment so Cashfree/Razorpay
+  // callbacks can be matched safely. A team ID is therefore never evidence of
+  // payment or confirmed registration.
+  const paymentRequired = successData?.payment?.required === true;
+  const isConfirmed = successData?.status === 'confirmed';
+  const paymentPending = paymentRequired && !isConfirmed;
 
   return (
     <div style={{
@@ -59,7 +63,7 @@ export default function RegistrationSuccess({
           : `Registration initialized for "${teamName}". Complete the squad checkout to confirm your spot.`}
       </p>
 
-      {isPaid && !isConfirmed && (
+      {paymentPending && (
         <div style={{
           background: '#F8FAFC',
           border: '1px solid #CBD5E1',
@@ -81,15 +85,15 @@ export default function RegistrationSuccess({
             className="btn-builder-orange"
             style={{ padding: '13px 32px', fontSize: '15px', cursor: 'pointer' }}
           >
-            {verifyingPayment ? 'Verifying with Server...' : `Pay ₹${successData.payment.fee} via ${successData.payment.provider} →`}
+            {verifyingPayment ? 'Opening secure checkout…' : `Pay ₹${successData.payment.fee} via ${successData.payment.provider} →`}
           </button>
           <p style={{ fontSize: '12px', color: '#64748B', marginTop: '10px' }}>
-            Payment status is verified directly by the event API before final confirmation.
+            You will complete payment in the secure gateway. The event API verifies its final status before confirmation.
           </p>
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
+      {isConfirmed && <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
         {isInsideDashboard ? (
           <button
             type="button"
@@ -107,6 +111,7 @@ export default function RegistrationSuccess({
           </a>
         )}
       </div>
+      }
     </div>
   );
 }

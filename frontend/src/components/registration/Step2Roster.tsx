@@ -29,7 +29,7 @@ export default function Step2Roster({
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+      <div className="roster-intro">
         <p style={{ fontSize: '13px', color: '#64748B', margin: 0 }}>
           Member 1 is designated as Squad Captain. Teams can consist of 1 to 5 builders.
         </p>
@@ -45,13 +45,13 @@ export default function Step2Roster({
         )}
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      <div className="roster-list">
         {participants.map((p, idx) => (
           <div
             key={idx}
             className={`roster-card ${p.isCaptain ? 'roster-card-captain' : ''}`}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+            <div className="roster-card-header">
               <span style={{
                 fontFamily: "'Fira Code', monospace",
                 fontSize: '11px',
@@ -84,8 +84,8 @@ export default function Step2Roster({
             </div>
 
             <div className="roster-grid">
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
+              <div className="roster-field">
+                <label className="roster-field-label">
                   Full Name *
                 </label>
                 <input
@@ -99,8 +99,8 @@ export default function Step2Roster({
                 />
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
+              <div className="roster-field">
+                <label className="roster-field-label">
                   Email Address *
                 </label>
                 <input
@@ -112,13 +112,13 @@ export default function Step2Roster({
                   className="form-input"
                   style={{ padding: '9px 12px', fontSize: '13px' }}
                 />
-                <span style={{ display: 'block', fontSize: '10px', color: '#64748B', marginTop: '3px' }}>
+                <span className="roster-field-hint">
                   Supports letters, numbers & symbols
                 </span>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
+              <div className="roster-field">
+                <label className="roster-field-label">
                   Phone Number *
                 </label>
                 <input
@@ -133,13 +133,13 @@ export default function Step2Roster({
                   className="form-input"
                   style={{ padding: '9px 12px', fontSize: '13px' }}
                 />
-                <span style={{ display: 'block', fontSize: '10px', color: '#64748B', marginTop: '3px' }}>
+                <span className="roster-field-hint">
                   10 digits for India (starts with 6-9)
                 </span>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
+              <div className="roster-field">
+                <label className="roster-field-label">
                   College / Institution *
                 </label>
                 <input
@@ -153,8 +153,8 @@ export default function Step2Roster({
                 />
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
+              <div className="roster-field">
+                <label className="roster-field-label">
                   Degree Program *
                 </label>
                 <input
@@ -168,8 +168,8 @@ export default function Step2Roster({
                 />
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
+              <div className="roster-field">
+                <label className="roster-field-label">
                   Graduation Year *
                 </label>
                 <select
