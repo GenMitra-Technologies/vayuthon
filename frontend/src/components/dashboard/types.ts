@@ -26,7 +26,6 @@ export interface TeamPayment {
   provider: string;
   amount: number;
   status: string;
-  feedbackToken?: string;
   receipt: string;
   verifiedAt?: string;
 }
@@ -57,6 +56,7 @@ export interface TeamData {
     isMe: boolean;
   };
   status: string;
+  feedbackToken?: string;
   hardwareDetails?: string;
   safetyClearanceRequired?: boolean;
   safetyCleared?: boolean;
