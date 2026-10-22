@@ -87,6 +87,7 @@
         "ENVIRONMENT": "production",
         "ALLOW_SIMULATED_PAYMENTS": "false",
         "ALLOWED_ORIGINS": "https://vayuthon.genmitra.com",
+        "CASHFREE_API_VERSION": "2023-08-01",
         "PUBLIC_SITE_URL": "https://vayuthon.genmitra.com",
         "API_BASE_URL": "https://vayuthonapi.genmitra.com"
       },
