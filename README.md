@@ -172,6 +172,8 @@ node --test test/backend.test.mjs
 | `CASHFREE_SECRET_KEY` | Cashfree Sandbox/Live Secret Key | `cfsk_...` |
 | `CASHFREE_WEBHOOK_SECRET` | Cashfree Webhook HMAC secret | `...` |
 
+Razorpay checkout receives the publishable `RAZORPAY_KEY_ID` from the Worker when an order is created or resumed. Do not add the key secret or a separate Razorpay key to the frontend environment.
+
 ---
 
 ## 6. Database Deployment (When Authorized)

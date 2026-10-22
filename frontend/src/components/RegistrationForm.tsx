@@ -17,52 +17,11 @@ import Step1Identity from './registration/Step1Identity';
 import Step2Roster from './registration/Step2Roster';
 import Step3Review from './registration/Step3Review';
 import RegistrationSuccess from './registration/RegistrationSuccess';
+import { getCashfreeMode, loadCashfreeCheckout } from '../utils/cashfree';
+import { openRazorpayCheckout } from '../utils/razorpay';
 import './registration/registration.css';
 
 export type { RegistrationFormProps, Participant, SolutionMedium, PaymentProvider };
-
-type CashfreeCheckoutResult = {
-  error?: { message?: string };
-  redirect?: boolean;
-  paymentDetails?: unknown;
-};
-
-type CashfreeCheckout = {
-  checkout: (options: { paymentSessionId: string; redirectTarget: '_modal' }) => Promise<CashfreeCheckoutResult>;
-};
-
-type CashfreeFactory = (options: { mode: 'sandbox' | 'production' }) => CashfreeCheckout;
-
-const CASHFREE_SDK_URL = 'https://sdk.cashfree.com/js/v3/cashfree.js';
-
-function loadCashfreeCheckout(): Promise<CashfreeFactory> {
-  if (typeof window === 'undefined') return Promise.reject(new Error('Cashfree checkout is only available in a browser.'));
-
-  const existing = (window as Window & { Cashfree?: CashfreeFactory }).Cashfree;
-  if (existing) return Promise.resolve(existing);
-
-  return new Promise((resolve, reject) => {
-    const script = document.querySelector<HTMLScriptElement>('script[data-cashfree-checkout]') || document.createElement('script');
-    const finish = () => {
-      const factory = (window as Window & { Cashfree?: CashfreeFactory }).Cashfree;
-      if (factory) resolve(factory);
-      else reject(new Error('Cashfree checkout did not load. Please disable blocking extensions and try again.'));
-    };
-
-    if (script.dataset.cashfreeCheckout) {
-      script.addEventListener('load', finish, { once: true });
-      script.addEventListener('error', () => reject(new Error('Cashfree checkout could not be loaded.')), { once: true });
-      return;
-    }
-
-    script.src = CASHFREE_SDK_URL;
-    script.async = true;
-    script.dataset.cashfreeCheckout = 'true';
-    script.addEventListener('load', finish, { once: true });
-    script.addEventListener('error', () => reject(new Error('Cashfree checkout could not be loaded.')), { once: true });
-    document.head.appendChild(script);
-  });
-}
 
 export default function RegistrationForm({
   initialCaptain,
@@ -282,18 +241,39 @@ export default function RegistrationForm({
         'https://vayuthonapi.genmitra.com';
 
       const orderId = successData.payment.orderId;
+      let paymentId: string | undefined;
+      let signature: string | undefined;
 
       if (!orderId) throw new Error('Payment order is missing. Please contact event administration.');
 
-      if (successData.payment.provider === 'cashfree') {
+      if (successData.payment.provider === 'razorpay') {
+        const checkoutKeyId = successData.payment.checkoutKeyId;
+        if (!checkoutKeyId) throw new Error('Razorpay checkout is not configured. Please contact event administration.');
+        const amountSubunits = Number(successData.payment.amountSubunits);
+        if (!Number.isInteger(amountSubunits) || amountSubunits <= 0) throw new Error('Razorpay checkout amount is invalid. Please contact event administration.');
+        const checkoutResult = await openRazorpayCheckout({
+          keyId: checkoutKeyId,
+          orderId,
+          amountSubunits,
+          currency: successData.payment.currency || 'INR',
+          customer: {
+            name: participants[0]?.name,
+            email: participants[0]?.email,
+            phone: participants[0]?.phone,
+          },
+        });
+        if (!checkoutResult) return;
+        if (checkoutResult.razorpay_order_id !== orderId) throw new Error('Razorpay returned an unexpected order. Payment was not confirmed.');
+        paymentId = checkoutResult.razorpay_payment_id;
+        signature = checkoutResult.razorpay_signature;
+      } else if (successData.payment.provider === 'cashfree') {
         const paymentSessionId = successData.payment.paymentSessionId;
         if (!paymentSessionId) {
           throw new Error('Cashfree did not return a checkout session. Please try registering again or contact event administration.');
         }
 
         const Cashfree = await loadCashfreeCheckout();
-        const mode = import.meta.env.PUBLIC_CASHFREE_MODE === 'production' ? 'production' : 'sandbox';
-        const checkoutResult = await Cashfree({ mode }).checkout({
+        const checkoutResult = await Cashfree({ mode: getCashfreeMode() }).checkout({
           paymentSessionId,
           redirectTarget: '_modal',
         });
@@ -317,6 +297,8 @@ export default function RegistrationForm({
         body: JSON.stringify({
           orderId,
           provider: successData.payment.provider,
+          paymentId,
+          signature,
         }),
       });
 

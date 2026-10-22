@@ -24,8 +24,8 @@ paymentsRouter.post('/verify', async (c) => {
     return c.json({ success: false, error: 'Missing orderId' }, 400);
   }
 
-  if (provider === 'razorpay' && !signature) {
-    return c.json({ success: false, error: 'Missing signature for Razorpay verification' }, 400);
+  if (provider === 'razorpay' && (!paymentId || !signature)) {
+    return c.json({ success: false, error: 'Missing paymentId or signature for Razorpay verification' }, 400);
   }
 
   const paymentService = new PaymentService(c.env);
@@ -34,6 +34,10 @@ paymentsRouter.post('/verify', async (c) => {
   const payment = await db.getPayment(orderId);
   if (!payment) {
     return c.json({ success: false, error: 'Payment order not found' }, 404);
+  }
+
+  if (payment.provider !== provider) {
+    return c.json({ success: false, error: 'Payment provider does not match the stored order' }, 400);
   }
 
   if (payment.status === 'success') {
@@ -123,6 +127,29 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
   // Enforce webhook signature validation in EVERY environment (fails closed if secret missing or signature invalid)
   const isValid = await paymentService.verifyWebhook(provider, headers, rawBody);
   if (!isValid) {
+    // Keep failed gateway tests observable without logging a signature, payment
+    // details, or the webhook body. This distinguishes an unreachable endpoint
+    // from an unsigned request, a missing binding, or a clock/signature mismatch.
+    let eventType: string | undefined;
+    try {
+      const payload = JSON.parse(rawBody) as { type?: unknown; event?: unknown };
+      const candidate = provider === 'cashfree' ? payload.type : payload.event;
+      eventType = typeof candidate === 'string' ? candidate : undefined;
+    } catch {
+      // An invalid body remains a rejected webhook; there is nothing else to log.
+    }
+
+    const header = (name: string): string | undefined => {
+      const expected = name.toLowerCase();
+      return Object.entries(headers).find(([key]) => key.toLowerCase() === expected)?.[1];
+    };
+    console.warn('Rejected payment webhook', {
+      provider,
+      eventType: eventType || 'unknown',
+      bodyBytes: rawBody.length,
+      hasSignature: Boolean(header(provider === 'cashfree' ? 'x-webhook-signature' : 'x-razorpay-signature')),
+      hasTimestamp: provider === 'cashfree' ? Boolean(header('x-webhook-timestamp')) : undefined,
+    });
     return c.json({ success: false, error: 'Invalid or unverified webhook signature' }, 401);
   }
 

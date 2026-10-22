@@ -65,6 +65,7 @@ export class RazorpayProvider {
         orderId: mockOrderId,
         amountSubunits: params.amountSubunits,
         currency: params.currency,
+        checkoutKeyId: this.keyId || 'rzp_test_local',
         rawResponse: { simulated: true },
       };
     }
@@ -101,7 +102,60 @@ export class RazorpayProvider {
       orderId: data.id,
       amountSubunits: data.amount,
       currency: data.currency,
+      checkoutKeyId: this.keyId,
       rawResponse: data,
+    };
+  }
+
+  getCheckoutKeyId(): string {
+    return this.keyId;
+  }
+
+  async getOrder(orderId: string): Promise<{
+    status: 'created' | 'attempted' | 'paid' | string;
+    amountSubunits: number;
+    amountPaidSubunits: number;
+    currency: string;
+  }> {
+    if (!this.isConfigured()) {
+      if (this.isStagingOrProd) throw new Error(`Razorpay gateway unconfigured in ${this.environment} environment.`);
+      return { status: 'created', amountSubunits: 0, amountPaidSubunits: 0, currency: 'INR' };
+    }
+
+    const res = await fetch(`${this.baseUrl}/orders/${encodeURIComponent(orderId)}`, {
+      headers: { Authorization: this.getAuthHeader() },
+    });
+    if (!res.ok) throw new Error(`Razorpay order lookup failed (${res.status})`);
+    const data = await res.json() as { status?: string; amount?: number; amount_paid?: number; currency?: string };
+    return {
+      status: data.status || 'unknown',
+      amountSubunits: Number(data.amount || 0),
+      amountPaidSubunits: Number(data.amount_paid || 0),
+      currency: data.currency || 'INR',
+    };
+  }
+
+  async getPayment(paymentId: string): Promise<{
+    status: string;
+    orderId: string;
+    amountSubunits: number;
+    currency: string;
+  }> {
+    if (!this.isConfigured()) {
+      if (this.isStagingOrProd) throw new Error(`Razorpay gateway unconfigured in ${this.environment} environment.`);
+      return { status: 'captured', orderId: '', amountSubunits: 0, currency: 'INR' };
+    }
+
+    const res = await fetch(`${this.baseUrl}/payments/${encodeURIComponent(paymentId)}`, {
+      headers: { Authorization: this.getAuthHeader() },
+    });
+    if (!res.ok) throw new Error(`Razorpay payment lookup failed (${res.status})`);
+    const data = await res.json() as { status?: string; order_id?: string; amount?: number; currency?: string };
+    return {
+      status: data.status || 'unknown',
+      orderId: data.order_id || '',
+      amountSubunits: Number(data.amount || 0),
+      currency: data.currency || '',
     };
   }
 

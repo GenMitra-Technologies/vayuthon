@@ -16,6 +16,8 @@ const mockEnv = {
   ENVIRONMENT: 'test',
   EDITION_SLUG: '2026',
   ADMIN_API_TOKEN: 'test_super_secure_admin_token_length_32_plus_chars!',
+  RAZORPAY_KEY_ID: 'rzp_test_roles',
+  RAZORPAY_KEY_SECRET: 'test_roles_secret',
 };
 
 const app = new Hono();
@@ -382,6 +384,102 @@ test('Cash-on-site squads receive no check-in pass until an onboarder confirms p
   }, mockEnv);
   assert.equal(paidScan.status, 200);
   assert.equal((await paidScan.json()).success, true);
+});
+
+test('Squad: expired Cashfree payment can create a fresh checkout attempt', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const captainEmail = `retry_cashfree_${suffix}@example.com`;
+  const captain = await db.signUpUser({
+    email: captainEmail,
+    password: 'captainPassword123',
+    fullName: 'Retry Captain',
+    role: 'captain',
+    phone: '9876543210',
+  });
+
+  await db.updateConfig('2026', {
+    public_checkout_enabled: true,
+    enabled_payment_gateways: ['cashfree'],
+  });
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: `Retry Squad ${suffix}`,
+    problemStatement: 'Recover interrupted gateway payments',
+    solutionMedium: 'software',
+    captainName: 'Retry Captain',
+    captainEmail,
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Retry Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduation_year: 2026, is_captain: true }],
+    fee: 999,
+    orderId: `expired_order_${suffix}`,
+    provider: 'cashfree',
+  });
+
+  const response = await app.request('/api/squad/payment/retry', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${captain.session.access_token}` },
+  }, mockEnv);
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.equal(body.status, 'pending_payment');
+  assert.equal(body.payment.provider, 'cashfree');
+  assert.equal(body.payment.reused, false);
+  assert.ok(body.payment.orderId.startsWith('cf_sim_'));
+  assert.ok(body.payment.paymentSessionId.startsWith('session_sim_'));
+
+  const team = await db.getTeamForUser(captain.user.id, captainEmail);
+  assert.equal(team.payments.length, 2);
+  assert.ok(team.payments.some((payment) => payment.order_id === body.payment.orderId));
+
+  await db.updateConfig('2026', { public_checkout_enabled: false, enabled_payment_gateways: ['razorpay', 'cashfree'] });
+});
+
+test('Captain: pending Razorpay order can be reopened with secure checkout details', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const captainEmail = `retry_razorpay_${suffix}@example.com`;
+  const captain = await db.signUpUser({
+    email: captainEmail,
+    password: 'captainPassword123',
+    fullName: 'Razorpay Retry Captain',
+    role: 'captain',
+    phone: '9876543210',
+  });
+
+  await db.updateConfig('2026', { public_checkout_enabled: true, enabled_payment_gateways: ['razorpay'] });
+  const orderId = `order_retry_rzp_${suffix}`;
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: `Razorpay Retry Squad ${suffix}`,
+    problemStatement: 'Recover an interrupted Razorpay checkout',
+    solutionMedium: 'software',
+    captainName: 'Razorpay Retry Captain',
+    captainEmail,
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Razorpay Retry Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduation_year: 2026, is_captain: true }],
+    fee: 999,
+    orderId,
+    provider: 'razorpay',
+  });
+
+  const response = await app.request('/api/squad/payment/retry', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${captain.session.access_token}` },
+  }, mockEnv);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.equal(body.payment.provider, 'razorpay');
+  assert.equal(body.payment.orderId, orderId);
+  assert.equal(body.payment.checkoutKeyId, mockEnv.RAZORPAY_KEY_ID);
+  assert.equal(body.payment.amountSubunits, 99900);
+  assert.equal(body.payment.reused, true);
+
+  await db.updateConfig('2026', { public_checkout_enabled: false, enabled_payment_gateways: ['razorpay', 'cashfree'] });
 });
 
 test('Onboarder: dashboard portal setting permits spot checkout without the legacy environment flag', async () => {

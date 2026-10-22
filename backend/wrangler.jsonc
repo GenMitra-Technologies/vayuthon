@@ -38,6 +38,7 @@
         "ENVIRONMENT": "staging",
         "ALLOW_SIMULATED_PAYMENTS": "false",
         "ALLOWED_ORIGINS": "https://vayuthon-v2-staging.pages.dev",
+        "CASHFREE_API_VERSION": "2023-08-01",
         "PUBLIC_SITE_URL": "https://vayuthon-v2-staging.pages.dev",
         "API_BASE_URL": "https://vayuthon-v2-api-staging.genmitratechnologies.workers.dev"
       },

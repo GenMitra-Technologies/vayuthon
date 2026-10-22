@@ -155,6 +155,7 @@ export class CashfreeProvider {
     amount: number;
     currency: string;
     cfOrderId?: string;
+    paymentSessionId?: string;
   } | null> {
     if (this.isStagingOrProd) {
       if (orderId.includes('sim') || orderId.startsWith('cf_sim_') || orderId.startsWith('order_sim_')) {
@@ -177,6 +178,7 @@ export class CashfreeProvider {
           amount: 500,
           currency: 'INR',
           cfOrderId: `sim_cf_${orderId}`,
+          paymentSessionId: `session_sim_${orderId}`,
         };
       }
       if (orderId.includes('overpaid')) {
@@ -186,6 +188,7 @@ export class CashfreeProvider {
           amount: 1500,
           currency: 'INR',
           cfOrderId: `sim_cf_${orderId}`,
+          paymentSessionId: `session_sim_${orderId}`,
         };
       }
       if (orderId.includes('wrong_currency')) {
@@ -195,6 +198,7 @@ export class CashfreeProvider {
           amount: 999,
           currency: 'USD',
           cfOrderId: `sim_cf_${orderId}`,
+          paymentSessionId: `session_sim_${orderId}`,
         };
       }
       if (orderId.includes('unpaid')) {
@@ -204,6 +208,7 @@ export class CashfreeProvider {
           amount: 999,
           currency: 'INR',
           cfOrderId: `sim_cf_${orderId}`,
+          paymentSessionId: `session_sim_${orderId}`,
         };
       }
       if (orderId.includes('sim') || orderId.startsWith('order_cf_') || orderId.startsWith('cf_')) {
@@ -213,6 +218,7 @@ export class CashfreeProvider {
           amount: 999,
           currency: 'INR',
           cfOrderId: `sim_cf_${orderId}`,
+          paymentSessionId: `session_sim_${orderId}`,
         };
       }
       return null;
@@ -235,6 +241,7 @@ export class CashfreeProvider {
       order_amount?: number;
       order_currency?: string;
       cf_order_id?: string;
+      payment_session_id?: string;
     };
 
     if (!data || !data.order_id) {
@@ -247,6 +254,7 @@ export class CashfreeProvider {
       amount: Number(data.order_amount) || 0,
       currency: String(data.order_currency || '').toUpperCase(),
       cfOrderId: data.cf_order_id ? String(data.cf_order_id) : undefined,
+      paymentSessionId: data.payment_session_id ? String(data.payment_session_id) : undefined,
     };
   }
 

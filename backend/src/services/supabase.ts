@@ -775,6 +775,49 @@ export class DatabaseService {
     return mockStorage.payments.find((p) => (p as any).order_id === orderId) || null;
   }
 
+  async createPaymentAttempt(params: {
+    teamId: string;
+    editionSlug: string;
+    provider: 'razorpay' | 'cashfree';
+    orderId: string;
+    amount: number;
+    amountSubunits: number;
+    currency: string;
+    receipt: string;
+  }) {
+    this.assertCanExecute();
+    const record = {
+      team_id: params.teamId,
+      edition_slug: params.editionSlug,
+      provider: params.provider,
+      order_id: params.orderId,
+      amount: params.amount,
+      amount_subunits: params.amountSubunits,
+      currency: params.currency,
+      status: 'created',
+      receipt: params.receipt,
+    };
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('payments')
+        .insert(record)
+        .select('id, team_id, edition_slug, provider, order_id, amount, amount_subunits, currency, status, receipt, created_at')
+        .single();
+      if (error) throw new Error(`Database error recording payment attempt: ${error.message}`);
+      return data;
+    }
+
+    const payment = {
+      id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      ...record,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    mockStorage.payments.push(payment);
+    return payment;
+  }
+
   async confirmCashPayment(orderId: string, confirmedBy: string, method: 'cash' | 'upi' = 'cash', reference?: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {

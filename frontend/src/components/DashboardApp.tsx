@@ -651,7 +651,7 @@ export default function DashboardApp() {
           )}
 
           {activeTab === 'payment' && (user?.role === 'captain' || user?.role === 'participant') && (
-            <PaymentWorkspace team={team} />
+            <PaymentWorkspace team={team} apiBase={apiBase} onPaymentUpdated={() => token ? fetchMyTeam(token, 'payment') : undefined} />
           )}
 
           {activeTab === 'checkinPass' && (user?.role === 'captain' || user?.role === 'participant') && (

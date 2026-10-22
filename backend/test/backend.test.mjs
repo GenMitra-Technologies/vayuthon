@@ -648,6 +648,7 @@ test('POST /api/registrations creates team atomically when public checkout is en
   assert.equal(data.payment.feeUnit, 'per_team');
   assert.equal(data.payment.currency, 'INR');
   assert.equal(data.payment.amountSubunits, 99900);
+  assert.equal(data.payment.checkoutKeyId, mockEnv.RAZORPAY_KEY_ID);
 });
 
 test('POST /api/registrations rejects duplicate team name and duplicate participant email across submissions', async () => {
@@ -2758,6 +2759,38 @@ test('Cashfree createOrder passes dynamically configured return_url and notify_u
 
     assert.equal(capturedBody.order_meta.return_url, 'https://override.com/finish?order_id={order_id}');
     assert.equal(capturedBody.order_meta.notify_url, 'https://override.com/hook');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Cashfree getOrder returns the reusable checkout session for an active order', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input?.url || '';
+    if (url.includes('api.cashfree.com/pg/orders/order_active_retry')) {
+      return new Response(JSON.stringify({
+        order_id: 'order_active_retry',
+        order_status: 'ACTIVE',
+        order_amount: 999,
+        order_currency: 'INR',
+        cf_order_id: 'cf_active_retry',
+        payment_session_id: 'session_active_retry',
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return originalFetch(input);
+  };
+
+  try {
+    const provider = new CashfreeProvider({
+      CASHFREE_APP_ID: 'LIVE_CF_APP_ID',
+      CASHFREE_SECRET_KEY: 'LIVE_CF_SECRET_KEY',
+      ENVIRONMENT: 'production',
+      ALLOW_SIMULATED_PAYMENTS: 'false',
+    });
+    const order = await provider.getOrder('order_active_retry');
+    assert.equal(order.status, 'ACTIVE');
+    assert.equal(order.paymentSessionId, 'session_active_retry');
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -69,6 +69,7 @@ export interface ProviderOrderResult {
   amountSubunits: number;
   currency: string;
   paymentSessionId?: string; // For Cashfree
+  checkoutKeyId?: string; // Publishable Razorpay key ID (never the key secret)
   rawResponse?: Record<string, unknown>;
 }
 

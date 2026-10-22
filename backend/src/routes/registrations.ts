@@ -185,6 +185,7 @@ registrationsRouter.post('/', async (c) => {
           orderId: orderResult?.orderId,
           amountSubunits: orderResult?.amountSubunits,
           paymentSessionId: orderResult?.paymentSessionId,
+          checkoutKeyId: orderResult?.checkoutKeyId,
         },
       },
       201

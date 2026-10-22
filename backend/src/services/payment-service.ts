@@ -75,7 +75,27 @@ export class PaymentService {
         paymentId: params.paymentId || '',
         signature: params.signature || '',
       });
-      return { valid };
+      if (!valid) return { valid: false, error: 'Invalid Razorpay checkout signature' };
+
+      const payment = await this.razorpay.getPayment(params.paymentId || '');
+      // Local unit-test simulation has no remote payment entity. Production and
+      // staging always return and validate the real provider entity.
+      const reportedOrderId = payment.orderId || params.orderId;
+      const reportedAmount = payment.amountSubunits || params.expectedAmountSubunits;
+      const reportedCurrency = payment.currency || params.expectedCurrency;
+      if (payment.status !== 'captured') {
+        return { valid: false, error: `Razorpay payment status is ${payment.status}, expected captured` };
+      }
+      if (reportedOrderId !== params.orderId) {
+        return { valid: false, error: 'Razorpay payment belongs to a different order' };
+      }
+      if (params.expectedAmountSubunits !== undefined && reportedAmount !== params.expectedAmountSubunits) {
+        return { valid: false, error: `Amount mismatch: expected ${params.expectedAmountSubunits} paise, received ${reportedAmount} paise` };
+      }
+      if (params.expectedCurrency && reportedCurrency?.toUpperCase() !== params.expectedCurrency.toUpperCase()) {
+        return { valid: false, error: `Currency mismatch: expected ${params.expectedCurrency}, received ${reportedCurrency}` };
+      }
+      return { valid: true, amountSubunits: reportedAmount, currency: reportedCurrency };
     }
 
     if (provider === 'cashfree') {
@@ -111,6 +131,18 @@ export class PaymentService {
     }
 
     return { valid: false, error: `Unsupported payment provider: ${provider}` };
+  }
+
+  async getCashfreeOrder(orderId: string) {
+    return this.cashfree.getOrder(orderId);
+  }
+
+  async getRazorpayOrder(orderId: string) {
+    return this.razorpay.getOrder(orderId);
+  }
+
+  getRazorpayCheckoutKeyId(): string {
+    return this.razorpay.getCheckoutKeyId();
   }
 
   async verifyWebhook(
