@@ -75,6 +75,7 @@ export default function DashboardApp() {
   const [judgeTeams, setJudgeTeams] = useState<any[]>([]);
   const [judgeStageOpen, setJudgeStageOpen] = useState<boolean | null>(null);
   const [judgeAssignmentCount, setJudgeAssignmentCount] = useState(0);
+  const [judgeStageAssignment, setJudgeStageAssignment] = useState<any | null>(null);
   const [mentorTeams, setMentorTeams] = useState<MentorTeam[]>([]);
   const [mentorAssignmentCount, setMentorAssignmentCount] = useState(0);
   const [volunteerParticipants, setVolunteerParticipants] = useState<VolunteerParticipant[]>([]);
@@ -368,6 +369,7 @@ export default function DashboardApp() {
         setJudgeStageOpen(data.stageOpen !== false);
         setJudgeAssignmentCount(data.totalTeams || 0);
         setJudgeTeams(data.teams || []);
+        setJudgeStageAssignment(data.stageAssignment || null);
       }
     } catch (e) {}
   };
@@ -798,6 +800,7 @@ export default function DashboardApp() {
             <JudgeSuite
               judgeTeams={judgeTeams}
               stageOpen={judgeStageOpen}
+              stageAssignment={judgeStageAssignment}
               evaluatingTeamId={evaluatingTeamId}
               setEvaluatingTeamId={setEvaluatingTeamId}
               scoreInnov={scoreInnov}

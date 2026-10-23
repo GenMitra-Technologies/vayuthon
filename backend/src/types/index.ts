@@ -162,6 +162,7 @@ export const SubmitProjectInputSchema = z.object({
 
 export const SubmitEvaluationInputSchema = z.object({
   teamId: z.string().uuid('Invalid team ID'),
+  stageId: z.string().uuid().optional(),
   scoreInnovation: z.number().min(0).max(25),
   scoreFeasibility: z.number().min(0).max(25),
   scoreImpact: z.number().min(0).max(25),
@@ -177,6 +178,7 @@ export type SubmitProjectInput = z.infer<typeof SubmitProjectInputSchema>;
 export type SubmitEvaluationInput = z.infer<typeof SubmitEvaluationInputSchema>;
 
 export const SubmitPresentationRankingSchema = z.object({
+  stageId: z.string().uuid().optional(),
   scores: z.record(z.string(), z.number()),
   feedback: z.string().max(1000).optional(),
 });
@@ -199,4 +201,23 @@ export const UpdatePresentationConfigSchema = z.object({
   }).optional(),
 });
 export type UpdatePresentationConfigInput = z.infer<typeof UpdatePresentationConfigSchema>;
+
+export const CreateStageSchema = z.object({
+  name: z.string().min(2).max(100),
+  venueName: z.string().min(2).max(100),
+  trackTheme: z.string().max(100).optional(),
+  displayOrder: z.number().int().min(0).default(1),
+});
+export type CreateStageInput = z.infer<typeof CreateStageSchema>;
+
+export const UpdateStageSchema = z.object({
+  name: z.string().min(2).max(100).optional(),
+  venueName: z.string().min(2).max(100).optional(),
+  trackTheme: z.string().max(100).nullable().optional(),
+  currentTeamId: z.string().min(1).nullable().optional(),
+  status: z.enum(['IDLE', 'LIVE', 'PAUSED', 'CONCLUDED']).optional(),
+  displayOrder: z.number().int().min(0).optional(),
+  judgeIds: z.array(z.string().min(1)).optional(),
+});
+export type UpdateStageInput = z.infer<typeof UpdateStageSchema>;
 

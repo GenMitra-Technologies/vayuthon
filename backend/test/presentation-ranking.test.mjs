@@ -291,3 +291,79 @@ test('Presentation Ranking: Full Lifecycle (Secret Ballot, Participant Voting, A
   assert.equal(topTeam.voterName, undefined);
   assert.equal(topTeam.voterEmail, undefined);
 });
+
+test('Multi-Venue & Multi-Stage Jury: Stage Creation, Judge Assignment, and Master Scoresheet Export', async () => {
+  const adminToken = mockEnv.ADMIN_API_TOKEN;
+  const db = new DatabaseService(mockEnv);
+
+  // 1. Register two judges
+  const judge1 = await registerTestUser(`judge_1_${Date.now()}@vayuthon.org`, 'judge', 'Dr. Sarah Connor');
+  const judge2 = await registerTestUser(`judge_2_${Date.now()}@vayuthon.org`, 'judge', 'Vikram Patel');
+
+  // 2. Admin creates a new venue stage
+  const createStageRes = await app.request(
+    '/api/admin/stages',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Stage Charlie',
+        venueName: 'Aero Lab 101',
+        trackTheme: 'Autonomous Flight',
+        displayOrder: 3,
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(createStageRes.status, 201);
+  const { stage: createdStage } = await createStageRes.json();
+  assert.equal(createdStage.name, 'Stage Charlie');
+
+  // 3. Admin assigns judges to Stage Charlie
+  const updateStageRes = await app.request(
+    `/api/admin/stages/${createdStage.id}`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        judgeIds: [judge1.user.id, judge2.user.id],
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(updateStageRes.status, 200);
+
+  // 4. Verify stage list returns assigned judges
+  const listStagesRes = await app.request(
+    '/api/admin/stages',
+    { headers: { Authorization: `Bearer ${adminToken}` } },
+    mockEnv
+  );
+  assert.equal(listStagesRes.status, 200);
+  const { stages } = await listStagesRes.json();
+  const charlie = stages.find((s) => s.id === createdStage.id);
+  assert.ok(charlie);
+  assert.equal(charlie.stage_judges.length, 2);
+
+  // 5. Judge checks stage assignment
+  const judgeContext = await db.getJudgeStageAssignment(judge1.user.id, '2026');
+  assert.equal(judgeContext.assignedStages.length, 1);
+  assert.equal(judgeContext.assignedStages[0].name, 'Stage Charlie');
+
+  // 6. Admin queries Master Score Sheet (raw metrics ready for future award calculations)
+  const masterRes = await app.request(
+    '/api/admin/presentation/master-scoresheet',
+    { headers: { Authorization: `Bearer ${adminToken}` } },
+    mockEnv
+  );
+  assert.equal(masterRes.status, 200);
+  const masterData = await masterRes.json();
+  assert.ok(Array.isArray(masterData.stages));
+  assert.ok(Array.isArray(masterData.masterSheet));
+});

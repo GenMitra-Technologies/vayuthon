@@ -32,10 +32,13 @@ judgeRouter.get('/teams', async (c) => {
       return c.json({ success: true, stageOpen: true, totalTeams: teamIds.length, teams: [] });
     }
     const teams = await db.listTeamsForJudge(user.id);
+    const stageContext = await db.getJudgeStageAssignment(user.id, editionSlug);
+
     return c.json({
       success: true,
       stageOpen: true,
       totalTeams: teams.length,
+      stageAssignment: stageContext,
       teams: teams.map((t: any) => ({
         id: t.id,
         teamName: t.team_name,

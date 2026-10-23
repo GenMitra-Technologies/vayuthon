@@ -51,7 +51,34 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
   // Stage selector
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
 
+  // Multi-Stage & Master Score Sheet State
+  const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet'>('stages');
+  const [stages, setStages] = useState<any[]>([]);
+  const [masterSheet, setMasterSheet] = useState<any[]>([]);
+  const [loadingStages, setLoadingStages] = useState(false);
+  const [newStageName, setNewStageName] = useState('');
+  const [newVenueName, setNewVenueName] = useState('');
+  const [newTrackTheme, setNewTrackTheme] = useState('');
+
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
+
+  const fetchStagesAndScores = async () => {
+    const authToken = getAuthToken();
+    try {
+      const [stgRes, mRes] = await Promise.all([
+        fetch(`${apiBase}/api/admin/stages`, { headers: { Authorization: `Bearer ${authToken}` } }),
+        fetch(`${apiBase}/api/admin/presentation/master-scoresheet`, { headers: { Authorization: `Bearer ${authToken}` } }),
+      ]);
+      if (stgRes.ok) {
+        const sData = await stgRes.json();
+        setStages(sData.stages || []);
+      }
+      if (mRes.ok) {
+        const mData = await mRes.json();
+        setMasterSheet(mData.masterSheet || []);
+      }
+    } catch {}
+  };
 
   const fetchOverview = async (quiet = false) => {
     if (!quiet) setLoading(true);
@@ -83,6 +110,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         const err = await res.json().catch(() => ({}));
         if (!quiet) setMsg({ type: 'error', text: err.error || 'Failed to load presentation overview.' });
       }
+      await fetchStagesAndScores();
     } catch (e: any) {
       if (!quiet) setMsg({ type: 'error', text: e.message || 'Network error fetching presentation overview.' });
     } finally {
@@ -309,6 +337,351 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         </div>
       )}
 
+      {/* Control Tabs */}
+      <div style={{ display: 'flex', gap: '8px', borderBottom: '2px solid #E2E8F0', paddingBottom: '10px' }}>
+        <button
+          type="button"
+          onClick={() => setPanelTab('stages')}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '8px',
+            fontSize: '13px',
+            fontWeight: 800,
+            fontFamily: "'Syne', sans-serif",
+            cursor: 'pointer',
+            border: panelTab === 'stages' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: panelTab === 'stages' ? '#0B0F19' : '#FFFFFF',
+            color: panelTab === 'stages' ? '#FFFFFF' : '#475569',
+            boxShadow: panelTab === 'stages' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          🎪 Multi-Stage & Jury Panels ({stages.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanelTab('ranking')}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '8px',
+            fontSize: '13px',
+            fontWeight: 800,
+            fontFamily: "'Syne', sans-serif",
+            cursor: 'pointer',
+            border: panelTab === 'ranking' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: panelTab === 'ranking' ? '#0B0F19' : '#FFFFFF',
+            color: panelTab === 'ranking' ? '#FFFFFF' : '#475569',
+            boxShadow: panelTab === 'ranking' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          🎤 Live Presenter & Peer Voting
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanelTab('scoresheet')}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '8px',
+            fontSize: '13px',
+            fontWeight: 800,
+            fontFamily: "'Syne', sans-serif",
+            cursor: 'pointer',
+            border: panelTab === 'scoresheet' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: panelTab === 'scoresheet' ? '#0B0F19' : '#FFFFFF',
+            color: panelTab === 'scoresheet' ? '#FFFFFF' : '#475569',
+            boxShadow: panelTab === 'scoresheet' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          📊 Master Raw Scoresheet (Jury + Peer)
+        </button>
+      </div>
+
+      {panelTab === 'stages' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {/* Add Stage Form */}
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '12px',
+            padding: '20px',
+            boxShadow: '3px 3px 0 #0B0F19',
+          }}>
+            <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19', marginBottom: '14px' }}>
+              ➕ Configure New Presentation Stage / Physical Venue
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '14px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                  STAGE NAME
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Stage Alpha"
+                  value={newStageName}
+                  onChange={(e) => setNewStageName(e.target.value)}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                  VENUE / ROOM
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Main Auditorium"
+                  value={newVenueName}
+                  onChange={(e) => setNewVenueName(e.target.value)}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                  TRACK / THEME (OPTIONAL)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Aero & Autonomous Systems"
+                  value={newTrackTheme}
+                  onChange={(e) => setNewTrackTheme(e.target.value)}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px' }}
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!newStageName.trim() || !newVenueName.trim()) {
+                  alert('Please enter both Stage Name and Venue Name.');
+                  return;
+                }
+                const authToken = getAuthToken();
+                try {
+                  const res = await fetch(`${apiBase}/api/admin/stages`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+                    body: JSON.stringify({ name: newStageName.trim(), venueName: newVenueName.trim(), trackTheme: newTrackTheme.trim() || undefined }),
+                  });
+                  if (res.ok) {
+                    setNewStageName('');
+                    setNewVenueName('');
+                    setNewTrackTheme('');
+                    fetchStagesAndScores();
+                    setMsg({ type: 'success', text: 'New stage created!' });
+                  }
+                } catch (e: any) {
+                  setMsg({ type: 'error', text: e.message });
+                }
+              }}
+              style={{
+                background: '#FF5500',
+                color: '#FFFFFF',
+                border: 'none',
+                padding: '8px 18px',
+                borderRadius: '6px',
+                fontSize: '12px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                fontFamily: "'Syne', sans-serif",
+              }}
+            >
+              Add Stage
+            </button>
+          </div>
+
+          {/* Stages Grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
+            {stages.map((st) => (
+              <div key={st.id} style={{
+                background: '#FFFFFF',
+                border: '1px solid #CBD5E1',
+                borderRadius: '12px',
+                padding: '20px',
+                boxShadow: '3px 3px 0 #0B0F19',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <div>
+                    <div style={{ fontSize: '10px', fontFamily: "'Fira Code', monospace", fontWeight: 700, color: '#FF5500' }}>
+                      {st.venue_name.toUpperCase()}
+                    </div>
+                    <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '17px', fontWeight: 800, margin: '2px 0 0' }}>
+                      {st.name}
+                    </h3>
+                    {st.track_theme && (
+                      <span style={{ fontSize: '11px', color: '#64748B' }}>
+                        Track: {st.track_theme}
+                      </span>
+                    )}
+                  </div>
+                  <span style={{
+                    fontSize: '10.5px',
+                    fontFamily: "'Fira Code', monospace",
+                    fontWeight: 700,
+                    padding: '3px 8px',
+                    borderRadius: '5px',
+                    background: st.status === 'LIVE' ? '#DCFCE7' : '#F1F5F9',
+                    color: st.status === 'LIVE' ? '#15803D' : '#475569',
+                    border: `1px solid ${st.status === 'LIVE' ? '#86EFAC' : '#CBD5E1'}`,
+                  }}>
+                    {st.status}
+                  </span>
+                </div>
+
+                {/* Current Presenter on Stage */}
+                <div style={{ background: '#F8FAFC', padding: '10px 12px', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '12px' }}>
+                  <span style={{ color: '#64748B', fontWeight: 600 }}>Active Squad: </span>
+                  <strong style={{ color: '#0B0F19' }}>
+                    {st.current_team?.team_name || 'No squad on stage'}
+                  </strong>
+                </div>
+
+                {/* Assigned Jury */}
+                <div style={{ fontSize: '12px' }}>
+                  <div style={{ fontWeight: 700, color: '#475569', marginBottom: '6px', fontSize: '11px', fontFamily: "'Fira Code', monospace" }}>
+                    ASSIGNED JURY PANEL ({st.stage_judges?.length || 0})
+                  </div>
+                  {st.stage_judges && st.stage_judges.length > 0 ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {st.stage_judges.map((sj: any) => (
+                        <span key={sj.judge_id} style={{
+                          background: '#EEF2FF',
+                          color: '#4338CA',
+                          border: '1px solid #C7D2FE',
+                          padding: '3px 8px',
+                          borderRadius: '6px',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                        }}>
+                          ⚖️ {sj.profile?.full_name || 'Judge'}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span style={{ color: '#94A3B8', fontSize: '11.5px', fontStyle: 'italic' }}>
+                      No judges assigned yet to this stage.
+                    </span>
+                  )}
+                </div>
+
+                {/* Stage Controls */}
+                <div style={{ display: 'flex', gap: '8px', marginTop: 'auto', paddingTop: '8px' }}>
+                  <select
+                    style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12px' }}
+                    onChange={async (e) => {
+                      const tId = e.target.value || null;
+                      const authToken = getAuthToken();
+                      await fetch(`${apiBase}/api/admin/stages/${st.id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+                        body: JSON.stringify({ currentTeamId: tId, status: tId ? 'LIVE' : 'IDLE' }),
+                      });
+                      fetchStagesAndScores();
+                    }}
+                    value={st.current_team_id || ''}
+                  >
+                    <option value="">-- Put Squad on this Stage --</option>
+                    {confirmedTeams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.team_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {panelTab === 'scoresheet' && (
+        <div style={{
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
+          borderRadius: '12px',
+          padding: '20px',
+          boxShadow: '3px 3px 0 #0B0F19',
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+                📊 Master Cross-Stage Raw Score Compilation
+              </div>
+              <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#64748B' }}>
+                Raw, unweighted scoring data across all stages. Keep raw metrics isolated now so awards (overall top 3, stage podiums, or track themes) can be calculated later.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const jsonStr = JSON.stringify(masterSheet, null, 2);
+                const blob = new Blob([jsonStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `vayuthon-master-scoresheet-${Date.now()}.json`;
+                a.click();
+              }}
+              style={{
+                background: '#0B0F19',
+                color: '#FFFFFF',
+                padding: '8px 14px',
+                borderRadius: '6px',
+                border: '1px solid #0B0F19',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                fontFamily: "'Syne', sans-serif",
+              }}
+            >
+              📥 Export Raw JSON
+            </button>
+          </div>
+
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+              <thead>
+                <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
+                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>STAGE / VENUE</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>JURY COUNT</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>JURY AVG (100)</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>PEER BALLOTS</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>PEER AVG (10)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {masterSheet.map((m) => (
+                  <tr key={m.teamId} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                    <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0B0F19' }}>
+                      {m.teamName}
+                      <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 400 }}>{m.problemStatement?.slice(0, 45)}...</div>
+                    </td>
+                    <td style={{ padding: '10px 12px', fontSize: '12px', color: '#475569' }}>
+                      {m.stage ? `${m.stage.name} (${m.stage.venue})` : '—'}
+                    </td>
+                    <td style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace" }}>
+                      {m.juryMetrics?.evaluationsCount || 0}
+                    </td>
+                    <td style={{ padding: '10px 12px', fontWeight: 800, color: '#4338CA', fontFamily: "'Fira Code', monospace" }}>
+                      {m.juryMetrics?.averageTotal !== null ? `${m.juryMetrics.averageTotal} / 100` : '—'}
+                    </td>
+                    <td style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace" }}>
+                      {m.peerMetrics?.ballotCount || 0}
+                    </td>
+                    <td style={{ padding: '10px 12px', fontWeight: 800, color: '#FF5500', fontFamily: "'Fira Code', monospace" }}>
+                      {m.peerMetrics?.averageScore !== null ? `${m.peerMetrics.averageScore} / 10` : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {panelTab === 'ranking' && (
+      <>
       {/* Grid: 2 Columns */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px' }}>
         {/* Card 1: Stage Controls (Active Presenting Squad) */}
@@ -804,6 +1177,8 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }

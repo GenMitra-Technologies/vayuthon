@@ -13,6 +13,11 @@ interface JudgeSuiteProps {
   setScoreImpact: (val: number) => void;
   scorePres: number;
   setScorePres: (val: number) => void;
+  stageAssignment?: {
+    assignedStages?: any[];
+    primaryStage?: any;
+    allStages?: any[];
+  } | null;
   evalFeedback: string;
   setEvalFeedback: (val: string) => void;
   savingScore: boolean;
@@ -22,6 +27,7 @@ interface JudgeSuiteProps {
 export default function JudgeSuite({
   judgeTeams,
   stageOpen,
+  stageAssignment,
   evaluatingTeamId,
   setEvaluatingTeamId,
   scoreInnov,
@@ -68,6 +74,38 @@ export default function JudgeSuite({
         <p style={{ margin: 0, fontSize: '12px', color: '#64748B' }}>
           Review project submissions, inspect GitHub repositories and demo videos, and submit scores across 4 standardized 25-point rubrics.
         </p>
+
+        {stageAssignment?.primaryStage && (
+          <div style={{
+            marginTop: '14px',
+            padding: '10px 14px',
+            borderRadius: '8px',
+            background: '#F0FDF4',
+            border: '1px solid #BBF7D0',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '8px',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '14px' }}>🎪</span>
+              <span style={{ fontSize: '12.5px', color: '#166534', fontWeight: 700 }}>
+                Assigned Venue: <strong>{stageAssignment.primaryStage.venue_name}</strong> ({stageAssignment.primaryStage.name})
+              </span>
+              {stageAssignment.primaryStage.track_theme && (
+                <span style={{ fontSize: '11px', color: '#15803D', background: '#DCFCE7', padding: '2px 8px', borderRadius: '4px' }}>
+                  Track: {stageAssignment.primaryStage.track_theme}
+                </span>
+              )}
+            </div>
+            {stageAssignment.primaryStage.current_team && (
+              <span style={{ fontSize: '11.5px', color: '#047857', fontWeight: 800, fontFamily: "'Fira Code', monospace" }}>
+                ● PITCHING NOW: {stageAssignment.primaryStage.current_team.team_name}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {judgeTeams.length === 0 ? (

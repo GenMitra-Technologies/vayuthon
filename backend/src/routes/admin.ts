@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { parseToTimestamptz } from '../utils/timezone.ts';
 import { requireAuth } from '../middleware/auth.ts';
+import { CreateStageSchema, UpdateStageSchema } from '../types/index.ts';
 
 export const adminRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -950,6 +951,106 @@ adminRouter.get('/presentation/leaderboard', async (c) => {
     return c.json({ success: true, published: wasPublished, results: res.results });
   } catch (err: any) {
     console.error('[AdminRoute] Error fetching admin leaderboard:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+// ============================================================================
+// MULTI-STAGE & STAGE JURY ENDPOINTS
+// ============================================================================
+
+/**
+ * GET /api/admin/stages
+ * Lists all presentation stages, venues, assigned judges, and currently active presenter
+ */
+adminRouter.get('/stages', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const stages = await db.listPresentationStages(editionSlug);
+    return c.json({ success: true, stages });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error listing presentation stages:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/stages
+ * Creates a new physical or virtual stage/venue
+ */
+adminRouter.post('/stages', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  let body: unknown;
+  try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload' }, 400); }
+
+  const parseResult = CreateStageSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.errors }, 400);
+  }
+
+  try {
+    const stage = await db.createPresentationStage(editionSlug, parseResult.data);
+    return c.json({ success: true, stage }, 201);
+  } catch (err: any) {
+    console.error('[AdminRoute] Error creating stage:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * PATCH /api/admin/stages/:id
+ * Updates stage details, active team presenter, status, or assigned jury panel
+ */
+adminRouter.patch('/stages/:id', async (c) => {
+  const stageId = c.req.param('id');
+  const db = new DatabaseService(c.env);
+  let body: unknown;
+  try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload' }, 400); }
+
+  const parseResult = UpdateStageSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.errors }, 400);
+  }
+
+  try {
+    const updated = await db.updatePresentationStage(stageId, parseResult.data);
+    return c.json({ success: true, stage: updated });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error updating stage:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * DELETE /api/admin/stages/:id
+ * Deletes a presentation stage
+ */
+adminRouter.delete('/stages/:id', async (c) => {
+  const stageId = c.req.param('id');
+  const db = new DatabaseService(c.env);
+  try {
+    const deleted = await db.deletePresentationStage(stageId);
+    return c.json({ success: deleted });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error deleting stage:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/admin/presentation/master-scoresheet
+ * Compiles raw score metrics (Jury 100-pt rubric + Peer 1-10 ballots) across all stages and teams
+ */
+adminRouter.get('/presentation/master-scoresheet', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const masterData = await db.getMasterPresentationScoreSheet(editionSlug);
+    return c.json({ success: true, ...masterData });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error compiling master score sheet:', err.message);
     return c.json({ success: false, error: err.message }, 500);
   }
 });

@@ -90,6 +90,31 @@ const mockStorage = {
   submissions: [] as Array<Record<string, unknown>>,
   evaluations: [] as Array<Record<string, unknown>>,
   presentationRankings: [] as Array<Record<string, unknown>>,
+  presentationStages: [
+    {
+      id: 'stage-1',
+      edition_slug: '2026',
+      name: 'Stage Alpha',
+      venue_name: 'Main Auditorium',
+      track_theme: 'Aero & Autonomous Systems',
+      current_team_id: null,
+      status: 'IDLE',
+      presentation_started_at: null,
+      display_order: 1,
+    },
+    {
+      id: 'stage-2',
+      edition_slug: '2026',
+      name: 'Stage Bravo',
+      venue_name: 'Innovation Center - Lab 2',
+      track_theme: 'Defense & Secure Systems',
+      current_team_id: null,
+      status: 'IDLE',
+      presentation_started_at: null,
+      display_order: 2,
+    },
+  ] as Array<Record<string, unknown>>,
+  stageJudges: [] as Array<Record<string, unknown>>,
   staffAssignments: [] as Array<Record<string, unknown>>,
   coordinatorAssignments: [] as Array<Record<string, unknown>>,
   operationalIncidents: [] as Array<Record<string, unknown>>,
@@ -1633,6 +1658,7 @@ export class DatabaseService {
       score_feasibility: input.scoreFeasibility,
       score_impact: input.scoreImpact,
       score_presentation: input.scorePresentation,
+      stage_id: input.stageId || null,
       private_feedback: input.privateFeedback || null,
       public_feedback: input.publicFeedback || null,
       status: input.status || 'submitted',
@@ -2720,6 +2746,7 @@ export class DatabaseService {
     userId: string;
     userEmail: string;
     editionSlug: string;
+    stageId?: string;
     scores: Record<string, number>;
     feedback?: string;
   }) {
@@ -2765,6 +2792,7 @@ export class DatabaseService {
       const payload = {
         edition_slug: params.editionSlug,
         presenting_team_id: config.presenting_team_id,
+        stage_id: params.stageId || null,
         ranking_team_id: userTeam.id,
         ranking_user_id: params.userId,
         scores: params.scores,
@@ -2788,6 +2816,7 @@ export class DatabaseService {
       id: existingIdx >= 0 ? (mockStorage.presentationRankings as any[])[existingIdx].id : `rank_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       edition_slug: params.editionSlug,
       presenting_team_id: config.presenting_team_id,
+      stage_id: params.stageId || null,
       ranking_team_id: userTeam.id,
       ranking_user_id: params.userId,
       scores: params.scores,
@@ -3012,6 +3041,272 @@ export class DatabaseService {
         criteriaAverages,
       },
       allTeamsSummary,
+    };
+  }
+
+  // ============================================================================
+  // Multi-Venue & Multi-Stage Presentations & Stage Jury
+  // ============================================================================
+
+  async listPresentationStages(editionSlug: string) {
+    this.assertCanExecute();
+    let stages: any[] = [];
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('presentation_stages')
+        .select(`
+          *,
+          current_team:current_team_id(id, team_name, problem_statement_title, solution_medium),
+          stage_judges(judge_id, profile:judge_id(id, full_name, email))
+        `)
+        .eq('edition_slug', editionSlug)
+        .order('display_order', { ascending: true });
+      if (error) throw new Error(`Database error listing stages: ${error.message}`);
+      stages = data || [];
+    } else {
+      stages = (mockStorage.presentationStages as any[])
+        .filter((s) => s.edition_slug === editionSlug)
+        .map((s) => {
+          const currentTeam = s.current_team_id
+            ? mockStorage.teams.find((t: any) => t.id === s.current_team_id) || null
+            : null;
+          const assignedJudges = (mockStorage.stageJudges as any[])
+            .filter((sj) => sj.stage_id === s.id)
+            .map((sj) => {
+              const prof = mockStorage.profiles.find((p: any) => p.id === sj.judge_id) || {
+                id: sj.judge_id,
+                full_name: 'Judge',
+                email: 'judge@vayuthon.org',
+              };
+              return { judge_id: sj.judge_id, profile: prof };
+            });
+          return {
+            ...s,
+            current_team: currentTeam,
+            stage_judges: assignedJudges,
+          };
+        });
+    }
+    return stages;
+  }
+
+  async createPresentationStage(editionSlug: string, input: {
+    name: string;
+    venueName: string;
+    trackTheme?: string;
+    displayOrder?: number;
+  }) {
+    this.assertCanExecute();
+    const stageData = {
+      edition_slug: editionSlug,
+      name: input.name,
+      venue_name: input.venueName,
+      track_theme: input.trackTheme || null,
+      display_order: input.displayOrder || 1,
+      status: 'IDLE',
+      current_team_id: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('presentation_stages')
+        .insert(stageData)
+        .select()
+        .single();
+      if (error) throw new Error(`Database error creating stage: ${error.message}`);
+      return data;
+    }
+
+    const newStage = {
+      id: `stage-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      ...stageData,
+    };
+    (mockStorage.presentationStages as any[]).push(newStage);
+    return newStage;
+  }
+
+  async updatePresentationStage(stageId: string, input: {
+    name?: string;
+    venueName?: string;
+    trackTheme?: string | null;
+    currentTeamId?: string | null;
+    status?: 'IDLE' | 'LIVE' | 'PAUSED' | 'CONCLUDED';
+    displayOrder?: number;
+    judgeIds?: string[];
+  }) {
+    this.assertCanExecute();
+    const updates: Record<string, any> = { updated_at: new Date().toISOString() };
+    if (input.name !== undefined) updates.name = input.name;
+    if (input.venueName !== undefined) updates.venue_name = input.venueName;
+    if (input.trackTheme !== undefined) updates.track_theme = input.trackTheme;
+    if (input.status !== undefined) updates.status = input.status;
+    if (input.displayOrder !== undefined) updates.display_order = input.displayOrder;
+    if (input.currentTeamId !== undefined) {
+      updates.current_team_id = input.currentTeamId;
+      updates.presentation_started_at = input.currentTeamId ? new Date().toISOString() : null;
+      if (input.currentTeamId && !input.status) {
+        updates.status = 'LIVE';
+      } else if (!input.currentTeamId && !input.status) {
+        updates.status = 'IDLE';
+      }
+    }
+
+    let updatedStage: any = null;
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('presentation_stages')
+        .update(updates)
+        .eq('id', stageId)
+        .select()
+        .single();
+      if (error) throw new Error(`Database error updating stage: ${error.message}`);
+      updatedStage = data;
+
+      if (Array.isArray(input.judgeIds)) {
+        await this.client.from('stage_judges').delete().eq('stage_id', stageId);
+        if (input.judgeIds.length > 0) {
+          const rows = input.judgeIds.map((jid) => ({ stage_id: stageId, judge_id: jid }));
+          await this.client.from('stage_judges').insert(rows);
+        }
+      }
+    } else {
+      const idx = (mockStorage.presentationStages as any[]).findIndex((s) => s.id === stageId);
+      if (idx === -1) throw new Error('Stage not found');
+      mockStorage.presentationStages[idx] = {
+        ...(mockStorage.presentationStages[idx] as any),
+        ...updates,
+      };
+      updatedStage = mockStorage.presentationStages[idx];
+
+      if (Array.isArray(input.judgeIds)) {
+        mockStorage.stageJudges = (mockStorage.stageJudges as any[]).filter(
+          (sj) => sj.stage_id !== stageId
+        );
+        for (const jid of input.judgeIds) {
+          (mockStorage.stageJudges as any[]).push({
+            id: `sj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            stage_id: stageId,
+            judge_id: jid,
+          });
+        }
+      }
+    }
+
+    return updatedStage;
+  }
+
+  async deletePresentationStage(stageId: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { error } = await this.client.from('presentation_stages').delete().eq('id', stageId);
+      if (error) throw new Error(`Database error deleting stage: ${error.message}`);
+      return true;
+    }
+    const idx = (mockStorage.presentationStages as any[]).findIndex((s) => s.id === stageId);
+    if (idx >= 0) {
+      mockStorage.presentationStages.splice(idx, 1);
+      mockStorage.stageJudges = (mockStorage.stageJudges as any[]).filter((sj) => sj.stage_id !== stageId);
+      return true;
+    }
+    return false;
+  }
+
+  async getJudgeStageAssignment(judgeId: string, editionSlug: string) {
+    this.assertCanExecute();
+    const stages = await this.listPresentationStages(editionSlug);
+    const assignedStages = stages.filter((st: any) =>
+      st.stage_judges?.some((sj: any) => sj.judge_id === judgeId)
+    );
+    return {
+      allStages: stages,
+      assignedStages,
+      primaryStage: assignedStages[0] || stages[0] || null,
+    };
+  }
+
+  async getMasterPresentationScoreSheet(editionSlug: string) {
+    this.assertCanExecute();
+    const stages = await this.listPresentationStages(editionSlug);
+    let allEvaluations: any[] = [];
+    let allPeerRankings: any[] = [];
+    let confirmedTeams: any[] = [];
+
+    if (this.isLive && this.client) {
+      const { data: tData } = await this.client
+        .from('teams')
+        .select('id, team_name, problem_statement_title, solution_medium, status')
+        .eq('edition_slug', editionSlug)
+        .in('status', ['confirmed', 'checked_in']);
+      confirmedTeams = tData || [];
+
+      const { data: evData } = await this.client
+        .from('evaluations')
+        .select('id, team_id, judge_id, total_score, score_innovation, score_feasibility, score_impact, score_presentation, stage_id, private_feedback')
+        .eq('edition_slug', editionSlug);
+      allEvaluations = evData || [];
+
+      const { data: prData } = await this.client
+        .from('squad_presentation_rankings')
+        .select('id, presenting_team_id, ranking_user_id, total_score, scores, stage_id')
+        .eq('edition_slug', editionSlug);
+      allPeerRankings = prData || [];
+    } else {
+      confirmedTeams = (mockStorage.teams as any[]).filter(
+        (t) => t.edition_slug === editionSlug && ['confirmed', 'checked_in'].includes(t.status)
+      );
+      allEvaluations = (mockStorage.evaluations as any[]).filter((e) => e.edition_slug === editionSlug);
+      allPeerRankings = (mockStorage.presentationRankings as any[]).filter((r) => r.edition_slug === editionSlug);
+    }
+
+    const masterSheet = confirmedTeams.map((team) => {
+      const teamEvals = allEvaluations.filter((e) => e.team_id === team.id);
+      const teamPeers = allPeerRankings.filter((p) => p.presenting_team_id === team.id);
+
+      const juryCount = teamEvals.length;
+      const juryTotal = juryCount > 0
+        ? Number((teamEvals.reduce((s, e) => s + Number(e.total_score), 0) / juryCount).toFixed(2))
+        : null;
+
+      const peerCount = teamPeers.length;
+      const peerAvg = peerCount > 0
+        ? Number((teamPeers.reduce((s, p) => s + Number(p.total_score), 0) / peerCount).toFixed(2))
+        : null;
+
+      const stageInfo = stages.find((st: any) =>
+        teamEvals.some((e) => e.stage_id === st.id) || teamPeers.some((p) => p.stage_id === st.id)
+      ) || null;
+
+      return {
+        teamId: team.id,
+        teamName: team.team_name,
+        problemStatement: team.problem_statement_title,
+        medium: team.solution_medium,
+        stage: stageInfo ? { id: stageInfo.id, name: stageInfo.name, venue: stageInfo.venue_name } : null,
+        juryMetrics: {
+          evaluationsCount: juryCount,
+          averageTotal: juryTotal,
+          scores: teamEvals.map((e) => ({
+            judgeId: e.judge_id,
+            total: Number(e.total_score),
+            innovation: Number(e.score_innovation),
+            feasibility: Number(e.score_feasibility),
+            impact: Number(e.score_impact),
+            presentation: Number(e.score_presentation),
+          })),
+        },
+        peerMetrics: {
+          ballotCount: peerCount,
+          averageScore: peerAvg,
+        },
+      };
+    });
+
+    return {
+      editionSlug,
+      stages,
+      masterSheet,
     };
   }
 }

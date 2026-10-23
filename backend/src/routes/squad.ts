@@ -491,6 +491,7 @@ squadRouter.post('/presentation/rank', async (c) => {
       userId: user.id,
       userEmail: user.email,
       editionSlug,
+      stageId: parseResult.data.stageId,
       scores: parseResult.data.scores,
       feedback: parseResult.data.feedback,
     });
