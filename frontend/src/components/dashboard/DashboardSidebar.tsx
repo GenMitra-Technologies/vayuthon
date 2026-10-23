@@ -155,6 +155,22 @@ export default function DashboardSidebar({
           </button>
         )}
 
+        {(user?.role === 'captain' || user?.role === 'participant') && (
+          <button
+            type="button"
+            onClick={() => handleSelect('presentation')}
+            className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}
+          >
+            <div className="nav-btn-content">
+              <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" />
+                <path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" />
+              </svg>
+              <span>Live presentation</span>
+            </div>
+          </button>
+        )}
+
         {/* Register Squad (Only for captain or participant who does not have a squad yet) */}
         {(user?.role === 'captain' || user?.role === 'participant') && !team && (
           <button
@@ -474,6 +490,25 @@ export default function DashboardSidebar({
                   <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
                 </svg>
                 <span>Announcements</span>
+              </div>
+            </button>
+
+            {/* 10. Live Presentation */}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSection?.('admin');
+                setActiveTab?.('admin');
+                setAdminSubView?.('presentation');
+              }}
+              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'presentation' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" />
+                  <path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" />
+                </svg>
+                <span>Live presentation</span>
               </div>
             </button>
           </>

@@ -40,6 +40,18 @@ const mockStorage = {
     spot_registration_fee: 0,
     spot_registration_payment_mode: 'both',
     project_feedback_enabled: false,
+    presentation_ranking_enabled: false,
+    presentation_rankings_published: false,
+    presenting_team_id: null,
+    presentation_ranking_config: {
+      mode: 'single',
+      scale_min: 1,
+      scale_max: 10,
+      allow_feedback: true,
+      criteria: [
+        { key: 'overall', label: 'Overall Project Rating', max: 10 },
+      ],
+    },
     // Preserve the historical behaviour for local/dev environments: visitor
     // admissions remain available until an administrator explicitly closes them.
     visitor_registration_enabled: true,
@@ -77,6 +89,7 @@ const mockStorage = {
   users: [] as Array<Record<string, unknown>>,
   submissions: [] as Array<Record<string, unknown>>,
   evaluations: [] as Array<Record<string, unknown>>,
+  presentationRankings: [] as Array<Record<string, unknown>>,
   staffAssignments: [] as Array<Record<string, unknown>>,
   coordinatorAssignments: [] as Array<Record<string, unknown>>,
   operationalIncidents: [] as Array<Record<string, unknown>>,
@@ -2598,4 +2611,408 @@ export class DatabaseService {
     }
     return false;
   }
+
+  // ============================================================================
+  // Live Presentation & Participant Peer Ranking
+  // ============================================================================
+
+  async getActivePresentation(userId: string, userEmail: string, editionSlug: string) {
+    this.assertCanExecute();
+    const config = await this.getEventConfig(editionSlug);
+    const rankingConfig = config.presentation_ranking_config || {
+      mode: 'single',
+      scale_min: 1,
+      scale_max: 10,
+      allow_feedback: true,
+      criteria: [{ key: 'overall', label: 'Overall Project Rating', max: 10 }],
+    };
+
+    const isEnabled = Boolean(config.presentation_ranking_enabled);
+    const isPublished = Boolean(config.presentation_rankings_published);
+    const presentingTeamId = config.presenting_team_id || null;
+
+    const userTeam = await this.getTeamForUser(userId, userEmail, 'id, team_name, status');
+    const isSelf = Boolean(userTeam && presentingTeamId && userTeam.id === presentingTeamId);
+
+    if (!isEnabled || !presentingTeamId) {
+      return {
+        enabled: false,
+        published: isPublished,
+        isSelf: false,
+        userTeamId: userTeam?.id || null,
+        presenting: null,
+        config: rankingConfig,
+        myRanking: null,
+      };
+    }
+
+    let presentingTeam: any = null;
+    let presentingSubmission: any = null;
+
+    if (this.isLive && this.client) {
+      const { data: teamData } = await this.client
+        .from('teams')
+        .select('id, team_name, problem_statement_title, solution_medium, submissions(*)')
+        .eq('id', presentingTeamId)
+        .maybeSingle();
+      if (teamData) {
+        presentingTeam = teamData;
+        presentingSubmission = teamData.submissions?.[0] || null;
+      }
+    } else {
+      presentingTeam = mockStorage.teams.find((t: any) => t.id === presentingTeamId) || null;
+      presentingSubmission = (presentingTeam?.submissions?.[0] || (mockStorage.submissions as any[]).find((s) => s.team_id === presentingTeamId)) || null;
+    }
+
+    let myRanking: any = null;
+    if (this.isLive && this.client) {
+      const { data: rankData } = await this.client
+        .from('squad_presentation_rankings')
+        .select('scores, total_score, feedback')
+        .eq('presenting_team_id', presentingTeamId)
+        .eq('ranking_user_id', userId)
+        .maybeSingle();
+      if (rankData) {
+        myRanking = {
+          scores: rankData.scores,
+          totalScore: Number(rankData.total_score),
+          feedback: rankData.feedback || '',
+        };
+      }
+    } else {
+      const rankData = (mockStorage.presentationRankings as any[]).find(
+        (r) => r.presenting_team_id === presentingTeamId && r.ranking_user_id === userId
+      );
+      if (rankData) {
+        myRanking = {
+          scores: rankData.scores,
+          totalScore: Number(rankData.total_score),
+          feedback: rankData.feedback || '',
+        };
+      }
+    }
+
+    return {
+      enabled: true,
+      published: isPublished,
+      isSelf,
+      userTeamId: userTeam?.id || null,
+      presenting: presentingTeam ? {
+        id: presentingTeam.id,
+        teamName: presentingTeam.team_name,
+        problemStatement: presentingTeam.problem_statement_title,
+        medium: presentingTeam.solution_medium,
+        submission: presentingSubmission ? {
+          title: presentingSubmission.title,
+          summary: presentingSubmission.summary,
+          githubUrl: presentingSubmission.github_url,
+          liveDemoUrl: presentingSubmission.live_demo_url,
+          demoVideoUrl: presentingSubmission.demo_video_url,
+          techStack: presentingSubmission.tech_stack,
+        } : null,
+      } : null,
+      config: rankingConfig,
+      myRanking,
+    };
+  }
+
+  async submitParticipantPresentationRanking(params: {
+    userId: string;
+    userEmail: string;
+    editionSlug: string;
+    scores: Record<string, number>;
+    feedback?: string;
+  }) {
+    this.assertCanExecute();
+    const config = await this.getEventConfig(params.editionSlug);
+    if (!config.presentation_ranking_enabled || !config.presenting_team_id) {
+      throw new Error('No presentation is currently open for ranking.');
+    }
+
+    const userTeam = await this.getTeamForUser(params.userId, params.userEmail, 'id, team_name, status');
+    if (!userTeam) {
+      throw new Error('Only participants of registered squads can evaluate presentations.');
+    }
+    if (userTeam.id === config.presenting_team_id) {
+      throw new Error('You cannot rank your own squad.');
+    }
+
+    const rankingConfig = config.presentation_ranking_config || {
+      mode: 'single',
+      scale_min: 1,
+      scale_max: 10,
+      criteria: [{ key: 'overall', max: 10 }],
+    };
+
+    const min = Number(rankingConfig.scale_min || 1);
+    const max = Number(rankingConfig.scale_max || 10);
+    const criteriaList = Array.isArray(rankingConfig.criteria) && rankingConfig.criteria.length > 0
+      ? rankingConfig.criteria
+      : [{ key: 'overall', max }];
+
+    let sum = 0;
+    for (const c of criteriaList) {
+      const val = params.scores[c.key];
+      if (typeof val !== 'number' || isNaN(val) || val < min || val > (c.max || max)) {
+        throw new Error(`Score for "${c.label || c.key}" must be between ${min} and ${c.max || max}.`);
+      }
+      sum += val;
+    }
+    const totalScore = Number((sum / criteriaList.length).toFixed(2));
+    const feedbackClean = params.feedback?.trim() || null;
+
+    if (this.isLive && this.client) {
+      const payload = {
+        edition_slug: params.editionSlug,
+        presenting_team_id: config.presenting_team_id,
+        ranking_team_id: userTeam.id,
+        ranking_user_id: params.userId,
+        scores: params.scores,
+        total_score: totalScore,
+        feedback: feedbackClean,
+        updated_at: new Date().toISOString(),
+      };
+      const { data, error } = await this.client
+        .from('squad_presentation_rankings')
+        .upsert(payload, { onConflict: 'presenting_team_id,ranking_user_id' })
+        .select()
+        .single();
+      if (error) throw new Error(`Database error submitting presentation ranking: ${error.message}`);
+      return { success: true, totalScore, ranking: data };
+    }
+
+    const existingIdx = (mockStorage.presentationRankings as any[]).findIndex(
+      (r) => r.presenting_team_id === config.presenting_team_id && r.ranking_user_id === params.userId
+    );
+    const entry = {
+      id: existingIdx >= 0 ? (mockStorage.presentationRankings as any[])[existingIdx].id : `rank_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      edition_slug: params.editionSlug,
+      presenting_team_id: config.presenting_team_id,
+      ranking_team_id: userTeam.id,
+      ranking_user_id: params.userId,
+      scores: params.scores,
+      total_score: totalScore,
+      feedback: feedbackClean,
+      created_at: existingIdx >= 0 ? (mockStorage.presentationRankings as any[])[existingIdx].created_at : new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (existingIdx >= 0) {
+      (mockStorage.presentationRankings as any[])[existingIdx] = entry;
+    } else {
+      (mockStorage.presentationRankings as any[]).push(entry);
+    }
+
+    return { success: true, totalScore, ranking: entry };
+  }
+
+  async getPublishedPresentationResults(editionSlug: string) {
+    this.assertCanExecute();
+    const config = await this.getEventConfig(editionSlug);
+    if (!config.presentation_rankings_published) {
+      return { published: false, results: [] };
+    }
+
+    let allRankings: any[] = [];
+    let allTeams: any[] = [];
+
+    if (this.isLive && this.client) {
+      const { data: rankData } = await this.client
+        .from('squad_presentation_rankings')
+        .select('presenting_team_id, scores, total_score')
+        .eq('edition_slug', editionSlug);
+      allRankings = rankData || [];
+
+      const { data: teamData } = await this.client
+        .from('teams')
+        .select('id, team_name, problem_statement_title, solution_medium')
+        .eq('edition_slug', editionSlug);
+      allTeams = teamData || [];
+    } else {
+      allRankings = (mockStorage.presentationRankings as any[]).filter((r) => r.edition_slug === editionSlug);
+      allTeams = mockStorage.teams.filter((t: any) => t.edition_slug === editionSlug);
+    }
+
+    const teamMap = new Map<string, any>();
+    for (const t of allTeams) {
+      teamMap.set(t.id, t);
+    }
+
+    const grouped: Record<string, { totalScores: number[]; scoresByCriteria: Record<string, number[]> }> = {};
+    for (const r of allRankings) {
+      if (!grouped[r.presenting_team_id]) {
+        grouped[r.presenting_team_id] = { totalScores: [], scoresByCriteria: {} };
+      }
+      grouped[r.presenting_team_id].totalScores.push(Number(r.total_score));
+      if (r.scores && typeof r.scores === 'object') {
+        for (const [key, val] of Object.entries(r.scores)) {
+          if (!grouped[r.presenting_team_id].scoresByCriteria[key]) {
+            grouped[r.presenting_team_id].scoresByCriteria[key] = [];
+          }
+          grouped[r.presenting_team_id].scoresByCriteria[key].push(Number(val));
+        }
+      }
+    }
+
+    const results = Object.entries(grouped).map(([teamId, data]) => {
+      const team = teamMap.get(teamId);
+      const avgScore = Number(
+        (data.totalScores.reduce((a, b) => a + b, 0) / data.totalScores.length).toFixed(2)
+      );
+      const criteriaAverages: Record<string, number> = {};
+      for (const [key, list] of Object.entries(data.scoresByCriteria)) {
+        criteriaAverages[key] = Number((list.reduce((a, b) => a + b, 0) / list.length).toFixed(2));
+      }
+
+      return {
+        teamId,
+        teamName: team?.team_name || 'Squad',
+        problemStatement: team?.problem_statement_title || '',
+        medium: team?.solution_medium || 'hybrid',
+        ballotCount: data.totalScores.length,
+        finalScore: avgScore,
+        criteriaAverages,
+      };
+    });
+
+    results.sort((a, b) => b.finalScore - a.finalScore);
+    const rankedResults = results.map((item, idx) => ({
+      rank: idx + 1,
+      ...item,
+    }));
+
+    return { published: true, results: rankedResults };
+  }
+
+  async getAdminPresentationOverview(editionSlug: string) {
+    this.assertCanExecute();
+    const config = await this.getEventConfig(editionSlug);
+    const presentingTeamId = config.presenting_team_id || null;
+
+    let confirmedTeams: any[] = [];
+    let allParticipants: any[] = [];
+    let rankingsForCurrent: any[] = [];
+    let allRankings: any[] = [];
+
+    if (this.isLive && this.client) {
+      const { data: teamsData } = await this.client
+        .from('teams')
+        .select('id, team_name, problem_statement_title, solution_medium, status')
+        .eq('edition_slug', editionSlug)
+        .order('team_name', { ascending: true });
+      confirmedTeams = teamsData || [];
+
+      const { data: participantsData } = await this.client
+        .from('participants')
+        .select('id, team_id');
+      allParticipants = participantsData || [];
+
+      if (presentingTeamId) {
+        const { data: rankData } = await this.client
+          .from('squad_presentation_rankings')
+          .select('scores, total_score')
+          .eq('presenting_team_id', presentingTeamId);
+        rankingsForCurrent = rankData || [];
+      }
+
+      const { data: allRankData } = await this.client
+        .from('squad_presentation_rankings')
+        .select('presenting_team_id, total_score')
+        .eq('edition_slug', editionSlug);
+      allRankings = allRankData || [];
+    } else {
+      confirmedTeams = mockStorage.teams
+        .filter((t: any) => t.edition_slug === editionSlug)
+        .map((t: any) => ({
+          id: t.id,
+          team_name: t.team_name,
+          problem_statement_title: t.problem_statement_title,
+          solution_medium: t.solution_medium,
+          status: t.status,
+        }));
+      allParticipants = mockStorage.participants;
+      if (presentingTeamId) {
+        rankingsForCurrent = (mockStorage.presentationRankings as any[]).filter(
+          (r) => r.presenting_team_id === presentingTeamId
+        );
+      }
+      allRankings = (mockStorage.presentationRankings as any[]).filter((r) => r.edition_slug === editionSlug);
+    }
+
+    const presentingTeam = presentingTeamId
+      ? confirmedTeams.find((t) => t.id === presentingTeamId) || null
+      : null;
+
+    const eligibleParticipants = allParticipants.filter(
+      (p) => !presentingTeamId || p.team_id !== presentingTeamId
+    );
+
+    const ballotCount = rankingsForCurrent.length;
+    const avgScore = ballotCount > 0
+      ? Number(
+          (
+            rankingsForCurrent.reduce((sum, r) => sum + Number(r.total_score), 0) / ballotCount
+          ).toFixed(2)
+        )
+      : null;
+
+    const criteriaAverages: Record<string, number> = {};
+    if (ballotCount > 0) {
+      const tally: Record<string, number[]> = {};
+      for (const r of rankingsForCurrent) {
+        if (r.scores && typeof r.scores === 'object') {
+          for (const [k, v] of Object.entries(r.scores)) {
+            if (!tally[k]) tally[k] = [];
+            tally[k].push(Number(v));
+          }
+        }
+      }
+      for (const [k, list] of Object.entries(tally)) {
+        criteriaAverages[k] = Number((list.reduce((a, b) => a + b, 0) / list.length).toFixed(2));
+      }
+    }
+
+    const teamSummaryMap: Record<string, { ballots: number; sumScore: number }> = {};
+    for (const r of allRankings) {
+      if (!teamSummaryMap[r.presenting_team_id]) {
+        teamSummaryMap[r.presenting_team_id] = { ballots: 0, sumScore: 0 };
+      }
+      teamSummaryMap[r.presenting_team_id].ballots += 1;
+      teamSummaryMap[r.presenting_team_id].sumScore += Number(r.total_score);
+    }
+
+    const allTeamsSummary = Object.entries(teamSummaryMap).map(([teamId, d]) => {
+      const t = confirmedTeams.find((team) => team.id === teamId);
+      return {
+        teamId,
+        teamName: t?.team_name || 'Squad',
+        problemStatement: t?.problem_statement_title || '',
+        ballotCount: d.ballots,
+        averageScore: Number((d.sumScore / d.ballots).toFixed(2)),
+      };
+    });
+
+    return {
+      enabled: Boolean(config.presentation_ranking_enabled),
+      published: Boolean(config.presentation_rankings_published),
+      presentingTeamId,
+      presentingTeam,
+      config: config.presentation_ranking_config || {
+        mode: 'single',
+        scale_min: 1,
+        scale_max: 10,
+        allow_feedback: true,
+        criteria: [{ key: 'overall', label: 'Overall Project Rating', max: 10 }],
+      },
+      confirmedTeams,
+      currentStats: {
+        ballotCount,
+        eligibleVoterCount: eligibleParticipants.length,
+        averageScore: avgScore,
+        criteriaAverages,
+      },
+      allTeamsSummary,
+    };
+  }
 }
+

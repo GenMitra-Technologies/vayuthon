@@ -1,0 +1,809 @@
+import React, { useState, useEffect } from 'react';
+
+interface Criterion {
+  key: string;
+  label: string;
+  max: number;
+}
+
+interface PresentationConfig {
+  mode: 'single' | 'multiple';
+  scaleMin: number;
+  scaleMax: number;
+  allowFeedback: boolean;
+  criteria: Criterion[];
+}
+
+interface AdminPresentationPanelProps {
+  apiBase: string;
+  token?: string | null;
+}
+
+export default function AdminPresentationPanel({ apiBase, token }: AdminPresentationPanelProps) {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // State from server
+  const [enabled, setEnabled] = useState(false);
+  const [published, setPublished] = useState(false);
+  const [presentingTeamId, setPresentingTeamId] = useState<string | null>(null);
+  const [presentingTeam, setPresentingTeam] = useState<any | null>(null);
+  const [confirmedTeams, setConfirmedTeams] = useState<any[]>([]);
+  const [currentStats, setCurrentStats] = useState<any>({
+    ballotCount: 0,
+    eligibleVoterCount: 0,
+    averageScore: null,
+    criteriaAverages: {},
+  });
+  const [allTeamsSummary, setAllTeamsSummary] = useState<any[]>([]);
+
+  // Config editor state
+  const [scaleMax, setScaleMax] = useState<number>(10);
+  const [rankingMode, setRankingMode] = useState<'single' | 'multiple'>('single');
+  const [allowFeedback, setAllowFeedback] = useState<boolean>(true);
+  const [criteria, setCriteria] = useState<Criterion[]>([
+    { key: 'overall', label: 'Overall Project Rating', max: 10 },
+  ]);
+
+  // Stage selector
+  const [selectedTeamId, setSelectedTeamId] = useState<string>('');
+
+  const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
+
+  const fetchOverview = async (quiet = false) => {
+    if (!quiet) setLoading(true);
+    const authToken = getAuthToken();
+    try {
+      const res = await fetch(`${apiBase}/api/admin/presentation`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setEnabled(Boolean(data.enabled));
+        setPublished(Boolean(data.published));
+        setPresentingTeamId(data.presentingTeamId || null);
+        setPresentingTeam(data.presentingTeam || null);
+        setConfirmedTeams(data.confirmedTeams || []);
+        setCurrentStats(data.currentStats || { ballotCount: 0, eligibleVoterCount: 0, averageScore: null, criteriaAverages: {} });
+        setAllTeamsSummary(data.allTeamsSummary || []);
+
+        const cfg = data.config || {};
+        setScaleMax(cfg.scale_max || cfg.scaleMax || 10);
+        setRankingMode(cfg.mode === 'multiple' ? 'multiple' : 'single');
+        setAllowFeedback(cfg.allow_feedback !== false && cfg.allowFeedback !== false);
+        if (Array.isArray(cfg.criteria) && cfg.criteria.length > 0) {
+          setCriteria(cfg.criteria);
+        } else {
+          setCriteria([{ key: 'overall', label: 'Overall Project Rating', max: cfg.scale_max || 10 }]);
+        }
+      } else {
+        const err = await res.json().catch(() => ({}));
+        if (!quiet) setMsg({ type: 'error', text: err.error || 'Failed to load presentation overview.' });
+      }
+    } catch (e: any) {
+      if (!quiet) setMsg({ type: 'error', text: e.message || 'Network error fetching presentation overview.' });
+    } finally {
+      if (!quiet) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOverview();
+    const interval = setInterval(() => fetchOverview(true), 6000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleSetActivePresenter = async (teamId: string | null) => {
+    setSwitching(true);
+    setMsg(null);
+    const authToken = getAuthToken();
+    try {
+      const res = await fetch(`${apiBase}/api/admin/presentation/set-presenting`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ teamId }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setMsg({ type: 'success', text: teamId ? 'Squad is now live on stage!' : 'Presentation concluded.' });
+        fetchOverview(true);
+      } else {
+        setMsg({ type: 'error', text: data.error || 'Failed to update presenting squad.' });
+      }
+    } catch (e: any) {
+      setMsg({ type: 'error', text: e.message });
+    } finally {
+      setSwitching(false);
+    }
+  };
+
+  const handleTogglePublish = async () => {
+    const nextState = !published;
+    if (nextState && !confirm('Are you ready to reveal the final peer scores to all participants? (Individual ballots remain 100% anonymous).')) {
+      return;
+    }
+    setPublishing(true);
+    setMsg(null);
+    const authToken = getAuthToken();
+    try {
+      const res = await fetch(`${apiBase}/api/admin/presentation/publish`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ published: nextState }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPublished(nextState);
+        setMsg({ type: 'success', text: nextState ? 'Final peer scores are now published!' : 'Scores are now embargoed.' });
+        fetchOverview(true);
+      } else {
+        setMsg({ type: 'error', text: data.error || 'Failed to update publication status.' });
+      }
+    } catch (e: any) {
+      setMsg({ type: 'error', text: e.message });
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setMsg(null);
+    const authToken = getAuthToken();
+
+    const formattedCriteria = rankingMode === 'single'
+      ? [{ key: 'overall', label: 'Overall Project Rating', max: scaleMax }]
+      : criteria.map((c) => ({
+          key: c.key.toLowerCase().replace(/[^a-z0-9_]/g, '_'),
+          label: c.label.trim() || c.key,
+          max: Number(c.max) || scaleMax,
+        }));
+
+    const configPayload = {
+      mode: rankingMode,
+      scaleMin: 1,
+      scaleMax: Number(scaleMax),
+      allowFeedback,
+      criteria: formattedCriteria,
+    };
+
+    try {
+      const res = await fetch(`${apiBase}/api/admin/presentation/config`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          enabled,
+          config: configPayload,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setMsg({ type: 'success', text: 'Presentation ranking configuration saved successfully.' });
+        fetchOverview(true);
+      } else {
+        setMsg({ type: 'error', text: data.error || 'Failed to save configuration.' });
+      }
+    } catch (e: any) {
+      setMsg({ type: 'error', text: e.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addCriterion = () => {
+    const num = criteria.length + 1;
+    setCriteria([...criteria, { key: `criterion_${num}`, label: `Evaluation Criterion ${num}`, max: scaleMax }]);
+  };
+
+  const removeCriterion = (idx: number) => {
+    if (criteria.length <= 1) return;
+    setCriteria(criteria.filter((_, i) => i !== idx));
+  };
+
+  if (loading) {
+    return (
+      <div style={{ padding: '36px', textAlign: 'center', color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+        Loading presentation controls…
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Header Banner */}
+      <div style={{
+        background: '#FFFFFF',
+        border: '1px solid #CBD5E1',
+        borderRadius: '14px',
+        padding: '20px 24px',
+        boxShadow: '3px 3px 0 #0B0F19',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '16px',
+      }}>
+        <div>
+          <div style={{
+            fontSize: '10px',
+            fontFamily: "'Fira Code', monospace",
+            fontWeight: 800,
+            color: '#FF5500',
+            letterSpacing: '0.08em',
+            marginBottom: '4px',
+          }}>
+            // LIVE PRESENTATION & CONFIDENTIAL PEER RANKING
+          </div>
+          <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
+            Presentation Control Desk
+          </h2>
+          <p style={{ color: '#64748B', fontSize: '13px', margin: '4px 0 0 0' }}>
+            Direct the stage showcase, switch active presenters, configure scales (1-10 or custom rubrics), and manage embargoed scores.
+          </p>
+        </div>
+
+        {/* Embargo / Publish Switch Button */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{
+            padding: '6px 12px',
+            borderRadius: '6px',
+            fontSize: '11px',
+            fontFamily: "'Fira Code', monospace",
+            fontWeight: 700,
+            background: published ? '#ECFDF5' : '#FFFBEB',
+            color: published ? '#065F46' : '#92400E',
+            border: `1px solid ${published ? '#A7F3D0' : '#FDE68A'}`,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+          }}>
+            <span>{published ? '● SCORES PUBLISHED' : '🔒 SCORES EMBARGOED'}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleTogglePublish}
+            disabled={publishing}
+            style={{
+              background: published ? '#64748B' : '#FF5500',
+              color: '#FFFFFF',
+              border: 'none',
+              padding: '9px 18px',
+              borderRadius: '7px',
+              fontFamily: "'Syne', sans-serif",
+              fontSize: '12.5px',
+              fontWeight: 800,
+              cursor: publishing ? 'not-allowed' : 'pointer',
+              boxShadow: '2px 2px 0 #0B0F19',
+            }}
+          >
+            {publishing ? 'Processing...' : published ? '🔒 Embargo Scores' : '🚀 Publish Final Scores'}
+          </button>
+        </div>
+      </div>
+
+      {msg && (
+        <div style={{
+          padding: '12px 16px',
+          borderRadius: '8px',
+          fontSize: '13px',
+          fontFamily: "'Plus Jakarta Sans', sans-serif",
+          fontWeight: 600,
+          background: msg.type === 'success' ? '#ECFDF5' : '#FEF2F2',
+          border: `1px solid ${msg.type === 'success' ? '#10B981' : '#EF4444'}`,
+          color: msg.type === 'success' ? '#065F46' : '#991B1B',
+        }}>
+          {msg.type === 'success' ? '✓ ' : '⚠ '}{msg.text}
+        </div>
+      )}
+
+      {/* Grid: 2 Columns */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px' }}>
+        {/* Card 1: Stage Controls (Active Presenting Squad) */}
+        <div style={{
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
+          borderRadius: '12px',
+          padding: '20px',
+          boxShadow: '3px 3px 0 #0B0F19',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+              🎤 Live Stage Presenter
+            </div>
+            {presentingTeam ? (
+              <span style={{
+                fontSize: '10.5px',
+                fontFamily: "'Fira Code', monospace",
+                fontWeight: 700,
+                padding: '3px 8px',
+                borderRadius: '5px',
+                background: '#ECFDF5',
+                color: '#065F46',
+                border: '1px solid #10B981',
+              }}>
+                ● LIVE ON STAGE
+              </span>
+            ) : (
+              <span style={{
+                fontSize: '10.5px',
+                fontFamily: "'Fira Code', monospace",
+                fontWeight: 700,
+                padding: '3px 8px',
+                borderRadius: '5px',
+                background: '#F1F5F9',
+                color: '#64748B',
+                border: '1px solid #CBD5E1',
+              }}>
+                ○ STANDBY
+              </span>
+            )}
+          </div>
+
+          {presentingTeam ? (
+            <div style={{
+              background: '#FFF1EB',
+              border: '1.5px solid #FF5500',
+              borderRadius: '10px',
+              padding: '16px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: '17px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+                  {presentingTeam.team_name}
+                </span>
+                <span style={{
+                  fontSize: '10px',
+                  fontFamily: "'Fira Code', monospace",
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  padding: '2px 8px',
+                  borderRadius: '4px',
+                  background: '#0B0F19',
+                  color: '#FFFFFF',
+                }}>
+                  {presentingTeam.solution_medium || 'Hybrid'}
+                </span>
+              </div>
+              <div style={{ fontSize: '13px', color: '#475569', lineHeight: 1.4 }}>
+                {presentingTeam.problem_statement_title}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => handleSetActivePresenter(null)}
+                  disabled={switching}
+                  style={{
+                    background: '#0B0F19',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    padding: '8px 16px',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: switching ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {switching ? 'Ending...' : '⏹ Conclude Presentation'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{
+              background: '#F8FAFC',
+              border: '1px dashed #CBD5E1',
+              borderRadius: '10px',
+              padding: '20px',
+              textAlign: 'center',
+              color: '#64748B',
+              fontSize: '13px',
+            }}>
+              No squad is currently on stage. Select a confirmed squad below to begin their presentation.
+            </div>
+          )}
+
+          {/* Squad Selector */}
+          <div>
+            <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '6px', fontFamily: "'Fira Code', monospace" }}>
+              Select Next Presenting Squad
+            </label>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <select
+                value={selectedTeamId}
+                onChange={(e) => setSelectedTeamId(e.target.value)}
+                style={{
+                  flex: 1,
+                  padding: '9px 12px',
+                  fontSize: '12.5px',
+                  borderRadius: '6px',
+                  border: '1px solid #CBD5E1',
+                  background: '#FFFFFF',
+                  color: '#0B0F19',
+                }}
+              >
+                <option value="">-- Choose from {confirmedTeams.length} confirmed squads --</option>
+                {confirmedTeams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.team_name} — {t.problem_statement_title?.slice(0, 45)}... ({t.solution_medium})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => selectedTeamId && handleSetActivePresenter(selectedTeamId)}
+                disabled={!selectedTeamId || switching}
+                style={{
+                  background: '#FF5500',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  padding: '9px 16px',
+                  borderRadius: '6px',
+                  fontSize: '12.5px',
+                  fontWeight: 800,
+                  fontFamily: "'Syne', sans-serif",
+                  cursor: !selectedTeamId || switching ? 'not-allowed' : 'pointer',
+                  whiteSpace: 'nowrap',
+                  opacity: !selectedTeamId ? 0.6 : 1,
+                }}
+              >
+                {switching ? 'Updating...' : 'Put on Stage →'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2: Live Turnout & Real-Time Stats (Admin Only) */}
+        <div style={{
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
+          borderRadius: '12px',
+          padding: '20px',
+          boxShadow: '3px 3px 0 #0B0F19',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
+        }}>
+          <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+            📊 Real-Time Turnout & Confidential Tally
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px' }}>
+              <div style={{ fontSize: '10.5px', fontFamily: "'Fira Code', monospace", color: '#64748B', fontWeight: 700 }}>
+                BALLOTS CAST
+              </div>
+              <div style={{ fontSize: '24px', fontWeight: 800, color: '#0B0F19', marginTop: '4px' }}>
+                {currentStats.ballotCount || 0}
+              </div>
+              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                of ~{currentStats.eligibleVoterCount || 0} eligible builders
+              </div>
+            </div>
+
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px' }}>
+              <div style={{ fontSize: '10.5px', fontFamily: "'Fira Code', monospace", color: '#64748B', fontWeight: 700 }}>
+                AVERAGE SCORE
+              </div>
+              <div style={{ fontSize: '24px', fontWeight: 800, color: '#FF5500', marginTop: '4px' }}>
+                {currentStats.averageScore !== null ? `${currentStats.averageScore} / ${scaleMax}` : '—'}
+              </div>
+              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                Confidential to admin
+              </div>
+            </div>
+          </div>
+
+          {/* Criteria Averages breakdown if multiple */}
+          {Object.keys(currentStats.criteriaAverages || {}).length > 0 && (
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px' }}>
+              <div style={{ fontSize: '11px', fontFamily: "'Fira Code', monospace", fontWeight: 700, color: '#475569', marginBottom: '8px' }}>
+                CRITERIA BREAKDOWN (AVERAGES)
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {Object.entries(currentStats.criteriaAverages).map(([k, avg]) => (
+                  <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
+                    <span style={{ textTransform: 'capitalize', color: '#475569' }}>{k.replace(/_/g, ' ')}:</span>
+                    <strong style={{ color: '#0B0F19', fontFamily: "'Fira Code', monospace" }}>{String(avg)} / {scaleMax}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div style={{ fontSize: '11px', color: '#64748B', lineHeight: 1.4, background: '#F1F5F9', padding: '10px 12px', borderRadius: '6px' }}>
+            ℹ️ <strong>Privacy Protection</strong>: Individual voter ballots and squad identities are strictly scrubbed. Even after publishing, squads only see the final composite score.
+          </div>
+        </div>
+      </div>
+
+      {/* Card 3: Rubric & Ranking Configurator */}
+      <form onSubmit={handleSaveConfig} style={{
+        background: '#FFFFFF',
+        border: '1px solid #CBD5E1',
+        borderRadius: '12px',
+        padding: '20px',
+        boxShadow: '3px 3px 0 #0B0F19',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+      }}>
+        <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+          ⚙️ Ranking Scale & Evaluation Rubric Configuration
+        </div>
+
+        {/* Master Enabled Toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#F8FAFC', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+          <input
+            type="checkbox"
+            id="rankingEnabledToggle"
+            checked={enabled}
+            onChange={(e) => setEnabled(e.target.checked)}
+            style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+          />
+          <label htmlFor="rankingEnabledToggle" style={{ fontSize: '13px', fontWeight: 700, color: '#0B0F19', cursor: 'pointer' }}>
+            Enable Live Presentation Ranking
+          </label>
+          <span style={{ fontSize: '11px', color: '#64748B' }}>
+            (When enabled, other squads can view the presenting project and cast their confidential score)
+          </span>
+        </div>
+
+        {/* Scale & Mode Grid */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+          {/* Max Scale */}
+          <div>
+            <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '6px', fontFamily: "'Fira Code', monospace" }}>
+              Rating Scale Max
+            </label>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              {[5, 10, 20].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setScaleMax(s)}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: scaleMax === s ? '#FF5500' : '#FFFFFF',
+                    color: scaleMax === s ? '#FFFFFF' : '#0B0F19',
+                    border: `1px solid ${scaleMax === s ? '#FF5500' : '#CBD5E1'}`,
+                  }}
+                >
+                  1 to {s}
+                </button>
+              ))}
+              <input
+                type="number"
+                min={2}
+                max={100}
+                value={scaleMax}
+                onChange={(e) => setScaleMax(Number(e.target.value) || 10)}
+                style={{ width: '70px', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1' }}
+              />
+            </div>
+          </div>
+
+          {/* Mode */}
+          <div>
+            <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '6px', fontFamily: "'Fira Code', monospace" }}>
+              Evaluation Mode
+            </label>
+            <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginTop: '6px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', cursor: 'pointer', color: '#0B0F19' }}>
+                <input
+                  type="radio"
+                  name="rankingMode"
+                  checked={rankingMode === 'single'}
+                  onChange={() => setRankingMode('single')}
+                />
+                Single Overall Rating (1 - {scaleMax})
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', cursor: 'pointer', color: '#0B0F19' }}>
+                <input
+                  type="radio"
+                  name="rankingMode"
+                  checked={rankingMode === 'multiple'}
+                  onChange={() => setRankingMode('multiple')}
+                />
+                Multiple Rubric Criteria
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {/* Dynamic Criteria List (Only if mode === 'multiple') */}
+        {rankingMode === 'multiple' && (
+          <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+                Configured Criteria ({criteria.length})
+              </span>
+              <button
+                type="button"
+                onClick={addCriterion}
+                style={{
+                  background: '#FFFFFF',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: '6px',
+                  padding: '4px 10px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  color: '#0B0F19',
+                }}
+              >
+                + Add Criterion
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {criteria.map((c, idx) => (
+                <div key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    value={c.label}
+                    placeholder="Criterion label (e.g. Innovation)"
+                    onChange={(e) => {
+                      const updated = [...criteria];
+                      updated[idx].label = e.target.value;
+                      updated[idx].key = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') || `crit_${idx}`;
+                      setCriteria(updated);
+                    }}
+                    style={{ flex: 2, padding: '7px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1' }}
+                    required
+                  />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ fontSize: '11px', color: '#64748B' }}>Max:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={scaleMax}
+                      value={c.max}
+                      onChange={(e) => {
+                        const updated = [...criteria];
+                        updated[idx].max = Number(e.target.value) || scaleMax;
+                        setCriteria(updated);
+                      }}
+                      style={{ width: '60px', padding: '7px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1' }}
+                    />
+                  </div>
+                  {criteria.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeCriterion(idx)}
+                      style={{
+                        background: '#FEE2E2',
+                        border: '1px solid #FCA5A5',
+                        color: '#DC2626',
+                        borderRadius: '6px',
+                        padding: '6px 10px',
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                        fontWeight: 700,
+                      }}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Feedback Option */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <input
+            type="checkbox"
+            id="allowFeedbackToggle"
+            checked={allowFeedback}
+            onChange={(e) => setAllowFeedback(e.target.checked)}
+            style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+          />
+          <label htmlFor="allowFeedbackToggle" style={{ fontSize: '12.5px', color: '#475569', cursor: 'pointer' }}>
+            Allow participants to provide optional constructive notes/comments
+          </label>
+        </div>
+
+        {/* Save Button */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '8px' }}>
+          <button
+            type="submit"
+            disabled={saving}
+            style={{
+              background: '#0B0F19',
+              color: '#FFFFFF',
+              padding: '10px 24px',
+              borderRadius: '8px',
+              fontFamily: "'Syne', sans-serif",
+              fontSize: '12.5px',
+              fontWeight: 800,
+              cursor: saving ? 'not-allowed' : 'pointer',
+              border: '1px solid #0B0F19',
+              boxShadow: '2px 2px 0 #FF5500',
+              opacity: saving ? 0.7 : 1,
+            }}
+          >
+            {saving ? 'Saving...' : '💾 Save Ranking Configuration'}
+          </button>
+        </div>
+      </form>
+
+      {/* Card 4: Historical Presentation Leaderboard (Admin Eyes Only) */}
+      <div style={{
+        background: '#FFFFFF',
+        border: '1px solid #CBD5E1',
+        borderRadius: '12px',
+        padding: '20px',
+        boxShadow: '3px 3px 0 #0B0F19',
+      }}>
+        <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19', marginBottom: '12px' }}>
+          🏆 Presented Squads Summary & Peer Score Leaderboard
+        </div>
+
+        {allTeamsSummary.length === 0 ? (
+          <div style={{ color: '#64748B', fontSize: '12.5px', textAlign: 'center', padding: '16px 0' }}>
+            No squad presentations have received ballots yet.
+          </div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+              <thead>
+                <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
+                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>RANK</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD NAME</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>PROBLEM STATEMENT</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>BALLOTS</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>AVG SCORE</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...allTeamsSummary]
+                  .sort((a, b) => b.averageScore - a.averageScore)
+                  .map((t, idx) => (
+                    <tr key={t.teamId} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                      <td style={{ padding: '10px 12px', fontWeight: 800, fontFamily: "'Fira Code', monospace" }}>
+                        #{idx + 1}
+                      </td>
+                      <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0B0F19' }}>
+                        {t.teamName}
+                      </td>
+                      <td style={{ padding: '10px 12px', color: '#475569' }}>
+                        {t.problemStatement?.slice(0, 50)}...
+                      </td>
+                      <td style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace" }}>
+                        {t.ballotCount}
+                      </td>
+                      <td style={{ padding: '10px 12px', fontWeight: 800, color: '#FF5500', fontFamily: "'Fira Code', monospace" }}>
+                        {t.averageScore} / {scaleMax}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

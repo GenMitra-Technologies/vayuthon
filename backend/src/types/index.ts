@@ -175,3 +175,28 @@ export type RegisterUserInput = z.infer<typeof RegisterUserInputSchema>;
 export type LoginUserInput = z.infer<typeof LoginUserInputSchema>;
 export type SubmitProjectInput = z.infer<typeof SubmitProjectInputSchema>;
 export type SubmitEvaluationInput = z.infer<typeof SubmitEvaluationInputSchema>;
+
+export const SubmitPresentationRankingSchema = z.object({
+  scores: z.record(z.string(), z.number()),
+  feedback: z.string().max(1000).optional(),
+});
+export type SubmitPresentationRankingInput = z.infer<typeof SubmitPresentationRankingSchema>;
+
+export const UpdatePresentationConfigSchema = z.object({
+  enabled: z.boolean().optional(),
+  published: z.boolean().optional(),
+  presentingTeamId: z.string().uuid().nullable().optional(),
+  config: z.object({
+    mode: z.enum(['single', 'multiple']).default('single'),
+    scaleMin: z.number().int().min(1).default(1),
+    scaleMax: z.number().int().min(2).max(100).default(10),
+    allowFeedback: z.boolean().default(true),
+    criteria: z.array(z.object({
+      key: z.string().min(1),
+      label: z.string().min(1),
+      max: z.number().int().min(1),
+    })).min(1),
+  }).optional(),
+});
+export type UpdatePresentationConfigInput = z.infer<typeof UpdatePresentationConfigSchema>;
+

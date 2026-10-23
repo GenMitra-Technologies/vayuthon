@@ -9,6 +9,7 @@ import AdminSponsorsPanel from './admin/AdminSponsorsPanel';
 import AdminRulesPanel from './admin/AdminRulesPanel';
 import AdminAnnouncementsPanel from './admin/AdminAnnouncementsPanel';
 import AdminVisitorPanel from './admin/AdminVisitorPanel';
+import AdminPresentationPanel from './admin/AdminPresentationPanel';
 
 interface Participant {
   name: string;
@@ -1339,6 +1340,9 @@ export default function AdminPanel({
 
       {/* SUBVIEW 8: ANNOUNCEMENTS & TICKER */}
       {activeSubView === 'announcements' && <AdminAnnouncementsPanel apiBase={apiBase} token={token || ''} />}
+
+      {/* SUBVIEW 9: LIVE PRESENTATION & PEER RANKING */}
+      {activeSubView === 'presentation' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} />}
     </div>
   );
 }

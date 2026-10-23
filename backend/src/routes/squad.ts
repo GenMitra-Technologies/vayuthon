@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
-import { SubmitProjectInputSchema } from '../types/index.ts';
+import { SubmitProjectInputSchema, SubmitPresentationRankingSchema } from '../types/index.ts';
 import { RegisterTeamInputSchema } from '../types/index.ts';
 import { PaymentService } from '../services/payment-service.ts';
 
@@ -436,3 +436,91 @@ squadRouter.post('/submit-project', requireAuth(['captain', 'admin', 'participan
     return c.json({ success: false, error: err.message }, 500);
   }
 });
+
+/**
+ * GET /api/squad/presentation/active
+ * Returns current presenting team details (only active one) and participant's ranking status.
+ */
+squadRouter.get('/presentation/active', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const data = await db.getActivePresentation(user.id, user.email, editionSlug);
+    return c.json({ success: true, ...data });
+  } catch (err: any) {
+    console.error('[SquadRoute] Error fetching active presentation:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/squad/presentation/rank
+ * Participant casts confidential ballot for the active presentation
+ */
+squadRouter.post('/presentation/rank', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const parseResult = SubmitPresentationRankingSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json(
+      {
+        success: false,
+        error: 'Validation failed',
+        details: parseResult.error.errors.map((e) => ({
+          field: e.path.join('.'),
+          message: e.message,
+        })),
+      },
+      400
+    );
+  }
+
+  try {
+    const result = await db.submitParticipantPresentationRanking({
+      userId: user.id,
+      userEmail: user.email,
+      editionSlug,
+      scores: parseResult.data.scores,
+      feedback: parseResult.data.feedback,
+    });
+    return c.json({
+      message: 'Your confidential ballot has been recorded.',
+      ...result,
+    });
+  } catch (err: any) {
+    console.error('[SquadRoute] Ranking error:', err.message);
+    const msg = err.message || 'Unable to record ballot';
+    const isForbidden = msg.includes('cannot rank') || msg.includes('Only participants') || msg.includes('No presentation');
+    return c.json({ success: false, error: msg }, isForbidden ? 403 : 500);
+  }
+});
+
+/**
+ * GET /api/squad/presentation/results
+ * Returns final aggregated scores only when published by admin.
+ * Zero voter identities or individual ballots revealed.
+ */
+squadRouter.get('/presentation/results', async (c) => {
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const data = await db.getPublishedPresentationResults(editionSlug);
+    return c.json({ success: true, ...data });
+  } catch (err: any) {
+    console.error('[SquadRoute] Error fetching presentation results:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+

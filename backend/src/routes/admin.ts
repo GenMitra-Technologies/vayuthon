@@ -221,6 +221,10 @@ adminRouter.patch('/config', async (c) => {
     'spot_registration_fee',
     'spot_registration_payment_mode',
     'project_feedback_enabled',
+    'presentation_ranking_enabled',
+    'presentation_rankings_published',
+    'presenting_team_id',
+    'presentation_ranking_config',
     'visitor_registration_enabled',
     'visitor_payment_required',
     'visitor_fee',
@@ -824,3 +828,129 @@ adminRouter.delete('/announcements/:id', async (c) => {
   const deleted = await db.deleteAnnouncement(id);
   return c.json({ success: deleted });
 });
+
+/**
+ * GET /api/admin/presentation
+ * Returns comprehensive presentation control overview
+ */
+adminRouter.get('/presentation', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const overview = await db.getAdminPresentationOverview(editionSlug);
+    return c.json({ success: true, ...overview });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error fetching presentation overview:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/presentation/set-presenting
+ * Sets or clears the active presenting squad
+ */
+adminRouter.post('/presentation/set-presenting', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const body = await c.req.json().catch(() => ({}));
+  const teamId = body.teamId ? String(body.teamId) : null;
+
+  try {
+    const updated = await db.updateConfig(editionSlug, { presenting_team_id: teamId });
+    return c.json({
+      success: true,
+      message: teamId ? 'Squad set as active presenter.' : 'Presentation concluded.',
+      presentingTeamId: teamId,
+      config: updated,
+    });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error setting presenting squad:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * PATCH /api/admin/presentation/config
+ * Updates presentation configuration (enabled toggle, scale min/max, criteria, feedback)
+ */
+adminRouter.patch('/presentation/config', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const body = await c.req.json().catch(() => ({}));
+
+  const updates: Record<string, unknown> = {};
+  if ('enabled' in body) {
+    updates.presentation_ranking_enabled = Boolean(body.enabled);
+  }
+  if ('published' in body) {
+    updates.presentation_rankings_published = Boolean(body.published);
+  }
+  if ('presentingTeamId' in body) {
+    updates.presenting_team_id = body.presentingTeamId ? String(body.presentingTeamId) : null;
+  }
+  if ('config' in body && body.config && typeof body.config === 'object') {
+    updates.presentation_ranking_config = body.config;
+  }
+
+  try {
+    const updated = await db.updateConfig(editionSlug, updates);
+    return c.json({
+      success: true,
+      message: 'Presentation ranking configuration updated.',
+      config: updated,
+    });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error updating presentation config:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/presentation/publish
+ * Publishes or unpublishes final presentation peer scores
+ */
+adminRouter.post('/presentation/publish', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const body = await c.req.json().catch(() => ({}));
+  const published = body.published !== undefined ? Boolean(body.published) : true;
+
+  try {
+    const updated = await db.updateConfig(editionSlug, { presentation_rankings_published: published });
+    return c.json({
+      success: true,
+      message: published ? 'Presentation rankings published successfully.' : 'Presentation rankings embargoed.',
+      published,
+      config: updated,
+    });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error publishing presentation rankings:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/admin/presentation/leaderboard
+ * Returns complete presentation results
+ */
+adminRouter.get('/presentation/leaderboard', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const cfg = await db.getEventConfig(editionSlug);
+    const wasPublished = Boolean(cfg.presentation_rankings_published);
+    if (!wasPublished) {
+      cfg.presentation_rankings_published = true;
+    }
+    const res = await db.getPublishedPresentationResults(editionSlug);
+    if (!wasPublished) {
+      cfg.presentation_rankings_published = false;
+    }
+    return c.json({ success: true, published: wasPublished, results: res.results });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error fetching admin leaderboard:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+

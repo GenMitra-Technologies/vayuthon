@@ -24,6 +24,7 @@ import CoordinatorDesk from './dashboard/sidebar/CoordinatorDesk';
 import CoordinatorContentDesk from './dashboard/sidebar/CoordinatorContentDesk';
 import AdminPanel from './dashboard/sidebar/AdminPanel';
 import CheckInPass from './dashboard/sidebar/CheckInPass';
+import SquadPresentationView from './dashboard/sidebar/SquadPresentationView';
 import StaffOverview from './dashboard/sidebar/StaffOverview';
 import OnboarderDesk from './dashboard/sidebar/OnboarderDesk';
 import OnboarderOverview from './dashboard/sidebar/OnboarderOverview';
@@ -33,8 +34,8 @@ import { OnboarderVisitorCollections, OnboarderVisitorList } from './dashboard/s
 import './dashboard/dashboard.css';
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
-  captain: ['squad', 'team', 'payment', 'checkinPass', 'register', 'deliverables'],
-  participant: ['squad', 'team', 'payment', 'checkinPass', 'register', 'deliverables'],
+  captain: ['squad', 'team', 'payment', 'checkinPass', 'register', 'deliverables', 'presentation'],
+  participant: ['squad', 'team', 'payment', 'checkinPass', 'register', 'deliverables', 'presentation'],
   judge: ['judge', 'judgeQueue'],
   mentor: ['mentor', 'mentorTeams'],
   volunteer: ['volunteer', 'volunteerScan', 'volunteerVisitors', 'volunteerRoster'],
@@ -696,6 +697,16 @@ export default function DashboardApp() {
               setSubTechStack={setSubTechStack}
               submittingProject={submittingProject}
               onSubmitProject={handleSubmitProject}
+            />
+          )}
+
+          {/* SIDEBAR VIEW 1C: LIVE PRESENTATION (Captain & Participant) */}
+          {activeTab === 'presentation' && (user?.role === 'captain' || user?.role === 'participant') && (
+            <SquadPresentationView
+              user={user}
+              team={team}
+              apiBase={apiBase}
+              token={token}
             />
           )}
 

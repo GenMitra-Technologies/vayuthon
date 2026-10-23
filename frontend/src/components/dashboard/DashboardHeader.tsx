@@ -16,6 +16,7 @@ export default function DashboardHeader({ activeSection, activeTab, team }: Dash
           {currentSection === 'squad' && (team ? team.teamName : 'Overview')}
           {currentSection === 'register' && 'Register Squad'}
           {currentSection === 'deliverables' && 'Project Deliverables & Repository'}
+          {currentSection === 'presentation' && 'Live Presentation & Peer Ranking'}
           {currentSection === 'judge' && 'Judge Evaluation Suite'}
           {currentSection === 'mentor' && 'Mentor Technical Advisory Desk'}
           {currentSection === 'volunteer' && 'Volunteer Ops & Check-In Desk'}
@@ -28,6 +29,7 @@ export default function DashboardHeader({ activeSection, activeTab, team }: Dash
           )}
           {currentSection === 'register' && 'Form your squad and enter the hackathon in 3 simple steps.'}
           {currentSection === 'deliverables' && 'Submit your GitHub codebase, demo video, live deployment, and stack details for evaluation.'}
+          {currentSection === 'presentation' && 'Confidential peer evaluation and stage showcase for active presentations.'}
           {currentSection === 'judge' && 'Review squad submissions and assign scores across standardized rubrics.'}
           {currentSection === 'mentor' && 'Inspect builder architectures, review code repos, and provide technical guidance.'}
           {currentSection === 'volunteer' && 'Verify builder on-site check-in, distribute event kits, and provide logistics support.'}

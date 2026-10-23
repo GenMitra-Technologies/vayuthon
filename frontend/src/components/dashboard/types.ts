@@ -107,6 +107,7 @@ export type DashboardSection =
   | 'checkinPass'
   | 'register'
   | 'deliverables'
+  | 'presentation'
   | 'judge'
   | 'judgeQueue'
   | 'mentor'
@@ -141,7 +142,8 @@ export type AdminSubView =
   | 'prizes'
   | 'sponsors'
   | 'rules'
-  | 'announcements';
+  | 'announcements'
+  | 'presentation';
 
 export interface StatusNotification {
   type: 'success' | 'error';
