@@ -351,6 +351,32 @@ export default function DashboardApp() {
     }
   }, [activeTab, adminSubView, user?.role]);
 
+  // Guard: For builders, systematically constrain navigation based on squad registration and payment confirmation
+  useEffect(() => {
+    const isBuilder = user?.role === 'captain' || user?.role === 'participant';
+    if (!loading && isBuilder) {
+      if (!team) {
+        if (activeTab !== 'squad' && activeTab !== 'register') {
+          setActiveTab('squad');
+          if (typeof window !== 'undefined' && window.location.hash !== '#squad') {
+            window.location.hash = 'squad';
+          }
+        }
+      } else {
+        const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in';
+        if (!isConfirmed) {
+          const allowedUnpaidTabs: DashboardTab[] = ['squad', 'team', 'payment', 'register'];
+          if (!allowedUnpaidTabs.includes(activeTab)) {
+            setActiveTab('payment');
+            if (typeof window !== 'undefined' && window.location.hash !== '#payment') {
+              window.location.hash = 'payment';
+            }
+          }
+        }
+      }
+    }
+  }, [loading, team, activeTab, user?.role]);
+
   const fetchMe = async (authToken: string) => {
     try {
       const res = await fetch(`${apiBase}/api/auth/me`, {

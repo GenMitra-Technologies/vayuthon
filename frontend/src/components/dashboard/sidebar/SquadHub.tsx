@@ -52,45 +52,89 @@ export default function SquadHub({
   if (!team) {
     return (
       <SponsorZone apiBase={apiBase}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{
             background: '#FFFFFF',
-            border: '1px solid #E2E8F0',
+            border: '1px solid #CBD5E1',
             borderRadius: '16px',
-            padding: '44px 28px',
-            textAlign: 'center',
-            boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.04)',
+            padding: '24px 28px',
+            boxShadow: '3px 3px 0 #0B0F19',
           }}>
-            <div style={{
-              width: '56px',
-              height: '56px',
-              borderRadius: '14px',
-              background: '#FFF1EB',
-              border: '1.5px solid #FFD9CC',
-              color: '#FF5500',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 16px',
-              fontSize: '24px',
-            }}>
-              ⚡
-            </div>
-            <h3 style={{ fontFamily: "'Inter', sans-serif", fontSize: '20px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19', letterSpacing: '-0.02em' }}>
-              No Squad Registered Under This Account
-            </h3>
-            <p style={{ color: '#64748B', fontSize: '14px', maxWidth: '540px', margin: '0 auto 24px', lineHeight: 1.55 }}>
-              You are currently logged in with <strong>{user?.email}</strong>. Launch your squad registration in under 2 minutes.
-            </p>
-            <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '14px' }}>
+              <div>
+                <span style={{
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  color: '#FF5500',
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  display: 'block',
+                  marginBottom: '4px',
+                }}>
+                  // SQUAD ONBOARDING
+                </span>
+                <h2 style={{
+                  fontFamily: "'Space Grotesk', 'Inter', sans-serif",
+                  fontSize: '20px',
+                  fontWeight: 800,
+                  margin: '0 0 4px',
+                  color: '#0B0F19',
+                  letterSpacing: '-0.02em',
+                }}>
+                  Register Your Squad to Unlock Full Workspace
+                </h2>
+                <p style={{ color: '#64748B', fontSize: '13px', margin: 0, maxWidth: '620px', lineHeight: 1.45 }}>
+                  Signed in as <strong>{user?.email}</strong>. Form your squad (solo or 2–5 members) to proceed to payment and unlock passes, Wi-Fi, and mentor assistance.
+                </p>
+              </div>
+
               <button
                 type="button"
                 onClick={onGoToRegister}
                 className="btn-builder-orange"
-                style={{ padding: '12px 28px', fontSize: '14px', cursor: 'pointer', border: 'none' }}
+                style={{
+                  padding: '9px 20px',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  border: 'none',
+                  whiteSpace: 'nowrap',
+                }}
               >
                 + Register Squad Now →
               </button>
+            </div>
+
+            {/* Compact 1-line Roadmap Breadcrumb */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '9px 12px',
+              background: '#F8FAFC',
+              border: '1px solid #E2E8F0',
+              borderRadius: '8px',
+              fontSize: '11.5px',
+              color: '#475569',
+              flexWrap: 'wrap',
+            }}>
+              <span style={{ fontWeight: 800, color: '#C2410C', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#FF5500', display: 'inline-block' }}></span>
+                1. Register Squad (Current)
+              </span>
+              <span style={{ color: '#94A3B8' }}>➔</span>
+              <span style={{ color: '#64748B', fontWeight: 600 }}>2. Complete Payment (₹999)</span>
+              <span style={{ color: '#94A3B8' }}>➔</span>
+              <span style={{ color: '#94A3B8' }}>3. Full Event Access Unlocked 🔒</span>
+            </div>
+
+            {/* Subtle Teammate Note */}
+            <div style={{ marginTop: '12px', fontSize: '11.5px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span>💡</span>
+              <span>
+                Joining a friend's squad? Ask your captain to add your email (<strong style={{ color: '#0B0F19' }}>{user?.email}</strong>) under Team details.
+              </span>
             </div>
           </div>
         </div>
@@ -98,13 +142,48 @@ export default function SquadHub({
     );
   }
 
-  const isConfirmed = team.status === 'confirmed';
-  const displayStatus = isConfirmed ? 'CONFIRMED' : team.status.toUpperCase();
+  const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in';
+  const displayStatus = isConfirmed ? 'CONFIRMED' : 'PAYMENT PENDING';
   const trackLabel = 'Open Innovation';
 
   return (
     <SponsorZone apiBase={apiBase}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        {/* Payment Required Warning Banner when team is registered but payment not confirmed */}
+        {!isConfirmed && (
+          <div style={{
+            background: '#FFF7ED',
+            border: '1.5px solid #F97316',
+            borderRadius: '12px',
+            padding: '14px 18px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
+            boxShadow: '0 2px 4px rgba(249, 115, 22, 0.08)',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span style={{ fontSize: '20px' }}>⚠️</span>
+              <div>
+                <strong style={{ fontSize: '13.5px', color: '#9A3412', display: 'block' }}>
+                  Squad Registered — Payment Required for Full Access
+                </strong>
+                <span style={{ fontSize: '12px', color: '#C2410C' }}>
+                  Full workspace access (passes, meal tokens, campus Wi-Fi, and mentor tickets) unlocks only after payment is confirmed.
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleNavigateTab('payment')}
+              className="btn-builder-orange"
+              style={{ padding: '8px 18px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer', border: 'none' }}
+            >
+              Complete Payment Now →
+            </button>
+          </div>
+        )}
         {/* Squad Status Overview Card */}
         <div style={{
           background: '#FFFFFF',

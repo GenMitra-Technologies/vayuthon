@@ -1,0 +1,619 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="Live Stream & Broadcast — VAYUTHON 2026"
+  description="Watch the official live stream of VAYUTHON 2026: 24-hour non-stop hackathon, grand dais presentations, keynotes, and awards ceremony at Chalapathi University."
+>
+  <!-- Page Hero -->
+  <section class="page-hero">
+    <div class="container">
+      <div class="page-hero-eyebrow">
+        <span>// OFFICIAL BROADCAST • CHALAPATHI UNIVERSITY</span>
+      </div>
+      <h1 class="page-hero-title" id="liveHeroTitle">Grand Finale & Main Dais Live Stream</h1>
+      <p class="page-hero-desc" id="liveHeroDesc">
+        Real-time multi-camera coverage from the Innovation Hall and Main Auditorium Dais. Watch 24-hour sprint builds, keynote addresses, finalist presentations, and the grand awards gala.
+      </p>
+
+      <div class="page-quick-stats" style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px;">
+        <div class="stat-pill" id="liveStatusPill" style="display: inline-flex; align-items: center; gap: 6px; background: #FEF3C7; color: #D97706; border: 1px solid #FDE68A; font-weight: 800;">
+          <span id="liveStatusDot" style="width: 8px; height: 8px; border-radius: 50%; background: #D97706; display: inline-block;"></span>
+          <span id="liveStatusText">CONNECTING…</span>
+        </div>
+        <div class="stat-pill" id="liveLocationPill">📍 Main Auditorium Dais</div>
+        <div class="stat-pill">📶 1080p60 Full HD</div>
+        <div class="stat-pill">🎙️ Low Latency Feed</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Player Section -->
+  <section style="padding: 32px 0 64px;">
+    <div class="container">
+      
+      <!-- Video Player Frame -->
+      <div 
+        id="videoPlayerContainer" 
+        style="
+          position: relative;
+          width: 100%;
+          aspect-ratio: 16 / 9;
+          max-height: 720px;
+          background: #000000;
+          border: 2px solid #0B0F19;
+          border-radius: 16px;
+          box-shadow: 6px 6px 0 #0B0F19;
+          overflow: hidden;
+          margin-bottom: 20px;
+          transition: all 0.3s ease;
+        "
+      >
+        <!-- Embedded Video Iframe -->
+        <iframe
+          id="liveStreamIframe"
+          src=""
+          title="VAYUTHON Official Live Stream"
+          style="width: 100%; height: 100%; border: none; display: none;"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen
+        ></iframe>
+
+        <!-- Standby / Offline Overlay -->
+        <div 
+          id="streamStandbyOverlay" 
+          style="
+            display: flex;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(11, 15, 25, 0.96);
+            color: #FFFFFF;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            z-index: 10;
+          "
+        >
+          <div id="standbyIconBox" style="width: 56px; height: 56px; border-radius: 14px; background: rgba(255, 85, 0, 0.15); border: 1.5px solid #FF5500; display: flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 16px;">
+            📡
+          </div>
+          <span id="standbyEyebrow" style="font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: #FF5500; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px;">
+            // BROADCAST STANDBY
+          </span>
+          <h2 id="standbyHeading" style="font-family: var(--font-display); font-size: 26px; font-weight: 900; margin: 0 0 10px; color: #FFFFFF;">
+            Live Stream Will Resume Shortly
+          </h2>
+          <p id="standbyMessage" style="font-size: 14px; color: #94A3B8; max-width: 520px; line-height: 1.5; margin: 0 0 20px;">
+            The production crew is currently resetting cameras for the upcoming stage segment. Stay tuned or check the presentation queue.
+          </p>
+          <div style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
+            <a href="/stage" target="_blank" class="btn-builder-orange" style="padding: 8px 18px; font-size: 13px; text-decoration: none;">
+              Auditorium Stage ↗
+            </a>
+            <button id="retryStreamBtn" type="button" class="btn-builder-white" style="padding: 8px 18px; font-size: 13px;">
+              🔄 Refresh Status
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stream Control & Telemetry Bar -->
+      <div 
+        class="neo-card" 
+        style="
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 16px;
+          margin-bottom: 40px;
+          padding: 16px 20px;
+          background: #FFFFFF;
+        "
+      >
+        <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 18px;">🎙️</span>
+            <div>
+              <strong id="liveFeedTitle" style="font-family: var(--font-display); font-size: 15px; color: #0B0F19; display: block;">
+                VAYUTHON Official Live Feed
+              </strong>
+              <span id="liveFeedSubtitle" style="font-size: 12px; color: #64748B;">
+                Broadcast Channel 01 • Main Dais & Auditorium
+              </span>
+            </div>
+          </div>
+          <span id="liveModeBadge" style="font-family: var(--font-mono); font-size: 10px; font-weight: 800; background: #DCFCE7; color: #15803D; border: 1px solid #86EFAC; padding: 3px 8px; border-radius: 4px;">
+            ● LOW LATENCY
+          </span>
+        </div>
+
+        <!-- Action Buttons -->
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <button 
+            id="theaterModeBtn" 
+            type="button" 
+            class="btn-builder-white" 
+            style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: 6px;"
+          >
+            📺 Theater Mode
+          </button>
+          <button 
+            id="fullscreenBtn" 
+            type="button" 
+            class="btn-builder-white" 
+            style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: 6px;"
+          >
+            ⛶ Fullscreen
+          </button>
+          <button 
+            id="shareStreamBtn" 
+            type="button" 
+            class="btn-builder-orange" 
+            style="padding: 6px 16px; font-size: 12px; font-weight: 800; border-radius: 6px; border: none;"
+          >
+            🔗 Copy Share Link
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive 3-Column Companion Grid -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px;">
+        
+        <!-- Column 1: Live Broadcast Itinerary from Real Schedule -->
+        <div class="neo-card" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; border-bottom: 1px solid #E2E8F0; padding-bottom: 10px;">
+              <span class="badge-tag badge-tag-orange">BROADCAST SCHEDULE</span>
+              <span style="font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: #64748B;">
+                TIMETABLE
+              </span>
+            </div>
+            <h3 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0 0 14px; color: #0B0F19;">
+              Event Milestones
+            </h3>
+            
+            <div id="liveScheduleFeed" style="display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto;">
+              <div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">
+                Loading event schedule…
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #E2E8F0;">
+            <a href="/schedule" style="font-size: 12px; font-weight: 700; color: #FF5500; text-decoration: none;">
+              View Full 24H Event Timeline &rarr;
+            </a>
+          </div>
+        </div>
+
+        <!-- Column 2: Live Announcements & Breaking Bulletins -->
+        <div class="neo-card" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; border-bottom: 1px solid #E2E8F0; padding-bottom: 10px;">
+              <span class="badge-tag badge-tag-indigo">LIVE BULLETINS</span>
+              <span id="announcementRefreshBadge" style="font-family: var(--font-mono); font-size: 10px; font-weight: 800; color: #15803D; background: #DCFCE7; padding: 2px 6px; border-radius: 4px;">
+                ● LIVE
+              </span>
+            </div>
+            <h3 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0 0 14px; color: #0B0F19;">
+              Event Announcements
+            </h3>
+
+            <div id="liveAnnouncementsFeed" style="display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto;">
+              <div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">
+                Loading live announcements…
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #E2E8F0;">
+            <span style="font-size: 11.5px; color: #64748B;">
+              Broadcasting alerts in real-time from the NOC Helpdesk.
+            </span>
+          </div>
+        </div>
+
+        <!-- Column 3: Audience Engagement & Quick Actions -->
+        <div class="neo-card" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; border-bottom: 1px solid #E2E8F0; padding-bottom: 10px;">
+              <span class="badge-tag badge-tag-orange">AUDIENCE ACTION</span>
+              <span style="font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: #64748B;">
+                VOTE & PARTICIPATE
+              </span>
+            </div>
+            <h3 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0 0 14px; color: #0B0F19;">
+              Interactive Grand Finale
+            </h3>
+
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+              <!-- Audience Voting Banner -->
+              <a 
+                href="/showcase" 
+                style="
+                  display: block;
+                  text-decoration: none;
+                  padding: 14px;
+                  background: #FFF1EB;
+                  border: 1.5px solid #FED7AA;
+                  border-radius: 10px;
+                  transition: transform 0.15s ease;
+                "
+                onmouseover="this.style.transform='translateY(-2px)'"
+                onmouseout="this.style.transform='none'"
+              >
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span style="font-size: 20px;">🗳️</span>
+                  <div>
+                    <strong style="font-size: 13px; color: #9A3412; display: block;">Community Choice Award</strong>
+                    <span style="font-size: 11.5px; color: #C2410C;">Browse submitted prototypes & cast your vote.</span>
+                  </div>
+                </div>
+              </a>
+
+              <!-- Dais Stage Screen Link -->
+              <a 
+                href="/stage" 
+                target="_blank"
+                style="
+                  display: block;
+                  text-decoration: none;
+                  padding: 14px;
+                  background: #F8FAFC;
+                  border: 1.5px solid #CBD5E1;
+                  border-radius: 10px;
+                  transition: transform 0.15s ease;
+                "
+                onmouseover="this.style.transform='translateY(-2px)'"
+                onmouseout="this.style.transform='none'"
+              >
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span style="font-size: 20px;">🖥️</span>
+                  <div>
+                    <strong style="font-size: 13px; color: #0B0F19; display: block;">Auditorium Stage Screen ↗</strong>
+                    <span style="font-size: 11.5px; color: #64748B;">Big-screen timer display & active dais presenter.</span>
+                  </div>
+                </div>
+              </a>
+
+              <!-- Participant Squad Hub -->
+              <a 
+                href="/dashboard" 
+                style="
+                  display: block;
+                  text-decoration: none;
+                  padding: 14px;
+                  background: #F8FAFC;
+                  border: 1.5px solid #CBD5E1;
+                  border-radius: 10px;
+                  transition: transform 0.15s ease;
+                "
+                onmouseover="this.style.transform='translateY(-2px)'"
+                onmouseout="this.style.transform='none'"
+              >
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span style="font-size: 20px;">⚡</span>
+                  <div>
+                    <strong style="font-size: 13px; color: #0B0F19; display: block;">Participant Dashboard</strong>
+                    <span style="font-size: 11.5px; color: #64748B;">Manage your squad, tickets, and team passes.</span>
+                  </div>
+                </div>
+              </a>
+            </div>
+          </div>
+
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #E2E8F0;">
+            <span style="font-size: 11.5px; color: #64748B;">
+              Technical issues with the stream? Contact <a href="/contact" style="color: #FF5500; font-weight: 700;">Broadcast Support</a>.
+            </span>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Client-side Stream Controller Script -->
+  <script>
+    const playerContainer = document.getElementById('videoPlayerContainer') as HTMLElement | null;
+    const iframe = document.getElementById('liveStreamIframe') as HTMLIFrameElement | null;
+    const standbyOverlay = document.getElementById('streamStandbyOverlay') as HTMLElement | null;
+    const standbyEyebrow = document.getElementById('standbyEyebrow') as HTMLElement | null;
+    const standbyHeading = document.getElementById('standbyHeading') as HTMLElement | null;
+    const standbyMessage = document.getElementById('standbyMessage') as HTMLElement | null;
+    const standbyIconBox = document.getElementById('standbyIconBox') as HTMLElement | null;
+
+    const liveStatusPill = document.getElementById('liveStatusPill') as HTMLElement | null;
+    const liveStatusDot = document.getElementById('liveStatusDot') as HTMLElement | null;
+    const liveStatusText = document.getElementById('liveStatusText') as HTMLElement | null;
+    const liveHeroTitle = document.getElementById('liveHeroTitle') as HTMLElement | null;
+    const liveHeroDesc = document.getElementById('liveHeroDesc') as HTMLElement | null;
+    const liveFeedTitle = document.getElementById('liveFeedTitle') as HTMLElement | null;
+    const liveFeedSubtitle = document.getElementById('liveFeedSubtitle') as HTMLElement | null;
+    const liveLocationPill = document.getElementById('liveLocationPill') as HTMLElement | null;
+
+    const theaterBtn = document.getElementById('theaterModeBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const shareBtn = document.getElementById('shareStreamBtn');
+    const retryBtn = document.getElementById('retryStreamBtn');
+    const announcementsFeed = document.getElementById('liveAnnouncementsFeed');
+    const scheduleFeed = document.getElementById('liveScheduleFeed');
+
+    /**
+     * Converts any YouTube video link, short link, live link, or embed into a privacy-enhanced embed URL
+     */
+    function parseYouTubeEmbed(rawUrl: string): string {
+      const url = (rawUrl || '').trim();
+      if (!url) return '';
+
+      // Already privacy embed
+      if (url.includes('youtube-nocookie.com/embed/')) {
+        return url.includes('?') ? url : `${url}?autoplay=1&mute=0&rel=0`;
+      }
+      // Standard embed
+      if (url.includes('youtube.com/embed/')) {
+        const converted = url.replace('youtube.com/embed/', 'youtube-nocookie.com/embed/');
+        return converted.includes('?') ? converted : `${converted}?autoplay=1&mute=0&rel=0`;
+      }
+      // youtu.be/ID
+      const shortMatch = url.match(/youtu\.be\/([a-zA-Z0-9_-]+)/);
+      if (shortMatch) {
+        return `https://www.youtube-nocookie.com/embed/${shortMatch[1]}?autoplay=1&mute=0&rel=0`;
+      }
+      // youtube.com/live/ID
+      const liveMatch = url.match(/youtube\.com\/live\/([a-zA-Z0-9_-]+)/);
+      if (liveMatch) {
+        return `https://www.youtube-nocookie.com/embed/${liveMatch[1]}?autoplay=1&mute=0&rel=0`;
+      }
+      // youtube.com/watch?v=ID
+      const watchMatch = url.match(/[?&]v=([a-zA-Z0-9_-]+)/);
+      if (watchMatch) {
+        return `https://www.youtube-nocookie.com/embed/${watchMatch[1]}?autoplay=1&mute=0&rel=0`;
+      }
+      // Plain 11-char ID
+      if (/^[a-zA-Z0-9_-]{11}$/.test(url)) {
+        return `https://www.youtube-nocookie.com/embed/${url}?autoplay=1&mute=0&rel=0`;
+      }
+
+      // If it's a generic valid URL, return as-is
+      return url;
+    }
+
+    // Fetch dynamic event config to configure stream URL and status
+    async function initLiveStreamConfig() {
+      try {
+        const res = await fetch('/api/content/config');
+        if (!res.ok) throw new Error('Failed to load event config');
+        const data = await res.json();
+        const cfg = data.config || {};
+
+        const rawUrl = cfg.live_stream_url || cfg.liveStreamUrl || '';
+        const status = (cfg.live_stream_status || cfg.liveStreamStatus || 'standby').toLowerCase();
+        const title = cfg.live_stream_title || cfg.liveStreamTitle || 'Grand Finale & Main Dais Live Stream';
+        const desc = cfg.live_stream_description || cfg.liveStreamDescription || 'Real-time multi-camera coverage from the Innovation Hall and Main Auditorium Dais.';
+
+        // Update titles
+        if (liveHeroTitle) liveHeroTitle.textContent = title;
+        if (liveFeedTitle) liveFeedTitle.textContent = title;
+        if (liveHeroDesc) liveHeroDesc.textContent = desc;
+        if (liveFeedSubtitle) liveFeedSubtitle.textContent = desc;
+
+        if (cfg.venue_name || cfg.venue?.name) {
+          if (liveLocationPill) liveLocationPill.textContent = `📍 ${cfg.venue_name || cfg.venue?.name}`;
+        }
+
+        const embedUrl = parseYouTubeEmbed(rawUrl);
+
+        if (status === 'live' && embedUrl) {
+          // LIVE ON AIR
+          if (liveStatusPill && liveStatusDot && liveStatusText) {
+            liveStatusPill.style.background = '#FEE2E2';
+            liveStatusPill.style.color = '#DC2626';
+            liveStatusPill.style.borderColor = '#FCA5A5';
+            liveStatusDot.style.background = '#DC2626';
+            liveStatusDot.style.boxShadow = '0 0 8px rgba(220, 38, 38, 0.8)';
+            liveStatusDot.style.animation = 'liveBlink 1.5s infinite ease-in-out';
+            liveStatusText.textContent = 'LIVE ON AIR';
+          }
+          if (iframe) {
+            if (iframe.src !== embedUrl) {
+              iframe.src = embedUrl;
+            }
+            iframe.style.display = 'block';
+          }
+          if (standbyOverlay) standbyOverlay.style.display = 'none';
+        } else if (status === 'offline') {
+          // OFFLINE
+          if (liveStatusPill && liveStatusDot && liveStatusText) {
+            liveStatusPill.style.background = '#F1F5F9';
+            liveStatusPill.style.color = '#475569';
+            liveStatusPill.style.borderColor = '#CBD5E1';
+            liveStatusDot.style.background = '#64748B';
+            liveStatusDot.style.boxShadow = 'none';
+            liveStatusDot.style.animation = 'none';
+            liveStatusText.textContent = 'BROADCAST OFFLINE';
+          }
+          if (iframe) {
+            iframe.style.display = 'none';
+            iframe.src = '';
+          }
+          if (standbyOverlay) {
+            standbyOverlay.style.display = 'flex';
+            if (standbyEyebrow) standbyEyebrow.textContent = '// BROADCAST OFFLINE';
+            if (standbyHeading) standbyHeading.textContent = 'No Active Broadcast';
+            if (standbyMessage) standbyMessage.textContent = 'The live stream is currently offline. Review the full event schedule below for scheduled broadcast sessions.';
+            if (standbyIconBox) standbyIconBox.textContent = '⏹️';
+          }
+        } else {
+          // STANDBY (or no URL configured)
+          if (liveStatusPill && liveStatusDot && liveStatusText) {
+            liveStatusPill.style.background = '#FEF3C7';
+            liveStatusPill.style.color = '#D97706';
+            liveStatusPill.style.borderColor = '#FDE68A';
+            liveStatusDot.style.background = '#D97706';
+            liveStatusDot.style.boxShadow = 'none';
+            liveStatusDot.style.animation = 'none';
+            liveStatusText.textContent = 'BROADCAST STANDBY';
+          }
+          if (iframe) {
+            iframe.style.display = 'none';
+            iframe.src = '';
+          }
+          if (standbyOverlay) {
+            standbyOverlay.style.display = 'flex';
+            if (standbyEyebrow) standbyEyebrow.textContent = '// BROADCAST STANDBY';
+            if (standbyHeading) standbyHeading.textContent = 'Live Stream Will Resume Shortly';
+            if (standbyMessage) standbyMessage.textContent = 'The production crew is currently in standby or preparing cameras for the upcoming stage segment. Stay tuned.';
+            if (standbyIconBox) standbyIconBox.textContent = '📡';
+          }
+        }
+      } catch (e) {
+        if (liveStatusText) liveStatusText.textContent = 'STANDBY';
+      }
+    }
+
+    // Load actual schedule from database
+    async function loadScheduleFeed() {
+      if (!scheduleFeed) return;
+      try {
+        const res = await fetch('/api/content/schedule');
+        if (!res.ok) throw new Error('Schedule API failed');
+        const data = await res.json();
+        const items = data.schedule || [];
+
+        if (items.length === 0) {
+          scheduleFeed.innerHTML = '<div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">No schedule items published yet.</div>';
+          return;
+        }
+
+        scheduleFeed.innerHTML = items.map((item: any) => {
+          const badgeColor = item.badge_color === 'orange' ? '#C2410C' : item.badge_color === 'indigo' ? '#4F46E5' : '#15803D';
+          const badgeBg = item.badge_color === 'orange' ? '#FFF7ED' : item.badge_color === 'indigo' ? '#EEF2FF' : '#F0FDF4';
+          const badgeBorder = item.badge_color === 'orange' ? '#FED7AA' : item.badge_color === 'indigo' ? '#C7D2FE' : '#BBF7D0';
+
+          return `
+            <div style="padding: 10px 12px; border-radius: 8px; background: ${badgeBg}; border: 1px solid ${badgeBorder}; font-size: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <span style="font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: ${badgeColor};">
+                  ${escapeHtml(item.time_slot || '')}
+                </span>
+                ${item.badge_text ? `
+                  <span style="font-family: var(--font-mono); font-size: 9.5px; font-weight: 800; background: #FFFFFF; color: ${badgeColor}; border: 1px solid ${badgeBorder}; padding: 1px 6px; border-radius: 4px;">
+                    ${escapeHtml(item.badge_text)}
+                  </span>
+                ` : ''}
+              </div>
+              <strong style="color: #0B0F19; font-size: 12.5px; display: block; margin-bottom: 2px;">
+                ${escapeHtml(item.title || '')}
+              </strong>
+              ${item.description ? `
+                <p style="margin: 0; color: #475569; font-size: 11.5px; line-height: 1.4;">
+                  ${escapeHtml(item.description)}
+                </p>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        scheduleFeed.innerHTML = '<div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">View the complete 24H schedule on the <a href="/schedule" style="color: #FF5500; font-weight: 700;">Schedule Page</a>.</div>';
+      }
+    }
+
+    // Fetch real-time announcements
+    async function loadLiveAnnouncements() {
+      if (!announcementsFeed) return;
+      try {
+        const res = await fetch('/api/content/announcements');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.success && Array.isArray(data.announcements)) {
+          if (data.announcements.length === 0) {
+            announcementsFeed.innerHTML = '<div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">No active announcements at this moment.</div>';
+            return;
+          }
+          announcementsFeed.innerHTML = data.announcements.map((a: any) => {
+            const isUrgent = a.priority === 'urgent' || a.priority === 'high';
+            const timeStr = a.published_at ? new Date(a.published_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Broadcast';
+            return `
+              <div style="padding: 10px 12px; border-radius: 8px; background: ${isUrgent ? '#FFF1EB' : '#F8FAFC'}; border: 1px solid ${isUrgent ? '#FED7AA' : '#E2E8F0'}; font-size: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                  <strong style="color: #0B0F19; font-size: 12.5px;">${escapeHtml(a.title)}</strong>
+                  <span style="font-family: monospace; font-size: 10px; color: #64748B;">${timeStr}</span>
+                </div>
+                <p style="margin: 0; color: #475569; line-height: 1.4; font-size: 11.5px;">${escapeHtml(a.message)}</p>
+              </div>
+            `;
+          }).join('');
+        }
+      } catch (e) {}
+    }
+
+    function escapeHtml(str: string) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[m] || m);
+    }
+
+    // Theater Mode Toggle
+    let isTheater = false;
+    theaterBtn?.addEventListener('click', () => {
+      if (!playerContainer) return;
+      isTheater = !isTheater;
+      if (isTheater) {
+        playerContainer.style.maxWidth = '100vw';
+        playerContainer.style.maxHeight = '85vh';
+        theaterBtn.textContent = '📺 Default View';
+      } else {
+        playerContainer.style.maxWidth = '';
+        playerContainer.style.maxHeight = '720px';
+        theaterBtn.textContent = '📺 Theater Mode';
+      }
+    });
+
+    // Fullscreen Toggle
+    fullscreenBtn?.addEventListener('click', () => {
+      if (!playerContainer) return;
+      if (!document.fullscreenElement) {
+        playerContainer.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    // Share Link Action
+    shareBtn?.addEventListener('click', () => {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(window.location.href).then(() => {
+          const original = shareBtn.textContent;
+          shareBtn.textContent = 'Copied! ✓';
+          setTimeout(() => { shareBtn.textContent = original; }, 2000);
+        });
+      }
+    });
+
+    // Retry / Refresh Stream Button
+    retryBtn?.addEventListener('click', () => {
+      initLiveStreamConfig();
+    });
+
+    // Initial load and recurring sync
+    initLiveStreamConfig();
+    loadScheduleFeed();
+    loadLiveAnnouncements();
+    setInterval(initLiveStreamConfig, 20000);
+    setInterval(loadLiveAnnouncements, 30000);
+  </script>
+
+  <style>
+    @keyframes liveBlink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(1.2); }
+    }
+  </style>
+</Layout>

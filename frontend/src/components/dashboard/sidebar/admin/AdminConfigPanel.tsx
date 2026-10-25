@@ -41,6 +41,10 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [prizeStatus, setPrizeStatus] = useState('tba');
   const [contactPhone, setContactPhone] = useState('+91 7399994699');
   const [contactEmail, setContactEmail] = useState('vayuthon@genmitra.com');
+  const [liveStreamUrl, setLiveStreamUrl] = useState('');
+  const [liveStreamTitle, setLiveStreamTitle] = useState('VAYUTHON 2026 Grand Finale & Main Dais Live Stream');
+  const [liveStreamStatus, setLiveStreamStatus] = useState('standby');
+  const [liveStreamDescription, setLiveStreamDescription] = useState('Official multi-camera live broadcast from the Innovation Hall and Main Auditorium Dais.');
 
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
@@ -71,6 +75,14 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         if (cfg.prizeStatus) setPrizeStatus(cfg.prizeStatus);
         if (cfg.contact?.phone) setContactPhone(cfg.contact.phone);
         if (cfg.contact?.email) setContactEmail(cfg.contact.email);
+        if (cfg.liveStreamUrl !== undefined) setLiveStreamUrl(cfg.liveStreamUrl);
+        else if (cfg.live_stream_url !== undefined) setLiveStreamUrl(cfg.live_stream_url);
+        if (cfg.liveStreamTitle !== undefined) setLiveStreamTitle(cfg.liveStreamTitle);
+        else if (cfg.live_stream_title !== undefined) setLiveStreamTitle(cfg.live_stream_title);
+        if (cfg.liveStreamStatus !== undefined) setLiveStreamStatus(cfg.liveStreamStatus);
+        else if (cfg.live_stream_status !== undefined) setLiveStreamStatus(cfg.live_stream_status);
+        if (cfg.liveStreamDescription !== undefined) setLiveStreamDescription(cfg.liveStreamDescription);
+        else if (cfg.live_stream_description !== undefined) setLiveStreamDescription(cfg.live_stream_description);
       }
     } catch (e: any) {
       setMsg({ type: 'error', text: 'Failed to load configuration: ' + e.message });
@@ -122,6 +134,10 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           prize_status: prizeStatus,
           contact_phone: contactPhone,
           contact_email: contactEmail,
+          live_stream_url: liveStreamUrl.trim(),
+          live_stream_title: liveStreamTitle.trim(),
+          live_stream_status: liveStreamStatus,
+          live_stream_description: liveStreamDescription.trim(),
         }),
       });
 
@@ -313,6 +329,83 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px' }}>Project feedback QR</div>
           <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px' }}>Show squad feedback QR codes only while feedback collection is open. Public feedback links return unavailable immediately when disabled.</p>
           <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}><input type="checkbox" checked={projectFeedbackEnabled} onChange={(event) => setProjectFeedbackEnabled(event.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}/> Enable public project feedback</label>
+        </div>
+
+        {/* Live Broadcast & Stream Settings */}
+        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span>🔴 Live Broadcast & Stream Settings</span>
+              <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '4px', background: liveStreamStatus === 'live' ? '#FEE2E2' : liveStreamStatus === 'standby' ? '#FEF3C7' : '#F1F5F9', color: liveStreamStatus === 'live' ? '#DC2626' : liveStreamStatus === 'standby' ? '#D97706' : '#475569', fontWeight: 800, border: `1px solid ${liveStreamStatus === 'live' ? '#FCA5A5' : liveStreamStatus === 'standby' ? '#FDE68A' : '#CBD5E1'}` }}>
+                {liveStreamStatus === 'live' ? '● LIVE ON AIR' : liveStreamStatus === 'standby' ? '⏸ STANDBY' : '○ OFFLINE'}
+              </span>
+            </div>
+            <a href="/live" target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', fontWeight: 700, color: '#4F46E5', textDecoration: 'none' }}>
+              Open /live Page ↗
+            </a>
+          </div>
+          <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 14px', lineHeight: 1.5 }}>
+            Configure the official live stream YouTube link, broadcast status, and stream headline. When live, this stream plays directly on the public <code style={{ background: '#F1F5F9', padding: '2px 5px', borderRadius: '4px' }}>/live</code> page.
+          </p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                Broadcast Status
+              </label>
+              <select
+                value={liveStreamStatus}
+                onChange={(e) => setLiveStreamStatus(e.target.value)}
+                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box', background: '#FFFFFF', fontWeight: 700 }}
+              >
+                <option value="live">🟢 Live On Air (Play Stream)</option>
+                <option value="standby">⏸ Standby (Show Standby Screen / Intermission)</option>
+                <option value="offline">⚫ Offline (Broadcast Offline)</option>
+              </select>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                YouTube Stream or Video Link
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                value={liveStreamUrl}
+                onChange={(e) => setLiveStreamUrl(e.target.value)}
+                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+              />
+              <span style={{ fontSize: '10px', color: '#64748B', marginTop: '3px', display: 'block' }}>
+                Accepts YouTube watch link, youtu.be short link, live URL, or embed link.
+              </span>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                Stream Headline / Title
+              </label>
+              <input
+                type="text"
+                value={liveStreamTitle}
+                onChange={(e) => setLiveStreamTitle(e.target.value)}
+                placeholder="e.g. VAYUTHON 2026: Grand Finale & Main Dais Live Stream"
+                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                Stream Description / Location
+              </label>
+              <input
+                type="text"
+                value={liveStreamDescription}
+                onChange={(e) => setLiveStreamDescription(e.target.value)}
+                placeholder="e.g. Real-time multi-camera coverage from Main Auditorium Dais"
+                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+              />
+            </div>
+          </div>
         </div>
 
         {/* Operational Parameters Grid */}

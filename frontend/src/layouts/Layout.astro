@@ -114,6 +114,12 @@ const structuredData = {
           <li><a href="/schedule">Schedule</a></li>
           <li><a href="/guidelines">Guidelines</a></li>
           <li><a href="/showcase">Showcase</a></li>
+          <li id="headerNavLiveItem" style="display: none;">
+            <a href="/live" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #DC2626;">
+              <span style="width: 7px; height: 7px; border-radius: 50%; background: #DC2626; display: inline-block; box-shadow: 0 0 8px rgba(220, 38, 38, 0.8); animation: footerDotPulse 1.8s infinite ease-in-out;"></span>
+              <span>Live</span>
+            </a>
+          </li>
           <li class="nav-dropdown-item">
             <button type="button" class="nav-dropdown-trigger" id="moreDropdownTrigger" aria-expanded="false" aria-haspopup="true">
               <span>More</span>
@@ -121,6 +127,16 @@ const structuredData = {
             </button>
             <div class="nav-dropdown-menu" id="moreDropdownMenu" role="menu">
               <div class="nav-dropdown-header">// EVENT INFORMATION</div>
+              <a href="/live" class="dropdown-link" id="headerDropdownLiveLink" role="menuitem" style="display: none;">
+                <div class="dropdown-icon-box" style="color: #DC2626;">🔴</div>
+                <div>
+                  <div class="dropdown-link-title" style="display: flex; align-items: center; gap: 6px;">
+                    <span>Live Stream Broadcast</span>
+                    <span style="font-size: 9px; padding: 1px 5px; border-radius: 4px; background: #FEE2E2; color: #DC2626; font-weight: 800;">LIVE</span>
+                  </div>
+                  <div class="dropdown-link-desc">Real-time main stage stream, ceremony & chat feed</div>
+                </div>
+              </a>
               <a href="/venue" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">📍</div>
                 <div>
@@ -217,6 +233,15 @@ const structuredData = {
         <li><a href="/schedule">24H Timeline</a></li>
         <li><a href="/guidelines">Rules & Eligibility</a></li>
         <li><a href="/showcase">Project Showcase & Voting</a></li>
+        <li id="mobileDrawerLiveItem" style="display: none;">
+          <a href="/live" style="display: flex; align-items: center; justify-content: space-between;">
+            <span>Live Stream</span>
+            <span style="font-size: 10px; font-weight: 800; color: #DC2626; background: #FEE2E2; padding: 2px 8px; border-radius: 9999px; display: inline-flex; align-items: center; gap: 4px;">
+              <span style="width: 6px; height: 6px; border-radius: 50%; background: #DC2626; display: inline-block;"></span>
+              LIVE
+            </span>
+          </a>
+        </li>
 
         <!-- Mobile Expandable More Dropdown -->
         <li class="mobile-drawer-accordion-item">
@@ -344,6 +369,7 @@ const structuredData = {
               <li><a href="/schedule">Schedule</a></li>
               <li><a href="/guidelines">Guidelines</a></li>
               <li><a href="/showcase">Showcase & Expo</a></li>
+              <li><a href="/live">Live Stream</a></li>
               <li><a href="/verify">Verify Credentials</a></li>
             </ul>
           </div>
@@ -867,6 +893,38 @@ const structuredData = {
     import('../utils/content-sync').then(({ syncLayoutTicker }) => {
       syncLayoutTicker();
     }).catch(() => {});
+
+    // 10. Live Stream Header Visibility: Only show Live link in header when stream is actively ON
+    try {
+      const navLiveItem = document.getElementById('headerNavLiveItem');
+      const dropdownLiveLink = document.getElementById('headerDropdownLiveLink');
+      const drawerLiveItem = document.getElementById('mobileDrawerLiveItem');
+
+      function syncLiveHeaderVisibility() {
+        fetch('/api/content/config')
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            const cfg = data?.config || {};
+            const isLive = (cfg.live_stream_status || cfg.liveStreamStatus) === 'live' && Boolean(cfg.live_stream_url || cfg.liveStreamUrl);
+
+            if (navLiveItem) {
+              navLiveItem.style.display = isLive ? 'inline-flex' : 'none';
+            }
+            if (dropdownLiveLink) {
+              dropdownLiveLink.style.display = isLive ? 'flex' : 'none';
+            }
+            if (drawerLiveItem) {
+              drawerLiveItem.style.display = isLive ? 'block' : 'none';
+            }
+          })
+          .catch(() => {});
+      }
+
+      syncLiveHeaderVisibility();
+      setInterval(syncLiveHeaderVisibility, 20000);
+    } catch (e) {
+      // safe fallback
+    }
   </script>
 </body>
 </html>

@@ -71,7 +71,13 @@ export default function DashboardSidebar({
     coordinator: { bg: '#E0F2FE', text: '#0369A1', border: '#7DD3FC' },
   };
 
-  const currentRoleStyle = roleStyles[user?.role || 'participant'] || roleStyles.participant;
+  const isBuilder = user?.role === 'captain' || user?.role === 'participant';
+  const hasRegisteredSquad = Boolean(team);
+  const isPaymentConfirmed = Boolean(team && (team.status === 'confirmed' || team.status === 'checked_in'));
+  const displayRoleLabel = isBuilder && (!hasRegisteredSquad || !isPaymentConfirmed) ? 'BUILDER' : (user?.role || 'builder');
+  const currentRoleStyle = isBuilder && (!hasRegisteredSquad || !isPaymentConfirmed)
+    ? roleStyles.participant
+    : (roleStyles[user?.role || 'participant'] || roleStyles.participant);
 
   return (
     <aside className="dash-sidebar">
@@ -95,7 +101,7 @@ export default function DashboardSidebar({
                   border: `1px solid ${currentRoleStyle.border}`,
                 }}
               >
-                {user?.role || 'builder'}
+                {displayRoleLabel}
               </span>
             </div>
           </div>
@@ -119,63 +125,178 @@ export default function DashboardSidebar({
 
       {/* Navigation Links - Strictly scoped to user's assigned role */}
       <nav className="dash-nav-list">
-        {/* Squad Hub (Only for captain and participant) */}
-        {(user?.role === 'captain' || user?.role === 'participant') && (
+        {/* Unregistered Builder: Show ONLY onboarding & registration steps */}
+        {isBuilder && !hasRegisteredSquad && (
           <>
-          <button
-            type="button"
-            onClick={() => handleSelect('squad')}
-            className={`dashboard-nav-btn ${currentSection === 'squad' ? 'active' : ''}`}
-          >
-            <div className="nav-btn-content">
-              <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                <circle cx="9" cy="7" r="4"></circle>
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-              </svg>
-              <span>Overview</span>
-            </div>
-          </button>
-          <button type="button" onClick={() => handleSelect('team')} className={`dashboard-nav-btn ${currentSection === 'team' ? 'active' : ''}`}>
-            <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M17 11h6"/></svg><span>Team details</span></div>
-          </button>
-          <button type="button" onClick={() => handleSelect('payment')} className={`dashboard-nav-btn ${currentSection === 'payment' ? 'active' : ''}`}>
-            <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h2"/></svg><span>Payment status</span></div>
-          </button>
-          <button type="button" onClick={() => handleSelect('checkinPass')} className={`dashboard-nav-btn ${currentSection === 'checkinPass' ? 'active' : ''}`}>
-            <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h3M14 7h3M7 17h3M14 17h3"/></svg><span>Pass & Food tokens</span></div>
-          </button>
-          <button type="button" onClick={() => handleSelect('mentorTickets')} className={`dashboard-nav-btn ${currentSection === 'mentorTickets' ? 'active' : ''}`}>
-            <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Ask a mentor</span></div>
-          </button>
-          <button type="button" onClick={() => handleSelect('credentials')} className={`dashboard-nav-btn ${currentSection === 'credentials' ? 'active' : ''}`}>
-            <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg><span>Certificates & Badges</span></div>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleSelect('squad')}
+              className={`dashboard-nav-btn ${currentSection === 'squad' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                <span>Getting Started</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelect('register')}
+              className={`dashboard-nav-btn ${currentSection === 'register' ? 'active' : ''}`}
+              style={{
+                background: currentSection === 'register' ? '#0B0F19' : '#FFF1EB',
+                borderColor: currentSection === 'register' ? '#0B0F19' : '#FFD9CC',
+                color: currentSection === 'register' ? '#FFFFFF' : '#C2410C',
+                fontWeight: 800,
+              }}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="8" x2="12" y2="16"></line>
+                  <line x1="8" y1="12" x2="16" y2="12"></line>
+                </svg>
+                <span>Register Squad</span>
+              </div>
+              <span className="nav-status-badge nav-status-alert" style={{ background: '#FF5500', color: '#FFF' }}>
+                +
+              </span>
+            </button>
+
+            <a
+              href="/guidelines"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="dashboard-nav-btn"
+              style={{ textDecoration: 'none' }}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                <span>Rules & Guidelines ↗</span>
+              </div>
+            </a>
           </>
         )}
 
-        {/* Keep the destination visible outside the sprint too: the workspace
-            explains its locked state instead of making the task disappear. */}
-        {(user?.role === 'captain' || user?.role === 'participant') && (
-          <button
-            type="button"
-            onClick={() => handleSelect('deliverables')}
-            className={`dashboard-nav-btn ${currentSection === 'deliverables' ? 'active' : ''}`}
-          >
-            <div className="nav-btn-content">
-              <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                <line x1="12" y1="22.08" x2="12" y2="12"></line>
-              </svg>
-              <span>Project submission</span>
-            </div>
-          </button>
+        {/* State 2: Registered Squad, but Payment Pending - Only Overview, Team details, and Payment status */}
+        {isBuilder && hasRegisteredSquad && !isPaymentConfirmed && (
+          <>
+            <button
+              type="button"
+              onClick={() => handleSelect('squad')}
+              className={`dashboard-nav-btn ${currentSection === 'squad' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                <span>Overview</span>
+              </div>
+            </button>
+            <button type="button" onClick={() => handleSelect('team')} className={`dashboard-nav-btn ${currentSection === 'team' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M17 11h6"/></svg><span>Team details</span></div>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelect('payment')}
+              className={`dashboard-nav-btn ${currentSection === 'payment' ? 'active' : ''}`}
+              style={{
+                background: currentSection === 'payment' ? '#0B0F19' : '#FFF7ED',
+                borderColor: currentSection === 'payment' ? '#0B0F19' : '#FED7AA',
+                color: currentSection === 'payment' ? '#FFFFFF' : '#C2410C',
+                fontWeight: 700,
+              }}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h2"/>
+                </svg>
+                <span>Payment status</span>
+              </div>
+              <span className="nav-status-badge nav-status-alert" style={{ background: '#FF5500', color: '#FFF' }}>
+                Pay
+              </span>
+            </button>
+            <a
+              href="/guidelines"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="dashboard-nav-btn"
+              style={{ textDecoration: 'none' }}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                <span>Rules & Guidelines ↗</span>
+              </div>
+            </a>
+          </>
         )}
 
-        {(user?.role === 'captain' || user?.role === 'participant') && (
+        {/* State 3: Payment Confirmed - Full Workspace Access */}
+        {isBuilder && hasRegisteredSquad && isPaymentConfirmed && (
           <>
+            <button
+              type="button"
+              onClick={() => handleSelect('squad')}
+              className={`dashboard-nav-btn ${currentSection === 'squad' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                <span>Overview</span>
+              </div>
+            </button>
+            <button type="button" onClick={() => handleSelect('team')} className={`dashboard-nav-btn ${currentSection === 'team' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M17 11h6"/></svg><span>Team details</span></div>
+            </button>
+            <button type="button" onClick={() => handleSelect('payment')} className={`dashboard-nav-btn ${currentSection === 'payment' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h2"/></svg><span>Payment status</span></div>
+            </button>
+            <button type="button" onClick={() => handleSelect('checkinPass')} className={`dashboard-nav-btn ${currentSection === 'checkinPass' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h3M14 7h3M7 17h3M14 17h3"/></svg><span>Pass & Food tokens</span></div>
+            </button>
+            <button type="button" onClick={() => handleSelect('mentorTickets')} className={`dashboard-nav-btn ${currentSection === 'mentorTickets' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Ask a mentor</span></div>
+            </button>
+            <button type="button" onClick={() => handleSelect('credentials')} className={`dashboard-nav-btn ${currentSection === 'credentials' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg><span>Certificates & Badges</span></div>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelect('deliverables')}
+              className={`dashboard-nav-btn ${currentSection === 'deliverables' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                  <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                </svg>
+                <span>Project submission</span>
+              </div>
+            </button>
             <button
               type="button"
               onClick={() => handleSelect('presentation')}
@@ -189,7 +310,6 @@ export default function DashboardSidebar({
                 <span>Live presentation</span>
               </div>
             </button>
-
             <button
               type="button"
               onClick={() => handleSelect('network')}
@@ -205,7 +325,6 @@ export default function DashboardSidebar({
                 <span>Wi-Fi & Network</span>
               </div>
             </button>
-
             <a
               href="/stage"
               target="_blank"
@@ -223,27 +342,6 @@ export default function DashboardSidebar({
               </div>
             </a>
           </>
-        )}
-
-        {/* Register Squad (Only for captain or participant who does not have a squad yet) */}
-        {(user?.role === 'captain' || user?.role === 'participant') && !team && (
-          <button
-            type="button"
-            onClick={() => handleSelect('register')}
-            className={`dashboard-nav-btn ${currentSection === 'register' ? 'active' : ''}`}
-          >
-            <div className="nav-btn-content">
-              <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="16"></line>
-                <line x1="8" y1="12" x2="16" y2="12"></line>
-              </svg>
-              <span>Register Squad</span>
-            </div>
-            <span className="nav-status-badge nav-status-alert">
-              +
-            </span>
-          </button>
         )}
 
         {/* Judge workspace (Strictly for judge role only) */}

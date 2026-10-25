@@ -369,6 +369,58 @@ test('PATCH /api/admin/config controls whether partnership categories accompany 
   assert.equal(resetRes.status, 200);
 });
 
+test('PATCH /api/admin/config allows admin to configure YouTube live stream URL, status, and metadata', async () => {
+  const adminHeaders = {
+    Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}`,
+    'Content-Type': 'application/json',
+  };
+
+  // 1. Invalid status rejection
+  const invalidStatusRes = await app.request('/api/admin/config', {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ live_stream_status: 'broadcasting_somewhere' }),
+  }, mockEnv);
+  assert.equal(invalidStatusRes.status, 400);
+
+  // 2. Successful update with YouTube URL and status
+  const updateRes = await app.request('/api/admin/config', {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      live_stream_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      live_stream_title: 'VAYUTHON 2026: Official Grand Finale Stream',
+      live_stream_status: 'live',
+      live_stream_description: 'Broadcasting live from Auditorium Hall A',
+    }),
+  }, mockEnv);
+  assert.equal(updateRes.status, 200);
+  const updatedBody = await updateRes.json();
+  assert.equal(updatedBody.config.live_stream_url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  assert.equal(updatedBody.config.live_stream_status, 'live');
+  assert.equal(updatedBody.config.live_stream_title, 'VAYUTHON 2026: Official Grand Finale Stream');
+
+  // 3. GET /api/config returns live stream fields
+  const getRes = await app.request('/api/config', {}, mockEnv);
+  assert.equal(getRes.status, 200);
+  const getBody = await getRes.json();
+  assert.equal(getBody.config.liveStreamUrl, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  assert.equal(getBody.config.liveStreamStatus, 'live');
+  assert.equal(getBody.config.liveStreamTitle, 'VAYUTHON 2026: Official Grand Finale Stream');
+
+  // 4. Reset to standby / clean state
+  const resetRes = await app.request('/api/admin/config', {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      live_stream_url: '',
+      live_stream_status: 'standby',
+      live_stream_title: 'VAYUTHON 2026 Grand Finale & Main Dais Live Stream',
+    }),
+  }, mockEnv);
+  assert.equal(resetRes.status, 200);
+});
+
 // ----------------------------------------------------------------------------
 // 2. Admin Authentication Tests
 // ----------------------------------------------------------------------------

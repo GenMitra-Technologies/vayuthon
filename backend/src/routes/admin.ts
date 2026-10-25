@@ -256,6 +256,10 @@ adminRouter.patch('/config', async (c) => {
     'registration_open_at',
     'registration_close_at',
     'submission_deadline',
+    'live_stream_url',
+    'live_stream_title',
+    'live_stream_status',
+    'live_stream_description',
   ];
 
   const timestampFields = new Set([
@@ -292,6 +296,22 @@ adminRouter.patch('/config', async (c) => {
 
   // Verify event-time invariants across current config and incoming updates
   const currentConfig = await db.getEventConfig(editionSlug);
+  if ('live_stream_status' in filteredUpdates && filteredUpdates.live_stream_status !== null) {
+    const rawStatus = String(filteredUpdates.live_stream_status).toLowerCase().trim();
+    if (!['live', 'standby', 'offline'].includes(rawStatus)) {
+      return c.json({ success: false, error: "live_stream_status must be 'live', 'standby', or 'offline'." }, 400);
+    }
+    filteredUpdates.live_stream_status = rawStatus;
+  }
+  if ('live_stream_url' in filteredUpdates) {
+    filteredUpdates.live_stream_url = filteredUpdates.live_stream_url ? String(filteredUpdates.live_stream_url).trim() : '';
+  }
+  if ('live_stream_title' in filteredUpdates) {
+    filteredUpdates.live_stream_title = filteredUpdates.live_stream_title ? String(filteredUpdates.live_stream_title).trim() : '';
+  }
+  if ('live_stream_description' in filteredUpdates) {
+    filteredUpdates.live_stream_description = filteredUpdates.live_stream_description ? String(filteredUpdates.live_stream_description).trim() : '';
+  }
   if ('public_checkout_enabled' in filteredUpdates && typeof filteredUpdates.public_checkout_enabled !== 'boolean') {
     return c.json({ success: false, error: 'public_checkout_enabled must be a boolean.' }, 400);
   }
