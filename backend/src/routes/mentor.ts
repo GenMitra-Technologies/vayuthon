@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
+import { UpdateMentorTicketSchema } from '../types/index.ts';
 
 export const mentorRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -48,3 +49,58 @@ mentorRouter.get('/teams', async (c) => {
     return c.json({ success: false, error: err.message }, 500);
   }
 });
+
+/**
+ * GET /api/mentor/tickets
+ * Live ticket dispatch queue for mentors
+ */
+mentorRouter.get('/tickets', async (c) => {
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const tickets = await db.getMentorTickets(editionSlug);
+    return c.json({ success: true, tickets });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * PATCH /api/mentor/tickets/:id/claim
+ * Mentor claims a ticket
+ */
+mentorRouter.patch('/tickets/:id/claim', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const ticketId = c.req.param('id');
+
+  try {
+    const ticket = await db.claimMentorTicket(ticketId, user.id);
+    return c.json({ success: true, ticket });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * PATCH /api/mentor/tickets/:id/resolve
+ * Mentor resolves a ticket with optional notes
+ */
+mentorRouter.patch('/tickets/:id/resolve', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const ticketId = c.req.param('id');
+
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const parsed = UpdateMentorTicketSchema.safeParse(body);
+    const notes = parsed.success ? parsed.data.resolutionNotes : undefined;
+
+    const ticket = await db.resolveMentorTicket(ticketId, user.id, notes);
+    return c.json({ success: true, ticket });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+

@@ -8,7 +8,11 @@ import {
   UpdateJudgeExpertiseSchema,
   UpdateSquadDomainsSchema,
   AutoAssignJudgesSchema,
-  LockPodiumSchema
+  LockPodiumSchema,
+  GenerateCredentialsSchema,
+  InitDeliberationSchema,
+  CertifyDeliberationSchema,
+  UpdateRedemptionConfigSchema
 } from '../types/index.ts';
 
 export const adminRouter = new Hono<{ Bindings: Record<string, string> }>();
@@ -1301,5 +1305,156 @@ adminRouter.post('/event/release-feedback', async (c) => {
     return c.json({ success: false, error: err.message }, 400);
   }
 });
+
+/**
+ * POST /api/admin/credentials/generate
+ * Generates verifiable digital credentials for participants and winners
+ */
+adminRouter.post('/credentials/generate', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const parsed = GenerateCredentialsSchema.safeParse(body);
+    const overwrite = parsed.success ? parsed.data.overwrite : false;
+
+    const result = await db.generateVerifiableCredentials(editionSlug, overwrite);
+    return c.json({
+      ...result,
+      message: `Successfully generated ${result.issuedCount} verifiable digital credentials.`,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/deliberation/init
+ * Initializes Grand Finale Jury Deliberation session
+ */
+adminRouter.post('/deliberation/init', async (c) => {
+  const user = c.get('user');
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const body = await c.req.json();
+    const parsed = InitDeliberationSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Validation failed', details: parsed.error.issues }, 400);
+    }
+
+    const session = await db.initJuryDeliberation(
+      editionSlug,
+      parsed.data.topSquadIds,
+      parsed.data.title,
+      user.id
+    );
+
+    return c.json({ success: true, session });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * GET /api/admin/deliberation/current
+ * Active Grand Finale jury deliberation session
+ */
+adminRouter.get('/deliberation/current', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const session = await db.getCurrentJuryDeliberation(editionSlug);
+    return c.json({ success: true, session });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/deliberation/certify
+ * Certifies Grand Finale deliberation podium
+ */
+adminRouter.post('/deliberation/certify', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+
+  try {
+    const body = await c.req.json();
+    const parsed = CertifyDeliberationSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Validation failed', details: parsed.error.issues }, 400);
+    }
+
+    const session = await db.certifyJuryDeliberation(
+      parsed.data.deliberationId,
+      parsed.data.podium,
+      user.id
+    );
+
+    return c.json({ success: true, session, message: 'Grand Finale podium successfully certified!' });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * GET /api/admin/redemptions/stats
+ * Get overall meal and swag redemption breakdown
+ */
+adminRouter.get('/redemptions/stats', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const stats = await db.getRedemptionStats(editionSlug);
+    return c.json({ success: true, stats });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/admin/redemptions/config
+ * Get configurable redemption items
+ */
+adminRouter.get('/redemptions/config', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const items = await db.getRedemptionItems(editionSlug);
+    return c.json({ success: true, items });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * PUT /api/admin/redemptions/config
+ * Update configurable redemption items (add/remove meals, change allowances, toggle active)
+ */
+adminRouter.put('/redemptions/config', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const body = await c.req.json();
+    const parsed = UpdateRedemptionConfigSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Validation failed', details: parsed.error.issues }, 400);
+    }
+
+    const updated = await db.updateRedemptionItems(editionSlug, parsed.data.items);
+    return c.json({ success: true, items: updated, message: 'Redemption items configuration updated successfully!' });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+
 
 

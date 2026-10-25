@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
-import { SubmitEvaluationInputSchema } from '../types/index.ts';
+import { SubmitEvaluationInputSchema, DeliberationVoteSchema } from '../types/index.ts';
 
 export const judgeRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -19,7 +19,7 @@ judgeRouter.get('/teams', async (c) => {
   try {
     const editionSlug = c.env.EDITION_SLUG || '2026';
     const config = await db.getEventConfig(editionSlug);
-    if (config.status !== 'FINAL_JURY' && config.status !== 'EVALUATION') {
+    if (config.status !== 'FINAL_JURY' && config.status !== 'EVALUATION' && config.status !== 'FLOOR_EVALUATION') {
       return c.json({
         success: true,
         stageOpen: false,
@@ -107,3 +107,48 @@ judgeRouter.post('/evaluate', async (c) => {
     return c.json({ success: false, error: message }, isAccessDenied ? 403 : 500);
   }
 });
+
+/**
+ * GET /api/judge/deliberation/current
+ * Active Grand Finale jury deliberation session
+ */
+judgeRouter.get('/deliberation/current', async (c) => {
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const session = await db.getCurrentJuryDeliberation(editionSlug);
+    return c.json({ success: true, session });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/judge/deliberation/vote
+ * Judge casts vote in deliberation round
+ */
+judgeRouter.post('/deliberation/vote', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+
+  try {
+    const body = await c.req.json();
+    const parsed = DeliberationVoteSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Validation failed', details: parsed.error.issues }, 400);
+    }
+
+    const vote = await db.castJuryDeliberationVote(
+      parsed.data.deliberationId,
+      user.id,
+      parsed.data.selectedSquadId,
+      parsed.data.rationale
+    );
+
+    return c.json({ success: true, vote });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+

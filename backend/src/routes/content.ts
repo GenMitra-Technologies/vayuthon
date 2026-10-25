@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
+import { CommunityVoteSchema } from '../types/index.ts';
 
 export const contentRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -106,4 +107,83 @@ contentRouter.get('/results', async (c) => {
   const results = await db.getPublicOfficialResults(editionSlug);
   return c.json(results);
 });
+
+/**
+ * GET /api/content/showcase
+ * Public project expo gallery
+ */
+contentRouter.get('/showcase', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const squads = await db.getShowcaseSquads(editionSlug);
+    return c.json({ success: true, squads });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/content/showcase/vote
+ * Community choice voting (anti-sybil via participant token or visitor ID)
+ */
+contentRouter.post('/showcase/vote', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const body = await c.req.json();
+    const parsed = CommunityVoteSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Validation failed', details: parsed.error.issues }, 400);
+    }
+
+    const result = await db.castCommunityVote(
+      editionSlug,
+      parsed.data.voterToken,
+      parsed.data.squadId
+    );
+
+    return c.json(result);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * GET /api/content/verify/:id
+ * Public verification endpoint for digital credentials
+ */
+contentRouter.get('/verify/:id', async (c) => {
+  const certId = c.req.param('id').trim();
+  const db = new DatabaseService(c.env);
+
+  try {
+    const cred = await db.getVerifiableCredentialById(certId);
+    if (!cred) {
+      return c.json({ success: false, error: 'Credential not found or invalid.' }, 404);
+    }
+    return c.json({ success: true, credential: cred });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/content/redemptions/items
+ * Configured meal and swag redemption catalog
+ */
+contentRouter.get('/redemptions/items', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const items = await db.getRedemptionItems(editionSlug);
+    return c.json({ success: true, items });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+
 

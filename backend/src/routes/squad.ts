@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
-import { SubmitProjectInputSchema, SubmitPresentationRankingSchema } from '../types/index.ts';
+import { SubmitProjectInputSchema, SubmitPresentationRankingSchema, CreateMentorTicketSchema } from '../types/index.ts';
 import { RegisterTeamInputSchema } from '../types/index.ts';
 import { PaymentService } from '../services/payment-service.ts';
 
@@ -563,5 +563,89 @@ squadRouter.get('/feedback', async (c) => {
     return c.json({ success: false, error: err.message }, isDenied ? 403 : 500);
   }
 });
+
+/**
+ * POST /api/squad/tickets
+ * Creates an urgent mentor dispatch / help ticket
+ */
+squadRouter.post('/tickets', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const team = await db.getTeamForUser(user.id, user.email, 'id');
+    if (!team) {
+      return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
+    }
+
+    const body = await c.req.json();
+    const parsed = CreateMentorTicketSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Validation failed', details: parsed.error.issues }, 400);
+    }
+
+    const ticket = await db.createMentorTicket(team.id, editionSlug, parsed.data, user.id);
+    return c.json({ success: true, ticket }, 201);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/squad/tickets
+ * Gets help tickets submitted by this squad
+ */
+squadRouter.get('/tickets', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const team = await db.getTeamForUser(user.id, user.email, 'id');
+    if (!team) {
+      return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
+    }
+
+    const tickets = await db.getMentorTickets(editionSlug, team.id);
+    return c.json({ success: true, tickets });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/squad/redemptions
+ * Returns redeemed meal/swag items for this participant
+ */
+squadRouter.get('/redemptions', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+
+  try {
+    const redemptions = await db.getParticipantRedemptions(user.id);
+    return c.json({ success: true, redemptions });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/squad/credentials
+ * Returns issued verifiable credentials for this participant
+ */
+squadRouter.get('/credentials', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const credentials = await db.getParticipantCredentials(user.email, editionSlug);
+    return c.json({ success: true, credentials });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
 
 

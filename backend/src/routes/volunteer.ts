@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
+import { RedeemItemSchema } from '../types/index.ts';
 
 export const volunteerRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -115,3 +116,50 @@ volunteerRouter.post('/visitors/:publicId/verify', async (c) => {
     return c.json({ success: false, error: err.message || 'Unable to verify this visitor.' }, 500);
   }
 });
+
+/**
+ * Redeem meal or swag item using builder's QR/token
+ * POST /api/volunteer/redeem
+ */
+volunteerRouter.post('/redeem', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const body = await c.req.json();
+    const parsed = RedeemItemSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Validation failed', details: parsed.error.issues }, 400);
+    }
+
+    const result = await db.redeemItem(
+      editionSlug,
+      parsed.data.participantToken,
+      parsed.data.itemType,
+      user.id,
+      parsed.data.notes
+    );
+
+    return c.json(result);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * Get live redemption stats for catering and logistics
+ * GET /api/volunteer/redemptions/stats
+ */
+volunteerRouter.get('/redemptions/stats', async (c) => {
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const stats = await db.getRedemptionStats(editionSlug);
+    return c.json({ success: true, stats });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
