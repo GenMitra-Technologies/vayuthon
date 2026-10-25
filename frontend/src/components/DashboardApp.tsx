@@ -106,6 +106,37 @@ export const isTabAllowedForRole = (role?: string, tab?: DashboardTab): boolean 
   return !!tab && allowed.includes(tab);
 };
 
+export const parseDashboardHash = (
+  hashStr: string,
+  role?: string
+): { tab: DashboardTab; adminSub?: AdminSubView } => {
+  const effectiveRole = role || 'participant';
+  const clean = hashStr.replace(/^#/, '').trim();
+  if (!clean) {
+    return { tab: getDefaultTabForRole(effectiveRole) };
+  }
+
+  // Handle admin subviews (e.g. admin/squads or admin-squads or admin?sub=squads)
+  if (clean.startsWith('admin')) {
+    let sub: AdminSubView = 'dashboard';
+    if (clean.includes('/')) {
+      sub = (clean.split('/')[1] || 'dashboard') as AdminSubView;
+    } else if (clean.includes('-') && clean !== 'admin') {
+      sub = (clean.split('-')[1] || 'dashboard') as AdminSubView;
+    } else if (clean.includes('?')) {
+      const params = new URLSearchParams(clean.split('?')[1]);
+      sub = (params.get('sub') || params.get('view') || 'dashboard') as AdminSubView;
+    }
+    return { tab: 'admin', adminSub: sub };
+  }
+
+  const baseTab = clean.split(/[\/\?#&]/)[0] as DashboardTab;
+  if (isTabAllowedForRole(effectiveRole, baseTab)) {
+    return { tab: baseTab };
+  }
+  return { tab: getDefaultTabForRole(effectiveRole) };
+};
+
 export default function DashboardApp() {
   const apiBase =
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
@@ -126,7 +157,20 @@ export default function DashboardApp() {
   // freshly authenticated user back to another role's tab.
   const currentRoleRef = useRef<string>('participant');
   const [token, setToken] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<DashboardTab>('squad');
+  const [activeTab, setActiveTab] = useState<DashboardTab>(() => {
+    if (typeof window === 'undefined') return 'squad';
+    try {
+      const stored = localStorage.getItem('vayuthon_user');
+      const role = stored ? JSON.parse(stored)?.role || 'participant' : 'participant';
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('action') === 'register' && isTabAllowedForRole(role, 'register')) {
+        return 'register';
+      }
+      return parseDashboardHash(window.location.hash, role).tab;
+    } catch (e) {
+      return 'squad';
+    }
+  });
   const [loading, setLoading] = useState(true);
   const [team, setTeam] = useState<TeamData | null>(null);
   const [checkInPass, setCheckInPass] = useState<{ token: string; name: string; checkedInAt?: string | null; teamName?: string | null } | null>(null);
@@ -141,7 +185,22 @@ export default function DashboardApp() {
   const [volunteerSummary, setVolunteerSummary] = useState({ totalParticipants: 0, checkedInCount: 0, pendingCount: 0 });
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
   const [adminRegistrations, setAdminRegistrations] = useState<any[]>([]);
-  const [adminSubView, setAdminSubView] = useState<AdminSubView>('dashboard');
+  const [adminSubView, setAdminSubView] = useState<AdminSubView>(() => {
+    if (typeof window === 'undefined') return 'dashboard';
+    try {
+      const stored = localStorage.getItem('vayuthon_user');
+      const role = stored ? JSON.parse(stored)?.role || 'participant' : 'participant';
+      if (role === 'admin') {
+        const parsed = parseDashboardHash(window.location.hash, role);
+        if (parsed.adminSub && parsed.adminSub !== 'dashboard') {
+          return parsed.adminSub;
+        }
+        const storedSub = localStorage.getItem('vayuthon_admin_subview') as AdminSubView | null;
+        if (storedSub) return storedSub;
+      }
+    } catch (e) {}
+    return 'dashboard';
+  });
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
   const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
   const [spotPaymentMode, setSpotPaymentMode] = useState<'portal' | 'cash' | 'both'>('both');
@@ -205,26 +264,15 @@ export default function DashboardApp() {
     }
     currentRoleRef.current = initialRole;
 
-    const defaultRoleTab = getDefaultTabForRole(initialRole);
-    let targetTab: DashboardTab = defaultRoleTab;
-
-    try {
-      const urlParams = new URLSearchParams(window.location.search);
-      const hash = window.location.hash.replace('#', '') as DashboardTab;
-      if ((urlParams.get('action') === 'register' || hash === 'register') && isTabAllowedForRole(initialRole, 'register')) {
-        targetTab = 'register';
-      } else if (hash && isTabAllowedForRole(initialRole, hash)) {
-        targetTab = hash;
-      } else {
-        targetTab = defaultRoleTab;
-      }
-    } catch (e) {
-      targetTab = defaultRoleTab;
+    const parsed = parseDashboardHash(window.location.hash, initialRole);
+    let targetTab: DashboardTab = parsed.tab;
+    const urlParams = new URLSearchParams(window.location.search);
+    if ((urlParams.get('action') === 'register' || window.location.hash === '#register') && isTabAllowedForRole(initialRole, 'register')) {
+      targetTab = 'register';
     }
-
     setActiveTab(targetTab);
-    if (window.location.hash !== `#${targetTab}`) {
-      window.location.hash = targetTab;
+    if (parsed.adminSub) {
+      setAdminSubView(parsed.adminSub);
     }
 
     const handleSwitchTab = (e: any) => {
@@ -241,14 +289,11 @@ export default function DashboardApp() {
     };
 
     const handleHashChange = () => {
-      const hash = window.location.hash.replace('#', '') as DashboardTab;
       const currentRole = currentRoleRef.current;
-      if (isTabAllowedForRole(currentRole, hash)) {
-        setActiveTab(hash);
-      } else {
-        const fallback = getDefaultTabForRole(currentRole);
-        setActiveTab(fallback);
-        window.location.hash = fallback;
+      const parsed = parseDashboardHash(window.location.hash, currentRole);
+      setActiveTab(parsed.tab);
+      if (parsed.adminSub) {
+        setAdminSubView(parsed.adminSub);
       }
     };
 
@@ -293,14 +338,18 @@ export default function DashboardApp() {
     );
   }, [activeTab, user, team, judgeAssignmentCount, mentorAssignmentCount, volunteerSummary.totalParticipants]);
 
-  // Some dashboard controls intentionally set a sub-view and active tab in one
-  // action (for example, Admin → Event Config). Keep those direct controls
-  // deep-linkable too, rather than leaving the previous role's hash in place.
+  // Deep-linkable hash synchronization for active tab and admin subviews
   useEffect(() => {
     if (!user || !isTabAllowedForRole(user.role, activeTab)) return;
-    const expectedHash = `#${activeTab}`;
-    if (window.location.hash !== expectedHash) window.location.hash = activeTab;
-  }, [activeTab, user?.role]);
+    let expectedHash = `#${activeTab}`;
+    if (activeTab === 'admin') {
+      expectedHash = adminSubView && adminSubView !== 'dashboard' ? `#admin/${adminSubView}` : '#admin';
+      localStorage.setItem('vayuthon_admin_subview', adminSubView);
+    }
+    if (window.location.hash !== expectedHash) {
+      window.location.hash = expectedHash.replace(/^#/, '');
+    }
+  }, [activeTab, adminSubView, user?.role]);
 
   const fetchMe = async (authToken: string) => {
     try {

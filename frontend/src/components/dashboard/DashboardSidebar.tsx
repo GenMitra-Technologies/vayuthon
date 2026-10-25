@@ -47,6 +47,19 @@ export default function DashboardSidebar({
       window.location.hash = section;
     }
   };
+
+  const handleAdminSubSelect = (subView: AdminSubView) => {
+    setActiveSection?.('admin');
+    setActiveTab?.('admin');
+    setAdminSubView?.(subView);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('vayuthon_admin_subview', subView);
+      const targetHash = subView === 'dashboard' ? 'admin' : `admin/${subView}`;
+      if (window.location.hash !== `#${targetHash}`) {
+        window.location.hash = targetHash;
+      }
+    }
+  };
   const roleStyles: Record<string, { bg: string; text: string; border: string }> = {
     admin: { bg: '#FEE2E2', text: '#DC2626', border: '#FCA5A5' },
     judge: { bg: '#EEF2FF', text: '#4F46E5', border: '#C7D2FE' },
@@ -349,11 +362,7 @@ export default function DashboardSidebar({
             {/* 1. Dashboard (Mission Control) */}
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('dashboard');
-              }}
+              onClick={() => handleAdminSubSelect('dashboard')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && (adminSubView === 'dashboard' || !adminSubView) ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -373,11 +382,7 @@ export default function DashboardSidebar({
             {/* 2. Squads */}
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('squads');
-              }}
+              onClick={() => handleAdminSubSelect('squads')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'squads' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -397,11 +402,7 @@ export default function DashboardSidebar({
             {/* 3. Users */}
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('users');
-              }}
+              onClick={() => handleAdminSubSelect('users')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'users' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -417,11 +418,7 @@ export default function DashboardSidebar({
 
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('visitors');
-              }}
+              onClick={() => handleAdminSubSelect('visitors')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'visitors' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -432,11 +429,7 @@ export default function DashboardSidebar({
 
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('collections');
-              }}
+              onClick={() => handleAdminSubSelect('collections')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'collections' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -447,11 +440,7 @@ export default function DashboardSidebar({
 
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('redemptions');
-              }}
+              onClick={() => handleAdminSubSelect('redemptions')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'redemptions' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -464,11 +453,7 @@ export default function DashboardSidebar({
             <div className="dash-nav-group-label">Event setup</div>
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('config');
-              }}
+              onClick={() => handleAdminSubSelect('config')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'config' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -482,11 +467,7 @@ export default function DashboardSidebar({
 
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('payments');
-              }}
+              onClick={() => handleAdminSubSelect('payments')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'payments' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -497,11 +478,7 @@ export default function DashboardSidebar({
 
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('coordinatorOps');
-              }}
+              onClick={() => handleAdminSubSelect('coordinatorOps')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'coordinatorOps' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -513,11 +490,7 @@ export default function DashboardSidebar({
             {/* 5. Schedule */}
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('schedule');
-              }}
+              onClick={() => handleAdminSubSelect('schedule')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'schedule' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -532,11 +505,7 @@ export default function DashboardSidebar({
             {/* 6. Prizes */}
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('prizes');
-              }}
+              onClick={() => handleAdminSubSelect('prizes')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'prizes' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -552,11 +521,7 @@ export default function DashboardSidebar({
             <div className="dash-nav-group-label">Content & communication</div>
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('sponsors');
-              }}
+              onClick={() => handleAdminSubSelect('sponsors')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'sponsors' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -570,11 +535,7 @@ export default function DashboardSidebar({
             {/* 8. Rules */}
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('rules');
-              }}
+              onClick={() => handleAdminSubSelect('rules')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'rules' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -589,11 +550,7 @@ export default function DashboardSidebar({
             {/* 9. Announcements */}
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('announcements');
-              }}
+              onClick={() => handleAdminSubSelect('announcements')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'announcements' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -609,11 +566,7 @@ export default function DashboardSidebar({
             <div className="dash-nav-group-label">Judging & Finale</div>
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('deliberation');
-              }}
+              onClick={() => handleAdminSubSelect('deliberation')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'deliberation' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -623,11 +576,7 @@ export default function DashboardSidebar({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('credentials');
-              }}
+              onClick={() => handleAdminSubSelect('credentials')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'credentials' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
@@ -637,11 +586,7 @@ export default function DashboardSidebar({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setActiveSection?.('admin');
-                setActiveTab?.('admin');
-                setAdminSubView?.('presentation');
-              }}
+              onClick={() => handleAdminSubSelect('presentation')}
               className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'presentation' ? 'active' : ''}`}
             >
               <div className="nav-btn-content">
