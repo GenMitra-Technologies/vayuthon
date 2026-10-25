@@ -108,12 +108,16 @@ export type DashboardSection =
   | 'register'
   | 'deliverables'
   | 'presentation'
+  | 'mentorTickets'
+  | 'credentials'
+  | 'deliberation'
   | 'judge'
   | 'judgeQueue'
   | 'mentor'
   | 'mentorTeams'
   | 'volunteer'
   | 'volunteerScan'
+  | 'volunteerRedeem'
   | 'volunteerVisitors'
   | 'volunteerRoster'
   | 'onboarder'
@@ -143,7 +147,10 @@ export type AdminSubView =
   | 'sponsors'
   | 'rules'
   | 'announcements'
-  | 'presentation';
+  | 'presentation'
+  | 'deliberation'
+  | 'redemptions'
+  | 'credentials';
 
 export interface StatusNotification {
   type: 'success' | 'error';

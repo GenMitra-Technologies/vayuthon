@@ -184,7 +184,7 @@ export default function SquadPresentationView({
 
   if (loading) {
     return (
-      <div style={{ padding: '36px', textAlign: 'center', color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+      <div style={{ padding: '36px', textAlign: 'center', color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
         Connecting to live presentation stage…
       </div>
     );
@@ -208,7 +208,7 @@ export default function SquadPresentationView({
         <div>
           <div style={{
             fontSize: '10px',
-            fontFamily: "'Fira Code', monospace",
+            fontFamily: "'JetBrains Mono', monospace",
             fontWeight: 800,
             color: '#FF5500',
             letterSpacing: '0.08em',
@@ -216,7 +216,7 @@ export default function SquadPresentationView({
           }}>
             // STAGE ROUND • PEER EVALUATION
           </div>
-          <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
+          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
             Live Presentation & Peer Ranking
           </h2>
           <p style={{ color: '#64748B', fontSize: '13px', margin: '4px 0 0 0' }}>
@@ -229,7 +229,7 @@ export default function SquadPresentationView({
         {/* Live Stage Pill */}
         <span style={{
           fontSize: '11px',
-          fontFamily: "'Fira Code', monospace",
+          fontFamily: "'JetBrains Mono', monospace",
           fontWeight: 700,
           padding: '4px 10px',
           borderRadius: '6px',
@@ -255,7 +255,7 @@ export default function SquadPresentationView({
           padding: '12px 16px',
           borderRadius: '8px',
           fontSize: '13px',
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
+          fontFamily: "'Inter', sans-serif",
           fontWeight: 600,
           background: msg.type === 'success' ? '#ECFDF5' : '#FEF2F2',
           border: `1px solid ${msg.type === 'success' ? '#10B981' : '#EF4444'}`,
@@ -292,7 +292,7 @@ export default function SquadPresentationView({
           </div>
           <div style={{
             fontSize: '11px',
-            fontFamily: "'Fira Code', monospace",
+            fontFamily: "'JetBrains Mono', monospace",
             fontWeight: 800,
             color: '#FF5500',
             textTransform: 'uppercase',
@@ -301,7 +301,7 @@ export default function SquadPresentationView({
           }}>
             // YOUR SQUAD IS LIVE ON STAGE
           </div>
-          <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '24px', fontWeight: 800, color: '#0B0F19', marginBottom: '8px' }}>
+          <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '24px', fontWeight: 800, color: '#0B0F19', marginBottom: '8px' }}>
             {presenting.teamName}
           </h3>
           <p style={{ color: '#475569', fontSize: '14px', maxWidth: '540px', margin: '0 auto 16px', lineHeight: 1.5 }}>
@@ -315,7 +315,7 @@ export default function SquadPresentationView({
             padding: '8px 16px',
             fontSize: '12px',
             color: '#64748B',
-            fontFamily: "'Fira Code', monospace",
+            fontFamily: "'JetBrains Mono', monospace",
           }}>
             Project: {presenting.problemStatement}
           </div>
@@ -335,12 +335,12 @@ export default function SquadPresentationView({
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '22px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
+                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '22px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
                   {presenting.teamName}
                 </h3>
                 <span style={{
                   fontSize: '10.5px',
-                  fontFamily: "'Fira Code', monospace",
+                  fontFamily: "'JetBrains Mono', monospace",
                   fontWeight: 700,
                   textTransform: 'uppercase',
                   padding: '2px 8px',
@@ -353,7 +353,7 @@ export default function SquadPresentationView({
               </div>
               <span style={{
                 fontSize: '10.5px',
-                fontFamily: "'Fira Code', monospace",
+                fontFamily: "'JetBrains Mono', monospace",
                 fontWeight: 700,
                 padding: '3px 8px',
                 borderRadius: '4px',
@@ -381,7 +381,7 @@ export default function SquadPresentationView({
                 {Array.isArray(presenting.submission?.techStack) && presenting.submission.techStack.map((tech: string, i: number) => (
                   <span key={i} style={{
                     fontSize: '11px',
-                    fontFamily: "'Fira Code', monospace",
+                    fontFamily: "'JetBrains Mono', monospace",
                     background: '#F1F5F9',
                     color: '#475569',
                     padding: '2px 8px',
@@ -456,7 +456,7 @@ export default function SquadPresentationView({
               <div>
                 <div style={{
                   fontSize: '10px',
-                  fontFamily: "'Fira Code', monospace",
+                  fontFamily: "'JetBrains Mono', monospace",
                   fontWeight: 800,
                   color: '#4F46E5',
                   letterSpacing: '0.08em',
@@ -464,7 +464,7 @@ export default function SquadPresentationView({
                 }}>
                   // PARTICIPANT BALLOT
                 </div>
-                <h4 style={{ fontFamily: "'Syne', sans-serif", fontSize: '17px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
+                <h4 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '17px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
                   Rank This Presentation
                 </h4>
               </div>
@@ -472,7 +472,7 @@ export default function SquadPresentationView({
               {myRanking && (
                 <span style={{
                   fontSize: '11px',
-                  fontFamily: "'Fira Code', monospace",
+                  fontFamily: "'JetBrains Mono', monospace",
                   fontWeight: 700,
                   padding: '3px 8px',
                   borderRadius: '5px',
@@ -515,12 +515,12 @@ export default function SquadPresentationView({
                 return (
                   <div key={c.key} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <label style={{ fontSize: '13px', fontWeight: 700, color: '#0B0F19', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                      <label style={{ fontSize: '13px', fontWeight: 700, color: '#0B0F19', fontFamily: "'Inter', sans-serif" }}>
                         {c.label}
                       </label>
                       <span style={{
                         fontSize: '12px',
-                        fontFamily: "'Fira Code', monospace",
+                        fontFamily: "'JetBrains Mono', monospace",
                         fontWeight: 700,
                         color: currentScore ? '#FF5500' : '#94A3B8',
                       }}>
@@ -547,7 +547,7 @@ export default function SquadPresentationView({
                               height: '42px',
                               borderRadius: '8px',
                               fontSize: '14px',
-                              fontFamily: "'Fira Code', monospace",
+                              fontFamily: "'JetBrains Mono', monospace",
                               fontWeight: 800,
                               cursor: 'pointer',
                               border: isSelected ? '2px solid #0B0F19' : '1px solid #CBD5E1',
@@ -570,7 +570,7 @@ export default function SquadPresentationView({
             {/* Optional Feedback */}
             {config.allowFeedback && (
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '6px', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '6px', fontFamily: "'Inter', sans-serif" }}>
                   Constructive Notes (Optional & Anonymous)
                 </label>
                 <textarea
@@ -639,7 +639,7 @@ export default function SquadPresentationView({
                 👁
               </div>
               <div>
-                <h4 style={{ fontFamily: "'Syne', sans-serif", fontSize: '16px', fontWeight: 800, color: '#0B0F19', margin: '0 0 4px 0' }}>
+                <h4 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '16px', fontWeight: 800, color: '#0B0F19', margin: '0 0 4px 0' }}>
                   Stage Presentation Observer Mode
                 </h4>
                 <p style={{ color: '#64748B', fontSize: '13px', margin: 0, lineHeight: 1.5 }}>
@@ -676,7 +676,7 @@ export default function SquadPresentationView({
           }}>
             ⏸️
           </div>
-          <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19', marginBottom: '6px' }}>
+          <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19', marginBottom: '6px' }}>
             Stage Presentation Standby
           </h3>
           <p style={{ color: '#64748B', fontSize: '13.5px', maxWidth: '480px', margin: '0 auto', lineHeight: 1.5 }}>
@@ -696,7 +696,7 @@ export default function SquadPresentationView({
         }}>
           <div style={{
             fontSize: '10px',
-            fontFamily: "'Fira Code', monospace",
+            fontFamily: "'JetBrains Mono', monospace",
             fontWeight: 800,
             color: '#FF5500',
             letterSpacing: '0.08em',
@@ -704,7 +704,7 @@ export default function SquadPresentationView({
           }}>
             // OFFICIAL SCORE REVEAL
           </div>
-          <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: '0 0 4px 0' }}>
+          <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: '0 0 4px 0' }}>
             Final Presentation Peer Scores
           </h3>
           <p style={{ color: '#64748B', fontSize: '13px', margin: '0 0 16px 0' }}>
@@ -720,11 +720,11 @@ export default function SquadPresentationView({
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
                   <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
-                    <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>RANK</th>
-                    <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD</th>
-                    <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>PROBLEM STATEMENT</th>
-                    <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>TRACK</th>
-                    <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>FINAL PEER SCORE</th>
+                    <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>RANK</th>
+                    <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD</th>
+                    <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>PROBLEM STATEMENT</th>
+                    <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>TRACK</th>
+                    <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>FINAL PEER SCORE</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -734,7 +734,7 @@ export default function SquadPresentationView({
                     const isTop3 = idx === 2;
                     return (
                       <tr key={r.teamId} style={{ borderBottom: '1px solid #E2E8F0', background: isTop1 ? '#FFFDF7' : undefined }}>
-                        <td style={{ padding: '10px 12px', fontWeight: 800, fontFamily: "'Fira Code', monospace" }}>
+                        <td style={{ padding: '10px 12px', fontWeight: 800, fontFamily: "'JetBrains Mono', monospace" }}>
                           {isTop1 ? '🥇 #1' : isTop2 ? '🥈 #2' : isTop3 ? '🥉 #3' : `#${r.rank || idx + 1}`}
                         </td>
                         <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0B0F19' }}>
@@ -746,7 +746,7 @@ export default function SquadPresentationView({
                         <td style={{ padding: '10px 12px' }}>
                           <span style={{
                             fontSize: '10px',
-                            fontFamily: "'Fira Code', monospace",
+                            fontFamily: "'JetBrains Mono', monospace",
                             textTransform: 'uppercase',
                             background: '#F1F5F9',
                             padding: '2px 6px',
@@ -755,7 +755,7 @@ export default function SquadPresentationView({
                             {r.medium || 'Hybrid'}
                           </span>
                         </td>
-                        <td style={{ padding: '10px 12px', fontWeight: 800, color: '#FF5500', fontFamily: "'Fira Code', monospace", fontSize: '14px' }}>
+                        <td style={{ padding: '10px 12px', fontWeight: 800, color: '#FF5500', fontFamily: "'JetBrains Mono', monospace", fontSize: '14px' }}>
                           {r.finalScore} / {scaleMax}
                         </td>
                       </tr>

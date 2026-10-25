@@ -162,7 +162,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
       {/* Action Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ fontSize: '12px', color: '#64748B' }}>
-          Configure podium cash, on-stage Spot Cheques, and track bounties shown on <code style={{ fontFamily: "'Fira Code', monospace" }}>/prizes</code>.
+          Configure podium cash, on-stage Spot Cheques, and track bounties shown on <code style={{ fontFamily: "'JetBrains Mono', monospace" }}>/prizes</code>.
         </div>
         <button
           type="button"
@@ -193,7 +193,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
           flexDirection: 'column',
           gap: '12px',
         }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
             New Prize / Award Category
           </div>
 
@@ -324,7 +324,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
                   <span style={{ fontSize: '24px' }}>{p.icon_or_emoji}</span>
                   <span style={{
                     fontSize: '9.5px',
-                    fontFamily: "'Fira Code', monospace",
+                    fontFamily: "'JetBrains Mono', monospace",
                     fontWeight: 800,
                     textTransform: 'uppercase',
                     padding: '2px 6px',
@@ -337,10 +337,10 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
                   </span>
                 </div>
 
-                <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+                <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
                   {p.rank_or_title}
                 </div>
-                <div style={{ fontSize: '13px', fontWeight: 800, color: '#FF5500', fontFamily: "'Fira Code', monospace", marginTop: '2px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 800, color: '#FF5500', fontFamily: "'JetBrains Mono', monospace", marginTop: '2px' }}>
                   {p.cash_amount}
                 </div>
 

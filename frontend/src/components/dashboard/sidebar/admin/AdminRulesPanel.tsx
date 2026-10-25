@@ -153,7 +153,7 @@ export default function AdminRulesPanel({ apiBase, token }: AdminRulesPanelProps
       {/* Action Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ fontSize: '12px', color: '#64748B' }}>
-          Rulebook policies and conduct sections displayed on <code style={{ fontFamily: "'Fira Code', monospace" }}>/guidelines</code>.
+          Rulebook policies and conduct sections displayed on <code style={{ fontFamily: "'JetBrains Mono', monospace" }}>/guidelines</code>.
         </div>
         <button
           type="button"
@@ -184,7 +184,7 @@ export default function AdminRulesPanel({ apiBase, token }: AdminRulesPanelProps
           flexDirection: 'column',
           gap: '12px',
         }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
             New Rulebook Section
           </div>
 
@@ -296,7 +296,7 @@ export default function AdminRulesPanel({ apiBase, token }: AdminRulesPanelProps
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{
                     fontSize: '9.5px',
-                    fontFamily: "'Fira Code', monospace",
+                    fontFamily: "'JetBrains Mono', monospace",
                     fontWeight: 800,
                     background: '#EEF2FF',
                     color: '#4F46E5',
@@ -305,7 +305,7 @@ export default function AdminRulesPanel({ apiBase, token }: AdminRulesPanelProps
                   }}>
                     SECTION {r.section_number}
                   </span>
-                  <span style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
                     {r.section_title}
                   </span>
                 </div>

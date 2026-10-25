@@ -10,6 +10,7 @@ import AdminRulesPanel from './admin/AdminRulesPanel';
 import AdminAnnouncementsPanel from './admin/AdminAnnouncementsPanel';
 import AdminVisitorPanel from './admin/AdminVisitorPanel';
 import AdminPresentationPanel from './admin/AdminPresentationPanel';
+import AdminRedemptionsPanel from './admin/AdminRedemptionsPanel';
 
 interface Participant {
   name: string;
@@ -273,87 +274,105 @@ export default function AdminPanel({
 
   const subViewHeaders: Record<AdminSubView, { tag: string; title: string; subtitle: string; showExport?: boolean }> = {
     dashboard: {
-      tag: '// OPERATIONS & GOVERNANCE HQ',
-      title: 'Mission Control Dashboard',
-      subtitle: 'Live hackathon telemetry, squad pipeline metrics, and platform operations overview.',
+      tag: 'ADMIN OVERVIEW',
+      title: 'Admin Dashboard',
+      subtitle: 'See real-time stats, team registrations, and overall hackathon progress.',
       showExport: true,
     },
     squads: {
-      tag: '// SQUAD REGISTRATION PIPELINE',
-      title: 'Squad Registrations & Rosters',
-      subtitle: 'Live squad pipeline, participant rosters, payment clearances, and submissions.',
+      tag: 'TEAM REGISTRATIONS',
+      title: 'Teams & Participants',
+      subtitle: 'View registered teams, team members, payment status, and project submissions.',
       showExport: true,
     },
     users: {
-      tag: '// IDENTITY & ROLE GOVERNANCE',
-      title: 'User Accounts & Role Permissions',
-      subtitle: 'Manage registered platform users, assign role clearances, and oversee access.',
+      tag: 'USER ACCOUNTS',
+      title: 'Users & Permissions',
+      subtitle: 'View registered users and assign roles like judge, mentor, or volunteer.',
       showExport: false,
     },
     visitors: {
-      tag: '// VISITOR ADMISSION REGISTER',
+      tag: 'VISITOR CHECK-IN',
       title: 'Visitor List',
-      subtitle: 'Review all visitor admissions recorded at onboarder desks.',
+      subtitle: 'See all guests and visitors registered at the onboarding desk.',
       showExport: false,
     },
     collections: {
-      tag: '// VISITOR COLLECTIONS',
-      title: 'Visitor Collections',
-      subtitle: 'Review cash and UPI visitor-admission collections separately from the visitor register.',
+      tag: 'VISITOR PAYMENTS',
+      title: 'Visitor Payment Collections',
+      subtitle: 'Track entry fees collected via cash or UPI from event visitors.',
       showExport: false,
     },
     config: {
-      tag: '// EVENT PARAMETERS & RUNTIME',
-      title: 'Event Configuration & Controls',
-      subtitle: 'Configure registration availability, submission deadlines, and event details.',
+      tag: 'EVENT SETTINGS',
+      title: 'Event Settings & Controls',
+      subtitle: 'Turn registrations on or off, set submission deadlines, and update event details.',
       showExport: false,
     },
     payments: {
-      tag: '// CHECKOUT & DESK COLLECTIONS',
-      title: 'Payment Settings',
-      subtitle: 'Control on-site squad checkout and visitor admission payment methods.',
+      tag: 'PAYMENT SETTINGS',
+      title: 'Payment Methods & Options',
+      subtitle: 'Enable or disable cash, UPI, or online payment options for teams and guests.',
       showExport: false,
     },
     coordinatorOps: {
-      tag: '// ON-GROUND OPERATIONS',
-      title: 'Coordinator Operations',
-      subtitle: 'Assign operational work, monitor task status, and resolve incident escalations.',
+      tag: 'EVENT COORDINATION',
+      title: 'Coordinator Tasks & Incidents',
+      subtitle: 'Assign tasks to coordinators, check progress, and address issues on the floor.',
       showExport: false,
     },
     schedule: {
-      tag: '// 24-HOUR HACKATHON TIMELINE',
-      title: 'Schedule & Milestone Management',
-      subtitle: 'Define checkpoints, mentoring windows, submission cutoff, and judging blocks.',
+      tag: 'EVENT SCHEDULE',
+      title: 'Schedule & Milestones',
+      subtitle: 'Set up hackathon checkpoints, mentoring hours, meal times, and final judging.',
       showExport: false,
     },
     prizes: {
-      tag: '// PRIZE POOL & AWARDS',
-      title: 'Prizes & Track Awards',
-      subtitle: 'Configure track bounties, prize values, and award distributions.',
+      tag: 'PRIZES & AWARDS',
+      title: 'Prizes & Awards',
+      subtitle: 'Configure track bounties, cash prizes, and awards for winning teams.',
       showExport: false,
     },
     sponsors: {
-      tag: '// PARTNERS & SPONSOR TIERS',
-      title: 'Sponsors & Brand Partnerships',
-      subtitle: 'Manage sponsor listings, tiers, links, and partner promotional assets.',
+      tag: 'PARTNERS & SPONSORS',
+      title: 'Sponsors & Partners',
+      subtitle: 'Manage partner logos, sponsorship tiers, and website links.',
       showExport: false,
     },
     rules: {
-      tag: '// GOVERNANCE & CODE OF CONDUCT',
-      title: 'Rules & Hackathon Guidelines',
-      subtitle: 'Review and update competition rules, safety requirements, and policies.',
+      tag: 'GUIDELINES',
+      title: 'Rules & Code of Conduct',
+      subtitle: 'Review and update competition rules, safety instructions, and event guidelines.',
       showExport: false,
     },
     announcements: {
-      tag: '// BROADCAST & LIVE COMMUNICATIONS',
-      title: 'Announcements & Live Ticker',
-      subtitle: 'Broadcast real-time alerts and ticker updates to builder desktops.',
+      tag: 'LIVE BROADCASTS',
+      title: 'Announcements & Live Updates',
+      subtitle: 'Post announcements and updates directly to participants’ screens.',
       showExport: false,
     },
     presentation: {
-      tag: '// DAIS PRESENTATION & STAGES',
-      title: 'Dais Presentations & Stages',
-      subtitle: 'Manage physical presentation stages, audience choice voting, judging matrix, and official podium locks.',
+      tag: 'STAGE PRESENTATIONS',
+      title: 'Stage Presentations',
+      subtitle: 'Manage presentation queues, live audience votes, and final presentation tracks.',
+      showExport: false,
+    },
+    deliberation: {
+      tag: 'FINAL WINNERS SELECTION',
+      title: 'Final Winners Selection',
+      subtitle: 'Review top team scores, compare judges’ votes, and confirm final champions.',
+      showExport: false,
+    },
+    redemptions: {
+      tag: 'FOOD & SWAG DESK',
+      title: 'Food & Swag Setup',
+      subtitle: 'Configure meal times, snack allowances, and swag limits, and check counter totals.',
+      showExport: false,
+    },
+    credentials: {
+      tag: 'CERTIFICATES & BADGES',
+      title: 'Issue Certificates & Awards',
+      subtitle: 'Generate and send official verifiable certificates to participants and winners.',
       showExport: false,
     },
   };
@@ -376,10 +395,10 @@ export default function AdminPanel({
         gap: '12px',
       }}>
         <div>
-          <span style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#DC2626', fontWeight: 800 }}>
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#DC2626', fontWeight: 800 }}>
             {currentHeader.tag}
           </span>
-          <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, margin: '2px 0 0', color: '#0B0F19' }}>
+          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, margin: '2px 0 0', color: '#0B0F19' }}>
             {currentHeader.title}
           </h2>
           <p style={{ color: '#64748B', fontSize: '12px', margin: '2px 0 0' }}>
@@ -444,10 +463,10 @@ export default function AdminPanel({
             padding: '12px 14px',
             boxShadow: '2px 2px 0 #0B0F19',
           }}>
-            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
               TOTAL SQUADS
             </div>
-            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#0B0F19', marginTop: '2px' }}>
+            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, color: '#0B0F19', marginTop: '2px' }}>
               {totalSquads}
             </div>
             <div style={{ fontSize: '10.5px', color: '#059669', fontWeight: 600, marginTop: '2px' }}>
@@ -462,10 +481,10 @@ export default function AdminPanel({
             padding: '12px 14px',
             boxShadow: '2px 2px 0 #0B0F19',
           }}>
-            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
               CONFIRMED BUILDERS
             </div>
-            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#10B981', marginTop: '2px' }}>
+            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, color: '#10B981', marginTop: '2px' }}>
               {totalBuilders}
             </div>
             <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
@@ -480,10 +499,10 @@ export default function AdminPanel({
             padding: '12px 14px',
             boxShadow: '2px 2px 0 #0B0F19',
           }}>
-            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
               HARDWARE / HYBRID
             </div>
-            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#FF5500', marginTop: '2px' }}>
+            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, color: '#FF5500', marginTop: '2px' }}>
               {hardwareHybridCount}
             </div>
             <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
@@ -498,10 +517,10 @@ export default function AdminPanel({
             padding: '12px 14px',
             boxShadow: '2px 2px 0 #0B0F19',
           }}>
-            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
               REGISTERED ACCOUNTS
             </div>
-            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#4F46E5', marginTop: '2px' }}>
+            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, color: '#4F46E5', marginTop: '2px' }}>
               {adminUsers.length}
             </div>
             <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
@@ -516,13 +535,13 @@ export default function AdminPanel({
             padding: '12px 14px',
             boxShadow: '2px 2px 0 #0B0F19',
           }}>
-            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
               EDITION
             </div>
-            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '16px', fontWeight: 800, color: '#0B0F19', marginTop: '3px' }}>
+            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '16px', fontWeight: 800, color: '#0B0F19', marginTop: '3px' }}>
               VAYUTHON 2026
             </div>
-            <div style={{ fontSize: '10px', color: '#10B981', fontWeight: 700, fontFamily: "'Fira Code', monospace" }}>
+            <div style={{ fontSize: '10px', color: '#10B981', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>
               ● RUNTIME ACTIVE
             </div>
           </div>
@@ -555,7 +574,7 @@ export default function AdminPanel({
               }}
             >
               <div style={{ fontSize: '18px', marginBottom: '4px' }}>📁</div>
-              <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
+              <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
                 Squads Pipeline
               </div>
               <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
@@ -578,7 +597,7 @@ export default function AdminPanel({
               }}
             >
               <div style={{ fontSize: '18px', marginBottom: '4px' }}>🛡️</div>
-              <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
+              <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
                 User Permissions
               </div>
               <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
@@ -601,7 +620,7 @@ export default function AdminPanel({
               }}
             >
               <div style={{ fontSize: '18px', marginBottom: '4px' }}>⚙️</div>
-              <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
+              <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
                 Event Config
               </div>
               <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
@@ -624,7 +643,7 @@ export default function AdminPanel({
               }}
             >
               <div style={{ fontSize: '18px', marginBottom: '4px' }}>📢</div>
-              <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
+              <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
                 Live Announcements
               </div>
               <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
@@ -648,7 +667,7 @@ export default function AdminPanel({
               boxShadow: '3px 3px 0 #0B0F19',
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '15px', fontWeight: 800, margin: 0 }}>
+                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '15px', fontWeight: 800, margin: 0 }}>
                   Recent Squad Registrations
                 </h3>
                 <button
@@ -736,7 +755,7 @@ export default function AdminPanel({
               boxShadow: '3px 3px 0 #0B0F19',
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '15px', fontWeight: 800, margin: 0 }}>
+                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '15px', fontWeight: 800, margin: 0 }}>
                   Recent Platform Users
                 </h3>
                 <button
@@ -906,7 +925,7 @@ export default function AdminPanel({
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
                   <thead>
-                    <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#475569' }}>
+                    <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#475569' }}>
                       <th style={{ padding: '10px 14px' }}>TEAM NAME</th>
                       <th style={{ padding: '10px 14px' }}>TRACK</th>
                       <th style={{ padding: '10px 14px' }}>CAPTAIN</th>
@@ -933,7 +952,7 @@ export default function AdminPanel({
                             <td style={{ padding: '10px 14px', fontWeight: 800, color: '#0B0F19' }}>
                               <div style={{ fontSize: '12.5px' }}>{team.teamName}</div>
                               {team.createdAt && (
-                                <div style={{ fontSize: '10px', color: '#94A3B8', fontFamily: "'Fira Code', monospace" }}>
+                                <div style={{ fontSize: '10px', color: '#94A3B8', fontFamily: "'JetBrains Mono', monospace" }}>
                                   {new Date(team.createdAt).toLocaleDateString()}
                                 </div>
                               )}
@@ -941,7 +960,7 @@ export default function AdminPanel({
 
                             <td style={{ padding: '10px 14px' }}>
                               <span style={{
-                                fontFamily: "'Fira Code', monospace",
+                                fontFamily: "'JetBrains Mono', monospace",
                                 fontSize: '9.5px',
                                 fontWeight: 800,
                                 textTransform: 'uppercase',
@@ -957,12 +976,12 @@ export default function AdminPanel({
 
                             <td style={{ padding: '10px 14px' }}>
                               <div style={{ fontWeight: 600, fontSize: '12px' }}>{team.captain.name}</div>
-                              <div style={{ fontSize: '10.5px', color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+                              <div style={{ fontSize: '10.5px', color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
                                 {team.captain.email}
                               </div>
                             </td>
 
-                            <td style={{ padding: '10px 14px', fontFamily: "'Fira Code', monospace", fontSize: '11px' }}>
+                            <td style={{ padding: '10px 14px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px' }}>
                               <span style={{ fontWeight: 700 }}>
                                 {team.participantCount || participants.length} builders
                               </span>
@@ -974,7 +993,7 @@ export default function AdminPanel({
 
                             <td style={{ padding: '10px 14px' }}>
                               <span style={{
-                                fontFamily: "'Fira Code', monospace",
+                                fontFamily: "'JetBrains Mono', monospace",
                                 fontSize: '9.5px',
                                 fontWeight: 800,
                                 padding: '2px 6px',
@@ -1015,7 +1034,7 @@ export default function AdminPanel({
                           {isExpanded && (
                             <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #CBD5E1' }}>
                               <td colSpan={7} style={{ padding: '12px 16px' }}>
-                                <div style={{ fontSize: '11px', fontWeight: 800, marginBottom: '6px', color: '#0B0F19', fontFamily: "'Syne', sans-serif" }}>
+                                <div style={{ fontSize: '11px', fontWeight: 800, marginBottom: '6px', color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
                                   ROSTER MEMBERS ({participants.length}):
                                 </div>
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
@@ -1038,7 +1057,7 @@ export default function AdminPanel({
                                           </span>
                                         )}
                                       </div>
-                                      <div style={{ color: '#64748B', fontFamily: "'Fira Code', monospace", fontSize: '10px', marginTop: '2px' }}>
+                                      <div style={{ color: '#64748B', fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', marginTop: '2px' }}>
                                         {p.email} • {p.phone || 'No phone'}
                                       </div>
                                       {(p.college || p.degree) && (
@@ -1051,7 +1070,7 @@ export default function AdminPanel({
                                 </div>
                                 <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #E2E8F0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
                                   <div>
-                                    <div style={{ fontSize: '10px', fontWeight: 800, color: '#B45309', fontFamily: "'Fira Code', monospace", marginBottom: '6px' }}>ASSIGNED MENTORS ({mentorAssignments.length})</div>
+                                    <div style={{ fontSize: '10px', fontWeight: 800, color: '#B45309', fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px' }}>ASSIGNED MENTORS ({mentorAssignments.length})</div>
                                     {mentorAssignments.length === 0 ? <div style={{ fontSize: '11px', color: '#64748B' }}>No mentor assigned.</div> : mentorAssignments.map((assignment) => (
                                       <div key={assignment.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '6px', padding: '6px 8px', marginBottom: '5px' }}>
                                         <div style={{ minWidth: 0 }}><div style={{ fontSize: '11px', fontWeight: 700, overflowWrap: 'anywhere' }}>{assignment.staff?.fullName || assignment.staff?.email || 'Assigned mentor'}</div><div style={{ fontSize: '10px', color: '#78716C', overflowWrap: 'anywhere' }}>{assignment.staff?.email}</div></div>
@@ -1060,7 +1079,7 @@ export default function AdminPanel({
                                     ))}
                                   </div>
                                   <div>
-                                    <div style={{ fontSize: '10px', fontWeight: 800, color: '#4338CA', fontFamily: "'Fira Code', monospace", marginBottom: '6px' }}>ASSIGNED JUDGES ({juryAssignments.length})</div>
+                                    <div style={{ fontSize: '10px', fontWeight: 800, color: '#4338CA', fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px' }}>ASSIGNED JUDGES ({juryAssignments.length})</div>
                                     {juryAssignments.length === 0 ? <div style={{ fontSize: '11px', color: '#64748B' }}>No judge assigned.</div> : juryAssignments.map((assignment) => (
                                       <div key={assignment.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center', background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '6px', padding: '6px 8px', marginBottom: '5px' }}>
                                         <div style={{ minWidth: 0 }}><div style={{ fontSize: '11px', fontWeight: 700, overflowWrap: 'anywhere' }}>{assignment.staff?.fullName || assignment.staff?.email || 'Assigned judge'}</div><div style={{ fontSize: '10px', color: '#4F46E5', overflowWrap: 'anywhere' }}>{assignment.staff?.email}</div></div>
@@ -1070,11 +1089,11 @@ export default function AdminPanel({
                                   </div>
                                 </div>
                                 <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #E2E8F0' }}>
-                                  <div style={{ fontSize: '10px', fontWeight: 800, color: '#047857', fontFamily: "'Fira Code', monospace", marginBottom: '6px' }}>JURY SCORECARDS ({evaluations.length})</div>
+                                  <div style={{ fontSize: '10px', fontWeight: 800, color: '#047857', fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px' }}>JURY SCORECARDS ({evaluations.length})</div>
                                   {evaluations.length === 0 ? <div style={{ fontSize: '11px', color: '#64748B' }}>No scorecards submitted yet.</div> : evaluations.map((evaluation) => (
                                     <div key={evaluation.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'center', background: evaluation.status === 'submitted' ? '#ECFDF5' : '#F8FAFC', border: `1px solid ${evaluation.status === 'submitted' ? '#A7F3D0' : '#CBD5E1'}`, borderRadius: '6px', padding: '7px 9px', marginBottom: '5px', flexWrap: 'wrap' }}>
                                       <div><strong style={{ fontSize: '11px' }}>{evaluation.judge?.fullName || evaluation.judge?.email || 'Assigned judge'}</strong><div style={{ fontSize: '10px', color: '#64748B' }}>{evaluation.status === 'submitted' ? 'Submitted' : 'Draft'}{evaluation.updatedAt ? ` · ${new Date(evaluation.updatedAt).toLocaleString()}` : ''}</div></div>
-                                      <span style={{ fontFamily: "'Fira Code', monospace", fontSize: '12px', fontWeight: 800, color: evaluation.status === 'submitted' ? '#047857' : '#475569' }}>{Number(evaluation.totalScore || 0)}/100</span>
+                                      <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', fontWeight: 800, color: evaluation.status === 'submitted' ? '#047857' : '#475569' }}>{Number(evaluation.totalScore || 0)}/100</span>
                                     </div>
                                   ))}
                                 </div>
@@ -1140,10 +1159,10 @@ export default function AdminPanel({
                   }}
                   title={`Filter by ${r}`}
                 >
-                  <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '9px', color: col.text, fontWeight: 800, textTransform: 'uppercase' }}>
+                  <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '9px', color: col.text, fontWeight: 800, textTransform: 'uppercase' }}>
                     {r}
                   </div>
-                  <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '15px', fontWeight: 800, color: col.text, marginTop: '2px' }}>
+                  <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '15px', fontWeight: 800, color: col.text, marginTop: '2px' }}>
                     {roleCounts[r] || 0}
                   </div>
                 </div>
@@ -1217,7 +1236,7 @@ export default function AdminPanel({
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
                 <thead>
-                  <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#475569' }}>
+                  <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#475569' }}>
                     <th style={{ padding: '10px 14px' }}>USER IDENTITY</th>
                     <th style={{ padding: '10px 14px' }}>EMAIL ADDRESS</th>
                     <th style={{ padding: '10px 14px' }}>ORGANIZATION</th>
@@ -1256,7 +1275,7 @@ export default function AdminPanel({
                               <div>
                                 <div style={{ fontSize: '12.5px' }}>{u.fullName}</div>
                                 {u.phone && (
-                                  <div style={{ fontSize: '10px', color: '#94A3B8', fontFamily: "'Fira Code', monospace" }}>
+                                  <div style={{ fontSize: '10px', color: '#94A3B8', fontFamily: "'JetBrains Mono', monospace" }}>
                                     {u.phone}
                                   </div>
                                 )}
@@ -1264,7 +1283,7 @@ export default function AdminPanel({
                             </div>
                           </td>
 
-                          <td style={{ padding: '10px 14px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#475569' }}>
+                          <td style={{ padding: '10px 14px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#475569' }}>
                             {u.email}
                           </td>
 
@@ -1282,7 +1301,7 @@ export default function AdminPanel({
                               color: col.text,
                               border: `1px solid ${col.border}`,
                               textTransform: 'uppercase',
-                              fontFamily: "'Fira Code', monospace",
+                              fontFamily: "'JetBrains Mono', monospace",
                             }}>
                               {u.role}
                             </span>
@@ -1348,7 +1367,10 @@ export default function AdminPanel({
       {activeSubView === 'announcements' && <AdminAnnouncementsPanel apiBase={apiBase} token={token || ''} />}
 
       {/* SUBVIEW 9: LIVE PRESENTATION & PEER RANKING */}
-      {activeSubView === 'presentation' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'presentation' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="stages" viewMode="presentation" />}
+      {activeSubView === 'deliberation' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="deliberation" viewMode="deliberation" />}
+      {activeSubView === 'redemptions' && <AdminRedemptionsPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'credentials' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="podium" viewMode="credentials" />}
     </div>
   );
 }

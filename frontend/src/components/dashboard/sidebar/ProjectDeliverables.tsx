@@ -72,7 +72,7 @@ export default function ProjectDeliverables({
         }}>
           📦
         </div>
-        <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: '20px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19' }}>
+        <h3 style={{ fontFamily: "'Inter', sans-serif", fontSize: '20px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19' }}>
           No Registered Squad Found
         </h3>
         <p style={{ color: '#64748B', fontSize: '14px', maxWidth: '520px', margin: '0 auto 24px', lineHeight: 1.55 }}>
@@ -116,10 +116,10 @@ export default function ProjectDeliverables({
         }}>
           🔒
         </div>
-        <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B', fontWeight: 700, marginBottom: '6px' }}>
+        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B', fontWeight: 700, marginBottom: '6px' }}>
           PORTAL LOCKED // CURRENT EVENT STATUS: {eventStatus}
         </div>
-        <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: '20px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19' }}>
+        <h3 style={{ fontFamily: "'Inter', sans-serif", fontSize: '20px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19' }}>
           Project Deliverables Submission Portal Opens During Sprint
         </h3>
         <p style={{ color: '#64748B', fontSize: '14px', maxWidth: '540px', margin: '0 auto 24px', lineHeight: 1.6 }}>
@@ -171,7 +171,7 @@ export default function ProjectDeliverables({
             ⚡
           </span>
           <div>
-            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '14.5px', fontWeight: 800, color: '#0B0F19' }}>
+            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '14.5px', fontWeight: 800, color: '#0B0F19' }}>
               24-Hour Sprint Mode Active for "{team.teamName}"
             </div>
             <div style={{ fontSize: '12px', color: '#64748B' }}>
@@ -189,7 +189,7 @@ export default function ProjectDeliverables({
             padding: '5px 12px',
             borderRadius: '6px',
             border: '1px solid #6EE7B7',
-            fontFamily: "'Fira Code', monospace",
+            fontFamily: "'JetBrains Mono', monospace",
           }}>
             ✓ DELIVERABLES ON FILE
           </span>
@@ -202,7 +202,7 @@ export default function ProjectDeliverables({
             padding: '5px 12px',
             borderRadius: '6px',
             border: '1px solid #FDE68A',
-            fontFamily: "'Fira Code', monospace",
+            fontFamily: "'JetBrains Mono', monospace",
           }}>
             ⏳ AWAITING FINAL SUBMISSION
           </span>
@@ -219,17 +219,17 @@ export default function ProjectDeliverables({
           boxShadow: '3px 3px 0 #0B0F19',
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-            <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
+            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
               Current Submission on Record
             </div>
-            <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>
+            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>
               Submitted: {new Date(team.submission.submitted_at).toLocaleString()}
             </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
             <div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
                 PROJECT TITLE
               </div>
               <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0B0F19', marginTop: '3px' }}>
@@ -238,7 +238,7 @@ export default function ProjectDeliverables({
             </div>
 
             <div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
                 CODE REPOSITORY
               </div>
               <div style={{ marginTop: '3px' }}>
@@ -255,7 +255,7 @@ export default function ProjectDeliverables({
 
             {team.submission.demo_video_url && (
               <div>
-                <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
                   DEMO VIDEO
                 </div>
                 <div style={{ marginTop: '3px' }}>
@@ -273,7 +273,7 @@ export default function ProjectDeliverables({
 
             {team.submission.live_demo_url && (
               <div>
-                <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
                   LIVE DEMO
                 </div>
                 <div style={{ marginTop: '3px' }}>
@@ -292,7 +292,7 @@ export default function ProjectDeliverables({
 
           {team.submission.tech_stack && team.submission.tech_stack.length > 0 && (
             <div style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-              <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+              <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
                 STACK:
               </span>
               {team.submission.tech_stack.map((t, idx) => (
@@ -325,10 +325,10 @@ export default function ProjectDeliverables({
         boxShadow: '4px 4px 0 #0B0F19',
       }}>
         <div style={{ marginBottom: '20px' }}>
-          <span style={{ fontFamily: "'Fira Code', monospace", fontSize: '10.5px', color: '#FF5500', fontWeight: 700 }}>
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10.5px', color: '#FF5500', fontWeight: 700 }}>
             // PHASE 2 DELIVERABLES ENTRY FORM
           </span>
-          <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '17px', fontWeight: 800, margin: '2px 0 6px', color: '#0B0F19' }}>
+          <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '17px', fontWeight: 800, margin: '2px 0 6px', color: '#0B0F19' }}>
             {team.submission ? 'Update Project Deliverables & Repository' : 'Submit Project Deliverables & Repository'}
           </h3>
           <p style={{ fontSize: '12.5px', color: '#64748B', margin: 0 }}>
@@ -338,7 +338,7 @@ export default function ProjectDeliverables({
 
         <form onSubmit={onSubmitProject} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'Fira Code', monospace", marginBottom: '6px', color: '#334155' }}>
+            <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
               PROJECT TITLE *
             </label>
             <input
@@ -352,7 +352,7 @@ export default function ProjectDeliverables({
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'Fira Code', monospace", marginBottom: '6px', color: '#334155' }}>
+            <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
               SUMMARY & PROBLEM SOLVED (MIN 10 CHARS) *
             </label>
             <textarea
@@ -367,7 +367,7 @@ export default function ProjectDeliverables({
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'Fira Code', monospace", marginBottom: '6px', color: '#334155' }}>
+              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
                 GITHUB REPOSITORY URL *
               </label>
               <input
@@ -384,7 +384,7 @@ export default function ProjectDeliverables({
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'Fira Code', monospace", marginBottom: '6px', color: '#334155' }}>
+              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
                 DEMO VIDEO URL (YOUTUBE / LOOM / DRIVE)
               </label>
               <input
@@ -402,7 +402,7 @@ export default function ProjectDeliverables({
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'Fira Code', monospace", marginBottom: '6px', color: '#334155' }}>
+              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
                 LIVE DEPLOYED DEMO URL (OPTIONAL)
               </label>
               <input
@@ -418,7 +418,7 @@ export default function ProjectDeliverables({
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'Fira Code', monospace", marginBottom: '6px', color: '#334155' }}>
+              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
                 TECH STACK TAGS (COMMA SEPARATED)
               </label>
               <input

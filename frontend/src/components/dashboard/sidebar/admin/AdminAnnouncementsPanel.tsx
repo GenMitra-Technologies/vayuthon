@@ -172,12 +172,12 @@ export default function AdminAnnouncementsPanel({ apiBase, token }: AdminAnnounc
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
           <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10B981', display: 'inline-block' }}></span>
-          <span style={{ fontSize: '10.5px', fontFamily: "'Fira Code', monospace", fontWeight: 800, color: '#FF5500' }}>
+          <span style={{ fontSize: '10.5px', fontFamily: "'JetBrains Mono', monospace", fontWeight: 800, color: '#FF5500' }}>
             LIVE TOP STRIP TICKER PREVIEW
           </span>
         </div>
         <div style={{
-          fontFamily: "'Fira Code', monospace",
+          fontFamily: "'JetBrains Mono', monospace",
           fontSize: '11px',
           color: '#F1F5F9',
           overflow: 'hidden',
@@ -226,7 +226,7 @@ export default function AdminAnnouncementsPanel({ apiBase, token }: AdminAnnounc
           flexDirection: 'column',
           gap: '12px',
         }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
             New Broadcast Notice
           </div>
 
@@ -357,7 +357,7 @@ export default function AdminAnnouncementsPanel({ apiBase, token }: AdminAnnounc
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', flexWrap: 'wrap' }}>
                     <span style={{
                       fontSize: '9px',
-                      fontFamily: "'Fira Code', monospace",
+                      fontFamily: "'JetBrains Mono', monospace",
                       fontWeight: 800,
                       textTransform: 'uppercase',
                       padding: '2px 6px',
@@ -368,7 +368,7 @@ export default function AdminAnnouncementsPanel({ apiBase, token }: AdminAnnounc
                     }}>
                       {ann.severity}
                     </span>
-                    <span style={{ fontSize: '10px', color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+                    <span style={{ fontSize: '10px', color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
                       Channel: {ann.type} · Target: {ann.target_audience}
                     </span>
                   </div>

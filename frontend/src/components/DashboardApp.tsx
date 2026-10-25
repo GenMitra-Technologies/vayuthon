@@ -25,6 +25,9 @@ import CoordinatorContentDesk from './dashboard/sidebar/CoordinatorContentDesk';
 import AdminPanel from './dashboard/sidebar/AdminPanel';
 import CheckInPass from './dashboard/sidebar/CheckInPass';
 import SquadPresentationView from './dashboard/sidebar/SquadPresentationView';
+import JudgeDeliberationView from './dashboard/sidebar/JudgeDeliberationView';
+import ParticipantHelpDeskView from './dashboard/sidebar/ParticipantHelpDeskView';
+import ParticipantCredentialsView from './dashboard/sidebar/ParticipantCredentialsView';
 import StaffOverview from './dashboard/sidebar/StaffOverview';
 import OnboarderDesk from './dashboard/sidebar/OnboarderDesk';
 import OnboarderOverview from './dashboard/sidebar/OnboarderOverview';
@@ -42,12 +45,16 @@ const ALL_DASHBOARD_TABS: DashboardTab[] = [
   'register',
   'deliverables',
   'presentation',
+  'mentorTickets',
+  'credentials',
+  'deliberation',
   'judge',
   'judgeQueue',
   'mentor',
   'mentorTeams',
   'volunteer',
   'volunteerScan',
+  'volunteerRedeem',
   'volunteerVisitors',
   'volunteerRoster',
   'onboarderOverview',
@@ -63,14 +70,22 @@ const ALL_DASHBOARD_TABS: DashboardTab[] = [
 ];
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
-  captain: ['squad', 'team', 'payment', 'checkinPass', 'register', 'deliverables', 'presentation'],
-  participant: ['squad', 'team', 'payment', 'checkinPass', 'register', 'deliverables', 'presentation'],
-  judge: ['judge', 'judgeQueue', 'presentation'],
-  mentor: ['mentor', 'mentorTeams', 'presentation'],
-  volunteer: ['volunteer', 'volunteerScan', 'volunteerVisitors', 'volunteerRoster', 'presentation'],
+  captain: ['squad', 'team', 'payment', 'checkinPass', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+  participant: ['squad', 'team', 'payment', 'checkinPass', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+  judge: ['judge', 'judgeQueue', 'deliberation', 'presentation'],
+  mentor: ['mentor', 'mentorTeams', 'mentorTickets', 'presentation'],
+  volunteer: ['volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation'],
   onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation'],
   coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation'],
-  admin: ALL_DASHBOARD_TABS,
+  admin: [
+    'admin',
+    'presentation',
+    'judge', 'judgeQueue', 'deliberation',
+    'mentor', 'mentorTeams', 'mentorTickets',
+    'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster',
+    'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections',
+    'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent',
+  ],
 };
 
 export const getDefaultTabForRole = (role?: string): DashboardTab => {
@@ -176,8 +191,12 @@ export default function DashboardApp() {
         targetTab = 'register';
       } else if (hash && isTabAllowedForRole(initialRole, hash)) {
         targetTab = hash;
+      } else {
+        targetTab = defaultRoleTab;
       }
-    } catch (e) {}
+    } catch (e) {
+      targetTab = defaultRoleTab;
+    }
 
     setActiveTab(targetTab);
     if (window.location.hash !== `#${targetTab}`) {
@@ -629,7 +648,7 @@ export default function DashboardApp() {
 
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: '80px 20px', fontFamily: "'Fira Code', monospace" }}>
+      <div style={{ textAlign: 'center', padding: '80px 20px', fontFamily: "'JetBrains Mono', monospace" }}>
         <div style={{ fontSize: '16px', fontWeight: 700, color: '#0B0F19' }}>INITIALIZING VAYUTHON PORTAL...</div>
         <p style={{ color: '#64748B', fontSize: '13px', marginTop: '8px' }}>Verifying authenticated session credentials</p>
       </div>
@@ -753,6 +772,33 @@ export default function DashboardApp() {
             />
           )}
 
+          {/* SIDEBAR VIEW 1D: MENTOR HELP DESK (Squads) / DISPATCH QUEUE (Mentors) */}
+          {activeTab === 'mentorTickets' && user?.role === 'mentor' && (
+            <MentorDesk teams={mentorTeams} initialTab="tickets" />
+          )}
+          {activeTab === 'mentorTickets' && (user?.role === 'captain' || user?.role === 'participant' || user?.role === 'admin') && (
+            <ParticipantHelpDeskView apiBase={apiBase} team={team} user={user} />
+          )}
+
+          {/* SIDEBAR VIEW 1E: VERIFIABLE DIGITAL CREDENTIALS & CERTIFICATES */}
+          {activeTab === 'credentials' && (user?.role === 'captain' || user?.role === 'participant' || user?.role === 'admin') && (
+            <ParticipantCredentialsView apiBase={apiBase} team={team} user={user} />
+          )}
+
+          {/* SIDEBAR VIEW 1F: MEAL & SWAG VOLUNTEER STATION */}
+          {activeTab === 'volunteerRedeem' && isTabAllowedForRole(user?.role, 'volunteerRedeem') && (
+            <VolunteerScanner onCheckInToken={handleTokenCheckIn} initialMode="meal" />
+          )}
+
+          {/* SIDEBAR VIEW 1G: GRAND FINALE DELIBERATION MATRIX */}
+          {activeTab === 'deliberation' && isTabAllowedForRole(user?.role, 'deliberation') && (
+            <JudgeDeliberationView
+              user={user}
+              apiBase={apiBase}
+              token={token}
+            />
+          )}
+
           {/* SIDEBAR VIEW 2: REGISTER SQUAD (Strictly captain & participant) */}
           {activeTab === 'register' && (user?.role === 'captain' || user?.role === 'participant') && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -781,7 +827,7 @@ export default function DashboardApp() {
                   }}>
                     ✓
                   </div>
-                  <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '22px', fontWeight: 800, marginBottom: '8px' }}>
+                  <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '22px', fontWeight: 800, marginBottom: '8px' }}>
                     Squad Already Registered
                   </h3>
                   <p style={{ color: '#64748B', fontSize: '14px', maxWidth: '500px', margin: '0 auto 20px', lineHeight: 1.55 }}>
@@ -822,13 +868,13 @@ export default function DashboardApp() {
           {/* SIDEBAR VIEW 3: JUDGE OVERVIEW (Strictly judge) */}
           {activeTab === 'judge' && user?.role === 'judge' && (
             <StaffOverview
-              eyebrow="// JURY EVALUATION"
-              title="Evaluation overview"
-              description={judgeStageOpen === false ? 'Jury scoring becomes available when an administrator opens the FINAL_JURY stage. Your assigned squads remain protected until then.' : 'Only squads assigned to you are available in your evaluation queue. Open the queue when you are ready to review submissions.'}
-              countLabel="ASSIGNED SQUADS"
+              eyebrow="TABLE-TO-TABLE EVALUATION"
+              title="Table evaluation overview"
+              description={judgeStageOpen === false ? 'Table-by-table scoring unlocks when organizers open the evaluation stage. Your assigned squad tables will appear here automatically.' : 'Walk directly from table to table across the venue to review prototypes and inspect code. Open your roving table queue when ready.'}
+              countLabel="ASSIGNED TABLES"
               count={judgeAssignmentCount}
               availability={judgeStageOpen === false ? 'closed' : judgeStageOpen === true ? 'open' : 'ready'}
-              actionLabel="Open evaluation queue"
+              actionLabel="Start Table Evaluations →"
               onOpenQueue={() => {
                 setActiveTab('judgeQueue');
                 window.location.hash = 'judgeQueue';
@@ -963,7 +1009,7 @@ export default function DashboardApp() {
               }}>
                 ✕
               </div>
-              <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '20px', fontWeight: 800, color: '#991B1B', marginBottom: '8px' }}>
+              <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, color: '#991B1B', marginBottom: '8px' }}>
                 Access Restricted
               </h3>
               <p style={{ color: '#64748B', fontSize: '14px', maxWidth: '440px', margin: '0 auto 20px', lineHeight: 1.55 }}>

@@ -76,7 +76,7 @@ export default function SquadHub({
             }}>
               ⚡
             </div>
-            <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: '20px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19', letterSpacing: '-0.02em' }}>
+            <h3 style={{ fontFamily: "'Inter', sans-serif", fontSize: '20px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19', letterSpacing: '-0.02em' }}>
               No Squad Registered Under This Account
             </h3>
             <p style={{ color: '#64748B', fontSize: '14px', maxWidth: '540px', margin: '0 auto 24px', lineHeight: 1.55 }}>
@@ -116,7 +116,7 @@ export default function SquadHub({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
             <div style={{ flex: 1, minWidth: '260px' }}>
               <span style={{
-                fontFamily: "'Fira Code', monospace",
+                fontFamily: "'JetBrains Mono', monospace",
                 fontSize: '10.5px',
                 color: '#64748B',
                 letterSpacing: '0.05em',
@@ -126,11 +126,11 @@ export default function SquadHub({
               }}>
                 // REGISTERED SQUAD
               </span>
-              <h1 style={{ fontFamily: "'Syne', 'Plus Jakarta Sans', sans-serif", fontSize: '24px', fontWeight: 800, margin: '0 0 6px', color: '#0B0F19', letterSpacing: '-0.02em', textTransform: 'uppercase' }}>
+              <h1 style={{ fontFamily: "'Space Grotesk', 'Inter', sans-serif", fontSize: '24px', fontWeight: 800, margin: '0 0 6px', color: '#0B0F19', letterSpacing: '-0.02em', textTransform: 'uppercase' }}>
                 {team.teamName}
               </h1>
               {team.publicId && (
-                <p style={{ margin: '0 0 10px', fontFamily: "'Fira Code', monospace", fontWeight: 700, fontSize: '12px', color: '#4F46E5' }}>
+                <p style={{ margin: '0 0 10px', fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, fontSize: '12px', color: '#4F46E5' }}>
                   {team.publicId}
                 </p>
               )}
@@ -144,7 +144,7 @@ export default function SquadHub({
 
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
               <span style={{
-                fontFamily: "'Fira Code', monospace",
+                fontFamily: "'JetBrains Mono', monospace",
                 fontWeight: 800,
                 fontSize: '11px',
                 padding: '4px 12px',
@@ -164,7 +164,7 @@ export default function SquadHub({
                 background: '#F1F5F9',
                 color: '#475569',
                 border: '1px solid #E2E8F0',
-                fontFamily: "'Fira Code', monospace",
+                fontFamily: "'JetBrains Mono', monospace",
                 letterSpacing: '0.03em',
               }}>
                 MEDIUM: {team.solutionMedium?.toUpperCase() || 'HARDWARE + AI'}
@@ -186,7 +186,7 @@ export default function SquadHub({
                   fontSize: '12.5px',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  fontFamily: "'Plus Jakarta Sans', sans-serif",
+                  fontFamily: "'Inter', sans-serif",
                   transition: 'all 0.15s ease',
                 }}
                 onMouseEnter={(e) => {
@@ -218,9 +218,6 @@ export default function SquadHub({
               </div>
             </div>
           )}
-
-          {/* Post-Event Constructive Judge Feedback Gate */}
-          <PostEventFeedbackSection apiBase={apiBase} teamId={team.id} />
         </div>
 
         {/* Your Journey Card matching reference image */}
@@ -229,103 +226,3 @@ export default function SquadHub({
     </SponsorZone>
   );
 }
-
-function PostEventFeedbackSection({ apiBase, teamId }: { apiBase: string; teamId: string }) {
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<any>(null);
-
-  useEffect(() => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    fetch(`${apiBase}/api/squad/feedback`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => res.json())
-      .then((json) => {
-        setData(json);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, [apiBase, teamId]);
-
-  if (loading) return null;
-
-  if (!data?.success && data?.gateClosed) {
-    return (
-      <div style={{ marginTop: '18px', padding: '14px 16px', background: '#F8FAFC', border: '1px dashed #CBD5E1', borderRadius: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '15px' }}>🔒</span>
-          <strong style={{ fontSize: '13px', color: '#334155' }}>Constructive Judge Feedback</strong>
-          <span style={{ fontSize: '11px', background: '#E2E8F0', color: '#475569', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
-            Post-Event Release Gate Active
-          </span>
-        </div>
-        <p style={{ margin: '6px 0 0', fontSize: '12px', color: '#64748B', lineHeight: 1.45 }}>
-          {data.message || 'Judge feedback is released to squads once official podium results have been published.'}
-        </p>
-      </div>
-    );
-  }
-
-  if (data?.success && data?.feedback?.length > 0) {
-    return (
-      <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #E2E8F0' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '16px' }}>📋</span>
-            <h4 style={{ margin: 0, fontFamily: "'Syne', sans-serif", fontSize: '15px', fontWeight: 800 }}>
-              Official Judge Evaluation Feedback
-            </h4>
-          </div>
-          <span style={{ fontSize: '11px', background: '#DCFCE7', color: '#166534', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
-            {data.feedback.length} Independent Evaluations
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {data.feedback.map((f: any, idx: number) => (
-            <div
-              key={idx}
-              style={{
-                background: '#FFFFFF',
-                border: '1px solid #CBD5E1',
-                borderRadius: '10px',
-                padding: '14px',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-              }}
-            >
-              <div style={{ fontWeight: 800, fontSize: '13px', color: '#4F46E5', marginBottom: '8px' }}>
-                {f.judgeLabel}
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px', fontSize: '12px' }}>
-                <div style={{ background: '#F0FDF4', padding: '10px', borderRadius: '6px', border: '1px solid #BBF7D0' }}>
-                  <strong style={{ color: '#166534', display: 'block', marginBottom: '4px' }}>✨ Strengths</strong>
-                  <span style={{ color: '#14532D' }}>{f.strengths}</span>
-                </div>
-                <div style={{ background: '#FEFCE8', padding: '10px', borderRadius: '6px', border: '1px solid #FEF08A' }}>
-                  <strong style={{ color: '#854D0E', display: 'block', marginBottom: '4px' }}>🔧 Areas for Improvement</strong>
-                  <span style={{ color: '#713F12' }}>{f.areasForImprovement}</span>
-                </div>
-                <div style={{ background: '#EFF6FF', padding: '10px', borderRadius: '6px', border: '1px solid #BFDBFE' }}>
-                  <strong style={{ color: '#1E40AF', display: 'block', marginBottom: '4px' }}>🚀 Recommended Next Steps</strong>
-                  <span style={{ color: '#1E3A8A' }}>{f.recommendedNextSteps}</span>
-                </div>
-              </div>
-              {f.publicFeedback && (
-                <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#475569', fontStyle: 'italic' }}>
-                  "{f.publicFeedback}"
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  return null;
-}
-

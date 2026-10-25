@@ -226,7 +226,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
           flexDirection: 'column',
           gap: '12px',
         }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
             New Event Milestone
           </div>
 
@@ -360,7 +360,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
                       color: bStyle.text,
                       border: `1px solid ${bStyle.border}`,
                       fontSize: '9.5px',
-                      fontFamily: "'Fira Code', monospace",
+                      fontFamily: "'JetBrains Mono', monospace",
                       fontWeight: 800,
                       padding: '2px 6px',
                       borderRadius: '4px',
@@ -368,12 +368,12 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
                     }}>
                       {item.badge_text}
                     </span>
-                    <span style={{ fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B', fontWeight: 700 }}>
+                    <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B', fontWeight: 700 }}>
                       Day {item.day_number} · {item.time_slot}
                     </span>
                   </div>
 
-                  <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19', marginBottom: '4px' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19', marginBottom: '4px' }}>
                     {item.title}
                   </div>
                   <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.5 }}>

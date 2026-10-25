@@ -54,7 +54,7 @@ export default function AdminPaymentConfigPanel({ apiBase, token }: { apiBase: s
     } catch (error: any) { setMessage({ type: 'error', text: error.message || 'Unable to save payment settings.' }); } finally { setSaving(false); }
   };
 
-  if (loading) return <div style={{ padding: 30, textAlign: 'center', color: '#64748B', fontFamily: "'Fira Code', monospace" }}>Loading payment settings…</div>;
+  if (loading) return <div style={{ padding: 30, textAlign: 'center', color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>Loading payment settings…</div>;
   const card: React.CSSProperties = { background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: 12, padding: 18, boxShadow: '3px 3px 0 #0B0F19' };
   const input: React.CSSProperties = { width: '100%', padding: '8px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #CBD5E1', boxSizing: 'border-box' };
   const toggleGateway = (gateway: Gateway) => setPublicGateways((current) => current.includes(gateway) ? current.filter((item) => item !== gateway) : [...current, gateway]);

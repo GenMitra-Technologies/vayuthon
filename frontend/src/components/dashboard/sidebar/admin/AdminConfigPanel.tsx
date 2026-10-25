@@ -134,17 +134,53 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   };
 
   const statuses = [
-    { id: 'REGISTRATION_OPEN', label: '🟢 Registration Open', color: '#10B981', bg: '#ECFDF5' },
-    { id: 'REGISTRATION_CLOSED', label: '🔴 Registration Closed', color: '#EF4444', bg: '#FEF2F2' },
-    { id: 'DEVELOPMENT', label: '⚡ Sprint in Progress', color: '#FF5500', bg: '#FFF1EB' },
-    { id: 'EVALUATION', label: '⚖️ Stage Jury Evaluation', color: '#4F46E5', bg: '#EEF2FF' },
-    { id: 'FINAL_JURY', label: '🏁 Final Jury Scoring', color: '#4338CA', bg: '#EEF2FF' },
-    { id: 'RESULTS_PUBLISHED', label: '🏆 Results Published', color: '#D97706', bg: '#FEF3C7' },
+    {
+      id: 'REGISTRATION_OPEN',
+      label: '🟢 Registration Open',
+      desc: 'Public registrations are open. Builders can register squads and complete checkout.',
+      color: '#10B981',
+      bg: '#ECFDF5',
+    },
+    {
+      id: 'REGISTRATION_CLOSED',
+      label: '🔴 Registration Closed',
+      desc: 'Public registration is closed. On-site staff can still process spot registrations if authorized.',
+      color: '#EF4444',
+      bg: '#FEF2F2',
+    },
+    {
+      id: 'DEVELOPMENT',
+      label: '⚡ Sprint in Progress',
+      desc: 'Hacking sprint is active. Squads work on prototypes, request mentor help, and submit deliverables.',
+      color: '#FF5500',
+      bg: '#FFF1EB',
+    },
+    {
+      id: 'EVALUATION',
+      label: '⚖️ Table Evaluation',
+      desc: 'Table evaluations are live! Judges visit squad tables directly with 5-minute timers and 100-mark rubrics.',
+      color: '#4F46E5',
+      bg: '#EEF2FF',
+    },
+    {
+      id: 'FINAL_JURY',
+      label: '🏁 Final Deliberation & Scoring',
+      desc: 'Final round active. Top contenders are reviewed and lead judges cast deliberation consensus votes.',
+      color: '#4338CA',
+      bg: '#EEF2FF',
+    },
+    {
+      id: 'RESULTS_PUBLISHED',
+      label: '🏆 Results Published',
+      desc: 'Official winners are live on podium! Certificate generation and judge feedback release are available.',
+      color: '#D97706',
+      bg: '#FEF3C7',
+    },
   ];
 
   if (loading) {
     return (
-      <div style={{ padding: '30px', textAlign: 'center', fontFamily: "'Fira Code', monospace", fontSize: '12px', color: '#64748B' }}>
+      <div style={{ padding: '30px', textAlign: 'center', fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', color: '#64748B' }}>
         Loading event configuration...
       </div>
     );
@@ -173,7 +209,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
       <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {/* Status Switcher Card */}
         <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
             Event Operational Status
           </div>
           <div style={{ fontSize: '11.5px', color: '#64748B', marginBottom: '12px' }}>
@@ -206,10 +242,33 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
               );
             })}
           </div>
+
+          {/* Active status description helper */}
+          {(() => {
+            const current = statuses.find((s) => s.id === status);
+            if (!current) return null;
+            return (
+              <div style={{
+                marginTop: '12px',
+                padding: '10px 14px',
+                borderRadius: '8px',
+                background: current.bg,
+                border: `1px solid ${current.color}40`,
+                fontSize: '12px',
+                color: '#1E293B',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}>
+                <span style={{ fontWeight: 800, color: current.color }}>Current behavior:</span>
+                <span>{current.desc}</span>
+              </div>
+            );
+          })()}
         </div>
 
         <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
             Registration window
           </div>
           <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px', lineHeight: 1.5 }}>
@@ -217,7 +276,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
                 Registration opens (IST)
               </label>
               <input
@@ -228,7 +287,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
                 Registration closes (IST)
               </label>
               <input
@@ -242,7 +301,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         </div>
 
         <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", marginBottom: '6px' }}>Project feedback QR</div>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px' }}>Project feedback QR</div>
           <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px' }}>Show squad feedback QR codes only while feedback collection is open. Public feedback links return unavailable immediately when disabled.</p>
           <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}><input type="checkbox" checked={projectFeedbackEnabled} onChange={(event) => setProjectFeedbackEnabled(event.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}/> Enable public project feedback</label>
         </div>
@@ -251,13 +310,13 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
           {/* Dates & Timers */}
           <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-            <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
+            <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
               📅 Schedule & Duration
             </div>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
                   Event Date (YYYY-MM-DD)
                 </label>
                 <input
@@ -270,7 +329,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
                   Sprint Duration (Hours)
                 </label>
                 <input
@@ -285,7 +344,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
                   Squad Registration Fee (₹ INR)
                 </label>
                 <input
@@ -304,13 +363,13 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
 
           {/* Venue & Location */}
           <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-            <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Syne', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
+            <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
               📍 Venue & Host Institution
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
                   Venue Name
                 </label>
                 <input
@@ -323,7 +382,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
                   Full Campus Address
                 </label>
                 <textarea
@@ -336,7 +395,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
                   Total Prize Pool Display Text
                 </label>
                 <input
@@ -361,7 +420,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
               color: '#FFFFFF',
               padding: '10px 24px',
               borderRadius: '8px',
-              fontFamily: "'Syne', sans-serif",
+              fontFamily: "'Space Grotesk', sans-serif",
               fontSize: '12.5px',
               fontWeight: 800,
               cursor: saving ? 'not-allowed' : 'pointer',
