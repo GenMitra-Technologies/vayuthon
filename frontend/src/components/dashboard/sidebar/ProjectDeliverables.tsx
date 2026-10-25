@@ -49,93 +49,64 @@ export default function ProjectDeliverables({
   // 1. Guard: User has no registered team
   if (!team) {
     return (
-      <div style={{
-        background: '#FFFFFF',
-        border: '1px solid #CBD5E1',
-        borderRadius: '16px',
-        padding: '44px 28px',
-        textAlign: 'center',
-        boxShadow: '4px 4px 0 #0B0F19',
-      }}>
-        <div style={{
-          width: '56px',
-          height: '56px',
-          borderRadius: '14px',
-          background: '#FFF1EB',
-          border: '1.5px solid #FFD9CC',
-          color: '#FF5500',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          margin: '0 auto 16px',
-          fontSize: '24px',
-        }}>
-          📦
-        </div>
-        <h3 style={{ fontFamily: "'Inter', sans-serif", fontSize: '20px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19' }}>
-          No Registered Squad Found
-        </h3>
-        <p style={{ color: '#64748B', fontSize: '14px', maxWidth: '520px', margin: '0 auto 24px', lineHeight: 1.55 }}>
-          Project deliverables must be submitted on behalf of a confirmed squad. You are signed in as <strong>{user?.email}</strong>.
+      <section className="dash-card" style={{ textAlign: 'center', padding: '48px 24px' }}>
+        <p className="dash-eyebrow" style={{ textAlign: 'center' }}>// SQUAD REQUIRED</p>
+        <h2 className="dash-panel-title" style={{ textAlign: 'center', marginBottom: '8px' }}>
+          No Squad Registered
+        </h2>
+        <p className="dash-subtitle" style={{ textAlign: 'center', maxWidth: '420px', margin: '0 auto 20px' }}>
+          Register or join a squad to submit project deliverables.
         </p>
-        <button
-          type="button"
-          onClick={onGoToRegister}
-          className="btn-builder-orange"
-          style={{ padding: '12px 28px', fontSize: '14px', cursor: 'pointer', border: 'none' }}
-        >
-          + Register Squad Now →
-        </button>
-      </div>
+        <div>
+          <button
+            type="button"
+            onClick={onGoToRegister}
+            className="btn-builder-orange"
+            style={{ padding: '8px 20px', fontSize: '12px', cursor: 'pointer', border: 'none' }}
+          >
+            + Register Squad
+          </button>
+        </div>
+      </section>
     );
   }
 
   // 2. Guard: Sprint is not active (locked mode)
   if (!isSprintActive) {
     return (
-      <div style={{
-        background: '#FFFFFF',
-        border: '1px solid #CBD5E1',
-        borderRadius: '16px',
-        padding: '40px 28px',
-        textAlign: 'center',
-        boxShadow: '4px 4px 0 #0B0F19',
-      }}>
+      <section className="dash-card" style={{ textAlign: 'center', padding: '48px 24px' }}>
         <div style={{
-          width: '56px',
-          height: '56px',
-          borderRadius: '14px',
+          width: '52px',
+          height: '52px',
+          borderRadius: '12px',
           background: '#F1F5F9',
-          border: '1.5px solid #CBD5E1',
-          color: '#475569',
+          border: '1px solid #CBD5E1',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           margin: '0 auto 16px',
-          fontSize: '24px',
+          fontSize: '22px',
         }}>
           🔒
         </div>
-        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B', fontWeight: 700, marginBottom: '6px' }}>
-          PORTAL LOCKED // CURRENT EVENT STATUS: {eventStatus}
-        </div>
-        <h3 style={{ fontFamily: "'Inter', sans-serif", fontSize: '20px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19' }}>
-          Project Deliverables Submission Portal Opens During Sprint
-        </h3>
-        <p style={{ color: '#64748B', fontSize: '14px', maxWidth: '540px', margin: '0 auto 24px', lineHeight: 1.6 }}>
-          The repository and demo submission gateway unlocks as soon as the <strong>24-Hour Non-Stop Sprint</strong> officially begins (Sprint in Progress mode). Use this time to coordinate with your squad mates, configure your toolchains, and study your problem statement.
+        <p className="dash-eyebrow" style={{ textAlign: 'center' }}>// SUBMISSIONS LOCKED</p>
+        <h2 className="dash-panel-title" style={{ textAlign: 'center', marginBottom: '8px' }}>
+          Submissions Open During Sprint
+        </h2>
+        <p className="dash-subtitle" style={{ textAlign: 'center', maxWidth: '420px', margin: '0 auto 20px' }}>
+          The project submission portal will unlock once the sprint officially begins.
         </p>
-        <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+        <div>
           <button
             type="button"
             onClick={onGoToSquadHub}
-            className="btn-builder"
-            style={{ padding: '11px 22px', fontSize: '13.5px', cursor: 'pointer' }}
+            className="btn-builder-white"
+            style={{ padding: '8px 18px', fontSize: '12px', cursor: 'pointer' }}
           >
-            ← Back to Squad Hub
+            ← Back to Overview
           </button>
         </div>
-      </div>
+      </section>
     );
   }
 
