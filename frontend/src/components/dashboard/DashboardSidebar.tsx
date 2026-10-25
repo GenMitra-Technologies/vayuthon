@@ -139,12 +139,6 @@ export default function DashboardSidebar({
           <button type="button" onClick={() => handleSelect('credentials')} className={`dashboard-nav-btn ${currentSection === 'credentials' ? 'active' : ''}`}>
             <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg><span>Certificates & Badges</span></div>
           </button>
-          <a href="/showcase" target="_blank" rel="noopener noreferrer" className="dashboard-nav-btn" style={{ textDecoration: 'none' }}>
-            <div className="nav-btn-content">
-              <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-              <span>Public Showcase ↗</span>
-            </div>
-          </a>
           </>
         )}
 
@@ -168,19 +162,54 @@ export default function DashboardSidebar({
         )}
 
         {(user?.role === 'captain' || user?.role === 'participant') && (
-          <button
-            type="button"
-            onClick={() => handleSelect('presentation')}
-            className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}
-          >
-            <div className="nav-btn-content">
-              <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" />
-                <path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" />
-              </svg>
-              <span>Live presentation</span>
-            </div>
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => handleSelect('presentation')}
+              className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" />
+                  <path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" />
+                </svg>
+                <span>Live presentation</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelect('network')}
+              className={`dashboard-nav-btn ${currentSection === 'network' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                  <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+                  <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                  <line x1="12" y1="20" x2="12.01" y2="20"></line>
+                </svg>
+                <span>Wi-Fi & Network</span>
+              </div>
+            </button>
+
+            <a
+              href="/stage"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="dashboard-nav-btn"
+              style={{ textDecoration: 'none' }}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                  <line x1="8" y1="21" x2="16" y2="21"></line>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+                <span>Auditorium Stage ↗</span>
+              </div>
+            </a>
+          </>
         )}
 
         {/* Register Squad (Only for captain or participant who does not have a squad yet) */}
@@ -220,6 +249,9 @@ export default function DashboardSidebar({
             <button type="button" onClick={() => handleSelect('presentation')} className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}>
               <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" /><path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" /></svg><span>Live presentation</span></div>
             </button>
+            <button type="button" onClick={() => handleSelect('network')} className={`dashboard-nav-btn ${currentSection === 'network' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg><span>Wi-Fi & Network</span></div>
+            </button>
           </>
         )}
 
@@ -238,6 +270,9 @@ export default function DashboardSidebar({
             </button>
             <button type="button" onClick={() => handleSelect('presentation')} className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}>
               <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" /><path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" /></svg><span>Live presentation</span></div>
+            </button>
+            <button type="button" onClick={() => handleSelect('network')} className={`dashboard-nav-btn ${currentSection === 'network' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg><span>Wi-Fi & Network</span></div>
             </button>
           </>
         )}
@@ -264,6 +299,9 @@ export default function DashboardSidebar({
             <button type="button" onClick={() => handleSelect('presentation')} className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}>
               <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" /><path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" /></svg><span>Live presentation</span></div>
             </button>
+            <button type="button" onClick={() => handleSelect('network')} className={`dashboard-nav-btn ${currentSection === 'network' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg><span>Wi-Fi & Network</span></div>
+            </button>
           </>
         )}
 
@@ -279,6 +317,7 @@ export default function DashboardSidebar({
             <div className="dash-nav-group-label">Event floor</div>
             <button type="button" onClick={() => handleSelect('volunteerRoster')} className={`dashboard-nav-btn ${currentSection === 'volunteerRoster' ? 'active' : ''}`}><div className="nav-btn-content"><span>Arrival roster</span></div></button>
             <button type="button" onClick={() => handleSelect('presentation')} className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}><div className="nav-btn-content"><span>Live presentation</span></div></button>
+            <button type="button" onClick={() => handleSelect('network')} className={`dashboard-nav-btn ${currentSection === 'network' ? 'active' : ''}`}><div className="nav-btn-content"><span>Wi-Fi & Network</span></div></button>
           </>
         )}
 
@@ -299,6 +338,7 @@ export default function DashboardSidebar({
             <button type="button" onClick={() => handleSelect('volunteerVisitors')} className={`dashboard-nav-btn ${currentSection === 'volunteerVisitors' ? 'active' : ''}`}><div className="nav-btn-content"><span>Verify visitor</span></div></button>
             <button type="button" onClick={() => handleSelect('mentorTeams')} className={`dashboard-nav-btn ${currentSection === 'mentorTeams' ? 'active' : ''}`}><div className="nav-btn-content"><span>Mentor squads</span></div></button>
             <button type="button" onClick={() => handleSelect('presentation')} className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}><div className="nav-btn-content"><span>Live presentation</span></div></button>
+            <button type="button" onClick={() => handleSelect('network')} className={`dashboard-nav-btn ${currentSection === 'network' ? 'active' : ''}`}><div className="nav-btn-content"><span>Wi-Fi & Network</span></div></button>
           </>
         )}
 
@@ -612,6 +652,35 @@ export default function DashboardSidebar({
                 <span>Stage presentations</span>
               </div>
             </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelect('network')}
+              className={`dashboard-nav-btn ${currentSection === 'network' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                  <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+                  <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                  <line x1="12" y1="20" x2="12.01" y2="20"></line>
+                </svg>
+                <span>Wi-Fi & Network</span>
+              </div>
+            </button>
+
+            <a
+              href="/stage"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="dashboard-nav-btn"
+              style={{ color: '#FF5500', textDecoration: 'none' }}
+            >
+              <div className="nav-btn-content">
+                <span style={{ fontSize: '14px' }}>🖥️</span>
+                <span>Stage Screen (/stage) ↗</span>
+              </div>
+            </a>
           </>
         )}
       </nav>

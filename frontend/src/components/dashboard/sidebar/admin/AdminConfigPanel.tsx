@@ -34,6 +34,9 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
   const [venueName, setVenueName] = useState('Chalapathi University');
   const [venueAddress, setVenueAddress] = useState('AR Nagar, Mothdaka, Guntur, Andhra Pradesh');
+  const [venueZone, setVenueZone] = useState('Innovation Hall & Ground Floor Labs');
+  const [wifiSsid, setWifiSsid] = useState('Chalapathi-Vayuthon-5G');
+  const [wifiPassword, setWifiPassword] = useState('innovate@vayu2026');
   const [totalPrizePool, setTotalPrizePool] = useState('Announcing Soon');
   const [prizeStatus, setPrizeStatus] = useState('tba');
   const [contactPhone, setContactPhone] = useState('+91 7399994699');
@@ -61,6 +64,9 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         if (cfg.projectFeedbackEnabled !== undefined) setProjectFeedbackEnabled(Boolean(cfg.projectFeedbackEnabled));
         if (cfg.venue?.name) setVenueName(cfg.venue.name);
         if (cfg.venue?.address) setVenueAddress(cfg.venue.address);
+        if (cfg.venue?.zone) setVenueZone(cfg.venue.zone);
+        if (cfg.wifi?.ssid) setWifiSsid(cfg.wifi.ssid);
+        if (cfg.wifi?.password) setWifiPassword(cfg.wifi.password);
         if (cfg.totalPrizePool) setTotalPrizePool(cfg.totalPrizePool);
         if (cfg.prizeStatus) setPrizeStatus(cfg.prizeStatus);
         if (cfg.contact?.phone) setContactPhone(cfg.contact.phone);
@@ -109,6 +115,9 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           project_feedback_enabled: projectFeedbackEnabled,
           venue_name: venueName,
           venue_address: venueAddress,
+          venue_zone: venueZone,
+          wifi_ssid: wifiSsid,
+          wifi_password: wifiPassword,
           total_prize_pool: totalPrizePool,
           prize_status: prizeStatus,
           contact_phone: contactPhone,
@@ -392,6 +401,46 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
                   style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box', resize: 'vertical' }}
                   required
                 />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                  Venue Zone / Hall Description
+                </label>
+                <input
+                  type="text"
+                  value={venueZone}
+                  onChange={(e) => setVenueZone(e.target.value)}
+                  style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Campus Wi-Fi Network (SSID)
+                  </label>
+                  <input
+                    type="text"
+                    value={wifiSsid}
+                    onChange={(e) => setWifiSsid(e.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                    required
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Campus Wi-Fi Security Key
+                  </label>
+                  <input
+                    type="text"
+                    value={wifiPassword}
+                    onChange={(e) => setWifiPassword(e.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                    required
+                  />
+                </div>
               </div>
 
               <div>

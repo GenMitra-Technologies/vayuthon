@@ -58,6 +58,12 @@ export interface TeamData {
   status: string;
   feedbackToken?: string;
   hardwareDetails?: string;
+  tableNumber?: string | null;
+  wifi?: {
+    ssid: string;
+    password: string;
+    zone?: string;
+  };
   safetyClearanceRequired?: boolean;
   safetyCleared?: boolean;
   participants?: TeamParticipant[];
@@ -105,6 +111,7 @@ export type DashboardSection =
   | 'team'
   | 'payment'
   | 'checkinPass'
+  | 'network'
   | 'register'
   | 'deliverables'
   | 'presentation'

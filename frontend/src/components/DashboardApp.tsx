@@ -24,6 +24,7 @@ import CoordinatorDesk from './dashboard/sidebar/CoordinatorDesk';
 import CoordinatorContentDesk from './dashboard/sidebar/CoordinatorContentDesk';
 import AdminPanel from './dashboard/sidebar/AdminPanel';
 import CheckInPass from './dashboard/sidebar/CheckInPass';
+import NetworkWorkspace from './dashboard/sidebar/NetworkWorkspace';
 import SquadPresentationView from './dashboard/sidebar/SquadPresentationView';
 import JudgeDeliberationView from './dashboard/sidebar/JudgeDeliberationView';
 import ParticipantHelpDeskView from './dashboard/sidebar/ParticipantHelpDeskView';
@@ -70,16 +71,17 @@ const ALL_DASHBOARD_TABS: DashboardTab[] = [
 ];
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
-  captain: ['squad', 'team', 'payment', 'checkinPass', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
-  participant: ['squad', 'team', 'payment', 'checkinPass', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
-  judge: ['judge', 'judgeQueue', 'deliberation', 'presentation'],
-  mentor: ['mentor', 'mentorTeams', 'mentorTickets', 'presentation'],
-  volunteer: ['volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation'],
-  onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation'],
-  coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation'],
+  captain: ['squad', 'team', 'payment', 'checkinPass', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+  participant: ['squad', 'team', 'payment', 'checkinPass', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+  judge: ['judge', 'judgeQueue', 'deliberation', 'presentation', 'network'],
+  mentor: ['mentor', 'mentorTeams', 'mentorTickets', 'presentation', 'network'],
+  volunteer: ['volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
+  onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
+  coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
   admin: [
     'admin',
     'presentation',
+    'network',
     'judge', 'judgeQueue', 'deliberation',
     'mentor', 'mentorTeams', 'mentorTickets',
     'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster',
@@ -105,7 +107,20 @@ export const isTabAllowedForRole = (role?: string, tab?: DashboardTab): boolean 
 };
 
 export default function DashboardApp() {
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const apiBase =
+    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
+    import.meta.env.PUBLIC_API_URL ||
+    'https://vayuthonapi.genmitra.com';
+
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const stored = localStorage.getItem('vayuthon_user');
+        return stored ? JSON.parse(stored) : null;
+      }
+    } catch (e) {}
+    return null;
+  });
   // Hash listeners are registered once. Keep the verified role outside their
   // initial render closure so a stale localStorage role cannot redirect a
   // freshly authenticated user back to another role's tab.
@@ -131,6 +146,20 @@ export default function DashboardApp() {
   const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
   const [spotPaymentMode, setSpotPaymentMode] = useState<'portal' | 'cash' | 'both'>('both');
   const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
+  const [urgentAlert, setUrgentAlert] = useState<{ title: string; message: string } | null>(null);
+  const [alertDismissed, setAlertDismissed] = useState(false);
+
+  useEffect(() => {
+    fetch(`${apiBase}/api/content/announcements`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.announcements)) {
+          const urgent = data.announcements.find((a: any) => a.priority === 'urgent' || a.is_pinned);
+          if (urgent) setUrgentAlert({ title: urgent.title, message: urgent.message });
+        }
+      })
+      .catch(() => {});
+  }, [apiBase]);
   const isSprintActive =
     eventStatus === 'DEVELOPMENT' ||
     eventStatus === 'SPRINT_ACTIVE' ||
@@ -154,11 +183,6 @@ export default function DashboardApp() {
   const [evalFeedback, setEvalFeedback] = useState('');
   const [savingScore, setSavingScore] = useState(false);
   const [coordinatorCapabilities, setCoordinatorCapabilities] = useState<{ canManageOperations: boolean; canManageContent: boolean } | null>(null);
-
-  const apiBase =
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    'https://vayuthonapi.genmitra.com';
 
   useEffect(() => {
     const storedToken = localStorage.getItem('vayuthon_token');
@@ -704,6 +728,44 @@ export default function DashboardApp() {
 
         {/* Right Main Area */}
         <main className="dash-main-area">
+          {!alertDismissed && urgentAlert && user && user.role !== 'admin' && activeTab !== 'admin' && (
+            <div style={{
+              padding: '12px 18px',
+              background: '#FEF2F2',
+              border: '1.5px solid #F87171',
+              borderRadius: '12px',
+              marginBottom: '20px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              boxShadow: '0 2px 4px rgba(239, 68, 68, 0.1)',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span style={{ fontSize: '18px' }}>🚨</span>
+                <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#991B1B' }}>
+                  <strong>{urgentAlert.title}:</strong> {urgentAlert.message}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAlertDismissed(true)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#991B1B',
+                  fontSize: '16px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  padding: '2px 8px',
+                }}
+                aria-label="Dismiss alert"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
           {/* SIDEBAR VIEW 1: SQUAD HUB (Strictly captain & participant) */}
           {activeTab === 'squad' && (user?.role === 'captain' || user?.role === 'participant') && (
             <SquadHub
@@ -719,7 +781,18 @@ export default function DashboardApp() {
           )}
 
           {activeTab === 'team' && (user?.role === 'captain' || user?.role === 'participant') && (
-            <TeamWorkspace team={team} />
+            <TeamWorkspace
+              team={team}
+              apiBase={apiBase}
+              token={token}
+              user={user}
+              onTeamUpdated={() => {
+                if (token) {
+                  fetchMyTeam(token, 'team');
+                  fetchMyTeam(token, 'overview');
+                }
+              }}
+            />
           )}
 
           {activeTab === 'payment' && (user?.role === 'captain' || user?.role === 'participant') && (
@@ -728,6 +801,11 @@ export default function DashboardApp() {
 
           {activeTab === 'checkinPass' && (user?.role === 'captain' || user?.role === 'participant') && (
             <CheckInPass pass={checkInPass} loading={checkInPassLoading} />
+          )}
+
+          {/* SIDEBAR VIEW 1A-NET: PRIVATE WI-FI & NETWORK LOGISTICS (Authenticated builders) */}
+          {activeTab === 'network' && (
+            <NetworkWorkspace team={team} apiBase={apiBase} token={token} />
           )}
 
           {/* SIDEBAR VIEW 1B: PROJECT DELIVERABLES (Sprint Mode) */}

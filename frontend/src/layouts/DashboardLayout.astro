@@ -29,6 +29,19 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script is:inline>
+    try {
+      var stored = localStorage.getItem('vayuthon_user');
+      if (stored) {
+        var u = JSON.parse(stored);
+        if (u && u.role) {
+          document.documentElement.setAttribute('data-role', u.role);
+        }
+      } else if (window.location.hash.indexOf('admin') !== -1) {
+        document.documentElement.setAttribute('data-role', 'admin');
+      }
+    } catch (e) {}
+  </script>
 </head>
 <body class="dashboard-body">
   <div class="dot-pattern"></div>
@@ -45,6 +58,34 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 
       <!-- Desktop Header Actions -->
       <div class="app-header-actions">
+        <!-- Announcements Notification Bell -->
+        <div class="app-notif-container" style="position: relative;">
+          <button
+            id="appHeaderNotifBtn"
+            type="button"
+            class="app-notif-btn"
+            aria-label="Event Announcements & Alerts"
+            title="Event Announcements"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+            <span id="appHeaderNotifBadge" class="app-notif-badge" style="display: none;">0</span>
+          </button>
+
+          <!-- Dropdown Drawer -->
+          <div id="appHeaderNotifDropdown" class="app-notif-dropdown" style="display: none;">
+            <div class="app-notif-header">
+              <span>LIVE ANNOUNCEMENTS</span>
+              <button id="appHeaderNotifClose" type="button" class="app-notif-close">✕</button>
+            </div>
+            <div id="appHeaderNotifList" class="app-notif-list">
+              <div class="app-notif-empty" style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">Loading announcements…</div>
+            </div>
+          </div>
+        </div>
+
         <a href="/" target="_blank" rel="noopener noreferrer" class="app-utility-link">
           <span>Public Site</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
@@ -57,19 +98,35 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         </button>
       </div>
 
-      <!-- Mobile Hamburger Button (Hidden on Desktop) -->
-      <button
-        id="appHeaderHamburgerBtn"
-        class="app-header-hamburger"
-        aria-label="Toggle Portal Navigation Menu"
-        aria-expanded="false"
-        aria-controls="appHeaderDropdown"
-        type="button"
-      >
-        <span class="hamburger-bar"></span>
-        <span class="hamburger-bar"></span>
-        <span class="hamburger-bar"></span>
-      </button>
+      <!-- Mobile Notifications Bell & Hamburger Cluster -->
+      <div class="app-mobile-cluster" style="display: none; align-items: center; gap: 8px;">
+        <button
+          id="appMobileNotifBtn"
+          type="button"
+          class="app-notif-btn"
+          aria-label="Event Announcements"
+          title="Event Announcements"
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span id="appMobileNotifBadge" class="app-notif-badge" style="display: none;">0</span>
+        </button>
+
+        <button
+          id="appHeaderHamburgerBtn"
+          class="app-header-hamburger"
+          aria-label="Toggle Portal Navigation Menu"
+          aria-expanded="false"
+          aria-controls="appHeaderDropdown"
+          type="button"
+        >
+          <span class="hamburger-bar"></span>
+          <span class="hamburger-bar"></span>
+          <span class="hamburger-bar"></span>
+        </button>
+      </div>
 
       <!-- Mobile Dropdown Menu (Dashboard Sidebar Navigation) -->
       <div id="appHeaderDropdown" class="app-header-dropdown" role="menu" aria-hidden="true">
@@ -289,6 +346,22 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
               </div>
               <span class="dash-dropdown-badge" style="background: #FFF1EB; color: #FF5500;">STAGE</span>
             </button>
+
+            <!-- Auditorium Stage Screen External Link -->
+            <a href="/stage" target="_blank" rel="noopener noreferrer" class="dash-dropdown-nav-btn" style="text-decoration: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+                <span>Auditorium Stage ↗</span>
+              </div>
+            </a>
+
+            <!-- Campus Wi-Fi & Network Tab (Private Authenticated) -->
+            <button id="dashDropdownNetworkBtn" type="button" data-tab="network" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+                <span>Wi-Fi & Network</span>
+              </div>
+            </button>
           </div>
 
           <div class="app-dropdown-divider"></div>
@@ -379,8 +452,9 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     // Admin nav element
     const adminBtn = document.getElementById('dashDropdownAdminBtn');
 
-    // Shared presentation element
+    // Shared presentation & network elements
     const presentationBtn = document.getElementById('dashDropdownPresentationBtn');
+    const networkBtn = document.getElementById('dashDropdownNetworkBtn');
     const headerTabIndicator = document.getElementById('appHeaderActiveTab');
 
     const tabButtons = document.querySelectorAll('.dash-dropdown-nav-btn');
@@ -397,6 +471,8 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     };
 
     function updateRoleBadge(role: string) {
+      document.documentElement.setAttribute('data-role', role);
+      document.body.setAttribute('data-role', role);
       if (!userRoleEl) return;
       const cfg = roleBadgeStyles[role] || roleBadgeStyles.participant;
       userRoleEl.textContent = cfg.label;
@@ -412,7 +488,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       volunteerBtn, volunteerScanBtn, volunteerRedeemBtn, volunteerVisitorsBtn, volunteerRosterBtn,
       onboarderOverviewBtn, onboarderBtn, onboarderPaymentsBtn, onboarderVisitorsBtn, onboarderVisitorListBtn, onboarderCollectionsBtn,
       coordinatorBtn, coordinatorTasksBtn, coordinatorIncidentsBtn, coordinatorContentBtn,
-      adminBtn, presentationBtn
+      adminBtn, presentationBtn, networkBtn
     ];
 
     // Strict role visibility helper: grant ONLY their role access, not all
@@ -436,16 +512,19 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (deliverablesBtn) deliverablesBtn.style.display = 'flex';
         if (!team && registerBtn) registerBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
+        if (networkBtn) networkBtn.style.display = 'flex';
       } else if (role === 'judge') {
         if (judgeBtn) judgeBtn.style.display = 'flex';
         if (judgeQueueBtn) judgeQueueBtn.style.display = 'flex';
         if (deliberationBtn) deliberationBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
+        if (networkBtn) networkBtn.style.display = 'flex';
       } else if (role === 'mentor') {
         if (mentorBtn) mentorBtn.style.display = 'flex';
         if (mentorTeamsBtn) mentorTeamsBtn.style.display = 'flex';
         if (mentorTicketsBtn) mentorTicketsBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
+        if (networkBtn) networkBtn.style.display = 'flex';
       } else if (role === 'volunteer') {
         if (volunteerBtn) volunteerBtn.style.display = 'flex';
         if (volunteerScanBtn) volunteerScanBtn.style.display = 'flex';
@@ -453,6 +532,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (volunteerVisitorsBtn) volunteerVisitorsBtn.style.display = 'flex';
         if (volunteerRosterBtn) volunteerRosterBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
+        if (networkBtn) networkBtn.style.display = 'flex';
       } else if (role === 'onboarder') {
         if (onboarderOverviewBtn) onboarderOverviewBtn.style.display = 'flex';
         if (onboarderBtn) onboarderBtn.style.display = 'flex';
@@ -462,6 +542,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (onboarderCollectionsBtn) onboarderCollectionsBtn.style.display = 'flex';
         if (volunteerRosterBtn) volunteerRosterBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
+        if (networkBtn) networkBtn.style.display = 'flex';
       } else if (role === 'coordinator') {
         if (coordinatorBtn) coordinatorBtn.style.display = 'flex';
         if (coordinatorTasksBtn) coordinatorTasksBtn.style.display = 'flex';
@@ -471,14 +552,26 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (volunteerVisitorsBtn) volunteerVisitorsBtn.style.display = 'flex';
         if (mentorTeamsBtn) mentorTeamsBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
+        if (networkBtn) networkBtn.style.display = 'flex';
       } else if (role === 'admin') {
         if (adminBtn) adminBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
+        if (networkBtn) networkBtn.style.display = 'flex';
         if (judgeBtn) judgeBtn.style.display = 'flex';
         if (mentorBtn) mentorBtn.style.display = 'flex';
         if (volunteerBtn) volunteerBtn.style.display = 'flex';
         if (onboarderOverviewBtn) onboarderOverviewBtn.style.display = 'flex';
         if (coordinatorBtn) coordinatorBtn.style.display = 'flex';
+      }
+
+      // Hide notifications bell for admin only
+      const notifContainer = document.querySelector('.app-notif-container') as HTMLElement | null;
+      if (notifContainer) {
+        notifContainer.style.display = role === 'admin' ? 'none' : 'inline-flex';
+      }
+      const mobileNotifBtn = document.getElementById('appMobileNotifBtn');
+      if (mobileNotifBtn) {
+        mobileNotifBtn.style.display = role === 'admin' ? 'none' : 'inline-flex';
       }
     }
 
@@ -595,7 +688,8 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
           coordinatorIncidents: '// INCIDENTS',
           coordinatorContent: '// CONTENT & SCHEDULE',
           admin: '// ADMIN PANEL',
-          presentation: '// LIVE PRESENTATION'
+          presentation: '// LIVE PRESENTATION',
+          network: '// CAMPUS WI-FI & NETWORK'
         };
         headerTabIndicator.textContent = labels[activeTab] || '// WORKSPACE';
       }
@@ -603,16 +697,17 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 
     // Role tabs mapping to ensure direct URLs and refreshes land on allowed sections
     const roleTabs: Record<string, string[]> = {
-      captain: ['squad', 'team', 'payment', 'checkinPass', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
-      participant: ['squad', 'team', 'payment', 'checkinPass', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
-      judge: ['judge', 'judgeQueue', 'deliberation', 'presentation'],
-      mentor: ['mentor', 'mentorTeams', 'mentorTickets', 'presentation'],
-      volunteer: ['volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation'],
-      onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation'],
-      coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation'],
+      captain: ['squad', 'team', 'payment', 'checkinPass', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation', 'network'],
+      participant: ['squad', 'team', 'payment', 'checkinPass', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation', 'network'],
+      judge: ['judge', 'judgeQueue', 'deliberation', 'presentation', 'network'],
+      mentor: ['mentor', 'mentorTeams', 'mentorTickets', 'presentation', 'network'],
+      volunteer: ['volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
+      onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
+      coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
       admin: [
         'admin',
         'presentation',
+        'network',
         'judge', 'judgeQueue', 'deliberation',
         'mentor', 'mentorTeams', 'mentorTickets',
         'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster',
@@ -669,6 +764,115 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         judgeCountEl.textContent = String(data.judgeCount);
       }
     }) as EventListener);
+
+    // Header Notifications Dropdown Logic
+    const notifBtn = document.getElementById('appHeaderNotifBtn');
+    const notifDropdown = document.getElementById('appHeaderNotifDropdown');
+    const notifClose = document.getElementById('appHeaderNotifClose');
+    const notifBadge = document.getElementById('appHeaderNotifBadge');
+    const notifList = document.getElementById('appHeaderNotifList');
+    const mobileNotifBtn = document.getElementById('appMobileNotifBtn');
+    const mobileNotifBadge = document.getElementById('appMobileNotifBadge');
+
+    let announcementsData: any[] = [];
+
+    async function loadHeaderAnnouncements() {
+      try {
+        const storedUser = localStorage.getItem('vayuthon_user');
+        const role = storedUser ? JSON.parse(storedUser)?.role : (window.location.hash.startsWith('#admin') ? 'admin' : null);
+        if (role === 'admin' || window.location.hash.startsWith('#admin')) {
+          const notifContainer = document.querySelector('.app-notif-container') as HTMLElement | null;
+          if (notifContainer) notifContainer.style.display = 'none';
+          if (mobileNotifBtn) mobileNotifBtn.style.display = 'none';
+          return;
+        }
+
+        const res = await fetch('/api/content/announcements');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.success && Array.isArray(data.announcements)) {
+          announcementsData = data.announcements;
+          renderHeaderAnnouncements();
+        }
+      } catch (e) {}
+    }
+
+    function renderHeaderAnnouncements() {
+      const lastRead = localStorage.getItem('vayuthon_last_read_announcement');
+      let unread = 0;
+      if (!lastRead) {
+        unread = announcementsData.length;
+      } else {
+        unread = announcementsData.filter((a) => (a.published_at || a.created_at || '') > lastRead).length;
+      }
+
+      if (notifBadge) {
+        if (unread > 0) {
+          notifBadge.textContent = unread > 9 ? '9+' : String(unread);
+          notifBadge.style.display = 'flex';
+        } else {
+          notifBadge.style.display = 'none';
+        }
+      }
+      if (mobileNotifBadge) {
+        if (unread > 0) {
+          mobileNotifBadge.textContent = unread > 9 ? '9+' : String(unread);
+          mobileNotifBadge.style.display = 'flex';
+        } else {
+          mobileNotifBadge.style.display = 'none';
+        }
+      }
+
+      if (notifList) {
+        if (announcementsData.length === 0) {
+          notifList.innerHTML = '<div style="padding: 20px; text-align: center; color: #64748B; font-size: 12px;">No active announcements.</div>';
+        } else {
+          notifList.innerHTML = announcementsData.map((a) => {
+            const isUrgent = a.priority === 'urgent' || a.priority === 'high' || a.is_pinned;
+            const timeStr = a.published_at ? new Date(a.published_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Broadcast';
+            return `
+              <div class="app-notif-item ${isUrgent ? 'is-urgent' : ''}">
+                <div class="app-notif-item-title">
+                  <span>${escapeHtml(a.title)}</span>
+                  ${isUrgent ? '<span style="font-size: 9px; font-weight: 800; color: #B91C1C; background: #FEE2E2; padding: 2px 6px; border-radius: 4px; font-family: monospace;">URGENT</span>' : ''}
+                </div>
+                <p class="app-notif-item-msg">${escapeHtml(a.message)}</p>
+                <div class="app-notif-item-time">${timeStr}</div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function toggleNotifDropdown() {
+      if (!notifDropdown) return;
+      const isOpen = notifDropdown.style.display !== 'none';
+      if (isOpen) {
+        notifDropdown.style.display = 'none';
+      } else {
+        notifDropdown.style.display = 'flex';
+        localStorage.setItem('vayuthon_last_read_announcement', new Date().toISOString());
+        if (notifBadge) notifBadge.style.display = 'none';
+        if (mobileNotifBadge) mobileNotifBadge.style.display = 'none';
+      }
+    }
+
+    function escapeHtml(str: string) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[m] || m);
+    }
+
+    if (notifBtn) notifBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleNotifDropdown(); });
+    if (mobileNotifBtn) mobileNotifBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleNotifDropdown(); });
+    if (notifClose) notifClose.addEventListener('click', () => { if (notifDropdown) notifDropdown.style.display = 'none'; });
+    document.addEventListener('click', (e) => {
+      if (notifDropdown && notifDropdown.style.display !== 'none' && !notifDropdown.contains(e.target as Node) && e.target !== notifBtn && e.target !== mobileNotifBtn) {
+        notifDropdown.style.display = 'none';
+      }
+    });
+
+    loadHeaderAnnouncements();
+    setInterval(loadHeaderAnnouncements, 45000);
   </script>
 </body>
 </html>

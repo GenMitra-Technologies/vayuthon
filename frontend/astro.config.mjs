@@ -11,6 +11,9 @@ export default defineConfig({
   output: 'static',
   integrations: [react()],
   vite: {
+    optimizeDeps: {
+      include: ['qrcode', 'react', 'react-dom'],
+    },
     server: {
       fs: {
         // pnpm hoists the React integration into the workspace store.
