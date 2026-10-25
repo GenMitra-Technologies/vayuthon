@@ -60,6 +60,12 @@ configRouter.get('/', async (c) => {
       venue: {
         name: config.venue_name,
         address: config.venue_address,
+        zone: config.venue_zone || 'Innovation Hall & Ground Floor Labs',
+      },
+      wifi: {
+        ssid: config.wifi_ssid || 'Chalapathi-Vayuthon-5G',
+        password: config.wifi_password || 'innovate@vayu2026',
+        zone: config.venue_zone || 'Innovation Hall & Ground Floor Labs',
       },
       totalPrizePool: config.total_prize_pool,
       prizeStatus: config.prize_status,

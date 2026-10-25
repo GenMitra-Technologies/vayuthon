@@ -185,5 +185,64 @@ contentRouter.get('/redemptions/items', async (c) => {
   }
 });
 
+/**
+ * GET /api/content/stage
+ * Live auditorium dais presentation state, active presenter, and queue for the big-screen projector
+ */
+contentRouter.get('/stage', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const config = await db.getEventConfig(editionSlug);
+    const presentingTeamId = config.presenting_team_id || null;
+    const isLive = Boolean(config.presentation_ranking_enabled);
+
+    let presenting: any = null;
+    let upcoming: any[] = [];
+
+    // Get all confirmed squads
+    const allTeams = await db.getShowcaseSquads(editionSlug).catch(() => []);
+
+    if (presentingTeamId) {
+      presenting = allTeams.find((t: any) => t.id === presentingTeamId) || null;
+      upcoming = allTeams.filter((t: any) => t.id !== presentingTeamId).slice(0, 3);
+    } else if (allTeams.length > 0) {
+      upcoming = allTeams.slice(0, 3);
+    }
+
+    return c.json({
+      success: true,
+      edition: editionSlug,
+      isLive,
+      presenting: presenting ? {
+        id: presenting.id,
+        name: presenting.name,
+        track: presenting.track || 'Open Innovation',
+        tableNumber: presenting.table_number || 'Main Dais',
+        summary: presenting.summary || 'Solution pitch and live prototype demonstration.',
+        githubUrl: presenting.github_url || null,
+        demoVideoUrl: presenting.demo_video_url || null,
+      } : null,
+      upcoming: upcoming.map((t: any) => ({
+        id: t.id,
+        name: t.name,
+        track: t.track || 'Open Innovation',
+        tableNumber: t.table_number || 'On Deck',
+      })),
+      timer: {
+        pitchSeconds: 300, // 5 minutes
+        qaSeconds: 120,    // 2 minutes Q&A
+      },
+      venue: {
+        name: config.venue_name || 'Chalapathi University',
+        hall: config.venue_zone || 'Main Auditorium',
+      },
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
 
 

@@ -1,7 +1,13 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
-import { SubmitProjectInputSchema, SubmitPresentationRankingSchema, CreateMentorTicketSchema } from '../types/index.ts';
+import {
+  SubmitProjectInputSchema,
+  SubmitPresentationRankingSchema,
+  CreateMentorTicketSchema,
+  UpdateParticipantInputSchema,
+  AddParticipantInputSchema,
+} from '../types/index.ts';
 import { RegisterTeamInputSchema } from '../types/index.ts';
 import { PaymentService } from '../services/payment-service.ts';
 
@@ -11,10 +17,10 @@ export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'judge', 'mentor', 'coordinator', 'volunteer', 'onboarder']));
 
 const teamSelects = {
-  overview: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, created_at',
-  team: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, participants(id, name, email, phone, college, degree, graduation_year, is_captain, checked_in_at)',
-  payment: 'id, public_id, team_name, status, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
-  submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, submissions(*)',
+  overview: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, created_at',
+  team: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, participants(id, name, email, phone, college, degree, graduation_year, is_captain, checked_in_at)',
+  payment: 'id, public_id, team_name, status, table_number, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
+  submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, submissions(*)',
 } as const;
 
 function latestPayment(payments: any[] | undefined) {
@@ -23,7 +29,7 @@ function latestPayment(payments: any[] | undefined) {
   )[0];
 }
 
-function teamPayload(team: any, user: { id: string; email: string }) {
+function teamPayload(team: any, user: { id: string; email: string }, config?: any) {
   const payment = latestPayment(team.payments);
   return {
     id: team.id,
@@ -31,6 +37,7 @@ function teamPayload(team: any, user: { id: string; email: string }) {
     teamName: team.team_name,
     problemStatementTitle: team.problem_statement_title,
     solutionMedium: team.solution_medium,
+    tableNumber: team.table_number || null,
     captain: {
       name: team.captain_name,
       email: team.captain_email,
@@ -39,17 +46,45 @@ function teamPayload(team: any, user: { id: string; email: string }) {
     },
     status: team.status,
     feedbackToken: team.feedback_token,
-    participants: team.participants?.map((p: any) => ({ id: p.id, name: p.name, email: p.email, phone: p.phone, college: p.college, degree: p.degree, graduationYear: p.graduation_year, isCaptain: p.is_captain, checkedInAt: p.checked_in_at })),
-    payment: payment ? { orderId: payment.order_id, provider: payment.provider, amount: payment.amount, status: payment.status, receipt: payment.receipt, verifiedAt: payment.verified_at } : undefined,
+    participants: team.participants?.map((p: any) => ({
+      id: p.id,
+      name: p.name,
+      email: p.email,
+      phone: p.phone,
+      college: p.college,
+      degree: p.degree,
+      graduationYear: p.graduation_year,
+      isCaptain: p.is_captain,
+      checkedInAt: p.checked_in_at,
+    })),
+    payment: payment ? {
+      orderId: payment.order_id,
+      provider: payment.provider,
+      amount: payment.amount,
+      status: payment.status,
+      receipt: payment.receipt,
+      verifiedAt: payment.verified_at,
+      createdAt: payment.created_at,
+    } : undefined,
     submission: team.submissions?.[0] || undefined,
+    wifi: {
+      ssid: config?.wifi_ssid || 'Chalapathi-Vayuthon-5G',
+      password: config?.wifi_password || 'innovate@vayu2026',
+      zone: config?.venue_zone || 'Innovation Hall & Ground Floor Labs',
+    },
   };
 }
 
 async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
   const user = c.get('user');
-  const team = await new DatabaseService(c.env).getTeamForUser(user.id, user.email, teamSelects[scope]);
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const [team, config] = await Promise.all([
+    db.getTeamForUser(user.id, user.email, teamSelects[scope]),
+    db.getEventConfig(editionSlug).catch(() => null),
+  ]);
   if (!team) return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
-  return c.json({ success: true, team: teamPayload(team, user) });
+  return c.json({ success: true, team: teamPayload(team, user, config) });
 }
 
 squadRouter.get('/overview', (c) => getWorkspaceTeam(c, 'overview'));
@@ -642,6 +677,141 @@ squadRouter.get('/credentials', async (c) => {
   try {
     const credentials = await db.getParticipantCredentials(user.email, editionSlug);
     return c.json({ success: true, credentials });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * PATCH /api/squad/participants/:id
+ * Allows team captain to edit participant profile details (e.g., name, phone, college, roll number)
+ */
+squadRouter.patch('/participants/:id', async (c) => {
+  const user = c.get('user');
+  const participantId = c.req.param('id');
+  const db = new DatabaseService(c.env);
+
+  try {
+    const team = await db.getTeamForUser(user.id, user.email, 'id, captain_name, captain_email, captain_user_id, status, participants(id, name, is_captain)');
+    if (!team) {
+      return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
+    }
+
+    const isCaptain = team.captain_email === user.email || team.captain_user_id === user.id;
+    if (!isCaptain) {
+      return c.json({ success: false, error: 'Only the designated team captain can edit squad member details.' }, 403);
+    }
+
+    const participantBelongs = (team.participants || []).some((p: any) => p.id === participantId);
+    if (!participantBelongs) {
+      return c.json({ success: false, error: 'Participant does not belong to your squad.' }, 404);
+    }
+
+    const body = await c.req.json();
+    const parsed = UpdateParticipantInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Invalid input', details: parsed.error.flatten() }, 400);
+    }
+
+    const updated = await db.updateParticipant(participantId, parsed.data);
+    return c.json({ success: true, participant: updated });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/squad/participants
+ * Allows team captain to add a new teammate up to the configured team cap (e.g., 5 members)
+ */
+squadRouter.post('/participants', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const team = await db.getTeamForUser(user.id, user.email, 'id, captain_name, captain_email, captain_user_id, status, participants(id)');
+    if (!team) {
+      return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
+    }
+
+    const isCaptain = team.captain_email === user.email || team.captain_user_id === user.id;
+    if (!isCaptain) {
+      return c.json({ success: false, error: 'Only the designated team captain can add teammates.' }, 403);
+    }
+
+    const body = await c.req.json();
+    const parsed = AddParticipantInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Invalid participant data', details: parsed.error.flatten() }, 400);
+    }
+
+    const participant = await db.addParticipantToSquad(team.id, editionSlug, parsed.data);
+    return c.json({ success: true, participant }, 201);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * GET /api/squad/receipt
+ * Returns structured institutional payment receipt data for college reimbursement
+ */
+squadRouter.get('/receipt', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const [team, config] = await Promise.all([
+      db.getTeamForUser(user.id, user.email, 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, status, table_number, created_at, participants(name, email, college, degree, graduation_year, is_captain), payments(order_id, provider, amount, currency, status, receipt, verified_at, created_at)'),
+      db.getEventConfig(editionSlug).catch(() => null),
+    ]);
+
+    if (!team) {
+      return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
+    }
+
+    const payment = latestPayment(team.payments);
+    const receiptNumber = `REC-VAYU-2026-${team.public_id || team.id.slice(0, 8).toUpperCase()}`;
+    const primaryCollege = team.participants?.[0]?.college || 'Student Developer Team';
+
+    return c.json({
+      success: true,
+      receipt: {
+        receiptNumber,
+        issuedAt: payment?.verified_at || payment?.created_at || team.created_at,
+        teamId: team.id,
+        publicId: team.public_id,
+        teamName: team.team_name,
+        problemStatement: team.problem_statement_title,
+        solutionMedium: team.solution_medium,
+        tableNumber: team.table_number || 'TBA',
+        captainName: team.captain_name,
+        captainEmail: team.captain_email,
+        captainPhone: team.captain_phone,
+        college: primaryCollege,
+        membersCount: team.participants?.length || 1,
+        participants: team.participants || [],
+        payment: {
+          status: payment?.status || (team.status === 'confirmed' ? 'success' : 'pending'),
+          provider: payment?.provider || 'spot_or_online',
+          transactionRef: payment?.order_id || `REF-${team.id.slice(0, 10).toUpperCase()}`,
+          amount: payment?.amount ?? (config?.registration_fee || 999),
+          currency: payment?.currency || config?.currency || 'INR',
+          paidAt: payment?.verified_at || team.created_at,
+        },
+        issuer: {
+          organization: 'GENMITRA INNOVATIONS LLP',
+          event: 'VAYUTHON 2026 — Open Innovation Hackathon',
+          venue: config?.venue_name || 'Chalapathi University, Guntur, AP',
+          address: config?.venue_address || 'AR Nagar, Mothdaka, Guntur, Andhra Pradesh',
+          gstinNote: 'Educational & Technical Hackathon Program Fee Receipt',
+          supportEmail: config?.contact_email || 'partnerships@genmitra.com',
+          supportPhone: config?.contact_phone || '+91 7399994699',
+        },
+      },
+    });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);
   }

@@ -83,6 +83,9 @@ export const mockStorage = {
     event_format: 'in_person',
     venue_name: 'Chalapathi University',
     venue_address: 'AR Nagar, Mothdaka, Guntur, Andhra Pradesh',
+    venue_zone: 'Innovation Hall & Ground Floor Labs',
+    wifi_ssid: 'Chalapathi-Vayuthon-5G',
+    wifi_password: 'innovate@vayu2026',
     total_prize_pool: 'Announcing Soon',
     prize_status: 'tba',
     contact_email: 'vayuthon@genmitra.com',
@@ -1626,6 +1629,115 @@ export class DatabaseService {
       payments: mockStorage.payments.filter((p: any) => p.team_id === team.id),
       submissions: mockStorage.submissions.filter((s: any) => s.team_id === team.id),
     };
+  }
+
+  async updateParticipant(participantId: string, updates: Record<string, unknown>) {
+    this.assertCanExecute();
+    const cleanUpdates: Record<string, unknown> = {};
+    if (updates.name !== undefined) cleanUpdates.name = String(updates.name).trim();
+    if (updates.phone !== undefined) cleanUpdates.phone = String(updates.phone).trim();
+    if (updates.college !== undefined) cleanUpdates.college = String(updates.college).trim();
+    if (updates.degree !== undefined) cleanUpdates.degree = String(updates.degree).trim();
+    if (updates.graduationYear !== undefined) cleanUpdates.graduation_year = Number(updates.graduationYear);
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('participants')
+        .update(cleanUpdates)
+        .eq('id', participantId)
+        .select('*')
+        .maybeSingle();
+      if (error) throw new Error(`Database error updating participant: ${error.message}`);
+      return data;
+    }
+
+    const idx = mockStorage.participants.findIndex((p: any) => p.id === participantId);
+    if (idx === -1) throw new Error('Participant not found.');
+    const existing = mockStorage.participants[idx];
+    mockStorage.participants[idx] = {
+      ...existing,
+      ...cleanUpdates,
+    };
+    return mockStorage.participants[idx];
+  }
+
+  async addParticipantToSquad(teamId: string, editionSlug: string, participantData: Record<string, unknown>) {
+    this.assertCanExecute();
+    const config = await this.getEventConfig(editionSlug);
+    const maxTeamSize = config.max_team_size || 5;
+
+    const email = String(participantData.email || '').toLowerCase().trim();
+    if (!email) throw new Error('Participant email is required.');
+
+    if (this.isLive && this.client) {
+      // 1. Check current participant count
+      const { count, error: countErr } = await this.client
+        .from('participants')
+        .select('id', { count: 'exact', head: true })
+        .eq('team_id', teamId);
+      if (countErr) throw new Error(`Database error checking team roster: ${countErr.message}`);
+      if ((count || 0) >= maxTeamSize) {
+        throw new Error(`Squad has already reached maximum roster limit of ${maxTeamSize} members.`);
+      }
+
+      // 2. Check if email already registered
+      const { data: dup, error: dupErr } = await this.client
+        .from('participants')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle();
+      if (dupErr) throw new Error(`Database error checking duplicate email: ${dupErr.message}`);
+      if (dup) {
+        throw new Error(`Participant with email '${email}' is already registered in a squad.`);
+      }
+
+      const newRecord = {
+        team_id: teamId,
+        edition_slug: editionSlug,
+        name: String(participantData.name || '').trim(),
+        email,
+        phone: String(participantData.phone || '').trim(),
+        college: String(participantData.college || '').trim(),
+        degree: String(participantData.degree || '').trim(),
+        graduation_year: Number(participantData.graduationYear || 2026),
+        is_captain: false,
+        checkin_token: crypto.randomUUID(),
+      };
+
+      const { data: inserted, error: insertErr } = await this.client
+        .from('participants')
+        .insert(newRecord)
+        .select('*')
+        .single();
+      if (insertErr) throw new Error(`Database error adding participant: ${insertErr.message}`);
+      return inserted;
+    }
+
+    const currentSquadCount = mockStorage.participants.filter((p: any) => p.team_id === teamId).length;
+    if (currentSquadCount >= maxTeamSize) {
+      throw new Error(`Squad has already reached maximum roster limit of ${maxTeamSize} members.`);
+    }
+
+    const duplicate = mockStorage.participants.find((p: any) => p.email === email);
+    if (duplicate) {
+      throw new Error(`Participant with email '${email}' is already registered in a squad.`);
+    }
+
+    const newParticipant = {
+      id: `p_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      team_id: teamId,
+      edition_slug: editionSlug,
+      name: String(participantData.name || '').trim(),
+      email,
+      phone: String(participantData.phone || '').trim(),
+      college: String(participantData.college || '').trim(),
+      degree: String(participantData.degree || '').trim(),
+      graduation_year: Number(participantData.graduationYear || 2026),
+      is_captain: false,
+      checkin_token: crypto.randomUUID(),
+    };
+    mockStorage.participants.push(newParticipant);
+    return newParticipant;
   }
 
   async submitProject(teamId: string, editionSlug: string, input: any) {

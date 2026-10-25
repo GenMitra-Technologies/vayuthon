@@ -43,6 +43,26 @@ export const RegisterTeamInputSchema = z.object({
 export type ParticipantInput = z.infer<typeof ParticipantInputSchema>;
 export type RegisterTeamInput = z.infer<typeof RegisterTeamInputSchema>;
 
+export const UpdateParticipantInputSchema = z.object({
+  name: z.string().min(2, 'Name must be at least 2 characters').max(100).optional(),
+  phone: z.string().min(10, 'Phone must be at least 10 digits').max(15).optional(),
+  college: z.string().min(2, 'College name required').max(200).optional(),
+  degree: z.string().min(2, 'Degree required').max(100).optional(),
+  graduationYear: z.number().int().min(2024).max(2032).optional(),
+});
+
+export const AddParticipantInputSchema = z.object({
+  name: z.string().min(2, 'Name must be at least 2 characters').max(100),
+  email: z.string().email('Invalid email address').toLowerCase().trim(),
+  phone: z.string().min(10, 'Phone must be at least 10 digits').max(15),
+  college: z.string().min(2, 'College name required').max(200),
+  degree: z.string().min(2, 'Degree required').max(100),
+  graduationYear: z.number().int().min(2024).max(2032),
+});
+
+export type UpdateParticipantInput = z.infer<typeof UpdateParticipantInputSchema>;
+export type AddParticipantInput = z.infer<typeof AddParticipantInputSchema>;
+
 // ============================================================================
 // Payment Types
 // ============================================================================
@@ -116,6 +136,12 @@ export interface EventConfigResponse {
   venue: {
     name: string;
     address: string;
+    zone?: string;
+  };
+  wifi?: {
+    ssid: string;
+    password: string;
+    zone?: string;
   };
   totalPrizePool: string;
   prizeStatus: 'tba' | 'published' | 'awarded';

@@ -385,4 +385,54 @@ test('New Features: Full Lifecycle Suite', async (t) => {
       /Deliverable submissions are closed for edition 2026/
     );
   });
+
+  // 7. SQUAD ROSTER SELF-SERVICE, LOGISTICS & REIMBURSEMENT RECEIPT
+  await t.test('7. Squad Roster Self-Service, Logistics & Reimbursement Receipt', async () => {
+    // 7.1: Edit existing participant details
+    const updatedPart = await db.updateParticipant(participantId, {
+      name: 'Rohan Sharma (Updated)',
+      phone: '+919988776655',
+      college: 'Chalapathi Institute of Technology',
+      degree: 'B.Tech Robotics & AI',
+      graduationYear: 2027,
+    });
+    assert.equal(updatedPart.name, 'Rohan Sharma (Updated)');
+    assert.equal(updatedPart.phone, '+919988776655');
+    assert.equal(updatedPart.college, 'Chalapathi Institute of Technology');
+
+    // 7.2: Add new teammate to squad
+    const newTeammate = await db.addParticipantToSquad(squadId, '2026', {
+      name: 'Priya Patel',
+      email: 'priya.patel@aerodrone.io',
+      phone: '+919876543210',
+      college: 'Chalapathi Institute of Technology',
+      degree: 'B.Tech ECE',
+      graduationYear: 2027,
+    });
+    assert.ok(newTeammate.id);
+    assert.equal(newTeammate.name, 'Priya Patel');
+    assert.equal(newTeammate.email, 'priya.patel@aerodrone.io');
+    assert.ok(newTeammate.checkin_token);
+
+    // 7.3: Reject duplicate teammate email
+    await assert.rejects(
+      async () => {
+        await db.addParticipantToSquad(squadId, '2026', {
+          name: 'Priya Imposter',
+          email: 'priya.patel@aerodrone.io',
+          phone: '+919876543211',
+          college: 'Other College',
+          degree: 'B.Tech CSE',
+          graduationYear: 2027,
+        });
+      },
+      /already registered in a squad/
+    );
+
+    // 7.4: Wi-Fi credentials in event config
+    const config = await db.getEventConfig('2026');
+    assert.ok(config.wifi_ssid);
+    assert.ok(config.wifi_password);
+    assert.ok(config.venue_zone);
+  });
 });
