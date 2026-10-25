@@ -17,9 +17,11 @@ interface PresentationConfig {
 interface AdminPresentationPanelProps {
   apiBase: string;
   token?: string | null;
+  initialTab?: 'stages' | 'ranking' | 'scoresheet' | 'matrix' | 'podium' | 'deliberation';
+  viewMode?: 'presentation' | 'deliberation' | 'credentials';
 }
 
-export default function AdminPresentationPanel({ apiBase, token }: AdminPresentationPanelProps) {
+export default function AdminPresentationPanel({ apiBase, token, initialTab, viewMode = 'presentation' }: AdminPresentationPanelProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -52,7 +54,8 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
 
   // Multi-Stage & Master Score Sheet State
-  const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet' | 'matrix' | 'podium'>('stages');
+  const defaultTab = initialTab || (viewMode === 'deliberation' ? 'deliberation' : viewMode === 'credentials' ? 'podium' : 'stages');
+  const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet' | 'matrix' | 'podium' | 'deliberation'>(defaultTab);
   const [stages, setStages] = useState<any[]>([]);
   const [masterSheet, setMasterSheet] = useState<any[]>([]);
   const [loadingStages, setLoadingStages] = useState(false);
@@ -71,6 +74,13 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
   const [lockingPodium, setLockingPodium] = useState(false);
   const [publishingPodium, setPublishingPodium] = useState(false);
   const [releasingFeedback, setReleasingFeedback] = useState(false);
+
+  // Grand Finale Deliberation State
+  const [deliberationData, setDeliberationData] = useState<any | null>(null);
+  const [loadingDelib, setLoadingDelib] = useState(false);
+  const [certifyingDelib, setCertifyingDelib] = useState(false);
+  const [generatingCerts, setGeneratingCerts] = useState(false);
+  const [certResultMsg, setCertResultMsg] = useState('');
 
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
@@ -224,6 +234,123 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
     setReleasingFeedback(false);
   };
 
+  const fetchDeliberationData = async () => {
+    setLoadingDelib(true);
+    const authToken = getAuthToken();
+    try {
+      const res = await fetch(`${apiBase}/api/admin/deliberation/current`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setDeliberationData(data.session);
+      }
+    } catch {}
+    setLoadingDelib(false);
+  };
+
+  const handleInitDeliberation = async () => {
+    const authToken = getAuthToken();
+    // Use top candidates from podiumData or masterSheet
+    let candidateIds: string[] = [];
+    if (podiumData?.top3Prizes && podiumData.top3Prizes.length >= 2) {
+      candidateIds = podiumData.top3Prizes.map((p: any) => p.teamId);
+    } else if (masterSheet.length >= 2) {
+      candidateIds = masterSheet.slice(0, 3).map((s: any) => s.teamId);
+    }
+    if (candidateIds.length < 2) {
+      alert('At least 2 candidates required. Ensure leaderboard or scoresheet is populated.');
+      return;
+    }
+    setLoadingDelib(true);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/deliberation/init`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          topSquadIds: candidateIds,
+          title: 'Grand Finale Lead Jury Deliberation',
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMsg({ type: 'success', text: 'Deliberation session initialized!' });
+        fetchDeliberationData();
+      } else {
+        setMsg({ type: 'error', text: data.error || 'Failed to initialize deliberation' });
+      }
+    } catch (e: any) {
+      setMsg({ type: 'error', text: e.message || 'Error initializing deliberation' });
+    } finally {
+      setLoadingDelib(false);
+    }
+  };
+
+  const handleCertifyDeliberation = async () => {
+    if (!deliberationData || !deliberationData.topSquads || deliberationData.topSquads.length < 2) return;
+    setCertifyingDelib(true);
+    const authToken = getAuthToken();
+    try {
+      const podium = deliberationData.topSquads.slice(0, 3).map((sq: any, idx: number) => ({
+        squadId: sq.id,
+        rank: idx + 1,
+        title: idx === 0 ? '1st Place Grand Winner' : idx === 1 ? 'Runner Up' : '2nd Runner Up',
+      }));
+
+      const res = await fetch(`${apiBase}/api/admin/deliberation/certify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          deliberationId: deliberationData.id,
+          podium,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMsg({ type: 'success', text: 'Grand Finale podium successfully certified by Jury Consensus!' });
+        fetchDeliberationData();
+      } else {
+        setMsg({ type: 'error', text: data.error || 'Certification failed' });
+      }
+    } catch (e: any) {
+      setMsg({ type: 'error', text: e.message || 'Error certifying deliberation' });
+    } finally {
+      setCertifyingDelib(false);
+    }
+  };
+
+  const handleGenerateCredentials = async () => {
+    setGeneratingCerts(true);
+    setCertResultMsg('');
+    const authToken = getAuthToken();
+    try {
+      const res = await fetch(`${apiBase}/api/admin/credentials/generate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ overwrite: true }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setCertResultMsg(`✓ Successfully generated ${data.issuedCount} verifiable digital credentials!`);
+      } else {
+        setCertResultMsg(`✕ Error: ${data.error || 'Failed to generate credentials'}`);
+      }
+    } catch (e: any) {
+      setCertResultMsg(`✕ Error: ${e.message}`);
+    } finally {
+      setGeneratingCerts(false);
+    }
+  };
+
   const fetchOverview = async (quiet = false) => {
     if (!quiet) setLoading(true);
     const authToken = getAuthToken();
@@ -267,6 +394,14 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
     const interval = setInterval(() => fetchOverview(true), 6000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    const targetTab = initialTab || (viewMode === 'deliberation' ? 'deliberation' : viewMode === 'credentials' ? 'podium' : 'stages');
+    setPanelTab(targetTab);
+    if (targetTab === 'podium') fetchPodiumData();
+    if (targetTab === 'deliberation') fetchDeliberationData();
+    if (targetTab === 'matrix') fetchMatrix();
+  }, [initialTab, viewMode]);
 
   const handleSetActivePresenter = async (teamId: string | null) => {
     setSwitching(true);
@@ -387,7 +522,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
 
   if (loading) {
     return (
-      <div style={{ padding: '36px', textAlign: 'center', color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+      <div style={{ padding: '36px', textAlign: 'center', color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
         Loading presentation controls…
       </div>
     );
@@ -395,83 +530,85 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Header Banner */}
-      <div style={{
-        background: '#FFFFFF',
-        border: '1px solid #CBD5E1',
-        borderRadius: '14px',
-        padding: '20px 24px',
-        boxShadow: '3px 3px 0 #0B0F19',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '16px',
-      }}>
-        <div>
-          <div style={{
-            fontSize: '10px',
-            fontFamily: "'Fira Code', monospace",
-            fontWeight: 800,
-            color: '#FF5500',
-            letterSpacing: '0.08em',
-            marginBottom: '4px',
-          }}>
-            // LIVE PRESENTATION & CONFIDENTIAL PEER RANKING
-          </div>
-          <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
-            Presentation Control Desk
-          </h2>
-          <p style={{ color: '#64748B', fontSize: '13px', margin: '4px 0 0 0' }}>
-            Direct the stage showcase, switch active presenters, configure scales (1-10 or custom rubrics), and manage embargoed scores.
-          </p>
-        </div>
-
-        {/* Embargo / Publish Switch Button */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{
-            padding: '6px 12px',
-            borderRadius: '6px',
-            fontSize: '11px',
-            fontFamily: "'Fira Code', monospace",
-            fontWeight: 700,
-            background: published ? '#ECFDF5' : '#FFFBEB',
-            color: published ? '#065F46' : '#92400E',
-            border: `1px solid ${published ? '#A7F3D0' : '#FDE68A'}`,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}>
-            <span>{published ? '● SCORES PUBLISHED' : '🔒 SCORES EMBARGOED'}</span>
-          </div>
-          <button
-            type="button"
-            onClick={handleTogglePublish}
-            disabled={publishing}
-            style={{
-              background: published ? '#64748B' : '#FF5500',
-              color: '#FFFFFF',
-              border: 'none',
-              padding: '9px 18px',
-              borderRadius: '7px',
-              fontFamily: "'Syne', sans-serif",
-              fontSize: '12.5px',
+      {/* Header Banner - Only shown for Presentation mode to control live stage & embargo */}
+      {viewMode === 'presentation' && (
+        <div style={{
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
+          borderRadius: '14px',
+          padding: '20px 24px',
+          boxShadow: '3px 3px 0 #0B0F19',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '16px',
+        }}>
+          <div>
+            <div style={{
+              fontSize: '10px',
+              fontFamily: "'JetBrains Mono', monospace",
               fontWeight: 800,
-              cursor: publishing ? 'not-allowed' : 'pointer',
-              boxShadow: '2px 2px 0 #0B0F19',
-            }}
-          >
-            {publishing ? 'Processing...' : published ? '🔒 Embargo Scores' : '🚀 Publish Final Scores'}
-          </button>
+              color: '#FF5500',
+              letterSpacing: '0.08em',
+              marginBottom: '4px',
+            }}>
+              STAGE PRESENTATION CONTROLS
+            </div>
+            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
+              Stage Presentation & Audience Voting
+            </h2>
+            <p style={{ color: '#64748B', fontSize: '13px', margin: '4px 0 0 0' }}>
+              Direct the stage showcase, switch active presenters, and manage live audience scores.
+            </p>
+          </div>
+
+          {/* Embargo / Publish Switch Button */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{
+              padding: '6px 12px',
+              borderRadius: '6px',
+              fontSize: '11px',
+              fontFamily: "'JetBrains Mono', monospace",
+              fontWeight: 700,
+              background: published ? '#ECFDF5' : '#FFFBEB',
+              color: published ? '#065F46' : '#92400E',
+              border: `1px solid ${published ? '#A7F3D0' : '#FDE68A'}`,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}>
+              <span>{published ? '● SCORES PUBLISHED' : '🔒 SCORES EMBARGOED'}</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleTogglePublish}
+              disabled={publishing}
+              style={{
+                background: published ? '#64748B' : '#FF5500',
+                color: '#FFFFFF',
+                border: 'none',
+                padding: '9px 18px',
+                borderRadius: '7px',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontSize: '12.5px',
+                fontWeight: 800,
+                cursor: publishing ? 'not-allowed' : 'pointer',
+                boxShadow: '2px 2px 0 #0B0F19',
+              }}
+            >
+              {publishing ? 'Processing...' : published ? '🔒 Embargo Scores' : '🚀 Publish Final Scores'}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {msg && (
         <div style={{
           padding: '12px 16px',
           borderRadius: '8px',
           fontSize: '13px',
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
+          fontFamily: "'Inter', sans-serif",
           fontWeight: 600,
           background: msg.type === 'success' ? '#ECFDF5' : '#FEF2F2',
           border: `1px solid ${msg.type === 'success' ? '#10B981' : '#EF4444'}`,
@@ -481,98 +618,166 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         </div>
       )}
 
-      {/* Control Tabs */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '2px solid #E2E8F0', paddingBottom: '10px' }}>
-        <button
-          type="button"
-          onClick={() => setPanelTab('stages')}
-          style={{
-            padding: '8px 16px',
-            borderRadius: '8px',
-            fontSize: '13px',
-            fontWeight: 800,
-            fontFamily: "'Syne', sans-serif",
-            cursor: 'pointer',
-            border: panelTab === 'stages' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: panelTab === 'stages' ? '#0B0F19' : '#FFFFFF',
-            color: panelTab === 'stages' ? '#FFFFFF' : '#475569',
-            boxShadow: panelTab === 'stages' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          🎪 Multi-Stage & Jury Panels ({stages.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setPanelTab('ranking')}
-          style={{
-            padding: '8px 16px',
-            borderRadius: '8px',
-            fontSize: '13px',
-            fontWeight: 800,
-            fontFamily: "'Syne', sans-serif",
-            cursor: 'pointer',
-            border: panelTab === 'ranking' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: panelTab === 'ranking' ? '#0B0F19' : '#FFFFFF',
-            color: panelTab === 'ranking' ? '#FFFFFF' : '#475569',
-            boxShadow: panelTab === 'ranking' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          🎤 Live Presenter & Peer Voting
-        </button>
-        <button
-          type="button"
-          onClick={() => { setPanelTab('matrix'); fetchMatrix(); }}
-          style={{
-            padding: '8px 16px',
-            borderRadius: '8px',
-            fontSize: '13px',
-            fontWeight: 800,
-            fontFamily: "'Syne', sans-serif",
-            cursor: 'pointer',
-            border: panelTab === 'matrix' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: panelTab === 'matrix' ? '#0B0F19' : '#FFFFFF',
-            color: panelTab === 'matrix' ? '#FFFFFF' : '#475569',
-            boxShadow: panelTab === 'matrix' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          🧭 Roving Table & Judge Matrix
-        </button>
-        <button
-          type="button"
-          onClick={() => { setPanelTab('podium'); fetchPodiumData(); }}
-          style={{
-            padding: '8px 16px',
-            borderRadius: '8px',
-            fontSize: '13px',
-            fontWeight: 800,
-            fontFamily: "'Syne', sans-serif",
-            cursor: 'pointer',
-            border: panelTab === 'podium' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: panelTab === 'podium' ? '#0B0F19' : '#FFFFFF',
-            color: panelTab === 'podium' ? '#FFFFFF' : '#475569',
-            boxShadow: panelTab === 'podium' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          🏆 Global Top 3 & Podium Lock
-        </button>
-        <button
-          type="button"
-          onClick={() => setPanelTab('scoresheet')}
-          style={{
-            padding: '8px 16px',
-            borderRadius: '8px',
-            fontSize: '13px',
-            fontWeight: 800,
-            fontFamily: "'Syne', sans-serif",
-            cursor: 'pointer',
-            border: panelTab === 'scoresheet' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: panelTab === 'scoresheet' ? '#0B0F19' : '#FFFFFF',
-            color: panelTab === 'scoresheet' ? '#FFFFFF' : '#475569',
-            boxShadow: panelTab === 'scoresheet' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          📊 Master Raw Scoresheet
-        </button>
+      {/* Mode-Specific Navigation Tabs */}
+      <div style={{ display: 'flex', gap: '8px', borderBottom: '2px solid #E2E8F0', paddingBottom: '10px', flexWrap: 'wrap' }}>
+        {viewMode === 'presentation' && (
+          <>
+            <button
+              type="button"
+              onClick={() => setPanelTab('stages')}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 800,
+                fontFamily: "'Space Grotesk', sans-serif",
+                cursor: 'pointer',
+                border: panelTab === 'stages' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+                background: panelTab === 'stages' ? '#0B0F19' : '#FFFFFF',
+                color: panelTab === 'stages' ? '#FFFFFF' : '#475569',
+                boxShadow: panelTab === 'stages' ? '2px 2px 0 #FF5500' : 'none',
+              }}
+            >
+              🎪 Stages & Panels ({stages.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanelTab('ranking')}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 800,
+                fontFamily: "'Space Grotesk', sans-serif",
+                cursor: 'pointer',
+                border: panelTab === 'ranking' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+                background: panelTab === 'ranking' ? '#0B0F19' : '#FFFFFF',
+                color: panelTab === 'ranking' ? '#FFFFFF' : '#475569',
+                boxShadow: panelTab === 'ranking' ? '2px 2px 0 #FF5500' : 'none',
+              }}
+            >
+              🎤 Live Presenter & Audience Voting
+            </button>
+            <button
+              type="button"
+              onClick={() => { setPanelTab('matrix'); fetchMatrix(); }}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 800,
+                fontFamily: "'Space Grotesk', sans-serif",
+                cursor: 'pointer',
+                border: panelTab === 'matrix' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+                background: panelTab === 'matrix' ? '#0B0F19' : '#FFFFFF',
+                color: panelTab === 'matrix' ? '#FFFFFF' : '#475569',
+                boxShadow: panelTab === 'matrix' ? '2px 2px 0 #FF5500' : 'none',
+              }}
+            >
+              🧭 Table & Judge Matrix
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanelTab('scoresheet')}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 800,
+                fontFamily: "'Space Grotesk', sans-serif",
+                cursor: 'pointer',
+                border: panelTab === 'scoresheet' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+                background: panelTab === 'scoresheet' ? '#0B0F19' : '#FFFFFF',
+                color: panelTab === 'scoresheet' ? '#FFFFFF' : '#475569',
+                boxShadow: panelTab === 'scoresheet' ? '2px 2px 0 #FF5500' : 'none',
+              }}
+            >
+              📊 Master Scoresheet
+            </button>
+          </>
+        )}
+
+        {viewMode === 'deliberation' && (
+          <>
+            <button
+              type="button"
+              onClick={() => { setPanelTab('deliberation'); fetchDeliberationData(); }}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 800,
+                fontFamily: "'Space Grotesk', sans-serif",
+                cursor: 'pointer',
+                border: panelTab === 'deliberation' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+                background: panelTab === 'deliberation' ? '#0B0F19' : '#FFFFFF',
+                color: panelTab === 'deliberation' ? '#FFFFFF' : '#475569',
+                boxShadow: panelTab === 'deliberation' ? '2px 2px 0 #FF5500' : 'none',
+              }}
+            >
+              ⚖️ Final Winners Deliberation Matrix
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanelTab('scoresheet')}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 800,
+                fontFamily: "'Space Grotesk', sans-serif",
+                cursor: 'pointer',
+                border: panelTab === 'scoresheet' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+                background: panelTab === 'scoresheet' ? '#0B0F19' : '#FFFFFF',
+                color: panelTab === 'scoresheet' ? '#FFFFFF' : '#475569',
+                boxShadow: panelTab === 'scoresheet' ? '2px 2px 0 #FF5500' : 'none',
+              }}
+            >
+              📊 Master Scoresheet
+            </button>
+          </>
+        )}
+
+        {viewMode === 'credentials' && (
+          <>
+            <button
+              type="button"
+              onClick={() => { setPanelTab('podium'); fetchPodiumData(); }}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 800,
+                fontFamily: "'Space Grotesk', sans-serif",
+                cursor: 'pointer',
+                border: panelTab === 'podium' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+                background: panelTab === 'podium' ? '#0B0F19' : '#FFFFFF',
+                color: panelTab === 'podium' ? '#FFFFFF' : '#475569',
+                boxShadow: panelTab === 'podium' ? '2px 2px 0 #FF5500' : 'none',
+              }}
+            >
+              🏆 Official Podium & Certificates
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanelTab('scoresheet')}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 800,
+                fontFamily: "'Space Grotesk', sans-serif",
+                cursor: 'pointer',
+                border: panelTab === 'scoresheet' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+                background: panelTab === 'scoresheet' ? '#0B0F19' : '#FFFFFF',
+                color: panelTab === 'scoresheet' ? '#FFFFFF' : '#475569',
+                boxShadow: panelTab === 'scoresheet' ? '2px 2px 0 #FF5500' : 'none',
+              }}
+            >
+              📊 Final Standings Scoresheet
+            </button>
+          </>
+        )}
       </div>
 
       {panelTab === 'stages' && (
@@ -585,12 +790,12 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             padding: '20px',
             boxShadow: '3px 3px 0 #0B0F19',
           }}>
-            <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19', marginBottom: '14px' }}>
+            <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19', marginBottom: '14px' }}>
               ➕ Configure New Presentation Stage / Physical Venue
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '14px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
                   STAGE NAME
                 </label>
                 <input
@@ -602,7 +807,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
                   VENUE / ROOM
                 </label>
                 <input
@@ -614,7 +819,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'Fira Code', monospace" }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
                   TRACK / THEME (OPTIONAL)
                 </label>
                 <input
@@ -660,7 +865,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                 fontSize: '12px',
                 fontWeight: 800,
                 cursor: 'pointer',
-                fontFamily: "'Syne', sans-serif",
+                fontFamily: "'Space Grotesk', sans-serif",
               }}
             >
               Add Stage
@@ -682,10 +887,10 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div>
-                    <div style={{ fontSize: '10px', fontFamily: "'Fira Code', monospace", fontWeight: 700, color: '#FF5500' }}>
+                    <div style={{ fontSize: '10px', fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: '#FF5500' }}>
                       {st.venue_name.toUpperCase()}
                     </div>
-                    <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '17px', fontWeight: 800, margin: '2px 0 0' }}>
+                    <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '17px', fontWeight: 800, margin: '2px 0 0' }}>
                       {st.name}
                     </h3>
                     {st.track_theme && (
@@ -696,7 +901,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                   </div>
                   <span style={{
                     fontSize: '10.5px',
-                    fontFamily: "'Fira Code', monospace",
+                    fontFamily: "'JetBrains Mono', monospace",
                     fontWeight: 700,
                     padding: '3px 8px',
                     borderRadius: '5px',
@@ -718,7 +923,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
 
                 {/* Assigned Jury */}
                 <div style={{ fontSize: '12px' }}>
-                  <div style={{ fontWeight: 700, color: '#475569', marginBottom: '6px', fontSize: '11px', fontFamily: "'Fira Code', monospace" }}>
+                  <div style={{ fontWeight: 700, color: '#475569', marginBottom: '6px', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace" }}>
                     ASSIGNED JURY PANEL ({st.stage_judges?.length || 0})
                   </div>
                   {st.stage_judges && st.stage_judges.length > 0 ? (
@@ -784,7 +989,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+              <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
                 📊 Master Cross-Stage Raw Score Compilation
               </div>
               <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#64748B' }}>
@@ -811,7 +1016,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                 fontSize: '12px',
                 fontWeight: 700,
                 cursor: 'pointer',
-                fontFamily: "'Syne', sans-serif",
+                fontFamily: "'Space Grotesk', sans-serif",
               }}
             >
               📥 Export Raw JSON
@@ -822,12 +1027,12 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
               <thead>
                 <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
-                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>STAGE / VENUE</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>JURY COUNT</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>JURY AVG (100)</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>PEER BALLOTS</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>PEER AVG (10)</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>STAGE / VENUE</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>JURY COUNT</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>JURY AVG (100)</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>PEER BALLOTS</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>PEER AVG (10)</th>
                 </tr>
               </thead>
               <tbody>
@@ -840,16 +1045,16 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                     <td style={{ padding: '10px 12px', fontSize: '12px', color: '#475569' }}>
                       {m.stage ? `${m.stage.name} (${m.stage.venue})` : '—'}
                     </td>
-                    <td style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace" }}>
+                    <td style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace" }}>
                       {m.juryMetrics?.evaluationsCount || 0}
                     </td>
-                    <td style={{ padding: '10px 12px', fontWeight: 800, color: '#4338CA', fontFamily: "'Fira Code', monospace" }}>
+                    <td style={{ padding: '10px 12px', fontWeight: 800, color: '#4338CA', fontFamily: "'JetBrains Mono', monospace" }}>
                       {m.juryMetrics?.averageTotal !== null ? `${m.juryMetrics.averageTotal} / 100` : '—'}
                     </td>
-                    <td style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace" }}>
+                    <td style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace" }}>
                       {m.peerMetrics?.ballotCount || 0}
                     </td>
-                    <td style={{ padding: '10px 12px', fontWeight: 800, color: '#FF5500', fontFamily: "'Fira Code', monospace" }}>
+                    <td style={{ padding: '10px 12px', fontWeight: 800, color: '#FF5500', fontFamily: "'JetBrains Mono', monospace" }}>
                       {m.peerMetrics?.averageScore !== null ? `${m.peerMetrics.averageScore} / 10` : '—'}
                     </td>
                   </tr>
@@ -876,13 +1081,13 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
           gap: '16px',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+            <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
               🎤 Live Stage Presenter
             </div>
             {presentingTeam ? (
               <span style={{
                 fontSize: '10.5px',
-                fontFamily: "'Fira Code', monospace",
+                fontFamily: "'JetBrains Mono', monospace",
                 fontWeight: 700,
                 padding: '3px 8px',
                 borderRadius: '5px',
@@ -895,7 +1100,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             ) : (
               <span style={{
                 fontSize: '10.5px',
-                fontFamily: "'Fira Code', monospace",
+                fontFamily: "'JetBrains Mono', monospace",
                 fontWeight: 700,
                 padding: '3px 8px',
                 borderRadius: '5px',
@@ -919,12 +1124,12 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
               gap: '8px',
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: '17px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+                <span style={{ fontSize: '17px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
                   {presentingTeam.team_name}
                 </span>
                 <span style={{
                   fontSize: '10px',
-                  fontFamily: "'Fira Code', monospace",
+                  fontFamily: "'JetBrains Mono', monospace",
                   fontWeight: 700,
                   textTransform: 'uppercase',
                   padding: '2px 8px',
@@ -974,7 +1179,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
 
           {/* Squad Selector */}
           <div>
-            <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '6px', fontFamily: "'Fira Code', monospace" }}>
+            <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '6px', fontFamily: "'JetBrains Mono', monospace" }}>
               Select Next Presenting Squad
             </label>
             <div style={{ display: 'flex', gap: '8px' }}>
@@ -1010,7 +1215,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                   borderRadius: '6px',
                   fontSize: '12.5px',
                   fontWeight: 800,
-                  fontFamily: "'Syne', sans-serif",
+                  fontFamily: "'Space Grotesk', sans-serif",
                   cursor: !selectedTeamId || switching ? 'not-allowed' : 'pointer',
                   whiteSpace: 'nowrap',
                   opacity: !selectedTeamId ? 0.6 : 1,
@@ -1033,13 +1238,13 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
           flexDirection: 'column',
           gap: '16px',
         }}>
-          <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+          <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
             📊 Real-Time Turnout & Confidential Tally
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px' }}>
-              <div style={{ fontSize: '10.5px', fontFamily: "'Fira Code', monospace", color: '#64748B', fontWeight: 700 }}>
+              <div style={{ fontSize: '10.5px', fontFamily: "'JetBrains Mono', monospace", color: '#64748B', fontWeight: 700 }}>
                 BALLOTS CAST
               </div>
               <div style={{ fontSize: '24px', fontWeight: 800, color: '#0B0F19', marginTop: '4px' }}>
@@ -1051,7 +1256,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             </div>
 
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px' }}>
-              <div style={{ fontSize: '10.5px', fontFamily: "'Fira Code', monospace", color: '#64748B', fontWeight: 700 }}>
+              <div style={{ fontSize: '10.5px', fontFamily: "'JetBrains Mono', monospace", color: '#64748B', fontWeight: 700 }}>
                 AVERAGE SCORE
               </div>
               <div style={{ fontSize: '24px', fontWeight: 800, color: '#FF5500', marginTop: '4px' }}>
@@ -1066,14 +1271,14 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
           {/* Criteria Averages breakdown if multiple */}
           {Object.keys(currentStats.criteriaAverages || {}).length > 0 && (
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px' }}>
-              <div style={{ fontSize: '11px', fontFamily: "'Fira Code', monospace", fontWeight: 700, color: '#475569', marginBottom: '8px' }}>
+              <div style={{ fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: '#475569', marginBottom: '8px' }}>
                 CRITERIA BREAKDOWN (AVERAGES)
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {Object.entries(currentStats.criteriaAverages).map(([k, avg]) => (
                   <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
                     <span style={{ textTransform: 'capitalize', color: '#475569' }}>{k.replace(/_/g, ' ')}:</span>
-                    <strong style={{ color: '#0B0F19', fontFamily: "'Fira Code', monospace" }}>{String(avg)} / {scaleMax}</strong>
+                    <strong style={{ color: '#0B0F19', fontFamily: "'JetBrains Mono', monospace" }}>{String(avg)} / {scaleMax}</strong>
                   </div>
                 ))}
               </div>
@@ -1097,7 +1302,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         flexDirection: 'column',
         gap: '16px',
       }}>
-        <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+        <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
           ⚙️ Ranking Scale & Evaluation Rubric Configuration
         </div>
 
@@ -1122,7 +1327,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
           {/* Max Scale */}
           <div>
-            <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '6px', fontFamily: "'Fira Code', monospace" }}>
+            <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '6px', fontFamily: "'JetBrains Mono', monospace" }}>
               Rating Scale Max
             </label>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -1158,7 +1363,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
 
           {/* Mode */}
           <div>
-            <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '6px', fontFamily: "'Fira Code', monospace" }}>
+            <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '6px', fontFamily: "'JetBrains Mono', monospace" }}>
               Evaluation Mode
             </label>
             <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginTop: '6px' }}>
@@ -1188,7 +1393,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         {rankingMode === 'multiple' && (
           <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '14px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+              <span style={{ fontSize: '12px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
                 Configured Criteria ({criteria.length})
               </span>
               <button
@@ -1288,7 +1493,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
               color: '#FFFFFF',
               padding: '10px 24px',
               borderRadius: '8px',
-              fontFamily: "'Syne', sans-serif",
+              fontFamily: "'Space Grotesk', sans-serif",
               fontSize: '12.5px',
               fontWeight: 800,
               cursor: saving ? 'not-allowed' : 'pointer',
@@ -1310,7 +1515,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         padding: '20px',
         boxShadow: '3px 3px 0 #0B0F19',
       }}>
-        <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19', marginBottom: '12px' }}>
+        <div style={{ fontSize: '14px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19', marginBottom: '12px' }}>
           🏆 Presented Squads Summary & Peer Score Leaderboard
         </div>
 
@@ -1323,11 +1528,11 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
               <thead>
                 <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
-                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>RANK</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD NAME</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>PROBLEM STATEMENT</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>BALLOTS</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>AVG SCORE</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>RANK</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD NAME</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>PROBLEM STATEMENT</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>BALLOTS</th>
+                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>AVG SCORE</th>
                 </tr>
               </thead>
               <tbody>
@@ -1335,7 +1540,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                   .sort((a, b) => b.averageScore - a.averageScore)
                   .map((t, idx) => (
                     <tr key={t.teamId} style={{ borderBottom: '1px solid #E2E8F0' }}>
-                      <td style={{ padding: '10px 12px', fontWeight: 800, fontFamily: "'Fira Code', monospace" }}>
+                      <td style={{ padding: '10px 12px', fontWeight: 800, fontFamily: "'JetBrains Mono', monospace" }}>
                         #{idx + 1}
                       </td>
                       <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0B0F19' }}>
@@ -1344,10 +1549,10 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                       <td style={{ padding: '10px 12px', color: '#475569' }}>
                         {t.problemStatement?.slice(0, 50)}...
                       </td>
-                      <td style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace" }}>
+                      <td style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace" }}>
                         {t.ballotCount}
                       </td>
-                      <td style={{ padding: '10px 12px', fontWeight: 800, color: '#FF5500', fontFamily: "'Fira Code', monospace" }}>
+                      <td style={{ padding: '10px 12px', fontWeight: 800, color: '#FF5500', fontFamily: "'JetBrains Mono', monospace" }}>
                         {t.averageScore} / {scaleMax}
                       </td>
                     </tr>
@@ -1371,7 +1576,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
               <div>
-                <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, margin: '0 0 4px' }}>
+                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, margin: '0 0 4px' }}>
                   At-The-Table Roving Assignment Matrix
                 </h3>
                 <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>
@@ -1399,17 +1604,17 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
                   <thead>
                     <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
-                      <th style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>TABLE & SQUAD</th>
-                      <th style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>DOMAINS</th>
-                      <th style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>ASSIGNED JUDGES & EXPERTISE</th>
-                      <th style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>STATUS</th>
+                      <th style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>TABLE & SQUAD</th>
+                      <th style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>DOMAINS</th>
+                      <th style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>ASSIGNED JUDGES & EXPERTISE</th>
+                      <th style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>STATUS</th>
                     </tr>
                   </thead>
                   <tbody>
                     {matrixData.map((row) => (
                       <tr key={row.teamId} style={{ borderBottom: '1px solid #E2E8F0' }}>
                         <td style={{ padding: '12px' }}>
-                          <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 6px', background: '#FEF3C7', color: '#B45309', borderRadius: '4px', fontFamily: "'Fira Code', monospace", marginRight: '6px' }}>
+                          <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 6px', background: '#FEF3C7', color: '#B45309', borderRadius: '4px', fontFamily: "'JetBrains Mono', monospace", marginRight: '6px' }}>
                             {row.tableNumber || 'TBA'}
                           </span>
                           <strong style={{ color: '#0B0F19' }}>{row.teamName}</strong>
@@ -1437,7 +1642,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                                     Generalist
                                   </span>
                                 )}
-                                <span style={{ fontSize: '10px', fontFamily: "'Fira Code', monospace", color: aj.evaluationStatus === 'submitted' ? '#15803D' : '#B45309' }}>
+                                <span style={{ fontSize: '10px', fontFamily: "'JetBrains Mono', monospace", color: aj.evaluationStatus === 'submitted' ? '#15803D' : '#B45309' }}>
                                   [{aj.evaluationStatus.toUpperCase()}]
                                 </span>
                               </div>
@@ -1480,10 +1685,10 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', marginBottom: '16px' }}>
               <div>
-                <span style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#FF5500', fontWeight: 700 }}>
+                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#FF5500', fontWeight: 700 }}>
                   // OFFICIAL EVENT RESULTS LIFECYCLE
                 </span>
-                <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '20px', fontWeight: 800, margin: '2px 0 6px' }}>
+                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, margin: '2px 0 6px' }}>
                   One Global Top 3 & Official Result Publication
                 </h3>
                 <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>
@@ -1568,7 +1773,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                     {podiumData.calibration.message}
                   </p>
                 </div>
-                <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>
+                <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>
                   Method: {podiumData.calibration.method} (Overlap: {(podiumData.calibration.crossPanelOverlapRatio * 100).toFixed(1)}%)
                 </div>
               </div>
@@ -1587,22 +1792,22 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             )}
 
             {/* Global Top 5 Leaderboard Preview */}
-            <h4 style={{ fontFamily: "'Syne', sans-serif", fontSize: '16px', fontWeight: 800, margin: '14px 0 8px' }}>
+            <h4 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '16px', fontWeight: 800, margin: '14px 0 8px' }}>
               Global Top 5 Jury Rankings
             </h4>
             <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
                 <thead>
                   <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
-                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>RANK</th>
-                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD</th>
-                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>JURY SCORE</th>
-                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>INNOVATION</th>
-                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>TECH DEPTH</th>
-                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>LIVE DEMO</th>
-                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>IMPACT</th>
-                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>TIE-BREAK NOTE</th>
-                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>AWARD MAPPING</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>RANK</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>JURY SCORE</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>INNOVATION</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>TECH DEPTH</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>LIVE DEMO</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>IMPACT</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>TIE-BREAK NOTE</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>AWARD MAPPING</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1610,7 +1815,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                     const matchedPrize = podiumData?.top3Prizes?.find((p: any) => p.teamId === squad.teamId);
                     return (
                       <tr key={squad.teamId} style={{ borderBottom: '1px solid #E2E8F0', background: squad.rank <= 3 ? '#FAFAFE' : '#FFFFFF' }}>
-                        <td style={{ padding: '10px', fontWeight: 800, fontFamily: "'Fira Code', monospace" }}>
+                        <td style={{ padding: '10px', fontWeight: 800, fontFamily: "'JetBrains Mono', monospace" }}>
                           {squad.rank === 1 ? '🥇 #1' : squad.rank === 2 ? '🥈 #2' : squad.rank === 3 ? '🥉 #3' : `#${squad.rank}`}
                         </td>
                         <td style={{ padding: '10px' }}>
@@ -1619,13 +1824,13 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                           </span>
                           <strong style={{ color: '#0B0F19' }}>{squad.teamName}</strong>
                         </td>
-                        <td style={{ padding: '10px', fontWeight: 800, color: '#4F46E5', fontFamily: "'Fira Code', monospace" }}>
+                        <td style={{ padding: '10px', fontWeight: 800, color: '#4F46E5', fontFamily: "'JetBrains Mono', monospace" }}>
                           {squad.finalJuryScore} / 100
                         </td>
-                        <td style={{ padding: '10px', fontFamily: "'Fira Code', monospace" }}>{squad.subScores?.domainInnovation}</td>
-                        <td style={{ padding: '10px', fontFamily: "'Fira Code', monospace" }}>{squad.subScores?.technicalDepth}</td>
-                        <td style={{ padding: '10px', fontFamily: "'Fira Code', monospace" }}>{squad.subScores?.liveDemonstration}</td>
-                        <td style={{ padding: '10px', fontFamily: "'Fira Code', monospace" }}>{squad.subScores?.realWorldImpact}</td>
+                        <td style={{ padding: '10px', fontFamily: "'JetBrains Mono', monospace" }}>{squad.subScores?.domainInnovation}</td>
+                        <td style={{ padding: '10px', fontFamily: "'JetBrains Mono', monospace" }}>{squad.subScores?.technicalDepth}</td>
+                        <td style={{ padding: '10px', fontFamily: "'JetBrains Mono', monospace" }}>{squad.subScores?.liveDemonstration}</td>
+                        <td style={{ padding: '10px', fontFamily: "'JetBrains Mono', monospace" }}>{squad.subScores?.realWorldImpact}</td>
                         <td style={{ padding: '10px', fontSize: '11px', color: '#64748B' }}>
                           {squad.tieBreakReason || '—'}
                         </td>
@@ -1649,7 +1854,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '10px', padding: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                 <span style={{ fontSize: '18px' }}>🗳️</span>
-                <h4 style={{ margin: 0, fontFamily: "'Syne', sans-serif", fontSize: '15px', fontWeight: 800 }}>
+                <h4 style={{ margin: 0, fontFamily: "'Space Grotesk', sans-serif", fontSize: '15px', fontWeight: 800 }}>
                   Audience Choice Award (Independent Participant Voting)
                 </h4>
               </div>
@@ -1663,7 +1868,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                     <strong style={{ fontSize: '14px', color: '#0B0F19' }}>
                       {podiumData.audienceChoiceWinner.teamName}
                     </strong>
-                    <div style={{ fontSize: '12px', color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+                    <div style={{ fontSize: '12px', color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
                       Rating: {podiumData.audienceChoiceWinner.averageRating} / 10 ({podiumData.audienceChoiceWinner.ballotCount} participant ballots)
                     </div>
                   </div>
@@ -1672,9 +1877,237 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                 <div style={{ fontSize: '12px', color: '#94A3B8' }}>No participant ballots recorded yet.</div>
               )}
             </div>
+
+            {/* Verifiable Credentials Generation */}
+            <div style={{ background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '10px', padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '18px' }}>📜</span>
+                  <h4 style={{ margin: 0, fontFamily: "'Space Grotesk', sans-serif", fontSize: '15px', fontWeight: 800, color: '#312E81' }}>
+                    Verifiable Digital Credentials & Certificates
+                  </h4>
+                </div>
+                <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#4338CA' }}>
+                  Generate tamper-evident cryptographic credentials with public verification URLs for all participating builders.
+                </p>
+                {certResultMsg && (
+                  <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 700, color: certResultMsg.startsWith('✓') ? '#15803D' : '#B91C1C' }}>
+                    {certResultMsg}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={generatingCerts}
+                onClick={handleGenerateCredentials}
+                style={{
+                  padding: '9px 18px',
+                  background: '#4F46E5',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontSize: '12.5px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  boxShadow: '2px 2px 0 #0B0F19',
+                }}
+              >
+                {generatingCerts ? 'Issuing Certificates…' : 'Mint Official Certificates'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* GRAND FINALE JURY DELIBERATION TAB */}
+      {panelTab === 'deliberation' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div style={{
+            background: '#FFFFFF',
+            border: '1.5px solid #0B0F19',
+            borderRadius: '16px',
+            padding: '24px',
+            boxShadow: '4px 4px 0 #0B0F19',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', marginBottom: '18px' }}>
+              <div>
+                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#FF5500', fontWeight: 800 }}>
+                  // STAGE JURY WAR ROOM
+                </span>
+                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '22px', fontWeight: 800, margin: '4px 0', color: '#0B0F19' }}>
+                  Final Stage Deliberation Matrix & Head-to-Head Comparison
+                </h3>
+                <p style={{ margin: 0, fontSize: '13px', color: '#64748B', maxWidth: '640px', lineHeight: 1.5 }}>
+                  When contenders finish with razor-thin score margins, initialize a closed deliberation session. Compare radar rubrics side-by-side, inspect real-time jury head-to-head ballots, and certify the final podium.
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  type="button"
+                  disabled={loadingDelib}
+                  onClick={handleInitDeliberation}
+                  style={{
+                    padding: '9px 16px',
+                    background: '#0B0F19',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    boxShadow: '2px 2px 0 #FF5500',
+                  }}
+                >
+                  {loadingDelib ? 'Seeding Finalists…' : '⚡ Initialize / Refresh Deliberation'}
+                </button>
+              </div>
+            </div>
+
+            {loadingDelib ? (
+              <div style={{ padding: '36px', textAlign: 'center', color: '#64748B' }}>Loading deliberation session…</div>
+            ) : !deliberationData ? (
+              <div style={{ padding: '48px 24px', textAlign: 'center', background: '#F8FAFC', border: '1px dashed #CBD5E1', borderRadius: '12px' }}>
+                <div style={{ fontSize: '32px', marginBottom: '8px' }}>⚖️</div>
+                <h4 style={{ margin: '0 0 6px', fontSize: '16px', color: '#0B0F19' }}>No Active Deliberation Session</h4>
+                <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>
+                  Click "Initialize Deliberation" above to auto-seed the top contenders into the War Room.
+                </p>
+              </div>
+            ) : (
+              <div>
+                {/* Status Banner */}
+                <div style={{
+                  padding: '12px 16px',
+                  borderRadius: '10px',
+                  background: deliberationData.status === 'certified' ? '#DCFCE7' : '#FEF3C7',
+                  border: `1px solid ${deliberationData.status === 'certified' ? '#86EFAC' : '#FDE68A'}`,
+                  marginBottom: '20px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                }}>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: deliberationData.status === 'certified' ? '#166534' : '#92400E' }}>
+                    Status: {deliberationData.status.toUpperCase()} • Session: {deliberationData.title}
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Jury Ballots Cast: {deliberationData.votesCount || 0}
+                  </div>
+                </div>
+
+                {/* Side-by-Side Contenders Grid */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', marginBottom: '24px' }}>
+                  {(deliberationData.topSquads || []).map((squad: any, idx: number) => {
+                    const totalVotes = deliberationData.votesCount || 0;
+                    const squadVotes = squad.headToHeadVotes || 0;
+                    const votePct = totalVotes > 0 ? Math.round((squadVotes / totalVotes) * 100) : 0;
+
+                    return (
+                      <div
+                        key={squad.id}
+                        style={{
+                          background: '#FFFFFF',
+                          border: '1.5px solid #0B0F19',
+                          borderRadius: '14px',
+                          padding: '20px',
+                          boxShadow: '3px 3px 0 #0B0F19',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: '14px',
+                        }}
+                      >
+                        <div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                            <span style={{ fontSize: '11px', fontWeight: 800, color: '#4F46E5', fontFamily: "'JetBrains Mono', monospace" }}>
+                              CONTENDER #{idx + 1}
+                            </span>
+                            <span style={{ fontSize: '11px', color: '#64748B' }}>
+                              📍 {squad.tableNumber || 'Desk TBA'}
+                            </span>
+                          </div>
+
+                          <h4 style={{ margin: '0 0 4px', fontSize: '20px', fontWeight: 800, color: '#0B0F19' }}>
+                            {squad.name}
+                          </h4>
+                          <div style={{ fontSize: '12px', color: '#FF5500', fontWeight: 700, marginBottom: '12px' }}>
+                            Track: {squad.track} • Project: {squad.projectTitle}
+                          </div>
+
+                          {/* Multi-Axis Rubric Breakdown */}
+                          <div style={{ background: '#F8FAFC', borderRadius: '10px', padding: '12px', border: '1px solid #E2E8F0' }}>
+                            <div style={{ fontSize: '11px', fontWeight: 800, color: '#475569', marginBottom: '8px', fontFamily: "'JetBrains Mono', monospace" }}>
+                              RADAR RUBRIC DIMENSIONS
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '12px' }}>
+                              <div>Innovation: <strong>{squad.metrics?.innovation || 8.5}/10</strong></div>
+                              <div>Tech Depth: <strong>{squad.metrics?.technicalDepth || 9.0}/10</strong></div>
+                              <div>Feasibility: <strong>{squad.metrics?.feasibility || 8.0}/10</strong></div>
+                              <div>Impact: <strong>{squad.metrics?.impact || 8.5}/10</strong></div>
+                              <div>Presentation: <strong>{squad.metrics?.presentation || 8.5}/10</strong></div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Head-to-Head Vote Tally Bar */}
+                        <div style={{ paddingTop: '12px', borderTop: '1px solid #E2E8F0' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
+                            <span>Jury Head-to-Head Votes:</span>
+                            <strong>{squadVotes} ({votePct}%)</strong>
+                          </div>
+                          <div style={{ height: '8px', background: '#E2E8F0', borderRadius: '4px', overflow: 'hidden' }}>
+                            <div style={{ height: '100%', width: `${votePct}%`, background: '#FF5500', borderRadius: '4px', transition: 'width 0.3s ease' }} />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Final Deliberation Certification Footer */}
+                {deliberationData.status !== 'certified' ? (
+                  <div style={{ padding: '20px', background: '#0B0F19', color: '#FFFFFF', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
+                    <div>
+                      <h4 style={{ margin: '0 0 4px', fontSize: '16px', fontWeight: 800, color: '#FFFFFF' }}>
+                        Ready to Certify Final Podium?
+                      </h4>
+                      <p style={{ margin: 0, fontSize: '12px', color: '#94A3B8' }}>
+                        Certifying will seal the War Room decision, lock the deliberation leaderboard, and generate ceremony presentation assets.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={certifyingDelib}
+                      onClick={handleCertifyDeliberation}
+                      style={{
+                        padding: '10px 22px',
+                        background: '#FF5500',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        borderRadius: '8px',
+                        fontSize: '13px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        boxShadow: '2px 2px 0 #FFFFFF',
+                      }}
+                    >
+                      {certifyingDelib ? 'Certifying Podium…' : '🏆 Certify Final Deliberation Podium'}
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{ padding: '16px 20px', background: '#DCFCE7', border: '1px solid #86EFAC', borderRadius: '12px', color: '#166534', fontWeight: 700, fontSize: '14px' }}>
+                    ✓ Grand Finale Deliberation Podium has been certified and locked!
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
     </div>
   );
 }
+
