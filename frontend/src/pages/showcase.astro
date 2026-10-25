@@ -1,0 +1,13 @@
+---
+import Layout from '../layouts/Layout.astro';
+import ShowcaseGallery from '../components/ShowcaseGallery';
+---
+
+<Layout
+  title="Project Showcase & Community Choice | VAYUTHON 2026"
+  description="Explore all open innovation projects, prototypes, and hardware solutions created at VAYUTHON 2026. Vote for the Community Choice Award."
+>
+  <main style="background: #FAFAFC; min-height: 80vh;">
+    <ShowcaseGallery client:load />
+  </main>
+</Layout>
