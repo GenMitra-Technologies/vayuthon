@@ -53,6 +53,37 @@ test('Content Management Suite: Public Content Endpoints', async (t) => {
     assert.equal(data.showPartnershipCategoriesWithSponsors, false);
   });
 
+  await t.test('Sponsor inquiries persist and are available only to administrators', async () => {
+    const submitRes = await app.request('/api/content/sponsor-inquiry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        companyName: 'Example Labs',
+        contactName: 'Avery Patel',
+        email: 'avery@example.com',
+        phone: '+91 90000 00000',
+        role: 'Partnerships Lead',
+        packageTier: 'gold',
+        addOns: ['Hack booth'],
+        estimatedAmount: 75000,
+        notes: 'Please send the agreement.',
+      }),
+    }, mockEnv);
+    assert.equal(submitRes.status, 201);
+
+    const unauthenticatedRes = await app.request('/api/admin/sponsor-inquiries', {}, mockEnv);
+    assert.equal(unauthenticatedRes.status, 401);
+
+    const adminRes = await app.request('/api/admin/sponsor-inquiries', { headers: adminHeaders }, mockEnv);
+    assert.equal(adminRes.status, 200);
+    const adminData = await adminRes.json();
+    assert.equal(adminData.success, true);
+    assert.equal(adminData.inquiries.length, 1);
+    assert.equal(adminData.inquiries[0].organization, 'Example Labs');
+    assert.equal(adminData.inquiries[0].sponsorship_tier, 'gold');
+    assert.match(adminData.inquiries[0].message, /Hack booth/);
+  });
+
   await t.test('GET /api/content/rules returns active rulebook sections', async () => {
     const res = await app.request('/api/content/rules', {}, mockEnv);
     assert.equal(res.status, 200);

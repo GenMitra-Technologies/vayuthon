@@ -760,6 +760,13 @@ adminRouter.get('/sponsors', async (c) => {
   return c.json({ success: true, sponsors });
 });
 
+adminRouter.get('/sponsor-inquiries', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const inquiries = await db.getPublicInquiries(editionSlug, 'sponsorship');
+  return c.json({ success: true, inquiries });
+});
+
 adminRouter.post('/sponsors', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   let body: Record<string, unknown>;
@@ -1474,7 +1481,6 @@ adminRouter.put('/redemptions/config', async (c) => {
     return c.json({ success: false, error: err.message }, 400);
   }
 });
-
 
 
 

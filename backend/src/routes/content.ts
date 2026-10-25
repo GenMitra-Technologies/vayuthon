@@ -75,7 +75,7 @@ contentRouter.get('/sponsors', async (c) => {
 
 /**
  * POST /api/content/sponsor-inquiry
- * Records prospective sponsor interest and sends automated agreement dispatch notification
+ * Persists prospective sponsor interest for administrator follow-up
  */
 contentRouter.post('/sponsor-inquiry', async (c) => {
   try {
@@ -93,9 +93,39 @@ contentRouter.post('/sponsor-inquiry', async (c) => {
     if (!companyName || !contactName || !email || !phone) {
       return c.json({ success: false, error: 'Please provide company name, contact person, email, and phone number.' }, 400);
     }
+    if (companyName.length > 160 || contactName.length > 120 || email.length > 254 || phone.length > 40 || role.length > 120 || packageTier.length > 80 || notes.length > 4_000) {
+      return c.json({ success: false, error: 'One or more inquiry fields are too long.' }, 400);
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      return c.json({ success: false, error: 'Please provide a valid email address.' }, 400);
+    }
 
-    // In a live environment, this records to CRM/database or dispatches an email to partnerships@genmitra.com
-    console.log(`[SPONSOR INQUIRY] Company: "${companyName}", Contact: "${contactName}" (${role}), Email: "${email}", Phone: "${phone}", Tier: "${packageTier}", Addons: ${JSON.stringify(addOns)}, Est: ₹${estimatedAmount}, Notes: "${notes}"`);
+    const normalizedAddOns = addOns
+      .filter((addOn: unknown): addOn is string => typeof addOn === 'string')
+      .map((addOn: string) => addOn.trim())
+      .filter(Boolean)
+      .slice(0, 20);
+    const message = [
+      notes || 'No additional notes provided.',
+      role ? `Contact role: ${role}` : null,
+      `Requested tier: ${packageTier}`,
+      `Add-ons: ${normalizedAddOns.join(', ') || 'None'}`,
+      `Estimated amount: ₹${estimatedAmount}`,
+    ].filter(Boolean).join('\n');
+    const db = new DatabaseService(c.env);
+    const inquiry = await db.createPublicInquiry({
+      editionSlug: c.env.EDITION_SLUG || '2026',
+      inquiryType: 'sponsorship',
+      name: contactName,
+      organization: companyName,
+      email,
+      phone,
+      subject: `Sponsorship inquiry: ${packageTier}`,
+      message,
+      sponsorshipTier: packageTier,
+    });
+
+    console.log(`[SPONSOR INQUIRY] Recorded ${inquiry.id}`);
 
     return c.json({
       success: true,
@@ -105,7 +135,7 @@ contentRouter.post('/sponsor-inquiry', async (c) => {
         contactName,
         packageTier,
         estimatedAmount,
-        receivedAt: new Date().toISOString(),
+        receivedAt: inquiry.created_at,
       },
     }, 201);
   } catch (err: any) {
@@ -283,6 +313,3 @@ contentRouter.get('/stage', async (c) => {
     return c.json({ success: false, error: err.message }, 500);
   }
 });
-
-
-

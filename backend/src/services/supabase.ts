@@ -2859,6 +2859,74 @@ export class DatabaseService {
   }
 
   // ==========================================================================
+  // PUBLIC INQUIRIES
+  // ==========================================================================
+
+  async createPublicInquiry(params: {
+    editionSlug: string;
+    inquiryType: 'contact' | 'sponsorship';
+    name: string;
+    organization?: string | null;
+    email: string;
+    phone?: string | null;
+    subject?: string | null;
+    message: string;
+    sponsorshipTier?: string | null;
+  }) {
+    this.assertCanExecute();
+    const inquiry = {
+      edition_slug: params.editionSlug,
+      inquiry_type: params.inquiryType,
+      name: params.name,
+      organization: params.organization || null,
+      email: params.email,
+      phone: params.phone || null,
+      subject: params.subject || null,
+      message: params.message,
+      sponsorship_tier: params.sponsorshipTier || null,
+    };
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('public_inquiries')
+        .insert(inquiry)
+        .select('*')
+        .single();
+      if (error || !data) throw new Error(`Database error creating inquiry: ${error?.message || 'No record returned'}`);
+      return data;
+    }
+
+    const record = {
+      id: `inq-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      ...inquiry,
+      status: 'new',
+      created_at: new Date().toISOString(),
+    };
+    const inquiries = ((mockStorage as any).publicInquiries ||= []);
+    inquiries.push(record);
+    return record;
+  }
+
+  async getPublicInquiries(editionSlug: string, inquiryType?: 'contact' | 'sponsorship') {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      let query = this.client
+        .from('public_inquiries')
+        .select('*')
+        .eq('edition_slug', editionSlug)
+        .order('created_at', { ascending: false });
+      if (inquiryType) query = query.eq('inquiry_type', inquiryType);
+      const { data, error } = await query;
+      if (error) throw new Error(`Database error fetching inquiries: ${error.message}`);
+      return data || [];
+    }
+
+    return (((mockStorage as any).publicInquiries || []) as any[])
+      .filter((inquiry) => inquiry.edition_slug === editionSlug && (!inquiryType || inquiry.inquiry_type === inquiryType))
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  // ==========================================================================
   // RULES & POLICIES MANAGEMENT
   // ==========================================================================
 
@@ -5358,5 +5426,4 @@ export class DatabaseService {
     return session;
   }
 }
-
 
