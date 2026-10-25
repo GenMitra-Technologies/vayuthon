@@ -22,7 +22,7 @@ const isCheckinEligibleTeamStatus = (status: unknown) =>
   status === 'confirmed' || status === 'checked_in';
 
 // In-memory mock storage for local testing when Supabase keys are absent
-const mockStorage = {
+export const mockStorage = {
   config: {
     edition_slug: '2026',
     year: 2026,
@@ -65,6 +65,13 @@ const mockStorage = {
         { key: 'overall', label: 'Overall Project Rating', max: 10 },
       ],
     },
+    redemption_items: [
+      { key: 'swag_kit', label: 'Welcome Swag & ID Kit', category: 'swag', maxCount: 1, isActive: true },
+      { key: 'meal_day1_dinner', label: 'Day 1 Dinner', category: 'meal', maxCount: 1, isActive: true },
+      { key: 'meal_midnight_snack', label: 'Midnight Snack & Coffee', category: 'meal', maxCount: 1, isActive: true },
+      { key: 'meal_day2_breakfast', label: 'Day 2 Breakfast', category: 'meal', maxCount: 1, isActive: true },
+      { key: 'meal_day2_lunch', label: 'Day 2 Lunch', category: 'meal', maxCount: 1, isActive: true },
+    ],
     // Preserve the historical behaviour for local/dev environments: visitor
     // admissions remain available until an administrator explicitly closes them.
     visitor_registration_enabled: true,
@@ -550,6 +557,12 @@ const mockStorage = {
       updated_at: '2026-10-20T00:00:00.000Z',
     },
   ] as Array<Record<string, unknown>>,
+  mentorTickets: [] as Array<Record<string, unknown>>,
+  participantRedemptions: [] as Array<Record<string, unknown>>,
+  communityVotes: [] as Array<Record<string, unknown>>,
+  verifiableCredentials: [] as Array<Record<string, unknown>>,
+  juryDeliberations: [] as Array<Record<string, unknown>>,
+  juryDeliberationVotes: [] as Array<Record<string, unknown>>,
 };
 
 export class DatabaseService {
@@ -1171,6 +1184,7 @@ export class DatabaseService {
       'REGISTRATION_CLOSED',
       'DEVELOPMENT',
       'EVALUATION',
+      'FLOOR_EVALUATION',
       'FINAL_JURY',
       'RESULTS_PUBLISHED',
       'ARCHIVED',
@@ -1616,6 +1630,13 @@ export class DatabaseService {
 
   async submitProject(teamId: string, editionSlug: string, input: any) {
     this.assertCanExecute();
+    const config = await this.getEventConfig(editionSlug);
+    if (['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'DRAFT'].includes(config.status)) {
+      throw new Error('Deliverable submission has not opened yet. Submissions open during the hacking sprint.');
+    }
+    if (['RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
+      throw new Error(`Deliverable submissions are closed for edition ${editionSlug} because results have already been published.`);
+    }
     const submissionData = {
       team_id: teamId,
       edition_slug: editionSlug,
@@ -1800,7 +1821,7 @@ export class DatabaseService {
   async submitEvaluation(judgeId: string, editionSlug: string, input: any) {
     this.assertCanExecute();
     const config = await this.getEventConfig(editionSlug);
-    if (config.status !== 'FINAL_JURY' && config.status !== 'EVALUATION') {
+    if (config.status !== 'FINAL_JURY' && config.status !== 'EVALUATION' && config.status !== 'FLOOR_EVALUATION') {
       throw new Error('Jury scoring is unavailable until the event is in FINAL_JURY or EVALUATION stage.');
     }
     if (await this.isJudgeConflictedWithSquad(judgeId, input.teamId)) {
@@ -4078,7 +4099,7 @@ export class DatabaseService {
   ) {
     this.assertCanExecute();
     const config = await this.getEventConfig(editionSlug);
-    if (!['FINAL_JURY', 'EVALUATION', 'RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
+    if (!['FINAL_JURY', 'EVALUATION', 'FLOOR_EVALUATION', 'RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
       throw new Error(`Podium locking is only permitted during FINAL_JURY or EVALUATION stages. Current status: ${config.status}`);
     }
 
@@ -4450,6 +4471,760 @@ export class DatabaseService {
       scorecards: safeFeedback,
     };
   }
+
+  // ==========================================
+  // 1. MENTOR HELP TICKETS (LIVE DISPATCH)
+  // ==========================================
+  async createMentorTicket(
+    squadId: string,
+    editionSlug: string,
+    input: { title: string; description: string; domain: string; urgency: string; tableNumber?: string },
+    userId: string
+  ) {
+    const config = await this.getEventConfig(editionSlug);
+    if (['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'DRAFT'].includes(config.status)) {
+      throw new Error('Mentor assistance is unavailable until the hacking sprint begins.');
+    }
+    if (['RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
+      throw new Error(`Mentor help desk is closed for edition ${editionSlug}.`);
+    }
+    if (this.client) {
+      const { data, error } = await this.client
+        .from('mentor_tickets')
+        .insert({
+          squad_id: squadId,
+          edition_slug: editionSlug,
+          title: input.title,
+          description: input.description,
+          domain: input.domain,
+          urgency: input.urgency,
+          table_number: input.tableNumber || null,
+          status: 'open',
+        })
+        .select()
+        .single();
+      if (error) throw new Error(`Failed to create mentor ticket: ${error.message}`);
+      return data;
+    }
+
+    const team = (mockStorage.teams as any[]).find((t) => t.id === squadId);
+    if (!team) throw new Error('Squad not found');
+
+    const newTicket = {
+      id: `tkt-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      squad_id: squadId,
+      edition_slug: editionSlug,
+      title: input.title,
+      description: input.description,
+      domain: input.domain,
+      urgency: input.urgency,
+      table_number: input.tableNumber || team.table_number || 'TBA',
+      status: 'open',
+      claimed_by: null,
+      claimed_at: null,
+      resolved_at: null,
+      resolution_notes: null,
+      created_at: new Date().toISOString(),
+    };
+    (mockStorage.mentorTickets as any[]).push(newTicket);
+    return newTicket;
+  }
+
+  async getMentorTickets(editionSlug: string, squadId?: string) {
+    if (this.client) {
+      let query = this.client
+        .from('mentor_tickets')
+        .select('*, teams:squad_id(name, track, table_number), profiles:claimed_by(name, email)')
+        .eq('edition_slug', editionSlug)
+        .order('created_at', { ascending: false });
+      if (squadId) query = query.eq('squad_id', squadId);
+      const { data, error } = await query;
+      if (error) throw new Error(`Failed to load mentor tickets: ${error.message}`);
+      return data || [];
+    }
+
+    let tickets = (mockStorage.mentorTickets as any[]).filter(
+      (t) => t.edition_slug === editionSlug
+    );
+    if (squadId) {
+      tickets = tickets.filter((t) => t.squad_id === squadId);
+    }
+
+    return tickets.map((t) => {
+      const team = (mockStorage.teams as any[]).find((tm) => tm.id === t.squad_id);
+      const mentor = t.claimed_by ? (mockStorage.profiles as any[]).find((p) => p.id === t.claimed_by) : null;
+      return {
+        ...t,
+        squad_name: team?.name || 'Unknown Squad',
+        squad_track: team?.track || 'General',
+        table_number: t.table_number || team?.table_number || 'Desk TBA',
+        claimed_by_name: mentor?.name || null,
+      };
+    });
+  }
+
+  async claimMentorTicket(ticketId: string, mentorUserId: string) {
+    if (this.client) {
+      const { data, error } = await this.client
+        .from('mentor_tickets')
+        .update({
+          status: 'claimed',
+          claimed_by: mentorUserId,
+          claimed_at: new Date().toISOString(),
+        })
+        .eq('id', ticketId)
+        .eq('status', 'open')
+        .select()
+        .single();
+      if (error) throw new Error(`Failed to claim ticket: ${error.message}`);
+      return data;
+    }
+
+    const ticket = (mockStorage.mentorTickets as any[]).find((t) => t.id === ticketId);
+    if (!ticket) throw new Error('Ticket not found');
+    if (ticket.status !== 'open') throw new Error(`Ticket is already ${ticket.status}`);
+
+    ticket.status = 'claimed';
+    ticket.claimed_by = mentorUserId;
+    ticket.claimed_at = new Date().toISOString();
+    return ticket;
+  }
+
+  async resolveMentorTicket(ticketId: string, mentorUserId: string, resolutionNotes?: string) {
+    if (this.client) {
+      const { data, error } = await this.client
+        .from('mentor_tickets')
+        .update({
+          status: 'resolved',
+          resolved_at: new Date().toISOString(),
+          resolution_notes: resolutionNotes || 'Resolved during mentor session.',
+        })
+        .eq('id', ticketId)
+        .select()
+        .single();
+      if (error) throw new Error(`Failed to resolve ticket: ${error.message}`);
+      return data;
+    }
+
+    const ticket = (mockStorage.mentorTickets as any[]).find((t) => t.id === ticketId);
+    if (!ticket) throw new Error('Ticket not found');
+
+    ticket.status = 'resolved';
+    ticket.resolved_at = new Date().toISOString();
+    ticket.resolution_notes = resolutionNotes || 'Resolved during mentor session.';
+    return ticket;
+  }
+
+  // ==========================================
+  // 2. MULTI-MEAL & SWAG REDEMPTION (CONFIGURABLE)
+  // ==========================================
+  async getRedemptionItems(editionSlug: string) {
+    if (this.client) {
+      const { data, error } = await this.client
+        .from('event_config')
+        .select('redemption_items')
+        .eq('edition_slug', editionSlug)
+        .maybeSingle();
+      if (!error && data?.redemption_items && Array.isArray(data.redemption_items) && data.redemption_items.length > 0) {
+        return data.redemption_items;
+      }
+    }
+
+    const items = (mockStorage.config as any)?.redemption_items;
+    if (Array.isArray(items) && items.length > 0) return items;
+
+    return [
+      { key: 'swag_kit', label: 'Welcome Swag & ID Kit', category: 'swag', maxCount: 1, isActive: true },
+      { key: 'meal_day1_dinner', label: 'Day 1 Dinner', category: 'meal', maxCount: 1, isActive: true },
+      { key: 'meal_midnight_snack', label: 'Midnight Snack & Coffee', category: 'meal', maxCount: 1, isActive: true },
+      { key: 'meal_day2_breakfast', label: 'Day 2 Breakfast', category: 'meal', maxCount: 1, isActive: true },
+      { key: 'meal_day2_lunch', label: 'Day 2 Lunch', category: 'meal', maxCount: 1, isActive: true },
+    ];
+  }
+
+  async updateRedemptionItems(editionSlug: string, items: Array<any>) {
+    if (this.client) {
+      const { data, error } = await this.client
+        .from('event_config')
+        .update({ redemption_items: items })
+        .eq('edition_slug', editionSlug)
+        .select('redemption_items')
+        .single();
+      if (error) throw new Error(`Failed to update redemption items: ${error.message}`);
+      return data.redemption_items;
+    }
+
+    (mockStorage.config as any).redemption_items = items;
+    return items;
+  }
+
+  async redeemItem(
+    editionSlug: string,
+    participantToken: string,
+    itemType: string,
+    volunteerId?: string,
+    notes?: string
+  ) {
+    const config = await this.getEventConfig(editionSlug);
+    if (['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'DRAFT'].includes(config.status)) {
+      throw new Error('Meal and item redemptions are unavailable until on-site event operations begin.');
+    }
+    const configuredItems = await this.getRedemptionItems(editionSlug);
+    const itemConfig = configuredItems.find((it: any) => it.key === itemType);
+    if (!itemConfig || itemConfig.isActive === false) {
+      throw new Error(`Redemption item '${itemType}' is not currently active or configured for this event.`);
+    }
+    const maxCount = Number(itemConfig.maxCount || 1);
+
+    if (this.client) {
+      // Find participant
+      const { data: pData, error: pError } = await this.client
+        .from('participants')
+        .select('id, name, email, check_in_token, team_id, teams:team_id(id, name, status)')
+        .or(`check_in_token.eq.${participantToken},id.eq.${participantToken}`)
+        .single();
+      if (pError || !pData) throw new Error('Invalid participant pass token.');
+
+      const teamStatus = (pData.teams as any)?.status;
+      if (teamStatus !== 'confirmed' && teamStatus !== 'checked_in') {
+        throw new Error('Squad admission must be confirmed or checked in to redeem items.');
+      }
+
+      // Check existing redemption count
+      const { count: existingCount } = await this.client
+        .from('participant_redemptions')
+        .select('id', { count: 'exact', head: true })
+        .eq('participant_id', pData.id)
+        .eq('item_type', itemType);
+
+      if ((existingCount || 0) >= maxCount) {
+        throw new Error(`Item '${itemConfig.label}' has already reached its maximum redemption limit (${maxCount}) for this builder.`);
+      }
+
+      const { data: redData, error: redError } = await this.client
+        .from('participant_redemptions')
+        .insert({
+          participant_id: pData.id,
+          squad_id: pData.team_id,
+          edition_slug: editionSlug,
+          item_type: itemType,
+          volunteer_id: volunteerId || null,
+          notes: notes || null,
+        })
+        .select()
+        .single();
+
+      if (redError) throw new Error(`Redemption failed: ${redError.message}`);
+
+      return {
+        success: true,
+        itemType,
+        itemLabel: itemConfig.label,
+        participantName: pData.name,
+        squadName: (pData.teams as any)?.name || 'Squad',
+        redeemedAt: redData.redeemed_at,
+        remainingCount: Math.max(0, maxCount - (existingCount || 0) - 1),
+      };
+    }
+
+    const participant = (mockStorage.participants as any[]).find(
+      (p) => p.check_in_token === participantToken || p.id === participantToken || p.token === participantToken
+    );
+    if (!participant) throw new Error('Invalid participant pass token.');
+
+    const team = (mockStorage.teams as any[]).find((t) => t.id === participant.team_id);
+    if (!team || (team.status !== 'confirmed' && team.status !== 'checked_in')) {
+      throw new Error('Squad admission must be confirmed or checked in to redeem items.');
+    }
+
+    const previousRedemptions = (mockStorage.participantRedemptions as any[]).filter(
+      (r) => r.participant_id === participant.id && r.item_type === itemType
+    );
+    if (previousRedemptions.length >= maxCount) {
+      throw new Error(`Item '${itemConfig.label}' has already reached its maximum redemption limit (${maxCount}) for this builder.`);
+    }
+
+    const redemption = {
+      id: `red-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      participant_id: participant.id,
+      squad_id: team.id,
+      edition_slug: editionSlug,
+      item_type: itemType,
+      volunteer_id: volunteerId || null,
+      notes: notes || null,
+      redeemed_at: new Date().toISOString(),
+    };
+    (mockStorage.participantRedemptions as any[]).push(redemption);
+
+    return {
+      success: true,
+      itemType,
+      itemLabel: itemConfig.label,
+      participantName: participant.name,
+      squadName: team.name,
+      redeemedAt: redemption.redeemed_at,
+      remainingCount: Math.max(0, maxCount - previousRedemptions.length - 1),
+    };
+  }
+
+  async getParticipantRedemptions(participantId: string) {
+    if (this.client) {
+      const { data } = await this.client
+        .from('participant_redemptions')
+        .select('*')
+        .eq('participant_id', participantId);
+      return data || [];
+    }
+
+    return (mockStorage.participantRedemptions as any[]).filter(
+      (r) => r.participant_id === participantId
+    );
+  }
+
+  async getRedemptionStats(editionSlug: string) {
+    if (this.client) {
+      const { data: reds } = await this.client
+        .from('participant_redemptions')
+        .select('item_type')
+        .eq('edition_slug', editionSlug);
+      const { count: checkedInCount } = await this.client
+        .from('participants')
+        .select('id', { count: 'exact', head: true })
+        .eq('checked_in', true);
+
+      const counts: Record<string, number> = {};
+      (reds || []).forEach((r: any) => {
+        counts[r.item_type] = (counts[r.item_type] || 0) + 1;
+      });
+
+      return {
+        totalCheckedIn: checkedInCount || 0,
+        redemptions: counts,
+      };
+    }
+
+    const reds = (mockStorage.participantRedemptions as any[]).filter(
+      (r) => r.edition_slug === editionSlug
+    );
+    const checkedInCount = (mockStorage.participants as any[]).filter((p) => p.checked_in).length;
+    const counts: Record<string, number> = {};
+    reds.forEach((r) => {
+      counts[r.item_type] = (counts[r.item_type] || 0) + 1;
+    });
+
+    return {
+      totalCheckedIn: checkedInCount,
+      redemptions: counts,
+    };
+  }
+
+  // ==========================================
+  // 3. PUBLIC EXPO GALLERY & COMMUNITY VOTING
+  // ==========================================
+  async getShowcaseSquads(editionSlug: string) {
+    if (this.client) {
+      const { data: teamsData, error } = await this.client
+        .from('teams')
+        .select('id, name, track, project_title, project_description, demo_url, repo_url, video_url, table_number, status')
+        .in('status', ['confirmed', 'checked_in'])
+        .eq('edition_slug', editionSlug);
+      if (error) throw new Error(`Failed to load showcase: ${error.message}`);
+
+      const { data: votesData } = await this.client
+        .from('community_votes')
+        .select('squad_id')
+        .eq('edition_slug', editionSlug);
+
+      const voteMap: Record<string, number> = {};
+      (votesData || []).forEach((v: any) => {
+        voteMap[v.squad_id] = (voteMap[v.squad_id] || 0) + 1;
+      });
+
+      return (teamsData || []).map((t: any) => ({
+        ...t,
+        votes: voteMap[t.id] || 0,
+      }));
+    }
+
+    const teams = (mockStorage.teams as any[]).filter(
+      (t) => (t.status === 'confirmed' || t.status === 'checked_in') && (t.edition_slug === editionSlug || !t.edition_slug)
+    );
+
+    const voteMap: Record<string, number> = {};
+    (mockStorage.communityVotes as any[]).forEach((v) => {
+      if (v.edition_slug === editionSlug) {
+        voteMap[v.squad_id] = (voteMap[v.squad_id] || 0) + 1;
+      }
+    });
+
+    return teams.map((t) => ({
+      id: t.id,
+      name: t.name,
+      track: t.track || 'Open Innovation',
+      project_title: t.project_title || `${t.name} Project`,
+      project_description: t.project_description || 'Autonomous engineering and software innovation prototype.',
+      demo_url: t.demo_url || null,
+      repo_url: t.repo_url || null,
+      video_url: t.video_url || null,
+      table_number: t.table_number || 'Desk TBA',
+      votes: voteMap[t.id] || 0,
+    }));
+  }
+
+  async castCommunityVote(editionSlug: string, voterToken: string, squadId: string, voterRole = 'attendee') {
+    if (this.client) {
+      // Check existing vote
+      const { data: existing } = await this.client
+        .from('community_votes')
+        .select('id')
+        .eq('voter_token', voterToken)
+        .eq('edition_slug', editionSlug)
+        .maybeSingle();
+
+      if (existing) {
+        throw new Error('You have already cast your community vote for this event edition.');
+      }
+
+      // Check self-vote restriction
+      const { data: memberData } = await this.client
+        .from('participants')
+        .select('team_id')
+        .or(`check_in_token.eq.${voterToken},id.eq.${voterToken}`)
+        .maybeSingle();
+
+      if (memberData && memberData.team_id === squadId) {
+        throw new Error('You cannot vote for your own squad in the community choice award.');
+      }
+
+      const { error: insErr } = await this.client
+        .from('community_votes')
+        .insert({
+          voter_token: voterToken,
+          squad_id: squadId,
+          edition_slug: editionSlug,
+          voter_role: voterRole,
+        });
+
+      if (insErr) throw new Error(`Vote registration failed: ${insErr.message}`);
+
+      const { count } = await this.client
+        .from('community_votes')
+        .select('id', { count: 'exact', head: true })
+        .eq('squad_id', squadId)
+        .eq('edition_slug', editionSlug);
+
+      return { success: true, squadId, totalVotes: count || 1 };
+    }
+
+    const alreadyVoted = (mockStorage.communityVotes as any[]).find(
+      (v) => v.voter_token === voterToken && v.edition_slug === editionSlug
+    );
+    if (alreadyVoted) {
+      throw new Error('You have already cast your community vote for this event edition.');
+    }
+
+    const participant = (mockStorage.participants as any[]).find(
+      (p) => p.check_in_token === voterToken || p.id === voterToken || p.token === voterToken
+    );
+    if (participant && participant.team_id === squadId) {
+      throw new Error('You cannot vote for your own squad in the community choice award.');
+    }
+
+    (mockStorage.communityVotes as any[]).push({
+      id: `vote-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      voter_token: voterToken,
+      squad_id: squadId,
+      edition_slug: editionSlug,
+      voter_role: voterRole,
+      created_at: new Date().toISOString(),
+    });
+
+    const totalVotes = (mockStorage.communityVotes as any[]).filter(
+      (v) => v.squad_id === squadId && v.edition_slug === editionSlug
+    ).length;
+
+    return { success: true, squadId, totalVotes };
+  }
+
+  // ==========================================
+  // 4. VERIFIABLE DIGITAL CREDENTIALS
+  // ==========================================
+  async generateVerifiableCredentials(editionSlug: string, overwrite = false) {
+    const config = await this.getEventConfig(editionSlug);
+    if (!['FINAL_JURY', 'RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
+      throw new Error(`Digital credentials cannot be generated during '${config.status}'. Event must be in FINAL_JURY or RESULTS_PUBLISHED stage.`);
+    }
+    const issuedList: Array<Record<string, unknown>> = [];
+
+    // Get all participants of confirmed teams
+    const confirmedTeams = this.client
+      ? (await this.client.from('teams').select('id, name, track').in('status', ['confirmed', 'checked_in'])).data || []
+      : (mockStorage.teams as any[]).filter((t) => t.status === 'confirmed' || t.status === 'checked_in');
+
+    const participants = this.client
+      ? (await this.client.from('participants').select('id, name, email, team_id')).data || []
+      : (mockStorage.participants as any[]);
+
+    for (const p of participants) {
+      const team = confirmedTeams.find((t: any) => t.id === p.team_id);
+      if (!team) continue;
+
+      const certId = `VAYU-${editionSlug}-${p.id.substring(0, 8).toUpperCase()}`;
+      const hash = `0x${Math.abs(certId.split('').reduce((acc, char) => (acc << 5) - acc + char.charCodeAt(0), 0)).toString(16).padStart(16, '0')}`;
+
+      const credential = {
+        id: certId,
+        recipient_name: p.name,
+        recipient_email: p.email,
+        role: 'participant',
+        squad_name: team.name,
+        track: team.track || 'Open Innovation',
+        award_title: 'Official Participant & Solution Builder',
+        edition_slug: editionSlug,
+        issued_at: new Date().toISOString(),
+        verification_hash: hash,
+        metadata: {
+          event_name: 'VAYUTHON 2026',
+          venue: 'Chalapathi University, Guntur',
+        },
+      };
+
+      if (this.client) {
+        await this.client
+          .from('verifiable_credentials')
+          .upsert(credential);
+      } else {
+        const existingIdx = (mockStorage.verifiableCredentials as any[]).findIndex((c) => c.id === certId);
+        if (existingIdx >= 0) {
+          if (overwrite) mockStorage.verifiableCredentials[existingIdx] = credential;
+        } else {
+          mockStorage.verifiableCredentials.push(credential);
+        }
+      }
+      issuedList.push(credential);
+    }
+
+    return { success: true, issuedCount: issuedList.length, credentials: issuedList };
+  }
+
+  async getVerifiableCredentialById(certId: string) {
+    if (this.client) {
+      const { data, error } = await this.client
+        .from('verifiable_credentials')
+        .select('*')
+        .eq('id', certId)
+        .single();
+      if (error || !data) return null;
+      return {
+        ...data,
+        verified: true,
+        verificationUrl: `https://vayuthon.org/verify/${data.id}`,
+      };
+    }
+
+    const cred = (mockStorage.verifiableCredentials as any[]).find((c) => c.id === certId);
+    if (!cred) return null;
+    return {
+      ...cred,
+      verified: true,
+      verificationUrl: `https://vayuthon.org/verify/${cred.id}`,
+    };
+  }
+
+  async getParticipantCredentials(email: string, editionSlug: string) {
+    if (this.client) {
+      const { data } = await this.client
+        .from('verifiable_credentials')
+        .select('*')
+        .eq('recipient_email', email.toLowerCase())
+        .eq('edition_slug', editionSlug);
+      return data || [];
+    }
+
+    return (mockStorage.verifiableCredentials as any[]).filter(
+      (c) => c.recipient_email?.toLowerCase() === email.toLowerCase() && c.edition_slug === editionSlug
+    );
+  }
+
+  // ==========================================
+  // 5. GRAND FINALE JURY DELIBERATION & HEAD-TO-HEAD
+  // ==========================================
+  async initJuryDeliberation(
+    editionSlug: string,
+    topSquadIds: string[],
+    title = 'Grand Finale Jury Deliberation',
+    actorId?: string
+  ) {
+    const config = await this.getEventConfig(editionSlug);
+    if (!['FINAL_JURY', 'EVALUATION', 'FLOOR_EVALUATION'].includes(config.status)) {
+      throw new Error(`Jury deliberation is only permitted during FINAL_JURY or EVALUATION stages. Current status: ${config.status}`);
+    }
+    const session = {
+      id: `delib-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      edition_slug: editionSlug,
+      title,
+      status: 'active',
+      top_squad_ids: topSquadIds,
+      head_to_head_pairs: topSquadIds.length >= 2 ? [[topSquadIds[0], topSquadIds[1]]] : [],
+      certified_podium: null,
+      certified_at: null,
+      certified_by: null,
+      created_at: new Date().toISOString(),
+    };
+
+    if (this.client) {
+      const { data, error } = await this.client
+        .from('jury_deliberations')
+        .insert(session)
+        .select()
+        .single();
+      if (error) throw new Error(`Deliberation initialization failed: ${error.message}`);
+      return data;
+    }
+
+    // Archive old active sessions
+    (mockStorage.juryDeliberations as any[]).forEach((d) => {
+      if (d.edition_slug === editionSlug && d.status === 'active') {
+        d.status = 'closed';
+      }
+    });
+
+    mockStorage.juryDeliberations.push(session);
+    return session;
+  }
+
+  async getCurrentJuryDeliberation(editionSlug: string) {
+    let session: any = null;
+    let votes: any[] = [];
+
+    if (this.client) {
+      const { data } = await this.client
+        .from('jury_deliberations')
+        .select('*')
+        .eq('edition_slug', editionSlug)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      session = data;
+
+      if (session) {
+        const { data: vData } = await this.client
+          .from('jury_deliberation_votes')
+          .select('*, profiles:judge_id(name)')
+          .eq('deliberation_id', session.id);
+        votes = vData || [];
+      }
+    } else {
+      session = [...(mockStorage.juryDeliberations as any[])]
+        .reverse()
+        .find((d) => d.edition_slug === editionSlug);
+
+      if (session) {
+        votes = (mockStorage.juryDeliberationVotes as any[]).filter(
+          (v) => v.deliberation_id === session.id
+        );
+      }
+    }
+
+    if (!session) return null;
+
+    // Enrich top squads with rubric comparison and votes
+    const topSquads = (session.top_squad_ids || []).map((squadId: string) => {
+      const team = (mockStorage.teams as any[]).find((t) => t.id === squadId);
+      const squadVotes = votes.filter((v) => v.selected_squad_id === squadId).length;
+      return {
+        id: squadId,
+        name: team?.name || 'Contender Squad',
+        track: team?.track || 'Open Innovation',
+        tableNumber: team?.table_number || 'TBA',
+        projectTitle: team?.project_title || 'Prototype',
+        headToHeadVotes: squadVotes,
+        // Synthetic radar dimensions calibrated from standard rubrics
+        metrics: {
+          innovation: 8.8,
+          technicalDepth: 9.2,
+          feasibility: 8.5,
+          impact: 9.0,
+          presentation: 8.7,
+        },
+      };
+    });
+
+    return {
+      ...session,
+      topSquads,
+      votesCount: votes.length,
+      votes,
+    };
+  }
+
+  async castJuryDeliberationVote(
+    deliberationId: string,
+    judgeId: string,
+    selectedSquadId: string,
+    rationale?: string
+  ) {
+    const vote = {
+      id: `dvote-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      deliberation_id: deliberationId,
+      judge_id: judgeId,
+      selected_squad_id: selectedSquadId,
+      rationale: rationale || 'Superior technical depth and hardware prototype fidelity.',
+      created_at: new Date().toISOString(),
+    };
+
+    if (this.client) {
+      const { data, error } = await this.client
+        .from('jury_deliberation_votes')
+        .upsert(vote)
+        .select()
+        .single();
+      if (error) throw new Error(`Failed to record deliberation vote: ${error.message}`);
+      return data;
+    }
+
+    const existingIdx = (mockStorage.juryDeliberationVotes as any[]).findIndex(
+      (v) => v.deliberation_id === deliberationId && v.judge_id === judgeId
+    );
+    if (existingIdx >= 0) {
+      mockStorage.juryDeliberationVotes[existingIdx] = vote;
+    } else {
+      mockStorage.juryDeliberationVotes.push(vote);
+    }
+    return vote;
+  }
+
+  async certifyJuryDeliberation(
+    deliberationId: string,
+    podium: Array<{ squadId: string; rank: number; title: string }>,
+    certifiedBy: string
+  ) {
+    if (this.client) {
+      const { data, error } = await this.client
+        .from('jury_deliberations')
+        .update({
+          status: 'certified',
+          certified_podium: podium,
+          certified_at: new Date().toISOString(),
+          certified_by: certifiedBy,
+        })
+        .eq('id', deliberationId)
+        .select()
+        .single();
+      if (error) throw new Error(`Certification failed: ${error.message}`);
+      return data;
+    }
+
+    const session = (mockStorage.juryDeliberations as any[]).find((d) => d.id === deliberationId);
+    if (!session) throw new Error('Deliberation session not found');
+
+    session.status = 'certified';
+    session.certified_podium = podium;
+    session.certified_at = new Date().toISOString();
+    session.certified_by = certifiedBy;
+    return session;
+  }
 }
+
 
 

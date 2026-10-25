@@ -344,3 +344,81 @@ export const UpdateStageSchema = z.object({
 });
 export type UpdateStageInput = z.infer<typeof UpdateStageSchema>;
 
+// --- Live Mentor Dispatch & Help-Ticket Queue ---
+export const CreateMentorTicketSchema = z.object({
+  title: z.string().min(3).max(150),
+  description: z.string().min(10).max(1000),
+  domain: z.enum(['hardware', 'software', 'ai', 'robotics', 'cloud', 'design', 'other']).default('software'),
+  urgency: z.enum(['low', 'medium', 'high', 'critical']).default('medium'),
+  tableNumber: z.string().max(50).optional(),
+});
+export type CreateMentorTicketInput = z.infer<typeof CreateMentorTicketSchema>;
+
+export const UpdateMentorTicketSchema = z.object({
+  status: z.enum(['open', 'claimed', 'in_progress', 'resolved', 'cancelled']).optional(),
+  resolutionNotes: z.string().max(1000).optional(),
+});
+export type UpdateMentorTicketInput = z.infer<typeof UpdateMentorTicketSchema>;
+
+// --- Multi-Meal Token & Swag Redemption (Configurable) ---
+export const RedemptionItemConfigSchema = z.object({
+  key: z.string().min(2).max(50).regex(/^[a-z0-9_-]+$/i, 'Key must be alphanumeric with underscores or hyphens'),
+  label: z.string().min(2).max(100),
+  category: z.enum(['meal', 'swag', 'access', 'other']).default('meal'),
+  maxCount: z.number().int().min(1).max(20).default(1),
+  isActive: z.boolean().default(true),
+  description: z.string().max(200).optional(),
+});
+export type RedemptionItemConfig = z.infer<typeof RedemptionItemConfigSchema>;
+
+export const UpdateRedemptionConfigSchema = z.object({
+  items: z.array(RedemptionItemConfigSchema).min(1),
+});
+export type UpdateRedemptionConfigInput = z.infer<typeof UpdateRedemptionConfigSchema>;
+
+export const RedeemItemSchema = z.object({
+  participantToken: z.string().min(1),
+  itemType: z.string().min(1).max(50),
+  notes: z.string().max(200).optional(),
+});
+export type RedeemItemInput = z.infer<typeof RedeemItemSchema>;
+
+// --- Public Expo Gallery & Community Choice Voting ---
+export const CommunityVoteSchema = z.object({
+  voterToken: z.string().min(1),
+  squadId: z.string().min(1),
+});
+export type CommunityVoteInput = z.infer<typeof CommunityVoteSchema>;
+
+// --- Automated Verifiable Digital Credentials ---
+export const GenerateCredentialsSchema = z.object({
+  editionSlug: z.string().default('2026'),
+  overwrite: z.boolean().default(false),
+});
+export type GenerateCredentialsInput = z.infer<typeof GenerateCredentialsSchema>;
+
+// --- Final Stage Deliberation Matrix & Head-to-Head Comparison ---
+export const InitDeliberationSchema = z.object({
+  topSquadIds: z.array(z.string().min(1)).min(2).max(10),
+  title: z.string().min(2).max(100).default('Grand Finale Jury Deliberation'),
+});
+export type InitDeliberationInput = z.infer<typeof InitDeliberationSchema>;
+
+export const DeliberationVoteSchema = z.object({
+  deliberationId: z.string().min(1),
+  selectedSquadId: z.string().min(1),
+  rationale: z.string().max(500).optional(),
+});
+export type DeliberationVoteInput = z.infer<typeof DeliberationVoteSchema>;
+
+export const CertifyDeliberationSchema = z.object({
+  deliberationId: z.string().min(1),
+  podium: z.array(z.object({
+    squadId: z.string().min(1),
+    rank: z.number().int().min(1).max(3),
+    title: z.string().min(1),
+  })).length(3),
+});
+export type CertifyDeliberationInput = z.infer<typeof CertifyDeliberationSchema>;
+
+
