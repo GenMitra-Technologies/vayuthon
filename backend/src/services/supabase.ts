@@ -1714,6 +1714,16 @@ export class DatabaseService {
         .select('*')
         .single();
       if (insertErr) throw new Error(`Database error adding participant: ${insertErr.message}`);
+
+      // Account roles must not grant squad captain authority. If a person who
+      // previously registered as a captain joins this squad as a member, make
+      // their builder role reflect this invitation. Staff roles are untouched.
+      const { error: roleError } = await this.client
+        .from('profiles')
+        .update({ role: 'participant', updated_at: new Date().toISOString() })
+        .eq('email', email)
+        .eq('role', 'captain');
+      if (roleError) throw new Error(`Database error assigning participant role: ${roleError.message}`);
       return inserted;
     }
 
@@ -1741,6 +1751,13 @@ export class DatabaseService {
       checkin_token: crypto.randomUUID(),
     };
     mockStorage.participants.push(newParticipant);
+    const profile = mockStorage.profiles.find((item: any) => item.email?.toLowerCase() === email) as any;
+    if (profile?.role === 'captain') {
+      profile.role = 'participant';
+      profile.updated_at = new Date().toISOString();
+      const user = mockStorage.users.find((item: any) => item.id === profile.id) as any;
+      if (user) user.role = 'participant';
+    }
     return newParticipant;
   }
 
@@ -5341,6 +5358,5 @@ export class DatabaseService {
     return session;
   }
 }
-
 
 

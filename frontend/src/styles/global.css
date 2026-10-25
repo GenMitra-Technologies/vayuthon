@@ -1040,6 +1040,10 @@ footer.site-footer {
   [style*="grid-template-columns: 1fr 1fr"] {
     grid-template-columns: minmax(0, 1fr) !important;
   }
+
+  .policy-page-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
 }
 
 /* Extra Small Screens: <= 420px (Compact Mobile / Fold phones) */
@@ -1085,6 +1089,57 @@ footer.site-footer {
   .app-footer-inner {
     padding-left: 12px !important;
     padding-right: 12px !important;
+  }
+
+  .showcase-gallery {
+    padding: 24px 16px !important;
+  }
+  .showcase-gallery__hero h1 {
+    font-size: 28px !important;
+    line-height: 1.15;
+  }
+  .showcase-gallery__filters {
+    padding: 16px !important;
+  }
+  .showcase-gallery__search {
+    min-width: 0 !important;
+    flex-basis: 100%;
+    max-width: none !important;
+  }
+  .showcase-gallery__vote-bar,
+  .showcase-gallery__token {
+    align-items: stretch !important;
+  }
+  .showcase-gallery__token,
+  .showcase-gallery__token input {
+    width: 100% !important;
+  }
+  .showcase-gallery__grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 16px !important;
+  }
+  .showcase-gallery__grid > div {
+    min-width: 0;
+    padding: 18px !important;
+  }
+
+  #credential-root {
+    padding: 22px !important;
+    border-radius: 14px !important;
+  }
+  #lookup-box > div {
+    flex-wrap: wrap;
+  }
+  #lookup-box input,
+  #lookup-btn {
+    width: 100%;
+  }
+  #recipient-name {
+    font-size: 26px !important;
+    overflow-wrap: anywhere;
+  }
+  #cert-hash {
+    overflow-wrap: anywhere;
   }
 }
 

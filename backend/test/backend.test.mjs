@@ -2577,6 +2577,87 @@ test('GET /api/payments/status/:orderId rejects invalid format and never disclos
   assert.equal(data.phone, undefined);
 });
 
+test('confirmed squad payment remains displayed when a newer checkout attempt is unfinished', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const captainEmail = `paid-captain-${suffix}@example.com`;
+  const oldOrderId = `order_paid_${suffix}`;
+
+  const captain = await db.signUpUser({
+    email: captainEmail,
+    password: 'SafePassword123!',
+    fullName: 'Paid Captain',
+    role: 'captain',
+  });
+  const created = await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: `Confirmed Payment Squad ${suffix}`,
+    problemStatement: 'Payment status consistency',
+    solutionMedium: 'software',
+    captainName: 'Paid Captain',
+    captainEmail,
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Paid Captain', email: captainEmail, phone: '9876543210', is_captain: true }],
+    fee: 999,
+    orderId: oldOrderId,
+    provider: 'razorpay',
+  });
+  await db.createPaymentAttempt({
+    teamId: created.team_id,
+    editionSlug: '2026',
+    provider: 'cashfree',
+    orderId: `order_unfinished_${suffix}`,
+    amount: 999,
+    amountSubunits: 99900,
+    currency: 'INR',
+    receipt: `RCPT-${suffix}`,
+  });
+  await db.markPaymentSuccess({ orderId: oldOrderId, capturedAmountSubunits: 99900, capturedCurrency: 'INR' });
+
+  const response = await app.request('/api/squad/payment', {
+    headers: { Authorization: `Bearer ${captain.session.access_token}` },
+  }, mockEnv);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.team.status, 'confirmed');
+  assert.equal(data.team.payment.orderId, oldOrderId);
+  assert.equal(data.team.payment.status, 'success');
+});
+
+test('adding a captain account as a squad member demotes only its builder role', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const captainEmail = `roster-owner-${suffix}@example.com`;
+  const invitedEmail = `invited-captain-${suffix}@example.com`;
+  const team = await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: `Roster Role Squad ${suffix}`,
+    problemStatement: 'Role integrity',
+    solutionMedium: 'software',
+    captainName: 'Roster Owner',
+    captainEmail,
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [{ name: 'Roster Owner', email: captainEmail, phone: '9876543210', is_captain: true }],
+    fee: 0,
+    orderId: null,
+    provider: 'free_exemption',
+  });
+  const invited = await db.signUpUser({
+    email: invitedEmail,
+    password: 'SafePassword123!',
+    fullName: 'Invited Captain',
+    role: 'captain',
+  });
+
+  const member = await db.addParticipantToSquad(team.team_id, '2026', {
+    name: 'Invited Captain', email: invitedEmail, phone: '9876543211', college: 'Tech University', degree: 'B.Tech', graduationYear: 2026,
+  });
+  assert.equal(member.is_captain, false);
+  assert.equal((await db.getProfile(invited.user.id)).role, 'participant');
+});
+
 test('Staging and production fail closed (500) if RATE_LIMITER binding is missing', async () => {
   const stagingEnvWithoutLimiter = {
     ...mockEnv,

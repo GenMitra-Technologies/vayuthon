@@ -23,14 +23,21 @@ const teamSelects = {
   submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, submissions(*)',
 } as const;
 
-function latestPayment(payments: any[] | undefined) {
-  return [...(payments || [])].sort((left, right) =>
+function displayedPayment(payments: any[] | undefined) {
+  const attempts = payments || [];
+
+  // A successful payment confirms the squad permanently. A later abandoned
+  // checkout attempt must never make a confirmed squad look unpaid.
+  const successfulPayment = attempts.find((payment) => payment.status === 'success');
+  if (successfulPayment) return successfulPayment;
+
+  return [...attempts].sort((left, right) =>
     String(right.created_at || '').localeCompare(String(left.created_at || ''))
   )[0];
 }
 
 function teamPayload(team: any, user: { id: string; email: string }, config?: any) {
-  const payment = latestPayment(team.payments);
+  const payment = displayedPayment(team.payments);
   return {
     id: team.id,
     publicId: team.public_id,
@@ -368,7 +375,7 @@ squadRouter.get('/my-team', async (c) => {
     );
   }
 
-  const payment = latestPayment(team.payments);
+  const payment = displayedPayment(team.payments);
   return c.json({
     success: true,
     team: {
@@ -782,7 +789,7 @@ squadRouter.get('/receipt', async (c) => {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
 
-    const payment = latestPayment(team.payments);
+    const payment = displayedPayment(team.payments);
     const receiptNumber = `REC-VAYU-2026-${team.public_id || team.id.slice(0, 8).toUpperCase()}`;
     const primaryCollege = team.participants?.[0]?.college || 'Student Developer Team';
 
@@ -826,6 +833,4 @@ squadRouter.get('/receipt', async (c) => {
     return c.json({ success: false, error: err.message }, 500);
   }
 });
-
-
 

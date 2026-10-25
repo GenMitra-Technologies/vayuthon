@@ -41,6 +41,30 @@ const structuredData = {
       publisher: { '@id': `${siteUrl}/#organization` },
       inLanguage: 'en-IN',
     },
+    {
+      '@type': 'Event',
+      '@id': `${siteUrl}/#event`,
+      name: 'VAYUTHON 2026',
+      description: 'A 24-hour open innovation hackathon for student builders to create software, hardware, and hybrid solutions.',
+      url: `${siteUrl}/`,
+      image: `${siteUrl}/banners/banner_hackathon_kickoff.jpg`,
+      startDate: '2026-12-19',
+      endDate: '2026-12-20',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      eventStatus: 'https://schema.org/EventScheduled',
+      location: {
+        '@type': 'Place',
+        name: 'Chalapathi University',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: 'AR Nagar, Mothdaka',
+          addressLocality: 'Guntur',
+          addressRegion: 'Andhra Pradesh',
+          addressCountry: 'IN',
+        },
+      },
+      organizer: { '@id': `${siteUrl}/#organization` },
+    },
   ],
 };
 ---

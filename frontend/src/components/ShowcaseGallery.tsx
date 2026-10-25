@@ -85,9 +85,9 @@ export default function ShowcaseGallery() {
   };
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 20px', fontFamily: "'Inter', sans-serif" }}>
+    <div className="showcase-gallery" style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 20px', fontFamily: "'Inter', sans-serif" }}>
       {/* Hero Header */}
-      <div style={{ textAlign: 'center', marginBottom: '36px' }}>
+      <div className="showcase-gallery__hero" style={{ textAlign: 'center', marginBottom: '36px' }}>
         <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#FF5500', letterSpacing: '0.08em', marginBottom: '6px' }}>
           // VAYUTHON EXPO & COMMUNITY SHOWCASE
         </div>
@@ -100,7 +100,7 @@ export default function ShowcaseGallery() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div style={{
+      <div className="showcase-gallery__filters" style={{
         background: '#FFFFFF',
         border: '1.5px solid #0B0F19',
         borderRadius: '16px',
@@ -138,7 +138,7 @@ export default function ShowcaseGallery() {
         </div>
 
         {/* Search */}
-        <div style={{ minWidth: '240px', flex: '1', maxWidth: '360px' }}>
+        <div className="showcase-gallery__search" style={{ minWidth: '240px', flex: '1', maxWidth: '360px' }}>
           <input
             type="text"
             placeholder="Search projects, squad names, tags..."
@@ -157,7 +157,7 @@ export default function ShowcaseGallery() {
       </div>
 
       {/* Voting Token Bar (Sticky or In-Page Notice) */}
-      <div style={{
+      <div className="showcase-gallery__vote-bar" style={{
         background: '#FFFBEB',
         border: '1px solid #FDE68A',
         borderRadius: '12px',
@@ -176,7 +176,7 @@ export default function ShowcaseGallery() {
             <strong>Community Choice Award:</strong> Every verified attendee and squad builder can cast 1 vote.
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="showcase-gallery__token" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <input
             type="text"
             placeholder="Enter Check-in Token / Pass ID"
@@ -213,7 +213,7 @@ export default function ShowcaseGallery() {
           <p style={{ margin: '6px 0 0', fontSize: '13px' }}>Try selecting a different domain or clearing your search term.</p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '24px' }}>
+        <div className="showcase-gallery__grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '24px' }}>
           {filteredSquads.map((squad) => {
             const isVotingThis = votingSquadId === squad.id;
             const hasVotedThis = hasVotedLocally === squad.id;
@@ -319,7 +319,7 @@ export default function ShowcaseGallery() {
                 </div>
 
                 {/* Footer with Upvote Button */}
-                <div style={{ paddingTop: '14px', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ paddingTop: '14px', borderTop: '1px solid #E2E8F0', display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span style={{ fontSize: '14px' }}>⭐</span>
                     <strong style={{ fontSize: '14px', color: '#0B0F19' }}>{squad.votes || 0}</strong>
