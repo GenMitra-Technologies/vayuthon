@@ -3,15 +3,59 @@ import type { Html5Qrcode } from 'html5-qrcode';
 
 interface VolunteerScannerProps {
   onCheckInToken: (token: string) => Promise<void>;
+  initialMode?: string;
 }
 
-/** Camera-only desk for arrivals. The roster intentionally lives on its own tab. */
-export default function VolunteerScanner({ onCheckInToken }: VolunteerScannerProps) {
+interface ScanStationMode {
+  key: string;
+  label: string;
+}
+
+const DEFAULT_STATIONS: ScanStationMode[] = [
+  { key: 'checkin', label: '🎫 General Check-In Desk' },
+];
+
+function getCategoryIcon(category?: string, label?: string) {
+  if (category === 'meal' || label?.toLowerCase().includes('dinner') || label?.toLowerCase().includes('lunch') || label?.toLowerCase().includes('breakfast')) return '🍽️';
+  if (label?.toLowerCase().includes('snack') || label?.toLowerCase().includes('coffee') || label?.toLowerCase().includes('tea')) return '☕';
+  if (category === 'swag' || label?.toLowerCase().includes('swag') || label?.toLowerCase().includes('kit')) return '🎒';
+  if (label?.toLowerCase().includes('shirt')) return '👕';
+  return '🎟️';
+}
+
+/** Camera desk for arrivals, meal tokens, and swag kit distribution. */
+export default function VolunteerScanner({ onCheckInToken, initialMode }: VolunteerScannerProps) {
+  const [stationModes, setStationModes] = useState<ScanStationMode[]>(DEFAULT_STATIONS);
+  const [scanMode, setScanMode] = useState<string>(initialMode || 'checkin');
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(false);
   const [scanError, setScanError] = useState('');
+  const [scanSuccess, setScanSuccess] = useState<string>('');
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scanningRef = useRef(false);
+
+  useEffect(() => {
+    // Dynamically load configured redemption items from server
+    fetch('/api/content/redemptions/items')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.items)) {
+          const dynamicModes: ScanStationMode[] = data.items
+            .filter((it: any) => it.isActive !== false)
+            .map((it: any) => ({
+              key: it.key,
+              label: `${getCategoryIcon(it.category, it.label)} ${it.label}`,
+            }));
+          setStationModes([...DEFAULT_STATIONS, ...dynamicModes]);
+          if (initialMode && initialMode !== 'checkin') {
+            const found = dynamicModes.find((m) => m.key === initialMode || m.key.includes(initialMode));
+            if (found) setScanMode(found.key);
+            else if (dynamicModes.length > 0) setScanMode(dynamicModes[0].key);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [initialMode]);
 
   const stopCamera = async () => {
     const scanner = scannerRef.current;
@@ -25,8 +69,43 @@ export default function VolunteerScanner({ onCheckInToken }: VolunteerScannerPro
     setCameraLoading(false);
   };
 
+  const handleScan = async (decodedText: string) => {
+    setScanError('');
+    setScanSuccess('');
+
+    if (scanMode === 'checkin') {
+      try {
+        await onCheckInToken(decodedText);
+        setScanSuccess('Check-in confirmed successfully!');
+      } catch (error: any) {
+        setScanError(error?.message || 'Unable to check in this pass.');
+      }
+      return;
+    }
+
+    // Meal or swag redemption mode
+    try {
+      const res = await fetch('/api/volunteer/redeem', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          participantToken: decodedText,
+          itemType: scanMode,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Redemption failed');
+      }
+      setScanSuccess(`Redemption Approved: ${data.participantName} (${data.squadName}) claimed ${data.itemType}`);
+    } catch (err: any) {
+      setScanError(err.message || 'Redemption request failed.');
+    }
+  };
+
   const startCamera = async () => {
     setScanError('');
+    setScanSuccess('');
     setCameraOpen(true);
     setCameraLoading(true);
     window.setTimeout(async () => {
@@ -41,11 +120,7 @@ export default function VolunteerScanner({ onCheckInToken }: VolunteerScannerPro
             if (scanningRef.current) return;
             scanningRef.current = true;
             await stopCamera();
-            try {
-              await onCheckInToken(decodedText);
-            } catch (error: any) {
-              setScanError(error?.message || 'Unable to check in this pass.');
-            }
+            await handleScan(decodedText);
           },
           () => undefined,
         );
@@ -62,18 +137,66 @@ export default function VolunteerScanner({ onCheckInToken }: VolunteerScannerPro
   return (
     <section style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '16px', padding: '28px', boxShadow: '4px 4px 0 #0B0F19' }}>
       <div style={{ maxWidth: '640px' }}>
-        <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', fontWeight: 800, color: '#9333EA' }}>// ARRIVAL DESK</div>
-        <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: '22px', lineHeight: 1.2, margin: '6px 0 8px', color: '#0B0F19' }}>Scan a builder check-in pass</h1>
-        <p style={{ margin: 0, color: '#64748B', fontSize: '13px', lineHeight: 1.55 }}>Use the camera to validate the QR pass shown in a captain or participant dashboard. Check-in is available only through a scanned pass.</p>
+        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', fontWeight: 800, color: '#9333EA' }}>// VOLUNTEER STATION SCANNER</div>
+        <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '22px', lineHeight: 1.2, margin: '6px 0 8px', color: '#0B0F19' }}>Scan Builder QR Pass</h1>
+        <p style={{ margin: 0, color: '#64748B', fontSize: '13px', lineHeight: 1.55 }}>Select your counter role below to validate check-in, serve meals, or distribute swag kits with one tap.</p>
+      </div>
+
+      {/* Mode Selector */}
+      <div style={{ marginTop: '20px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+        {stationModes.map((mode) => {
+          const isSelected = scanMode === mode.key;
+          return (
+            <button
+              key={mode.key}
+              type="button"
+              onClick={() => {
+                setScanMode(mode.key);
+                setScanError('');
+                setScanSuccess('');
+              }}
+              style={{
+                padding: '8px 14px',
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                border: isSelected ? '2px solid #0B0F19' : '1px solid #CBD5E1',
+                background: isSelected ? '#FF5500' : '#F8FAFC',
+                color: isSelected ? '#FFFFFF' : '#334155',
+                boxShadow: isSelected ? '2px 2px 0 #0B0F19' : 'none',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              {mode.label}
+            </button>
+          );
+        })}
       </div>
 
       <div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid #E2E8F0' }}>
-        <button type="button" onClick={cameraOpen ? stopCamera : startCamera} disabled={cameraLoading} className="btn-builder" style={{ padding: '10px 15px', fontSize: '12px', cursor: cameraLoading ? 'wait' : 'pointer' }}>
-          {cameraLoading ? 'Opening camera…' : cameraOpen ? 'Close scanner' : 'Open QR scanner'}
+        <button type="button" onClick={cameraOpen ? stopCamera : startCamera} disabled={cameraLoading} className="btn-builder" style={{ padding: '10px 18px', fontSize: '13px', cursor: cameraLoading ? 'wait' : 'pointer' }}>
+          {cameraLoading ? 'Opening camera…' : cameraOpen ? 'Close scanner' : `Open QR scanner (${stationModes.find(m => m.key === scanMode)?.label.split(' ')[1] || 'Check-In'})`}
         </button>
-        {scanError && <p role="alert" style={{ margin: '12px 0 0', color: '#B91C1C', fontSize: '12px' }}>{scanError}</p>}
-        {cameraOpen && <div style={{ width: '100%', maxWidth: '420px', marginTop: '16px', border: '1px solid #CBD5E1', borderRadius: '10px', padding: '10px', overflow: 'hidden' }}><div id="volunteer-qr-camera" /></div>}
+
+        {scanSuccess && (
+          <div role="status" style={{ margin: '14px 0 0', padding: '12px 16px', background: '#DCFCE7', border: '1px solid #86EFAC', borderRadius: '8px', color: '#166534', fontSize: '13px', fontWeight: 600 }}>
+            ✓ {scanSuccess}
+          </div>
+        )}
+        {scanError && (
+          <div role="alert" style={{ margin: '14px 0 0', padding: '12px 16px', background: '#FEE2E2', border: '1px solid #FCA5A5', borderRadius: '8px', color: '#991B1B', fontSize: '13px', fontWeight: 600 }}>
+            ✕ {scanError}
+          </div>
+        )}
+
+        {cameraOpen && (
+          <div style={{ width: '100%', maxWidth: '420px', marginTop: '16px', border: '1px solid #CBD5E1', borderRadius: '10px', padding: '10px', overflow: 'hidden' }}>
+            <div id="volunteer-qr-camera" />
+          </div>
+        )}
       </div>
     </section>
   );
 }
+
