@@ -30,7 +30,7 @@
 }
 
 .reg-tag {
-  font-family: 'Fira Code', monospace;
+  font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
   color: var(--brand-orange, #FF5500);
   font-weight: 800;
@@ -39,7 +39,7 @@
 }
 
 .reg-title {
-  font-family: 'Syne', sans-serif;
+  font-family: 'Space Grotesk', sans-serif;
   font-size: 17px;
   font-weight: 800;
   margin: 4px 0 0;
@@ -95,7 +95,7 @@
 
 .step-tracker-sub {
   font-size: 10px;
-  font-family: 'Fira Code', monospace;
+  font-family: 'JetBrains Mono', monospace;
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
@@ -135,7 +135,7 @@
   font-weight: 700;
   color: #0B0F19;
   margin-bottom: 5px;
-  font-family: 'Fira Code', monospace;
+  font-family: 'JetBrains Mono', monospace;
 }
 
 .form-input,
@@ -145,7 +145,7 @@
   border-radius: 8px;
   border: 1px solid #CBD5E1;
   font-size: 12.5px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Inter', sans-serif;
   box-sizing: border-box;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;

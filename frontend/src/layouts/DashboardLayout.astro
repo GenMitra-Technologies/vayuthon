@@ -28,7 +28,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
   <link rel="canonical" href={canonicalUrl} />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Syne:wght@700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 </head>
 <body class="dashboard-body">
   <div class="dot-pattern"></div>
@@ -40,7 +40,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         <a href="/dashboard" class="app-brand-link">
           <img src="/vayuthon-logo.png" alt="VAYUTHON Logo" class="brand-logo-img" />
         </a>
-        <span class="app-portal-tag">// PORTAL WORKSPACE</span>
+        <span id="appHeaderActiveTab" class="app-portal-tag">// PORTAL WORKSPACE</span>
       </div>
 
       <!-- Desktop Header Actions -->
@@ -85,190 +85,206 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 
           <!-- Dashboard Sidebar Navigation Tabs -->
           <div class="dash-dropdown-nav-list">
-            <button
-              id="dashDropdownSquadBtn"
-              type="button"
-              data-tab="squad"
-              class="dash-dropdown-nav-btn"
-              style="display: none;"
-            >
+            <!-- Builder / Squad Tabs -->
+            <button id="dashDropdownSquadBtn" type="button" data-tab="squad" class="dash-dropdown-nav-btn" style="display: none;">
               <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                  <circle cx="9" cy="7" r="4"></circle>
-                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                </svg>
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                 <span>Overview</span>
               </div>
             </button>
-
-            <button
-              id="dashDropdownRegisterBtn"
-              type="button"
-              data-tab="register"
-              class="dash-dropdown-nav-btn"
-              style="display: none;"
-            >
+            <button id="dashDropdownTeamBtn" type="button" data-tab="team" class="dash-dropdown-nav-btn" style="display: none;">
               <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="12" y1="8" x2="12" y2="16"></line>
-                  <line x1="8" y1="12" x2="16" y2="12"></line>
-                </svg>
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M17 11h6"/></svg>
+                <span>Team Details</span>
+              </div>
+            </button>
+            <button id="dashDropdownPaymentBtn" type="button" data-tab="payment" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h2"/></svg>
+                <span>Payment Status</span>
+              </div>
+            </button>
+            <button id="dashDropdownCheckinPassBtn" type="button" data-tab="checkinPass" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h3M14 7h3M7 17h3M14 17h3"/></svg>
+                <span>Pass & Food Tokens</span>
+              </div>
+            </button>
+            <button id="dashDropdownBuilderMentorBtn" type="button" data-tab="mentorTickets" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span>Ask a Mentor</span>
+              </div>
+            </button>
+            <button id="dashDropdownCredentialsBtn" type="button" data-tab="credentials" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+                <span>Certificates & Badges</span>
+              </div>
+            </button>
+            <button id="dashDropdownDeliverablesBtn" type="button" data-tab="deliverables" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                <span>Project Submission</span>
+              </div>
+            </button>
+            <button id="dashDropdownRegisterBtn" type="button" data-tab="register" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
                 <span>Register Squad</span>
               </div>
             </button>
 
-            <button
-              id="dashDropdownDeliverablesBtn"
-              type="button"
-              data-tab="deliverables"
-              class="dash-dropdown-nav-btn"
-              style="display: none;"
-            >
+            <!-- Judge Tabs -->
+            <button id="dashDropdownJudgeBtn" type="button" data-tab="judge" class="dash-dropdown-nav-btn" style="display: none;">
               <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                  <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                  <line x1="12" y1="22.08" x2="12" y2="12"></line>
-                </svg>
-                <span>Project Deliverables</span>
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                <span>Judging Overview</span>
               </div>
             </button>
-
-            <button id="dashDropdownTeamBtn" type="button" data-tab="team" class="dash-dropdown-nav-btn" style="display: none;">
+            <button id="dashDropdownJudgeQueueBtn" type="button" data-tab="judgeQueue" class="dash-dropdown-nav-btn" style="display: none;">
               <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><path d="M20 8v6M17 11h6"></path></svg>
-                <span>Team Details</span>
-              </div>
-            </button>
-
-            <button id="dashDropdownPaymentBtn" type="button" data-tab="payment" class="dash-dropdown-nav-btn" style="display: none;">
-              <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18"></path><path d="M7 15h2"></path></svg>
-                <span>Payment Status</span>
-              </div>
-            </button>
-
-            <button
-              id="dashDropdownJudgeBtn"
-              type="button"
-              data-tab="judge"
-              class="dash-dropdown-nav-btn"
-              style="display: none;"
-            >
-              <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                  <line x1="16" y1="13" x2="8" y2="13"></line>
-                  <line x1="16" y1="17" x2="8" y2="17"></line>
-                </svg>
-                <span>Judge Suite</span>
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span>Table Judging</span>
               </div>
               <span id="dashDropdownJudgeCount" class="dash-dropdown-badge" style="background: #EEF2FF; color: #4F46E5;">0</span>
             </button>
-
-            <button
-              id="dashDropdownMentorBtn"
-              type="button"
-              data-tab="mentor"
-              class="dash-dropdown-nav-btn"
-              style="display: none;"
-            >
+            <button id="dashDropdownDeliberationBtn" type="button" data-tab="deliberation" class="dash-dropdown-nav-btn" style="display: none;">
               <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                </svg>
-                <span>Mentor Desk</span>
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="3" x2="12" y2="21"/><polygon points="20 7 12 3 4 7 12 11 20 7"/><polyline points="4 7 4 12 12 16 20 12 20 7"/></svg>
+                <span>Final Winners Vote</span>
               </div>
-              <span class="dash-dropdown-badge" style="background: #FEF3C7; color: #D97706;">HUB</span>
             </button>
 
-            <button
-              id="dashDropdownVolunteerBtn"
-              type="button"
-              data-tab="volunteer"
-              class="dash-dropdown-nav-btn"
-              style="display: none;"
-            >
+            <!-- Mentor Tabs -->
+            <button id="dashDropdownMentorBtn" type="button" data-tab="mentor" class="dash-dropdown-nav-btn" style="display: none;">
               <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M9 11l3 3L22 4"></path>
-                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-                </svg>
-                <span>Volunteer Ops</span>
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                <span>Mentor Hub</span>
               </div>
-              <span class="dash-dropdown-badge" style="background: #F3E8FF; color: #9333EA;">DESK</span>
+            </button>
+            <button id="dashDropdownMentorTeamsBtn" type="button" data-tab="mentorTeams" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                <span>Assigned Teams</span>
+              </div>
+            </button>
+            <button id="dashDropdownMentorTicketsBtn" type="button" data-tab="mentorTickets" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span>Help Requests</span>
+              </div>
             </button>
 
-            <button
-              id="dashDropdownAdminBtn"
-              type="button"
-              data-tab="admin"
-              class="dash-dropdown-nav-btn"
-              style="display: none;"
-            >
+            <!-- Volunteer Tabs -->
+            <button id="dashDropdownVolunteerBtn" type="button" data-tab="volunteer" class="dash-dropdown-nav-btn" style="display: none;">
               <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="3"></circle>
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                </svg>
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                <span>Volunteer Desk</span>
+              </div>
+            </button>
+            <button id="dashDropdownVolunteerScanBtn" type="button" data-tab="volunteerScan" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h3M14 7h3M7 17h3M14 17h3"/></svg>
+                <span>Scan QR Pass</span>
+              </div>
+            </button>
+            <button id="dashDropdownVolunteerRedeemBtn" type="button" data-tab="volunteerRedeem" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+                <span>Food & Swag Desk</span>
+              </div>
+            </button>
+            <button id="dashDropdownVolunteerVisitorsBtn" type="button" data-tab="volunteerVisitors" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>
+                <span>Verify Visitor</span>
+              </div>
+            </button>
+            <button id="dashDropdownVolunteerRosterBtn" type="button" data-tab="volunteerRoster" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg>
+                <span>Arrival Roster</span>
+              </div>
+            </button>
+
+            <!-- Onboarder Tabs -->
+            <button id="dashDropdownOnboarderOverviewBtn" type="button" data-tab="onboarderOverview" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                <span>Overview</span>
+              </div>
+            </button>
+            <button id="dashDropdownOnboarderBtn" type="button" data-tab="onboarder" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                <span>Captain Accounts</span>
+              </div>
+            </button>
+            <button id="dashDropdownOnboarderPaymentsBtn" type="button" data-tab="onboarderPayments" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h2"/></svg>
+                <span>Squad Collection</span>
+              </div>
+            </button>
+            <button id="dashDropdownOnboarderVisitorsBtn" type="button" data-tab="onboarderVisitors" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span>Register Visitor</span>
+              </div>
+            </button>
+            <button id="dashDropdownOnboarderVisitorListBtn" type="button" data-tab="onboarderVisitorList" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span>Visitor List</span>
+              </div>
+            </button>
+            <button id="dashDropdownOnboarderCollectionsBtn" type="button" data-tab="onboarderCollections" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><line x1="12" y1="6" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="18"/></svg>
+                <span>Visitor Collections</span>
+              </div>
+            </button>
+
+            <!-- Coordinator Tabs -->
+            <button id="dashDropdownCoordinatorBtn" type="button" data-tab="coordinator" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                <span>Overview</span>
+              </div>
+            </button>
+            <button id="dashDropdownCoordinatorTasksBtn" type="button" data-tab="coordinatorTasks" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                <span>My Tasks</span>
+              </div>
+            </button>
+            <button id="dashDropdownCoordinatorIncidentsBtn" type="button" data-tab="coordinatorIncidents" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span>Incidents</span>
+              </div>
+            </button>
+            <button id="dashDropdownCoordinatorContentBtn" type="button" data-tab="coordinatorContent" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span>Content & Schedule</span>
+              </div>
+            </button>
+
+            <!-- Admin Tab -->
+            <button id="dashDropdownAdminBtn" type="button" data-tab="admin" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                 <span>Admin Panel</span>
               </div>
               <span class="dash-dropdown-badge" style="background: #FEE2E2; color: #DC2626;">ADMIN</span>
             </button>
 
-            <button
-              id="dashDropdownOnboarderBtn"
-              type="button"
-              data-tab="onboarderOverview"
-              class="dash-dropdown-nav-btn"
-              style="display: none;"
-            >
+            <!-- Live Presentation (Available across roles) -->
+            <button id="dashDropdownPresentationBtn" type="button" data-tab="presentation" class="dash-dropdown-nav-btn" style="display: none;">
               <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-                  <circle cx="9" cy="7" r="4"></circle>
-                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                </svg>
-                <span>Onboarder Desk</span>
-              </div>
-              <span class="dash-dropdown-badge" style="background: #DCFCE7; color: #15803D;">DESK</span>
-            </button>
-
-            <button
-              id="dashDropdownCoordinatorBtn"
-              type="button"
-              data-tab="coordinator"
-              class="dash-dropdown-nav-btn"
-              style="display: none;"
-            >
-              <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                  <polyline points="2 17 12 22 22 17"></polyline>
-                  <polyline points="2 12 12 17 22 12"></polyline>
-                </svg>
-                <span>Coordinator Desk</span>
-              </div>
-              <span class="dash-dropdown-badge" style="background: #E0F2FE; color: #0369A1;">OPS</span>
-            </button>
-
-            <button
-              id="dashDropdownPresentationBtn"
-              type="button"
-              data-tab="presentation"
-              class="dash-dropdown-nav-btn"
-              style="display: none;"
-            >
-              <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" />
-                  <path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" />
-                </svg>
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" /><path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" /></svg>
                 <span>Live Presentation</span>
               </div>
               <span class="dash-dropdown-badge" style="background: #FFF1EB; color: #FF5500;">STAGE</span>
@@ -317,69 +333,152 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     const userAvatarEl = document.getElementById('dashDropdownAvatar');
     const userNameEl = document.getElementById('dashDropdownName');
     const userRoleEl = document.getElementById('dashDropdownRole');
+
+    // Builder nav elements
     const squadBtn = document.getElementById('dashDropdownSquadBtn');
-    const registerBtn = document.getElementById('dashDropdownRegisterBtn');
-    const deliverablesBtn = document.getElementById('dashDropdownDeliverablesBtn');
     const teamBtn = document.getElementById('dashDropdownTeamBtn');
     const paymentBtn = document.getElementById('dashDropdownPaymentBtn');
+    const checkinPassBtn = document.getElementById('dashDropdownCheckinPassBtn');
+    const builderMentorBtn = document.getElementById('dashDropdownBuilderMentorBtn');
+    const credentialsBtn = document.getElementById('dashDropdownCredentialsBtn');
+    const deliverablesBtn = document.getElementById('dashDropdownDeliverablesBtn');
+    const registerBtn = document.getElementById('dashDropdownRegisterBtn');
+
+    // Judge nav elements
     const judgeBtn = document.getElementById('dashDropdownJudgeBtn');
-    const mentorBtn = document.getElementById('dashDropdownMentorBtn');
-    const volunteerBtn = document.getElementById('dashDropdownVolunteerBtn');
-    const adminBtn = document.getElementById('dashDropdownAdminBtn');
-    const onboarderBtn = document.getElementById('dashDropdownOnboarderBtn');
-    const coordinatorBtn = document.getElementById('dashDropdownCoordinatorBtn');
-    const presentationBtn = document.getElementById('dashDropdownPresentationBtn');
+    const judgeQueueBtn = document.getElementById('dashDropdownJudgeQueueBtn');
+    const deliberationBtn = document.getElementById('dashDropdownDeliberationBtn');
     const judgeCountEl = document.getElementById('dashDropdownJudgeCount');
+
+    // Mentor nav elements
+    const mentorBtn = document.getElementById('dashDropdownMentorBtn');
+    const mentorTeamsBtn = document.getElementById('dashDropdownMentorTeamsBtn');
+    const mentorTicketsBtn = document.getElementById('dashDropdownMentorTicketsBtn');
+
+    // Volunteer nav elements
+    const volunteerBtn = document.getElementById('dashDropdownVolunteerBtn');
+    const volunteerScanBtn = document.getElementById('dashDropdownVolunteerScanBtn');
+    const volunteerRedeemBtn = document.getElementById('dashDropdownVolunteerRedeemBtn');
+    const volunteerVisitorsBtn = document.getElementById('dashDropdownVolunteerVisitorsBtn');
+    const volunteerRosterBtn = document.getElementById('dashDropdownVolunteerRosterBtn');
+
+    // Onboarder nav elements
+    const onboarderOverviewBtn = document.getElementById('dashDropdownOnboarderOverviewBtn');
+    const onboarderBtn = document.getElementById('dashDropdownOnboarderBtn');
+    const onboarderPaymentsBtn = document.getElementById('dashDropdownOnboarderPaymentsBtn');
+    const onboarderVisitorsBtn = document.getElementById('dashDropdownOnboarderVisitorsBtn');
+    const onboarderVisitorListBtn = document.getElementById('dashDropdownOnboarderVisitorListBtn');
+    const onboarderCollectionsBtn = document.getElementById('dashDropdownOnboarderCollectionsBtn');
+
+    // Coordinator nav elements
+    const coordinatorBtn = document.getElementById('dashDropdownCoordinatorBtn');
+    const coordinatorTasksBtn = document.getElementById('dashDropdownCoordinatorTasksBtn');
+    const coordinatorIncidentsBtn = document.getElementById('dashDropdownCoordinatorIncidentsBtn');
+    const coordinatorContentBtn = document.getElementById('dashDropdownCoordinatorContentBtn');
+
+    // Admin nav element
+    const adminBtn = document.getElementById('dashDropdownAdminBtn');
+
+    // Shared presentation element
+    const presentationBtn = document.getElementById('dashDropdownPresentationBtn');
     const headerTabIndicator = document.getElementById('appHeaderActiveTab');
 
     const tabButtons = document.querySelectorAll('.dash-dropdown-nav-btn');
+
+    const roleBadgeStyles: Record<string, { label: string; bg: string; color: string; border: string }> = {
+      admin: { label: 'ADMIN', bg: '#FEE2E2', color: '#DC2626', border: '#FCA5A5' },
+      judge: { label: 'JUDGE', bg: '#EEF2FF', color: '#4F46E5', border: '#C7D2FE' },
+      mentor: { label: 'MENTOR', bg: '#FEF3C7', color: '#D97706', border: '#FDE68A' },
+      volunteer: { label: 'VOLUNTEER', bg: '#F3E8FF', color: '#9333EA', border: '#D8B4FE' },
+      onboarder: { label: 'ONBOARDER', bg: '#DCFCE7', color: '#15803D', border: '#86EFAC' },
+      coordinator: { label: 'COORDINATOR', bg: '#E0F2FE', color: '#0369A1', border: '#7DD3FC' },
+      captain: { label: 'CAPTAIN', bg: '#FFF1EB', color: '#FF5500', border: '#FFD9CC' },
+      participant: { label: 'BUILDER', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
+    };
+
+    function updateRoleBadge(role: string) {
+      if (!userRoleEl) return;
+      const cfg = roleBadgeStyles[role] || roleBadgeStyles.participant;
+      userRoleEl.textContent = cfg.label;
+      userRoleEl.style.backgroundColor = cfg.bg;
+      userRoleEl.style.color = cfg.color;
+      userRoleEl.style.borderColor = cfg.border;
+    }
+
+    const allDropdownNavButtons = [
+      squadBtn, teamBtn, paymentBtn, checkinPassBtn, builderMentorBtn, credentialsBtn, deliverablesBtn, registerBtn,
+      judgeBtn, judgeQueueBtn, deliberationBtn,
+      mentorBtn, mentorTeamsBtn, mentorTicketsBtn,
+      volunteerBtn, volunteerScanBtn, volunteerRedeemBtn, volunteerVisitorsBtn, volunteerRosterBtn,
+      onboarderOverviewBtn, onboarderBtn, onboarderPaymentsBtn, onboarderVisitorsBtn, onboarderVisitorListBtn, onboarderCollectionsBtn,
+      coordinatorBtn, coordinatorTasksBtn, coordinatorIncidentsBtn, coordinatorContentBtn,
+      adminBtn, presentationBtn
+    ];
 
     // Strict role visibility helper: grant ONLY their role access, not all
     function applyRoleVisibility(user: any, team: any) {
       if (!user) return;
       const role = user.role || 'participant';
+      updateRoleBadge(role);
 
-      if (squadBtn) squadBtn.style.display = 'none';
-      if (registerBtn) registerBtn.style.display = 'none';
-      if (deliverablesBtn) deliverablesBtn.style.display = 'none';
-      if (teamBtn) teamBtn.style.display = 'none';
-      if (paymentBtn) paymentBtn.style.display = 'none';
-      if (judgeBtn) judgeBtn.style.display = 'none';
-      if (mentorBtn) mentorBtn.style.display = 'none';
-      if (volunteerBtn) volunteerBtn.style.display = 'none';
-      if (adminBtn) adminBtn.style.display = 'none';
-      if (onboarderBtn) onboarderBtn.style.display = 'none';
-      if (coordinatorBtn) coordinatorBtn.style.display = 'none';
-      if (presentationBtn) presentationBtn.style.display = 'none';
+      // Hide all first
+      allDropdownNavButtons.forEach(btn => {
+        if (btn) btn.style.display = 'none';
+      });
 
       if (role === 'captain' || role === 'participant') {
         if (squadBtn) squadBtn.style.display = 'flex';
-        if (deliverablesBtn) deliverablesBtn.style.display = 'flex';
         if (teamBtn) teamBtn.style.display = 'flex';
         if (paymentBtn) paymentBtn.style.display = 'flex';
+        if (checkinPassBtn) checkinPassBtn.style.display = 'flex';
+        if (builderMentorBtn) builderMentorBtn.style.display = 'flex';
+        if (credentialsBtn) credentialsBtn.style.display = 'flex';
+        if (deliverablesBtn) deliverablesBtn.style.display = 'flex';
         if (!team && registerBtn) registerBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
       } else if (role === 'judge') {
         if (judgeBtn) judgeBtn.style.display = 'flex';
+        if (judgeQueueBtn) judgeQueueBtn.style.display = 'flex';
+        if (deliberationBtn) deliberationBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
       } else if (role === 'mentor') {
         if (mentorBtn) mentorBtn.style.display = 'flex';
+        if (mentorTeamsBtn) mentorTeamsBtn.style.display = 'flex';
+        if (mentorTicketsBtn) mentorTicketsBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
       } else if (role === 'volunteer') {
         if (volunteerBtn) volunteerBtn.style.display = 'flex';
+        if (volunteerScanBtn) volunteerScanBtn.style.display = 'flex';
+        if (volunteerRedeemBtn) volunteerRedeemBtn.style.display = 'flex';
+        if (volunteerVisitorsBtn) volunteerVisitorsBtn.style.display = 'flex';
+        if (volunteerRosterBtn) volunteerRosterBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
       } else if (role === 'onboarder') {
+        if (onboarderOverviewBtn) onboarderOverviewBtn.style.display = 'flex';
         if (onboarderBtn) onboarderBtn.style.display = 'flex';
-        if (volunteerBtn) volunteerBtn.style.display = 'flex';
+        if (onboarderPaymentsBtn) onboarderPaymentsBtn.style.display = 'flex';
+        if (onboarderVisitorsBtn) onboarderVisitorsBtn.style.display = 'flex';
+        if (onboarderVisitorListBtn) onboarderVisitorListBtn.style.display = 'flex';
+        if (onboarderCollectionsBtn) onboarderCollectionsBtn.style.display = 'flex';
+        if (volunteerRosterBtn) volunteerRosterBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
       } else if (role === 'coordinator') {
         if (coordinatorBtn) coordinatorBtn.style.display = 'flex';
-        if (volunteerBtn) volunteerBtn.style.display = 'flex';
-        if (mentorBtn) mentorBtn.style.display = 'flex';
+        if (coordinatorTasksBtn) coordinatorTasksBtn.style.display = 'flex';
+        if (coordinatorIncidentsBtn) coordinatorIncidentsBtn.style.display = 'flex';
+        if (coordinatorContentBtn) coordinatorContentBtn.style.display = 'flex';
+        if (volunteerRosterBtn) volunteerRosterBtn.style.display = 'flex';
+        if (volunteerVisitorsBtn) volunteerVisitorsBtn.style.display = 'flex';
+        if (mentorTeamsBtn) mentorTeamsBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
       } else if (role === 'admin') {
         if (adminBtn) adminBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
+        if (judgeBtn) judgeBtn.style.display = 'flex';
+        if (mentorBtn) mentorBtn.style.display = 'flex';
+        if (volunteerBtn) volunteerBtn.style.display = 'flex';
+        if (onboarderOverviewBtn) onboarderOverviewBtn.style.display = 'flex';
+        if (coordinatorBtn) coordinatorBtn.style.display = 'flex';
       }
     }
 
@@ -467,19 +566,71 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       });
       if (headerTabIndicator) {
         const labels: Record<string, string> = {
-          squad: '// OVERVIEW',
+          squad: '// SQUAD OVERVIEW',
           team: '// TEAM DETAILS',
           payment: '// PAYMENT STATUS',
+          checkinPass: '// PASS & FOOD TOKENS',
+          mentorTickets: '// ASK A MENTOR',
+          credentials: '// CERTIFICATES & BADGES',
           register: '// REGISTER SQUAD',
-          deliverables: '// PROJECT DELIVERABLES',
-          judge: '// JUDGE SUITE',
-          mentor: '// MENTOR DESK',
-          volunteer: '// VOLUNTEER OPS',
-          admin: '// ADMIN PANEL'
+          deliverables: '// PROJECT SUBMISSION',
+          judge: '// JUDGING OVERVIEW',
+          judgeQueue: '// TABLE JUDGING',
+          deliberation: '// FINAL WINNERS VOTE',
+          mentor: '// MENTOR HUB',
+          mentorTeams: '// ASSIGNED TEAMS',
+          volunteer: '// VOLUNTEER DESK',
+          volunteerScan: '// SCAN QR PASS',
+          volunteerRedeem: '// FOOD & SWAG DESK',
+          volunteerVisitors: '// VERIFY VISITOR',
+          volunteerRoster: '// ARRIVAL ROSTER',
+          onboarderOverview: '// ONBOARDER DESK',
+          onboarder: '// CAPTAIN ACCOUNTS',
+          onboarderPayments: '// SQUAD COLLECTION',
+          onboarderVisitors: '// REGISTER VISITOR',
+          onboarderVisitorList: '// VISITOR LIST',
+          onboarderCollections: '// VISITOR COLLECTIONS',
+          coordinator: '// OPERATIONS DESK',
+          coordinatorTasks: '// MY TASKS',
+          coordinatorIncidents: '// INCIDENTS',
+          coordinatorContent: '// CONTENT & SCHEDULE',
+          admin: '// ADMIN PANEL',
+          presentation: '// LIVE PRESENTATION'
         };
         headerTabIndicator.textContent = labels[activeTab] || '// WORKSPACE';
       }
     }
+
+    // Role tabs mapping to ensure direct URLs and refreshes land on allowed sections
+    const roleTabs: Record<string, string[]> = {
+      captain: ['squad', 'team', 'payment', 'checkinPass', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+      participant: ['squad', 'team', 'payment', 'checkinPass', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+      judge: ['judge', 'judgeQueue', 'deliberation', 'presentation'],
+      mentor: ['mentor', 'mentorTeams', 'mentorTickets', 'presentation'],
+      volunteer: ['volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation'],
+      onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation'],
+      coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation'],
+      admin: [
+        'admin',
+        'presentation',
+        'judge', 'judgeQueue', 'deliberation',
+        'mentor', 'mentorTeams', 'mentorTickets',
+        'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster',
+        'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections',
+        'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent'
+      ],
+    };
+
+    const defaultTabs: Record<string, string> = {
+      admin: 'admin',
+      judge: 'judge',
+      mentor: 'mentor',
+      volunteer: 'volunteer',
+      onboarder: 'onboarderOverview',
+      coordinator: 'coordinator',
+      captain: 'squad',
+      participant: 'squad',
+    };
 
     // Initialize from localStorage immediately
     try {
@@ -489,21 +640,15 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         const role = u.role || 'participant';
         if (userAvatarEl) userAvatarEl.textContent = (u.fullName?.charAt(0) || 'B').toUpperCase();
         if (userNameEl) userNameEl.textContent = u.fullName || 'Builder';
-        if (userRoleEl) userRoleEl.textContent = role.toUpperCase();
+        updateRoleBadge(role);
         applyRoleVisibility(u, null);
 
-        const roleTabs: Record<string, string[]> = {
-          captain: ['squad', 'team', 'payment', 'register', 'deliverables'],
-          participant: ['squad', 'team', 'payment', 'register', 'deliverables'],
-          judge: ['judge'],
-          mentor: ['mentor'],
-          volunteer: ['volunteer'],
-          admin: ['admin'],
-        };
         const allowed = roleTabs[role] || ['squad'];
+        const defaultTab = defaultTabs[role] || 'squad';
         let hash = window.location.hash.replace('#', '');
-        if (!allowed.includes(hash)) {
-          hash = allowed[0];
+        if (!hash || !allowed.includes(hash)) {
+          hash = defaultTab;
+          window.location.hash = defaultTab;
         }
         updateActiveTabUI(hash);
       }
@@ -517,7 +662,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       if (data.user) {
         if (userAvatarEl) userAvatarEl.textContent = (data.user.fullName?.charAt(0) || 'B').toUpperCase();
         if (userNameEl) userNameEl.textContent = data.user.fullName || 'Builder';
-        if (userRoleEl) userRoleEl.textContent = (data.user.role || 'participant').toUpperCase();
+        updateRoleBadge(data.user.role || 'participant');
         applyRoleVisibility(data.user, data.team);
       }
       if (data.judgeCount !== undefined && judgeCountEl) {

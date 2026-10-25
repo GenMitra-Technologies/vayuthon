@@ -20,7 +20,7 @@ export default function StepTracker({ currentStep, participantsCount, onGoToStep
           style={{
             background: currentStep === 1 ? '#FF5500' : currentStep > 1 ? '#0B0F19' : '#E2E8F0',
             color: currentStep === 1 || currentStep > 1 ? '#FFFFFF' : '#64748B',
-            fontFamily: "'Fira Code', monospace",
+            fontFamily: "'JetBrains Mono', monospace",
           }}
         >
           {currentStep > 1 ? '✓' : '1'}
@@ -52,7 +52,7 @@ export default function StepTracker({ currentStep, participantsCount, onGoToStep
           style={{
             background: currentStep === 2 ? '#FF5500' : currentStep > 2 ? '#0B0F19' : '#E2E8F0',
             color: currentStep === 2 || currentStep > 2 ? '#FFFFFF' : '#64748B',
-            fontFamily: "'Fira Code', monospace",
+            fontFamily: "'JetBrains Mono', monospace",
           }}
         >
           {currentStep > 2 ? '✓' : '2'}
@@ -84,7 +84,7 @@ export default function StepTracker({ currentStep, participantsCount, onGoToStep
           style={{
             background: currentStep === 3 ? '#FF5500' : '#E2E8F0',
             color: currentStep === 3 ? '#FFFFFF' : '#64748B',
-            fontFamily: "'Fira Code', monospace",
+            fontFamily: "'JetBrains Mono', monospace",
           }}
         >
           3

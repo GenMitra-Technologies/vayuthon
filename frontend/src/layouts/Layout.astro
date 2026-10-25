@@ -70,7 +70,7 @@ const structuredData = {
   <script type="application/ld+json" set:html={JSON.stringify(structuredData)}></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Syne:wght@700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 </head>
 <body>
   <div class="dot-pattern"></div>
@@ -113,6 +113,7 @@ const structuredData = {
           <li><a href="/prizes">Prizes</a></li>
           <li><a href="/schedule">Schedule</a></li>
           <li><a href="/guidelines">Guidelines</a></li>
+          <li><a href="/showcase">Showcase</a></li>
           <li class="nav-dropdown-item">
             <button type="button" class="nav-dropdown-trigger" id="moreDropdownTrigger" aria-expanded="false" aria-haspopup="true">
               <span>More</span>
@@ -142,6 +143,22 @@ const structuredData = {
                 </div>
               </a>
               <div class="nav-dropdown-divider"></div>
+              <div class="nav-dropdown-header">// PLATFORM & CREDENTIALS</div>
+              <a href="/showcase" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🚀</div>
+                <div>
+                  <div class="dropdown-link-title">Showcase & Community Voting</div>
+                  <div class="dropdown-link-desc">Browse submitted projects and cast Community Choice vote</div>
+                </div>
+              </a>
+              <a href="/verify" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🏆</div>
+                <div>
+                  <div class="dropdown-link-title">Verify Digital Credential</div>
+                  <div class="dropdown-link-desc">Cryptographically verify hackathon certificates & badges</div>
+                </div>
+              </a>
+              <div class="nav-dropdown-divider"></div>
               <a href="/about" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">⚡</div>
                 <div>
@@ -161,6 +178,9 @@ const structuredData = {
         </ul>
       </nav>
       <div class="nav-actions">
+        <div id="nav-user-badge" class="nav-user-badge">
+          <span id="nav-role-pill" class="nav-role-pill"></span>
+        </div>
         <a href="/dashboard" id="nav-dash-link" class="btn-builder-white nav-action-dash">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           <span id="nav-dash-text">Portal Login</span>
@@ -196,6 +216,7 @@ const structuredData = {
         <li><a href="/prizes">Prize Pool & Bounties</a></li>
         <li><a href="/schedule">24H Timeline</a></li>
         <li><a href="/guidelines">Rules & Eligibility</a></li>
+        <li><a href="/showcase">Project Showcase & Voting</a></li>
 
         <!-- Mobile Expandable More Dropdown -->
         <li class="mobile-drawer-accordion-item">
@@ -207,6 +228,12 @@ const structuredData = {
           </button>
           <div id="mobileMoreAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileMoreAccordionBtn">
             <ul class="mobile-drawer-sublinks">
+              <li>
+                <a href="/verify">
+                  <span class="sublink-icon">🏆</span>
+                  <span>Verify Digital Certificate</span>
+                </a>
+              </li>
               <li>
                 <a href="/venue">
                   <span class="sublink-icon">📍</span>
@@ -242,9 +269,16 @@ const structuredData = {
         </li>
       </ul>
       <div class="mobile-drawer-actions">
-        <a href="/dashboard?action=register" class="btn-builder-orange" style="justify-content: center; text-align: center;">Register Squad</a>
+        <div id="mobileDrawerUserRow" style="display: none; align-items: center; justify-content: space-between; padding: 10px 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; margin-bottom: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div id="mobileDrawerAvatar" style="width: 26px; height: 26px; border-radius: 50%; background: #0B0F19; color: #FFF; font-weight: 800; font-size: 11px; display: flex; align-items: center; justify-content: center;">B</div>
+            <span id="mobileDrawerUserName" style="font-size: 13px; font-weight: 700; color: #0B0F19;">Builder</span>
+          </div>
+          <span id="mobileDrawerRolePill" class="nav-role-pill">BUILDER</span>
+        </div>
+        <a href="/dashboard?action=register" id="mobileDrawerRegBtn" class="btn-builder-orange" style="justify-content: center; text-align: center;">Register Squad</a>
         <a href="/login" id="mobileDrawerDashLink" class="btn-builder-white" style="justify-content: center; text-align: center;">
-          <span id="mobileDrawerDashText">Portal Login / Dashboard</span>
+          <span id="mobileDrawerDashText">Portal Login</span>
         </a>
         <button id="mobileDrawerSignOutBtn" type="button" class="btn-builder-white" style="display: none; justify-content: center; text-align: center; color: #DC2626; border-color: #FCA5A5; cursor: pointer;">
           Sign Out
@@ -309,6 +343,8 @@ const structuredData = {
               <li><a href="/prizes">Prizes</a></li>
               <li><a href="/schedule">Schedule</a></li>
               <li><a href="/guidelines">Guidelines</a></li>
+              <li><a href="/showcase">Showcase & Expo</a></li>
+              <li><a href="/verify">Verify Credentials</a></li>
             </ul>
           </div>
         </div>
@@ -504,24 +540,46 @@ const structuredData = {
             const roleUpper = (data.user.role || 'BUILDER').toUpperCase();
             bodyEl.textContent = `Welcome, ${data.user.fullName}! Your ${roleUpper} account is active. Redirecting to your dashboard...`;
             
-            // Update navigation immediately
+            // Update navigation immediately with role-specific details
+            const roleConfig: Record<string, { label: string; url: string; badge: string; bg: string; color: string; border: string }> = {
+              admin: { label: 'Admin Panel', url: '/dashboard#admin', badge: 'ADMIN', bg: '#FEE2E2', color: '#DC2626', border: '#FCA5A5' },
+              judge: { label: 'Judge Suite', url: '/dashboard#judge', badge: 'JUDGE', bg: '#EEF2FF', color: '#4F46E5', border: '#C7D2FE' },
+              mentor: { label: 'Mentor Hub', url: '/dashboard#mentor', badge: 'MENTOR', bg: '#FEF3C7', color: '#D97706', border: '#FDE68A' },
+              volunteer: { label: 'Volunteer Desk', url: '/dashboard#volunteer', badge: 'VOLUNTEER', bg: '#F3E8FF', color: '#9333EA', border: '#D8B4FE' },
+              onboarder: { label: 'Onboarder Desk', url: '/dashboard#onboarderOverview', badge: 'ONBOARDER', bg: '#DCFCE7', color: '#15803D', border: '#86EFAC' },
+              coordinator: { label: 'Operations Desk', url: '/dashboard#coordinator', badge: 'COORDINATOR', bg: '#E0F2FE', color: '#0369A1', border: '#7DD3FC' },
+              captain: { label: 'Squad Hub', url: '/dashboard#squad', badge: 'CAPTAIN', bg: '#FFF1EB', color: '#FF5500', border: '#FFD9CC' },
+              participant: { label: 'Builder Hub', url: '/dashboard#squad', badge: 'BUILDER', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
+            };
+            const currentCfg = roleConfig[data.user.role || 'participant'] || roleConfig.participant;
+            const isStaff = ['admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator'].includes(data.user.role);
+
             const dashLink = document.getElementById('nav-dash-link');
             const dashText = document.getElementById('nav-dash-text');
+            const navBadge = document.getElementById('nav-user-badge');
+            const rolePill = document.getElementById('nav-role-pill');
             const regBtn = document.querySelector('.nav-action-register');
             const drawerDashLink = document.getElementById('mobileDrawerDashLink');
             const drawerDashText = document.getElementById('mobileDrawerDashText');
             if (dashLink && dashText) {
-              dashText.textContent = 'Dashboard';
-              dashLink.setAttribute('href', '/dashboard');
+              dashText.textContent = currentCfg.label;
+              dashLink.setAttribute('href', currentCfg.url);
               dashLink.classList.remove('btn-builder-white');
               dashLink.classList.add('btn-builder');
             }
-            if (regBtn) {
+            if (navBadge && rolePill) {
+              navBadge.style.display = 'inline-flex';
+              rolePill.textContent = currentCfg.badge;
+              rolePill.style.background = currentCfg.bg;
+              rolePill.style.color = currentCfg.color;
+              rolePill.style.border = `1px solid ${currentCfg.border}`;
+            }
+            if (regBtn && isStaff) {
               (regBtn as HTMLElement).style.setProperty('display', 'none', 'important');
             }
             if (drawerDashLink && drawerDashText) {
-              drawerDashText.textContent = 'Dashboard';
-              drawerDashLink.setAttribute('href', '/dashboard');
+              drawerDashText.textContent = currentCfg.label;
+              drawerDashLink.setAttribute('href', currentCfg.url);
             }
           }
         })
@@ -536,7 +594,18 @@ const structuredData = {
           }
           if (secondsLeft <= 0) {
             clearInterval(timer);
-            window.location.href = '/dashboard';
+            const userRole = data.user?.role || 'participant';
+            const roleDestinations: Record<string, string> = {
+              admin: '/dashboard#admin',
+              judge: '/dashboard#judge',
+              mentor: '/dashboard#mentor',
+              volunteer: '/dashboard#volunteer',
+              onboarder: '/dashboard#onboarderOverview',
+              coordinator: '/dashboard#coordinator',
+              captain: '/dashboard#squad',
+              participant: '/dashboard#squad',
+            };
+            window.location.href = roleDestinations[userRole] || '/dashboard#squad';
           }
         }, 1000);
       }
@@ -544,30 +613,95 @@ const structuredData = {
       console.warn('[VAYUTHON Auth Callback]', err);
     }
 
-    // 2. Dynamic navigation state: update Portal Login to Dashboard when authenticated
+    // 2. Dynamic navigation state: update navigation according to authenticated user and role
     try {
       const token = localStorage.getItem('vayuthon_token');
+      const userRaw = localStorage.getItem('vayuthon_user');
       const dashLink = document.getElementById('nav-dash-link');
       const dashText = document.getElementById('nav-dash-text');
+      const navBadge = document.getElementById('nav-user-badge');
+      const rolePill = document.getElementById('nav-role-pill');
       const regBtn = document.querySelector('.nav-action-register');
       const drawerDashLink = document.getElementById('mobileDrawerDashLink');
       const drawerDashText = document.getElementById('mobileDrawerDashText');
+      const mobileDrawerRegBtn = document.getElementById('mobileDrawerRegBtn');
+      const mobileDrawerUserRow = document.getElementById('mobileDrawerUserRow');
+      const mobileDrawerAvatar = document.getElementById('mobileDrawerAvatar');
+      const mobileDrawerUserName = document.getElementById('mobileDrawerUserName');
+      const mobileDrawerRolePill = document.getElementById('mobileDrawerRolePill');
+      const signOutBtn = document.getElementById('mobileDrawerSignOutBtn');
 
       if (token) {
+        let role = 'participant';
+        let fullName = 'Builder';
+        try {
+          if (userRaw) {
+            const u = JSON.parse(userRaw);
+            if (u.role) role = u.role;
+            if (u.fullName) fullName = u.fullName;
+          }
+        } catch {}
+
+        const roleConfig: Record<string, { label: string; url: string; badge: string; bg: string; color: string; border: string }> = {
+          admin: { label: 'Admin Panel', url: '/dashboard#admin', badge: 'ADMIN', bg: '#FEE2E2', color: '#DC2626', border: '#FCA5A5' },
+          judge: { label: 'Judge Suite', url: '/dashboard#judge', badge: 'JUDGE', bg: '#EEF2FF', color: '#4F46E5', border: '#C7D2FE' },
+          mentor: { label: 'Mentor Hub', url: '/dashboard#mentor', badge: 'MENTOR', bg: '#FEF3C7', color: '#D97706', border: '#FDE68A' },
+          volunteer: { label: 'Volunteer Desk', url: '/dashboard#volunteer', badge: 'VOLUNTEER', bg: '#F3E8FF', color: '#9333EA', border: '#D8B4FE' },
+          onboarder: { label: 'Onboarder Desk', url: '/dashboard#onboarderOverview', badge: 'ONBOARDER', bg: '#DCFCE7', color: '#15803D', border: '#86EFAC' },
+          coordinator: { label: 'Operations Desk', url: '/dashboard#coordinator', badge: 'COORDINATOR', bg: '#E0F2FE', color: '#0369A1', border: '#7DD3FC' },
+          captain: { label: 'Squad Hub', url: '/dashboard#squad', badge: 'CAPTAIN', bg: '#FFF1EB', color: '#FF5500', border: '#FFD9CC' },
+          participant: { label: 'Builder Hub', url: '/dashboard#squad', badge: 'BUILDER', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
+        };
+
+        const currentCfg = roleConfig[role] || roleConfig.participant;
+        const isStaff = ['admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator'].includes(role);
+
+        // Staff accounts do not register squads
         if (regBtn) {
-          (regBtn as HTMLElement).style.setProperty('display', 'none', 'important');
+          if (isStaff) {
+            (regBtn as HTMLElement).style.setProperty('display', 'none', 'important');
+          } else {
+            (regBtn as HTMLAnchorElement).href = '/dashboard?action=register';
+          }
         }
+        if (mobileDrawerRegBtn) {
+          if (isStaff) {
+            (mobileDrawerRegBtn as HTMLElement).style.setProperty('display', 'none', 'important');
+          } else {
+            (mobileDrawerRegBtn as HTMLAnchorElement).href = '/dashboard?action=register';
+          }
+        }
+
         if (dashLink && dashText) {
-          dashText.textContent = 'Dashboard';
-          dashLink.setAttribute('href', '/dashboard');
+          dashText.textContent = currentCfg.label;
+          dashLink.setAttribute('href', currentCfg.url);
           dashLink.classList.remove('btn-builder-white');
           dashLink.classList.add('btn-builder');
         }
-        if (drawerDashLink && drawerDashText) {
-          drawerDashText.textContent = 'Dashboard';
-          drawerDashLink.setAttribute('href', '/dashboard');
+
+        if (navBadge && rolePill) {
+          navBadge.style.display = 'inline-flex';
+          rolePill.textContent = currentCfg.badge;
+          rolePill.style.background = currentCfg.bg;
+          rolePill.style.color = currentCfg.color;
+          rolePill.style.border = `1px solid ${currentCfg.border}`;
         }
-        const signOutBtn = document.getElementById('mobileDrawerSignOutBtn');
+
+        if (drawerDashLink && drawerDashText) {
+          drawerDashText.textContent = currentCfg.label;
+          drawerDashLink.setAttribute('href', currentCfg.url);
+        }
+
+        if (mobileDrawerUserRow && mobileDrawerRolePill && mobileDrawerUserName && mobileDrawerAvatar) {
+          mobileDrawerUserRow.style.display = 'flex';
+          mobileDrawerUserName.textContent = fullName;
+          mobileDrawerAvatar.textContent = (fullName.charAt(0) || 'B').toUpperCase();
+          mobileDrawerRolePill.textContent = currentCfg.badge;
+          mobileDrawerRolePill.style.background = currentCfg.bg;
+          mobileDrawerRolePill.style.color = currentCfg.color;
+          mobileDrawerRolePill.style.border = `1px solid ${currentCfg.border}`;
+        }
+
         if (signOutBtn) {
           signOutBtn.style.display = 'flex';
           signOutBtn.addEventListener('click', () => {

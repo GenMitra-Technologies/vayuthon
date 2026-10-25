@@ -27,7 +27,7 @@
   padding: 10px 16px;
   border-radius: 8px;
   border: none;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
@@ -51,7 +51,7 @@
   font-weight: 700;
   color: #0B0F19;
   margin-bottom: 6px;
-  font-family: 'Fira Code', monospace;
+  font-family: 'JetBrains Mono', monospace;
 }
 
 .auth-input,
@@ -61,7 +61,7 @@
   border-radius: 8px;
   border: 1px solid #CBD5E1;
   font-size: 14px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Inter', sans-serif;
   box-sizing: border-box;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;

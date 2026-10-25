@@ -53,7 +53,7 @@ export default function Step2Roster({
           >
             <div className="roster-card-header">
               <span style={{
-                fontFamily: "'Fira Code', monospace",
+                fontFamily: "'JetBrains Mono', monospace",
                 fontSize: '11px',
                 fontWeight: 800,
                 color: p.isCaptain ? '#FF5500' : '#4F46E5',

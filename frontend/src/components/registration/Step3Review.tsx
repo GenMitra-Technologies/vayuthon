@@ -44,16 +44,16 @@ export default function Step3Review({
       }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '16px' }}>
           <div>
-            <span style={{ fontSize: '11px', fontFamily: "'Fira Code', monospace", color: '#64748B', fontWeight: 700 }}>
+            <span style={{ fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#64748B', fontWeight: 700 }}>
               SQUAD NAME
             </span>
-            <div style={{ fontSize: '18px', fontWeight: 800, fontFamily: "'Syne', sans-serif", color: '#0B0F19' }}>
+            <div style={{ fontSize: '18px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
               {teamName || '—'}
             </div>
           </div>
 
           <div>
-            <span style={{ fontSize: '11px', fontFamily: "'Fira Code', monospace", color: '#64748B', fontWeight: 700 }}>
+            <span style={{ fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#64748B', fontWeight: 700 }}>
               MEDIUM
             </span>
             <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--brand-orange, #FF5500)', textTransform: 'capitalize' }}>
@@ -63,7 +63,7 @@ export default function Step3Review({
         </div>
 
         <div style={{ marginBottom: '14px' }}>
-          <span style={{ fontSize: '11px', fontFamily: "'Fira Code', monospace", color: '#64748B', fontWeight: 700 }}>
+          <span style={{ fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#64748B', fontWeight: 700 }}>
             PROBLEM STATEMENT
           </span>
           <div style={{ fontSize: '13.5px', color: '#1E293B', marginTop: '2px', lineHeight: 1.5 }}>
@@ -73,7 +73,7 @@ export default function Step3Review({
 
         {hardwareDetails && (
           <div style={{ marginBottom: '14px' }}>
-            <span style={{ fontSize: '11px', fontFamily: "'Fira Code', monospace", color: '#64748B', fontWeight: 700 }}>
+            <span style={{ fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#64748B', fontWeight: 700 }}>
               HARDWARE NOTES
             </span>
             <div style={{ fontSize: '12.5px', color: '#475569', marginTop: '2px' }}>
@@ -84,7 +84,7 @@ export default function Step3Review({
 
         {/* Squad Members Roster */}
         <div>
-          <span style={{ fontSize: '11px', fontFamily: "'Fira Code', monospace", color: '#64748B', fontWeight: 700, display: 'block', marginBottom: '8px' }}>
+          <span style={{ fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#64748B', fontWeight: 700, display: 'block', marginBottom: '8px' }}>
             CONFIRMED MEMBERS ({participants.length})
           </span>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -98,7 +98,7 @@ export default function Step3Review({
                     borderRadius: '4px',
                     background: p.isCaptain ? '#FFF1EB' : '#EEF2FF',
                     color: p.isCaptain ? '#FF5500' : '#4F46E5',
-                    fontFamily: "'Fira Code', monospace",
+                    fontFamily: "'JetBrains Mono', monospace",
                   }}>
                     {p.isCaptain ? 'CAPTAIN' : `#${i + 1}`}
                   </span>

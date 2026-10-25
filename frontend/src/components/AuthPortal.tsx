@@ -53,9 +53,22 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
         localStorage.setItem('vayuthon_user', JSON.stringify(data.user));
       }
 
+      const role = data.user?.role || 'participant';
+      const roleDestinations: Record<string, string> = {
+        admin: '/dashboard#admin',
+        judge: '/dashboard#judge',
+        mentor: '/dashboard#mentor',
+        volunteer: '/dashboard#volunteer',
+        onboarder: '/dashboard#onboarderOverview',
+        coordinator: '/dashboard#coordinator',
+        captain: '/dashboard#squad',
+        participant: '/dashboard#squad',
+      };
+      const dest = roleDestinations[role] || '/dashboard#squad';
+
       setSuccessMsg(`Welcome back, ${data.user.fullName}! Redirecting to your dashboard...`);
       setTimeout(() => {
-        window.location.href = '/dashboard';
+        window.location.href = dest;
       }, 700);
     } catch (err: any) {
       setErrorMsg(err.message || 'Login error occurred');
@@ -125,7 +138,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
 
       setSuccessMsg(`Account created for ${data.user.fullName}! Initializing dashboard...`);
       setTimeout(() => {
-        window.location.href = '/dashboard';
+        window.location.href = '/dashboard#squad';
       }, 700);
     } catch (err: any) {
       setErrorMsg(err.message || 'Registration failed');

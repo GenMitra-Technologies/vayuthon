@@ -53,7 +53,7 @@ export default function RegistrationSuccess({
         {isConfirmed ? '✓' : '⚡'}
       </div>
 
-      <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '24px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19' }}>
+      <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '24px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19' }}>
         {isConfirmed ? 'Squad Registered Successfully!' : 'Squad Registration Created'}
       </h3>
 
@@ -75,7 +75,7 @@ export default function RegistrationSuccess({
           <div style={{ fontSize: '13px', color: '#64748B', marginBottom: '8px' }}>
             Registration Fee
           </div>
-          <div style={{ fontSize: '28px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Syne', sans-serif", marginBottom: '16px' }}>
+          <div style={{ fontSize: '28px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif", marginBottom: '16px' }}>
             ₹{successData.payment.fee} <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748B' }}>/ team</span>
           </div>
           <button
