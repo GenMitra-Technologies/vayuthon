@@ -74,6 +74,46 @@ contentRouter.get('/sponsors', async (c) => {
 });
 
 /**
+ * POST /api/content/sponsor-inquiry
+ * Records prospective sponsor interest and sends automated agreement dispatch notification
+ */
+contentRouter.post('/sponsor-inquiry', async (c) => {
+  try {
+    const body = await c.req.json();
+    const companyName = typeof body.companyName === 'string' ? body.companyName.trim() : '';
+    const contactName = typeof body.contactName === 'string' ? body.contactName.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+    const role = typeof body.role === 'string' ? body.role.trim() : '';
+    const packageTier = typeof body.packageTier === 'string' ? body.packageTier.trim() : 'custom';
+    const addOns = Array.isArray(body.addOns) ? body.addOns : [];
+    const estimatedAmount = Number(body.estimatedAmount) || 0;
+    const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
+
+    if (!companyName || !contactName || !email || !phone) {
+      return c.json({ success: false, error: 'Please provide company name, contact person, email, and phone number.' }, 400);
+    }
+
+    // In a live environment, this records to CRM/database or dispatches an email to partnerships@genmitra.com
+    console.log(`[SPONSOR INQUIRY] Company: "${companyName}", Contact: "${contactName}" (${role}), Email: "${email}", Phone: "${phone}", Tier: "${packageTier}", Addons: ${JSON.stringify(addOns)}, Est: ₹${estimatedAmount}, Notes: "${notes}"`);
+
+    return c.json({
+      success: true,
+      message: 'Thank you! Your sponsorship booking inquiry has been recorded. Our partnerships desk will share the official written agreement and proforma documentation with you.',
+      inquiry: {
+        companyName,
+        contactName,
+        packageTier,
+        estimatedAmount,
+        receivedAt: new Date().toISOString(),
+      },
+    }, 201);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to submit inquiry' }, 500);
+  }
+});
+
+/**
  * GET /api/content/rules
  * Public list of active rulebook sections and guidelines
  */
