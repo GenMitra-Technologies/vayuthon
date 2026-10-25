@@ -93,12 +93,12 @@ import Layout from '../layouts/Layout.astro';
             The production crew is currently resetting cameras for the upcoming stage segment. Stay tuned or check the presentation queue.
           </p>
           <div style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
-            <a href="/stage" target="_blank" class="btn-builder-orange" style="padding: 8px 18px; font-size: 13px; text-decoration: none;">
-              Auditorium Stage ↗
-            </a>
-            <button id="retryStreamBtn" type="button" class="btn-builder-white" style="padding: 8px 18px; font-size: 13px;">
+            <button id="retryStreamBtn" type="button" class="btn-builder-orange" style="padding: 8px 18px; font-size: 13px;">
               🔄 Refresh Status
             </button>
+            <a href="/schedule" class="btn-builder-white" style="padding: 8px 18px; font-size: 13px; text-decoration: none;">
+              Event Schedule ↗
+            </a>
           </div>
         </div>
       </div>
@@ -258,10 +258,9 @@ import Layout from '../layouts/Layout.astro';
                 </div>
               </a>
 
-              <!-- Dais Stage Screen Link -->
+              <!-- Event Schedule Link -->
               <a 
-                href="/stage" 
-                target="_blank"
+                href="/schedule" 
                 style="
                   display: block;
                   text-decoration: none;
@@ -275,10 +274,10 @@ import Layout from '../layouts/Layout.astro';
                 onmouseout="this.style.transform='none'"
               >
                 <div style="display: flex; align-items: center; gap: 10px;">
-                  <span style="font-size: 20px;">🖥️</span>
+                  <span style="font-size: 20px;">🗓️</span>
                   <div>
-                    <strong style="font-size: 13px; color: #0B0F19; display: block;">Auditorium Stage Screen ↗</strong>
-                    <span style="font-size: 11.5px; color: #64748B;">Big-screen timer display & active dais presenter.</span>
+                    <strong style="font-size: 13px; color: #0B0F19; display: block;">24-Hour Schedule</strong>
+                    <span style="font-size: 11.5px; color: #64748B;">Key milestones, pitch rounds, and ceremony timings.</span>
                   </div>
                 </div>
               </a>

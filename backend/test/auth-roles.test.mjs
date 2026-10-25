@@ -829,3 +829,73 @@ test('Admin: registration detail shows staff assignments and submitted jury scor
   assert.equal(visibleTeam.evaluations[0].status, 'submitted');
   assert.equal(Number(visibleTeam.evaluations[0].totalScore), 94);
 });
+
+test('Squad Roster: Team captain can edit any member, non-captain can only edit self', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const capEmail = `captain_${suffix}@example.com`;
+  const member1Email = `member1_${suffix}@example.com`;
+  const member2Email = `member2_${suffix}@example.com`;
+
+  // Register Captain & Member Accounts
+  const capUser = await db.signUpUser({ email: capEmail, password: 'password123', fullName: 'Squad Captain', role: 'captain' });
+  const member1User = await db.signUpUser({ email: member1Email, password: 'password123', fullName: 'Teammate One', role: 'participant' });
+  const member2User = await db.signUpUser({ email: member2Email, password: 'password123', fullName: 'Teammate Two', role: 'participant' });
+
+  // Create squad with captain and 2 teammates
+  const createdTeam = await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: `Editing Test Squad ${suffix}`,
+    problemStatement: 'Role based roster updates',
+    solutionMedium: 'software',
+    captainName: 'Squad Captain',
+    captainEmail: capEmail,
+    captainPhone: '9876543210',
+    captainConsent: true,
+    participants: [
+      { name: 'Squad Captain', email: capEmail, phone: '9876543210', college: 'CIT', degree: 'B.Tech', graduation_year: 2026, is_captain: true },
+      { name: 'Teammate One', email: member1Email, phone: '9876543211', college: 'CIT', degree: 'B.Tech', graduation_year: 2026, is_captain: false },
+      { name: 'Teammate Two', email: member2Email, phone: '9876543212', college: 'CIT', degree: 'B.Tech', graduation_year: 2026, is_captain: false },
+    ],
+    fee: 0,
+    orderId: null,
+    provider: 'mock',
+  });
+
+  const fullTeam = await db.getTeamForUser(capUser.user.id, capEmail);
+  const member1Part = fullTeam.participants.find((p) => p.email === member1Email);
+  const member2Part = fullTeam.participants.find((p) => p.email === member2Email);
+
+  // 1. Captain edits Teammate One's details -> 200 OK
+  const capEditRes = await app.request(`/api/squad/participants/${member1Part.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${capUser.session.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Teammate One (Captain Edited)', college: 'CIT Robotics' }),
+  }, mockEnv);
+  assert.equal(capEditRes.status, 200);
+  const capEditBody = await capEditRes.json();
+  assert.equal(capEditBody.success, true);
+  assert.equal(capEditBody.participant.name, 'Teammate One (Captain Edited)');
+
+  // 2. Teammate Two edits SELF (their own record) -> 200 OK
+  const selfEditRes = await app.request(`/api/squad/participants/${member2Part.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${member2User.session.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Teammate Two (Self Edited)', college: 'CIT AI' }),
+  }, mockEnv);
+  assert.equal(selfEditRes.status, 200);
+  const selfEditBody = await selfEditRes.json();
+  assert.equal(selfEditBody.success, true);
+  assert.equal(selfEditBody.participant.name, 'Teammate Two (Self Edited)');
+
+  // 3. Teammate Two attempts to edit Teammate One -> 403 Forbidden
+  const forbiddenEditRes = await app.request(`/api/squad/participants/${member1Part.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${member2User.session.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Malicious Change' }),
+  }, mockEnv);
+  assert.equal(forbiddenEditRes.status, 403);
+  const forbiddenBody = await forbiddenEditRes.json();
+  assert.equal(forbiddenBody.success, false);
+  assert.match(forbiddenBody.error, /Teammates can only edit their own participant details/);
+});

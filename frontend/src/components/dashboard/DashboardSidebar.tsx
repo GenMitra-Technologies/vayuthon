@@ -325,22 +325,6 @@ export default function DashboardSidebar({
                 <span>Wi-Fi & Network</span>
               </div>
             </button>
-            <a
-              href="/stage"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="dashboard-nav-btn"
-              style={{ textDecoration: 'none' }}
-            >
-              <div className="nav-btn-content">
-                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-                  <line x1="8" y1="21" x2="16" y2="21"></line>
-                  <line x1="12" y1="17" x2="12" y2="21"></line>
-                </svg>
-                <span>Auditorium Stage ↗</span>
-              </div>
-            </a>
           </>
         )}
 
@@ -711,19 +695,6 @@ export default function DashboardSidebar({
                 <span>Wi-Fi & Network</span>
               </div>
             </button>
-
-            <a
-              href="/stage"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="dashboard-nav-btn"
-              style={{ color: '#FF5500', textDecoration: 'none' }}
-            >
-              <div className="nav-btn-content">
-                <span style={{ fontSize: '14px' }}>🖥️</span>
-                <span>Stage Screen (/stage) ↗</span>
-              </div>
-            </a>
           </>
         )}
       </nav>

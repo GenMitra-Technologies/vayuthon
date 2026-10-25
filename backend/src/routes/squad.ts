@@ -684,7 +684,8 @@ squadRouter.get('/credentials', async (c) => {
 
 /**
  * PATCH /api/squad/participants/:id
- * Allows team captain to edit participant profile details (e.g., name, phone, college, roll number)
+ * Allows team captain to edit participant profile details for all squad members,
+ * and allows squad teammates to edit their own profile details (self only).
  */
 squadRouter.patch('/participants/:id', async (c) => {
   const user = c.get('user');
@@ -692,19 +693,28 @@ squadRouter.patch('/participants/:id', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
-    const team = await db.getTeamForUser(user.id, user.email, 'id, captain_name, captain_email, captain_user_id, status, participants(id, name, is_captain)');
+    const team = await db.getTeamForUser(user.id, user.email, 'id, captain_name, captain_email, captain_user_id, status, participants(id, name, email, is_captain)');
     if (!team) {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
 
-    const isCaptain = team.captain_email === user.email || team.captain_user_id === user.id;
-    if (!isCaptain) {
-      return c.json({ success: false, error: 'Only the designated team captain can edit squad member details.' }, 403);
+    const userEmail = (user.email || '').toLowerCase().trim();
+    const captainEmail = (team.captain_email || '').toLowerCase().trim();
+    const isCaptain = captainEmail === userEmail || team.captain_user_id === user.id;
+
+    const targetParticipant = (team.participants || []).find((p: any) => p.id === participantId);
+    if (!targetParticipant) {
+      return c.json({ success: false, error: 'Participant does not belong to your squad.' }, 404);
     }
 
-    const participantBelongs = (team.participants || []).some((p: any) => p.id === participantId);
-    if (!participantBelongs) {
-      return c.json({ success: false, error: 'Participant does not belong to your squad.' }, 404);
+    const targetEmail = (targetParticipant.email || '').toLowerCase().trim();
+    const isSelf = targetEmail === userEmail;
+
+    if (!isCaptain && !isSelf) {
+      return c.json({
+        success: false,
+        error: 'Teammates can only edit their own participant details. Squad captain authorization required to modify other members.'
+      }, 403);
     }
 
     const body = await c.req.json();

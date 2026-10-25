@@ -41,8 +41,20 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
   }
 
   const participants = team.participants || [];
-  const isCaptain = team.captain.isMe || user?.role === 'admin' || user?.role === 'captain';
+  const cleanUserEmail = user?.email?.trim().toLowerCase();
+  const cleanCaptainEmail = team.captain?.email?.trim().toLowerCase();
+  const isCaptain = Boolean(
+    team.captain?.isMe ||
+    user?.role === 'admin' ||
+    user?.role === 'captain' ||
+    (cleanUserEmail && cleanCaptainEmail && cleanUserEmail === cleanCaptainEmail)
+  );
   const canAddMore = participants.length < 5;
+
+  const isMemberSelf = (m: TeamParticipant | null) => {
+    if (!m || !cleanUserEmail || !m.email) return false;
+    return cleanUserEmail === m.email.trim().toLowerCase();
+  };
 
   const startEdit = (member: TeamParticipant) => {
     setEditingMember(member);
@@ -151,7 +163,9 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
           <p className="dash-eyebrow">// SQUAD ROSTER</p>
           <h2 className="dash-panel-title">{team.teamName}</h2>
           <p className="dash-subtitle">
-            Manage your squad roster, correct participant profiles, and assign team responsibilities.
+            {isCaptain
+              ? 'Manage your squad roster, correct participant profiles, and assign team responsibilities.'
+              : 'View your squad roster. You can update your own personal profile below. Teammate profiles can be updated by your squad captain.'}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -211,89 +225,113 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
 
       {/* Registered Participants Roster (Project UI Line-by-Line) */}
       <div className="dash-roster">
-        {participants.map((member) => (
-          <div
-            key={member.id}
-            className="dash-roster-row"
-            style={{
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '12px',
-              padding: '12px 4px',
-            }}
-          >
-            {/* Column 1: Member Name & Email */}
-            <div style={{ minWidth: '220px', flex: '1 1 200px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <strong style={{ fontSize: '14px', color: '#0B0F19' }}>{member.name}</strong>
+        {participants.map((member) => {
+          const isSelf = isMemberSelf(member);
+          const canEditThisMember = isCaptain || isSelf;
+
+          return (
+            <div
+              key={member.id}
+              className="dash-roster-row"
+              style={{
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '12px',
+                padding: '12px 4px',
+              }}
+            >
+              {/* Column 1: Member Name & Email */}
+              <div style={{ minWidth: '220px', flex: '1 1 200px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <strong style={{ fontSize: '14px', color: '#0B0F19' }}>{member.name}</strong>
+                  {isSelf && (
+                    <span style={{
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontSize: '9.5px',
+                      fontWeight: 800,
+                      padding: '2px 6px',
+                      borderRadius: '4px',
+                      background: '#EEF2FF',
+                      color: '#4F46E5',
+                      border: '1px solid #C7D2FE',
+                      textTransform: 'uppercase',
+                    }}>
+                      YOU
+                    </span>
+                  )}
+                  <span style={{
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: '9.5px',
+                    fontWeight: 800,
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                    background: member.isCaptain ? '#FFF1EB' : '#F1F5F9',
+                    color: member.isCaptain ? '#FF5500' : '#475569',
+                    border: `1px solid ${member.isCaptain ? '#FFD9CC' : '#CBD5E1'}`,
+                    textTransform: 'uppercase',
+                    display: 'inline-block',
+                  }}>
+                    {member.isCaptain ? 'CAPTAIN' : 'MEMBER'}
+                  </span>
+                </div>
+                <div style={{ fontSize: '12.5px', color: '#64748B', marginTop: '2px', textTransform: 'none', fontFamily: "'Inter', sans-serif" }}>
+                  {member.email} {member.phone ? `• ${member.phone}` : ''}
+                </div>
+              </div>
+
+              {/* Column 2: College & Degree */}
+              <div style={{ minWidth: '200px', flex: '1 1 180px' }}>
+                <strong style={{ fontSize: '13px', color: '#0B0F19' }}>{member.college || '—'}</strong>
+                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px', textTransform: 'none', fontFamily: "'Inter', sans-serif" }}>
+                  {member.degree || 'Degree'}{member.graduationYear ? ` (${member.graduationYear})` : ''}
+                </div>
+              </div>
+
+              {/* Column 3: Check-in Status */}
+              <div style={{ minWidth: '115px' }}>
                 <span style={{
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: '9.5px',
-                  fontWeight: 800,
-                  padding: '2px 6px',
-                  borderRadius: '4px',
-                  background: member.isCaptain ? '#FFF1EB' : '#F1F5F9',
-                  color: member.isCaptain ? '#FF5500' : '#475569',
-                  border: `1px solid ${member.isCaptain ? '#FFD9CC' : '#CBD5E1'}`,
-                  textTransform: 'uppercase',
-                  display: 'inline-block',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  padding: '3px 8px',
+                  borderRadius: '5px',
+                  background: member.checkedInAt ? '#DCFCE7' : '#F1F5F9',
+                  color: member.checkedInAt ? '#15803D' : '#64748B',
+                  border: `1px solid ${member.checkedInAt ? '#86EFAC' : '#CBD5E1'}`,
+                  textTransform: 'none',
                 }}>
-                  {member.isCaptain ? 'CAPTAIN' : 'MEMBER'}
+                  {member.checkedInAt ? '✓ Checked In' : 'Pending Arrival'}
                 </span>
               </div>
-              <div style={{ fontSize: '12.5px', color: '#64748B', marginTop: '2px', textTransform: 'none', fontFamily: "'Inter', sans-serif" }}>
-                {member.email} {member.phone ? `• ${member.phone}` : ''}
+
+              {/* Column 4: Edit Details Action */}
+              <div style={{ minWidth: '110px', textAlign: 'right' }}>
+                {canEditThisMember ? (
+                  <button
+                    type="button"
+                    onClick={() => startEdit(member)}
+                    className="btn-builder-white"
+                    style={{
+                      padding: '5px 12px',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      borderRadius: '6px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {isSelf ? 'Edit My Details ✎' : 'Edit Details ✎'}
+                  </button>
+                ) : (
+                  <span style={{ fontSize: '11px', color: '#94A3B8', fontWeight: 600 }}>
+                    Captain only
+                  </span>
+                )}
               </div>
             </div>
-
-            {/* Column 2: College & Degree */}
-            <div style={{ minWidth: '200px', flex: '1 1 180px' }}>
-              <strong style={{ fontSize: '13px', color: '#0B0F19' }}>{member.college || '—'}</strong>
-              <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px', textTransform: 'none', fontFamily: "'Inter', sans-serif" }}>
-                {member.degree || 'Degree'}{member.graduationYear ? ` (${member.graduationYear})` : ''}
-              </div>
-            </div>
-
-            {/* Column 3: Check-in Status */}
-            <div style={{ minWidth: '115px' }}>
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                fontSize: '11px',
-                fontWeight: 700,
-                padding: '3px 8px',
-                borderRadius: '5px',
-                background: member.checkedInAt ? '#DCFCE7' : '#F1F5F9',
-                color: member.checkedInAt ? '#15803D' : '#64748B',
-                border: `1px solid ${member.checkedInAt ? '#86EFAC' : '#CBD5E1'}`,
-                textTransform: 'none',
-              }}>
-                {member.checkedInAt ? '✓ Checked In' : 'Pending Arrival'}
-              </span>
-            </div>
-
-            {/* Column 4: Edit Details Action */}
-            {isCaptain && (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => startEdit(member)}
-                  className="btn-builder-white"
-                  style={{
-                    padding: '5px 12px',
-                    fontSize: '11.5px',
-                    fontWeight: 700,
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Edit Details ✎
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Edit Member Modal */}
@@ -321,7 +359,9 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
             padding: '24px',
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>Edit Teammate Profile</h3>
+              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>
+                {isMemberSelf(editingMember) ? 'Edit Your Profile' : `Edit Teammate Profile (${editingMember.name})`}
+              </h3>
               <button type="button" onClick={cancelEdit} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#64748B' }}>✕</button>
             </div>
 
