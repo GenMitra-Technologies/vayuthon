@@ -806,7 +806,15 @@ test('Admin: registration detail shows staff assignments and submitted jury scor
   await db.assignStaffToTeam(team.team_id, judge.user.id, 'jury', judge.user.id);
   await db.updateConfig('2026', { status: 'FINAL_JURY' });
   await db.submitEvaluation(judge.user.id, '2026', {
-    teamId: team.team_id, scoreInnovation: 24, scoreFeasibility: 23, scoreImpact: 22, scorePresentation: 25, status: 'submitted',
+    teamId: team.team_id,
+    scoreInnovation: 24,
+    scoreFeasibility: 23,
+    scoreImpact: 22,
+    scorePresentation: 25,
+    status: 'submitted',
+    feedbackStrengths: 'Excellent system architecture and telemetry',
+    feedbackImprovements: 'Needs additional integration testing',
+    feedbackNextSteps: 'Deploy to staging cluster',
   });
 
   const response = await app.request('/api/admin/registrations', { headers: { Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` } }, mockEnv);

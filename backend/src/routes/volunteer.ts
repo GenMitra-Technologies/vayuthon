@@ -4,8 +4,8 @@ import { requireAuth } from '../middleware/auth.ts';
 
 export const volunteerRouter = new Hono<{ Bindings: Record<string, string> }>();
 
-// Volunteer endpoints accessible by volunteer and admin roles
-volunteerRouter.use('*', requireAuth(['volunteer', 'admin']));
+// Volunteer and check-in endpoints accessible by volunteer, coordinator, onboarder and admin roles
+volunteerRouter.use('*', requireAuth(['volunteer', 'coordinator', 'onboarder', 'admin']));
 
 /**
  * List all participants across all squads for check-in desk

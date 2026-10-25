@@ -93,3 +93,17 @@ contentRouter.get('/announcements', async (c) => {
   const announcements = await db.getAnnouncements(editionSlug, false);
   return c.json({ success: true, announcements });
 });
+
+/**
+ * GET /api/content/results
+ * Public sanitized official winners once results are published.
+ * Exposes ONLY approved public winner, prize, and leaderboard fields.
+ * Never leaks internal calibration diagnostics, private feedback, judge IDs, or participant emails.
+ */
+contentRouter.get('/results', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const results = await db.getPublicOfficialResults(editionSlug);
+  return c.json(results);
+});
+

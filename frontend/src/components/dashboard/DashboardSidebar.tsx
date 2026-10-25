@@ -202,6 +202,9 @@ export default function DashboardSidebar({
               <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Evaluation queue</span></div>
               <span className="nav-status-badge nav-status-count">{judgeCount}</span>
             </button>
+            <button type="button" onClick={() => handleSelect('presentation')} className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" /><path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" /></svg><span>Live presentation</span></div>
+            </button>
           </>
         )}
 
@@ -214,6 +217,9 @@ export default function DashboardSidebar({
             <button type="button" onClick={() => handleSelect('mentorTeams')} className={`dashboard-nav-btn ${currentSection === 'mentorTeams' ? 'active' : ''}`}>
               <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span>Assigned squads</span></div>
               <span className="nav-status-badge nav-status-count">{mentorCount}</span>
+            </button>
+            <button type="button" onClick={() => handleSelect('presentation')} className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" /><path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" /></svg><span>Live presentation</span></div>
             </button>
           </>
         )}
@@ -234,15 +240,45 @@ export default function DashboardSidebar({
               <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg><span>Arrival roster</span></div>
               <span className="nav-status-badge nav-status-count">{volunteerCount}</span>
             </button>
+            <button type="button" onClick={() => handleSelect('presentation')} className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" /><path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" /></svg><span>Live presentation</span></div>
+            </button>
           </>
         )}
 
         {user?.role === 'onboarder' && (
-          <><button type="button" onClick={() => handleSelect('onboarderOverview')} className={`dashboard-nav-btn ${currentSection === 'onboarderOverview' ? 'active' : ''}`}><div className="nav-btn-content"><span>Overview</span></div></button><button type="button" onClick={() => handleSelect('onboarder')} className={`dashboard-nav-btn ${currentSection === 'onboarder' ? 'active' : ''}`}><div className="nav-btn-content"><span>Captain accounts</span></div></button><button type="button" onClick={() => handleSelect('onboarderPayments')} className={`dashboard-nav-btn ${currentSection === 'onboarderPayments' ? 'active' : ''}`}><div className="nav-btn-content"><span>Squad collection</span></div></button><div className="dash-nav-group-label">Visitor desk</div><button type="button" onClick={() => handleSelect('onboarderVisitors')} className={`dashboard-nav-btn ${currentSection === 'onboarderVisitors' ? 'active' : ''}`}><div className="nav-btn-content"><span>Register visitor</span></div></button><button type="button" onClick={() => handleSelect('onboarderVisitorList')} className={`dashboard-nav-btn ${currentSection === 'onboarderVisitorList' ? 'active' : ''}`}><div className="nav-btn-content"><span>Visitor list</span></div></button><button type="button" onClick={() => handleSelect('onboarderCollections')} className={`dashboard-nav-btn ${currentSection === 'onboarderCollections' ? 'active' : ''}`}><div className="nav-btn-content"><span>Visitor collections</span></div></button></>
+          <>
+            <button type="button" onClick={() => handleSelect('onboarderOverview')} className={`dashboard-nav-btn ${currentSection === 'onboarderOverview' ? 'active' : ''}`}><div className="nav-btn-content"><span>Overview</span></div></button>
+            <button type="button" onClick={() => handleSelect('onboarder')} className={`dashboard-nav-btn ${currentSection === 'onboarder' ? 'active' : ''}`}><div className="nav-btn-content"><span>Captain accounts</span></div></button>
+            <button type="button" onClick={() => handleSelect('onboarderPayments')} className={`dashboard-nav-btn ${currentSection === 'onboarderPayments' ? 'active' : ''}`}><div className="nav-btn-content"><span>Squad collection</span></div></button>
+            <div className="dash-nav-group-label">Visitor desk</div>
+            <button type="button" onClick={() => handleSelect('onboarderVisitors')} className={`dashboard-nav-btn ${currentSection === 'onboarderVisitors' ? 'active' : ''}`}><div className="nav-btn-content"><span>Register visitor</span></div></button>
+            <button type="button" onClick={() => handleSelect('onboarderVisitorList')} className={`dashboard-nav-btn ${currentSection === 'onboarderVisitorList' ? 'active' : ''}`}><div className="nav-btn-content"><span>Visitor list</span></div></button>
+            <button type="button" onClick={() => handleSelect('onboarderCollections')} className={`dashboard-nav-btn ${currentSection === 'onboarderCollections' ? 'active' : ''}`}><div className="nav-btn-content"><span>Visitor collections</span></div></button>
+            <div className="dash-nav-group-label">Event floor</div>
+            <button type="button" onClick={() => handleSelect('volunteerRoster')} className={`dashboard-nav-btn ${currentSection === 'volunteerRoster' ? 'active' : ''}`}><div className="nav-btn-content"><span>Arrival roster</span></div></button>
+            <button type="button" onClick={() => handleSelect('presentation')} className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}><div className="nav-btn-content"><span>Live presentation</span></div></button>
+          </>
         )}
 
         {user?.role === 'coordinator' && (
-          <>{coordinatorCapabilities?.canManageOperations !== false && <><button type="button" onClick={() => handleSelect('coordinator')} className={`dashboard-nav-btn ${currentSection === 'coordinator' ? 'active' : ''}`}><div className="nav-btn-content"><span>Overview</span></div></button><button type="button" onClick={() => handleSelect('coordinatorTasks')} className={`dashboard-nav-btn ${currentSection === 'coordinatorTasks' ? 'active' : ''}`}><div className="nav-btn-content"><span>My tasks</span></div></button><button type="button" onClick={() => handleSelect('coordinatorIncidents')} className={`dashboard-nav-btn ${currentSection === 'coordinatorIncidents' ? 'active' : ''}`}><div className="nav-btn-content"><span>Incidents</span></div></button></>}{coordinatorCapabilities?.canManageContent && <button type="button" onClick={() => handleSelect('coordinatorContent')} className={`dashboard-nav-btn ${currentSection === 'coordinatorContent' ? 'active' : ''}`}><div className="nav-btn-content"><span>Content</span></div></button>}</>
+          <>
+            {coordinatorCapabilities?.canManageOperations !== false && (
+              <>
+                <button type="button" onClick={() => handleSelect('coordinator')} className={`dashboard-nav-btn ${currentSection === 'coordinator' ? 'active' : ''}`}><div className="nav-btn-content"><span>Overview</span></div></button>
+                <button type="button" onClick={() => handleSelect('coordinatorTasks')} className={`dashboard-nav-btn ${currentSection === 'coordinatorTasks' ? 'active' : ''}`}><div className="nav-btn-content"><span>My tasks</span></div></button>
+                <button type="button" onClick={() => handleSelect('coordinatorIncidents')} className={`dashboard-nav-btn ${currentSection === 'coordinatorIncidents' ? 'active' : ''}`}><div className="nav-btn-content"><span>Incidents</span></div></button>
+              </>
+            )}
+            {coordinatorCapabilities?.canManageContent && (
+              <button type="button" onClick={() => handleSelect('coordinatorContent')} className={`dashboard-nav-btn ${currentSection === 'coordinatorContent' ? 'active' : ''}`}><div className="nav-btn-content"><span>Content</span></div></button>
+            )}
+            <div className="dash-nav-group-label">Operations oversight</div>
+            <button type="button" onClick={() => handleSelect('volunteerRoster')} className={`dashboard-nav-btn ${currentSection === 'volunteerRoster' ? 'active' : ''}`}><div className="nav-btn-content"><span>Arrival roster</span></div></button>
+            <button type="button" onClick={() => handleSelect('volunteerVisitors')} className={`dashboard-nav-btn ${currentSection === 'volunteerVisitors' ? 'active' : ''}`}><div className="nav-btn-content"><span>Verify visitor</span></div></button>
+            <button type="button" onClick={() => handleSelect('mentorTeams')} className={`dashboard-nav-btn ${currentSection === 'mentorTeams' ? 'active' : ''}`}><div className="nav-btn-content"><span>Mentor squads</span></div></button>
+            <button type="button" onClick={() => handleSelect('presentation')} className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}><div className="nav-btn-content"><span>Live presentation</span></div></button>
+          </>
         )}
 
         {/* Admin Direct Navigation Menu (Replacing Admin Panel with Dashboard & direct menu items) */}

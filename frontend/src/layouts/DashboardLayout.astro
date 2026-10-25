@@ -219,6 +219,60 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
               </div>
               <span class="dash-dropdown-badge" style="background: #FEE2E2; color: #DC2626;">ADMIN</span>
             </button>
+
+            <button
+              id="dashDropdownOnboarderBtn"
+              type="button"
+              data-tab="onboarderOverview"
+              class="dash-dropdown-nav-btn"
+              style="display: none;"
+            >
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                <span>Onboarder Desk</span>
+              </div>
+              <span class="dash-dropdown-badge" style="background: #DCFCE7; color: #15803D;">DESK</span>
+            </button>
+
+            <button
+              id="dashDropdownCoordinatorBtn"
+              type="button"
+              data-tab="coordinator"
+              class="dash-dropdown-nav-btn"
+              style="display: none;"
+            >
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                  <polyline points="2 17 12 22 22 17"></polyline>
+                  <polyline points="2 12 12 17 22 12"></polyline>
+                </svg>
+                <span>Coordinator Desk</span>
+              </div>
+              <span class="dash-dropdown-badge" style="background: #E0F2FE; color: #0369A1;">OPS</span>
+            </button>
+
+            <button
+              id="dashDropdownPresentationBtn"
+              type="button"
+              data-tab="presentation"
+              class="dash-dropdown-nav-btn"
+              style="display: none;"
+            >
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" />
+                  <path d="M17.64 6.36a3 3 0 0 1 0 4.24l-.88.88-4.24-4.24.88-.88a3 3 0 0 1 4.24 0Z" />
+                </svg>
+                <span>Live Presentation</span>
+              </div>
+              <span class="dash-dropdown-badge" style="background: #FFF1EB; color: #FF5500;">STAGE</span>
+            </button>
           </div>
 
           <div class="app-dropdown-divider"></div>
@@ -272,6 +326,9 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     const mentorBtn = document.getElementById('dashDropdownMentorBtn');
     const volunteerBtn = document.getElementById('dashDropdownVolunteerBtn');
     const adminBtn = document.getElementById('dashDropdownAdminBtn');
+    const onboarderBtn = document.getElementById('dashDropdownOnboarderBtn');
+    const coordinatorBtn = document.getElementById('dashDropdownCoordinatorBtn');
+    const presentationBtn = document.getElementById('dashDropdownPresentationBtn');
     const judgeCountEl = document.getElementById('dashDropdownJudgeCount');
     const headerTabIndicator = document.getElementById('appHeaderActiveTab');
 
@@ -291,6 +348,9 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       if (mentorBtn) mentorBtn.style.display = 'none';
       if (volunteerBtn) volunteerBtn.style.display = 'none';
       if (adminBtn) adminBtn.style.display = 'none';
+      if (onboarderBtn) onboarderBtn.style.display = 'none';
+      if (coordinatorBtn) coordinatorBtn.style.display = 'none';
+      if (presentationBtn) presentationBtn.style.display = 'none';
 
       if (role === 'captain' || role === 'participant') {
         if (squadBtn) squadBtn.style.display = 'flex';
@@ -298,14 +358,28 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (teamBtn) teamBtn.style.display = 'flex';
         if (paymentBtn) paymentBtn.style.display = 'flex';
         if (!team && registerBtn) registerBtn.style.display = 'flex';
+        if (presentationBtn) presentationBtn.style.display = 'flex';
       } else if (role === 'judge') {
         if (judgeBtn) judgeBtn.style.display = 'flex';
+        if (presentationBtn) presentationBtn.style.display = 'flex';
       } else if (role === 'mentor') {
         if (mentorBtn) mentorBtn.style.display = 'flex';
+        if (presentationBtn) presentationBtn.style.display = 'flex';
       } else if (role === 'volunteer') {
         if (volunteerBtn) volunteerBtn.style.display = 'flex';
+        if (presentationBtn) presentationBtn.style.display = 'flex';
+      } else if (role === 'onboarder') {
+        if (onboarderBtn) onboarderBtn.style.display = 'flex';
+        if (volunteerBtn) volunteerBtn.style.display = 'flex';
+        if (presentationBtn) presentationBtn.style.display = 'flex';
+      } else if (role === 'coordinator') {
+        if (coordinatorBtn) coordinatorBtn.style.display = 'flex';
+        if (volunteerBtn) volunteerBtn.style.display = 'flex';
+        if (mentorBtn) mentorBtn.style.display = 'flex';
+        if (presentationBtn) presentationBtn.style.display = 'flex';
       } else if (role === 'admin') {
         if (adminBtn) adminBtn.style.display = 'flex';
+        if (presentationBtn) presentationBtn.style.display = 'flex';
       }
     }
 

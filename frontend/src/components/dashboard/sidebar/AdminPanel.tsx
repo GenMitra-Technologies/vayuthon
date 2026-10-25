@@ -350,6 +350,12 @@ export default function AdminPanel({
       subtitle: 'Broadcast real-time alerts and ticker updates to builder desktops.',
       showExport: false,
     },
+    presentation: {
+      tag: '// DAIS PRESENTATION & STAGES',
+      title: 'Dais Presentations & Stages',
+      subtitle: 'Manage physical presentation stages, audience choice voting, judging matrix, and official podium locks.',
+      showExport: false,
+    },
   };
 
   const currentHeader = subViewHeaders[activeSubView] || subViewHeaders.dashboard;

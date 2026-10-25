@@ -56,6 +56,8 @@ export default function SquadPresentationView({
   // Published results state
   const [publishedResults, setPublishedResults] = useState<any[]>([]);
 
+  const isBuilder = user?.role === 'captain' || user?.role === 'participant';
+
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
   const fetchActivePresentation = async (quiet = false) => {
@@ -218,7 +220,9 @@ export default function SquadPresentationView({
             Live Presentation & Peer Ranking
           </h2>
           <p style={{ color: '#64748B', fontSize: '13px', margin: '4px 0 0 0' }}>
-            Evaluate live squad pitches on stage. All ballots are confidential and participant-level.
+            {isBuilder
+              ? 'Evaluate live squad pitches on stage. All ballots are confidential and participant-level.'
+              : 'Observe live squad pitches and project showcases currently presenting on stage.'}
           </p>
         </div>
 
@@ -436,8 +440,9 @@ export default function SquadPresentationView({
             </div>
           </div>
 
-          {/* Confidential Participant Ballot Card */}
-          <form onSubmit={handleSubmitBallot} style={{
+          {/* Participant Ballot Card (Builders only) or Observer Notice (Staff/Evaluators) */}
+          {isBuilder ? (
+            <form onSubmit={handleSubmitBallot} style={{
             background: '#FFFFFF',
             border: '1px solid #CBD5E1',
             borderRadius: '14px',
@@ -607,6 +612,42 @@ export default function SquadPresentationView({
               </button>
             </div>
           </form>
+          ) : (
+            <div style={{
+              background: '#FFFFFF',
+              border: '1px solid #CBD5E1',
+              borderRadius: '14px',
+              padding: '24px',
+              boxShadow: '3px 3px 0 #0B0F19',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px',
+            }}>
+              <div style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '50%',
+                background: '#EFF6FF',
+                border: '1px solid #3B82F6',
+                color: '#3B82F6',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '20px',
+                flexShrink: 0,
+              }}>
+                👁
+              </div>
+              <div>
+                <h4 style={{ fontFamily: "'Syne', sans-serif", fontSize: '16px', fontWeight: 800, color: '#0B0F19', margin: '0 0 4px 0' }}>
+                  Stage Presentation Observer Mode
+                </h4>
+                <p style={{ color: '#64748B', fontSize: '13px', margin: 0, lineHeight: 1.5 }}>
+                  You are viewing this live stage pitch as staff/evaluator ({user?.role?.toUpperCase()}). Participant peer ranking ballots are strictly limited to competing builders in the audience.
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

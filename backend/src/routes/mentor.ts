@@ -4,8 +4,8 @@ import { requireAuth } from '../middleware/auth.ts';
 
 export const mentorRouter = new Hono<{ Bindings: Record<string, string> }>();
 
-// Mentor endpoints strictly accessible only by mentor and admin roles
-mentorRouter.use('*', requireAuth(['mentor', 'admin']));
+// Mentor endpoints accessible by mentor, coordinator, and admin roles
+mentorRouter.use('*', requireAuth(['mentor', 'coordinator', 'admin']));
 
 /**
  * List all squads with problem statement and deliverables for mentor guidance

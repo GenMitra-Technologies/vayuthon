@@ -160,22 +160,145 @@ export const SubmitProjectInputSchema = z.object({
   hardwareBom: z.array(z.record(z.any())).default([]),
 });
 
-export const SubmitEvaluationInputSchema = z.object({
-  teamId: z.string().uuid('Invalid team ID'),
-  stageId: z.string().uuid().optional(),
-  scoreInnovation: z.number().min(0).max(25),
-  scoreFeasibility: z.number().min(0).max(25),
-  scoreImpact: z.number().min(0).max(25),
-  scorePresentation: z.number().min(0).max(25),
-  privateFeedback: z.string().max(2000).optional(),
-  publicFeedback: z.string().max(2000).optional(),
-  status: z.enum(['draft', 'submitted']).default('submitted'),
-});
+export const SubmitEvaluationInputSchema = z
+  .object({
+    teamId: z.string().min(1).optional(),
+    squadId: z.string().min(1).optional(),
+    stageId: z.string().optional(),
+    scoreInnovation: z.number().min(0, 'Score must be at least 0').max(25, 'Score cannot exceed 25').optional(),
+    scoreFeasibility: z.number().min(0, 'Score must be at least 0').max(25, 'Score cannot exceed 25').optional(),
+    scoreTechnicalDepth: z.number().min(0, 'Score must be at least 0').max(25, 'Score cannot exceed 25').optional(),
+    scoreImpact: z.number().min(0, 'Score must be at least 0').max(25, 'Score cannot exceed 25').optional(),
+    scorePresentation: z.number().min(0, 'Score must be at least 0').max(25, 'Score cannot exceed 25').optional(),
+    scoreLiveDemo: z.number().min(0, 'Score must be at least 0').max(25, 'Score cannot exceed 25').optional(),
+    privateFeedback: z.string().max(2000).optional(),
+    notesPrivate: z.string().max(2000).optional(),
+    publicFeedback: z.string().max(2000).optional(),
+    feedbackStrengths: z.string().max(2000).optional(),
+    feedbackImprovements: z.string().max(2000).optional(),
+    feedbackNextSteps: z.string().max(2000).optional(),
+    status: z.enum(['draft', 'submitted']).default('draft'),
+    requireFeedbackValidation: z.boolean().optional(),
+    correctionReason: z.string().max(500).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.teamId && !data.squadId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Either teamId or squadId must be provided',
+        path: ['teamId'],
+      });
+    }
+
+    // Strict requirements for submitted evaluations
+    if (data.status === 'submitted') {
+      if (typeof data.scoreInnovation !== 'number' || isNaN(data.scoreInnovation)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Domain Innovation score (0-25) is required for submission.',
+          path: ['scoreInnovation'],
+        });
+      }
+      const feasScore = data.scoreFeasibility ?? data.scoreTechnicalDepth;
+      if (typeof feasScore !== 'number' || isNaN(feasScore)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Technical Depth and Execution score (0-25) is required for submission.',
+          path: ['scoreFeasibility'],
+        });
+      }
+      if (typeof data.scoreImpact !== 'number' || isNaN(data.scoreImpact)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Real-World Impact and Utility score (0-25) is required for submission.',
+          path: ['scoreImpact'],
+        });
+      }
+      const presScore = data.scorePresentation ?? data.scoreLiveDemo;
+      if (typeof presScore !== 'number' || isNaN(presScore)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Working Live Demonstration score (0-25) is required for submission.',
+          path: ['scorePresentation'],
+        });
+      }
+
+      if (!data.feedbackStrengths || data.feedbackStrengths.trim().length < 5) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Strengths feedback (minimum 5 characters) is required for submission.',
+          path: ['feedbackStrengths'],
+        });
+      }
+      if (!data.feedbackImprovements || data.feedbackImprovements.trim().length < 5) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Areas for Improvement feedback (minimum 5 characters) is required for submission.',
+          path: ['feedbackImprovements'],
+        });
+      }
+      if (!data.feedbackNextSteps || data.feedbackNextSteps.trim().length < 5) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Recommended Next Steps feedback (minimum 5 characters) is required for submission.',
+          path: ['feedbackNextSteps'],
+        });
+      }
+    }
+  })
+  .transform((data) => ({
+    ...data,
+    teamId: (data.teamId || data.squadId) as string,
+    scoreFeasibility: data.scoreFeasibility ?? data.scoreTechnicalDepth,
+    scorePresentation: data.scorePresentation ?? data.scoreLiveDemo,
+    privateFeedback: data.privateFeedback ?? data.notesPrivate,
+  }));
 
 export type RegisterUserInput = z.infer<typeof RegisterUserInputSchema>;
 export type LoginUserInput = z.infer<typeof LoginUserInputSchema>;
 export type SubmitProjectInput = z.infer<typeof SubmitProjectInputSchema>;
 export type SubmitEvaluationInput = z.infer<typeof SubmitEvaluationInputSchema>;
+
+export const UpdateJudgeExpertiseSchema = z
+  .object({
+    domains: z.array(z.string().min(1)).optional(),
+    expertiseDomains: z.array(z.string().min(1)).optional(),
+  })
+  .transform((data) => ({
+    domains: data.domains || data.expertiseDomains || [],
+  }))
+  .refine((data) => data.domains.length > 0, {
+    message: 'At least one domain required',
+    path: ['domains'],
+  });
+export type UpdateJudgeExpertiseInput = z.infer<typeof UpdateJudgeExpertiseSchema>;
+
+export const UpdateSquadDomainsSchema = z.object({
+  tableNumber: z.string().max(50).optional(),
+  domainTags: z.array(z.string().min(1)).min(1, 'At least one domain tag required'),
+});
+export type UpdateSquadDomainsInput = z.infer<typeof UpdateSquadDomainsSchema>;
+
+export const AutoAssignJudgesSchema = z.object({
+  minJudgesPerSquad: z.number().int().min(1).default(2),
+  allowGeneralistFallback: z.boolean().default(true),
+  maxWorkloadPerJudge: z.number().int().min(1).optional(),
+});
+export type AutoAssignJudgesInput = z.infer<typeof AutoAssignJudgesSchema>;
+
+export const LockPodiumSchema = z.object({
+  rubricVersion: z.string().default('v1-standard-100'),
+  scoringMethod: z.string().default('calibrated_jury_mean_with_standard_tiebreaks'),
+  confirmedWinners: z.array(
+    z.object({
+      teamId: z.string().min(1),
+      rank: z.number().int().min(1).max(3),
+      prizeId: z.string().min(1),
+    })
+  ).length(3, 'Podium lock requires exactly 3 winners'),
+});
+export type LockPodiumInput = z.infer<typeof LockPodiumSchema>;
+
 
 export const SubmitPresentationRankingSchema = z.object({
   stageId: z.string().uuid().optional(),

@@ -7,7 +7,12 @@ import { formatDateTimeIST } from '../utils/timezone.ts';
 export const registrationsRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 registrationsRouter.post('/', async (c) => {
-  const body = await c.req.json();
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
   const parseResult = RegisterTeamInputSchema.safeParse(body);
 
   if (!parseResult.success) {

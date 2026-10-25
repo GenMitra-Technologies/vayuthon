@@ -2,7 +2,14 @@ import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { parseToTimestamptz } from '../utils/timezone.ts';
 import { requireAuth } from '../middleware/auth.ts';
-import { CreateStageSchema, UpdateStageSchema } from '../types/index.ts';
+import {
+  CreateStageSchema,
+  UpdateStageSchema,
+  UpdateJudgeExpertiseSchema,
+  UpdateSquadDomainsSchema,
+  AutoAssignJudgesSchema,
+  LockPodiumSchema
+} from '../types/index.ts';
 
 export const adminRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -854,7 +861,8 @@ adminRouter.post('/presentation/set-presenting', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
   const body = await c.req.json().catch(() => ({}));
-  const teamId = body.teamId ? String(body.teamId) : null;
+  const rawTeamId = body.teamId ?? body.presentingTeamId;
+  const teamId = rawTeamId ? String(rawTeamId) : null;
 
   try {
     const updated = await db.updateConfig(editionSlug, { presenting_team_id: teamId });
@@ -1054,4 +1062,244 @@ adminRouter.get('/presentation/master-scoresheet', async (c) => {
     return c.json({ success: false, error: err.message }, 500);
   }
 });
+
+/**
+ * GET /api/admin/judges/expertise
+ * List all judges with their assigned expertise domains
+ */
+adminRouter.get('/judges/expertise', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const judges = await db.listJudgesWithExpertise(editionSlug);
+    return c.json({ success: true, total: judges.length, judges });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error listing judges expertise:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * PUT /api/admin/judges/:id/expertise
+ * Assign or update expertise domains for a judge
+ */
+const handleUpdateJudgeExpertise = async (c: any) => {
+  let body: any;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const judgeId = c.req.param('id') || body?.judgeId;
+  if (!judgeId) {
+    return c.json({ success: false, error: 'judgeId parameter is required' }, 400);
+  }
+
+  const parseResult = UpdateJudgeExpertiseSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.errors }, 400);
+  }
+
+  const db = new DatabaseService(c.env);
+  try {
+    const updated = await db.updateJudgeExpertise(judgeId, parseResult.data.domains);
+    return c.json({ success: true, message: 'Judge expertise domains updated.', judge: updated });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error updating judge expertise:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+};
+
+adminRouter.put('/judges/:id/expertise', handleUpdateJudgeExpertise);
+adminRouter.put('/judges/expertise', handleUpdateJudgeExpertise);
+
+/**
+ * PUT /api/admin/teams/:id/domains
+ * Update squad domain tags and table number
+ */
+adminRouter.put('/teams/:id/domains', async (c) => {
+  const teamId = c.req.param('id');
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const parseResult = UpdateSquadDomainsSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.errors }, 400);
+  }
+
+  const db = new DatabaseService(c.env);
+  try {
+    const updated = await db.updateSquadDomains(teamId, parseResult.data);
+    return c.json({ success: true, message: 'Squad domain tags and table updated.', team: updated });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error updating squad domains:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/judging/auto-assign
+ * Run the deterministic domain-matched judge assignment engine
+ */
+adminRouter.post('/judging/auto-assign', async (c) => {
+  const user = c.get('user');
+  let body: unknown = {};
+  try {
+    body = await c.req.json();
+  } catch {
+    body = {};
+  }
+
+  const parseResult = AutoAssignJudgesSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.errors }, 400);
+  }
+
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const result = await db.autoAssignDomainJudges(editionSlug, parseResult.data, user.id);
+    return c.json({
+      ...result,
+      success: true,
+      message: `Assigned ${result.newAssignmentsCount} judge evaluation slots across squads.`,
+    });
+  } catch (err: any) {
+    console.error('[AdminRoute] Auto-assign error:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/admin/judging/matrix
+ * Retrieve complete judging assignment matrix with expertise matching and evaluation status
+ */
+adminRouter.get('/judging/matrix', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const matrixData = await db.getJudgingMatrix(editionSlug);
+    return c.json({ success: true, ...matrixData });
+  } catch (err: any) {
+    console.error('[AdminRoute] Matrix error:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/admin/scoring/leaderboard
+ * Computes unified global leaderboard across all rooms and venues with calibration and tie-breaks
+ */
+adminRouter.get('/scoring/leaderboard', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const result = await db.getGlobalLeaderboard(editionSlug);
+    return c.json({ success: true, ...result });
+  } catch (err: any) {
+    console.error('[AdminRoute] Leaderboard error:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/admin/scoring/top3
+ * Global Top 5 preview, podium prizes mapping, and readiness checks
+ */
+adminRouter.get('/scoring/top3', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const result = await db.getGlobalTop3(editionSlug);
+    return c.json({ success: true, ...result });
+  } catch (err: any) {
+    console.error('[AdminRoute] Top3 review error:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/scoring/lock-podium
+ * Atomically locks the official Top 3 prize winners
+ */
+adminRouter.post('/scoring/lock-podium', async (c) => {
+  const user = c.get('user');
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const parseResult = LockPodiumSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.errors }, 400);
+  }
+
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const lock = await db.lockPodiumWinners(user.id, editionSlug, parseResult.data);
+    return c.json({
+      success: true,
+      message: 'Official event podium locked atomically. Results ready for publication.',
+      podiumLock: lock,
+    });
+  } catch (err: any) {
+    console.error('[AdminRoute] Lock podium error:', err.message);
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * POST /api/admin/event/publish-results
+ * Formally marks results published in event lifecycle
+ */
+adminRouter.post('/event/publish-results', async (c) => {
+  const user = c.get('user');
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const res = await db.publishOfficialResults(user.id, editionSlug);
+    return c.json({
+      ...res,
+      success: true,
+      message: 'Official event results published to public and participant leaderboards.',
+    });
+  } catch (err: any) {
+    console.error('[AdminRoute] Publish results error:', err.message);
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * POST /api/admin/event/release-feedback
+ * Authorizes constructive feedback release to squads once event has formally concluded
+ */
+adminRouter.post('/event/release-feedback', async (c) => {
+  const user = c.get('user');
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    const res = await db.releaseJudgeFeedback(user.id, editionSlug);
+    return c.json({
+      ...res,
+      success: true,
+      message: 'Judge constructive feedback released to participating squads.',
+    });
+  } catch (err: any) {
+    console.error('[AdminRoute] Release feedback error:', err.message);
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
 

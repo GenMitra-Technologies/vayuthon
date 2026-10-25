@@ -5,8 +5,8 @@ import { DatabaseService } from '../services/supabase.ts';
 export const onboarderRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 // Onboarders provision captain access and confirm cash they physically receive.
-// The captain completes their own squad roster and authorization after sign-in.
-onboarderRouter.use('*', requireAuth(['onboarder', 'admin']));
+// Coordinators and administrators can oversee and support desk operations.
+onboarderRouter.use('*', requireAuth(['onboarder', 'coordinator', 'admin']));
 
 onboarderRouter.get('/config', async (c) => {
   const db = new DatabaseService(c.env);

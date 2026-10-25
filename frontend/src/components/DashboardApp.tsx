@@ -33,15 +33,44 @@ import VisitorDesk from './dashboard/sidebar/VisitorDesk';
 import { OnboarderVisitorCollections, OnboarderVisitorList } from './dashboard/sidebar/VisitorReports';
 import './dashboard/dashboard.css';
 
+const ALL_DASHBOARD_TABS: DashboardTab[] = [
+  'admin',
+  'squad',
+  'team',
+  'payment',
+  'checkinPass',
+  'register',
+  'deliverables',
+  'presentation',
+  'judge',
+  'judgeQueue',
+  'mentor',
+  'mentorTeams',
+  'volunteer',
+  'volunteerScan',
+  'volunteerVisitors',
+  'volunteerRoster',
+  'onboarderOverview',
+  'onboarder',
+  'onboarderPayments',
+  'onboarderVisitors',
+  'onboarderVisitorList',
+  'onboarderCollections',
+  'coordinator',
+  'coordinatorTasks',
+  'coordinatorIncidents',
+  'coordinatorContent',
+];
+
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   captain: ['squad', 'team', 'payment', 'checkinPass', 'register', 'deliverables', 'presentation'],
   participant: ['squad', 'team', 'payment', 'checkinPass', 'register', 'deliverables', 'presentation'],
-  judge: ['judge', 'judgeQueue'],
-  mentor: ['mentor', 'mentorTeams'],
-  volunteer: ['volunteer', 'volunteerScan', 'volunteerVisitors', 'volunteerRoster'],
-  onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections'],
-  coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent'],
-  admin: ['admin'],
+  judge: ['judge', 'judgeQueue', 'presentation'],
+  mentor: ['mentor', 'mentorTeams', 'presentation'],
+  volunteer: ['volunteer', 'volunteerScan', 'volunteerVisitors', 'volunteerRoster', 'presentation'],
+  onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation'],
+  coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation'],
+  admin: ALL_DASHBOARD_TABS,
 };
 
 export const getDefaultTabForRole = (role?: string): DashboardTab => {
@@ -344,10 +373,10 @@ export default function DashboardApp() {
 
   useEffect(() => {
     if (!token) return;
-    if (user?.role === 'judge' && activeTab === 'judgeQueue') fetchJudgeTeams(token);
-    if (user?.role === 'mentor' && activeTab === 'mentorTeams') fetchMentorTeams(token);
-    if (user?.role === 'volunteer' && activeTab === 'volunteerRoster') fetchVolunteerRoster(token);
-  }, [activeTab, token, user?.role]);
+    if (activeTab === 'judgeQueue' && judgeTeams.length === 0) fetchJudgeTeams(token);
+    if (activeTab === 'mentorTeams' && mentorTeams.length === 0) fetchMentorTeams(token);
+    if (activeTab === 'volunteerRoster' && volunteerParticipants.length === 0) fetchVolunteerRoster(token);
+  }, [activeTab, token, user?.role, judgeTeams.length, mentorTeams.length, volunteerParticipants.length]);
 
   useEffect(() => {
     if (!token || user?.role !== 'admin' || activeTab !== 'admin') return;
@@ -515,7 +544,11 @@ export default function DashboardApp() {
     }
   };
 
-  const handleSaveEvaluation = async (teamId: string) => {
+  const handleSaveEvaluation = async (
+    teamId: string,
+    status: 'draft' | 'submitted' = 'submitted',
+    structuredFeedback?: { strengths?: string; improvements?: string; nextSteps?: string }
+  ) => {
     if (!token) return;
     setSavingScore(true);
     setStatusMsg(null);
@@ -534,7 +567,10 @@ export default function DashboardApp() {
           scoreImpact: Number(scoreImpact),
           scorePresentation: Number(scorePres),
           privateFeedback: evalFeedback.trim() || undefined,
-          status: 'submitted',
+          feedbackStrengths: structuredFeedback?.strengths?.trim() || undefined,
+          feedbackImprovements: structuredFeedback?.improvements?.trim() || undefined,
+          feedbackNextSteps: structuredFeedback?.nextSteps?.trim() || undefined,
+          status,
         }),
       });
 
@@ -543,8 +579,13 @@ export default function DashboardApp() {
         throw new Error(data.error || 'Failed to save evaluation');
       }
 
-      setStatusMsg({ type: 'success', text: `Scorecard saved! Total Score: ${data.evaluation.total_score}/100` });
-      setEvaluatingTeamId(null);
+      setStatusMsg({
+        type: 'success',
+        text: status === 'draft' ? 'Draft evaluation saved.' : `Evaluation locked & submitted! Total Score: ${data.evaluation.total_score}/100`,
+      });
+      if (status === 'submitted') {
+        setEvaluatingTeamId(null);
+      }
       fetchJudgeTeams(token);
     } catch (err: any) {
       setStatusMsg({ type: 'error', text: err.message || 'Evaluation error' });
@@ -702,8 +743,8 @@ export default function DashboardApp() {
             />
           )}
 
-          {/* SIDEBAR VIEW 1C: LIVE PRESENTATION (Captain & Participant) */}
-          {activeTab === 'presentation' && (user?.role === 'captain' || user?.role === 'participant') && (
+          {/* SIDEBAR VIEW 1C: LIVE PRESENTATION (Builders, Judges, Mentors, Volunteers, Onboarders, Coordinators, Admin) */}
+          {activeTab === 'presentation' && isTabAllowedForRole(user?.role, 'presentation') && (
             <SquadPresentationView
               user={user}
               team={team}
@@ -795,8 +836,8 @@ export default function DashboardApp() {
             />
           )}
 
-          {/* SIDEBAR VIEW 3B: JUDGE EVALUATION QUEUE (Strictly judge) */}
-          {activeTab === 'judgeQueue' && user?.role === 'judge' && (
+          {/* SIDEBAR VIEW 3B: JUDGE EVALUATION QUEUE */}
+          {activeTab === 'judgeQueue' && isTabAllowedForRole(user?.role, 'judgeQueue') && (
             <JudgeSuite
               judgeTeams={judgeTeams}
               stageOpen={judgeStageOpen}
@@ -818,8 +859,8 @@ export default function DashboardApp() {
             />
           )}
 
-          {/* SIDEBAR VIEW 4: MENTOR OVERVIEW (Strictly mentor) */}
-          {activeTab === 'mentor' && user?.role === 'mentor' && (
+          {/* SIDEBAR VIEW 4: MENTOR OVERVIEW */}
+          {activeTab === 'mentor' && isTabAllowedForRole(user?.role, 'mentor') && (
             <StaffOverview
               eyebrow="// MENTORSHIP"
               title="Mentor overview"
@@ -834,15 +875,15 @@ export default function DashboardApp() {
             />
           )}
 
-          {/* SIDEBAR VIEW 4B: MENTOR ASSIGNMENTS (Strictly mentor) */}
-          {activeTab === 'mentorTeams' && user?.role === 'mentor' && (
+          {/* SIDEBAR VIEW 4B: MENTOR ASSIGNMENTS */}
+          {activeTab === 'mentorTeams' && isTabAllowedForRole(user?.role, 'mentorTeams') && (
             <MentorDesk
               teams={mentorTeams}
             />
           )}
 
-          {/* SIDEBAR VIEW 5: VOLUNTEER OVERVIEW (Strictly volunteer) */}
-          {activeTab === 'volunteer' && user?.role === 'volunteer' && (
+          {/* SIDEBAR VIEW 5: VOLUNTEER OVERVIEW */}
+          {activeTab === 'volunteer' && isTabAllowedForRole(user?.role, 'volunteer') && (
             <StaffOverview
               eyebrow="// VOLUNTEER OPERATIONS"
               title="Arrival desk overview"
@@ -858,25 +899,25 @@ export default function DashboardApp() {
             />
           )}
 
-          {activeTab === 'volunteerScan' && user?.role === 'volunteer' && <VolunteerScanner onCheckInToken={handleTokenCheckIn} />}
+          {activeTab === 'volunteerScan' && isTabAllowedForRole(user?.role, 'volunteerScan') && <VolunteerScanner onCheckInToken={handleTokenCheckIn} />}
 
-          {activeTab === 'volunteerVisitors' && user?.role === 'volunteer' && <VisitorVerificationDesk apiBase={apiBase} token={token} />}
+          {activeTab === 'volunteerVisitors' && isTabAllowedForRole(user?.role, 'volunteerVisitors') && <VisitorVerificationDesk apiBase={apiBase} token={token} />}
 
-          {activeTab === 'volunteerRoster' && user?.role === 'volunteer' && <VolunteerOps participants={volunteerParticipants} />}
+          {activeTab === 'volunteerRoster' && isTabAllowedForRole(user?.role, 'volunteerRoster') && <VolunteerOps participants={volunteerParticipants} />}
 
-          {activeTab === 'onboarder' && user?.role === 'onboarder' && (
+          {activeTab === 'onboarder' && isTabAllowedForRole(user?.role, 'onboarder') && (
             <OnboarderDesk apiBase={apiBase} token={token} />
           )}
-          {activeTab === 'onboarderOverview' && user?.role === 'onboarder' && <OnboarderOverview apiBase={apiBase} token={token} />}
-          {activeTab === 'onboarderPayments' && user?.role === 'onboarder' && <OnboarderPaymentDesk apiBase={apiBase} token={token} />}
-          {activeTab === 'onboarderVisitors' && user?.role === 'onboarder' && <VisitorDesk apiBase={apiBase} token={token} />}
-          {activeTab === 'onboarderVisitorList' && user?.role === 'onboarder' && <OnboarderVisitorList apiBase={apiBase} token={token} />}
-          {activeTab === 'onboarderCollections' && user?.role === 'onboarder' && <OnboarderVisitorCollections apiBase={apiBase} token={token} />}
+          {activeTab === 'onboarderOverview' && isTabAllowedForRole(user?.role, 'onboarderOverview') && <OnboarderOverview apiBase={apiBase} token={token} />}
+          {activeTab === 'onboarderPayments' && isTabAllowedForRole(user?.role, 'onboarderPayments') && <OnboarderPaymentDesk apiBase={apiBase} token={token} />}
+          {activeTab === 'onboarderVisitors' && isTabAllowedForRole(user?.role, 'onboarderVisitors') && <VisitorDesk apiBase={apiBase} token={token} />}
+          {activeTab === 'onboarderVisitorList' && isTabAllowedForRole(user?.role, 'onboarderVisitorList') && <OnboarderVisitorList apiBase={apiBase} token={token} />}
+          {activeTab === 'onboarderCollections' && isTabAllowedForRole(user?.role, 'onboarderCollections') && <OnboarderVisitorCollections apiBase={apiBase} token={token} />}
 
-          {activeTab === 'coordinator' && user?.role === 'coordinator' && <CoordinatorDesk apiBase={apiBase} token={token} view="overview" />}
-          {activeTab === 'coordinatorTasks' && user?.role === 'coordinator' && <CoordinatorDesk apiBase={apiBase} token={token} view="tasks" />}
-          {activeTab === 'coordinatorIncidents' && user?.role === 'coordinator' && <CoordinatorDesk apiBase={apiBase} token={token} view="incidents" />}
-          {activeTab === 'coordinatorContent' && user?.role === 'coordinator' && <CoordinatorContentDesk apiBase={apiBase} token={token} />}
+          {activeTab === 'coordinator' && isTabAllowedForRole(user?.role, 'coordinator') && <CoordinatorDesk apiBase={apiBase} token={token} view="overview" />}
+          {activeTab === 'coordinatorTasks' && isTabAllowedForRole(user?.role, 'coordinatorTasks') && <CoordinatorDesk apiBase={apiBase} token={token} view="tasks" />}
+          {activeTab === 'coordinatorIncidents' && isTabAllowedForRole(user?.role, 'coordinatorIncidents') && <CoordinatorDesk apiBase={apiBase} token={token} view="incidents" />}
+          {activeTab === 'coordinatorContent' && isTabAllowedForRole(user?.role, 'coordinatorContent') && <CoordinatorContentDesk apiBase={apiBase} token={token} />}
 
           {/* SIDEBAR VIEW 6: ADMIN PANEL & OPERATIONS CONSOLE (Strictly admin) */}
           {activeTab === 'admin' && user?.role === 'admin' && (

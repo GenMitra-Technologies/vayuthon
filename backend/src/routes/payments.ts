@@ -12,8 +12,13 @@ export const paymentsRouter = new Hono<{ Bindings: Record<string, string> }>();
  * For Cashfree: queries provider order status or verifies recorded state.
  */
 paymentsRouter.post('/verify', async (c) => {
-  const body = await c.req.json();
-  const { provider, orderId, paymentId, signature } = body as {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+  const { provider, orderId, paymentId, signature } = (body || {}) as {
     provider: PaymentProviderName;
     orderId: string;
     paymentId?: string;

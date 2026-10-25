@@ -7,8 +7,8 @@ import { PaymentService } from '../services/payment-service.ts';
 
 export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 
-// All squad endpoints require authentication (restricted to builders and admin)
-squadRouter.use('*', requireAuth(['captain', 'participant']));
+// Authenticated squad and event presentation router
+squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'judge', 'mentor', 'coordinator', 'volunteer', 'onboarder']));
 
 const teamSelects = {
   overview: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, created_at',
@@ -524,4 +524,44 @@ squadRouter.get('/presentation/results', async (c) => {
     return c.json({ success: false, error: err.message }, 500);
   }
 });
+
+/**
+ * GET /api/squad/feedback
+ * Returns constructive judge feedback immediately after official results are published.
+ * Restricted strictly to squad's own authenticated members.
+ */
+squadRouter.get('/feedback', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  try {
+    const team = await db.getTeamForUser(user.id, user.email, 'id');
+    if (!team) {
+      return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
+    }
+
+    const result = await db.getSquadFeedback(team.id, user.id, editionSlug);
+    if (!result.gateOpen) {
+      return c.json(
+        {
+          success: false,
+          gateClosed: true,
+          message: result.message,
+        },
+        403
+      );
+    }
+
+    return c.json({
+      success: true,
+      ...result,
+    });
+  } catch (err: any) {
+    console.error('[SquadRoute] Error retrieving feedback:', err.message);
+    const isDenied = err.message.includes('Access denied');
+    return c.json({ success: false, error: err.message }, isDenied ? 403 : 500);
+  }
+});
+
 

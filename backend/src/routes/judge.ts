@@ -19,7 +19,7 @@ judgeRouter.get('/teams', async (c) => {
   try {
     const editionSlug = c.env.EDITION_SLUG || '2026';
     const config = await db.getEventConfig(editionSlug);
-    if (config.status !== 'FINAL_JURY') {
+    if (config.status !== 'FINAL_JURY' && config.status !== 'EVALUATION') {
       return c.json({
         success: true,
         stageOpen: false,
@@ -45,6 +45,9 @@ judgeRouter.get('/teams', async (c) => {
         problemStatement: t.problem_statement_title,
         medium: t.solution_medium,
         status: t.status,
+        tableNumber: t.table_number || null,
+        domainTags: t.domain_tags || [],
+        matchedExpertise: t.matchedExpertise || [],
         submission: t.submissions?.[0] || null,
         myEvaluation: t.myEvaluation || null,
       })),
@@ -97,7 +100,10 @@ judgeRouter.post('/evaluate', async (c) => {
   } catch (err: any) {
     console.error('[JudgeRoute] Evaluation error:', err.message);
     const message = err.message || 'Unable to save scorecard';
-    const isAccessDenied = message.includes('FINAL_JURY') || message.includes('not assigned');
+    const isAccessDenied =
+      message.includes('FINAL_JURY') ||
+      message.includes('not assigned') ||
+      message.includes('Conflict of interest');
     return c.json({ success: false, error: message }, isAccessDenied ? 403 : 500);
   }
 });

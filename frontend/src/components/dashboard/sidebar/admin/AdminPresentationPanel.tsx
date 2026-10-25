@@ -52,13 +52,25 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
 
   // Multi-Stage & Master Score Sheet State
-  const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet'>('stages');
+  const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet' | 'matrix' | 'podium'>('stages');
   const [stages, setStages] = useState<any[]>([]);
   const [masterSheet, setMasterSheet] = useState<any[]>([]);
   const [loadingStages, setLoadingStages] = useState(false);
   const [newStageName, setNewStageName] = useState('');
   const [newVenueName, setNewVenueName] = useState('');
   const [newTrackTheme, setNewTrackTheme] = useState('');
+
+  // Judging Matrix & Auto-Assignment State
+  const [matrixData, setMatrixData] = useState<any[]>([]);
+  const [loadingMatrix, setLoadingMatrix] = useState(false);
+  const [autoAssigning, setAutoAssigning] = useState(false);
+
+  // Global Podium & Calibration State
+  const [podiumData, setPodiumData] = useState<any | null>(null);
+  const [loadingPodium, setLoadingPodium] = useState(false);
+  const [lockingPodium, setLockingPodium] = useState(false);
+  const [publishingPodium, setPublishingPodium] = useState(false);
+  const [releasingFeedback, setReleasingFeedback] = useState(false);
 
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
@@ -78,6 +90,138 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         setMasterSheet(mData.masterSheet || []);
       }
     } catch {}
+  };
+
+  const fetchMatrix = async () => {
+    setLoadingMatrix(true);
+    const authToken = getAuthToken();
+    try {
+      const res = await fetch(`${apiBase}/api/admin/judging/matrix`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMatrixData(data.matrix || []);
+      }
+    } catch {}
+    setLoadingMatrix(false);
+  };
+
+  const handleAutoAssign = async () => {
+    setAutoAssigning(true);
+    const authToken = getAuthToken();
+    try {
+      const res = await fetch(`${apiBase}/api/admin/judging/auto-assign`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ minJudgesPerSquad: 2, allowGeneralistFallback: true }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMsg({ type: 'success', text: `Auto-assignment complete! ${data.newAssignmentsCount} judge slots assigned.` });
+        fetchMatrix();
+      } else {
+        setMsg({ type: 'error', text: data.error || 'Failed to auto-assign judges' });
+      }
+    } catch (e: any) {
+      setMsg({ type: 'error', text: e.message || 'Auto-assign failed' });
+    }
+    setAutoAssigning(false);
+  };
+
+  const fetchPodiumData = async () => {
+    setLoadingPodium(true);
+    const authToken = getAuthToken();
+    try {
+      const res = await fetch(`${apiBase}/api/admin/scoring/top3`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPodiumData(data);
+      }
+    } catch {}
+    setLoadingPodium(false);
+  };
+
+  const handleLockPodium = async () => {
+    if (!podiumData?.top3Prizes || podiumData.top3Prizes.length < 3) return;
+    setLockingPodium(true);
+    const authToken = getAuthToken();
+    try {
+      const confirmedWinners = podiumData.top3Prizes.map((p: any) => ({
+        teamId: p.teamId,
+        rank: p.rank,
+        prizeId: p.prize?.id || 'prz-1',
+      }));
+      const res = await fetch(`${apiBase}/api/admin/scoring/lock-podium`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          rubricVersion: 'v1-standard-100',
+          scoringMethod: 'calibrated_jury_mean_with_standard_tiebreaks',
+          confirmedWinners,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMsg({ type: 'success', text: 'Official Top 3 Podium has been atomically locked!' });
+        fetchPodiumData();
+      } else {
+        setMsg({ type: 'error', text: data.error || 'Failed to lock podium' });
+      }
+    } catch (e: any) {
+      setMsg({ type: 'error', text: e.message || 'Error locking podium' });
+    }
+    setLockingPodium(false);
+  };
+
+  const handlePublishResults = async () => {
+    setPublishingPodium(true);
+    const authToken = getAuthToken();
+    try {
+      const res = await fetch(`${apiBase}/api/admin/event/publish-results`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMsg({ type: 'success', text: 'Official results published across event!' });
+        fetchPodiumData();
+      } else {
+        setMsg({ type: 'error', text: data.error || 'Failed to publish results' });
+      }
+    } catch (e: any) {
+      setMsg({ type: 'error', text: e.message || 'Error publishing results' });
+    }
+    setPublishingPodium(false);
+  };
+
+  const handleReleaseFeedback = async () => {
+    setReleasingFeedback(true);
+    const authToken = getAuthToken();
+    try {
+      const res = await fetch(`${apiBase}/api/admin/event/release-feedback`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMsg({ type: 'success', text: 'Judge constructive feedback released to squads!' });
+        fetchPodiumData();
+      } else {
+        setMsg({ type: 'error', text: data.error || 'Failed to release feedback' });
+      }
+    } catch (e: any) {
+      setMsg({ type: 'error', text: e.message || 'Error releasing feedback' });
+    }
+    setReleasingFeedback(false);
   };
 
   const fetchOverview = async (quiet = false) => {
@@ -377,6 +521,42 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         </button>
         <button
           type="button"
+          onClick={() => { setPanelTab('matrix'); fetchMatrix(); }}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '8px',
+            fontSize: '13px',
+            fontWeight: 800,
+            fontFamily: "'Syne', sans-serif",
+            cursor: 'pointer',
+            border: panelTab === 'matrix' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: panelTab === 'matrix' ? '#0B0F19' : '#FFFFFF',
+            color: panelTab === 'matrix' ? '#FFFFFF' : '#475569',
+            boxShadow: panelTab === 'matrix' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          🧭 Roving Table & Judge Matrix
+        </button>
+        <button
+          type="button"
+          onClick={() => { setPanelTab('podium'); fetchPodiumData(); }}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '8px',
+            fontSize: '13px',
+            fontWeight: 800,
+            fontFamily: "'Syne', sans-serif",
+            cursor: 'pointer',
+            border: panelTab === 'podium' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: panelTab === 'podium' ? '#0B0F19' : '#FFFFFF',
+            color: panelTab === 'podium' ? '#FFFFFF' : '#475569',
+            boxShadow: panelTab === 'podium' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          🏆 Global Top 3 & Podium Lock
+        </button>
+        <button
+          type="button"
           onClick={() => setPanelTab('scoresheet')}
           style={{
             padding: '8px 16px',
@@ -391,7 +571,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             boxShadow: panelTab === 'scoresheet' ? '2px 2px 0 #FF5500' : 'none',
           }}
         >
-          📊 Master Raw Scoresheet (Jury + Peer)
+          📊 Master Raw Scoresheet
         </button>
       </div>
 
@@ -1178,6 +1358,322 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         )}
       </div>
       </>
+  )}
+
+      {panelTab === 'matrix' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '12px',
+            padding: '20px',
+            boxShadow: '3px 3px 0 #0B0F19',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+              <div>
+                <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, margin: '0 0 4px' }}>
+                  At-The-Table Roving Assignment Matrix
+                </h3>
+                <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>
+                  Pair domain-expert judges to participant tables across rooms. Target: at least 2 independent qualified evaluations per squad.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                disabled={autoAssigning}
+                onClick={handleAutoAssign}
+                className="btn-builder"
+                style={{ padding: '10px 18px', fontSize: '13px' }}
+              >
+                {autoAssigning ? '⚡ Balancing Workloads...' : '⚡ Auto-Assign Domain Judges'}
+              </button>
+            </div>
+
+            {loadingMatrix ? (
+              <div style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>Loading judging matrix...</div>
+            ) : matrixData.length === 0 ? (
+              <div style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>No squads registered or available in current edition.</div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                  <thead>
+                    <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
+                      <th style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>TABLE & SQUAD</th>
+                      <th style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>DOMAINS</th>
+                      <th style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>ASSIGNED JUDGES & EXPERTISE</th>
+                      <th style={{ padding: '10px 12px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>STATUS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matrixData.map((row) => (
+                      <tr key={row.teamId} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                        <td style={{ padding: '12px' }}>
+                          <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 6px', background: '#FEF3C7', color: '#B45309', borderRadius: '4px', fontFamily: "'Fira Code', monospace", marginRight: '6px' }}>
+                            {row.tableNumber || 'TBA'}
+                          </span>
+                          <strong style={{ color: '#0B0F19' }}>{row.teamName}</strong>
+                        </td>
+                        <td style={{ padding: '12px' }}>
+                          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                            {row.domainTags?.map((d: string) => (
+                              <span key={d} style={{ fontSize: '10px', background: '#F1F5F9', color: '#475569', padding: '1px 6px', borderRadius: '4px' }}>
+                                #{d}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td style={{ padding: '12px' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            {row.assignedJudges?.map((aj: any) => (
+                              <div key={aj.judgeId} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+                                <span style={{ fontWeight: 600 }}>{aj.judgeName}</span>
+                                {aj.isExpertMatch ? (
+                                  <span style={{ fontSize: '10px', background: '#DCFCE7', color: '#15803D', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
+                                    ✓ Expert ({aj.matchedDomains?.join(', ')})
+                                  </span>
+                                ) : (
+                                  <span style={{ fontSize: '10px', background: '#F1F5F9', color: '#64748B', padding: '1px 6px', borderRadius: '4px' }}>
+                                    Generalist
+                                  </span>
+                                )}
+                                <span style={{ fontSize: '10px', fontFamily: "'Fira Code', monospace", color: aj.evaluationStatus === 'submitted' ? '#15803D' : '#B45309' }}>
+                                  [{aj.evaluationStatus.toUpperCase()}]
+                                </span>
+                              </div>
+                            ))}
+                            {(!row.assignedJudges || row.assignedJudges.length === 0) && (
+                              <span style={{ color: '#EF4444', fontSize: '11px', fontWeight: 600 }}>⚠ No judges assigned yet</span>
+                            )}
+                          </div>
+                        </td>
+                        <td style={{ padding: '12px' }}>
+                          {row.isReady ? (
+                            <span style={{ fontSize: '11px', background: '#DCFCE7', color: '#15803D', padding: '3px 8px', borderRadius: '6px', fontWeight: 800 }}>
+                              ✓ Complete ({row.completedCount}/2)
+                            </span>
+                          ) : (
+                            <span style={{ fontSize: '11px', background: '#FEF3C7', color: '#B45309', padding: '3px 8px', borderRadius: '6px', fontWeight: 700 }}>
+                              Pending ({row.completedCount}/2)
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {panelTab === 'podium' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {/* Header & Lock Control Card */}
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '12px',
+            padding: '24px',
+            boxShadow: '3px 3px 0 #0B0F19',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', marginBottom: '16px' }}>
+              <div>
+                <span style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#FF5500', fontWeight: 700 }}>
+                  // OFFICIAL EVENT RESULTS LIFECYCLE
+                </span>
+                <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '20px', fontWeight: 800, margin: '2px 0 6px' }}>
+                  One Global Top 3 & Official Result Publication
+                </h3>
+                <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>
+                  Calculated globally across all presentation venues and participant tables under the approved 100-mark rubric.
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {!podiumData?.isLocked ? (
+                  <button
+                    type="button"
+                    disabled={lockingPodium || !podiumData?.readiness?.isReady}
+                    onClick={handleLockPodium}
+                    className="btn-builder"
+                    style={{
+                      padding: '10px 20px',
+                      fontSize: '13px',
+                      opacity: !podiumData?.readiness?.isReady ? 0.6 : 1,
+                      cursor: !podiumData?.readiness?.isReady ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    {lockingPodium ? 'Locking Snapshot...' : '🔒 Atomically Lock Official Top 3'}
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={publishingPodium || podiumData?.lockedPodium?.is_published}
+                      onClick={handlePublishResults}
+                      className="btn-builder"
+                      style={{
+                        padding: '10px 18px',
+                        fontSize: '13px',
+                        background: podiumData?.lockedPodium?.is_published ? '#16A34A' : '#0B0F19',
+                      }}
+                    >
+                      {podiumData?.lockedPodium?.is_published ? '✓ Official Results Published' : publishingPodium ? 'Publishing...' : '📣 Publish Official Results'}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={releasingFeedback || !podiumData?.lockedPodium?.is_published}
+                      onClick={handleReleaseFeedback}
+                      style={{
+                        padding: '10px 18px',
+                        borderRadius: '8px',
+                        fontSize: '13px',
+                        fontWeight: 700,
+                        border: '1px solid #CBD5E1',
+                        background: '#FFFFFF',
+                        color: '#4F46E5',
+                        cursor: !podiumData?.lockedPodium?.is_published ? 'not-allowed' : 'pointer',
+                        opacity: !podiumData?.lockedPodium?.is_published ? 0.6 : 1,
+                      }}
+                    >
+                      {releasingFeedback ? 'Releasing...' : '🔓 Release Constructive Feedback to Squads'}
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Calibration Diagnostics Card */}
+            {podiumData?.calibration && (
+              <div style={{
+                padding: '12px 16px',
+                borderRadius: '8px',
+                background: podiumData.calibration.isReliable ? '#F0FDF4' : '#FFFBEB',
+                border: `1px solid ${podiumData.calibration.isReliable ? '#BBF7D0' : '#FDE68A'}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '10px',
+                marginBottom: '16px',
+              }}>
+                <div>
+                  <strong style={{ fontSize: '13px', color: podiumData.calibration.isReliable ? '#166534' : '#92400E' }}>
+                    {podiumData.calibration.isReliable ? '✓ Cross-Panel Calibration Verified' : '⚠ Calibration Fairness Diagnostic'}
+                  </strong>
+                  <p style={{ margin: '2px 0 0', fontSize: '12px', color: podiumData.calibration.isReliable ? '#14532D' : '#78350F' }}>
+                    {podiumData.calibration.message}
+                  </p>
+                </div>
+                <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>
+                  Method: {podiumData.calibration.method} (Overlap: {(podiumData.calibration.crossPanelOverlapRatio * 100).toFixed(1)}%)
+                </div>
+              </div>
+            )}
+
+            {/* Blockers Notice if not ready */}
+            {!podiumData?.readiness?.isReady && podiumData?.readiness?.blockers?.length > 0 && (
+              <div style={{ padding: '10px 14px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '8px', marginBottom: '16px' }}>
+                <strong style={{ fontSize: '12px', color: '#991B1B' }}>Podium Lock Blockers:</strong>
+                <ul style={{ margin: '4px 0 0', paddingLeft: '20px', fontSize: '12px', color: '#7F1D1D' }}>
+                  {podiumData.readiness.blockers.map((b: string, i: number) => (
+                    <li key={i}>{b}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Global Top 5 Leaderboard Preview */}
+            <h4 style={{ fontFamily: "'Syne', sans-serif", fontSize: '16px', fontWeight: 800, margin: '14px 0 8px' }}>
+              Global Top 5 Jury Rankings
+            </h4>
+            <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                <thead>
+                  <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
+                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>RANK</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>JURY SCORE</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>INNOVATION</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>TECH DEPTH</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>LIVE DEMO</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>IMPACT</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>TIE-BREAK NOTE</th>
+                    <th style={{ padding: '8px 10px', fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B' }}>AWARD MAPPING</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {podiumData?.top5Preview?.map((squad: any) => {
+                    const matchedPrize = podiumData?.top3Prizes?.find((p: any) => p.teamId === squad.teamId);
+                    return (
+                      <tr key={squad.teamId} style={{ borderBottom: '1px solid #E2E8F0', background: squad.rank <= 3 ? '#FAFAFE' : '#FFFFFF' }}>
+                        <td style={{ padding: '10px', fontWeight: 800, fontFamily: "'Fira Code', monospace" }}>
+                          {squad.rank === 1 ? '🥇 #1' : squad.rank === 2 ? '🥈 #2' : squad.rank === 3 ? '🥉 #3' : `#${squad.rank}`}
+                        </td>
+                        <td style={{ padding: '10px' }}>
+                          <span style={{ fontSize: '10px', fontWeight: 800, padding: '1px 5px', background: '#FEF3C7', color: '#B45309', borderRadius: '4px', marginRight: '6px' }}>
+                            {squad.tableNumber || 'Table TBA'}
+                          </span>
+                          <strong style={{ color: '#0B0F19' }}>{squad.teamName}</strong>
+                        </td>
+                        <td style={{ padding: '10px', fontWeight: 800, color: '#4F46E5', fontFamily: "'Fira Code', monospace" }}>
+                          {squad.finalJuryScore} / 100
+                        </td>
+                        <td style={{ padding: '10px', fontFamily: "'Fira Code', monospace" }}>{squad.subScores?.domainInnovation}</td>
+                        <td style={{ padding: '10px', fontFamily: "'Fira Code', monospace" }}>{squad.subScores?.technicalDepth}</td>
+                        <td style={{ padding: '10px', fontFamily: "'Fira Code', monospace" }}>{squad.subScores?.liveDemonstration}</td>
+                        <td style={{ padding: '10px', fontFamily: "'Fira Code', monospace" }}>{squad.subScores?.realWorldImpact}</td>
+                        <td style={{ padding: '10px', fontSize: '11px', color: '#64748B' }}>
+                          {squad.tieBreakReason || '—'}
+                        </td>
+                        <td style={{ padding: '10px' }}>
+                          {matchedPrize?.prize ? (
+                            <span style={{ fontSize: '11px', background: '#DCFCE7', color: '#166534', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
+                              {matchedPrize.prize.icon} {matchedPrize.prize.rankOrTitle}
+                            </span>
+                          ) : (
+                            <span style={{ fontSize: '11px', color: '#94A3B8' }}>Top 5 Finalist</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Audience Choice Award (Independent) */}
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '10px', padding: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                <span style={{ fontSize: '18px' }}>🗳️</span>
+                <h4 style={{ margin: 0, fontFamily: "'Syne', sans-serif", fontSize: '15px', fontWeight: 800 }}>
+                  Audience Choice Award (Independent Participant Voting)
+                </h4>
+              </div>
+              <p style={{ margin: '0 0 10px', fontSize: '12px', color: '#64748B' }}>
+                Audience choice votes from stage presentations are calculated completely separately from the official jury podium.
+              </p>
+              {podiumData?.audienceChoiceWinner ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', background: '#FFFFFF', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1' }}>
+                  <span style={{ fontSize: '20px' }}>👑</span>
+                  <div>
+                    <strong style={{ fontSize: '14px', color: '#0B0F19' }}>
+                      {podiumData.audienceChoiceWinner.teamName}
+                    </strong>
+                    <div style={{ fontSize: '12px', color: '#64748B', fontFamily: "'Fira Code', monospace" }}>
+                      Rating: {podiumData.audienceChoiceWinner.averageRating} / 10 ({podiumData.audienceChoiceWinner.ballotCount} participant ballots)
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ fontSize: '12px', color: '#94A3B8' }}>No participant ballots recorded yet.</div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

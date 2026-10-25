@@ -1,4 +1,14 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import {
+  assignJudgesToSquads,
+  computeGlobalLeaderboard,
+} from './scoring-engine.ts';
+import type {
+  SquadRecord,
+  DomainJudge,
+  EvaluationRecord,
+  PeerRankingRecord
+} from './scoring-engine.ts';
 
 export interface SupabaseEnv {
   SUPABASE_URL?: string;
@@ -42,7 +52,10 @@ const mockStorage = {
     project_feedback_enabled: false,
     presentation_ranking_enabled: false,
     presentation_rankings_published: false,
+    feedback_released: false,
+    feedback_released_at: null,
     presenting_team_id: null,
+
     presentation_ranking_config: {
       mode: 'single',
       scale_min: 1,
@@ -89,6 +102,7 @@ const mockStorage = {
   users: [] as Array<Record<string, unknown>>,
   submissions: [] as Array<Record<string, unknown>>,
   evaluations: [] as Array<Record<string, unknown>>,
+  evaluationCorrections: [] as Array<Record<string, unknown>>,
   presentationRankings: [] as Array<Record<string, unknown>>,
   presentationStages: [
     {
@@ -116,6 +130,7 @@ const mockStorage = {
   ] as Array<Record<string, unknown>>,
   stageJudges: [] as Array<Record<string, unknown>>,
   staffAssignments: [] as Array<Record<string, unknown>>,
+  podiumLocks: [] as Array<Record<string, unknown>>,
   coordinatorAssignments: [] as Array<Record<string, unknown>>,
   operationalIncidents: [] as Array<Record<string, unknown>>,
   coordinatorCapabilities: {} as Record<string, { can_manage_operations: boolean; can_manage_content: boolean; updated_at: string }>,
@@ -881,12 +896,34 @@ export class DatabaseService {
 
   async findPaymentCollection(query: string) {
     this.assertCanExecute();
+    const q = query.trim();
     if (this.isLive && this.client) {
-      const column = /^VAYU\d{2}-SQ-\d+$/i.test(query) ? 'public_id' : 'id';
-      const { data, error } = await this.client.from('teams').select('id, public_id, team_name, captain_name, captain_phone, status, payments(order_id, amount, status, provider, receipt)').eq(column, query).maybeSingle();
-      if (error) throw new Error(error.message); return data;
+      const isPublicId = /^VAYU\d{2}-SQ-\d+$/i.test(q);
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(q);
+      let queryBuilder = this.client
+        .from('teams')
+        .select('id, public_id, team_name, captain_name, captain_phone, status, payments(order_id, amount, status, provider, receipt)');
+
+      if (isPublicId) {
+        queryBuilder = queryBuilder.eq('public_id', q);
+      } else if (isUuid) {
+        queryBuilder = queryBuilder.eq('id', q);
+      } else {
+        queryBuilder = queryBuilder.or(`team_name.ilike.%${q}%,captain_email.ilike.%${q}%,captain_phone.eq.${q}`);
+      }
+
+      const { data, error } = await queryBuilder.order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
     }
-    const team = mockStorage.teams.find((item: any) => item.id === query || item.public_id === query) as any;
+    const cleanQ = q.toLowerCase();
+    const team = mockStorage.teams.find((item: any) =>
+      item.id === q ||
+      item.public_id === q ||
+      (item.team_name && item.team_name.toLowerCase().includes(cleanQ)) ||
+      (item.captain_email && item.captain_email.toLowerCase().includes(cleanQ)) ||
+      (item.captain_phone && item.captain_phone.includes(q))
+    ) as any;
     if (!team) return null;
     return { ...team, payments: mockStorage.payments.filter((item: any) => item.team_id === team.id) };
   }
@@ -1127,6 +1164,29 @@ export class DatabaseService {
 
   async updateConfig(editionSlug: string, updates: Record<string, unknown>) {
     this.assertCanExecute();
+
+    const CANONICAL_STATUSES = [
+      'DRAFT',
+      'REGISTRATION_OPEN',
+      'REGISTRATION_CLOSED',
+      'DEVELOPMENT',
+      'EVALUATION',
+      'FINAL_JURY',
+      'RESULTS_PUBLISHED',
+      'ARCHIVED',
+    ];
+    if (updates.status && !CANONICAL_STATUSES.includes(updates.status as string)) {
+      throw new Error(`Invalid event status '${updates.status}'. Must be one of canonical phases: ${CANONICAL_STATUSES.join(', ')}`);
+    }
+
+    if (updates.feedback_released === true) {
+      const currentConfig = await this.getEventConfig(editionSlug);
+      const targetStatus = (updates.status as string) || currentConfig.status;
+      if (!['RESULTS_PUBLISHED', 'ARCHIVED'].includes(targetStatus)) {
+        throw new Error(`Judge feedback cannot be released before official results are published. Current status: ${targetStatus}`);
+      }
+    }
+
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('event_config')
@@ -1613,6 +1673,65 @@ export class DatabaseService {
     return mockStorage.submissions.find((s: any) => s.team_id === teamId) || null;
   }
 
+  async isJudgeConflictedWithSquad(judgeId: string, teamId: string): Promise<boolean> {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data: judge } = await this.client
+        .from('profiles')
+        .select('email, organization')
+        .eq('id', judgeId)
+        .maybeSingle();
+      if (!judge) return false;
+
+      const { data: team } = await this.client
+        .from('teams')
+        .select(`
+          captain_email, captain_user_id,
+          participants(email, college)
+        `)
+        .eq('id', teamId)
+        .maybeSingle();
+      if (!team) return false;
+
+      if (team.captain_user_id === judgeId) return true;
+      if (team.captain_email && team.captain_email.toLowerCase() === judge.email.toLowerCase()) return true;
+      if (team.participants) {
+        for (const p of team.participants) {
+          if (p.email && p.email.toLowerCase() === judge.email.toLowerCase()) return true;
+          if (
+            judge.organization &&
+            p.college &&
+            judge.organization.trim().toLowerCase() === p.college.trim().toLowerCase() &&
+            judge.organization.trim().length > 3
+          ) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    const judge = mockStorage.profiles.find((p: any) => p.id === judgeId) as any;
+    const team = mockStorage.teams.find((t: any) => t.id === teamId) as any;
+    if (!judge || !team) return false;
+
+    if (team.captain_user_id === judgeId) return true;
+    if (team.captain_email && team.captain_email.toLowerCase() === judge.email.toLowerCase()) return true;
+    const teamParticipants = (mockStorage.participants as any[]).filter((p) => p.team_id === teamId);
+    for (const p of teamParticipants) {
+      if (p.email && p.email.toLowerCase() === judge.email.toLowerCase()) return true;
+      if (
+        judge.organization &&
+        p.college &&
+        judge.organization.trim().toLowerCase() === p.college.trim().toLowerCase() &&
+        judge.organization.trim().length > 3
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   async listTeamsForJudge(judgeId: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
@@ -1622,9 +1741,9 @@ export class DatabaseService {
       const { data: teams, error } = await this.client
         .from('teams')
         .select(`
-          id, team_name, problem_statement_title, solution_medium, status,
+          id, team_name, problem_statement_title, solution_medium, status, table_number, domain_tags,
           submissions(title, summary, github_url, demo_video_url, live_demo_url),
-          evaluations(judge_id, total_score, score_innovation, score_feasibility, score_impact, score_presentation, private_feedback)
+          evaluations(judge_id, total_score, score_innovation, score_feasibility, score_impact, score_presentation, private_feedback, public_feedback, feedback_strengths, feedback_improvements, feedback_next_steps, status)
         `)
         .in('status', ['confirmed', 'checked_in'])
         .in('id', teamIds)
@@ -1632,36 +1751,196 @@ export class DatabaseService {
 
       if (error) throw new Error(`Database error listing teams for judge: ${error.message}`);
 
-      return (teams || []).map((t: any) => ({
-        ...t,
-        myEvaluation: t.evaluations?.find((e: any) => e.judge_id === judgeId) || null,
-      }));
+      const { data: judgeProfile } = await this.client
+        .from('profiles')
+        .select('expertise_domains')
+        .eq('id', judgeId)
+        .maybeSingle();
+      const judgeDomains: string[] = (judgeProfile?.expertise_domains || []).map((d: string) => d.toLowerCase());
+
+      return (teams || []).map((t: any) => {
+        const teamDomains: string[] = t.domain_tags || [];
+        const matched = teamDomains.filter((d: string) => judgeDomains.includes(d.toLowerCase()));
+        return {
+          ...t,
+          table_number: t.table_number || null,
+          domain_tags: teamDomains,
+          matchedExpertise: matched,
+          myEvaluation: t.evaluations?.find((e: any) => e.judge_id === judgeId) || null,
+        };
+      });
     }
 
-    return [];
+    const teamIds = await this.listAssignedTeamIds(judgeId, 'jury');
+    const judgeProfile = mockStorage.profiles.find((p: any) => p.id === judgeId) as any;
+    const judgeDomains: string[] = (judgeProfile?.expertise_domains || []).map((d: string) => d.toLowerCase());
+
+    return (mockStorage.teams as any[])
+      .filter((t) => teamIds.includes(t.id) && ['confirmed', 'checked_in'].includes(t.status))
+      .map((t) => {
+        const sub = (mockStorage.submissions as any[]).find((s) => s.team_id === t.id) || null;
+        const myEval = (mockStorage.evaluations as any[]).find((e) => e.team_id === t.id && e.judge_id === judgeId) || null;
+        const teamDomains: string[] = t.domain_tags || [];
+        const matched = teamDomains.filter((d: string) => judgeDomains.includes(d.toLowerCase()));
+        return {
+          id: t.id,
+          team_name: t.team_name,
+          problem_statement_title: t.problem_statement_title,
+          solution_medium: t.solution_medium,
+          status: t.status,
+          table_number: t.table_number || null,
+          domain_tags: teamDomains,
+          matchedExpertise: matched,
+          submissions: sub ? [sub] : [],
+          myEvaluation: myEval,
+        };
+      });
   }
 
   async submitEvaluation(judgeId: string, editionSlug: string, input: any) {
     this.assertCanExecute();
     const config = await this.getEventConfig(editionSlug);
-    if (config.status !== 'FINAL_JURY') {
-      throw new Error('Jury scoring is unavailable until the event is in FINAL_JURY stage.');
+    if (config.status !== 'FINAL_JURY' && config.status !== 'EVALUATION') {
+      throw new Error('Jury scoring is unavailable until the event is in FINAL_JURY or EVALUATION stage.');
+    }
+    if (await this.isJudgeConflictedWithSquad(judgeId, input.teamId)) {
+      throw new Error('Conflict of interest: You cannot evaluate your own squad.');
     }
     if (!(await this.isAssignedToTeam(input.teamId, judgeId, 'jury'))) {
       throw new Error('You are not assigned to score this squad.');
     }
+
+    const evalStatus = input.status || 'draft';
+
+    // Strict validation for submitted scorecards
+    if (evalStatus === 'submitted') {
+      const scores = [input.scoreInnovation, input.scoreFeasibility, input.scoreImpact, input.scorePresentation];
+      const hasInvalidScores = scores.some((s) => typeof s !== 'number' || isNaN(s) || s < 0 || s > 25);
+      if (hasInvalidScores) {
+        throw new Error('Valid evaluation submission requires complete scores (0-25) across all criteria.');
+      }
+
+      if (
+        !input.feedbackStrengths || input.feedbackStrengths.trim().length < 5 ||
+        !input.feedbackImprovements || input.feedbackImprovements.trim().length < 5 ||
+        !input.feedbackNextSteps || input.feedbackNextSteps.trim().length < 5
+      ) {
+        throw new Error('Valid evaluation submission requires non-empty feedback (minimum 5 characters) for Strengths, Areas for Improvement, and Recommended Next Steps.');
+      }
+    }
+
+    // Check existing evaluation
+    let existingEval: any = null;
+    let existingIdx = -1;
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('evaluations')
+        .select('*')
+        .eq('team_id', input.teamId)
+        .eq('judge_id', judgeId)
+        .maybeSingle();
+      existingEval = data || null;
+    } else {
+      existingIdx = mockStorage.evaluations.findIndex(
+        (e: any) => e.team_id === input.teamId && e.judge_id === judgeId
+      );
+      if (existingIdx >= 0) {
+        existingEval = mockStorage.evaluations[existingIdx];
+      }
+    }
+
+    // Check if podium is locked for this edition
+    const hasPodiumLock = this.isLive && this.client
+      ? await this.client
+          .from('podium_locks')
+          .select('id')
+          .eq('edition_slug', editionSlug)
+          .limit(1)
+          .maybeSingle()
+          .then((r) => Boolean(r.data))
+      : mockStorage.podiumLocks.some((l: any) => l.edition_slug === editionSlug);
+
+    if (existingEval && existingEval.status === 'submitted') {
+      if (hasPodiumLock) {
+        throw new Error('Official podium is locked. Submitted evaluations cannot be modified without an auditable correction procedure.');
+      }
+
+      const isScoresSame =
+        Number(existingEval.score_innovation) === Number(input.scoreInnovation) &&
+        Number(existingEval.score_feasibility) === Number(input.scoreFeasibility) &&
+        Number(existingEval.score_impact) === Number(input.scoreImpact) &&
+        Number(existingEval.score_presentation) === Number(input.scorePresentation) &&
+        (existingEval.feedback_strengths || '') === (input.feedbackStrengths || '') &&
+        (existingEval.feedback_improvements || '') === (input.feedbackImprovements || '') &&
+        (existingEval.feedback_next_steps || '') === (input.feedbackNextSteps || '');
+
+      // Repeated identical submission is deterministic and safe
+      if (isScoresSame) {
+        return existingEval;
+      }
+
+      // If modifying submitted evaluation, require auditable correction reason
+      if (!input.correctionReason || input.correctionReason.trim().length < 5) {
+        throw new Error('Submitted evaluations cannot be silently overwritten. An auditable correction reason (minimum 5 characters) is required.');
+      }
+
+      // Record correction in audit log
+      const correctionRecord = {
+        id: 'corr_' + Math.random().toString(36).substring(2, 10),
+        evaluation_id: existingEval.id,
+        team_id: input.teamId,
+        judge_id: judgeId,
+        edition_slug: editionSlug,
+        prior_values: {
+          score_innovation: existingEval.score_innovation,
+          score_feasibility: existingEval.score_feasibility,
+          score_impact: existingEval.score_impact,
+          score_presentation: existingEval.score_presentation,
+          feedback_strengths: existingEval.feedback_strengths,
+          feedback_improvements: existingEval.feedback_improvements,
+          feedback_next_steps: existingEval.feedback_next_steps,
+          status: existingEval.status,
+        },
+        new_values: {
+          score_innovation: input.scoreInnovation,
+          score_feasibility: input.scoreFeasibility,
+          score_impact: input.scoreImpact,
+          score_presentation: input.scorePresentation,
+          feedback_strengths: input.feedbackStrengths,
+          feedback_improvements: input.feedbackImprovements,
+          feedback_next_steps: input.feedbackNextSteps,
+          status: evalStatus,
+        },
+        actor_id: judgeId,
+        reason: input.correctionReason.trim(),
+        created_at: new Date().toISOString(),
+      };
+
+      if (this.isLive && this.client) {
+        try {
+          await this.client.from('evaluation_corrections').insert(correctionRecord);
+        } catch {}
+      } else {
+        (mockStorage as any).evaluationCorrections = (mockStorage as any).evaluationCorrections || [];
+        (mockStorage as any).evaluationCorrections.push(correctionRecord);
+      }
+    }
+
     const evalData = {
       judge_id: judgeId,
       team_id: input.teamId,
       edition_slug: editionSlug,
-      score_innovation: input.scoreInnovation,
-      score_feasibility: input.scoreFeasibility,
-      score_impact: input.scoreImpact,
-      score_presentation: input.scorePresentation,
+      score_innovation: input.scoreInnovation !== undefined ? input.scoreInnovation : null,
+      score_feasibility: input.scoreFeasibility !== undefined ? input.scoreFeasibility : null,
+      score_impact: input.scoreImpact !== undefined ? input.scoreImpact : null,
+      score_presentation: input.scorePresentation !== undefined ? input.scorePresentation : null,
       stage_id: input.stageId || null,
       private_feedback: input.privateFeedback || null,
       public_feedback: input.publicFeedback || null,
-      status: input.status || 'submitted',
+      feedback_strengths: input.feedbackStrengths || null,
+      feedback_improvements: input.feedbackImprovements || null,
+      feedback_next_steps: input.feedbackNextSteps || null,
+      status: evalStatus,
       updated_at: new Date().toISOString(),
     };
 
@@ -1676,10 +1955,15 @@ export class DatabaseService {
     }
 
     const total =
-      input.scoreInnovation + input.scoreFeasibility + input.scoreImpact + input.scorePresentation;
-    const existingIdx = mockStorage.evaluations.findIndex(
-      (e: any) => e.team_id === input.teamId && e.judge_id === judgeId
-    );
+      input.scoreInnovation !== undefined &&
+      input.scoreFeasibility !== undefined &&
+      input.scoreImpact !== undefined &&
+      input.scorePresentation !== undefined
+        ? Number(input.scoreInnovation) +
+          Number(input.scoreFeasibility) +
+          Number(input.scoreImpact) +
+          Number(input.scorePresentation)
+        : null;
 
     if (existingIdx >= 0) {
       mockStorage.evaluations[existingIdx] = {
@@ -3309,5 +3593,863 @@ export class DatabaseService {
       masterSheet,
     };
   }
+
+  async listJudgesWithExpertise(editionSlug: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('profiles')
+        .select('id, email, full_name, role, organization, expertise_domains')
+        .eq('role', 'judge')
+        .order('full_name', { ascending: true });
+      if (error) throw new Error(`Database error listing judges: ${error.message}`);
+      return (data || []).map((j: any) => ({
+        id: j.id,
+        email: j.email,
+        fullName: j.full_name,
+        organization: j.organization,
+        expertiseDomains: j.expertise_domains || [],
+      }));
+    }
+
+    return (mockStorage.profiles as any[])
+      .filter((p) => p.role === 'judge')
+      .map((p) => ({
+        id: p.id,
+        email: p.email,
+        fullName: p.full_name,
+        organization: p.organization,
+        expertiseDomains: p.expertise_domains || [],
+      }));
+  }
+
+  async updateJudgeExpertise(judgeId: string, domains: string[]) {
+    this.assertCanExecute();
+    const cleanDomains = domains.map((d) => d.trim().toLowerCase()).filter(Boolean);
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('profiles')
+        .update({ expertise_domains: cleanDomains, updated_at: new Date().toISOString() })
+        .eq('id', judgeId)
+        .select()
+        .single();
+      if (error) throw new Error(`Database error updating judge expertise: ${error.message}`);
+      return data;
+    }
+
+    const profile = mockStorage.profiles.find((p: any) => p.id === judgeId) as any;
+    if (!profile) throw new Error(`Judge profile '${judgeId}' not found.`);
+    profile.expertise_domains = cleanDomains;
+    profile.updated_at = new Date().toISOString();
+    return profile;
+  }
+
+  async updateSquadDomains(teamId: string, data: { tableNumber?: string; domainTags: string[] }) {
+    this.assertCanExecute();
+    const cleanTags = data.domainTags.map((t) => t.trim().toLowerCase()).filter(Boolean);
+    const updatePayload: Record<string, any> = {
+      domain_tags: cleanTags,
+      updated_at: new Date().toISOString(),
+    };
+    if (data.tableNumber !== undefined) {
+      updatePayload.table_number = data.tableNumber.trim();
+    }
+
+    if (this.isLive && this.client) {
+      const { data: team, error } = await this.client
+        .from('teams')
+        .update(updatePayload)
+        .eq('id', teamId)
+        .select()
+        .single();
+      if (error) throw new Error(`Database error updating squad domains: ${error.message}`);
+      return team;
+    }
+
+    const team = mockStorage.teams.find((t: any) => t.id === teamId) as any;
+    if (!team) throw new Error(`Squad '${teamId}' not found.`);
+    if (data.tableNumber !== undefined) {
+      team.table_number = data.tableNumber.trim();
+    }
+    team.domain_tags = cleanTags;
+    team.updated_at = new Date().toISOString();
+    return team;
+  }
+
+  async autoAssignDomainJudges(
+    editionSlug: string,
+    options: { minJudgesPerSquad?: number; allowGeneralistFallback?: boolean; maxWorkloadPerJudge?: number } = {},
+    adminId: string
+  ) {
+    this.assertCanExecute();
+    const minJudges = options.minJudgesPerSquad ?? 2;
+    const allowFallback = options.allowGeneralistFallback ?? true;
+
+    // 1. Fetch eligible squads
+    let squads: SquadRecord[] = [];
+    let judges: DomainJudge[] = [];
+    let existingAssignments: Array<{ teamId: string; staffId: string }> = [];
+
+    if (this.isLive && this.client) {
+      const { data: tData } = await this.client
+        .from('teams')
+        .select(`
+          id, team_name, problem_statement_title, solution_medium, status, table_number, domain_tags,
+          captain_email,
+          participants(email, college)
+        `)
+        .eq('edition_slug', editionSlug)
+        .in('status', ['confirmed', 'checked_in']);
+      squads = (tData || []).map((t: any) => ({
+        id: t.id,
+        teamName: t.team_name,
+        problemStatementTitle: t.problem_statement_title,
+        solutionMedium: t.solution_medium,
+        status: t.status,
+        tableNumber: t.table_number,
+        domainTags: t.domain_tags || [],
+        captainEmail: t.captain_email,
+        participants: t.participants || [],
+      }));
+
+      const { data: jData } = await this.client
+        .from('profiles')
+        .select('id, email, full_name, organization, expertise_domains')
+        .eq('role', 'judge');
+      judges = (jData || []).map((j: any) => ({
+        id: j.id,
+        email: j.email,
+        fullName: j.full_name,
+        organization: j.organization,
+        expertiseDomains: j.expertise_domains || [],
+      }));
+
+      const { data: aData } = await this.client
+        .from('team_staff_assignments')
+        .select('team_id, staff_id')
+        .eq('assignment_type', 'jury');
+      existingAssignments = (aData || []).map((a: any) => ({ teamId: a.team_id, staffId: a.staff_id }));
+    } else {
+      squads = (mockStorage.teams as any[])
+        .filter((t) => t.edition_slug === editionSlug && ['confirmed', 'checked_in'].includes(t.status))
+        .map((t) => {
+          const parts = (mockStorage.participants as any[]).filter((p) => p.team_id === t.id);
+          return {
+            id: t.id,
+            teamName: t.team_name,
+            problemStatementTitle: t.problem_statement_title,
+            solutionMedium: t.solution_medium,
+            status: t.status,
+            tableNumber: t.table_number || null,
+            domainTags: t.domain_tags || [],
+            captainEmail: t.captain_email,
+            participants: parts.map((p) => ({ email: p.email, college: p.college })),
+          };
+        });
+
+      judges = (mockStorage.profiles as any[])
+        .filter((p) => p.role === 'judge')
+        .map((p) => ({
+          id: p.id,
+          email: p.email,
+          fullName: p.full_name,
+          organization: p.organization,
+          expertiseDomains: p.expertise_domains || [],
+        }));
+
+      existingAssignments = (mockStorage.staffAssignments as any[])
+        .filter((a) => a.assignment_type === 'jury')
+        .map((a) => ({ teamId: a.team_id, staffId: a.staff_id }));
+    }
+
+    const result = assignJudgesToSquads(squads, judges, existingAssignments, {
+      minJudgesPerSquad: minJudges,
+      allowGeneralistFallback: allowFallback,
+      maxWorkloadPerJudge: options.maxWorkloadPerJudge,
+    });
+
+    // Persist new assignments
+    for (const a of result.assignments) {
+      await this.assignStaffToTeam(a.teamId, a.judgeId, 'jury', adminId);
+    }
+
+    return {
+      success: true,
+      newAssignmentsCount: result.assignments.length,
+      assignments: result.assignments,
+      warnings: result.warnings,
+      workloads: result.workloads,
+      summary: result.squadAssignmentsSummary,
+    };
+  }
+
+  async getJudgingMatrix(editionSlug: string) {
+    this.assertCanExecute();
+    let squads: any[] = [];
+    let judges: any[] = [];
+    let assignments: any[] = [];
+    let evaluations: any[] = [];
+
+    if (this.isLive && this.client) {
+      const { data: tData } = await this.client
+        .from('teams')
+        .select('id, team_name, problem_statement_title, solution_medium, status, table_number, domain_tags')
+        .eq('edition_slug', editionSlug)
+        .in('status', ['confirmed', 'checked_in'])
+        .order('table_number', { ascending: true });
+      squads = tData || [];
+
+      const { data: jData } = await this.client
+        .from('profiles')
+        .select('id, email, full_name, organization, expertise_domains')
+        .eq('role', 'judge');
+      judges = jData || [];
+
+      const { data: aData } = await this.client
+        .from('team_staff_assignments')
+        .select('team_id, staff_id')
+        .eq('assignment_type', 'jury');
+      assignments = aData || [];
+
+      const { data: evData } = await this.client
+        .from('evaluations')
+        .select('id, team_id, judge_id, total_score, status')
+        .eq('edition_slug', editionSlug);
+      evaluations = evData || [];
+    } else {
+      squads = (mockStorage.teams as any[]).filter(
+        (t) => t.edition_slug === editionSlug && ['confirmed', 'checked_in'].includes(t.status)
+      );
+      judges = (mockStorage.profiles as any[]).filter((p) => p.role === 'judge');
+      assignments = (mockStorage.staffAssignments as any[]).filter((a) => a.assignment_type === 'jury');
+      evaluations = (mockStorage.evaluations as any[]).filter((e) => e.edition_slug === editionSlug);
+    }
+
+    const matrix = squads.map((squad) => {
+      const squadDomains: string[] = (squad.domain_tags || []).map((d: string) => d.toLowerCase());
+      const squadAssignments = assignments.filter((a) => a.team_id === squad.id);
+      const assignedJudges = squadAssignments.map((a) => {
+        const j = judges.find((x) => x.id === a.staff_id);
+        const jDomains: string[] = (j?.expertise_domains || []).map((d: string) => d.toLowerCase());
+        const matched = squadDomains.filter((d) => jDomains.includes(d));
+        const ev = evaluations.find((e) => e.team_id === squad.id && e.judge_id === a.staff_id);
+        return {
+          judgeId: a.staff_id,
+          judgeName: j ? j.full_name : 'Unknown Judge',
+          organization: j?.organization || null,
+          isExpertMatch: matched.length > 0,
+          matchedDomains: matched,
+          evaluationStatus: ev ? ev.status : 'pending',
+          score: ev && ev.status === 'submitted' ? Number(ev.total_score) : null,
+        };
+      });
+
+      const completedEvals = assignedJudges.filter((aj) => aj.evaluationStatus === 'submitted').length;
+      const isReady = completedEvals >= 2;
+      const warnings: string[] = [];
+      if (assignedJudges.length < 2) {
+        warnings.push(`Only ${assignedJudges.length}/2 judges assigned.`);
+      }
+      if (completedEvals < 2) {
+        warnings.push(`Only ${completedEvals}/2 evaluations completed.`);
+      }
+
+      return {
+        teamId: squad.id,
+        teamName: squad.team_name,
+        tableNumber: squad.table_number || null,
+        domainTags: squad.domain_tags || [],
+        assignedJudges,
+        assignedCount: assignedJudges.length,
+        completedCount: completedEvals,
+        isReady,
+        warnings,
+      };
+    });
+
+    return {
+      editionSlug,
+      totalSquads: squads.length,
+      totalJudges: judges.length,
+      matrix,
+    };
+  }
+
+  async getGlobalLeaderboard(editionSlug: string) {
+    this.assertCanExecute();
+    let squads: SquadRecord[] = [];
+    let evaluations: EvaluationRecord[] = [];
+    let peerRankings: PeerRankingRecord[] = [];
+
+    if (this.isLive && this.client) {
+      const { data: tData } = await this.client
+        .from('teams')
+        .select('id, team_name, problem_statement_title, solution_medium, status, table_number, domain_tags')
+        .eq('edition_slug', editionSlug)
+        .in('status', ['confirmed', 'checked_in']);
+      squads = (tData || []).map((t: any) => ({
+        id: t.id,
+        teamName: t.team_name,
+        problemStatementTitle: t.problem_statement_title,
+        solutionMedium: t.solution_medium,
+        status: t.status,
+        tableNumber: t.table_number,
+        domainTags: t.domain_tags || [],
+      }));
+
+      const { data: evData } = await this.client
+        .from('evaluations')
+        .select('*')
+        .eq('edition_slug', editionSlug);
+      evaluations = (evData || []).map((e: any) => ({
+        id: e.id,
+        teamId: e.team_id,
+        judgeId: e.judge_id,
+        scoreInnovation: Number(e.score_innovation),
+        scoreFeasibility: Number(e.score_feasibility),
+        scorePresentation: Number(e.score_presentation),
+        scoreImpact: Number(e.score_impact),
+        totalScore: Number(e.total_score),
+        status: e.status,
+        stageId: e.stage_id,
+        feedbackStrengths: e.feedback_strengths,
+        feedbackImprovements: e.feedback_improvements,
+        feedbackNextSteps: e.feedback_next_steps,
+        privateFeedback: e.private_feedback,
+        createdAt: e.created_at,
+        updatedAt: e.updated_at,
+      }));
+
+      const { data: prData } = await this.client
+        .from('squad_presentation_rankings')
+        .select('*')
+        .eq('edition_slug', editionSlug);
+      peerRankings = (prData || []).map((p: any) => ({
+        id: p.id,
+        presentingTeamId: p.presenting_team_id,
+        rankingUserId: p.ranking_user_id,
+        totalScore: Number(p.total_score),
+        stageId: p.stage_id,
+      }));
+    } else {
+      squads = (mockStorage.teams as any[])
+        .filter((t) => t.edition_slug === editionSlug && ['confirmed', 'checked_in'].includes(t.status))
+        .map((t) => ({
+          id: t.id,
+          teamName: t.team_name,
+          problemStatementTitle: t.problem_statement_title,
+          solutionMedium: t.solution_medium,
+          status: t.status,
+          tableNumber: t.table_number || null,
+          domainTags: t.domain_tags || [],
+        }));
+
+      evaluations = (mockStorage.evaluations as any[])
+        .filter((e) => e.edition_slug === editionSlug)
+        .map((e) => ({
+          id: e.id,
+          teamId: e.team_id,
+          judgeId: e.judge_id,
+          scoreInnovation: Number(e.score_innovation),
+          scoreFeasibility: Number(e.score_feasibility),
+          scorePresentation: Number(e.score_presentation),
+          scoreImpact: Number(e.score_impact),
+          totalScore: Number(e.total_score),
+          status: e.status,
+          stageId: e.stage_id,
+          feedbackStrengths: e.feedback_strengths,
+          feedbackImprovements: e.feedback_improvements,
+          feedbackNextSteps: e.feedback_next_steps,
+          privateFeedback: e.private_feedback,
+          createdAt: e.created_at,
+          updatedAt: e.updated_at,
+        }));
+
+      peerRankings = (mockStorage.presentationRankings as any[])
+        .filter((p) => p.edition_slug === editionSlug)
+        .map((p) => ({
+          id: p.id,
+          presentingTeamId: p.presenting_team_id,
+          rankingUserId: p.ranking_user_id,
+          totalScore: Number(p.total_score),
+          stageId: p.stage_id,
+        }));
+    }
+
+    const config = await this.getEventConfig(editionSlug);
+    let judges: any[] = [];
+    if (this.isLive && this.client) {
+      const { data: jData } = await this.client
+        .from('profiles')
+        .select('id, email, full_name, organization, expertise_domains')
+        .eq('role', 'judge');
+      judges = (jData || []).map((j: any) => ({
+        id: j.id,
+        email: j.email,
+        fullName: j.full_name,
+        organization: j.organization,
+        expertiseDomains: j.expertise_domains || [],
+      }));
+    } else {
+      judges = (mockStorage.profiles as any[])
+        .filter((p) => p.role === 'judge')
+        .map((j) => ({
+          id: j.id,
+          email: j.email,
+          fullName: j.full_name,
+          organization: j.organization,
+          expertiseDomains: j.expertise_domains || [],
+        }));
+    }
+
+    return computeGlobalLeaderboard(squads, evaluations, peerRankings, editionSlug, 2, judges, {
+      calibrationPolicyApproved: Boolean((config as any).calibration_policy_approved),
+      allowFallbackReviewsToQualify: Boolean((config as any).allow_fallback_reviews_to_qualify),
+    });
+  }
+
+  async getGlobalTop3(editionSlug: string) {
+    this.assertCanExecute();
+    const leaderboardResult = await this.getGlobalLeaderboard(editionSlug);
+    let prizes: any[] = [];
+    let currentLock: any = null;
+
+    if (this.isLive && this.client) {
+      const { data: pData } = await this.client
+        .from('prizes')
+        .select('*')
+        .eq('edition_slug', editionSlug)
+        .eq('category', 'podium')
+        .order('display_order', { ascending: true });
+      prizes = pData || [];
+
+      const { data: lData } = await this.client
+        .from('podium_locks')
+        .select('*')
+        .eq('edition_slug', editionSlug)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      currentLock = lData || null;
+    } else {
+      prizes = (mockStorage.prizes as any[]).filter(
+        (p) => p.edition_slug === editionSlug && p.category === 'podium'
+      );
+      currentLock = (mockStorage.podiumLocks as any[])
+        .filter((l) => l.edition_slug === editionSlug)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0] || null;
+    }
+
+    const top3Squads = leaderboardResult.leaderboard.slice(0, 3);
+    const prizeMappings = top3Squads.map((squad, idx) => {
+      const matchedPrize = prizes[idx] || null;
+      return {
+        rank: squad.rank,
+        teamId: squad.teamId,
+        teamName: squad.teamName,
+        finalJuryScore: squad.finalJuryScore,
+        prize: matchedPrize
+          ? {
+              id: matchedPrize.id,
+              rankOrTitle: matchedPrize.rank_or_title,
+              cashAmount: matchedPrize.cash_amount,
+              icon: matchedPrize.icon_or_emoji,
+            }
+          : null,
+      };
+    });
+
+    return {
+      editionSlug,
+      isLocked: Boolean(currentLock),
+      lockedPodium: currentLock,
+      readiness: leaderboardResult.readinessForPodiumLock,
+      calibration: leaderboardResult.calibration,
+      top5Preview: leaderboardResult.top5Preview,
+      top3Prizes: prizeMappings,
+      audienceChoiceWinner: leaderboardResult.audienceChoiceRankings[0] || null,
+    };
+  }
+
+  async lockPodiumWinners(
+    adminId: string,
+    editionSlug: string,
+    input: { rubricVersion?: string; scoringMethod?: string; confirmedWinners: Array<{ teamId: string; rank: number; prizeId: string }> }
+  ) {
+    this.assertCanExecute();
+    const config = await this.getEventConfig(editionSlug);
+    if (!['FINAL_JURY', 'EVALUATION', 'RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
+      throw new Error(`Podium locking is only permitted during FINAL_JURY or EVALUATION stages. Current status: ${config.status}`);
+    }
+
+    const leaderboardResult = await this.getGlobalLeaderboard(editionSlug);
+    if (!leaderboardResult.readinessForPodiumLock.isReady) {
+      throw new Error(`Podium lock rejected: ${leaderboardResult.readinessForPodiumLock.blockers.join(' ')}`);
+    }
+
+    // Verify exactly 3 winners
+    if (input.confirmedWinners.length !== 3) {
+      throw new Error('Official podium lock requires exactly 3 confirmed winners.');
+    }
+
+    // Validate prize IDs belong to current event edition
+    let configuredPrizes: any[] = [];
+    if (this.isLive && this.client) {
+      const { data: pData } = await this.client
+        .from('prizes')
+        .select('id, edition_slug, category')
+        .eq('edition_slug', editionSlug);
+      configuredPrizes = pData || [];
+    } else {
+      configuredPrizes = (mockStorage.prizes as any[]).filter(
+        (p) => p.edition_slug === editionSlug
+      );
+    }
+    const validPrizeIds = new Set(configuredPrizes.map((p) => p.id));
+    for (const w of input.confirmedWinners) {
+      if (!validPrizeIds.has(w.prizeId)) {
+        throw new Error(
+          `Invalid prize ID '${w.prizeId}' for edition '${editionSlug}'. Prize must belong to current event edition.`
+        );
+      }
+    }
+
+    // Check existing lock state
+    let existingLock: any = null;
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('podium_locks')
+        .select('*')
+        .eq('edition_slug', editionSlug)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      existingLock = data || null;
+    } else {
+      existingLock = (mockStorage.podiumLocks as any[])
+        .filter((l) => l.edition_slug === editionSlug)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0] || null;
+    }
+
+    if (existingLock) {
+      if (existingLock.is_published) {
+        throw new Error('Official results are already published for this edition. Locked results cannot be altered.');
+      }
+      // Check if duplicate lock request with identical winners
+      const isIdentical =
+        existingLock.prize_mappings?.length === 3 &&
+        input.confirmedWinners.every(
+          (w, idx) =>
+            existingLock.prize_mappings[idx]?.teamId === w.teamId &&
+            existingLock.prize_mappings[idx]?.prizeId === w.prizeId &&
+            existingLock.prize_mappings[idx]?.rank === w.rank
+        );
+      if (isIdentical) {
+        return existingLock;
+      }
+    }
+
+    const lockRecord = {
+      id: 'lock_' + Math.random().toString(36).substring(2, 10),
+      edition_slug: editionSlug,
+      locked_at: new Date().toISOString(),
+      locked_by: adminId,
+      rubric_version: input.rubricVersion || 'v1-standard-100',
+      scoring_method: input.scoringMethod || 'calibrated_jury_mean_with_standard_tiebreaks',
+      ranking_data: leaderboardResult.top5Preview,
+      prize_mappings: input.confirmedWinners,
+      calibration_diagnostics: leaderboardResult.calibration,
+      is_published: false,
+      published_at: null,
+      published_by: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('podium_locks')
+        .insert(lockRecord)
+        .select()
+        .single();
+      if (error) throw new Error(`Database error storing podium lock: ${error.message}`);
+      return data;
+    }
+
+    mockStorage.podiumLocks.push(lockRecord);
+    return lockRecord;
+  }
+
+  async publishOfficialResults(adminId: string, editionSlug: string) {
+    this.assertCanExecute();
+    const publishedAt = new Date().toISOString();
+
+    if (this.isLive && this.client) {
+      const { data: latestLock } = await this.client
+        .from('podium_locks')
+        .select('id')
+        .eq('edition_slug', editionSlug)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!latestLock) {
+        throw new Error('Cannot publish official results before official podium has been locked.');
+      }
+
+      await this.client
+        .from('podium_locks')
+        .update({
+          is_published: true,
+          published_at: publishedAt,
+          published_by: adminId,
+          updated_at: publishedAt,
+        })
+        .eq('id', latestLock.id);
+
+      await this.client
+        .from('event_config')
+        .update({ status: 'RESULTS_PUBLISHED', updated_at: publishedAt })
+        .eq('edition_slug', editionSlug);
+
+      return { success: true, publishedAt };
+    }
+
+    const latestLock = (mockStorage.podiumLocks as any[])
+      .filter((l) => l.edition_slug === editionSlug)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
+
+    if (!latestLock) {
+      throw new Error('Cannot publish official results before official podium has been locked.');
+    }
+
+    latestLock.is_published = true;
+    latestLock.published_at = publishedAt;
+    latestLock.published_by = adminId;
+    latestLock.updated_at = publishedAt;
+
+    mockStorage.config.status = 'RESULTS_PUBLISHED';
+    return { success: true, publishedAt };
+  }
+
+  async getPublicOfficialResults(editionSlug: string) {
+    this.assertCanExecute();
+    const config = await this.getEventConfig(editionSlug);
+    const isPublished = ['RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status);
+
+    if (!isPublished) {
+      return {
+        success: true,
+        isPublished: false,
+        message: 'Official results have not been published yet.',
+        winners: [],
+      };
+    }
+
+    let latestLock: any = null;
+    let prizes: any[] = [];
+    if (this.isLive && this.client) {
+      const { data: lData } = await this.client
+        .from('podium_locks')
+        .select('*')
+        .eq('edition_slug', editionSlug)
+        .eq('is_published', true)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      latestLock = lData || null;
+
+      const { data: pData } = await this.client
+        .from('prizes')
+        .select('*')
+        .eq('edition_slug', editionSlug);
+      prizes = pData || [];
+    } else {
+      latestLock = (mockStorage.podiumLocks as any[])
+        .filter((l) => l.edition_slug === editionSlug && l.is_published)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0] || null;
+      prizes = (mockStorage.prizes as any[]).filter((p) => p.edition_slug === editionSlug);
+    }
+
+    if (!latestLock) {
+      return {
+        success: true,
+        isPublished: true,
+        message: 'Results are published, but official podium lock record is pending.',
+        winners: [],
+      };
+    }
+
+    // Sanitize winners: expose ONLY approved public fields
+    // rank, teamName, solutionMedium, prize { rankOrTitle, cashAmount, icon }, finalJuryScore
+    const prizeMap = new Map(prizes.map((p) => [p.id, p]));
+    const rawWinners = Array.isArray(latestLock.ranking_data) ? latestLock.ranking_data.slice(0, 3) : [];
+    const prizeMappings = Array.isArray(latestLock.prize_mappings) ? latestLock.prize_mappings : [];
+
+    const sanitizedWinners = rawWinners.map((w: any, idx: number) => {
+      const mapping = prizeMappings.find((m: any) => m.teamId === w.teamId || m.rank === w.rank) || prizeMappings[idx];
+      const matchedPrize = mapping ? prizeMap.get(mapping.prizeId) : null;
+      return {
+        rank: w.rank || idx + 1,
+        teamName: w.teamName,
+        solutionMedium: w.solutionMedium || 'hybrid',
+        finalJuryScore: Number(w.finalJuryScore || 0),
+        prize: matchedPrize
+          ? {
+              rankOrTitle: matchedPrize.rank_or_title,
+              cashAmount: matchedPrize.cash_amount,
+              icon: matchedPrize.icon_or_emoji,
+            }
+          : null,
+      };
+    });
+
+    return {
+      success: true,
+      isPublished: true,
+      editionSlug,
+      publishedAt: latestLock.published_at,
+      winners: sanitizedWinners,
+    };
+  }
+
+  async releaseJudgeFeedback(adminId: string, editionSlug: string) {
+    this.assertCanExecute();
+    const config = await this.getEventConfig(editionSlug);
+    if (!['RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
+      throw new Error(`Judge feedback cannot be released before official results are published. Current status: ${config.status}`);
+    }
+
+    const releasedAt = new Date().toISOString();
+    if (this.isLive && this.client) {
+      await this.client
+        .from('event_config')
+        .update({ feedback_released: true, feedback_released_at: releasedAt, updated_at: releasedAt })
+        .eq('edition_slug', editionSlug);
+      return { success: true, feedbackReleasedAt: releasedAt };
+    }
+
+    mockStorage.config.feedback_released = true;
+    (mockStorage.config as any).feedback_released_at = releasedAt;
+    return { success: true, feedbackReleasedAt: releasedAt };
+  }
+
+  async getSquadFeedback(teamId: string, requestingUserId: string, editionSlug: string) {
+    this.assertCanExecute();
+    const config = await this.getEventConfig(editionSlug);
+
+    const isResultsPublished = ['RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status);
+    const isFeedbackReleased = Boolean(config.feedback_released);
+
+    if (!isResultsPublished) {
+      return {
+        gateOpen: false,
+        message: 'Judge feedback will be released once official results are published.',
+        status: config.status,
+        feedbackReleased: false,
+        evaluations: [],
+      };
+    }
+
+    if (!isFeedbackReleased) {
+      return {
+        gateOpen: false,
+        message: 'Official results are published; judge feedback release is pending organizer authorization.',
+        status: config.status,
+        feedbackReleased: false,
+        evaluations: [],
+      };
+    }
+
+    // Check authorization: user must be captain or participant in the squad, or an admin
+    let isAuthorized = false;
+    let evaluations: any[] = [];
+
+    if (this.isLive && this.client) {
+      const { data: userProfile } = await this.client
+        .from('profiles')
+        .select('role, email')
+        .eq('id', requestingUserId)
+        .maybeSingle();
+
+      if (userProfile?.role === 'admin') {
+        isAuthorized = true;
+      } else {
+        const { data: team } = await this.client
+          .from('teams')
+          .select(`
+            captain_user_id, captain_email,
+            participants(email)
+          `)
+          .eq('id', teamId)
+          .maybeSingle();
+
+        if (
+          team?.captain_user_id === requestingUserId ||
+          (team?.captain_email && team.captain_email.toLowerCase() === userProfile?.email?.toLowerCase()) ||
+          team?.participants?.some((p: any) => p.email.toLowerCase() === userProfile?.email?.toLowerCase())
+        ) {
+          isAuthorized = true;
+        }
+      }
+
+      if (!isAuthorized) {
+        throw new Error('Access denied: You can only view feedback for your own squad.');
+      }
+
+      const { data: evData } = await this.client
+        .from('evaluations')
+        .select('id, total_score, score_innovation, score_feasibility, score_presentation, score_impact, feedback_strengths, feedback_improvements, feedback_next_steps, public_feedback, created_at')
+        .eq('team_id', teamId)
+        .eq('status', 'submitted');
+      evaluations = evData || [];
+    } else {
+      const userProfile = mockStorage.profiles.find((p: any) => p.id === requestingUserId) as any;
+      if (userProfile?.role === 'admin') {
+        isAuthorized = true;
+      } else {
+        const team = mockStorage.teams.find((t: any) => t.id === teamId) as any;
+        const participants = (mockStorage.participants as any[]).filter((p) => p.team_id === teamId);
+        if (
+          team?.captain_user_id === requestingUserId ||
+          (team?.captain_email && team.captain_email.toLowerCase() === userProfile?.email?.toLowerCase()) ||
+          participants.some((p) => p.email.toLowerCase() === userProfile?.email?.toLowerCase())
+        ) {
+          isAuthorized = true;
+        }
+      }
+
+      if (!isAuthorized) {
+        throw new Error('Access denied: You can only view feedback for your own squad.');
+      }
+
+      evaluations = (mockStorage.evaluations as any[]).filter(
+        (e) => e.team_id === teamId && e.status === 'submitted'
+      );
+    }
+
+    const safeFeedback = evaluations.map((e, idx) => ({
+      judgeLabel: `Judge #${idx + 1}`,
+      strengths: e.feedback_strengths || 'Strong effort demonstrated.',
+      areasForImprovement: e.feedback_improvements || 'Continue refining the architecture.',
+      improvements: e.feedback_improvements || 'Continue refining the architecture.',
+      recommendedNextSteps: e.feedback_next_steps || 'Conduct benchmarking and expand test coverage.',
+      nextSteps: e.feedback_next_steps || 'Conduct benchmarking and expand test coverage.',
+      publicFeedback: e.public_feedback || null,
+      submittedAt: e.created_at,
+      scores: {
+        total: Number(e.total_score || (Number(e.score_innovation || 0) + Number(e.score_feasibility || 0) + Number(e.score_presentation || 0) + Number(e.score_impact || 0))),
+      },
+    }));
+
+    return {
+      gateOpen: true,
+      teamId,
+      evaluationsCount: safeFeedback.length,
+      feedback: safeFeedback,
+      scorecards: safeFeedback,
+    };
+  }
 }
+
 
