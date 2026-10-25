@@ -1,17 +1,66 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { MentorTeam } from '../types';
 
 interface MentorDeskProps {
   teams: MentorTeam[];
   loading?: boolean;
+  initialTab?: 'roster' | 'tickets';
 }
 
-export default function MentorDesk({ teams, loading }: MentorDeskProps) {
+export default function MentorDesk({ teams, loading, initialTab }: MentorDeskProps) {
+  const [activeTab, setActiveTab] = useState<'roster' | 'tickets'>(initialTab || 'roster');
   const [filterMedium, setFilterMedium] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [savedNotes, setSavedNotes] = useState<Record<string, string>>({});
   const [savingTeamId, setSavingTeamId] = useState<string | null>(null);
+
+  // Tickets state
+  const [tickets, setTickets] = useState<any[]>([]);
+  const [ticketFilter, setTicketFilter] = useState<string>('all');
+  const [resolvingTicketId, setResolvingTicketId] = useState<string | null>(null);
+  const [resolutionNotes, setResolutionNotes] = useState<string>('');
+
+  const loadTickets = () => {
+    fetch('/api/mentor/tickets')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && Array.isArray(d.tickets)) setTickets(d.tickets);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadTickets();
+    const interval = setInterval(loadTickets, 10000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleClaimTicket = async (ticketId: string) => {
+    try {
+      const res = await fetch(`/api/mentor/tickets/${ticketId}/claim`, { method: 'PATCH' });
+      const data = await res.json();
+      if (data.success) loadTickets();
+    } catch (_) {}
+  };
+
+  const handleResolveTicket = async (ticketId: string) => {
+    try {
+      const res = await fetch(`/api/mentor/tickets/${ticketId}/resolve`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resolutionNotes }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setResolvingTicketId(null);
+        setResolutionNotes('');
+        loadTickets();
+      }
+    } catch (_) {}
+  };
+
+  const openTicketsCount = tickets.filter((t) => t.status === 'open').length;
 
   const filteredTeams = teams.filter((t) => {
     const matchesMedium = filterMedium === 'all' || t.medium.toLowerCase() === filterMedium.toLowerCase();
@@ -51,10 +100,10 @@ export default function MentorDesk({ teams, loading }: MentorDeskProps) {
         gap: '16px',
       }}>
         <div>
-          <span style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#D97706', fontWeight: 700 }}>
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#D97706', fontWeight: 700 }}>
             // MENTORSHIP & TECHNICAL ARCHITECTURE DESK
           </span>
-          <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: '17px', fontWeight: 800, margin: '2px 0 0' }}>
+          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '17px', fontWeight: 800, margin: '2px 0 0' }}>
             Active Squad Technical Advisory
           </h2>
           <p style={{ color: '#64748B', fontSize: '12px', margin: '3px 0 0' }}>
@@ -68,15 +117,265 @@ export default function MentorDesk({ teams, loading }: MentorDeskProps) {
           padding: '8px 14px',
           textAlign: 'center',
         }}>
-          <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800, color: '#B45309' }}>
+          <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, color: '#B45309' }}>
             {teams.length}
           </div>
-          <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '10px', color: '#92400E', fontWeight: 700 }}>
+          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#92400E', fontWeight: 700 }}>
             ASSIGNED SQUADS
           </div>
         </div>
       </div>
 
+      {/* Navigation Sub-Tabs */}
+      <div style={{ display: 'flex', gap: '10px' }}>
+        <button
+          type="button"
+          onClick={() => setActiveTab('roster')}
+          style={{
+            padding: '10px 18px',
+            borderRadius: '10px',
+            border: activeTab === 'roster' ? '2px solid #0B0F19' : '1px solid #CBD5E1',
+            background: activeTab === 'roster' ? '#0B0F19' : '#FFFFFF',
+            color: activeTab === 'roster' ? '#FFFFFF' : '#334155',
+            fontSize: '13px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            boxShadow: activeTab === 'roster' ? '3px 3px 0 #FF5500' : 'none',
+          }}
+        >
+          📋 Assigned Squads ({teams.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('tickets')}
+          style={{
+            padding: '10px 18px',
+            borderRadius: '10px',
+            border: activeTab === 'tickets' ? '2px solid #0B0F19' : '1px solid #CBD5E1',
+            background: activeTab === 'tickets' ? '#FF5500' : '#FFFFFF',
+            color: activeTab === 'tickets' ? '#FFFFFF' : '#334155',
+            fontSize: '13px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            boxShadow: activeTab === 'tickets' ? '3px 3px 0 #0B0F19' : 'none',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          <span>🚨 Live Help-Ticket Dispatch</span>
+          {openTicketsCount > 0 && (
+            <span style={{
+              background: activeTab === 'tickets' ? '#FFFFFF' : '#FF5500',
+              color: activeTab === 'tickets' ? '#FF5500' : '#FFFFFF',
+              borderRadius: '20px',
+              padding: '2px 8px',
+              fontSize: '11px',
+              fontWeight: 900,
+            }}>
+              {openTicketsCount} Open
+            </span>
+          )}
+        </button>
+      </div>
+
+      {activeTab === 'tickets' ? (
+        /* LIVE HELP-TICKETS DISPATCH BOARD */
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Domain Filter Bar */}
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '14px',
+            padding: '14px 18px',
+            boxShadow: '3px 3px 0 #0B0F19',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}>
+            <span style={{ fontSize: '11px', fontWeight: 800, color: '#475569', fontFamily: "'JetBrains Mono', monospace", marginRight: '6px' }}>DOMAIN:</span>
+            {['all', 'hardware', 'robotics', 'software', 'ai', 'cloud', 'design'].map((dom) => (
+              <button
+                key={dom}
+                type="button"
+                onClick={() => setTicketFilter(dom)}
+                style={{
+                  padding: '5px 12px',
+                  borderRadius: '6px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  border: ticketFilter === dom ? '1.5px solid #0B0F19' : '1px solid #CBD5E1',
+                  background: ticketFilter === dom ? '#0B0F19' : '#FFFFFF',
+                  color: ticketFilter === dom ? '#FFFFFF' : '#475569',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {dom}
+              </button>
+            ))}
+          </div>
+
+          {/* Tickets Cards */}
+          {tickets.filter(t => ticketFilter === 'all' || t.domain === ticketFilter).length === 0 ? (
+            <div style={{ background: '#FFFFFF', border: '1px dashed #CBD5E1', borderRadius: '14px', padding: '36px', textAlign: 'center', color: '#64748B' }}>
+              <div style={{ fontSize: '28px', marginBottom: '8px' }}>🎉</div>
+              <h3 style={{ margin: 0, fontSize: '16px', color: '#0F172A' }}>Queue Clear!</h3>
+              <p style={{ margin: '4px 0 0', fontSize: '13px' }}>No pending mentor help tickets matching this filter.</p>
+            </div>
+          ) : (
+            tickets
+              .filter(t => ticketFilter === 'all' || t.domain === ticketFilter)
+              .map((ticket) => (
+                <div
+                  key={ticket.id}
+                  style={{
+                    background: '#FFFFFF',
+                    border: '1px solid #CBD5E1',
+                    borderRadius: '14px',
+                    padding: '20px',
+                    boxShadow: '3px 3px 0 #0B0F19',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                        <span style={{
+                          padding: '3px 8px',
+                          borderRadius: '4px',
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          fontFamily: "'JetBrains Mono', monospace",
+                          background: ticket.urgency === 'critical' || ticket.urgency === 'high' ? '#FEE2E2' : '#FEF3C7',
+                          color: ticket.urgency === 'critical' || ticket.urgency === 'high' ? '#B91C1C' : '#92400E',
+                        }}>
+                          URGENCY: {ticket.urgency.toUpperCase()}
+                        </span>
+                        <span style={{
+                          padding: '3px 8px',
+                          borderRadius: '4px',
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          fontFamily: "'JetBrains Mono', monospace",
+                          background: '#E0E7FF',
+                          color: '#3730A3',
+                        }}>
+                          {ticket.domain.toUpperCase()}
+                        </span>
+                        <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>
+                          📍 {ticket.table_number || 'Desk TBA'}
+                        </span>
+                      </div>
+                      <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: 800, color: '#0B0F19' }}>
+                        {ticket.title}
+                      </h3>
+                      <div style={{ fontSize: '12px', color: '#4F46E5', fontWeight: 700, marginBottom: '8px' }}>
+                        Squad: {ticket.squad_name} ({ticket.squad_track})
+                      </div>
+                      <p style={{ margin: 0, fontSize: '13px', color: '#334155', lineHeight: 1.5, maxWidth: '650px' }}>
+                        {ticket.description}
+                      </p>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+                      <span style={{
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        fontSize: '11px',
+                        fontWeight: 800,
+                        fontFamily: "'JetBrains Mono', monospace",
+                        background: ticket.status === 'resolved' ? '#DCFCE7' : ticket.status === 'claimed' ? '#EFF6FF' : '#FEF3C7',
+                        color: ticket.status === 'resolved' ? '#166534' : ticket.status === 'claimed' ? '#1E40AF' : '#B45309',
+                        border: '1px solid #CBD5E1',
+                      }}>
+                        {ticket.status.toUpperCase()}
+                      </span>
+
+                      {ticket.status === 'open' && (
+                        <button
+                          type="button"
+                          onClick={() => handleClaimTicket(ticket.id)}
+                          style={{
+                            padding: '8px 16px',
+                            background: '#0B0F19',
+                            color: '#FFFFFF',
+                            border: 'none',
+                            borderRadius: '8px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            boxShadow: '2px 2px 0 #FF5500',
+                          }}
+                        >
+                          🙋 Claim Ticket
+                        </button>
+                      )}
+
+                      {ticket.status === 'claimed' && resolvingTicketId !== ticket.id && (
+                        <button
+                          type="button"
+                          onClick={() => setResolvingTicketId(ticket.id)}
+                          style={{
+                            padding: '8px 16px',
+                            background: '#15803D',
+                            color: '#FFFFFF',
+                            border: 'none',
+                            borderRadius: '8px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ✓ Mark Resolved
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Resolution Input Drawer */}
+                  {resolvingTicketId === ticket.id && (
+                    <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid #E2E8F0' }}>
+                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
+                        Resolution Guidance & Technical Notes
+                      </label>
+                      <textarea
+                        value={resolutionNotes}
+                        onChange={(e) => setResolutionNotes(e.target.value)}
+                        placeholder="Detail the technical fix or guidance delivered to the squad..."
+                        rows={2}
+                        style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12px', marginBottom: '8px' }}
+                      />
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleResolveTicket(ticket.id)}
+                          style={{ padding: '6px 14px', background: '#166534', color: '#FFF', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          Save & Complete Ticket
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setResolvingTicketId(null)}
+                          style={{ padding: '6px 14px', background: '#E2E8F0', color: '#475569', border: 'none', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {ticket.resolution_notes && (
+                    <div style={{ marginTop: '12px', padding: '10px 14px', background: '#F0FDF4', borderRadius: '6px', border: '1px solid #BBF7D0', fontSize: '12px', color: '#14532D' }}>
+                      <strong>Resolution Note:</strong> {ticket.resolution_notes}
+                    </div>
+                  )}
+                </div>
+              ))
+          )}
+        </div>
+      ) : (
+        <>
       {/* Filter and Search Bar */}
       <div style={{
         background: '#FFFFFF',
@@ -105,7 +404,7 @@ export default function MentorDesk({ teams, loading }: MentorDeskProps) {
                 fontSize: '12px',
                 fontWeight: 700,
                 cursor: 'pointer',
-                fontFamily: "'Fira Code', monospace",
+                fontFamily: "'JetBrains Mono', monospace",
                 textTransform: 'uppercase',
               }}
             >
@@ -143,7 +442,7 @@ export default function MentorDesk({ teams, loading }: MentorDeskProps) {
           boxShadow: '4px 4px 0 #0B0F19',
         }}>
           <div style={{ fontSize: '28px', marginBottom: '8px' }}>🔍</div>
-          <h4 style={{ fontFamily: "'Syne', sans-serif", fontSize: '18px', fontWeight: 800 }}>No Squads Matched</h4>
+          <h4 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800 }}>No Squads Matched</h4>
           <p style={{ color: '#64748B', fontSize: '13.5px', marginTop: '4px' }}>
             No registered teams found matching your search or medium filters.
           </p>
@@ -168,11 +467,11 @@ export default function MentorDesk({ teams, loading }: MentorDeskProps) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    <h3 style={{ fontFamily: "'Syne', sans-serif", fontSize: '20px', fontWeight: 800, margin: 0, color: '#0B0F19' }}>
+                    <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, margin: 0, color: '#0B0F19' }}>
                       {team.teamName}
                     </h3>
                     <span style={{
-                      fontFamily: "'Fira Code', monospace",
+                      fontFamily: "'JetBrains Mono', monospace",
                       fontSize: '11px',
                       fontWeight: 700,
                       padding: '2px 8px',
@@ -185,7 +484,7 @@ export default function MentorDesk({ teams, loading }: MentorDeskProps) {
                       {team.medium}
                     </span>
                     <span style={{
-                      fontFamily: "'Fira Code', monospace",
+                      fontFamily: "'JetBrains Mono', monospace",
                       fontSize: '11px',
                       fontWeight: 700,
                       padding: '2px 8px',
@@ -205,7 +504,7 @@ export default function MentorDesk({ teams, loading }: MentorDeskProps) {
 
                 <div style={{ textAlign: 'right', fontSize: '12px', color: '#64748B' }}>
                   <div>Captain: <strong>{team.captainName}</strong></div>
-                  <div style={{ fontFamily: "'Fira Code', monospace", fontSize: '11px' }}>{team.captainEmail}</div>
+                  <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px' }}>{team.captainEmail}</div>
                 </div>
               </div>
 
@@ -226,7 +525,7 @@ export default function MentorDesk({ teams, loading }: MentorDeskProps) {
               {/* Roster & Colleges */}
               {team.participants && team.participants.length > 0 && (
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <span style={{ fontFamily: "'Fira Code', monospace", fontSize: '11px', color: '#64748B', fontWeight: 700 }}>
+                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B', fontWeight: 700 }}>
                     ROSTER:
                   </span>
                   {team.participants.map((p, idx) => (
@@ -260,7 +559,7 @@ export default function MentorDesk({ teams, loading }: MentorDeskProps) {
                   gap: '10px',
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                    <div style={{ fontFamily: "'Syne', sans-serif", fontSize: '14px', fontWeight: 800, color: '#166534' }}>
+                    <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '14px', fontWeight: 800, color: '#166534' }}>
                       PROJECT: {team.submission.title}
                     </div>
                     <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
@@ -341,7 +640,7 @@ export default function MentorDesk({ teams, loading }: MentorDeskProps) {
                         <span
                           key={idx}
                           style={{
-                            fontFamily: "'Fira Code', monospace",
+                            fontFamily: "'JetBrains Mono', monospace",
                             fontSize: '11px',
                             background: '#DCFCE7',
                             color: '#15803D',
@@ -377,7 +676,7 @@ export default function MentorDesk({ teams, loading }: MentorDeskProps) {
                 padding: '14px 18px',
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontFamily: "'Fira Code', monospace", fontSize: '11.5px', fontWeight: 700, color: '#B45309' }}>
+                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11.5px', fontWeight: 700, color: '#B45309' }}>
                     MENTOR GUIDANCE & ADVISORY NOTE
                   </span>
                   {savedNotes[team.id] && (
@@ -426,6 +725,8 @@ export default function MentorDesk({ teams, loading }: MentorDeskProps) {
             </div>
           ))}
         </div>
+      )}
+      </>
       )}
     </div>
   );
