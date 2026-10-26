@@ -694,7 +694,145 @@ export const mockStorage = {
     target_registrations: 500,
     frozen: false,
     frozen_at: null,
+    public_display_mode: 'recognition',
+    public_display_label: 'Campus Spotlight',
+    show_rank_numbers_in_top10: true,
+    spotlight_college_id: 'col-chalapathi-univ',
+    spotlight_headline: 'Host University & State Leader',
+    spotlight_text: 'Chalapathi University leads statewide institutional innovation hosting over 40+ engineering campuses at VAYUTHON 2026.',
+    spotlight_image_url: '/banners/banner_hackathon_kickoff.jpg',
   },
+  awardCategories: [
+    {
+      id: 'best-small-college',
+      name: 'Best Small College',
+      description: 'Highest verified participation among colleges with under 2,000 students.',
+      rule_type: 'auto',
+      rule_config: { threshold: 2000 },
+      eligibility_notes: 'Colleges with student strength under 2,000.',
+      active: true,
+      display_order: 1,
+    },
+    {
+      id: 'highest-per-capita',
+      name: 'Highest Participation per 100 Students',
+      description: 'Highest verified participant ratio relative to total student enrollment.',
+      rule_type: 'auto',
+      rule_config: { min_strength: 500 },
+      eligibility_notes: 'Requires confirmed campus student strength.',
+      active: true,
+      display_order: 2,
+    },
+    {
+      id: 'most-improved',
+      name: 'Most Improved Campus',
+      description: 'Highest verified participant gain over the recent 7-day period.',
+      rule_type: 'auto',
+      rule_config: { window_days: 7 },
+      eligibility_notes: 'Snapshot comparison over 7 days.',
+      active: true,
+      display_order: 3,
+    },
+    {
+      id: 'early-bird',
+      name: 'Early Bird Campus Champion',
+      description: 'Fastest institutional squad mobilization and registration pace.',
+      rule_type: 'auto',
+      rule_config: { milestone: 20 },
+      eligibility_notes: 'First institutions to reach active builder squad milestones.',
+      active: true,
+      display_order: 4,
+    },
+    {
+      id: 'most-hardware-teams',
+      name: 'Hardware & Robotics Vanguard',
+      description: 'Most hardware, robotics, and cyber-physical hybrid builder squads.',
+      rule_type: 'auto',
+      rule_config: { mediums: ['hardware', 'hybrid'] },
+      eligibility_notes: 'Physical hardware and connected robotics squads.',
+      active: true,
+      display_order: 5,
+    },
+    {
+      id: 'most-diverse-participation',
+      name: 'Most Diverse Innovation Participation',
+      description: 'Active builder squads spanning the highest number of distinct challenge themes.',
+      rule_type: 'auto',
+      rule_config: {},
+      eligibility_notes: 'Spanning across 10 sparks and Open Innovation.',
+      active: true,
+      display_order: 6,
+    },
+    {
+      id: 'best-faculty-coordinator',
+      name: 'Best Faculty Coordinator',
+      description: 'Exemplary leadership, student mentorship, and academic mobilization.',
+      rule_type: 'manual',
+      rule_config: {},
+      eligibility_notes: 'Selected by organising committee.',
+      active: true,
+      display_order: 7,
+    },
+    {
+      id: 'outstanding-partner-college',
+      name: 'Outstanding Partner College',
+      description: 'Institutional excellence in supporting student innovation and research culture.',
+      rule_type: 'manual',
+      rule_config: {},
+      eligibility_notes: 'Selected by organising committee.',
+      active: true,
+      display_order: 8,
+    },
+    {
+      id: 'rural-innovation-champion',
+      name: 'Rural Innovation Champion',
+      description: 'High impact grassroots projects addressing rural development and agriculture.',
+      rule_type: 'manual',
+      rule_config: {},
+      eligibility_notes: 'Selected based on community impact.',
+      active: true,
+      display_order: 9,
+    },
+  ] as Array<Record<string, unknown>>,
+  awards: [] as Array<Record<string, unknown>>,
+  eventCredibilityContent: {
+    host_university: {
+      name: 'Chalapathi University',
+      city: 'Guntur',
+      state: 'Andhra Pradesh',
+      venue_address: 'Chalapathi University Campus, AR Nagar, Mothadaka, Guntur - 522016',
+      host_endorsement_letter_url: '/docs/host-university-endorsement.pdf',
+    },
+    official_invitation: {
+      title: 'Official Hackathon Invitation & Institutional Circular',
+      pdf_download_url: '/docs/vayuthon-2026-official-invitation.pdf',
+      signatory: 'GenMitra Innovations LLP & Chalapathi University Host Committee',
+    },
+    safety_summary: {
+      womens_safety_arrangements: 'Dedicated secure residential zones, 24/7 internal female security wardens, verified faculty coordinator desk, emergency helpline.',
+      medical_assistance: 'On-site medical emergency desk, ambulance on stand-by, partnership with Chalapathi Institute of Medical Sciences (CIMS).',
+      travel_logistics: 'Shuttle pickup points from Guntur Junction and Vijayawada Railway Station for participating squads.',
+    },
+    verified_contacts: {
+      organizer: 'GenMitra Innovations LLP',
+      convenor: 'Dean of Student Affairs & Innovation Cell',
+      helpline_phone: '+91 7399994699',
+      helpline_email: 'vayuthon@genmitra.com',
+      verification_portal: 'https://vayuthon.genmitra.com/verify',
+    },
+    testimonials: [
+      {
+        name: 'Dr. K. Srinivas',
+        role: 'Dean of Engineering, JNTU Kakinada',
+        quote: 'VAYUTHON offers our student innovators real-world challenges, deep-tech mentorship, and a platform to build impactful prototypes.',
+      },
+      {
+        name: 'Prof. R. Ananya',
+        role: 'Head of Innovation & IPR, Chalapathi University',
+        quote: 'A collaborative campus recognition model that celebrates every student and faculty mentor.',
+      },
+    ],
+  } as Record<string, any>,
   leaderboardSnapshots: [] as Array<Record<string, unknown>>,
   leaderboardAuditLogs: [] as Array<Record<string, unknown>>,
 };
@@ -6020,6 +6158,18 @@ export class DatabaseService {
       student_strength: strength,
       size_category: sizeCategory,
       status: input.status || 'approved',
+      partner_status: input.partnerStatus || 'interested',
+      principal_name: input.principalName || null,
+      principal_designation: input.principalDesignation || null,
+      coordinator_name: input.coordinatorName || null,
+      coordinator_email: input.coordinatorEmail || null,
+      coordinator_phone: input.coordinatorPhone || null,
+      logo_consent: Boolean(input.logoConsent),
+      logo_consent_at: input.logoConsent ? new Date().toISOString() : null,
+      milestone_target: input.milestoneTarget || 50,
+      circular_issued: false,
+      kit_sent: false,
+      coordinator_access_token: `coord-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -6108,6 +6258,19 @@ export class DatabaseService {
     if (updates.logoUrl !== undefined) col.logo_url = updates.logoUrl?.trim() || null;
     if (updates.aliases) col.aliases = updates.aliases;
     if (updates.status) col.status = updates.status;
+    if (updates.partnerStatus) col.partner_status = updates.partnerStatus;
+    if (updates.principalName !== undefined) col.principal_name = updates.principalName;
+    if (updates.principalDesignation !== undefined) col.principal_designation = updates.principalDesignation;
+    if (updates.coordinatorName !== undefined) col.coordinator_name = updates.coordinatorName;
+    if (updates.coordinatorEmail !== undefined) col.coordinator_email = updates.coordinatorEmail;
+    if (updates.coordinatorPhone !== undefined) col.coordinator_phone = updates.coordinatorPhone;
+    if (updates.logoConsent !== undefined) {
+      col.logo_consent = updates.logoConsent;
+      col.logo_consent_at = updates.logoConsent ? new Date().toISOString() : null;
+    }
+    if (updates.milestoneTarget !== undefined) col.milestone_target = updates.milestoneTarget;
+    if (updates.circularIssued !== undefined) col.circular_issued = updates.circularIssued;
+    if (updates.kitSent !== undefined) col.kit_sent = updates.kitSent;
     if (updates.studentStrength !== undefined) {
       col.student_strength = updates.studentStrength;
       col.size_category = updates.studentStrength !== null && updates.studentStrength >= threshold ? 'large' : 'small';
@@ -6257,6 +6420,13 @@ export class DatabaseService {
           minVerifiedToAppear: data.min_verified_to_appear,
           targetRegistrations: data.target_registrations || 500,
           frozen: Boolean(data.frozen),
+          publicDisplayMode: data.public_display_mode || 'recognition',
+          publicDisplayLabel: data.public_display_label || 'Campus Spotlight',
+          showRankNumbersInTop10: data.show_rank_numbers_in_top10 ?? true,
+          spotlightCollegeId: data.spotlight_college_id || null,
+          spotlightHeadline: data.spotlight_headline || null,
+          spotlightText: data.spotlight_text || null,
+          spotlightImageUrl: data.spotlight_image_url || null,
         };
       }
     }
@@ -6270,6 +6440,13 @@ export class DatabaseService {
       minVerifiedToAppear: cfg.min_verified_to_appear,
       targetRegistrations: cfg.target_registrations || 500,
       frozen: Boolean(cfg.frozen),
+      publicDisplayMode: cfg.public_display_mode || 'recognition',
+      publicDisplayLabel: cfg.public_display_label || 'Campus Spotlight',
+      showRankNumbersInTop10: cfg.show_rank_numbers_in_top10 ?? true,
+      spotlightCollegeId: cfg.spotlight_college_id || null,
+      spotlightHeadline: cfg.spotlight_headline || null,
+      spotlightText: cfg.spotlight_text || null,
+      spotlightImageUrl: cfg.spotlight_image_url || null,
     };
   }
 
@@ -6294,6 +6471,13 @@ export class DatabaseService {
           target_registrations: updated.targetRegistrations,
           frozen: updated.frozen,
           frozen_at: updated.frozen ? new Date().toISOString() : null,
+          public_display_mode: updated.publicDisplayMode,
+          public_display_label: updated.publicDisplayLabel,
+          show_rank_numbers_in_top10: updated.showRankNumbersInTop10,
+          spotlight_college_id: updated.spotlightCollegeId,
+          spotlight_headline: updated.spotlightHeadline,
+          spotlight_text: updated.spotlightText,
+          spotlight_image_url: updated.spotlightImageUrl,
           updated_at: new Date().toISOString(),
         });
       if (error) throw new Error(`Failed to update config: ${error.message}`);
@@ -6307,6 +6491,13 @@ export class DatabaseService {
         target_registrations: updated.targetRegistrations,
         frozen: updated.frozen,
         frozen_at: updated.frozen ? new Date().toISOString() : null,
+        public_display_mode: updated.publicDisplayMode,
+        public_display_label: updated.publicDisplayLabel,
+        show_rank_numbers_in_top10: updated.showRankNumbersInTop10,
+        spotlight_college_id: updated.spotlightCollegeId,
+        spotlight_headline: updated.spotlightHeadline,
+        spotlight_text: updated.spotlightText,
+        spotlight_image_url: updated.spotlightImageUrl,
       });
     }
 
@@ -6328,12 +6519,14 @@ export class DatabaseService {
     limit?: number;
     offset?: number;
     query?: string;
+    isAdmin?: boolean;
   }) {
     this.assertCanExecute();
     const scope = params.scope || 'overall';
     const limit = params.limit ?? 50;
     const offset = params.offset ?? 0;
     const query = (params.query || '').toLowerCase().trim();
+    const isAdmin = Boolean(params.isAdmin);
 
     const config = await this.getLeaderboardConfig();
     const colleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
@@ -6374,16 +6567,43 @@ export class DatabaseService {
       );
     }
 
-    const total = rankings.length;
-    const paginated = rankings.slice(offset, offset + limit);
+    // Apply public recognition filtering: in recognition mode, non-admin views only see top 10
+    const filteredRankings = LeaderboardEngine.filterPublicRankings(rankings, config, isAdmin);
+
+    const total = filteredRankings.length;
+    const paginated = filteredRankings.slice(offset, offset + limit);
 
     // Compute aggregate milestone progress
     const verifiedBuildersCount = participants.filter((p) => p.verification_status === 'verified').length;
+
+    // Load Partner Wall (alphabetical, zero scores/ranks) for recognition mode
+    const partnerWall = (await this.getPartnerWallColleges());
+
+    // Spotlight college of the week
+    let spotlightCollege = null;
+    if (config.spotlightCollegeId) {
+      const found = colleges.find((c) => c.id === config.spotlightCollegeId);
+      if (found) {
+        spotlightCollege = {
+          collegeId: found.id,
+          collegeName: found.name,
+          city: found.city,
+          state: found.state,
+          logoUrl: found.logo_url,
+          headline: config.spotlightHeadline || 'Spotlight Campus of the Week',
+          text: config.spotlightText || 'Recognized for active innovation culture and student participation in VAYUTHON 2026.',
+          imageUrl: config.spotlightImageUrl || found.logo_url || '/banners/banner_hackathon_kickoff.jpg',
+        };
+      }
+    }
 
     return {
       success: true,
       scope,
       themeSlug: params.themeSlug || null,
+      publicDisplayMode: config.publicDisplayMode,
+      publicDisplayLabel: config.publicDisplayLabel,
+      showRankNumbersInTop10: config.showRankNumbersInTop10,
       total,
       limit,
       offset,
@@ -6392,10 +6612,12 @@ export class DatabaseService {
       verifiedBuildersCount,
       lastUpdated: new Date().toISOString(),
       rankings: paginated,
+      partnerWall,
+      spotlightCollege,
     };
   }
 
-  async getLeaderboardCollegeDetail(collegeId: string): Promise<CollegeDetailResponse> {
+  async getLeaderboardCollegeDetail(collegeId: string, isAdmin: boolean = false): Promise<CollegeDetailResponse> {
     this.assertCanExecute();
     const college = await this.getCollegeById(collegeId);
     if (!college) throw new Error(`College ${collegeId} not found`);
@@ -6419,7 +6641,528 @@ export class DatabaseService {
       allColleges,
       participants,
       config,
+      isAdmin,
     });
+  }
+
+  /**
+   * Retrieves all approved partner colleges in alphabetical order with logo consent.
+   * Strips all ranks, scores, and participant counts so every college appears equally.
+   */
+  async getPartnerWallColleges() {
+    this.assertCanExecute();
+    let colleges: any[] = [];
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('colleges')
+        .select('id, name, city, state, logo_url, partner_status, logo_consent')
+        .eq('status', 'approved')
+        .order('name', { ascending: true });
+      colleges = data || [];
+    } else {
+      colleges = (mockStorage.colleges as any[])
+        .filter((c) => c.status === 'approved')
+        .sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    return colleges.map((c) => ({
+      id: c.id,
+      name: c.name,
+      city: c.city || null,
+      state: c.state || null,
+      logoUrl: c.logo_url || null,
+      partnerStatus: c.partner_status || 'partner',
+    }));
+  }
+
+  /**
+   * Onboards a partner college from the institutional partner form.
+   */
+  async onboardPartnerCollege(params: {
+    collegeId?: string;
+    collegeName: string;
+    city?: string;
+    state?: string;
+    principalName: string;
+    principalDesignation: string;
+    coordinatorName: string;
+    coordinatorEmail: string;
+    coordinatorPhone: string;
+    logoUrl?: string;
+    logoConsent: boolean;
+  }) {
+    this.assertCanExecute();
+    const cleanName = params.collegeName.trim();
+    const norm = cleanName.toLowerCase().replace(/[.,/#!$%^&*;:{}=\-_`~()'"]/g, '').replace(/\s+/g, ' ').trim();
+    const coordinatorToken = `coord-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+
+    let targetCollege: any = null;
+    if (params.collegeId) {
+      targetCollege = await this.getCollegeById(params.collegeId);
+    }
+    if (!targetCollege) {
+      const existing = (mockStorage.colleges as any[]).find((c) => c.normalized_name === norm);
+      if (existing) targetCollege = existing;
+    }
+
+    if (targetCollege) {
+      // Update existing college with partner application details
+      return this.updateCollege(targetCollege.id, {
+        partnerStatus: 'interested',
+        principalName: params.principalName,
+        principalDesignation: params.principalDesignation,
+        coordinatorName: params.coordinatorName,
+        coordinatorEmail: params.coordinatorEmail,
+        coordinatorPhone: params.coordinatorPhone,
+        logoConsent: params.logoConsent,
+        logoUrl: params.logoUrl || targetCollege.logo_url,
+        city: params.city || targetCollege.city,
+        state: params.state || targetCollege.state,
+      });
+    }
+
+    // Create new college record with 'interested' partner status
+    return this.createCollege({
+      name: cleanName,
+      city: params.city,
+      state: params.state,
+      logoUrl: params.logoUrl,
+      status: 'approved',
+      partnerStatus: 'interested',
+      principalName: params.principalName,
+      principalDesignation: params.principalDesignation,
+      coordinatorName: params.coordinatorName,
+      coordinatorEmail: params.coordinatorEmail,
+      coordinatorPhone: params.coordinatorPhone,
+      logoConsent: params.logoConsent,
+      milestoneTarget: 50,
+    });
+  }
+
+  /**
+   * Retrieves isolated coordinator dashboard metrics by private magic token.
+   * Completely isolated: never exposes relative ranks, peer metrics, or comparisons.
+   */
+  async getCollegePrivateDashboard(token: string): Promise<any> {
+    this.assertCanExecute();
+    let college: any = null;
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('colleges')
+        .select('*')
+        .eq('coordinator_access_token', token)
+        .maybeSingle();
+      college = data;
+    } else {
+      college = (mockStorage.colleges as any[]).find(
+        (c) => c.coordinator_access_token === token || c.id === token
+      );
+    }
+
+    if (!college) {
+      throw new Error('Invalid or expired coordinator access link');
+    }
+
+    // Load participants
+    let participants: any[] = [];
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('participants')
+        .select('id, college_id, verification_status, theme, idea_submitted, attendance_confirmed, team_id')
+        .eq('edition_slug', '2026');
+      participants = data || [];
+    } else {
+      participants = mockStorage.participants as any[];
+    }
+
+    const collegeParticipants = participants.filter((p) => p.college_id === college.id);
+    const verifiedParticipants = collegeParticipants.filter((p) => p.verification_status === 'verified').length;
+    const teamIds = new Set(collegeParticipants.map((p) => p.team_id).filter(Boolean));
+    const ideaSubmissions = collegeParticipants.filter((p) => p.idea_submitted).length;
+    const confirmedAttendances = collegeParticipants.filter((p) => p.attendance_confirmed).length;
+
+    const themeBreakdown: Record<string, number> = {};
+    for (const p of collegeParticipants) {
+      if (p.verification_status === 'verified') {
+        const t = p.theme || 'Open Innovation';
+        themeBreakdown[t] = (themeBreakdown[t] || 0) + 1;
+      }
+    }
+
+    const milestoneTarget = college.milestone_target || 50;
+    const milestoneProgressPercent = Math.min(100, Math.round((verifiedParticipants / milestoneTarget) * 100));
+    const nextMilestoneRemaining = Math.max(0, milestoneTarget - verifiedParticipants);
+
+    // Calculate awards for this college only
+    const config = await this.getLeaderboardConfig();
+    const allColleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
+    const autoAwards = LeaderboardEngine.calculateAutoAwards({
+      colleges: allColleges,
+      participants,
+      config,
+    });
+
+    const leadingAwards = autoAwards
+      .filter((a) => a.leadingCollegeId === college.id)
+      .map((a) => ({
+        categoryId: a.categoryId,
+        categoryName: a.categoryName,
+        description: a.description,
+        status: 'leading' as const,
+      }));
+
+    // Published awards from awards table
+    let publishedAwards: any[] = [];
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('awards')
+        .select('category_id, note, awarded_at, award_categories(name)')
+        .eq('college_id', college.id)
+        .eq('published', true);
+      publishedAwards = (data || []).map((x: any) => ({
+        categoryId: x.category_id,
+        categoryName: x.award_categories?.name || x.category_id,
+        note: x.note,
+        awardedAt: x.awarded_at,
+      }));
+    } else {
+      publishedAwards = (mockStorage.awards as any[])
+        .filter((a) => a.college_id === college.id && a.published)
+        .map((a) => {
+          const cat = (mockStorage.awardCategories as any[]).find((c) => c.id === a.category_id);
+          return {
+            categoryId: a.category_id,
+            categoryName: cat?.name || a.category_id,
+            note: a.note,
+            awardedAt: a.awarded_at,
+          };
+        });
+    }
+
+    return {
+      college: {
+        id: college.id,
+        name: college.name,
+        city: college.city || null,
+        state: college.state || null,
+        logoUrl: college.logo_url || null,
+        partnerStatus: college.partner_status || 'partner',
+        principalName: college.principal_name || null,
+        principalDesignation: college.principal_designation || null,
+        coordinatorName: college.coordinator_name || null,
+        coordinatorEmail: college.coordinator_email || null,
+        coordinatorPhone: college.coordinator_phone || null,
+        milestoneTarget,
+        circularIssued: Boolean(college.circular_issued),
+        kitSent: Boolean(college.kit_sent),
+      },
+      metrics: {
+        verifiedParticipants,
+        registeredTeams: teamIds.size,
+        ideaSubmissions,
+        confirmedAttendances,
+        milestoneTarget,
+        milestoneProgressPercent,
+        nextMilestoneRemaining,
+      },
+      themeBreakdown,
+      leadingAwards,
+      publishedAwards,
+    };
+  }
+
+  // ============================================================================
+  // Awards Module & Recognition Methods
+  // ============================================================================
+
+  async getAwardCategories() {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('award_categories')
+        .select('*')
+        .order('display_order', { ascending: true });
+      return data || [];
+    }
+    return (mockStorage.awardCategories as any[]).sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
+  }
+
+  async createAwardCategory(params: {
+    id: string;
+    name: string;
+    description: string;
+    ruleType: 'auto' | 'manual';
+    ruleConfig?: Record<string, any>;
+    eligibilityNotes?: string;
+    active?: boolean;
+    displayOrder?: number;
+  }) {
+    this.assertCanExecute();
+    const record = {
+      id: params.id.trim(),
+      name: params.name.trim(),
+      description: params.description.trim(),
+      rule_type: params.ruleType,
+      rule_config: params.ruleConfig || {},
+      eligibility_notes: params.eligibilityNotes || null,
+      active: params.active ?? true,
+      display_order: params.displayOrder ?? 0,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('award_categories')
+        .insert(record)
+        .select()
+        .single();
+      if (error) throw new Error(`Failed to create award category: ${error.message}`);
+      return data;
+    }
+    mockStorage.awardCategories.push(record);
+    return record;
+  }
+
+  async updateAwardCategory(id: string, updates: Partial<any>) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('award_categories')
+        .update({ ...updates, updated_at: new Date().toISOString() })
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) throw new Error(`Failed to update category: ${error.message}`);
+      return data;
+    }
+    const cat = (mockStorage.awardCategories as any[]).find((c) => c.id === id);
+    if (!cat) throw new Error(`Award category ${id} not found`);
+    Object.assign(cat, updates, { updated_at: new Date().toISOString() });
+    return cat;
+  }
+
+  async deleteAwardCategory(id: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { error } = await this.client.from('award_categories').delete().eq('id', id);
+      if (error) throw new Error(`Failed to delete category: ${error.message}`);
+    } else {
+      mockStorage.awardCategories = (mockStorage.awardCategories as any[]).filter((c) => c.id !== id);
+    }
+    return { success: true };
+  }
+
+  async getAwards(publishedOnly = false) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      let query = this.client
+        .from('awards')
+        .select('*, colleges(name, city, state, logo_url), award_categories(name, description, rule_type)');
+      if (publishedOnly) {
+        query = query.eq('published', true);
+      }
+      const { data } = await query;
+      return (data || []).map((a: any) => ({
+        id: a.id,
+        categoryId: a.category_id,
+        categoryName: a.award_categories?.name || a.category_id,
+        categoryDescription: a.award_categories?.description,
+        collegeId: a.college_id,
+        collegeName: a.colleges?.name || a.college_id,
+        city: a.colleges?.city,
+        state: a.colleges?.state,
+        logoUrl: a.colleges?.logo_url,
+        awardedAt: a.awarded_at,
+        note: a.note,
+        published: Boolean(a.published),
+        certificateGenerated: Boolean(a.certificate_generated),
+      }));
+    }
+
+    let list = mockStorage.awards as any[];
+    if (publishedOnly) {
+      list = list.filter((a) => a.published);
+    }
+    return list.map((a) => {
+      const col = (mockStorage.colleges as any[]).find((c) => c.id === a.college_id);
+      const cat = (mockStorage.awardCategories as any[]).find((c) => c.id === a.category_id);
+      return {
+        id: a.id,
+        categoryId: a.category_id,
+        categoryName: cat?.name || a.category_id,
+        categoryDescription: cat?.description,
+        collegeId: a.college_id,
+        collegeName: col?.name || a.college_id,
+        city: col?.city,
+        state: col?.state,
+        logoUrl: col?.logo_url,
+        awardedAt: a.awarded_at,
+        note: a.note,
+        published: Boolean(a.published),
+        certificateGenerated: Boolean(a.certificate_generated),
+      };
+    });
+  }
+
+  async assignAward(params: {
+    categoryId: string;
+    collegeId: string;
+    note?: string;
+    published?: boolean;
+    actorId?: string;
+  }) {
+    this.assertCanExecute();
+    const college = await this.getCollegeById(params.collegeId);
+    if (!college) throw new Error(`College ${params.collegeId} not found`);
+
+    const awardRecord = {
+      id: `awd-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      category_id: params.categoryId,
+      college_id: params.collegeId,
+      awarded_at: new Date().toISOString(),
+      note: params.note || null,
+      published: params.published ?? false,
+      certificate_generated: false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('awards')
+        .upsert(awardRecord, { onConflict: 'category_id,college_id' })
+        .select()
+        .single();
+      if (error) throw new Error(`Failed to assign award: ${error.message}`);
+    } else {
+      const existingIdx = (mockStorage.awards as any[]).findIndex(
+        (a) => a.category_id === params.categoryId && a.college_id === params.collegeId
+      );
+      if (existingIdx >= 0) {
+        mockStorage.awards[existingIdx] = { ...mockStorage.awards[existingIdx], ...awardRecord };
+      } else {
+        mockStorage.awards.push(awardRecord);
+      }
+    }
+
+    await this.logLeaderboardAudit({
+      actorId: params.actorId,
+      action: 'ASSIGN_AWARD',
+      targetType: 'award',
+      targetId: params.categoryId,
+      reason: `Assigned award category '${params.categoryId}' to ${college.name}`,
+      details: params,
+    });
+
+    return awardRecord;
+  }
+
+  async publishAwards(categoryIds?: string[], actorId?: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      let query = this.client.from('awards').update({ published: true });
+      if (categoryIds && categoryIds.length > 0) {
+        query = query.in('category_id', categoryIds);
+      }
+      const { error } = await query;
+      if (error) throw new Error(`Failed to publish awards: ${error.message}`);
+    } else {
+      (mockStorage.awards as any[]).forEach((a) => {
+        if (!categoryIds || categoryIds.includes(a.category_id)) {
+          a.published = true;
+        }
+      });
+    }
+
+    await this.logLeaderboardAudit({
+      actorId,
+      action: 'PUBLISH_AWARDS',
+      targetType: 'award',
+      targetId: 'all',
+      reason: 'Published awards to public view',
+      details: { categoryIds: categoryIds || 'all' },
+    });
+
+    return { success: true };
+  }
+
+  /**
+   * Coverage Matrix helper: ensures every single partner college receives recognition.
+   */
+  async getAwardsCoverage() {
+    this.assertCanExecute();
+    const colleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
+    const awards = await this.getAwards(false);
+
+    let participants: any[] = [];
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('participants')
+        .select('id, college_id, verification_status, theme, solution_medium')
+        .eq('edition_slug', '2026');
+      participants = data || [];
+    } else {
+      participants = mockStorage.participants as any[];
+    }
+
+    const config = await this.getLeaderboardConfig();
+    const autoAwards = LeaderboardEngine.calculateAutoAwards({
+      colleges,
+      participants,
+      config,
+    });
+
+    return LeaderboardEngine.calculateAwardsCoverage({
+      colleges,
+      awards: awards as any,
+      autoLeads: autoAwards.map((a) => ({
+        categoryId: a.categoryId,
+        leadingCollegeId: a.leadingCollegeId,
+      })),
+    });
+  }
+
+  // ============================================================================
+  // Credibility Page Content
+  // ============================================================================
+
+  async getCredibilityContent() {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data } = await this.client.from('event_credibility_content').select('*');
+      if (data && data.length > 0) {
+        const obj: Record<string, any> = {};
+        data.forEach((row: any) => {
+          obj[row.key] = row.content;
+        });
+        return obj;
+      }
+    }
+    return mockStorage.eventCredibilityContent || {};
+  }
+
+  async updateCredibilityContent(key: string, content: any, actorId?: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { error } = await this.client
+        .from('event_credibility_content')
+        .upsert({ key, title: key, content, updated_at: new Date().toISOString() });
+      if (error) throw new Error(`Failed to update credibility content: ${error.message}`);
+    } else {
+      mockStorage.eventCredibilityContent[key] = content;
+    }
+
+    await this.logLeaderboardAudit({
+      actorId,
+      action: 'UPDATE_CREDIBILITY_CONTENT',
+      targetType: 'content',
+      targetId: key,
+      reason: `Updated credibility content block '${key}'`,
+      details: content,
+    });
+
+    return { success: true, key, content };
   }
 
   async revokeParticipantRegistration(participantId: string, reason: string, actorId?: string) {

@@ -3,6 +3,8 @@ import type {
   LeaderboardRow,
   LeaderboardConfigInput,
   CollegeDetailResponse,
+  AwardCategoryRecord,
+  AwardRecord,
 } from '../types/index.ts';
 
 /**
@@ -304,15 +306,64 @@ export class LeaderboardEngine {
   }
 
   /**
+   * Filters and sanitizes rankings according to public_display_mode.
+   * In 'recognition' mode, public responses are strictly capped to Top 10,
+   * negative/downward deltas are suppressed, and non-top-10 colleges are never exposed.
+   */
+  static filterPublicRankings(
+    rows: LeaderboardRow[],
+    config: LeaderboardConfigInput,
+    isAdmin: boolean = false
+  ): LeaderboardRow[] {
+    if (isAdmin || config.publicDisplayMode === 'full_ranking') {
+      return rows;
+    }
+
+    // In 'recognition' mode:
+    // 1. Strictly cap results to top 10 colleges only.
+    const top10 = rows.slice(0, 10);
+
+    // 2. Format with positive recognition badges
+    return top10.map((r, idx) => {
+      let tierBadge = 'Top 10 Campus';
+      if (idx === 0) tierBadge = 'Premier Leader';
+      else if (idx <= 2) tierBadge = 'Spotlight Campus';
+      else if (idx <= 5) tierBadge = 'Distinguished Campus';
+
+      // Suppress negative drop arrows for positive recognition
+      let sanitized24h = r.rank_change_24h;
+      if (typeof sanitized24h === 'number' && sanitized24h < 0) {
+        sanitized24h = null as any;
+      }
+      let sanitized7d = r.rank_change_7d;
+      if (typeof sanitized7d === 'number' && sanitized7d < 0) {
+        sanitized7d = null as any;
+      }
+
+      return {
+        ...r,
+        rank: config.showRankNumbersInTop10 ? r.rank : 0,
+        tier_badge: tierBadge,
+        rank_change_24h: sanitized24h,
+        rank_change_7d: sanitized7d,
+      };
+    });
+  }
+
+  /**
    * Generates detailed statistics and breakdown for a single college.
+   * In 'recognition' mode for non-admin viewers:
+   * If a college is outside the top 10, exact rank, score comparisons, and point deficits
+   * are never revealed. Instead, returns positive 'Partner College' recognition status.
    */
   static getCollegeDetails(params: {
     college: CollegeRecord;
     allColleges: CollegeRecord[];
     participants: RawParticipantEntry[];
     config: LeaderboardConfigInput;
+    isAdmin?: boolean;
   }): CollegeDetailResponse {
-    const { college, allColleges, participants, config } = params;
+    const { college, allColleges, participants, config, isAdmin = false } = params;
 
     const overallList = this.computeRankings({
       colleges: allColleges,
@@ -357,10 +408,13 @@ export class LeaderboardEngine {
       }
     }
 
+    const isTop10 = overallEntry ? overallEntry.rank <= 10 : false;
+    const isRecognitionMode = config.publicDisplayMode === 'recognition' && !isAdmin;
+
     // Points to next rank in overall
     let pointsToNextRank = 0;
     let nextRankCollegeName: string | null = null;
-    if (overallEntry && overallEntry.rank > 1) {
+    if (!isRecognitionMode && overallEntry && overallEntry.rank > 1) {
       const ahead = overallList[overallEntry.rank - 2];
       if (ahead) {
         pointsToNextRank = Math.max(0, Number((ahead.score - overallEntry.score + 1).toFixed(2)));
@@ -368,12 +422,32 @@ export class LeaderboardEngine {
       }
     }
 
+    if (isRecognitionMode && !isTop10) {
+      // In recognition mode, never show ranks, comparison, or points deficit for colleges outside top 10
+      return {
+        college,
+        rank_overall: null,
+        rank_size: null,
+        rank_per_capita: null,
+        rank_rising: null,
+        total_score: overallEntry?.score ?? 0,
+        verified_participants: overallEntry?.verified_participants ?? 0,
+        idea_submissions: overallEntry?.idea_submissions ?? 0,
+        confirmed_attendances: overallEntry?.confirmed_attendances ?? 0,
+        per_capita: overallEntry?.per_capita ?? null,
+        points_to_next_rank: 0,
+        next_rank_college_name: null,
+        theme_breakdown: themeCounts,
+        recognition_status: 'Partner College',
+      };
+    }
+
     return {
       college,
-      rank_overall: overallEntry?.rank ?? null,
-      rank_size: sizeEntry?.rank ?? null,
-      rank_per_capita: perCapitaEntry?.rank ?? null,
-      rank_rising: risingEntry?.rank ?? null,
+      rank_overall: isRecognitionMode && !config.showRankNumbersInTop10 ? null : (overallEntry?.rank ?? null),
+      rank_size: isRecognitionMode ? null : (sizeEntry?.rank ?? null),
+      rank_per_capita: isRecognitionMode ? null : (perCapitaEntry?.rank ?? null),
+      rank_rising: isRecognitionMode ? null : (risingEntry?.rank ?? null),
       total_score: overallEntry?.score ?? 0,
       verified_participants: overallEntry?.verified_participants ?? 0,
       idea_submissions: overallEntry?.idea_submissions ?? 0,
@@ -382,6 +456,262 @@ export class LeaderboardEngine {
       points_to_next_rank: pointsToNextRank,
       next_rank_college_name: nextRankCollegeName,
       theme_breakdown: themeCounts,
+      recognition_status: isTop10 ? 'Top 10 Campus' : 'Partner College',
+    };
+  }
+
+  /**
+   * Computes the current leading colleges across auto-calculated award categories.
+   */
+  static calculateAutoAwards(params: {
+    colleges: CollegeRecord[];
+    participants: RawParticipantEntry[];
+    config: LeaderboardConfigInput;
+    snapshots7d?: LeaderboardRow[];
+  }): Array<{
+    categoryId: string;
+    categoryName: string;
+    description: string;
+    leadingCollegeId: string | null;
+    leadingCollegeName: string | null;
+    metricValue: number | string | null;
+  }> {
+    const { colleges, participants, config, snapshots7d = [] } = params;
+    const approvedColleges = colleges.filter((c) => c.status === 'approved');
+
+    const overallRankings = this.computeRankings({
+      colleges: approvedColleges,
+      participants,
+      config,
+      scope: 'overall',
+    });
+
+    const smallRankings = this.computeRankings({
+      colleges: approvedColleges,
+      participants,
+      config,
+      scope: 'small',
+    });
+
+    const perCapitaRankings = this.computeRankings({
+      colleges: approvedColleges,
+      participants,
+      config,
+      scope: 'per_capita',
+    });
+
+    const risingRankings = this.computeRankings({
+      colleges: approvedColleges,
+      participants,
+      config,
+      scope: 'rising',
+      snapshots7d,
+    });
+
+    // 1. Best Small College
+    const topSmall = smallRankings[0] || null;
+
+    // 2. Highest Per Capita
+    const topPerCapita = perCapitaRankings[0] || null;
+
+    // 3. Most Improved
+    const topRising = risingRankings[0] || null;
+
+    // 4. Early Bird College (reached highest verified with earliest timestamp)
+    const topEarly = overallRankings[0] || null;
+
+    // 5. Most Hardware / Hybrid Teams
+    const hardwareCounts = new Map<string, number>();
+    for (const p of participants) {
+      if (p.verification_status === 'verified' && p.college_id) {
+        if (p.solution_medium === 'hardware' || p.solution_medium === 'hybrid') {
+          hardwareCounts.set(p.college_id, (hardwareCounts.get(p.college_id) || 0) + 1);
+        }
+      }
+    }
+    let topHardwareId: string | null = null;
+    let maxHardwareCount = 0;
+    for (const [colId, count] of hardwareCounts.entries()) {
+      if (count > maxHardwareCount) {
+        maxHardwareCount = count;
+        topHardwareId = colId;
+      }
+    }
+    const topHardwareCol = topHardwareId ? colleges.find((c) => c.id === topHardwareId) : null;
+
+    // 6. Most Diverse Participation (number of unique themes covered)
+    const collegeThemesMap = new Map<string, Set<string>>();
+    for (const p of participants) {
+      if (p.verification_status === 'verified' && p.college_id) {
+        if (!collegeThemesMap.has(p.college_id)) {
+          collegeThemesMap.set(p.college_id, new Set());
+        }
+        collegeThemesMap.get(p.college_id)!.add(p.theme || 'Open Innovation');
+      }
+    }
+    let topDiverseId: string | null = null;
+    let maxThemesCount = 0;
+    for (const [colId, themeSet] of collegeThemesMap.entries()) {
+      if (themeSet.size > maxThemesCount) {
+        maxThemesCount = themeSet.size;
+        topDiverseId = colId;
+      }
+    }
+    const topDiverseCol = topDiverseId ? colleges.find((c) => c.id === topDiverseId) : null;
+
+    const results = [
+      {
+        categoryId: 'best-small-college',
+        categoryName: 'Best Small College',
+        description: 'Highest verified participation among colleges with under 2,000 students.',
+        leadingCollegeId: topSmall ? topSmall.college_id : null,
+        leadingCollegeName: topSmall ? topSmall.college_name : null,
+        metricValue: topSmall ? `${topSmall.verified_participants} verified builders` : null,
+      },
+      {
+        categoryId: 'highest-per-capita',
+        categoryName: 'Highest Participation per 100 Students',
+        description: 'Highest builder ratio relative to total campus enrollment.',
+        leadingCollegeId: topPerCapita ? topPerCapita.college_id : null,
+        leadingCollegeName: topPerCapita ? topPerCapita.college_name : null,
+        metricValue: topPerCapita && topPerCapita.per_capita ? `${topPerCapita.per_capita.toFixed(2)} per 100 students` : null,
+      },
+      {
+        categoryId: 'most-improved',
+        categoryName: 'Most Improved Campus',
+        description: 'Largest verified participant gain over the past 7 days.',
+        leadingCollegeId: topRising ? topRising.college_id : null,
+        leadingCollegeName: topRising ? topRising.college_name : null,
+        metricValue: topRising ? `${topRising.verified_participants} builders` : null,
+      },
+      {
+        categoryId: 'early-bird',
+        categoryName: 'Early Bird Campus Champion',
+        description: 'Fastest institutional squad mobilization and registration pace.',
+        leadingCollegeId: topEarly ? topEarly.college_id : null,
+        leadingCollegeName: topEarly ? topEarly.college_name : null,
+        metricValue: topEarly ? `${topEarly.verified_participants} builders registered` : null,
+      },
+      {
+        categoryId: 'most-hardware-teams',
+        categoryName: 'Hardware & Robotics Vanguard',
+        description: 'Most hardware, robotics, and cyber-physical hybrid builder squads.',
+        leadingCollegeId: topHardwareCol ? topHardwareCol.id : null,
+        leadingCollegeName: topHardwareCol ? topHardwareCol.name : null,
+        metricValue: maxHardwareCount > 0 ? `${maxHardwareCount} hardware builders` : null,
+      },
+      {
+        categoryId: 'most-diverse-participation',
+        categoryName: 'Most Diverse Innovation Participation',
+        description: 'Active builder squads spanning the highest number of distinct challenge themes.',
+        leadingCollegeId: topDiverseCol ? topDiverseCol.id : null,
+        leadingCollegeName: topDiverseCol ? topDiverseCol.name : null,
+        metricValue: maxThemesCount > 0 ? `${maxThemesCount} distinct themes` : null,
+      },
+    ];
+
+    // Theme Champions for all 10 themes
+    const HACKATHON_THEMES = [
+      'Agriculture & Rural Development',
+      'Disaster Management',
+      'MedTech / BioTech / HealthTech',
+      'Robotics & Drones',
+      'Autonomous Systems & Automation',
+      'Blockchain & Cybersecurity',
+      'Renewable & Sustainable Energy',
+      'Circular Economy & Waste-to-Wealth',
+      'Assistive Technology & Independent Living',
+      'Self Innovation',
+    ];
+
+    for (const theme of HACKATHON_THEMES) {
+      const themeRankings = this.computeRankings({
+        colleges: approvedColleges,
+        participants,
+        config,
+        scope: 'theme',
+        themeSlug: theme,
+      });
+      const topTheme = themeRankings[0] || null;
+      results.push({
+        categoryId: `theme-${theme.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        categoryName: `Theme Champion: ${theme}`,
+        description: `Top performing institution in the ${theme} track.`,
+        leadingCollegeId: topTheme && topTheme.verified_participants > 0 ? topTheme.college_id : null,
+        leadingCollegeName: topTheme && topTheme.verified_participants > 0 ? topTheme.college_name : null,
+        metricValue: topTheme && topTheme.verified_participants > 0 ? `${topTheme.verified_participants} builders` : null,
+      });
+    }
+
+    return results;
+  }
+
+  /**
+   * Coverage Matrix: guarantees every partner college wins something
+   * by partitioning colleges into those with at least one award or category lead
+   * versus those with zero recognition so far.
+   */
+  static calculateAwardsCoverage(params: {
+    colleges: CollegeRecord[];
+    awards: AwardRecord[];
+    autoLeads: Array<{ categoryId: string; leadingCollegeId: string | null }>;
+  }): {
+    coveredColleges: Array<{ college: CollegeRecord; reasons: string[] }>;
+    uncoveredColleges: CollegeRecord[];
+    totalCount: number;
+    coveredCount: number;
+    uncoveredCount: number;
+    coveragePercent: number;
+  } {
+    const { colleges, awards, autoLeads } = params;
+    const approvedColleges = colleges.filter((c) => c.status === 'approved');
+
+    const collegeReasonsMap = new Map<string, string[]>();
+
+    // Check confirmed awards
+    for (const a of awards) {
+      if (!collegeReasonsMap.has(a.college_id)) {
+        collegeReasonsMap.set(a.college_id, []);
+      }
+      collegeReasonsMap.get(a.college_id)!.push(`Award: ${a.category_name || a.category_id}`);
+    }
+
+    // Check auto category leads
+    for (const lead of autoLeads) {
+      if (lead.leadingCollegeId) {
+        if (!collegeReasonsMap.has(lead.leadingCollegeId)) {
+          collegeReasonsMap.set(lead.leadingCollegeId, []);
+        }
+        collegeReasonsMap.get(lead.leadingCollegeId)!.push(`Currently Leading: ${lead.categoryId}`);
+      }
+    }
+
+    const coveredColleges: Array<{ college: CollegeRecord; reasons: string[] }> = [];
+    const uncoveredColleges: CollegeRecord[] = [];
+
+    for (const col of approvedColleges) {
+      if (collegeReasonsMap.has(col.id)) {
+        coveredColleges.push({
+          college: col,
+          reasons: collegeReasonsMap.get(col.id)!,
+        });
+      } else {
+        uncoveredColleges.push(col);
+      }
+    }
+
+    const totalCount = approvedColleges.length;
+    const coveredCount = coveredColleges.length;
+    const uncoveredCount = uncoveredColleges.length;
+    const coveragePercent = totalCount > 0 ? Math.round((coveredCount / totalCount) * 100) : 100;
+
+    return {
+      coveredColleges,
+      uncoveredColleges,
+      totalCount,
+      coveredCount,
+      uncoveredCount,
+      coveragePercent,
     };
   }
 }

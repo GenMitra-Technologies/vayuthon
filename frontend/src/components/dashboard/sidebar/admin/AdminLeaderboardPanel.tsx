@@ -8,6 +8,16 @@ interface College {
   studentStrength?: number;
   sizeCategory?: 'large' | 'small';
   status: 'approved' | 'pending';
+  partnerStatus?: 'interested' | 'onboarding' | 'confirmed' | 'declined';
+  principalName?: string;
+  principalDesignation?: string;
+  coordinatorName?: string;
+  coordinatorEmail?: string;
+  coordinatorPhone?: string;
+  logoConsent?: boolean;
+  circularIssued?: boolean;
+  kitSent?: boolean;
+  coordinatorAccessToken?: string;
   logoUrl?: string;
   aliases?: string[];
   createdAt?: string;
@@ -21,6 +31,13 @@ interface LeaderboardConfig {
   minVerifiedToAppear: number;
   frozen: boolean;
   frozenAt?: string | null;
+  publicDisplayMode?: 'recognition' | 'full_ranking';
+  publicDisplayLabel?: string;
+  showRankNumbersInTop10?: boolean;
+  spotlightCollegeId?: string | null;
+  spotlightHeadline?: string | null;
+  spotlightText?: string | null;
+  spotlightImageUrl?: string | null;
 }
 
 interface AuditLogEntry {
@@ -40,7 +57,7 @@ interface AdminLeaderboardPanelProps {
 }
 
 export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboardPanelProps) {
-  const [activeTab, setActiveTab] = useState<'colleges' | 'registrations' | 'config' | 'audit'>('colleges');
+  const [activeTab, setActiveTab] = useState<'colleges' | 'pipeline' | 'awards' | 'internal_rankings' | 'registrations' | 'config' | 'audit'>('colleges');
   const [colleges, setColleges] = useState<College[]>([]);
   const [collegeFilter, setCollegeFilter] = useState<'all' | 'approved' | 'pending'>('all');
   const [collegeSearch, setCollegeSearch] = useState('');
@@ -55,7 +72,26 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
     pointsPerAttendanceConfirmation: 3,
     minVerifiedToAppear: 1,
     frozen: false,
+    publicDisplayMode: 'recognition',
+    publicDisplayLabel: 'Campus Spotlight',
+    showRankNumbersInTop10: true,
   });
+
+  // Awards state
+  const [awardCategories, setAwardCategories] = useState<any[]>([]);
+  const [awardsList, setAwardsList] = useState<any[]>([]);
+  const [awardsCoverage, setAwardsCoverage] = useState<{ total_colleges: number; covered_colleges: any[]; uncovered_colleges: any[] }>({
+    total_colleges: 0,
+    covered_colleges: [],
+    uncovered_colleges: [],
+  });
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [selectedAwardCatId, setSelectedAwardCatId] = useState('');
+  const [selectedAwardCollegeId, setSelectedAwardCollegeId] = useState('');
+  const [awardNote, setAwardNote] = useState('');
+
+  // Internal Rankings state
+  const [internalRankings, setInternalRankings] = useState<any[]>([]);
 
   // Audit state
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
@@ -106,6 +142,42 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
     }
   };
 
+  const fetchAwardsData = async () => {
+    try {
+      const [catRes, awRes, covRes] = await Promise.all([
+        fetch(`${apiBase}/api/admin/awards/categories`, { headers: authHeaders }),
+        fetch(`${apiBase}/api/admin/awards`, { headers: authHeaders }),
+        fetch(`${apiBase}/api/admin/awards/coverage`, { headers: authHeaders }),
+      ]);
+      if (catRes.ok) {
+        const d = await catRes.json();
+        if (d.success) setAwardCategories(d.categories || []);
+      }
+      if (awRes.ok) {
+        const d = await awRes.json();
+        if (d.success) setAwardsList(d.awards || []);
+      }
+      if (covRes.ok) {
+        const d = await covRes.json();
+        if (d.success && d.coverage) setAwardsCoverage(d.coverage);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const fetchInternalRankings = async () => {
+    try {
+      const res = await fetch(`${apiBase}/api/admin/leaderboard/internal`, { headers: authHeaders });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.success) setInternalRankings(d.rankings || []);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const fetchAuditLogs = async () => {
     try {
       const res = await fetch(`${apiBase}/api/admin/leaderboard/audit`, { headers: authHeaders });
@@ -143,7 +215,9 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
   };
 
   useEffect(() => {
-    if (activeTab === 'colleges') fetchColleges();
+    if (activeTab === 'colleges' || activeTab === 'pipeline') fetchColleges();
+    if (activeTab === 'awards') fetchAwardsData();
+    if (activeTab === 'internal_rankings') fetchInternalRankings();
     if (activeTab === 'config') fetchConfig();
     if (activeTab === 'audit') fetchAuditLogs();
     if (activeTab === 'registrations') fetchRegistrations();
@@ -168,6 +242,40 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
     }
   };
 
+  const handleUpdatePartnerStatus = async (collegeId: string, partnerStatus: string) => {
+    try {
+      const res = await fetch(`${apiBase}/api/admin/colleges/${collegeId}`, {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ partnerStatus }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatusMsg({ type: 'success', text: `Updated partner status to ${partnerStatus}!` });
+        fetchColleges();
+      }
+    } catch (err: any) {
+      setStatusMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleToggleKitSent = async (college: College) => {
+    try {
+      const res = await fetch(`${apiBase}/api/admin/colleges/${college.id}`, {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ kitSent: !college.kitSent }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatusMsg({ type: 'success', text: `Toggled kit sent status for ${college.name}!` });
+        fetchColleges();
+      }
+    } catch (err: any) {
+      setStatusMsg({ type: 'error', text: err.message });
+    }
+  };
+
   const handleSaveCollegeEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCollege) return;
@@ -183,6 +291,11 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
           logoUrl: editingCollege.logoUrl,
           aliases: editingCollege.aliases,
           status: editingCollege.status,
+          partnerStatus: editingCollege.partnerStatus,
+          principalName: editingCollege.principalName,
+          coordinatorName: editingCollege.coordinatorName,
+          coordinatorEmail: editingCollege.coordinatorEmail,
+          coordinatorPhone: editingCollege.coordinatorPhone,
         }),
       });
       const data = await res.json();
@@ -198,88 +311,66 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
     }
   };
 
-  const handleMergeColleges = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!mergingSourceId || !mergingTargetId) {
-      setStatusMsg({ type: 'error', text: 'Select both source and target colleges' });
-      return;
-    }
-    if (mergingSourceId === mergingTargetId) {
-      setStatusMsg({ type: 'error', text: 'Source and target colleges must be different' });
-      return;
-    }
-
+  const handleCalculateAutoAwards = async () => {
     try {
-      const res = await fetch(`${apiBase}/api/admin/colleges/merge`, {
+      const res = await fetch(`${apiBase}/api/admin/awards/calculate-auto`, {
+        method: 'POST',
+        headers: authHeaders,
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatusMsg({
+          type: 'success',
+          text: `Auto awards calculated! Identified leaders across ${data.results?.length || 0} categories.`,
+        });
+        fetchAwardsData();
+      }
+    } catch (err: any) {
+      setStatusMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleAssignAward = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedAwardCatId || !selectedAwardCollegeId) {
+      setStatusMsg({ type: 'error', text: 'Select both award category and college' });
+      return;
+    }
+    try {
+      const res = await fetch(`${apiBase}/api/admin/awards/assign`, {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({
-          sourceCollegeId: mergingSourceId,
-          targetCollegeId: mergingTargetId,
-          reason: 'Admin duplicate consolidation',
+          category_id: selectedAwardCatId,
+          college_id: selectedAwardCollegeId,
+          note: awardNote.trim() || undefined,
         }),
       });
       const data = await res.json();
       if (data.success) {
-        setStatusMsg({
-          type: 'success',
-          text: `Merged colleges! Repointed ${data.repointedParticipantsCount || 0} participants.`,
-        });
-        setShowMergeModal(false);
-        setMergingSourceId('');
-        setMergingTargetId('');
-        fetchColleges();
+        setStatusMsg({ type: 'success', text: 'Award successfully assigned!' });
+        setShowAssignModal(false);
+        setAwardNote('');
+        fetchAwardsData();
       } else {
-        setStatusMsg({ type: 'error', text: data.error || 'Merge failed' });
+        setStatusMsg({ type: 'error', text: data.error || 'Assign failed' });
       }
     } catch (err: any) {
       setStatusMsg({ type: 'error', text: err.message });
     }
   };
 
-  const handleImportCSV = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!csvText.trim()) {
-      setStatusMsg({ type: 'error', text: 'Paste CSV content first' });
-      return;
-    }
+  const handlePublishAwards = async () => {
+    if (!confirm('Publish all assigned awards to the public awards page?')) return;
     try {
-      const res = await fetch(`${apiBase}/api/admin/colleges/import`, {
-        method: 'POST',
-        headers: authHeaders,
-        body: JSON.stringify({ csv: csvText }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setStatusMsg({
-          type: 'success',
-          text: `Import complete: ${data.importedCount} colleges added/updated.`,
-        });
-        setShowImportModal(false);
-        setCsvText('');
-        fetchColleges();
-      } else {
-        setStatusMsg({ type: 'error', text: data.error || 'Import failed' });
-      }
-    } catch (err: any) {
-      setStatusMsg({ type: 'error', text: err.message });
-    }
-  };
-
-  const handleBackfill = async () => {
-    if (!confirm('Run automatic backfill to link existing registrations to colleges?')) return;
-    try {
-      const res = await fetch(`${apiBase}/api/admin/colleges/backfill`, {
+      const res = await fetch(`${apiBase}/api/admin/awards/publish`, {
         method: 'POST',
         headers: authHeaders,
       });
       const data = await res.json();
       if (data.success) {
-        setBackfillReport(data.report);
-        setStatusMsg({
-          type: 'success',
-          text: `Backfill finished: Matched ${data.report.matchedCount}, Unmatched ${data.report.unmatchedCount}.`,
-        });
+        setStatusMsg({ type: 'success', text: 'Awards published to public page!' });
+        fetchAwardsData();
       }
     } catch (err: any) {
       setStatusMsg({ type: 'error', text: err.message });
@@ -325,75 +416,6 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
     }
   };
 
-  const handleTriggerSnapshot = async () => {
-    try {
-      const res = await fetch(`${apiBase}/api/admin/leaderboard/snapshot`, {
-        method: 'POST',
-        headers: authHeaders,
-      });
-      const data = await res.json();
-      if (data.success) {
-        setStatusMsg({ type: 'success', text: `Manual snapshot generated for ${data.snapshotDate}!` });
-      }
-    } catch (err: any) {
-      setStatusMsg({ type: 'error', text: err.message });
-    }
-  };
-
-  const handleRevokeRegistration = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!revokingParticipant || !revokeReason.trim()) return;
-    try {
-      const res = await fetch(`${apiBase}/api/admin/leaderboard/registrations/${revokingParticipant.id}/revoke`, {
-        method: 'POST',
-        headers: authHeaders,
-        body: JSON.stringify({ reason: revokeReason.trim() }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setStatusMsg({ type: 'success', text: `Registration revoked and deducted from leaderboard.` });
-        setRevokingParticipant(null);
-        setRevokeReason('');
-        fetchRegistrations();
-      } else {
-        setStatusMsg({ type: 'error', text: data.error || 'Revoke failed' });
-      }
-    } catch (err: any) {
-      setStatusMsg({ type: 'error', text: err.message });
-    }
-  };
-
-  const handleRestoreRegistration = async (participantId: string) => {
-    try {
-      const res = await fetch(`${apiBase}/api/admin/leaderboard/registrations/${participantId}/restore`, {
-        method: 'POST',
-        headers: authHeaders,
-        body: JSON.stringify({ reason: 'Admin restored after verification appeal' }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setStatusMsg({ type: 'success', text: `Registration restored and added back to leaderboard.` });
-        fetchRegistrations();
-      }
-    } catch (err: any) {
-      setStatusMsg({ type: 'error', text: err.message });
-    }
-  };
-
-  const handleGenerateSocialPost = async () => {
-    try {
-      const res = await fetch(`${apiBase}/api/admin/leaderboard/weekly-social?scope=${weeklySocialScope}`, {
-        headers: authHeaders,
-      });
-      const data = await res.json();
-      if (data.success) {
-        setSocialPostData(data);
-      }
-    } catch (err: any) {
-      setStatusMsg({ type: 'error', text: err.message });
-    }
-  };
-
   const filteredColleges = colleges.filter((c) => {
     const matchesFilter = collegeFilter === 'all' || c.status === collegeFilter;
     const q = collegeSearch.toLowerCase().trim();
@@ -403,12 +425,6 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
       (c.city && c.city.toLowerCase().includes(q)) ||
       (c.state && c.state.toLowerCase().includes(q));
     return matchesFilter && matchesSearch;
-  });
-
-  const filteredParticipants = participants.filter((p) => {
-    const status = p.verification_status || (p.verificationStatus ? p.verificationStatus : 'verified');
-    if (participantFilter === 'all') return true;
-    return status === participantFilter;
   });
 
   return (
@@ -441,12 +457,52 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
         </div>
       )}
 
+      {/* Mode Banner Indicator */}
+      <div
+        style={{
+          background: config.publicDisplayMode === 'recognition' ? '#EEF2FF' : '#FEF3C7',
+          border: `1.5px solid ${config.publicDisplayMode === 'recognition' ? '#C7D2FE' : '#FDE68A'}`,
+          borderRadius: '10px',
+          padding: '12px 16px',
+          marginBottom: '20px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '10px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '18px' }}>{config.publicDisplayMode === 'recognition' ? '🛡️' : '⚔️'}</span>
+          <div>
+            <strong style={{ fontSize: '13px', color: '#0B0F19' }}>
+              Public Display Mode: {config.publicDisplayMode === 'recognition' ? 'Partner Recognition (Top 10 Spotlight + Wall)' : 'Full Competitive Ranking'}
+            </strong>
+            <div style={{ fontSize: '11.5px', color: '#475569' }}>
+              {config.publicDisplayMode === 'recognition'
+                ? 'Safe mode active: Non-top-10 ranks hidden; no loser comparisons; partner wall active.'
+                : 'Warning: Public users can see full ranks and lower-tier standings.'}
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setActiveTab('config')}
+          style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', padding: '6px 12px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+        >
+          ⚙️ Change Mode
+        </button>
+      </div>
+
       {/* Sub-tab navigation */}
       <div style={{ display: 'flex', gap: '8px', marginBottom: '22px', borderBottom: '1px solid #E2E8F0', paddingBottom: '12px', flexWrap: 'wrap' }}>
         {[
           { id: 'colleges', label: '🏛️ Colleges Directory', count: colleges.length },
+          { id: 'pipeline', label: '🤝 Partner Pipeline' },
+          { id: 'awards', label: '🏆 Awards & 100% Coverage', count: awardsList.length },
+          { id: 'internal_rankings', label: '🔒 Internal Analytics' },
           { id: 'registrations', label: '🛡️ Anti-Fraud & Registrations', count: participants.length },
-          { id: 'config', label: '⚙️ Scoring & Controls' },
+          { id: 'config', label: '⚙️ Settings & Spotlight' },
           { id: 'audit', label: '📜 Audit Log', count: auditLogs.length },
         ].map((tab) => (
           <button
@@ -458,9 +514,9 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
               fontSize: '13px',
               fontWeight: 700,
               borderRadius: '6px',
-              border: activeTab === tab.id ? '2px solid #0B0F19' : '1px solid #CBD5E1',
+              border: activeTab === tab.id ? '1.5px solid #0B0F19' : '1px solid #CBD5E1',
               background: activeTab === tab.id ? '#0B0F19' : '#FFFFFF',
-              color: activeTab === tab.id ? '#FFFFFF' : '#0B0F19',
+              color: activeTab === tab.id ? '#FFFFFF' : '#334155',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
@@ -472,11 +528,10 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
               <span
                 style={{
                   fontSize: '11px',
-                  fontFamily: "'JetBrains Mono', monospace",
-                  background: activeTab === tab.id ? '#FF5500' : '#F1F5F9',
-                  color: activeTab === tab.id ? '#FFFFFF' : '#475569',
                   padding: '1px 6px',
                   borderRadius: '9999px',
+                  background: activeTab === tab.id ? '#FF5500' : '#F1F5F9',
+                  color: activeTab === tab.id ? '#FFFFFF' : '#475569',
                 }}
               >
                 {tab.count}
@@ -489,500 +544,368 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
       {/* Tab 1: Colleges Directory */}
       {activeTab === 'colleges' && (
         <div>
-          {/* Action Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {(['all', 'approved', 'pending'] as const).map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  onClick={() => setCollegeFilter(filter)}
+                  style={{
+                    padding: '6px 12px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    borderRadius: '6px',
+                    border: '1px solid #CBD5E1',
+                    background: collegeFilter === filter ? '#0B0F19' : '#FFFFFF',
+                    color: collegeFilter === filter ? '#FFFFFF' : '#0B0F19',
+                    cursor: 'pointer',
+                    textTransform: 'capitalize',
+                  }}
+                >
+                  {filter}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ minWidth: '240px' }}>
               <input
                 type="text"
                 placeholder="Search colleges..."
                 value={collegeSearch}
                 onChange={(e) => setCollegeSearch(e.target.value)}
                 className="form-input"
-                style={{ padding: '7px 12px', fontSize: '12.5px', width: '220px' }}
+                style={{ width: '100%', padding: '6px 10px', fontSize: '13px' }}
               />
-              <select
-                value={collegeFilter}
-                onChange={(e) => setCollegeFilter(e.target.value as any)}
-                className="form-input"
-                style={{ padding: '7px 12px', fontSize: '12.5px', background: '#FFFFFF' }}
-              >
-                <option value="all">All Statuses ({colleges.length})</option>
-                <option value="approved">Approved Only</option>
-                <option value="pending">Pending Review Only</option>
-              </select>
-            </div>
-
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => setShowMergeModal(true)}
-                className="btn-builder-white"
-                style={{ fontSize: '12px', padding: '7px 14px', cursor: 'pointer' }}
-              >
-                🔀 Merge Duplicates
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowImportModal(true)}
-                className="btn-builder-white"
-                style={{ fontSize: '12px', padding: '7px 14px', cursor: 'pointer' }}
-              >
-                📥 Bulk Import CSV
-              </button>
-              <button
-                type="button"
-                onClick={handleBackfill}
-                className="btn-builder-white"
-                style={{ fontSize: '12px', padding: '7px 14px', cursor: 'pointer' }}
-              >
-                ⚡ Backfill Registrations
-              </button>
             </div>
           </div>
 
-          {/* Backfill Report Preview */}
-          {backfillReport && (
-            <div style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '14px', marginBottom: '18px', fontSize: '12.5px' }}>
-              <strong style={{ color: '#0B0F19' }}>Backfill Match Summary:</strong>{' '}
-              {backfillReport.matchedCount} matched, {backfillReport.unmatchedCount} unmatched.
-              {backfillReport.unmatchedRows?.length > 0 && (
-                <div style={{ marginTop: '8px' }}>
-                  <span style={{ color: '#DC2626', fontWeight: 600 }}>Unmatched text for review:</span>
-                  <ul style={{ margin: '4px 0 0', paddingLeft: '20px', color: '#64748B' }}>
-                    {backfillReport.unmatchedRows.slice(0, 5).map((r: any, i: number) => (
-                      <li key={i}>{r.collegeText} ({r.participantEmail})</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Colleges Table */}
           <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
               <thead>
                 <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
-                  <th style={{ padding: '10px 14px' }}>STATUS</th>
                   <th style={{ padding: '10px 14px' }}>COLLEGE NAME</th>
                   <th style={{ padding: '10px 14px' }}>LOCATION</th>
-                  <th style={{ padding: '10px 14px' }}>STUDENTS</th>
-                  <th style={{ padding: '10px 14px' }}>SIZE</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>SIZE</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>STATUS</th>
                   <th style={{ padding: '10px 14px', textAlign: 'right' }}>ACTIONS</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredColleges.map((col) => (
                   <tr key={col.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}>
-                    <td style={{ padding: '12px 14px' }}>
+                    <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0B0F19' }}>{col.name}</td>
+                    <td style={{ padding: '12px 14px', color: '#64748B' }}>{[col.city, col.state].filter(Boolean).join(', ') || '—'}</td>
+                    <td style={{ padding: '12px 14px', textAlign: 'center' }}>{col.sizeCategory?.toUpperCase() || '—'}</td>
+                    <td style={{ padding: '12px 14px', textAlign: 'center' }}>
                       <span
                         style={{
                           fontSize: '10.5px',
                           fontWeight: 800,
-                          padding: '2px 7px',
+                          padding: '2px 8px',
                           borderRadius: '4px',
-                          fontFamily: "'JetBrains Mono', monospace",
-                          background: col.status === 'approved' ? '#ECFDF5' : '#FFFBEB',
-                          color: col.status === 'approved' ? '#059669' : '#D97706',
-                          border: `1px solid ${col.status === 'approved' ? '#A7F3D0' : '#FDE68A'}`,
+                          background: col.status === 'approved' ? '#ECFDF5' : '#FEF3C7',
+                          color: col.status === 'approved' ? '#047857' : '#B45309',
                         }}
                       >
                         {col.status.toUpperCase()}
                       </span>
                     </td>
-                    <td style={{ padding: '12px 14px', fontWeight: 600, color: '#0B0F19' }}>
-                      {col.name}
-                      {col.aliases && col.aliases.length > 0 && (
-                        <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 400 }}>
-                          Aliases: {col.aliases.join(', ')}
-                        </div>
-                      )}
-                    </td>
-                    <td style={{ padding: '12px 14px', color: '#64748B' }}>
-                      {[col.city, col.state].filter(Boolean).join(', ') || '—'}
-                    </td>
-                    <td style={{ padding: '12px 14px', fontFamily: "'JetBrains Mono', monospace" }}>
-                      {col.studentStrength ? col.studentStrength.toLocaleString() : '—'}
-                    </td>
-                    <td style={{ padding: '12px 14px' }}>
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontFamily: "'JetBrains Mono', monospace",
-                          textTransform: 'uppercase',
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          background: col.sizeCategory === 'large' ? '#EEF2FF' : '#F1F5F9',
-                          color: col.sizeCategory === 'large' ? '#4F46E5' : '#475569',
-                        }}
-                      >
-                        {col.sizeCategory || '—'}
-                      </span>
-                    </td>
                     <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: '6px' }}>
-                        {col.status === 'pending' && (
-                          <button
-                            type="button"
-                            onClick={() => handleApproveCollege(col)}
-                            className="btn-builder-orange"
-                            style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer', border: 'none' }}
-                          >
-                            ✓ Approve
-                          </button>
-                        )}
+                      {col.status === 'pending' && (
                         <button
                           type="button"
-                          onClick={() => setEditingCollege(col)}
-                          className="btn-builder-white"
-                          style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
+                          onClick={() => handleApproveCollege(col)}
+                          className="btn-builder-orange"
+                          style={{ fontSize: '11px', padding: '4px 8px', marginRight: '6px', cursor: 'pointer' }}
                         >
-                          ✎ Edit
+                          Approve
                         </button>
-                      </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setEditingCollege(col)}
+                        className="btn-builder-white"
+                        style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
+                      >
+                        Edit
+                      </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-
-          {/* Edit College Modal */}
-          {editingCollege && (
-            <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
-              <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', boxShadow: '6px 6px 0 #0B0F19', maxWidth: '480px', width: '100%', padding: '24px' }}>
-                <h3 style={{ margin: '0 0 16px', fontSize: '16px', fontWeight: 800 }}>Edit College</h3>
-                <form onSubmit={handleSaveCollegeEdit}>
-                  <div style={{ marginBottom: '12px' }}>
-                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>COLLEGE NAME</label>
-                    <input
-                      type="text"
-                      required
-                      value={editingCollege.name}
-                      onChange={(e) => setEditingCollege({ ...editingCollege, name: e.target.value })}
-                      className="form-input"
-                      style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
-                    />
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>CITY</label>
-                      <input
-                        type="text"
-                        value={editingCollege.city || ''}
-                        onChange={(e) => setEditingCollege({ ...editingCollege, city: e.target.value })}
-                        className="form-input"
-                        style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
-                      />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>STATE</label>
-                      <input
-                        type="text"
-                        value={editingCollege.state || ''}
-                        onChange={(e) => setEditingCollege({ ...editingCollege, state: e.target.value })}
-                        className="form-input"
-                        style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
-                      />
-                    </div>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '16px' }}>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>STUDENT STRENGTH</label>
-                      <input
-                        type="number"
-                        placeholder="e.g. 3500"
-                        value={editingCollege.studentStrength || ''}
-                        onChange={(e) => setEditingCollege({ ...editingCollege, studentStrength: e.target.value ? Number(e.target.value) : undefined })}
-                        className="form-input"
-                        style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
-                      />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>STATUS</label>
-                      <select
-                        value={editingCollege.status}
-                        onChange={(e) => setEditingCollege({ ...editingCollege, status: e.target.value as any })}
-                        className="form-input"
-                        style={{ width: '100%', padding: '8px 10px', fontSize: '13px', background: '#FFFFFF' }}
-                      >
-                        <option value="approved">Approved</option>
-                        <option value="pending">Pending</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                    <button type="button" onClick={() => setEditingCollege(null)} className="btn-builder-white" style={{ padding: '8px 14px', fontSize: '12px' }}>
-                      Cancel
-                    </button>
-                    <button type="submit" className="btn-builder-orange" style={{ padding: '8px 16px', fontSize: '12px', border: 'none' }}>
-                      Save Changes
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* Merge Duplicates Modal */}
-          {showMergeModal && (
-            <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
-              <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', boxShadow: '6px 6px 0 #0B0F19', maxWidth: '500px', width: '100%', padding: '24px' }}>
-                <h3 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 800 }}>Merge Duplicate Colleges</h3>
-                <p style={{ fontSize: '12.5px', color: '#64748B', margin: '0 0 16px', lineHeight: 1.5 }}>
-                  The source college will be archived, all its registrations will be re-pointed to the target college, and aliases will be combined automatically.
-                </p>
-                <form onSubmit={handleMergeColleges}>
-                  <div style={{ marginBottom: '14px' }}>
-                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px', color: '#DC2626' }}>
-                      SOURCE COLLEGE TO ABSORB / ARCHIVE:
-                    </label>
-                    <select
-                      required
-                      value={mergingSourceId}
-                      onChange={(e) => setMergingSourceId(e.target.value)}
-                      className="form-input"
-                      style={{ width: '100%', padding: '8px 10px', fontSize: '13px', background: '#FFFFFF' }}
-                    >
-                      <option value="">-- Select Source College --</option>
-                      {colleges.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} ({[c.city, c.state].filter(Boolean).join(', ')})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div style={{ marginBottom: '18px' }}>
-                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px', color: '#059669' }}>
-                      TARGET COLLEGE TO PRESERVE:
-                    </label>
-                    <select
-                      required
-                      value={mergingTargetId}
-                      onChange={(e) => setMergingTargetId(e.target.value)}
-                      className="form-input"
-                      style={{ width: '100%', padding: '8px 10px', fontSize: '13px', background: '#FFFFFF' }}
-                    >
-                      <option value="">-- Select Target College --</option>
-                      {colleges.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} ({[c.city, c.state].filter(Boolean).join(', ')})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                    <button type="button" onClick={() => setShowMergeModal(false)} className="btn-builder-white" style={{ padding: '8px 14px', fontSize: '12px' }}>
-                      Cancel
-                    </button>
-                    <button type="submit" className="btn-builder-orange" style={{ padding: '8px 16px', fontSize: '12px', border: 'none' }}>
-                      Merge Colleges
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* Bulk Import CSV Modal */}
-          {showImportModal && (
-            <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
-              <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', boxShadow: '6px 6px 0 #0B0F19', maxWidth: '540px', width: '100%', padding: '24px' }}>
-                <h3 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 800 }}>Bulk Import Colleges from CSV</h3>
-                <p style={{ fontSize: '12px', color: '#64748B', margin: '0 0 14px' }}>
-                  Paste CSV lines with headers: <code>name,city,state,student_strength</code>
-                </p>
-                <form onSubmit={handleImportCSV}>
-                  <textarea
-                    rows={8}
-                    required
-                    placeholder="name,city,state,student_strength&#10;Chalapathi University,Guntur,Andhra Pradesh,4500&#10;IIT Madras,Chennai,Tamil Nadu,10000"
-                    value={csvText}
-                    onChange={(e) => setCsvText(e.target.value)}
-                    className="form-textarea"
-                    style={{ width: '100%', fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', marginBottom: '14px' }}
-                  />
-                  <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                    <button type="button" onClick={() => setShowImportModal(false)} className="btn-builder-white" style={{ padding: '8px 14px', fontSize: '12px' }}>
-                      Cancel
-                    </button>
-                    <button type="submit" className="btn-builder-orange" style={{ padding: '8px 16px', fontSize: '12px', border: 'none' }}>
-                      Import CSV
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
         </div>
       )}
 
-      {/* Tab 2: Anti-Fraud & Registrations */}
-      {activeTab === 'registrations' && (
+      {/* Tab 2: Partner Pipeline */}
+      {activeTab === 'pipeline' && (
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <select
-                value={participantFilter}
-                onChange={(e) => setParticipantFilter(e.target.value as any)}
-                className="form-input"
-                style={{ padding: '7px 12px', fontSize: '12.5px', background: '#FFFFFF' }}
-              >
-                <option value="all">All Verification Statuses ({participants.length})</option>
-                <option value="verified">Verified Only</option>
-                <option value="unverified">Unverified Only</option>
-                <option value="revoked">Revoked Only</option>
-              </select>
+            <div>
+              <h3 style={{ margin: '0 0 4px', fontSize: '16px', fontWeight: 800 }}>Institutional Partner Pipeline</h3>
+              <div style={{ fontSize: '12px', color: '#64748B' }}>
+                Track onboarding status, faculty coordinators, OD circular releases, and kit dispatches.
+              </div>
             </div>
-            <div style={{ fontSize: '12px', color: '#64748B' }}>
-              ℹ️ Disposable email domains are auto-flagged; college domains auto-verify.
-            </div>
+            <a
+              href={`${apiBase}/api/admin/leaderboard/pipeline`}
+              target="_blank"
+              rel="noreferrer"
+              className="btn-builder-white"
+              style={{ fontSize: '12px', padding: '6px 12px', textDecoration: 'none' }}
+            >
+              📥 Export Pipeline JSON
+            </a>
           </div>
 
           <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '740px' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '850px' }}>
               <thead>
                 <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
-                  <th style={{ padding: '10px 14px' }}>STATUS</th>
-                  <th style={{ padding: '10px 14px' }}>PARTICIPANT</th>
                   <th style={{ padding: '10px 14px' }}>COLLEGE</th>
-                  <th style={{ padding: '10px 14px' }}>SQUAD</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'right' }}>ACTION</th>
+                  <th style={{ padding: '10px 14px' }}>PARTNER STATUS</th>
+                  <th style={{ padding: '10px 14px' }}>COORDINATOR & PRINCIPAL</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>CIRCULAR</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>KIT SENT</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'right' }}>ACTIONS</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredParticipants.map((p, idx) => {
-                  const status = p.verification_status || (p.verificationStatus ? p.verificationStatus : 'verified');
-                  return (
-                    <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}>
-                      <td style={{ padding: '12px 14px' }}>
-                        <span
-                          style={{
-                            fontSize: '10px',
-                            fontWeight: 800,
-                            padding: '2px 7px',
-                            borderRadius: '4px',
-                            fontFamily: "'JetBrains Mono', monospace",
-                            background:
-                              status === 'verified'
-                                ? '#ECFDF5'
-                                : status === 'revoked'
-                                ? '#FEE2E2'
-                                : '#FFFBEB',
-                            color:
-                              status === 'verified'
-                                ? '#059669'
-                                : status === 'revoked'
-                                ? '#DC2626'
-                                : '#D97706',
-                            border: `1px solid ${
-                              status === 'verified'
-                                ? '#A7F3D0'
-                                : status === 'revoked'
-                                ? '#FCA5A5'
-                                : '#FDE68A'
-                            }`,
+                {colleges.map((col) => (
+                  <tr key={col.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
+                    <td style={{ padding: '12px 14px' }}>
+                      <strong style={{ color: '#0B0F19' }}>{col.name}</strong>
+                      <div style={{ fontSize: '11px', color: '#64748B' }}>{[col.city, col.state].filter(Boolean).join(', ')}</div>
+                    </td>
+                    <td style={{ padding: '12px 14px' }}>
+                      <select
+                        value={col.partnerStatus || 'interested'}
+                        onChange={(e) => handleUpdatePartnerStatus(col.id, e.target.value)}
+                        style={{ fontSize: '11.5px', padding: '4px 6px', borderRadius: '4px', border: '1px solid #CBD5E1', background: '#FFFFFF' }}
+                      >
+                        <option value="interested">Interested</option>
+                        <option value="onboarding">Onboarding</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="declined">Declined</option>
+                      </select>
+                    </td>
+                    <td style={{ padding: '12px 14px' }}>
+                      <div style={{ fontWeight: 600, color: '#0B0F19' }}>{col.coordinatorName || '—'}</div>
+                      <div style={{ fontSize: '11px', color: '#64748B' }}>
+                        {col.coordinatorEmail} {col.coordinatorPhone && `• ${col.coordinatorPhone}`}
+                      </div>
+                    </td>
+                    <td style={{ padding: '12px 14px', textAlign: 'center' }}>
+                      <span style={{ fontSize: '11px', fontWeight: 800, color: col.circularIssued ? '#047857' : '#94A3B8' }}>
+                        {col.circularIssued ? '✓ Issued' : 'Pending'}
+                      </span>
+                    </td>
+                    <td style={{ padding: '12px 14px', textAlign: 'center' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleKitSent(col)}
+                        style={{
+                          fontSize: '11px',
+                          padding: '3px 8px',
+                          borderRadius: '4px',
+                          border: '1px solid #CBD5E1',
+                          background: col.kitSent ? '#ECFDF5' : '#FFFFFF',
+                          color: col.kitSent ? '#047857' : '#475569',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {col.kitSent ? '✓ Sent' : 'Mark Sent'}
+                      </button>
+                    </td>
+                    <td style={{ padding: '12px 14px', textAlign: 'right' }}>
+                      {col.coordinatorAccessToken ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
+                            navigator.clipboard.writeText(`${origin}/college-portal?token=${col.coordinatorAccessToken}`);
+                            setStatusMsg({ type: 'success', text: `Copied magic portal link for ${col.name}!` });
                           }}
+                          className="btn-builder-white"
+                          style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
                         >
-                          {status.toUpperCase()}
+                          📋 Copy Portal Link
+                        </button>
+                      ) : (
+                        <span style={{ fontSize: '11px', color: '#94A3B8' }}>No token</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 3: Awards Manager & Coverage Matrix */}
+      {activeTab === 'awards' && (
+        <div>
+          {/* Coverage Indicator */}
+          <div
+            style={{
+              background: awardsCoverage.uncovered_colleges.length === 0 ? '#ECFDF5' : '#FFFBEB',
+              border: `2px solid ${awardsCoverage.uncovered_colleges.length === 0 ? '#A7F3D0' : '#FDE68A'}`,
+              borderRadius: '12px',
+              padding: '18px 20px',
+              marginBottom: '20px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px',
+            }}
+          >
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                <span style={{ fontSize: '20px' }}>{awardsCoverage.uncovered_colleges.length === 0 ? '🎉' : '⚠️'}</span>
+                <strong style={{ fontSize: '15px', color: '#0B0F19' }}>
+                  Awards Coverage: {awardsCoverage.covered_colleges.length} / {awardsCoverage.total_colleges} Partner Colleges Covered
+                </strong>
+              </div>
+              <div style={{ fontSize: '12.5px', color: '#64748B' }}>
+                {awardsCoverage.uncovered_colleges.length === 0
+                  ? '100% Guaranteed Coverage: Every approved partner college has at least one award recognition!'
+                  : `${awardsCoverage.uncovered_colleges.length} partner colleges currently have 0 awards. Use manual assignment to ensure every college wins something.`}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handleCalculateAutoAwards}
+                className="btn-builder-white"
+                style={{ fontSize: '12px', padding: '8px 14px', cursor: 'pointer' }}
+              >
+                ⚡ Compute Auto Awards
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAssignModal(true)}
+                className="btn-builder-orange"
+                style={{ fontSize: '12px', padding: '8px 14px', cursor: 'pointer' }}
+              >
+                + Assign Award
+              </button>
+              <button
+                type="button"
+                onClick={handlePublishAwards}
+                className="btn-builder-white"
+                style={{ fontSize: '12px', padding: '8px 14px', cursor: 'pointer' }}
+              >
+                📢 Publish to Public Page
+              </button>
+            </div>
+          </div>
+
+          {/* Assigned Awards Table */}
+          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
+              <thead>
+                <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
+                  <th style={{ padding: '10px 14px' }}>AWARD CATEGORY</th>
+                  <th style={{ padding: '10px 14px' }}>RECOGNIZED COLLEGE</th>
+                  <th style={{ padding: '10px 14px' }}>CITATION / NOTE</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>STATUS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {awardsList.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>
+                      No awards assigned yet. Click "Compute Auto Awards" or "Assign Award".
+                    </td>
+                  </tr>
+                ) : (
+                  awardsList.map((aw) => (
+                    <tr key={aw.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
+                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0B0F19' }}>{aw.category_name}</td>
+                      <td style={{ padding: '12px 14px', fontWeight: 600, color: '#4F46E5' }}>{aw.college_name}</td>
+                      <td style={{ padding: '12px 14px', color: '#475569' }}>{aw.note || '—'}</td>
+                      <td style={{ padding: '12px 14px', textAlign: 'center' }}>
+                        <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px', background: aw.published ? '#ECFDF5' : '#FEF3C7', color: aw.published ? '#047857' : '#B45309' }}>
+                          {aw.published ? 'PUBLISHED' : 'DRAFT'}
                         </span>
                       </td>
-                      <td style={{ padding: '12px 14px' }}>
-                        <div style={{ fontWeight: 700, color: '#0B0F19' }}>{p.name}</div>
-                        <div style={{ fontSize: '11px', color: '#64748B' }}>
-                          {p.email} • {p.phone}
-                        </div>
-                      </td>
-                      <td style={{ padding: '12px 14px', color: '#334155' }}>
-                        {p.college || '—'}
-                      </td>
-                      <td style={{ padding: '12px 14px', color: '#64748B' }}>
-                        {p.teamName || '—'}
-                      </td>
-                      <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                        {status === 'revoked' ? (
-                          <button
-                            type="button"
-                            onClick={() => handleRestoreRegistration(p.id)}
-                            className="btn-builder-white"
-                            style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
-                          >
-                            ↩ Restore
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRevokingParticipant(p);
-                              setRevokeReason('');
-                            }}
-                            style={{
-                              fontSize: '11px',
-                              padding: '4px 8px',
-                              cursor: 'pointer',
-                              background: '#FEE2E2',
-                              color: '#DC2626',
-                              border: '1px solid #FCA5A5',
-                              borderRadius: '4px',
-                              fontWeight: 700,
-                            }}
-                          >
-                            ✕ Revoke
-                          </button>
-                        )}
-                      </td>
                     </tr>
-                  );
-                })}
+                  ))
+                )}
               </tbody>
             </table>
           </div>
 
-          {/* Revoke Modal */}
-          {revokingParticipant && (
+          {/* Assign Modal */}
+          {showAssignModal && (
             <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
-              <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', boxShadow: '6px 6px 0 #0B0F19', maxWidth: '460px', width: '100%', padding: '24px' }}>
-                <h3 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 800, color: '#DC2626' }}>
-                  Revoke Participant Registration
-                </h3>
-                <p style={{ fontSize: '12.5px', color: '#64748B', margin: '0 0 14px', lineHeight: 1.5 }}>
-                  Revoking <strong>{revokingParticipant.name}</strong> ({revokingParticipant.email}) will immediately subtract their point contribution from their college's leaderboard score and write an immutable audit log.
-                </p>
-                <form onSubmit={handleRevokeRegistration}>
-                  <div style={{ marginBottom: '16px' }}>
-                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                      REVOCATION REASON *
-                    </label>
-                    <textarea
+              <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', boxShadow: '6px 6px 0 #0B0F19', maxWidth: '480px', width: '100%', padding: '24px' }}>
+                <h3 style={{ margin: '0 0 12px', fontSize: '17px', fontWeight: 800 }}>Assign Award Commendation</h3>
+                <form onSubmit={handleAssignAward} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>Award Category</label>
+                    <select
+                      value={selectedAwardCatId}
+                      onChange={(e) => setSelectedAwardCatId(e.target.value)}
+                      className="form-input"
+                      style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
                       required
-                      rows={3}
-                      placeholder="e.g. Disposable temporary email address detected, fraudulent duplicate account, or failed identity verification."
-                      value={revokeReason}
-                      onChange={(e) => setRevokeReason(e.target.value)}
-                      className="form-textarea"
-                      style={{ width: '100%', fontSize: '12.5px' }}
+                    >
+                      <option value="">Select Category...</option>
+                      {awardCategories.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>Recipient College</label>
+                    <select
+                      value={selectedAwardCollegeId}
+                      onChange={(e) => setSelectedAwardCollegeId(e.target.value)}
+                      className="form-input"
+                      style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
+                      required
+                    >
+                      <option value="">Select College...</option>
+                      {colleges.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>Citation / Commendation Note</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Recognized for outstanding grassroots student builder engagement"
+                      value={awardNote}
+                      onChange={(e) => setAwardNote(e.target.value)}
+                      className="form-input"
+                      style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
                     />
                   </div>
-                  <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                    <button type="button" onClick={() => setRevokingParticipant(null)} className="btn-builder-white" style={{ padding: '8px 14px', fontSize: '12px' }}>
+
+                  <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '10px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowAssignModal(false)}
+                      className="btn-builder-white"
+                      style={{ padding: '8px 14px', fontSize: '12px' }}
+                    >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      style={{
-                        padding: '8px 16px',
-                        fontSize: '12px',
-                        background: '#DC2626',
-                        color: '#FFFFFF',
-                        border: 'none',
-                        borderRadius: '6px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
+                      className="btn-builder-orange"
+                      style={{ padding: '8px 14px', fontSize: '12px' }}
                     >
-                      Confirm Revocation
+                      Confirm Award
                     </button>
                   </div>
                 </form>
@@ -992,20 +915,180 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
         </div>
       )}
 
-      {/* Tab 3: Config & Controls */}
+      {/* Tab 4: Internal Analytics (Confidential) */}
+      {activeTab === 'internal_rankings' && (
+        <div>
+          <div style={{ background: '#FFF1EB', border: '1.5px solid #FFD9CC', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px' }}>
+            <strong style={{ color: '#9A3412', fontSize: '13px' }}>
+              🔒 CONFIDENTIAL: INTERNAL ADMIN REFERENCE ONLY
+            </strong>
+            <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#7C2D12' }}>
+              These rankings are computed for internal organizer operations. In Partner Recognition mode, numbers below the Top 10 are strictly restricted from all public interfaces.
+            </p>
+          </div>
+
+          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
+              <thead>
+                <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
+                  <th style={{ padding: '10px 14px', width: '70px' }}>INT RANK</th>
+                  <th style={{ padding: '10px 14px' }}>COLLEGE</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>BUILDERS</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>PER CAPITA</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>SCORE</th>
+                </tr>
+              </thead>
+              <tbody>
+                {internalRankings.map((r) => (
+                  <tr key={r.collegeId} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}>
+                    <td style={{ padding: '12px 14px', fontWeight: 800 }}>#{r.rank}</td>
+                    <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0B0F19' }}>
+                      {r.collegeName}
+                      <span style={{ fontSize: '11px', color: '#64748B', display: 'block' }}>{[r.city, r.state].filter(Boolean).join(', ')}</span>
+                    </td>
+                    <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 600, color: '#059669' }}>{r.verifiedCount}</td>
+                    <td style={{ padding: '12px 14px', textAlign: 'center' }}>{r.perCapita !== undefined ? r.perCapita.toFixed(2) : '—'}</td>
+                    <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 800, color: '#FF5500' }}>{r.score}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 5: Anti-Fraud & Registrations */}
+      {activeTab === 'registrations' && (
+        <div>
+          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
+              <thead>
+                <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
+                  <th style={{ padding: '10px 14px' }}>PARTICIPANT</th>
+                  <th style={{ padding: '10px 14px' }}>COLLEGE</th>
+                  <th style={{ padding: '10px 14px' }}>TEAM</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>STATUS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {participants.slice(0, 50).map((p) => (
+                  <tr key={p.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
+                    <td style={{ padding: '10px 14px' }}>
+                      <strong>{p.name}</strong>
+                      <div style={{ fontSize: '11px', color: '#64748B' }}>{p.email}</div>
+                    </td>
+                    <td style={{ padding: '10px 14px', color: '#334155' }}>{p.college || '—'}</td>
+                    <td style={{ padding: '10px 14px', color: '#64748B' }}>{p.teamName || '—'}</td>
+                    <td style={{ padding: '10px 14px', textAlign: 'center' }}>
+                      <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px', background: '#ECFDF5', color: '#047857' }}>
+                        {(p.verification_status || 'verified').toUpperCase()}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 6: Config & Spotlight Settings */}
       {activeTab === 'config' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
-          {/* Config Settings Form */}
+          {/* Recognition Mode & Spotlight Controls */}
           <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', padding: '24px', boxShadow: '4px 4px 0 #0B0F19' }}>
-            <h3 style={{ margin: '0 0 16px', fontSize: '16px', fontWeight: 800 }}>Leaderboard Point System</h3>
-            <form onSubmit={handleSaveConfig}>
-              <div style={{ marginBottom: '14px' }}>
+            <h3 style={{ margin: '0 0 16px', fontSize: '16px', fontWeight: 800 }}>Recognition & Display Mode</h3>
+            <form onSubmit={handleSaveConfig} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div>
                 <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                  LARGE / SMALL COLLEGE THRESHOLD (STUDENTS)
+                  PUBLIC DISPLAY MODE
+                </label>
+                <select
+                  value={config.publicDisplayMode || 'recognition'}
+                  onChange={(e) => setConfig({ ...config, publicDisplayMode: e.target.value as any })}
+                  className="form-input"
+                  style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
+                >
+                  <option value="recognition">Partner Recognition (Top 10 Spotlight + Equal Wall)</option>
+                  <option value="full_ranking">Full Public Ranking (Old Competitive Mode)</option>
+                </select>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
+                  PUBLIC SECTION LABEL
+                </label>
+                <input
+                  type="text"
+                  value={config.publicDisplayLabel || 'Campus Spotlight'}
+                  onChange={(e) => setConfig({ ...config, publicDisplayLabel: e.target.value })}
+                  className="form-input"
+                  style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12.5px' }}>
+                  <input
+                    type="checkbox"
+                    checked={config.showRankNumbersInTop10 !== false}
+                    onChange={(e) => setConfig({ ...config, showRankNumbersInTop10: e.target.checked })}
+                  />
+                  <strong>Show rank numbers (#1–#10) in Top 10 spotlight</strong>
+                </label>
+              </div>
+
+              <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '14px', marginTop: '4px' }}>
+                <h4 style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 800 }}>Featured College of the Week</h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <select
+                    value={config.spotlightCollegeId || ''}
+                    onChange={(e) => setConfig({ ...config, spotlightCollegeId: e.target.value || null })}
+                    className="form-input"
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
+                  >
+                    <option value="">None Selected</option>
+                    {colleges.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+
+                  <input
+                    type="text"
+                    placeholder="Spotlight Headline (e.g. Innovator Campus of the Week)"
+                    value={config.spotlightHeadline || ''}
+                    onChange={(e) => setConfig({ ...config, spotlightHeadline: e.target.value })}
+                    className="form-input"
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px' }}
+                  />
+
+                  <textarea
+                    rows={2}
+                    placeholder="Short description highlighting their active innovation clubs..."
+                    value={config.spotlightText || ''}
+                    onChange={(e) => setConfig({ ...config, spotlightText: e.target.value })}
+                    className="form-input"
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px' }}
+                  />
+                </div>
+              </div>
+
+              <button type="submit" className="btn-builder-orange" style={{ width: '100%', padding: '10px', fontSize: '13px', cursor: 'pointer' }}>
+                Save Recognition Configuration
+              </button>
+            </form>
+          </div>
+
+          {/* Scoring Formula Card */}
+          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', padding: '24px', boxShadow: '4px 4px 0 #0B0F19' }}>
+            <h3 style={{ margin: '0 0 16px', fontSize: '16px', fontWeight: 800 }}>Point Formula & Thresholds</h3>
+            <form onSubmit={handleSaveConfig} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
+                  LARGE COLLEGE THRESHOLD (STUDENTS)
                 </label>
                 <input
                   type="number"
-                  required
                   value={config.sizeThreshold}
                   onChange={(e) => setConfig({ ...config, sizeThreshold: Number(e.target.value) })}
                   className="form-input"
@@ -1013,14 +1096,11 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                    PTS PER VERIFIED BUILDER
-                  </label>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>PTS / BUILDER</label>
                   <input
                     type="number"
-                    required
                     value={config.pointsPerVerifiedParticipant}
                     onChange={(e) => setConfig({ ...config, pointsPerVerifiedParticipant: Number(e.target.value) })}
                     className="form-input"
@@ -1028,12 +1108,9 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                    PTS PER IDEA SUBMISSION
-                  </label>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>PTS / IDEA</label>
                   <input
                     type="number"
-                    required
                     value={config.pointsPerIdeaSubmission}
                     onChange={(e) => setConfig({ ...config, pointsPerIdeaSubmission: Number(e.target.value) })}
                     className="form-input"
@@ -1042,203 +1119,62 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '18px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                    PTS PER ATTENDANCE
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={config.pointsPerAttendanceConfirmation}
-                    onChange={(e) => setConfig({ ...config, pointsPerAttendanceConfirmation: Number(e.target.value) })}
-                    className="form-input"
-                    style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                    MIN VERIFIED TO APPEAR
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={config.minVerifiedToAppear}
-                    onChange={(e) => setConfig({ ...config, minVerifiedToAppear: Number(e.target.value) })}
-                    className="form-input"
-                    style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
-                  />
-                </div>
-              </div>
-
-              <button type="submit" className="btn-builder-orange" style={{ width: '100%', padding: '10px', fontSize: '13px', border: 'none', cursor: 'pointer' }}>
-                Save Configuration Changes
+              <button type="submit" className="btn-builder-white" style={{ width: '100%', padding: '10px', fontSize: '13px', cursor: 'pointer' }}>
+                Update Point Formula
               </button>
             </form>
-          </div>
 
-          {/* Leaderboard Actions & Social Generator */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            {/* Freeze & Snapshot Card */}
-            <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', padding: '22px', boxShadow: '4px 4px 0 #0B0F19' }}>
-              <h3 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 800 }}>Operations & Controls</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '13px', color: '#0B0F19' }}>
-                      Status: {config.frozen ? '❄️ FROZEN' : '🔥 LIVE'}
-                    </div>
-                    {config.frozenAt && (
-                      <div style={{ fontSize: '11px', color: '#64748B' }}>
-                        Frozen at: {new Date(config.frozenAt).toLocaleString()}
-                      </div>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleToggleFreeze}
-                    style={{
-                      padding: '6px 14px',
-                      fontSize: '12px',
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      borderRadius: '6px',
-                      border: '1.5px solid #0B0F19',
-                      background: config.frozen ? '#059669' : '#DC2626',
-                      color: '#FFFFFF',
-                    }}
-                  >
-                    {config.frozen ? 'Unfreeze Now' : 'Freeze Leaderboard'}
-                  </button>
+            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #E2E8F0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <strong style={{ fontSize: '13px', color: '#0B0F19' }}>Leaderboard Freeze:</strong>
+                  <div style={{ fontSize: '11px', color: '#64748B' }}>{config.frozen ? '❄️ Frozen' : '🔥 Active'}</div>
                 </div>
-
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  <button
-                    type="button"
-                    onClick={handleTriggerSnapshot}
-                    className="btn-builder-white"
-                    style={{ flex: 1, padding: '9px 12px', fontSize: '12px', cursor: 'pointer' }}
-                  >
-                    📸 Trigger Snapshot Now
-                  </button>
-                  <a
-                    href={`${apiBase}/api/admin/leaderboard/export`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-builder-white"
-                    style={{ flex: 1, padding: '9px 12px', fontSize: '12px', textAlign: 'center', textDecoration: 'none' }}
-                  >
-                    📊 Export CSV
-                  </a>
-                </div>
-              </div>
-            </div>
-
-            {/* Social Post Generator */}
-            <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', padding: '22px', boxShadow: '4px 4px 0 #0B0F19' }}>
-              <h3 style={{ margin: '0 0 10px', fontSize: '15px', fontWeight: 800 }}>Weekly Social Post Data</h3>
-              <p style={{ fontSize: '12px', color: '#64748B', margin: '0 0 12px' }}>
-                Generate Top 10 rankings copy for WhatsApp groups, LinkedIn, and Instagram.
-              </p>
-              <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
-                <select
-                  value={weeklySocialScope}
-                  onChange={(e) => setWeeklySocialScope(e.target.value)}
-                  className="form-input"
-                  style={{ flex: 1, padding: '7px 10px', fontSize: '12px', background: '#FFFFFF' }}
-                >
-                  <option value="overall">Overall Leaderboard</option>
-                  <option value="large">Large Colleges</option>
-                  <option value="small">Small Colleges</option>
-                  <option value="per_capita">Per Capita</option>
-                  <option value="rising">Rising (7-Day Gain)</option>
-                </select>
                 <button
                   type="button"
-                  onClick={handleGenerateSocialPost}
-                  className="btn-builder-orange"
-                  style={{ padding: '7px 14px', fontSize: '12px', border: 'none', cursor: 'pointer' }}
+                  onClick={handleToggleFreeze}
+                  style={{
+                    padding: '6px 12px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    borderRadius: '6px',
+                    background: config.frozen ? '#059669' : '#DC2626',
+                    color: '#FFFFFF',
+                    border: '1px solid #0B0F19',
+                  }}
                 >
-                  Generate Post
+                  {config.frozen ? 'Unfreeze' : 'Freeze'}
                 </button>
               </div>
-
-              {socialPostData && (
-                <div>
-                  <textarea
-                    rows={6}
-                    readOnly
-                    value={socialPostData.postText}
-                    className="form-textarea"
-                    style={{ width: '100%', fontSize: '11.5px', fontFamily: "'JetBrains Mono', monospace", marginBottom: '8px' }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(socialPostData.postText);
-                      setStatusMsg({ type: 'success', text: 'Social post text copied to clipboard!' });
-                    }}
-                    className="btn-builder-white"
-                    style={{ width: '100%', padding: '6px', fontSize: '11.5px', cursor: 'pointer' }}
-                  >
-                    📋 Copy Post to Clipboard
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* Tab 4: Audit Log */}
+      {/* Tab 7: Audit Log */}
       {activeTab === 'audit' && (
         <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
             <thead>
               <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
-                <th style={{ padding: '10px 14px', width: '160px' }}>TIMESTAMP</th>
-                <th style={{ padding: '10px 14px', width: '160px' }}>ACTION</th>
-                <th style={{ padding: '10px 14px', width: '180px' }}>PERFORMED BY</th>
-                <th style={{ padding: '10px 14px' }}>REASON / DETAILS</th>
+                <th style={{ padding: '10px 14px' }}>TIMESTAMP</th>
+                <th style={{ padding: '10px 14px' }}>ACTION</th>
+                <th style={{ padding: '10px 14px' }}>PERFORMED BY</th>
+                <th style={{ padding: '10px 14px' }}>DETAILS</th>
               </tr>
             </thead>
             <tbody>
-              {auditLogs.length === 0 ? (
-                <tr>
-                  <td colSpan={4} style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>
-                    No audit records logged yet.
+              {auditLogs.map((log) => (
+                <tr key={log.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
+                  <td style={{ padding: '10px 14px', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#64748B' }}>
+                    {new Date(log.createdAt).toLocaleString()}
                   </td>
+                  <td style={{ padding: '10px 14px', fontWeight: 700, color: '#4F46E5' }}>{log.action}</td>
+                  <td style={{ padding: '10px 14px' }}>{log.performedBy}</td>
+                  <td style={{ padding: '10px 14px', color: '#334155' }}>{log.reason || JSON.stringify(log.details) || '—'}</td>
                 </tr>
-              ) : (
-                auditLogs.map((log) => (
-                  <tr key={log.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
-                    <td style={{ padding: '10px 14px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>
-                      {new Date(log.createdAt).toLocaleString()}
-                    </td>
-                    <td style={{ padding: '10px 14px' }}>
-                      <span
-                        style={{
-                          fontSize: '10.5px',
-                          fontWeight: 700,
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          fontFamily: "'JetBrains Mono', monospace",
-                          background: '#EEF2FF',
-                          color: '#4F46E5',
-                        }}
-                      >
-                        {log.action}
-                      </span>
-                    </td>
-                    <td style={{ padding: '10px 14px', fontWeight: 600, color: '#0B0F19' }}>
-                      {log.performedBy}
-                    </td>
-                    <td style={{ padding: '10px 14px', color: '#334155' }}>
-                      {log.reason || JSON.stringify(log.details) || '—'}
-                    </td>
-                  </tr>
-                ))
-              )}
+              ))}
             </tbody>
           </table>
         </div>

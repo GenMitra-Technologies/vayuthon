@@ -313,3 +313,87 @@ contentRouter.get('/stage', async (c) => {
     return c.json({ success: false, error: err.message }, 500);
   }
 });
+
+/**
+ * GET /api/content/credibility
+ * Public credibility content (Host university, invitation letter, safety notes, verified contacts)
+ */
+contentRouter.get('/credibility', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const content = await db.getCredibilityContent();
+    return c.json({ success: true, credibility: content });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/content/awards
+ * Public published awards and recognized partner institutions
+ */
+contentRouter.get('/awards', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const categories = await db.getAwardCategories();
+    const awards = await db.getAwards(true); // published only
+
+    return c.json({
+      success: true,
+      categories: categories.filter((cat: any) => cat.active),
+      publishedAwards: awards,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/content/circular-kit
+ * Default circular and poster message pack templates
+ */
+contentRouter.get('/circular-kit', async (c) => {
+  return c.json({
+    success: true,
+    eventName: 'VAYUTHON 2026',
+    dates: '19–20 December 2026',
+    venue: 'Chalapathi University Campus, AR Nagar, Mothadaka, Guntur, Andhra Pradesh',
+    hostUniversity: 'Chalapathi University',
+    organizer: 'GenMitra Innovations LLP',
+    helplinePhone: '+91 7399994699',
+    helplineEmail: 'vayuthon@genmitra.com',
+    circularTemplate: `OFFICIAL INSTITUTIONAL CIRCULAR // DEPT. OF STUDENT WELFARE & INNOVATION
+Subject: Participation in VAYUTHON 2026 (State-Level 24-Hour Open Innovation Hackathon)
+
+This is to notify all faculty, HODs, and student innovators of {{college_name}} that our institution is recognized as a Partner College for VAYUTHON 2026, organized by GenMitra Innovations LLP and hosted at Chalapathi University on 19–20 December 2026.
+
+All undergraduate and postgraduate engineering squads (1 to 5 members, software/hardware/hybrid) are encouraged to register and represent {{college_name}}. 
+
+On-Duty (OD) sanction is granted for verified participants during travel and hackathon days.
+
+For squad registration and partner college guidelines, contact our Nodal Faculty Coordinator:
+Coordinator: {{coordinator_name}} ({{coordinator_email}} / {{coordinator_phone}})
+
+Approved:
+{{principal_name}}, {{principal_designation}}
+{{college_name}}`,
+    odNoteTemplate: `ON-DUTY (OD) ATTENDANCE REQUISITION NOTE
+To,
+The Head of the Department / Principal,
+{{college_name}}
+
+Respected Sir/Madam,
+The following student squad members from {{college_name}} have registered as official participants in VAYUTHON 2026 on 19-20 December 2026 at Chalapathi University. We request academic On-Duty (OD) attendance credit for the event duration and travel days.
+
+Squad Name: [TEAM NAME]
+Problem Title: [PROJECT TITLE]
+Dates: 19th & 20th December 2026
+
+Forwarded & Verified:
+{{coordinator_name}}, Nodal Faculty Coordinator`,
+    messagePack: {
+      whatsAppText: `🚀 *Exciting Opportunity for Student Builders of {{college_name}}!* 🚀\n\nOur college is an official Partner College for *VAYUTHON 2026* — India’s 24-hour Open Innovation Hackathon on 19–20 December 2026 at Chalapathi University!\n\n💡 10 Themes (MedTech, Robotics & Drones, AI, Green Energy, Autonomous Systems & more)\n🏆 Spot Cheques, Paid Internships & Grand Trophies\n📜 OD Attendance sanctioned for all participants!\n\n👉 Register under {{college_name}} today:\nhttps://vayuthon.genmitra.com/register\n\nFaculty Coordinator: {{coordinator_name}}`,
+      noticeBoardText: `INSTITUTIONAL NOTICE BOARD // VAYUTHON 2026 HACKATHON\nAll student developers, engineers, and roboticists are invited to represent {{college_name}} at VAYUTHON 2026 on 19-20 Dec at Chalapathi University. Cash rewards, spot cheques, and state recognition. Contact: {{coordinator_name}} / {{coordinator_phone}}.`,
+    },
+  });
+});

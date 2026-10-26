@@ -154,7 +154,7 @@ app.notFound((c) => {
 // Global Error Handler with production sanitization
 app.onError((err, c) => {
   console.error('Unhandled Worker Exception:', err);
-  const isProd = c.env.ENVIRONMENT === 'production';
+  const isProd = c.env?.ENVIRONMENT === 'production';
   return c.json(
     {
       success: false,

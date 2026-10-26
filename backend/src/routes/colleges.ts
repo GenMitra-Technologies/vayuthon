@@ -1,8 +1,105 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
-import { CollegeInputSchema } from '../types/index.ts';
+import { CollegeInputSchema, PartnerOnboardInputSchema } from '../types/index.ts';
 
 export const collegesRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+/**
+ * GET /api/colleges/partner-wall
+ * Public alphabetical list of approved partner colleges with logos (zero scores/ranks)
+ */
+collegesRouter.get('/partner-wall', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const colleges = await db.getPartnerWallColleges();
+    return c.json({ success: true, colleges });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to fetch partner wall' }, 500);
+  }
+});
+
+/**
+ * POST /api/colleges/partner-onboard
+ * Public partner onboarding application
+ */
+collegesRouter.post('/partner-onboard', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const parseResult = PartnerOnboardInputSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json(
+      {
+        success: false,
+        error: 'Validation failed',
+        details: parseResult.error.flatten(),
+      },
+      400
+    );
+  }
+
+  try {
+    const db = new DatabaseService(c.env);
+    const college = await db.onboardPartnerCollege(parseResult.data);
+    return c.json(
+      {
+        success: true,
+        message: 'Partner college application received! Your institution is enrolled in the VAYUTHON Recognition Programme.',
+        college,
+      },
+      201
+    );
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to submit partner application' }, 500);
+  }
+});
+
+/**
+ * GET /api/colleges/portal/:token
+ * Private coordinator dashboard endpoint (zero peer comparison, strictly isolated)
+ */
+collegesRouter.get('/portal/:token', async (c) => {
+  const token = c.req.param('token');
+  if (!token) return c.json({ success: false, error: 'Token is required' }, 400);
+
+  try {
+    const db = new DatabaseService(c.env);
+    const dashboard = await db.getCollegePrivateDashboard(token);
+    return c.json({ success: true, ...dashboard });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Coordinator portal access denied' }, 403);
+  }
+});
+
+/**
+ * PATCH /api/colleges/portal/:token/status
+ * Coordinator updates their institutional progress flags (circular issued, milestone target)
+ */
+collegesRouter.patch('/portal/:token/status', async (c) => {
+  const token = c.req.param('token');
+  if (!token) return c.json({ success: false, error: 'Token is required' }, 400);
+
+  try {
+    const body = (await c.req.json().catch(() => ({}))) as any;
+    const db = new DatabaseService(c.env);
+    const dashboard = await db.getCollegePrivateDashboard(token);
+    const collegeId = dashboard.college.id;
+
+    const updates: any = {};
+    if (typeof body.circularIssued === 'boolean') updates.circularIssued = body.circularIssued;
+    if (typeof body.kitSent === 'boolean') updates.kitSent = body.kitSent;
+    if (typeof body.milestoneTarget === 'number' && body.milestoneTarget > 0) updates.milestoneTarget = body.milestoneTarget;
+
+    const updated = await db.updateCollege(collegeId, updates);
+    return c.json({ success: true, college: updated });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to update coordinator status' }, 500);
+  }
+});
 
 /**
  * GET /api/colleges

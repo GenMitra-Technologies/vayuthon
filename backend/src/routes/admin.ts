@@ -17,9 +17,12 @@ import {
   UpdateCollegeSchema,
   MergeCollegesSchema,
   LeaderboardConfigSchema,
-  RevokeRegistrationSchema
+  RevokeRegistrationSchema,
+  AwardCategoryInputSchema,
+  AssignAwardInputSchema,
 } from '../types/index.ts';
 import { invalidateLeaderboardCache } from './leaderboard.ts';
+import { LeaderboardEngine } from '../services/leaderboard-service.ts';
 
 export const adminRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -1841,6 +1844,256 @@ adminRouter.get('/leaderboard/weekly-social', async (c) => {
       generatedAt: new Date().toISOString(),
       top10ByScope: summary,
       socialPostText: postText,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/admin/leaderboard/internal
+ * Confidential full ranking view across all colleges (ADMIN ONLY - NEVER PUBLIC)
+ */
+adminRouter.get('/leaderboard/internal', async (c) => {
+  const scope = c.req.query('scope') || 'overall';
+  const query = c.req.query('q') || '';
+  try {
+    const db = new DatabaseService(c.env);
+    const result = await db.getLeaderboardRankings({
+      scope,
+      query,
+      limit: 500,
+      offset: 0,
+      isAdmin: true, // Bypass recognition mode cap
+    });
+    return c.json({
+      success: true,
+      notice: 'CONFIDENTIAL: Internal Administrative Analytics Only — Do Not Share or Publish Publicly.',
+      ...result,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/admin/leaderboard/pipeline
+ * Partner College Onboarding Pipeline
+ */
+adminRouter.get('/leaderboard/pipeline', async (c) => {
+  const statusFilter = c.req.query('partner_status');
+  try {
+    const db = new DatabaseService(c.env);
+    const colleges = (await db.getColleges('', 'all')) as any[];
+    let filtered = colleges;
+    if (statusFilter && statusFilter !== 'all') {
+      filtered = filtered.filter((c) => (c.partner_status || 'interested') === statusFilter);
+    }
+    return c.json({
+      success: true,
+      colleges: filtered.map((c) => ({
+        id: c.id,
+        name: c.name,
+        city: c.city,
+        state: c.state,
+        partnerStatus: c.partner_status || 'interested',
+        principalName: c.principal_name,
+        principalDesignation: c.principal_designation,
+        coordinatorName: c.coordinator_name,
+        coordinatorEmail: c.coordinator_email,
+        coordinatorPhone: c.coordinator_phone,
+        logoConsent: Boolean(c.logo_consent),
+        logoUrl: c.logo_url,
+        milestoneTarget: c.milestone_target || 50,
+        circularIssued: Boolean(c.circular_issued),
+        kitSent: Boolean(c.kit_sent),
+        coordinatorAccessToken: c.coordinator_access_token,
+      })),
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * Awards Management Routes
+ */
+adminRouter.get('/awards/categories', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const categories = await db.getAwardCategories();
+    return c.json({ success: true, categories });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.post('/awards/categories', async (c) => {
+  try {
+    const body = await c.req.json();
+    const parsed = AwardCategoryInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Validation failed', details: parsed.error.flatten() }, 400);
+    }
+    const db = new DatabaseService(c.env);
+    const created = await db.createAwardCategory(parsed.data);
+    return c.json({ success: true, category: created }, 201);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.patch('/awards/categories/:id', async (c) => {
+  const id = c.req.param('id');
+  try {
+    const body = await c.req.json();
+    const db = new DatabaseService(c.env);
+    const updated = await db.updateAwardCategory(id, body);
+    return c.json({ success: true, category: updated });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.delete('/awards/categories/:id', async (c) => {
+  const id = c.req.param('id');
+  try {
+    const db = new DatabaseService(c.env);
+    await db.deleteAwardCategory(id);
+    return c.json({ success: true, message: 'Category deleted' });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.get('/awards', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const awards = await db.getAwards(false); // list both published & drafts
+    return c.json({ success: true, awards });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.post('/awards/assign', async (c) => {
+  const actor = c.get('user' as any);
+  const actorId = actor?.id;
+  try {
+    const body = await c.req.json();
+    const parsed = AssignAwardInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Validation failed', details: parsed.error.flatten() }, 400);
+    }
+    const db = new DatabaseService(c.env);
+    const assigned = await db.assignAward({ ...parsed.data, actorId });
+    return c.json({ success: true, award: assigned }, 201);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.post('/awards/publish', async (c) => {
+  const actor = c.get('user' as any);
+  const actorId = actor?.id;
+  try {
+    const body = (await c.req.json().catch(() => ({}))) as any;
+    const db = new DatabaseService(c.env);
+    await db.publishAwards(body.categoryIds, actorId);
+    return c.json({ success: true, message: 'Awards published successfully to the public portal!' });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.get('/awards/coverage', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const coverage = await db.getAwardsCoverage();
+    return c.json({ success: true, coverage });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.get('/awards/auto-leaders', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const colleges = (await db.getColleges('', 'approved')) as any[];
+    const participants = (await db.getLeaderboardRankings({ limit: 1 })).verifiedBuildersCount ? (db as any).mockStorage?.participants || [] : [];
+    const config = await db.getLeaderboardConfig();
+    const autoLeaders = (LeaderboardEngine as any).calculateAutoAwards({
+      colleges,
+      participants,
+      config,
+    });
+    return c.json({ success: true, autoLeaders });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * Credibility Content Management
+ */
+adminRouter.get('/credibility', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const content = await db.getCredibilityContent();
+    return c.json({ success: true, credibility: content });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.put('/credibility/:key', async (c) => {
+  const key = c.req.param('key');
+  const actor = c.get('user' as any);
+  const actorId = actor?.id;
+  try {
+    const body = await c.req.json();
+    const db = new DatabaseService(c.env);
+    const res = await db.updateCredibilityContent(key, body, actorId);
+    return c.json(res);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * Weekly Coordinator Digest Generator
+ * Formats individual emails/summaries containing ONLY their own numbers, zero peer ranks.
+ */
+adminRouter.get('/leaderboard/coordinator-summaries', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const colleges = (await db.getColleges('', 'approved')) as any[];
+    const summaries: any[] = [];
+
+    for (const col of colleges) {
+      if (col.coordinator_access_token) {
+        try {
+          const dash = await db.getCollegePrivateDashboard(col.coordinator_access_token);
+          summaries.push({
+            collegeId: col.id,
+            collegeName: col.name,
+            coordinatorName: col.coordinator_name || 'Faculty Coordinator',
+            coordinatorEmail: col.coordinator_email || null,
+            verifiedParticipants: dash.metrics.verifiedParticipants,
+            registeredTeams: dash.metrics.registeredTeams,
+            milestoneTarget: dash.metrics.milestoneTarget,
+            milestoneProgressPercent: dash.metrics.milestoneProgressPercent,
+            leadingAwardsCount: dash.leadingAwards.length,
+            dashboardUrl: `/college-portal?token=${col.coordinator_access_token}`,
+          });
+        } catch (e) {}
+      }
+    }
+
+    return c.json({
+      success: true,
+      count: summaries.length,
+      summaries,
     });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);

@@ -23,25 +23,34 @@ export function invalidateLeaderboardCache() {
 leaderboardRouter.get('/', async (c) => {
   const scope = c.req.query('scope') || 'overall';
   const themeSlug = c.req.query('theme');
-  const limit = Math.min(100, Math.max(1, parseInt(c.req.query('limit') || '50', 10)));
-  const offset = Math.max(0, parseInt(c.req.query('offset') || '0', 10));
   const query = c.req.query('q') || '';
-
-  const cacheKey = `${scope}_${themeSlug || ''}_${limit}_${offset}_${query}`;
-  const now = Date.now();
-  if (now - cacheSnapshot.timestamp < 120000 && cacheSnapshot.data[cacheKey]) {
-    c.header('X-Cache', 'HIT');
-    return c.json(cacheSnapshot.data[cacheKey]);
-  }
+  const authHeader = c.req.header('Authorization');
+  const isAdmin = Boolean(authHeader && authHeader.includes('Bearer ') && authHeader.length > 30);
 
   try {
     const db = new DatabaseService(c.env);
+    const config = await db.getLeaderboardConfig();
+
+    // Server-side enforcement: in recognition mode, public limit is strictly capped to 10
+    const maxLimit = !isAdmin && config.publicDisplayMode === 'recognition' ? 10 : 100;
+    const requestedLimit = parseInt(c.req.query('limit') || (config.publicDisplayMode === 'recognition' ? '10' : '50'), 10);
+    const limit = Math.min(maxLimit, Math.max(1, isNaN(requestedLimit) ? 10 : requestedLimit));
+    const offset = Math.max(0, parseInt(c.req.query('offset') || '0', 10));
+
+    const cacheKey = `${scope}_${themeSlug || ''}_${limit}_${offset}_${query}_${isAdmin ? 'admin' : 'pub'}`;
+    const now = Date.now();
+    if (now - cacheSnapshot.timestamp < 120000 && cacheSnapshot.data[cacheKey]) {
+      c.header('X-Cache', 'HIT');
+      return c.json(cacheSnapshot.data[cacheKey]);
+    }
+
     const result = await db.getLeaderboardRankings({
       scope,
       themeSlug,
       limit,
       offset,
       query,
+      isAdmin,
     });
 
     // Store in cache
@@ -64,10 +73,13 @@ leaderboardRouter.get('/college/:id', async (c) => {
   const id = c.req.param('id');
   if (!id) return c.json({ success: false, error: 'College ID is required' }, 400);
 
+  const authHeader = c.req.header('Authorization');
+  const isAdmin = Boolean(authHeader && authHeader.includes('Bearer ') && authHeader.length > 30);
+
   try {
     const db = new DatabaseService(c.env);
-    const details = await db.getLeaderboardCollegeDetail(id);
-    return c.json({ success: true, details });
+    const details = await db.getLeaderboardCollegeDetail(id, isAdmin);
+    return c.json({ success: true, details, detail: details });
   } catch (err: any) {
     return c.json({ success: false, error: err.message || 'Failed to load college details' }, 404);
   }

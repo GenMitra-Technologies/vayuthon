@@ -490,6 +490,12 @@ export type CertifyDeliberationInput = z.infer<typeof CertifyDeliberationSchema>
 export const CollegeStatusEnum = z.enum(['approved', 'pending']);
 export type CollegeStatus = z.infer<typeof CollegeStatusEnum>;
 
+export const PartnerStatusEnum = z.enum(['invited', 'interested', 'partner', 'declined']);
+export type PartnerStatus = z.infer<typeof PartnerStatusEnum>;
+
+export const PublicDisplayModeEnum = z.enum(['recognition', 'full_ranking']);
+export type PublicDisplayMode = z.infer<typeof PublicDisplayModeEnum>;
+
 export const CollegeSizeCategoryEnum = z.enum(['large', 'small']);
 export type CollegeSizeCategory = z.infer<typeof CollegeSizeCategoryEnum>;
 
@@ -501,6 +507,14 @@ export const CollegeInputSchema = z.object({
   aliases: z.array(z.string().trim()).default([]),
   studentStrength: z.number().int().min(0).optional().nullable(),
   status: CollegeStatusEnum.default('approved'),
+  partnerStatus: PartnerStatusEnum.default('interested'),
+  principalName: z.string().max(100).optional(),
+  principalDesignation: z.string().max(100).optional(),
+  coordinatorName: z.string().max(100).optional(),
+  coordinatorEmail: z.string().email().max(150).optional().or(z.literal('')),
+  coordinatorPhone: z.string().max(20).optional().or(z.literal('')),
+  logoConsent: z.boolean().default(false),
+  milestoneTarget: z.number().int().min(1).default(50),
 });
 export type CollegeInput = z.infer<typeof CollegeInputSchema>;
 
@@ -512,8 +526,53 @@ export const UpdateCollegeSchema = z.object({
   aliases: z.array(z.string().trim()).optional(),
   studentStrength: z.number().int().min(0).optional().nullable(),
   status: CollegeStatusEnum.optional(),
+  partnerStatus: PartnerStatusEnum.optional(),
+  principalName: z.string().max(100).optional(),
+  principalDesignation: z.string().max(100).optional(),
+  coordinatorName: z.string().max(100).optional(),
+  coordinatorEmail: z.string().email().max(150).optional().or(z.literal('')),
+  coordinatorPhone: z.string().max(20).optional().or(z.literal('')),
+  logoConsent: z.boolean().optional(),
+  milestoneTarget: z.number().int().min(1).optional(),
+  circularIssued: z.boolean().optional(),
+  kitSent: z.boolean().optional(),
 });
 export type UpdateCollegeInput = z.infer<typeof UpdateCollegeSchema>;
+
+export const PartnerOnboardInputSchema = z.object({
+  collegeId: z.string().min(1).optional(),
+  collegeName: z.string().min(2).max(200).trim(),
+  city: z.string().max(100).optional().or(z.literal('')),
+  state: z.string().max(100).optional().or(z.literal('')),
+  principalName: z.string().min(2, 'Principal / Director / HOD name required').max(100).trim(),
+  principalDesignation: z.string().min(2, 'Designation required').max(100).trim(),
+  coordinatorName: z.string().min(2, 'Nodal faculty coordinator name required').max(100).trim(),
+  coordinatorEmail: z.string().email('Valid coordinator email required').max(150).trim(),
+  coordinatorPhone: z.string().min(10, 'Valid 10-digit phone number required').max(15).trim(),
+  logoUrl: z.string().url().max(500).optional().or(z.literal('')),
+  logoConsent: z.boolean().refine((val) => val === true, 'Institutional consent is required to display your college name and logo'),
+});
+export type PartnerOnboardInput = z.infer<typeof PartnerOnboardInputSchema>;
+
+export const AwardCategoryInputSchema = z.object({
+  id: z.string().min(2).max(100),
+  name: z.string().min(2).max(150),
+  description: z.string().min(5).max(500),
+  ruleType: z.enum(['auto', 'manual']),
+  ruleConfig: z.record(z.any()).default({}),
+  eligibilityNotes: z.string().max(500).optional(),
+  active: z.boolean().default(true),
+  displayOrder: z.number().int().default(0),
+});
+export type AwardCategoryInput = z.infer<typeof AwardCategoryInputSchema>;
+
+export const AssignAwardInputSchema = z.object({
+  categoryId: z.string().min(1),
+  collegeId: z.string().min(1),
+  note: z.string().max(500).optional(),
+  published: z.boolean().default(false),
+});
+export type AssignAwardInput = z.infer<typeof AssignAwardInputSchema>;
 
 export const MergeCollegesSchema = z.object({
   sourceCollegeId: z.string().min(1, 'Source college ID required'),
@@ -531,6 +590,13 @@ export const LeaderboardConfigSchema = z.object({
   minVerifiedToAppear: z.number().int().min(1).default(1),
   targetRegistrations: z.number().int().min(1).default(500),
   frozen: z.boolean().default(false),
+  publicDisplayMode: PublicDisplayModeEnum.default('recognition'),
+  publicDisplayLabel: z.string().default('Campus Spotlight'),
+  showRankNumbersInTop10: z.boolean().default(true),
+  spotlightCollegeId: z.string().nullable().optional(),
+  spotlightHeadline: z.string().nullable().optional(),
+  spotlightText: z.string().nullable().optional(),
+  spotlightImageUrl: z.string().nullable().optional(),
 });
 export type LeaderboardConfigInput = z.infer<typeof LeaderboardConfigSchema>;
 
@@ -550,6 +616,45 @@ export interface CollegeRecord {
   student_strength?: number | null;
   size_category: CollegeSizeCategory;
   status: CollegeStatus;
+  partner_status: PartnerStatus;
+  principal_name?: string | null;
+  principal_designation?: string | null;
+  coordinator_name?: string | null;
+  coordinator_email?: string | null;
+  coordinator_phone?: string | null;
+  logo_consent: boolean;
+  logo_consent_at?: string | null;
+  milestone_target: number;
+  circular_issued: boolean;
+  kit_sent: boolean;
+  coordinator_access_token?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AwardCategoryRecord {
+  id: string;
+  name: string;
+  description: string;
+  rule_type: 'auto' | 'manual';
+  rule_config: Record<string, any>;
+  eligibility_notes?: string | null;
+  active: boolean;
+  display_order: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AwardRecord {
+  id: string;
+  category_id: string;
+  college_id: string;
+  college_name?: string;
+  category_name?: string;
+  awarded_at: string;
+  note?: string | null;
+  published: boolean;
+  certificate_generated: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -571,6 +676,7 @@ export interface LeaderboardRow {
   rank_change_24h?: number | 'new';
   rank_change_7d?: number | 'new';
   last_point_at?: string | null;
+  tier_badge?: string;
 }
 
 export interface CollegeDetailResponse {
@@ -587,6 +693,48 @@ export interface CollegeDetailResponse {
   points_to_next_rank: number;
   next_rank_college_name: string | null;
   theme_breakdown: Record<string, number>;
+  recognition_status?: string;
+}
+
+export interface CollegeCoordinatorPortalResponse {
+  college: {
+    id: string;
+    name: string;
+    city?: string | null;
+    state?: string | null;
+    logoUrl?: string | null;
+    partnerStatus: PartnerStatus;
+    principalName?: string | null;
+    principalDesignation?: string | null;
+    coordinatorName?: string | null;
+    coordinatorEmail?: string | null;
+    coordinatorPhone?: string | null;
+    milestoneTarget: number;
+    circularIssued: boolean;
+    kitSent: boolean;
+  };
+  metrics: {
+    verifiedParticipants: number;
+    registeredTeams: number;
+    ideaSubmissions: number;
+    confirmedAttendances: number;
+    milestoneTarget: number;
+    milestoneProgressPercent: number;
+    nextMilestoneRemaining: number;
+  };
+  themeBreakdown: Record<string, number>;
+  leadingAwards: Array<{
+    categoryId: string;
+    categoryName: string;
+    description: string;
+    status: 'leading' | 'eligible';
+  }>;
+  publishedAwards: Array<{
+    categoryId: string;
+    categoryName: string;
+    note?: string | null;
+    awardedAt: string;
+  }>;
 }
 
 
