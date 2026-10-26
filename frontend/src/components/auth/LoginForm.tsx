@@ -7,6 +7,7 @@ interface LoginFormProps {
   setPassword: (val: string) => void;
   loading: boolean;
   onSubmit: (e: React.FormEvent) => void;
+  onForgotPassword?: () => void;
 }
 
 export default function LoginForm({
@@ -16,6 +17,7 @@ export default function LoginForm({
   setPassword,
   loading,
   onSubmit,
+  onForgotPassword,
 }: LoginFormProps) {
   return (
     <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
@@ -38,6 +40,24 @@ export default function LoginForm({
           <label className="auth-label" style={{ marginBottom: 0 }}>
             PASSWORD
           </label>
+          {onForgotPassword && (
+            <button
+              type="button"
+              onClick={onForgotPassword}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#4F46E5',
+                fontSize: '11px',
+                fontFamily: 'JetBrains Mono, monospace',
+                fontWeight: 700,
+                cursor: 'pointer',
+                padding: 0,
+              }}
+            >
+              Forgot password?
+            </button>
+          )}
         </div>
         <input
           type="password"

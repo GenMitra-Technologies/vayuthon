@@ -9,11 +9,11 @@ import RegisterForm from './auth/RegisterForm';
 import './auth/auth.css';
 
 interface AuthPortalProps {
-  initialMode?: 'login' | 'register';
+  initialMode?: 'login' | 'register' | 'forgot';
 }
 
 export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
-  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -29,6 +29,42 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
     import.meta.env.PUBLIC_API_URL ||
     'https://vayuthonapi.genmitra.com';
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const emailErr = validateEmail(email);
+    if (emailErr) {
+      setErrorMsg(emailErr);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const siteUrl = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
+      const res = await fetch(`${apiBase}/api/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim(),
+          redirectTo: `${siteUrl}/login#recovery`,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to request password reset.');
+      }
+
+      setSuccessMsg('If an account exists with this email, a password reset link has been dispatched. Please check your inbox.');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to request password reset. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -197,7 +233,65 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
           </div>
         )}
 
-        {mode === 'login' ? (
+        {mode === 'forgot' ? (
+          <div>
+            <div style={{ marginBottom: '20px' }}>
+              <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '10px', fontWeight: 800, color: '#FF5500', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '4px' }}>
+                // RECOVERY ACCESS
+              </div>
+              <h3 style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '18px', fontWeight: 800, margin: '0 0 6px', color: '#0B0F19' }}>
+                Reset your password
+              </h3>
+              <p style={{ fontSize: '13px', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
+                Enter the email address registered with your VAYUTHON account. We will send a secure password reset link to your inbox.
+              </p>
+            </div>
+
+            <form onSubmit={handleForgotPassword} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div>
+                <label className="auth-label">EMAIL ADDRESS</label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="builder@university.edu"
+                  className="auth-input"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-builder"
+                style={{ width: '100%', justifyContent: 'center', padding: '12px', marginTop: '4px' }}
+              >
+                {loading ? 'Sending Recovery Link...' : 'Send Recovery Link →'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setErrorMsg(null);
+                  setSuccessMsg(null);
+                }}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#64748B',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  padding: '4px 0',
+                  textAlign: 'center',
+                }}
+              >
+                ← Back to Sign In
+              </button>
+            </form>
+          </div>
+        ) : mode === 'login' ? (
           <LoginForm
             email={email}
             setEmail={setEmail}
@@ -205,6 +299,11 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
             setPassword={setPassword}
             loading={loading}
             onSubmit={handleLogin}
+            onForgotPassword={() => {
+              setMode('forgot');
+              setErrorMsg(null);
+              setSuccessMsg(null);
+            }}
           />
         ) : (
           <RegisterForm
