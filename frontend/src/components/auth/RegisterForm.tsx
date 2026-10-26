@@ -14,10 +14,6 @@ interface RegisterFormProps {
   setRole: (val: 'participant' | 'captain') => void;
   organization: string;
   setOrganization: (val: string) => void;
-  linkedinUrl?: string;
-  setLinkedinUrl?: (val: string) => void;
-  githubUrl?: string;
-  setGithubUrl?: (val: string) => void;
   shareWithSponsors?: boolean;
   setShareWithSponsors?: (val: boolean) => void;
   loading: boolean;
@@ -37,10 +33,6 @@ export default function RegisterForm({
   setRole,
   organization,
   setOrganization,
-  linkedinUrl = '',
-  setLinkedinUrl,
-  githubUrl = '',
-  setGithubUrl,
   shareWithSponsors = false,
   setShareWithSponsors,
   loading,
@@ -137,54 +129,15 @@ export default function RegisterForm({
         />
       </div>
 
-      <div className="auth-grid-2">
-        <div>
-          <label className="auth-label">
-            LINKEDIN URL (OPTIONAL)
-          </label>
-          <input
-            type="url"
-            value={linkedinUrl}
-            onChange={(e) => setLinkedinUrl && setLinkedinUrl(e.target.value)}
-            placeholder="https://linkedin.com/in/username"
-            className="auth-input"
-          />
-        </div>
-
-        <div>
-          <label className="auth-label">
-            GITHUB URL (OPTIONAL)
-          </label>
-          <input
-            type="url"
-            value={githubUrl}
-            onChange={(e) => setGithubUrl && setGithubUrl(e.target.value)}
-            placeholder="https://github.com/username"
-            className="auth-input"
-          />
-        </div>
-      </div>
-
-      {/* Sponsor Talent & Hiring Opt-In (DPDP Act 2023 Compliant) */}
-      <div style={{
-        background: '#F0FDF4',
-        border: '1px solid #BBF7D0',
-        borderRadius: '8px',
-        padding: '12px',
-        marginTop: '2px',
-      }}>
-        <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', cursor: 'pointer' }}>
-          <input
-            type="checkbox"
-            checked={shareWithSponsors}
-            onChange={(e) => setShareWithSponsors && setShareWithSponsors(e.target.checked)}
-            style={{ width: '16px', height: '16px', marginTop: '2px', accentColor: '#16A34A' }}
-          />
-          <span style={{ fontSize: '12px', color: '#166534', lineHeight: 1.45 }}>
-            <strong>Sponsor Talent & Hiring Network (Optional):</strong> Share my profile, GitHub, and LinkedIn with official VAYUTHON sponsors for hiring, internships, and cloud grants. <em>(Unchecked by default in accordance with DPDP Act 2023).</em>
-          </span>
-        </label>
-      </div>
+      <label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer', fontSize: '12px', color: '#64748B' }}>
+        <input
+          type="checkbox"
+          checked={shareWithSponsors}
+          onChange={(e) => setShareWithSponsors && setShareWithSponsors(e.target.checked)}
+          style={{ width: '15px', height: '15px', accentColor: '#FF5500' }}
+        />
+        <span>Share profile with sponsors for hiring & internships (Optional)</span>
+      </label>
 
       <button
         type="submit"

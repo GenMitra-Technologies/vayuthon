@@ -460,7 +460,7 @@ export default function AdminPanel({
                 disabled={exporting}
                 className="btn-builder"
                 style={{
-                  padding: '7px 13px',
+                  padding: '7px 12px',
                   fontSize: '11.5px',
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -468,10 +468,10 @@ export default function AdminPanel({
                   gap: '5px',
                   borderRadius: '6px',
                 }}
-                title="Export all internal registered squads and members"
+                title="Export registered squads"
               >
                 <span>⬇</span>
-                <span>{exporting ? 'Exporting...' : 'Export Squads (CSV)'}</span>
+                <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
               </button>
 
               <button
@@ -480,7 +480,7 @@ export default function AdminPanel({
                 disabled={exportingTalent}
                 className="btn-builder"
                 style={{
-                  padding: '7px 13px',
+                  padding: '7px 12px',
                   fontSize: '11.5px',
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -491,10 +491,10 @@ export default function AdminPanel({
                   borderColor: '#BBF7D0',
                   color: '#166534',
                 }}
-                title="Export DPDP-compliant Sponsor Talent Directory (opted-in builders only)"
+                title="Export opted-in sponsor talent"
               >
                 <span>🎓</span>
-                <span>{exportingTalent ? 'Exporting Talent...' : 'Sponsor Talent Book (CSV)'}</span>
+                <span>{exportingTalent ? 'Exporting...' : 'Sponsor Talent'}</span>
               </button>
             </>
           )}

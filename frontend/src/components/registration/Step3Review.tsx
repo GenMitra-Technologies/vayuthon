@@ -144,44 +144,38 @@ export default function Step3Review({
         </select>
       </div>
 
-      {/* Captain Consent */}
+      {/* Captain Verification & Talent Network */}
       <div style={{
         background: '#FFFBEB',
         border: '1px solid #FDE68A',
         borderRadius: '12px',
         padding: '16px',
-        marginBottom: '16px',
+        marginBottom: '24px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '12px',
       }}>
-        <label style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', cursor: 'pointer' }}>
+        <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', cursor: 'pointer' }}>
           <input
             type="checkbox"
             checked={consent}
             onChange={(e) => setConsent(e.target.checked)}
-            style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#FF5500' }}
+            style={{ width: '18px', height: '18px', marginTop: '1px', accentColor: '#FF5500' }}
           />
-          <span style={{ fontSize: '13px', color: '#92400E', lineHeight: 1.5 }}>
-            <strong>Captain Authorization:</strong> I verify that all listed participant details are accurate and that every member has given explicit consent to be registered for VAYUTHON 2026 under my squad leadership.
+          <span style={{ fontSize: '13px', color: '#92400E', lineHeight: 1.45 }}>
+            <strong>Captain Authorization:</strong> I verify that all listed participant details are accurate and that every member has given explicit consent to be registered for VAYUTHON 2026.
           </span>
         </label>
-      </div>
 
-      {/* Sponsor Talent & Hiring Opt-In (DPDP Act 2023 Compliant) */}
-      <div style={{
-        background: '#F0FDF4',
-        border: '1px solid #BBF7D0',
-        borderRadius: '12px',
-        padding: '16px',
-        marginBottom: '24px',
-      }}>
-        <label style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', cursor: 'pointer' }}>
+        <label style={{ display: 'flex', gap: '10px', alignItems: 'center', cursor: 'pointer', borderTop: '1px dashed #FDE68A', paddingTop: '10px' }}>
           <input
             type="checkbox"
             checked={shareWithSponsors}
             onChange={(e) => setShareWithSponsors && setShareWithSponsors(e.target.checked)}
-            style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#16A34A' }}
+            style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}
           />
-          <span style={{ fontSize: '13px', color: '#166534', lineHeight: 1.5 }}>
-            <strong>Sponsor Talent & Hiring Network (Optional):</strong> Allow official VAYUTHON sponsors and tech partners to access my squad's profiles and contact opted-in members for internships, full-time engineering roles, mentorship, and cloud compute credits. <em>(Unchecked by default in accordance with DPDP Act 2023. You can change this anytime).</em>
+          <span style={{ fontSize: '12.5px', color: '#78350F' }}>
+            Share squad profile with hiring sponsors for jobs & internships (Optional)
           </span>
         </label>
       </div>
