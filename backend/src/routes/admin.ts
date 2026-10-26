@@ -443,6 +443,23 @@ adminRouter.get('/export/csv', async (c) => {
 });
 
 /**
+ * Export DPDP Act 2023 Compliant Sponsor Talent Directory as CSV
+ * Strictly limited to candidates who explicitly provided affirmative consent (share_with_sponsors = true)
+ * GET /api/admin/export/sponsor-talent/csv
+ */
+adminRouter.get('/export/sponsor-talent/csv', async (c) => {
+  const db = new DatabaseService(c.env);
+  const editionSlug = c.req.query('editionSlug') || undefined;
+  const csvContent = await db.exportSponsorTalentDirectory(editionSlug);
+
+  return c.text(csvContent, 200, {
+    'Content-Type': 'text/csv; charset=UTF-8',
+    'Content-Disposition': 'attachment; filename="vayuthon_2026_sponsor_talent_book.csv"',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+  });
+});
+
+/**
  * List all users with role assignments
  * GET /api/admin/users
  */

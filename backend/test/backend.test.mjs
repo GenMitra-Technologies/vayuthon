@@ -489,6 +489,66 @@ test('Admin Auth accepts valid bearer token and authorizes CSV export', async ()
   assert.ok(text.includes('Team Name,Solution Medium'));
 });
 
+test('GET /api/admin/export/sponsor-talent/csv respects DPDP consent and exports only opted-in talent', async () => {
+  // 1. Unauthenticated request must fail
+  const unauthRes = await app.request('/api/admin/export/sponsor-talent/csv', {}, mockEnv);
+  assert.equal(unauthRes.status, 401);
+
+  // 2. Register User A with sponsor opt-in = true
+  const regUserARes = await app.request(
+    '/api/auth/register',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'optin.builder@domain.org',
+        password: 'Password123!',
+        fullName: 'Consenting Builder',
+        shareWithSponsors: true,
+        linkedinUrl: 'https://linkedin.com/in/consenting-builder',
+        githubUrl: 'https://github.com/consenting-builder',
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(regUserARes.status, 201);
+
+  // 3. Register User B with sponsor opt-in = false (refused consent)
+  const regUserBRes = await app.request(
+    '/api/auth/register',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'private.builder@domain.org',
+        password: 'Password123!',
+        fullName: 'Private Builder',
+        shareWithSponsors: false,
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(regUserBRes.status, 201);
+
+  // 4. Admin exports sponsor talent book
+  const resTalentCsv = await app.request(
+    '/api/admin/export/sponsor-talent/csv',
+    { headers: { Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` } },
+    mockEnv
+  );
+  assert.equal(resTalentCsv.status, 200);
+  assert.ok(resTalentCsv.headers.get('content-type')?.includes('text/csv'));
+  const talentCsvText = await resTalentCsv.text();
+
+  // 5. Must include Consenting Builder and DPDP status, and strictly EXCLUDE Private Builder
+  assert.ok(talentCsvText.includes('Consenting Builder'));
+  assert.ok(talentCsvText.includes('optin.builder@domain.org'));
+  assert.ok(talentCsvText.includes('https://linkedin.com/in/consenting-builder'));
+  assert.ok(talentCsvText.includes('Opted-In (DPDP Act 2023 Compliant)'));
+  assert.ok(!talentCsvText.includes('private.builder@domain.org'));
+  assert.ok(!talentCsvText.includes('Private Builder'));
+});
+
 // ----------------------------------------------------------------------------
 // 3. Registration Validation & Closed State Tests
 // ----------------------------------------------------------------------------

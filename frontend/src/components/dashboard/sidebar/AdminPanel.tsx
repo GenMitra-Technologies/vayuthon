@@ -80,6 +80,7 @@ export default function AdminPanel({
   setActiveSubView,
 }: AdminPanelProps) {
   const [exporting, setExporting] = useState(false);
+  const [exportingTalent, setExportingTalent] = useState(false);
   const [searchSquad, setSearchSquad] = useState('');
   const [mediumFilter, setMediumFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -204,6 +205,31 @@ export default function AdminPanel({
       alert('Failed to export CSV: ' + e.message);
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleExportSponsorTalentCsv = async () => {
+    const t = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
+    if (!t) return;
+    setExportingTalent(true);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/export/sponsor-talent/csv`, {
+        headers: { Authorization: `Bearer ${t}` },
+      });
+      if (!res.ok) throw new Error('Talent export failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'vayuthon_2026_sponsor_talent_book.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      alert('Failed to export Sponsor Talent Directory: ' + e.message);
+    } finally {
+      setExportingTalent(false);
     }
   };
 
@@ -337,7 +363,7 @@ export default function AdminPanel({
       tag: 'PARTNERS & SPONSORS',
       title: 'Sponsors & Partners',
       subtitle: 'Manage partner logos, sponsorship tiers, and website links.',
-      showExport: false,
+      showExport: true,
     },
     rules: {
       tag: 'GUIDELINES',
@@ -427,24 +453,50 @@ export default function AdminPanel({
           </button>
 
           {currentHeader.showExport && (
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={exporting}
-              className="btn-builder"
-              style={{
-                padding: '7px 13px',
-                fontSize: '11.5px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                borderRadius: '6px',
-              }}
-            >
-              <span>⬇</span>
-              <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                disabled={exporting}
+                className="btn-builder"
+                style={{
+                  padding: '7px 13px',
+                  fontSize: '11.5px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  borderRadius: '6px',
+                }}
+                title="Export all internal registered squads and members"
+              >
+                <span>⬇</span>
+                <span>{exporting ? 'Exporting...' : 'Export Squads (CSV)'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportSponsorTalentCsv}
+                disabled={exportingTalent}
+                className="btn-builder"
+                style={{
+                  padding: '7px 13px',
+                  fontSize: '11.5px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  borderRadius: '6px',
+                  background: '#F0FDF4',
+                  borderColor: '#BBF7D0',
+                  color: '#166534',
+                }}
+                title="Export DPDP-compliant Sponsor Talent Directory (opted-in builders only)"
+              >
+                <span>🎓</span>
+                <span>{exportingTalent ? 'Exporting Talent...' : 'Sponsor Talent Book (CSV)'}</span>
+              </button>
+            </>
           )}
         </div>
       </div>

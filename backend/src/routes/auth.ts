@@ -51,6 +51,9 @@ authRouter.post('/register', async (c) => {
       role: input.role === 'captain' ? 'captain' : 'participant',
       phone: input.phone,
       organization: input.organization,
+      shareWithSponsors: input.shareWithSponsors,
+      linkedinUrl: input.linkedinUrl,
+      githubUrl: input.githubUrl,
       autoConfirm: isTestEnv,
     });
 
@@ -294,6 +297,15 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
   }
   if (typeof body.organization === 'string') {
     allowedUpdates.organization = body.organization.trim();
+  }
+  if (typeof body.shareWithSponsors === 'boolean') {
+    allowedUpdates.share_with_sponsors = body.shareWithSponsors;
+  }
+  if (typeof body.linkedinUrl === 'string') {
+    allowedUpdates.linkedin_url = body.linkedinUrl.trim();
+  }
+  if (typeof body.githubUrl === 'string') {
+    allowedUpdates.github_url = body.githubUrl.trim();
   }
 
   const db = new DatabaseService(c.env);

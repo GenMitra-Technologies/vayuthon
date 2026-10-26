@@ -12,6 +12,7 @@ export const ParticipantInputSchema = z.object({
   degree: z.string().min(2, 'Degree required').max(100),
   graduationYear: z.number().int().min(2024).max(2032),
   isCaptain: z.boolean().default(false),
+  shareWithSponsors: z.boolean().default(false).optional(),
 });
 
 export const RegisterTeamInputSchema = z.object({
@@ -49,6 +50,7 @@ export const UpdateParticipantInputSchema = z.object({
   college: z.string().min(2, 'College name required').max(200).optional(),
   degree: z.string().min(2, 'Degree required').max(100).optional(),
   graduationYear: z.number().int().min(2024).max(2032).optional(),
+  shareWithSponsors: z.boolean().optional(),
 });
 
 export const AddParticipantInputSchema = z.object({
@@ -58,6 +60,7 @@ export const AddParticipantInputSchema = z.object({
   college: z.string().min(2, 'College name required').max(200),
   degree: z.string().min(2, 'Degree required').max(100),
   graduationYear: z.number().int().min(2024).max(2032),
+  shareWithSponsors: z.boolean().default(false).optional(),
 });
 
 export type UpdateParticipantInput = z.infer<typeof UpdateParticipantInputSchema>;
@@ -167,6 +170,9 @@ export const RegisterUserInputSchema = z.object({
   phone: z.string().min(10, 'Phone must be at least 10 digits').max(15).optional(),
   role: z.enum(['admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'coordinator']).default('participant'),
   organization: z.string().max(150).optional(),
+  shareWithSponsors: z.boolean().default(false).optional(),
+  linkedinUrl: z.string().url('Invalid LinkedIn URL').max(300).optional().or(z.literal('')),
+  githubUrl: z.string().url('Invalid GitHub URL').max(300).optional().or(z.literal('')),
 });
 
 export const LoginUserInputSchema = z.object({

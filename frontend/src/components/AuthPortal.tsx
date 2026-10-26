@@ -20,6 +20,9 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<'participant' | 'captain'>('participant');
   const [organization, setOrganization] = useState('');
+  const [linkedinUrl, setLinkedinUrl] = useState('');
+  const [githubUrl, setGithubUrl] = useState('');
+  const [shareWithSponsors, setShareWithSponsors] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -166,6 +169,9 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
           phone: phone.trim() || undefined,
           role,
           organization: organization.trim() || undefined,
+          shareWithSponsors,
+          linkedinUrl: linkedinUrl.trim() || undefined,
+          githubUrl: githubUrl.trim() || undefined,
         }),
       });
 
@@ -373,6 +379,12 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
             setRole={setRole}
             organization={organization}
             setOrganization={setOrganization}
+            linkedinUrl={linkedinUrl}
+            setLinkedinUrl={setLinkedinUrl}
+            githubUrl={githubUrl}
+            setGithubUrl={setGithubUrl}
+            shareWithSponsors={shareWithSponsors}
+            setShareWithSponsors={setShareWithSponsors}
             loading={loading}
             onSubmit={handleRegister}
           />

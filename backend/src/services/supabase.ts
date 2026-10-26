@@ -692,8 +692,21 @@ export class DatabaseService {
             .update({ captain_user_id: existingProfile.id })
             .eq('id', data.team_id);
         }
+
+        // Ensure affirmative sponsor sharing consent is saved on participants
+        if (data?.team_id && Array.isArray(params.participants)) {
+          for (const p of params.participants) {
+            if (p.share_with_sponsors) {
+              await this.client
+                .from('participants')
+                .update({ share_with_sponsors: true })
+                .eq('team_id', data.team_id)
+                .eq('email', (p.email as string).toLowerCase().trim());
+            }
+          }
+        }
       } catch (linkErr) {
-        console.warn('[SupabaseService] Auto-linking captain_user_id on createTeamAtomic failed non-critically:', linkErr);
+        console.warn('[SupabaseService] Auto-linking captain_user_id or updating sponsor consent on createTeamAtomic failed non-critically:', linkErr);
       }
 
       return data;
@@ -1212,6 +1225,205 @@ export class DatabaseService {
     }));
   }
 
+  /**
+   * DPDP Act 2023 Compliant Sponsor Talent Directory Export
+   * Strictly filters participants and profiles who have provided affirmative opt-in consent (share_with_sponsors === true).
+   */
+  async exportSponsorTalentDirectory(editionSlug?: string): Promise<string> {
+    this.assertCanExecute();
+    const headers = [
+      'Candidate Name',
+      'Candidate Email',
+      'Phone Number',
+      'College / Institution',
+      'Degree',
+      'Graduation Year',
+      'LinkedIn Profile',
+      'GitHub Profile',
+      'Squad Public ID',
+      'Squad Name',
+      'Project Track / Problem Statement',
+      'Solution Medium',
+      'Consent Status',
+      'Registered At',
+    ];
+
+    const escapeCsv = (str: any) => {
+      if (str === null || str === undefined) return '""';
+      const s = String(str).replace(/"/g, '""');
+      return `"${s}"`;
+    };
+
+    const rows: string[] = [headers.join(',')];
+
+    if (this.isLive && this.client) {
+      // 1. Fetch opted-in participants
+      let pQuery = this.client
+        .from('participants')
+        .select(`
+          id,
+          name,
+          email,
+          phone,
+          college,
+          degree,
+          graduation_year,
+          is_captain,
+          share_with_sponsors,
+          created_at,
+          teams:team_id (
+            public_id,
+            team_name,
+            problem_statement_title,
+            solution_medium,
+            edition_slug,
+            status
+          )
+        `)
+        .eq('share_with_sponsors', true);
+
+      if (editionSlug) {
+        pQuery = pQuery.eq('edition_slug', editionSlug);
+      }
+
+      const { data: participants, error: pErr } = await pQuery;
+      if (pErr) console.warn('[SupabaseService] Error querying opted-in participants:', pErr.message);
+
+      // 2. Fetch all opted-in profiles
+      const { data: profiles, error: profErr } = await this.client
+        .from('profiles')
+        .select('id, email, full_name, phone, organization, linkedin_url, github_url, share_with_sponsors, created_at')
+        .eq('share_with_sponsors', true);
+
+      if (profErr) console.warn('[SupabaseService] Error querying opted-in profiles:', profErr.message);
+
+      const profileMap = new Map<string, any>();
+      for (const pr of profiles || []) {
+        if (pr.email) {
+          profileMap.set(pr.email.toLowerCase().trim(), pr);
+        }
+      }
+
+      const seenEmails = new Set<string>();
+
+      for (const p of participants || []) {
+        const email = (p.email || '').toLowerCase().trim();
+        seenEmails.add(email);
+        const matchedProfile = profileMap.get(email);
+        const team = (p.teams as any) || {};
+
+        rows.push([
+          escapeCsv(p.name || matchedProfile?.full_name || 'Builder'),
+          escapeCsv(email),
+          escapeCsv(p.phone || matchedProfile?.phone || ''),
+          escapeCsv(p.college || matchedProfile?.organization || ''),
+          escapeCsv(p.degree || ''),
+          escapeCsv(p.graduation_year || ''),
+          escapeCsv(matchedProfile?.linkedin_url || ''),
+          escapeCsv(matchedProfile?.github_url || ''),
+          escapeCsv(team.public_id || ''),
+          escapeCsv(team.team_name || ''),
+          escapeCsv(team.problem_statement_title || ''),
+          escapeCsv(team.solution_medium || ''),
+          escapeCsv('Opted-In (DPDP Act 2023 Compliant)'),
+          escapeCsv(p.created_at || ''),
+        ].join(','));
+      }
+
+      // Also include opted-in profiles who might not be in participants table yet
+      for (const pr of profiles || []) {
+        const email = (pr.email || '').toLowerCase().trim();
+        if (!seenEmails.has(email)) {
+          seenEmails.add(email);
+          rows.push([
+            escapeCsv(pr.full_name || 'Builder'),
+            escapeCsv(email),
+            escapeCsv(pr.phone || ''),
+            escapeCsv(pr.organization || ''),
+            escapeCsv(''),
+            escapeCsv(''),
+            escapeCsv(pr.linkedin_url || ''),
+            escapeCsv(pr.github_url || ''),
+            escapeCsv(''),
+            escapeCsv(''),
+            escapeCsv(''),
+            escapeCsv(''),
+            escapeCsv('Opted-In (DPDP Act 2023 Compliant)'),
+            escapeCsv(pr.created_at || ''),
+          ].join(','));
+        }
+      }
+
+      return rows.join('\n');
+    }
+
+    // Mock storage implementation for local test environments
+    const optedInParticipants = mockStorage.participants.filter(
+      (p: any) => Boolean(p.share_with_sponsors) && (!editionSlug || p.edition_slug === editionSlug)
+    );
+    const optedInProfiles = mockStorage.profiles.filter(
+      (p: any) => Boolean(p.share_with_sponsors)
+    );
+
+    const profileMap = new Map<string, any>();
+    for (const pr of optedInProfiles) {
+      if (pr.email) {
+        profileMap.set(pr.email.toLowerCase().trim(), pr);
+      }
+    }
+
+    const seenEmails = new Set<string>();
+
+    for (const p of optedInParticipants) {
+      const email = (p.email || '').toLowerCase().trim();
+      seenEmails.add(email);
+      const matchedProfile = profileMap.get(email);
+      const team = mockStorage.teams.find((t: any) => t.id === p.team_id) as any || {};
+
+      rows.push([
+        escapeCsv(p.name || matchedProfile?.full_name || 'Builder'),
+        escapeCsv(email),
+        escapeCsv(p.phone || matchedProfile?.phone || ''),
+        escapeCsv(p.college || matchedProfile?.organization || ''),
+        escapeCsv(p.degree || ''),
+        escapeCsv(p.graduation_year || ''),
+        escapeCsv(matchedProfile?.linkedin_url || ''),
+        escapeCsv(matchedProfile?.github_url || ''),
+        escapeCsv(team.public_id || ''),
+        escapeCsv(team.team_name || ''),
+        escapeCsv(team.problem_statement_title || ''),
+        escapeCsv(team.solution_medium || ''),
+        escapeCsv('Opted-In (DPDP Act 2023 Compliant)'),
+        escapeCsv(p.created_at || ''),
+      ].join(','));
+    }
+
+    for (const pr of optedInProfiles) {
+      const email = (pr.email || '').toLowerCase().trim();
+      if (!seenEmails.has(email)) {
+        seenEmails.add(email);
+        rows.push([
+          escapeCsv(pr.full_name || 'Builder'),
+          escapeCsv(email),
+          escapeCsv(pr.phone || ''),
+          escapeCsv(pr.organization || ''),
+          escapeCsv(''),
+          escapeCsv(''),
+          escapeCsv(pr.linkedin_url || ''),
+          escapeCsv(pr.github_url || ''),
+          escapeCsv(''),
+          escapeCsv(''),
+          escapeCsv(''),
+          escapeCsv(''),
+          escapeCsv('Opted-In (DPDP Act 2023 Compliant)'),
+          escapeCsv(pr.created_at || ''),
+        ].join(','));
+      }
+    }
+
+    return rows.join('\n');
+  }
+
   async updateConfig(editionSlug: string, updates: Record<string, unknown>) {
     this.assertCanExecute();
 
@@ -1295,6 +1507,9 @@ export class DatabaseService {
     organization?: string;
     spotRegistrationAuthorized?: boolean;
     autoConfirm?: boolean;
+    shareWithSponsors?: boolean;
+    linkedinUrl?: string;
+    githubUrl?: string;
   }) {
     this.assertCanExecute();
     const cleanEmail = params.email.toLowerCase().trim();
@@ -1315,6 +1530,9 @@ export class DatabaseService {
             role: defaultRole,
             phone: params.phone,
             organization: params.organization,
+            share_with_sponsors: Boolean(params.shareWithSponsors),
+            linkedin_url: params.linkedinUrl || null,
+            github_url: params.githubUrl || null,
           },
         });
 
@@ -1353,6 +1571,9 @@ export class DatabaseService {
               role: defaultRole,
               phone: params.phone,
               organization: params.organization,
+              share_with_sponsors: Boolean(params.shareWithSponsors),
+              linkedin_url: params.linkedinUrl || null,
+              github_url: params.githubUrl || null,
             },
           },
         });
@@ -1385,6 +1606,9 @@ export class DatabaseService {
           phone: params.phone || null,
           organization: params.organization || null,
           spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
+          share_with_sponsors: Boolean(params.shareWithSponsors),
+          linkedin_url: params.linkedinUrl || null,
+          github_url: params.githubUrl || null,
           updated_at: new Date().toISOString(),
         });
 
@@ -1436,6 +1660,9 @@ export class DatabaseService {
       phone: params.phone || null,
       organization: params.organization || null,
       spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
+      share_with_sponsors: Boolean(params.shareWithSponsors),
+      linkedin_url: params.linkedinUrl || null,
+      github_url: params.githubUrl || null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     });

@@ -41,6 +41,7 @@ export default function RegistrationForm({
   const [hardwareDetails, setHardwareDetails] = useState('');
   const [preferredProvider, setPreferredProvider] = useState<PaymentProvider>('razorpay');
   const [consent, setConsent] = useState(false);
+  const [shareWithSponsors, setShareWithSponsors] = useState(false);
   const [gateways, setGateways] = useState<Array<'razorpay' | 'cashfree'>>(
     propGateways || ['razorpay', 'cashfree']
   );
@@ -236,6 +237,7 @@ export default function RegistrationForm({
           degree: p.degree.trim(),
           graduationYear: p.graduationYear,
           isCaptain: p.isCaptain,
+          shareWithSponsors: shareWithSponsors,
         })),
       };
 
@@ -477,6 +479,8 @@ export default function RegistrationForm({
           setPreferredProvider={setPreferredProvider}
           consent={consent}
           setConsent={setConsent}
+          shareWithSponsors={shareWithSponsors}
+          setShareWithSponsors={setShareWithSponsors}
           loading={loading}
           onSubmit={handleSubmit}
           onBack={() => setCurrentStep(2)}

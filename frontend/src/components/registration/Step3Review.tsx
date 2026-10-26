@@ -11,6 +11,8 @@ interface Step3ReviewProps {
   setPreferredProvider: (val: PaymentProvider) => void;
   consent: boolean;
   setConsent: (val: boolean) => void;
+  shareWithSponsors?: boolean;
+  setShareWithSponsors?: (val: boolean) => void;
   loading: boolean;
   onSubmit: () => void;
   onBack: () => void;
@@ -28,6 +30,8 @@ export default function Step3Review({
   setPreferredProvider,
   consent,
   setConsent,
+  shareWithSponsors = false,
+  setShareWithSponsors,
   loading,
   onSubmit,
   onBack,
@@ -146,7 +150,7 @@ export default function Step3Review({
         border: '1px solid #FDE68A',
         borderRadius: '12px',
         padding: '16px',
-        marginBottom: '24px',
+        marginBottom: '16px',
       }}>
         <label style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', cursor: 'pointer' }}>
           <input
@@ -157,6 +161,27 @@ export default function Step3Review({
           />
           <span style={{ fontSize: '13px', color: '#92400E', lineHeight: 1.5 }}>
             <strong>Captain Authorization:</strong> I verify that all listed participant details are accurate and that every member has given explicit consent to be registered for VAYUTHON 2026 under my squad leadership.
+          </span>
+        </label>
+      </div>
+
+      {/* Sponsor Talent & Hiring Opt-In (DPDP Act 2023 Compliant) */}
+      <div style={{
+        background: '#F0FDF4',
+        border: '1px solid #BBF7D0',
+        borderRadius: '12px',
+        padding: '16px',
+        marginBottom: '24px',
+      }}>
+        <label style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={shareWithSponsors}
+            onChange={(e) => setShareWithSponsors && setShareWithSponsors(e.target.checked)}
+            style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#16A34A' }}
+          />
+          <span style={{ fontSize: '13px', color: '#166534', lineHeight: 1.5 }}>
+            <strong>Sponsor Talent & Hiring Network (Optional):</strong> Allow official VAYUTHON sponsors and tech partners to access my squad's profiles and contact opted-in members for internships, full-time engineering roles, mentorship, and cloud compute credits. <em>(Unchecked by default in accordance with DPDP Act 2023. You can change this anytime).</em>
           </span>
         </label>
       </div>

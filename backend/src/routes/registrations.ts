@@ -166,6 +166,7 @@ registrationsRouter.post('/', async (c) => {
         degree: p.degree,
         graduation_year: p.graduationYear,
         is_captain: p.isCaptain,
+        share_with_sponsors: Boolean(p.shareWithSponsors),
       })),
       fee: totalFee,
       orderId: orderResult?.orderId || null,
