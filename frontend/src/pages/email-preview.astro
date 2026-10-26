@@ -1,0 +1,417 @@
+---
+import Layout from '../layouts/Layout.astro';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const templatesDir = path.resolve(process.cwd(), '../supabase/templates');
+
+const templateConfigs = [
+  {
+    id: 'confirmation',
+    title: 'Confirm Sign Up',
+    badge: 'AUTH VERIFY',
+    file: 'confirmation.html',
+    subject: 'Confirm your VAYUTHON Account — Verify Email',
+    dashboardUrl: 'https://supabase.com/dashboard/project/jqngpyvqzpkwrretqheg/auth/templates/confirm-sign-up',
+    description: 'Ask users to confirm their email address after signing up.',
+  },
+  {
+    id: 'invite',
+    title: 'Invite User',
+    badge: 'VIP INVITE',
+    file: 'invite.html',
+    subject: "You've been invited to join VAYUTHON 2026",
+    dashboardUrl: 'https://supabase.com/dashboard/project/jqngpyvqzpkwrretqheg/auth/templates/invite-user',
+    description: 'Invite someone to join VAYUTHON as squad member, judge, mentor, or coordinator.',
+  },
+  {
+    id: 'magic_link',
+    title: 'Magic Link or OTP',
+    badge: 'MAGIC LOGIN',
+    file: 'magic_link.html',
+    subject: 'Your VAYUTHON Sign-In Link & Security Code',
+    dashboardUrl: 'https://supabase.com/dashboard/project/jqngpyvqzpkwrretqheg/auth/templates/magic-link-or-otp',
+    description: 'Send a one-time passwordless sign-in link or 6-digit OTP passcode.',
+  },
+  {
+    id: 'email_change',
+    title: 'Change Email Address',
+    badge: 'EMAIL CHANGE',
+    file: 'email_change.html',
+    subject: 'Confirm Your New Email Address — VAYUTHON',
+    dashboardUrl: 'https://supabase.com/dashboard/project/jqngpyvqzpkwrretqheg/auth/templates/change-email-address',
+    description: 'Ask users to verify their new email address after changing it.',
+  },
+  {
+    id: 'recovery',
+    title: 'Reset Password',
+    badge: 'PASS RECOVERY',
+    file: 'recovery.html',
+    subject: 'Reset Your VAYUTHON Password',
+    dashboardUrl: 'https://supabase.com/dashboard/project/jqngpyvqzpkwrretqheg/auth/templates/reset-password',
+    description: 'Send a password reset link and single-use recovery code.',
+  },
+  {
+    id: 'reauthentication',
+    title: 'Reauthentication',
+    badge: 'REAUTH OTP',
+    file: 'reauthentication.html',
+    subject: 'Confirm Reauthentication — VAYUTHON Security Code',
+    dashboardUrl: 'https://supabase.com/dashboard/project/jqngpyvqzpkwrretqheg/auth/templates/reauthentication',
+    description: 'Verify user identity with a 6-digit passcode before sensitive security actions.',
+  },
+  {
+    id: 'password_changed',
+    title: 'Password Changed Notification',
+    badge: 'SECURITY ALERT',
+    file: 'password_changed.html',
+    subject: 'Your VAYUTHON password has been changed',
+    dashboardUrl: 'https://supabase.com/dashboard/project/jqngpyvqzpkwrretqheg/auth/templates',
+    description: 'Automated security alert confirming password update.',
+  },
+  {
+    id: 'email_changed',
+    title: 'Email Changed Notification',
+    badge: 'SECURITY ALERT',
+    file: 'email_changed.html',
+    subject: 'Your VAYUTHON email address has been changed',
+    dashboardUrl: 'https://supabase.com/dashboard/project/jqngpyvqzpkwrretqheg/auth/templates',
+    description: 'Automated security alert notifying previous email address.',
+  },
+  {
+    id: 'team_registered',
+    title: 'Team Registration Pass',
+    badge: 'CONFIRMED',
+    file: 'team_registered.html',
+    subject: "You're in! Team Registration Confirmed — VAYUTHON 2026",
+    dashboardUrl: '',
+    description: 'Transactional event pass sent when captain and team complete ticket registration.',
+  },
+  {
+    id: 'submission_received',
+    title: 'Submission Received',
+    badge: 'SUBMISSION',
+    file: 'submission_received.html',
+    subject: 'Project Submission Received & Stamped — VAYUTHON 2026',
+    dashboardUrl: '',
+    description: 'Receipt email timestamping hackathon project submission.',
+  },
+  {
+    id: 'base_template',
+    title: 'Master Base Template',
+    badge: 'BOILERPLATE',
+    file: 'base_template.html',
+    subject: 'VAYUTHON Email Master Template',
+    dashboardUrl: '',
+    description: 'Component starter kit & design system foundation for creating future emails.',
+  },
+];
+
+const templatesData = templateConfigs.map((cfg) => {
+  const filePath = path.join(templatesDir, cfg.file);
+  let rawHtml = '';
+  try {
+    rawHtml = fs.readFileSync(filePath, 'utf-8');
+  } catch (err) {
+    rawHtml = `<!-- Error reading ${filePath}: ${err} -->`;
+  }
+
+  // Generate preview HTML with simulated Go template variables
+  const previewHtml = rawHtml
+    .replace(/\{\{\s*\.ConfirmationURL\s*\}\}/g, 'https://vayuthon.genmitra.com/auth/confirm?token=sample_token_xyz')
+    .replace(/\{\{\s*\.Token\s*\}\}/g, '849201')
+    .replace(/\{\{\s*\.TokenHash\s*\}\}/g, 'hash_sample_token_849201')
+    .replace(/\{\{\s*\.SiteURL\s*\}\}/g, 'https://vayuthon.genmitra.com')
+    .replace(/\{\{\s*\.Email\s*\}\}/g, 'builder@hackathon.dev')
+    .replace(/\{\{\s*\.NewEmail\s*\}\}/g, 'lead.innovator@builderstudio.io');
+
+  return {
+    ...cfg,
+    rawHtml,
+    previewHtml,
+  };
+});
+---
+
+<Layout title="Supabase Email Templates — VAYUTHON Design System" noindex={true}>
+  <section style="padding: 40px 0 80px; background-color: #FAFAFC;">
+    <div class="container" style="max-width: 1320px;">
+      
+      <!-- Head Section -->
+      <div style="margin-bottom: 32px; border-bottom: 1px solid #CBD5E1; padding-bottom: 24px;">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+          <span style="font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--brand-orange); background: #FFF1EB; padding: 3px 8px; border-radius: 4px; border: 1px solid #FFD6C4;">
+            // DESIGN SYSTEM
+          </span>
+          <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); font-weight: 600;">
+            SUPABASE PROJECT: jqngpyvqzpkwrretqheg
+          </span>
+        </div>
+        <h1 style="font-family: var(--font-display); font-size: 32px; font-weight: 800; color: var(--text-main); margin-bottom: 8px;">
+          VAYUTHON Supabase Email Templates
+        </h1>
+        <p style="color: var(--text-body); font-size: 15px; max-width: 780px; margin: 0;">
+          All 6 core Supabase Auth templates, security notifications, and event emails matched to Concept B ("Open Innovation / Builder Movement") styling. Click any template below to preview or copy the raw Go template HTML.
+        </p>
+      </div>
+
+      <!-- Main Layout: Sidebar & Preview Area -->
+      <div style="display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 28px; align-items: start;">
+        
+        <!-- Left: Template Selector Sidebar -->
+        <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 16px; box-shadow: 2px 2px 0 #0B0F19;">
+          <div style="font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 12px 12px; border-bottom: 1px solid #E2E8F0; margin-bottom: 8px;">
+            Select Email Template
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;" id="templateButtons">
+            {templatesData.map((tmpl, idx) => (
+              <button
+                class={`tmpl-select-btn ${idx === 0 ? 'active' : ''}`}
+                data-id={tmpl.id}
+                style="text-align: left; padding: 12px 14px; border-radius: 8px; border: 1px solid transparent; background: transparent; cursor: pointer; transition: all 0.15s ease; width: 100%; display: flex; flex-direction: column; gap: 4px;"
+              >
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span class="tmpl-btn-title" style="font-family: var(--font-body); font-weight: 700; font-size: 13px; color: #0B0F19;">
+                    {tmpl.title}
+                  </span>
+                  <span style="font-family: var(--font-mono); font-size: 9px; font-weight: 700; background: #EEF2FF; color: #4F46E5; padding: 2px 6px; border-radius: 4px;">
+                    {tmpl.badge}
+                  </span>
+                </div>
+                <span style="font-size: 11px; color: #64748B; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                  {tmpl.description}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <!-- Right: Detail, Actions, and Live Preview Frame -->
+        <div>
+          
+          <!-- Template Control Card -->
+          <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 20px 24px; margin-bottom: 20px; box-shadow: 2px 2px 0 #0B0F19;">
+            <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 16px;">
+              <div>
+                <span id="activeBadge" style="display: inline-block; font-family: var(--font-mono); font-size: 10px; font-weight: 700; background: #EEF2FF; border: 1px solid #C7D2FE; color: #4F46E5; padding: 3px 8px; border-radius: 4px; margin-bottom: 6px;">
+                  {templatesData[0].badge}
+                </span>
+                <h2 id="activeTitle" style="font-family: var(--font-display); font-size: 22px; font-weight: 800; color: #0B0F19; margin: 0 0 6px;">
+                  {templatesData[0].title}
+                </h2>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: #64748B;">SUBJECT:</span>
+                  <code id="activeSubject" style="font-family: var(--font-mono); font-size: 12px; background: #F1F5F9; padding: 2px 8px; border-radius: 4px; color: #0B0F19;">
+                    {templatesData[0].subject}
+                  </code>
+                </div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <button
+                  id="copySubjectBtn"
+                  type="button"
+                  style="background: #F1F5F9; border: 1px solid #CBD5E1; color: #0B0F19; font-family: var(--font-body); font-size: 12px; font-weight: 600; padding: 8px 14px; border-radius: 6px; cursor: pointer;"
+                >
+                  Copy Subject
+                </button>
+                <button
+                  id="copyHtmlBtn"
+                  type="button"
+                  style="background: #4F46E5; border: 1px solid #4338CA; color: #FFFFFF; font-family: var(--font-body); font-size: 12px; font-weight: 600; padding: 8px 16px; border-radius: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);"
+                >
+                  Copy Supabase HTML
+                </button>
+                <a
+                  id="activeDashboardLink"
+                  href={templatesData[0].dashboardUrl}
+                  target="_blank"
+                  style="background: #FF5500; border: 1px solid #E04B00; color: #FFFFFF; font-family: var(--font-body); font-size: 12px; font-weight: 600; padding: 8px 14px; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;"
+                >
+                  <span>Open Supabase</span>
+                  <span>↗</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- Viewport Controls & Code Mode Toggle -->
+            <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #E2E8F0; padding-top: 14px;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <button id="viewRenderedBtn" type="button" class="mode-toggle active" style="font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 5px; border: 1px solid #CBD5E1; background: #0B0F19; color: #FFFFFF; cursor: pointer;">
+                  Live Preview
+                </button>
+                <button id="viewRawBtn" type="button" class="mode-toggle" style="font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 5px; border: 1px solid #CBD5E1; background: #F1F5F9; color: #64748B; cursor: pointer;">
+                  Raw Go Template Code
+                </button>
+              </div>
+
+              <div id="deviceControls" style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 11px; color: #64748B; font-weight: 600;">Viewport:</span>
+                <button id="viewportDesktop" type="button" class="vp-btn active" style="padding: 4px 10px; border-radius: 4px; border: 1px solid #CBD5E1; background: #0B0F19; color: #FFF; font-size: 11px; cursor: pointer;">Desktop</button>
+                <button id="viewportMobile" type="button" class="vp-btn" style="padding: 4px 10px; border-radius: 4px; border: 1px solid #CBD5E1; background: #F1F5F9; color: #475569; font-size: 11px; cursor: pointer;">Mobile (390px)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Preview Frame / Code Viewer Container -->
+          <div style="background: #E2E8F0; border: 1px solid #CBD5E1; border-radius: 12px; padding: 24px; min-height: 600px; display: flex; justify-content: center; overflow: hidden;">
+            
+            <!-- Rendered Preview Iframe -->
+            <iframe
+              id="previewFrame"
+              title="Email Template Preview"
+              style="width: 100%; max-width: 680px; height: 750px; border: none; border-radius: 8px; background: #FFFFFF; box-shadow: 0 4px 20px rgba(0,0,0,0.08); transition: max-width 0.25s ease;"
+            ></iframe>
+
+            <!-- Raw HTML Code Display -->
+            <div id="rawCodeContainer" style="display: none; width: 100%; max-width: 1000px; height: 750px; background: #0B0F19; border-radius: 8px; overflow: auto; padding: 20px;">
+              <pre id="rawCodePre" style="margin: 0; color: #E2E8F0; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-all;"></pre>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Client-side Template Switcher Script -->
+  <script is:inline define:vars={{ templatesData }}>
+    let currentId = templatesData[0].id;
+    let isRawMode = false;
+
+    const previewFrame = document.getElementById('previewFrame');
+    const rawCodeContainer = document.getElementById('rawCodeContainer');
+    const rawCodePre = document.getElementById('rawCodePre');
+    const activeBadge = document.getElementById('activeBadge');
+    const activeTitle = document.getElementById('activeTitle');
+    const activeSubject = document.getElementById('activeSubject');
+    const activeDashboardLink = document.getElementById('activeDashboardLink');
+    const copySubjectBtn = document.getElementById('copySubjectBtn');
+    const copyHtmlBtn = document.getElementById('copyHtmlBtn');
+
+    const viewRenderedBtn = document.getElementById('viewRenderedBtn');
+    const viewRawBtn = document.getElementById('viewRawBtn');
+    const deviceControls = document.getElementById('deviceControls');
+    const vpDesktop = document.getElementById('viewportDesktop');
+    const vpMobile = document.getElementById('viewportMobile');
+
+    function loadTemplate(id) {
+      const tmpl = templatesData.find((t) => t.id === id);
+      if (!tmpl) return;
+
+      currentId = id;
+      activeBadge.textContent = tmpl.badge;
+      activeTitle.textContent = tmpl.title;
+      activeSubject.textContent = tmpl.subject;
+      rawCodePre.textContent = tmpl.rawHtml;
+
+      if (tmpl.dashboardUrl) {
+        activeDashboardLink.style.display = 'inline-flex';
+        activeDashboardLink.href = tmpl.dashboardUrl;
+      } else {
+        activeDashboardLink.style.display = 'none';
+      }
+
+      // Write preview HTML to iframe
+      const doc = previewFrame.contentDocument || previewFrame.contentWindow.document;
+      doc.open();
+      doc.write(tmpl.previewHtml);
+      doc.close();
+
+      // Highlight active sidebar button
+      document.querySelectorAll('.tmpl-select-btn').forEach((btn) => {
+        if (btn.getAttribute('data-id') === id) {
+          btn.style.backgroundColor = '#0B0F19';
+          btn.querySelector('.tmpl-btn-title').style.color = '#FFFFFF';
+        } else {
+          btn.style.backgroundColor = 'transparent';
+          btn.querySelector('.tmpl-btn-title').style.color = '#0B0F19';
+        }
+      });
+    }
+
+    // Sidebar button clicks
+    document.querySelectorAll('.tmpl-select-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        loadTemplate(id);
+      });
+    });
+
+    // Copy Subject
+    copySubjectBtn.addEventListener('click', async () => {
+      const tmpl = templatesData.find((t) => t.id === currentId);
+      if (tmpl) {
+        await navigator.clipboard.writeText(tmpl.subject);
+        const originalText = copySubjectBtn.textContent;
+        copySubjectBtn.textContent = '✓ Copied!';
+        setTimeout(() => { copySubjectBtn.textContent = originalText; }, 1800);
+      }
+    });
+
+    // Copy Raw HTML
+    copyHtmlBtn.addEventListener('click', async () => {
+      const tmpl = templatesData.find((t) => t.id === currentId);
+      if (tmpl) {
+        await navigator.clipboard.writeText(tmpl.rawHtml);
+        const originalText = copyHtmlBtn.textContent;
+        copyHtmlBtn.textContent = '✓ HTML Copied!';
+        setTimeout(() => { copyHtmlBtn.textContent = originalText; }, 1800);
+      }
+    });
+
+    // Toggle Preview vs Raw Code
+    viewRenderedBtn.addEventListener('click', () => {
+      isRawMode = false;
+      previewFrame.style.display = 'block';
+      rawCodeContainer.style.display = 'none';
+      deviceControls.style.display = 'flex';
+      viewRenderedBtn.style.backgroundColor = '#0B0F19';
+      viewRenderedBtn.style.color = '#FFFFFF';
+      viewRawBtn.style.backgroundColor = '#F1F5F9';
+      viewRawBtn.style.color = '#64748B';
+    });
+
+    viewRawBtn.addEventListener('click', () => {
+      isRawMode = true;
+      previewFrame.style.display = 'none';
+      rawCodeContainer.style.display = 'block';
+      deviceControls.style.display = 'none';
+      viewRawBtn.style.backgroundColor = '#0B0F19';
+      viewRawBtn.style.color = '#FFFFFF';
+      viewRenderedBtn.style.backgroundColor = '#F1F5F9';
+      viewRenderedBtn.style.color = '#64748B';
+    });
+
+    // Viewport Toggle
+    vpDesktop.addEventListener('click', () => {
+      previewFrame.style.maxWidth = '680px';
+      vpDesktop.style.backgroundColor = '#0B0F19';
+      vpDesktop.style.color = '#FFF';
+      vpMobile.style.backgroundColor = '#F1F5F9';
+      vpMobile.style.color = '#475569';
+    });
+
+    vpMobile.addEventListener('click', () => {
+      previewFrame.style.maxWidth = '390px';
+      vpMobile.style.backgroundColor = '#0B0F19';
+      vpMobile.style.color = '#FFF';
+      vpDesktop.style.backgroundColor = '#F1F5F9';
+      vpDesktop.style.color = '#475569';
+    });
+
+    // Initial load
+    loadTemplate(templatesData[0].id);
+  </script>
+
+  <style>
+    .tmpl-select-btn:hover {
+      background-color: #F8FAFC !important;
+    }
+  </style>
+</Layout>
