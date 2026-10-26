@@ -1,0 +1,439 @@
+import React, { useState, useEffect, useRef } from 'react';
+
+export interface CollegeOption {
+  id: string;
+  name: string;
+  city?: string;
+  state?: string;
+  aliases?: string[];
+  sizeCategory?: 'large' | 'small';
+}
+
+interface CollegeTypeaheadProps {
+  value: string;
+  collegeId?: string;
+  onChange: (collegeName: string, collegeId?: string) => void;
+  required?: boolean;
+  placeholder?: string;
+  apiBase?: string;
+}
+
+export default function CollegeTypeahead({
+  value,
+  collegeId,
+  onChange,
+  required = true,
+  placeholder = 'Type to search college (e.g. Chalapathi, IIT, VIT)...',
+  apiBase,
+}: CollegeTypeaheadProps) {
+  const [searchTerm, setSearchTerm] = useState(value);
+  const [results, setResults] = useState<CollegeOption[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [showUnlistedModal, setShowUnlistedModal] = useState(false);
+
+  // Unlisted college submission state
+  const [unlistedName, setUnlistedName] = useState('');
+  const [unlistedCity, setUnlistedCity] = useState('');
+  const [unlistedState, setUnlistedState] = useState('');
+  const [submittingUnlisted, setSubmittingUnlisted] = useState(false);
+  const [unlistedError, setUnlistedError] = useState<string | null>(null);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const baseUrl =
+    apiBase ||
+    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
+    'https://vayuthonapi.genmitra.com';
+
+  // Synchronize input when value changes externally (e.g. from captain pre-fill)
+  useEffect(() => {
+    setSearchTerm(value);
+  }, [value]);
+
+  // Handle outside clicks to close dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Fetch matching colleges as user types
+  useEffect(() => {
+    if (!isOpen || searchTerm.trim().length === 0) {
+      setResults([]);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`${baseUrl}/api/colleges?q=${encodeURIComponent(searchTerm.trim())}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && Array.isArray(data.colleges)) {
+            setResults(data.colleges);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to search colleges', err);
+      } finally {
+        setLoading(false);
+      }
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [searchTerm, isOpen, baseUrl]);
+
+  const handleSelectCollege = (col: CollegeOption) => {
+    setSearchTerm(col.name);
+    onChange(col.name, col.id);
+    setIsOpen(false);
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextVal = e.target.value;
+    setSearchTerm(nextVal);
+    // User is altering the text, clear collegeId until selected or keep typed name
+    onChange(nextVal, undefined);
+    setIsOpen(true);
+  };
+
+  const handleOpenUnlisted = () => {
+    setUnlistedName(searchTerm.trim());
+    setUnlistedCity('');
+    setUnlistedState('');
+    setUnlistedError(null);
+    setShowUnlistedModal(true);
+    setIsOpen(false);
+  };
+
+  const handleSubmitUnlisted = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!unlistedName.trim()) {
+      setUnlistedError('College name is required');
+      return;
+    }
+
+    setSubmittingUnlisted(true);
+    setUnlistedError(null);
+
+    try {
+      const res = await fetch(`${baseUrl}/api/colleges`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: unlistedName.trim(),
+          city: unlistedCity.trim() || undefined,
+          state: unlistedState.trim() || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to register college.');
+      }
+
+      const created = data.college;
+      setSearchTerm(created.name);
+      onChange(created.name, created.id);
+      setShowUnlistedModal(false);
+    } catch (err: any) {
+      setUnlistedError(err.message || 'Error submitting unlisted college.');
+    } finally {
+      setSubmittingUnlisted(false);
+    }
+  };
+
+  return (
+    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <input
+          type="text"
+          required={required}
+          minLength={2}
+          maxLength={200}
+          placeholder={placeholder}
+          value={searchTerm}
+          onChange={handleInputChange}
+          onFocus={() => setIsOpen(true)}
+          className="form-input"
+          style={{
+            padding: '9px 12px',
+            paddingRight: collegeId ? '90px' : '32px',
+            fontSize: '13px',
+            width: '100%',
+          }}
+          autoComplete="off"
+        />
+
+        {collegeId ? (
+          <span
+            style={{
+              position: 'absolute',
+              right: '10px',
+              fontSize: '10px',
+              fontFamily: "'JetBrains Mono', monospace",
+              fontWeight: 700,
+              color: '#059669',
+              background: '#ECFDF5',
+              border: '1px solid #A7F3D0',
+              padding: '2px 6px',
+              borderRadius: '4px',
+              pointerEvents: 'none',
+            }}
+          >
+            ✓ Linked
+          </span>
+        ) : null}
+      </div>
+
+      {/* Autocomplete Dropdown */}
+      {isOpen && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 4px)',
+            left: 0,
+            right: 0,
+            zIndex: 50,
+            background: '#FFFFFF',
+            border: '2px solid #0B0F19',
+            borderRadius: '8px',
+            boxShadow: '4px 4px 0 #0B0F19',
+            maxHeight: '260px',
+            overflowY: 'auto',
+          }}
+        >
+          {loading && (
+            <div style={{ padding: '10px 14px', fontSize: '12px', color: '#64748B' }}>
+              Searching colleges...
+            </div>
+          )}
+
+          {!loading && results.length > 0 && (
+            <div>
+              {results.map((col) => (
+                <button
+                  key={col.id}
+                  type="button"
+                  onClick={() => handleSelectCollege(col)}
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '9px 12px',
+                    border: 'none',
+                    borderBottom: '1px solid #F1F5F9',
+                    background: collegeId === col.id ? '#F8FAFC' : '#FFFFFF',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    transition: 'background 0.15s ease',
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = '#F8FAFC')}
+                  onMouseLeave={(e) =>
+                    (e.currentTarget.style.background = collegeId === col.id ? '#F8FAFC' : '#FFFFFF')
+                  }
+                >
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '13px', color: '#0B0F19' }}>
+                      {col.name}
+                    </div>
+                    {(col.city || col.state) && (
+                      <div style={{ fontSize: '11px', color: '#64748B' }}>
+                        {[col.city, col.state].filter(Boolean).join(', ')}
+                      </div>
+                    )}
+                  </div>
+                  {col.sizeCategory && (
+                    <span
+                      style={{
+                        fontFamily: "'JetBrains Mono', monospace",
+                        fontSize: '9.5px',
+                        textTransform: 'uppercase',
+                        padding: '2px 6px',
+                        borderRadius: '3px',
+                        background: col.sizeCategory === 'large' ? '#EEF2FF' : '#F1F5F9',
+                        color: col.sizeCategory === 'large' ? '#4F46E5' : '#475569',
+                        border: `1px solid ${col.sizeCategory === 'large' ? '#C7D2FE' : '#E2E8F0'}`,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {col.sizeCategory}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!loading && results.length === 0 && searchTerm.trim().length > 0 && (
+            <div style={{ padding: '12px 14px', fontSize: '12.5px', color: '#64748B' }}>
+              No verified college found matching <strong>"{searchTerm}"</strong>.
+            </div>
+          )}
+
+          {/* Action to add unlisted college */}
+          <div
+            style={{
+              padding: '8px 12px',
+              background: '#F8FAFC',
+              borderTop: '1px solid #E2E8F0',
+            }}
+          >
+            <button
+              type="button"
+              onClick={handleOpenUnlisted}
+              style={{
+                width: '100%',
+                padding: '7px 10px',
+                fontSize: '12px',
+                fontWeight: 700,
+                color: '#FF5500',
+                background: '#FFF1EB',
+                border: '1px solid #FFD9CC',
+                borderRadius: '6px',
+                cursor: 'pointer',
+                textAlign: 'center',
+              }}
+            >
+              + My college isn't listed (Add unlisted)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal for adding unlisted college */}
+      {showUnlistedModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(11, 15, 25, 0.6)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: '20px',
+          }}
+        >
+          <div
+            style={{
+              background: '#FFFFFF',
+              border: '2px solid #0B0F19',
+              borderRadius: '12px',
+              boxShadow: '6px 6px 0 #0B0F19',
+              maxWidth: '460px',
+              width: '100%',
+              padding: '24px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0B0F19' }}>
+                Add Unlisted College
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowUnlistedModal(false)}
+                style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#64748B' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <p style={{ fontSize: '12.5px', color: '#64748B', margin: '0 0 16px', lineHeight: 1.5 }}>
+              Your college will be saved as pending administrative verification. Your squad registration will proceed smoothly without delay!
+            </p>
+
+            {unlistedError && (
+              <div
+                style={{
+                  background: '#FEE2E2',
+                  color: '#DC2626',
+                  fontSize: '12px',
+                  padding: '8px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid #FCA5A5',
+                  marginBottom: '14px',
+                }}
+              >
+                {unlistedError}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmitUnlisted}>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#334155', marginBottom: '4px' }}>
+                  COLLEGE / INSTITUTION NAME *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={unlistedName}
+                  onChange={(e) => setUnlistedName(e.target.value)}
+                  placeholder="e.g. Chalapathi Institute of Technology"
+                  className="form-input"
+                  style={{ width: '100%', padding: '8px 12px', fontSize: '13px' }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '16px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#334155', marginBottom: '4px' }}>
+                    CITY
+                  </label>
+                  <input
+                    type="text"
+                    value={unlistedCity}
+                    onChange={(e) => setUnlistedCity(e.target.value)}
+                    placeholder="e.g. Guntur"
+                    className="form-input"
+                    style={{ width: '100%', padding: '8px 12px', fontSize: '13px' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#334155', marginBottom: '4px' }}>
+                    STATE
+                  </label>
+                  <input
+                    type="text"
+                    value={unlistedState}
+                    onChange={(e) => setUnlistedState(e.target.value)}
+                    placeholder="e.g. Andhra Pradesh"
+                    className="form-input"
+                    style={{ width: '100%', padding: '8px 12px', fontSize: '13px' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowUnlistedModal(false)}
+                  className="btn-builder-white"
+                  style={{ padding: '8px 16px', fontSize: '12.5px', cursor: 'pointer' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingUnlisted}
+                  className="btn-builder-orange"
+                  style={{ padding: '8px 18px', fontSize: '12.5px', cursor: 'pointer', border: 'none' }}
+                >
+                  {submittingUnlisted ? 'Submitting...' : 'Confirm & Select'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

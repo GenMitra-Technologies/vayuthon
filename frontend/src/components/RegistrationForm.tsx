@@ -40,6 +40,8 @@ export default function RegistrationForm({
   const [solutionMedium, setSolutionMedium] = useState<SolutionMedium>('software');
   const [hardwareDetails, setHardwareDetails] = useState('');
   const [preferredProvider, setPreferredProvider] = useState<PaymentProvider>('razorpay');
+  const [theme, setTheme] = useState('Open Innovation');
+  const [referralCode, setReferralCode] = useState('');
   const [consent, setConsent] = useState(false);
   const [shareWithSponsors, setShareWithSponsors] = useState(false);
   const [gateways, setGateways] = useState<Array<'razorpay' | 'cashfree'>>(
@@ -97,6 +99,32 @@ export default function RegistrationForm({
   }, [spotPaymentMode]);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const colId = params.get('college');
+      const colName = params.get('name') || params.get('collegeName');
+      const ref = params.get('ref');
+      const th = params.get('theme');
+      if (ref) setReferralCode(ref);
+      if (th) setTheme(th);
+      if (colId || colName) {
+        setParticipants((prev) => {
+          if (prev.length > 0) {
+            const updated = [...prev];
+            updated[0] = {
+              ...updated[0],
+              college: colName || updated[0].college,
+              collegeId: colId || updated[0].collegeId,
+            };
+            return updated;
+          }
+          return prev;
+        });
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     if (initialCaptain) {
       setParticipants((prev) => {
         if (prev.length > 0) {
@@ -129,6 +157,7 @@ export default function RegistrationForm({
         email: '',
         phone: '',
         college: participants[0]?.college || '',
+        collegeId: participants[0]?.collegeId,
         degree: 'B.Tech / B.E.',
         graduationYear: 2026,
         isCaptain: false,
@@ -229,14 +258,19 @@ export default function RegistrationForm({
         captainConsent: true,
         hardwareDetails: hardwareDetails.trim() || undefined,
         preferredProvider,
+        theme: theme.trim() || undefined,
+        referralCode: referralCode.trim() || undefined,
         participants: participants.map((p) => ({
           name: p.name.trim(),
           email: p.email.trim().toLowerCase(),
           phone: p.phone.trim(),
           college: p.college.trim(),
+          collegeId: p.collegeId || undefined,
           degree: p.degree.trim(),
           graduationYear: p.graduationYear,
           isCaptain: p.isCaptain,
+          theme: theme.trim() || undefined,
+          referralCode: referralCode.trim() || undefined,
           shareWithSponsors: shareWithSponsors,
         })),
       };
@@ -444,6 +478,10 @@ export default function RegistrationForm({
           setTeamName={setTeamName}
           solutionMedium={solutionMedium}
           setSolutionMedium={setSolutionMedium}
+          theme={theme}
+          setTheme={setTheme}
+          referralCode={referralCode}
+          setReferralCode={setReferralCode}
           problemTitle={problemTitle}
           setProblemTitle={setProblemTitle}
           hardwareDetails={hardwareDetails}

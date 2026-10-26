@@ -23,6 +23,12 @@
       "enabled": true
     }
   },
+  "triggers": {
+    "crons": [
+      "30 18 * * *",
+      "30 3 * * 1"
+    ]
+  },
   "vars": {
     "EDITION_SLUG": "2026",
     "ENVIRONMENT": "development",

@@ -3,9 +3,12 @@ export interface Participant {
   email: string;
   phone: string;
   college: string;
+  collegeId?: string;
   degree: string;
   graduationYear: number;
   isCaptain: boolean;
+  theme?: string;
+  referralCode?: string;
 }
 
 export type SolutionMedium = 'software' | 'hardware' | 'hybrid' | 'deeptech_other';

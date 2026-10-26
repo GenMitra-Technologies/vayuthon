@@ -33,10 +33,12 @@ import Layout from '../layouts/Layout.astro';
   <script>
     // Registration is only available inside dashboard after login
     const token = localStorage.getItem('vayuthon_token');
+    const search = window.location.search;
     if (token) {
-      window.location.replace('/dashboard?action=register');
+      window.location.replace(`/dashboard?action=register${search ? '&' + search.slice(1) : ''}`);
     } else {
-      window.location.replace('/login');
+      const redirectTarget = `/dashboard?action=register${search ? '&' + search.slice(1) : ''}`;
+      window.location.replace(`/login?redirect=${encodeURIComponent(redirectTarget)}`);
     }
   </script>
 </Layout>

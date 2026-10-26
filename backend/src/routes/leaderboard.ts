@@ -1,0 +1,88 @@
+import { Hono } from 'hono';
+import { DatabaseService } from '../services/supabase.ts';
+
+export const leaderboardRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+// In-memory cache for fast read performance (2-minute TTL)
+let cacheSnapshot: {
+  timestamp: number;
+  data: Record<string, any>;
+} = {
+  timestamp: 0,
+  data: {},
+};
+
+export function invalidateLeaderboardCache() {
+  cacheSnapshot = { timestamp: 0, data: {} };
+}
+
+/**
+ * GET /api/leaderboard
+ * Query params: scope (overall|large|small|per_capita|rising|theme), theme, limit, offset, q
+ */
+leaderboardRouter.get('/', async (c) => {
+  const scope = c.req.query('scope') || 'overall';
+  const themeSlug = c.req.query('theme');
+  const limit = Math.min(100, Math.max(1, parseInt(c.req.query('limit') || '50', 10)));
+  const offset = Math.max(0, parseInt(c.req.query('offset') || '0', 10));
+  const query = c.req.query('q') || '';
+
+  const cacheKey = `${scope}_${themeSlug || ''}_${limit}_${offset}_${query}`;
+  const now = Date.now();
+  if (now - cacheSnapshot.timestamp < 120000 && cacheSnapshot.data[cacheKey]) {
+    c.header('X-Cache', 'HIT');
+    return c.json(cacheSnapshot.data[cacheKey]);
+  }
+
+  try {
+    const db = new DatabaseService(c.env);
+    const result = await db.getLeaderboardRankings({
+      scope,
+      themeSlug,
+      limit,
+      offset,
+      query,
+    });
+
+    // Store in cache
+    cacheSnapshot.data[cacheKey] = result;
+    cacheSnapshot.timestamp = now;
+    c.header('X-Cache', 'MISS');
+    c.header('Cache-Control', 'public, max-age=120');
+
+    return c.json(result);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to fetch leaderboard' }, 500);
+  }
+});
+
+/**
+ * GET /api/leaderboard/college/:id
+ * Detailed stats, rank in each scope, and theme breakdown
+ */
+leaderboardRouter.get('/college/:id', async (c) => {
+  const id = c.req.param('id');
+  if (!id) return c.json({ success: false, error: 'College ID is required' }, 400);
+
+  try {
+    const db = new DatabaseService(c.env);
+    const details = await db.getLeaderboardCollegeDetail(id);
+    return c.json({ success: true, details });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to load college details' }, 404);
+  }
+});
+
+/**
+ * GET /api/leaderboard/config
+ * Public read-only leaderboard configuration
+ */
+leaderboardRouter.get('/config', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const config = await db.getLeaderboardConfig();
+    return c.json({ success: true, config });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to fetch config' }, 500);
+  }
+});

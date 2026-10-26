@@ -4,14 +4,33 @@ import { z } from 'zod';
 // Registration Schemas (Captain-Only Model)
 // ============================================================================
 
+export const HACKATHON_THEMES = [
+  'Agriculture & Rural Development',
+  'Disaster Management',
+  'MedTech / BioTech / HealthTech',
+  'Robotics & Drones',
+  'Autonomous Systems & Automation',
+  'Blockchain & Cybersecurity',
+  'Renewable & Sustainable Energy',
+  'Circular Economy & Waste-to-Wealth',
+  'Assistive Technology & Independent Living',
+  'Self Innovation',
+  'Open Innovation',
+] as const;
+
+export type HackathonTheme = (typeof HACKATHON_THEMES)[number];
+
 export const ParticipantInputSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(100),
   email: z.string().email('Invalid email address').toLowerCase().trim(),
   phone: z.string().min(10, 'Phone must be at least 10 digits').max(15),
   college: z.string().min(2, 'College name required').max(200),
+  collegeId: z.string().min(1).optional().or(z.literal('')),
   degree: z.string().min(2, 'Degree required').max(100),
   graduationYear: z.number().int().min(2024).max(2032),
   isCaptain: z.boolean().default(false),
+  theme: z.string().optional(),
+  referralCode: z.string().max(50).optional(),
   shareWithSponsors: z.boolean().default(false).optional(),
 });
 
@@ -20,6 +39,8 @@ export const RegisterTeamInputSchema = z.object({
   teamName: z.string().min(3, 'Team name must be at least 3 characters').max(60).trim(),
   problemStatementTitle: z.string().min(5, 'Problem statement must be at least 5 characters').max(250).trim(),
   solutionMedium: z.enum(['software', 'hardware', 'hybrid', 'deeptech_other']).default('hybrid'),
+  theme: z.string().default('Open Innovation'),
+  referralCode: z.string().max(50).optional(),
   captainConsent: z.literal(true, {
     errorMap: () => ({ message: 'Captain must confirm accuracy and participant consent.' }),
   }),
@@ -461,5 +482,112 @@ export const CertifyDeliberationSchema = z.object({
   })).length(3),
 });
 export type CertifyDeliberationInput = z.infer<typeof CertifyDeliberationSchema>;
+
+// ============================================================================
+// College vs College Leaderboard Schemas
+// ============================================================================
+
+export const CollegeStatusEnum = z.enum(['approved', 'pending']);
+export type CollegeStatus = z.infer<typeof CollegeStatusEnum>;
+
+export const CollegeSizeCategoryEnum = z.enum(['large', 'small']);
+export type CollegeSizeCategory = z.infer<typeof CollegeSizeCategoryEnum>;
+
+export const CollegeInputSchema = z.object({
+  name: z.string().min(2, 'College name must be at least 2 characters').max(200).trim(),
+  city: z.string().max(100).optional().or(z.literal('')),
+  state: z.string().max(100).optional().or(z.literal('')),
+  logoUrl: z.string().url('Invalid logo URL').max(500).optional().or(z.literal('')),
+  aliases: z.array(z.string().trim()).default([]),
+  studentStrength: z.number().int().min(0).optional().nullable(),
+  status: CollegeStatusEnum.default('approved'),
+});
+export type CollegeInput = z.infer<typeof CollegeInputSchema>;
+
+export const UpdateCollegeSchema = z.object({
+  name: z.string().min(2).max(200).trim().optional(),
+  city: z.string().max(100).optional().or(z.literal('')),
+  state: z.string().max(100).optional().or(z.literal('')),
+  logoUrl: z.string().url().max(500).optional().or(z.literal('')),
+  aliases: z.array(z.string().trim()).optional(),
+  studentStrength: z.number().int().min(0).optional().nullable(),
+  status: CollegeStatusEnum.optional(),
+});
+export type UpdateCollegeInput = z.infer<typeof UpdateCollegeSchema>;
+
+export const MergeCollegesSchema = z.object({
+  sourceCollegeId: z.string().min(1, 'Source college ID required'),
+  targetCollegeId: z.string().min(1, 'Target college ID required'),
+  reason: z.string().min(3).max(300).default('Admin duplicate consolidation'),
+});
+export type MergeCollegesInput = z.infer<typeof MergeCollegesSchema>;
+
+export const LeaderboardConfigSchema = z.object({
+  editionSlug: z.string().default('2026'),
+  sizeThreshold: z.number().int().min(1).default(2000),
+  pointsPerVerifiedParticipant: z.number().min(0).default(1),
+  pointsPerIdeaSubmission: z.number().min(0).default(5),
+  pointsPerAttendanceConfirmation: z.number().min(0).default(3),
+  minVerifiedToAppear: z.number().int().min(1).default(1),
+  targetRegistrations: z.number().int().min(1).default(500),
+  frozen: z.boolean().default(false),
+});
+export type LeaderboardConfigInput = z.infer<typeof LeaderboardConfigSchema>;
+
+export const RevokeRegistrationSchema = z.object({
+  reason: z.string().min(3, 'Revocation reason must be at least 3 characters').max(500),
+});
+export type RevokeRegistrationInput = z.infer<typeof RevokeRegistrationSchema>;
+
+export interface CollegeRecord {
+  id: string;
+  name: string;
+  normalized_name: string;
+  aliases: string[];
+  city?: string | null;
+  state?: string | null;
+  logo_url?: string | null;
+  student_strength?: number | null;
+  size_category: CollegeSizeCategory;
+  status: CollegeStatus;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface LeaderboardRow {
+  rank: number;
+  college_id: string;
+  college_name: string;
+  city?: string | null;
+  state?: string | null;
+  logo_url?: string | null;
+  student_strength?: number | null;
+  size_category: CollegeSizeCategory;
+  verified_participants: number;
+  idea_submissions: number;
+  confirmed_attendances: number;
+  score: number;
+  per_capita: number | null;
+  rank_change_24h?: number | 'new';
+  rank_change_7d?: number | 'new';
+  last_point_at?: string | null;
+}
+
+export interface CollegeDetailResponse {
+  college: CollegeRecord;
+  rank_overall: number | null;
+  rank_size: number | null;
+  rank_per_capita: number | null;
+  rank_rising: number | null;
+  total_score: number;
+  verified_participants: number;
+  idea_submissions: number;
+  confirmed_attendances: number;
+  per_capita: number | null;
+  points_to_next_rank: number;
+  next_rank_college_name: string | null;
+  theme_breakdown: Record<string, number>;
+}
+
 
 

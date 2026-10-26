@@ -15,7 +15,10 @@ import { coordinatorRouter } from './routes/coordinator.ts';
 import { onboarderRouter } from './routes/onboarder.ts';
 import { contentRouter } from './routes/content.ts';
 import { feedbackRouter } from './routes/feedback.ts';
+import { leaderboardRouter } from './routes/leaderboard.ts';
+import { collegesRouter } from './routes/colleges.ts';
 import { rateLimiter } from './middleware/rate-limiter.ts';
+import { DatabaseService } from './services/supabase.ts';
 
 export interface Env {
   EDITION_SLUG?: string;
@@ -112,6 +115,8 @@ app.use('/api/payments/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/auth/login', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/colleges/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
+app.use('/api/leaderboard/*', rateLimiter({ limit: 120, windowSeconds: 60 }));
 
 // Health Check
 app.get('/api/health', (c) => {
@@ -138,6 +143,8 @@ app.route('/api/coordinator', coordinatorRouter);
 app.route('/api/onboarder', onboarderRouter);
 app.route('/api/content', contentRouter);
 app.route('/api/feedback', feedbackRouter);
+app.route('/api/leaderboard', leaderboardRouter);
+app.route('/api/colleges', collegesRouter);
 
 // Global 404
 app.notFound((c) => {
@@ -160,4 +167,15 @@ app.onError((err, c) => {
   );
 });
 
-export default app;
+export default Object.assign(app, {
+  async scheduled(event: any, env: any, ctx: any) {
+    try {
+      const db = new DatabaseService(env);
+      const snapshotDate = new Date().toISOString().split('T')[0];
+      await db.createLeaderboardSnapshot(snapshotDate, 'cron_scheduled');
+      console.log(`[CRON] Scheduled leaderboard snapshot created for ${snapshotDate}`);
+    } catch (err) {
+      console.error('[CRON] Failed to create scheduled leaderboard snapshot:', err);
+    }
+  },
+});

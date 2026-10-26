@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Participant } from './types';
 import { sanitizePhone } from '../../utils/validations';
+import CollegeTypeahead from './CollegeTypeahead';
 
 interface Step2RosterProps {
   participants: Participant[];
@@ -145,17 +146,18 @@ export default function Step2Roster({
                 <label className="roster-field-label">
                   College / Institution *
                 </label>
-                <input
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={200}
-                  placeholder="e.g. Chalapathi University"
+                <CollegeTypeahead
                   value={p.college}
-                  onChange={(e) => updateParticipant(idx, 'college', e.target.value)}
-                  className="form-input"
-                  style={{ padding: '9px 12px', fontSize: '13px' }}
+                  collegeId={p.collegeId}
+                  onChange={(name, id) => {
+                    updateParticipant(idx, 'college', name);
+                    updateParticipant(idx, 'collegeId', id);
+                  }}
+                  placeholder="e.g. Chalapathi, IIT, VIT..."
                 />
+                <span className="roster-field-hint" style={{ color: '#0369A1' }}>
+                  📊 College participation counts appear on the live leaderboard
+                </span>
               </div>
 
               <div className="roster-field">

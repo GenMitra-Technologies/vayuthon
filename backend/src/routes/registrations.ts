@@ -154,6 +154,8 @@ registrationsRouter.post('/', async (c) => {
       teamName: input.teamName,
       problemStatement: input.problemStatementTitle,
       solutionMedium: input.solutionMedium,
+      theme: input.theme || 'Open Innovation',
+      referralCode: input.referralCode,
       captainName: captain.name,
       captainEmail: captain.email,
       captainPhone: captain.phone,
@@ -163,15 +165,18 @@ registrationsRouter.post('/', async (c) => {
         email: p.email,
         phone: p.phone,
         college: p.college,
+        college_id: p.collegeId || undefined,
         degree: p.degree,
         graduation_year: p.graduationYear,
         is_captain: p.isCaptain,
+        theme: p.theme || input.theme || 'Open Innovation',
+        referral_code: p.referralCode || input.referralCode || undefined,
         share_with_sponsors: Boolean(p.shareWithSponsors),
       })),
       fee: totalFee,
       orderId: orderResult?.orderId || null,
       provider: provider,
-    });
+    } as any);
 
     return c.json(
       {

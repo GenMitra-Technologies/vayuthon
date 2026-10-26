@@ -12,8 +12,14 @@ import {
   GenerateCredentialsSchema,
   InitDeliberationSchema,
   CertifyDeliberationSchema,
-  UpdateRedemptionConfigSchema
+  UpdateRedemptionConfigSchema,
+  CollegeInputSchema,
+  UpdateCollegeSchema,
+  MergeCollegesSchema,
+  LeaderboardConfigSchema,
+  RevokeRegistrationSchema
 } from '../types/index.ts';
+import { invalidateLeaderboardCache } from './leaderboard.ts';
 
 export const adminRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -1503,6 +1509,344 @@ adminRouter.put('/redemptions/config', async (c) => {
     return c.json({ success: false, error: err.message }, 400);
   }
 });
+
+// ============================================================================
+// Admin College vs College Leaderboard & Verification Endpoints
+// ============================================================================
+
+/**
+ * GET /api/admin/colleges
+ * List all colleges (approved + pending) with search
+ */
+adminRouter.get('/colleges', async (c) => {
+  const query = c.req.query('q') || '';
+  const status = (c.req.query('status') as any) || 'all';
+  try {
+    const db = new DatabaseService(c.env);
+    const colleges = await db.getColleges(query, status);
+    return c.json({ success: true, colleges });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/colleges
+ * Create a new college record
+ */
+adminRouter.post('/colleges', async (c) => {
+  const actor = c.get('user' as any);
+  const actorId = actor?.id;
+  try {
+    const body = await c.req.json();
+    const parsed = CollegeInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Validation failed', details: parsed.error.flatten() }, 400);
+    }
+    const db = new DatabaseService(c.env);
+    const college = await db.createCollege(parsed.data, actorId);
+    invalidateLeaderboardCache();
+    return c.json({ success: true, college }, 201);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * PATCH /api/admin/colleges/:id
+ * Update college metadata, approve pending college, or update student strength
+ */
+adminRouter.patch('/colleges/:id', async (c) => {
+  const id = c.req.param('id');
+  const actor = c.get('user' as any);
+  const actorId = actor?.id;
+  try {
+    const body = await c.req.json();
+    const parsed = UpdateCollegeSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Validation failed', details: parsed.error.flatten() }, 400);
+    }
+    const db = new DatabaseService(c.env);
+    const college = await db.updateCollege(id, parsed.data, actorId);
+    invalidateLeaderboardCache();
+    return c.json({ success: true, college });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * DELETE /api/admin/colleges/:id
+ * Delete a college and unlink participants
+ */
+adminRouter.delete('/colleges/:id', async (c) => {
+  const id = c.req.param('id');
+  const actor = c.get('user' as any);
+  const actorId = actor?.id;
+  try {
+    const db = new DatabaseService(c.env);
+    await db.deleteCollege(id, actorId);
+    invalidateLeaderboardCache();
+    return c.json({ success: true, message: 'College removed successfully' });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * POST /api/admin/colleges/merge
+ * Consolidate duplicate colleges: repoint registrations, merge aliases, remove source
+ */
+adminRouter.post('/colleges/merge', async (c) => {
+  const actor = c.get('user' as any);
+  const actorId = actor?.id;
+  try {
+    const body = await c.req.json();
+    const parsed = MergeCollegesSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Validation failed', details: parsed.error.flatten() }, 400);
+    }
+    const db = new DatabaseService(c.env);
+    const res = await db.mergeColleges(
+      parsed.data.sourceCollegeId,
+      parsed.data.targetCollegeId,
+      parsed.data.reason,
+      actorId
+    );
+    invalidateLeaderboardCache();
+    return c.json({ success: true, ...res, message: 'Colleges merged and registrations repointed successfully!' });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * POST /api/admin/colleges/import
+ * Bulk import colleges from CSV
+ */
+adminRouter.post('/colleges/import', async (c) => {
+  const actor = c.get('user' as any);
+  const actorId = actor?.id;
+  try {
+    const body = await c.req.json();
+    if (!body.csvText || typeof body.csvText !== 'string') {
+      return c.json({ success: false, error: "Missing 'csvText' string field in request body" }, 400);
+    }
+    const db = new DatabaseService(c.env);
+    const result = await db.importCollegesCSV(body.csvText, actorId);
+    invalidateLeaderboardCache();
+    return c.json(result);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * POST /api/admin/colleges/backfill
+ * Backfill existing registrations with college text to colleges table
+ */
+adminRouter.post('/colleges/backfill', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const res = await db.backfillParticipantColleges();
+    invalidateLeaderboardCache();
+    return c.json(res);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/admin/leaderboard/config
+ * Read leaderboard configuration
+ */
+adminRouter.get('/leaderboard/config', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const config = await db.getLeaderboardConfig();
+    return c.json({ success: true, config });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * PATCH /api/admin/leaderboard/config
+ * Update point weights, threshold, or freeze status
+ */
+adminRouter.patch('/leaderboard/config', async (c) => {
+  const actor = c.get('user' as any);
+  const actorId = actor?.id;
+  try {
+    const body = await c.req.json();
+    const db = new DatabaseService(c.env);
+    const updated = await db.updateLeaderboardConfig(body, actorId);
+    invalidateLeaderboardCache();
+    return c.json({ success: true, config: updated, message: 'Leaderboard configuration updated successfully!' });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * POST /api/admin/leaderboard/snapshot
+ * Trigger daily or weekly snapshot
+ */
+adminRouter.post('/leaderboard/snapshot', async (c) => {
+  const snapshotType = c.req.query('type') as any || 'daily';
+  try {
+    const db = new DatabaseService(c.env);
+    const res = await db.createLeaderboardSnapshot(snapshotType);
+    return c.json(res);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/leaderboard/registrations/:id/revoke
+ * Revoke participant registration with audit reason
+ */
+adminRouter.post('/leaderboard/registrations/:id/revoke', async (c) => {
+  const id = c.req.param('id');
+  const actor = c.get('user' as any);
+  const actorId = actor?.id;
+  try {
+    const body = await c.req.json();
+    const parsed = RevokeRegistrationSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ success: false, error: 'Reason required (at least 3 characters)' }, 400);
+    }
+    const db = new DatabaseService(c.env);
+    const res = await db.revokeParticipantRegistration(id, parsed.data.reason, actorId);
+    invalidateLeaderboardCache();
+    return c.json(res);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * POST /api/admin/leaderboard/registrations/:id/restore
+ * Restore revoked participant registration
+ */
+adminRouter.post('/leaderboard/registrations/:id/restore', async (c) => {
+  const id = c.req.param('id');
+  const actor = c.get('user' as any);
+  const actorId = actor?.id;
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const reason = body.reason || 'Restored by administrator';
+    const db = new DatabaseService(c.env);
+    const res = await db.restoreParticipantRegistration(id, reason, actorId);
+    invalidateLeaderboardCache();
+    return c.json(res);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+/**
+ * GET /api/admin/leaderboard/audit
+ * Fetch leaderboard audit logs
+ */
+adminRouter.get('/leaderboard/audit', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const logs = await db.getLeaderboardAuditLogs(100);
+    return c.json({ success: true, logs });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/admin/leaderboard/export
+ * Export current rankings as CSV
+ */
+adminRouter.get('/leaderboard/export', async (c) => {
+  const scope = c.req.query('scope') || 'overall';
+  try {
+    const db = new DatabaseService(c.env);
+    const result = await db.getLeaderboardRankings({ scope, limit: 1000 });
+    const rows = result.rankings || [];
+
+    const headers = ['Rank', 'College Name', 'City', 'State', 'Size Category', 'Student Strength', 'Verified Builders', 'Idea Submissions', 'Confirmed Attendances', 'Score', 'Per Capita'];
+    const csvLines = [headers.join(',')];
+
+    for (const r of rows) {
+      csvLines.push(
+        [
+          r.rank,
+          `"${(r.college_name || '').replace(/"/g, '""')}"`,
+          `"${(r.city || '').replace(/"/g, '""')}"`,
+          `"${(r.state || '').replace(/"/g, '""')}"`,
+          r.size_category,
+          r.student_strength || '',
+          r.verified_participants,
+          r.idea_submissions,
+          r.confirmed_attendances,
+          r.score,
+          r.per_capita || '',
+        ].join(',')
+      );
+    }
+
+    c.header('Content-Type', 'text/csv; charset=utf-8');
+    c.header('Content-Disposition', `attachment; filename="leaderboard-${scope}-${new Date().toISOString().split('T')[0]}.csv"`);
+    return c.text(csvLines.join('\n'));
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/admin/leaderboard/weekly-social
+ * Generate top 10 per scope as JSON and formatted CSV for weekly social media posts
+ */
+adminRouter.get('/leaderboard/weekly-social', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const scopes = ['overall', 'large', 'small', 'per_capita', 'rising'];
+    const summary: Record<string, any[]> = {};
+
+    for (const sc of scopes) {
+      const res = await db.getLeaderboardRankings({ scope: sc, limit: 10 });
+      summary[sc] = (res.rankings || []).map((r) => ({
+        rank: r.rank,
+        collegeName: r.college_name,
+        city: r.city,
+        score: r.score,
+        verifiedBuilders: r.verified_participants,
+        perCapita: r.per_capita,
+        delta24h: r.rank_change_24h,
+        delta7d: r.rank_change_7d,
+      }));
+    }
+
+    // Format plain text social summary
+    let postText = `🏆 VAYUTHON 2026 // COLLEGE VS COLLEGE LEADERBOARD 🏆\nDate: ${new Date().toLocaleDateString('en-IN')}\n\n`;
+    postText += `--- TOP 10 OVERALL COLLEGES ---\n`;
+    (summary.overall || []).forEach((r) => {
+      postText += `#${r.rank} ${r.collegeName} (${r.city || 'AP'}) — ${r.score} pts (${r.verifiedBuilders} builders)\n`;
+    });
+
+    postText += `\n--- TOP RISING COLLEGES (7-DAY GAIN) ---\n`;
+    (summary.rising || []).forEach((r) => {
+      postText += `#${r.rank} ${r.collegeName} — ${r.score} pts\n`;
+    });
+
+    return c.json({
+      success: true,
+      generatedAt: new Date().toISOString(),
+      top10ByScope: summary,
+      socialPostText: postText,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
 
 
 

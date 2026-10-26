@@ -481,6 +481,23 @@ export default function DashboardSidebar({
               </span>
             </button>
 
+            {/* 2b. College Leaderboard */}
+            <button
+              type="button"
+              onClick={() => handleAdminSubSelect('leaderboard')}
+              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'leaderboard' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M18 20V10M12 20V4M6 20v-6"></path>
+                </svg>
+                <span>Leaderboard</span>
+              </div>
+              <span className="nav-status-badge nav-status-live" style={{ color: '#FF5500', background: '#FFF1EB', border: '1px solid #FFD9CC' }}>
+                LIVE
+              </span>
+            </button>
+
             {/* 3. Users */}
             <button
               type="button"

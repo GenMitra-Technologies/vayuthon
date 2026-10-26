@@ -9,6 +9,20 @@ import type {
   EvaluationRecord,
   PeerRankingRecord
 } from './scoring-engine.ts';
+import {
+  normalizeCollegeName,
+  isCollegeDomain,
+  isDisposableEmail,
+  LeaderboardEngine,
+} from './leaderboard-service.ts';
+import type {
+  CollegeRecord,
+  CollegeInput,
+  UpdateCollegeInput,
+  LeaderboardConfigInput,
+  LeaderboardRow,
+  CollegeDetailResponse,
+} from '../types/index.ts';
 
 export interface SupabaseEnv {
   SUPABASE_URL?: string;
@@ -570,6 +584,119 @@ export const mockStorage = {
   verifiableCredentials: [] as Array<Record<string, unknown>>,
   juryDeliberations: [] as Array<Record<string, unknown>>,
   juryDeliberationVotes: [] as Array<Record<string, unknown>>,
+  colleges: [
+    {
+      id: 'col-chalapathi-univ',
+      name: 'Chalapathi University',
+      normalized_name: 'chalapathi university',
+      aliases: ['CU', 'Chalapathi', 'Chalapathi Institute of Technology'],
+      city: 'Guntur',
+      state: 'Andhra Pradesh',
+      logo_url: null,
+      student_strength: 3500,
+      size_category: 'large',
+      status: 'approved',
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'col-vignan-univ',
+      name: "Vignan's Foundation for Science, Technology and Research",
+      normalized_name: 'vignan s foundation for science technology and research',
+      aliases: ['Vignan', 'VFSTR', 'Vignan University'],
+      city: 'Vadlamudi',
+      state: 'Andhra Pradesh',
+      logo_url: null,
+      student_strength: 8000,
+      size_category: 'large',
+      status: 'approved',
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'col-kl-univ',
+      name: 'K L Deemed to be University',
+      normalized_name: 'k l deemed to be university',
+      aliases: ['KL University', 'KLEF'],
+      city: 'Vaddeswaram',
+      state: 'Andhra Pradesh',
+      logo_url: null,
+      student_strength: 15000,
+      size_category: 'large',
+      status: 'approved',
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'col-rvr-jc',
+      name: 'R.V.R. & J.C. College of Engineering',
+      normalized_name: 'r v r j c college of engineering',
+      aliases: ['RVRJC', 'RVR', 'RVR & JC'],
+      city: 'Guntur',
+      state: 'Andhra Pradesh',
+      logo_url: null,
+      student_strength: 4500,
+      size_category: 'large',
+      status: 'approved',
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'col-bapatla-eng',
+      name: 'Bapatla Engineering College',
+      normalized_name: 'bapatla engineering college',
+      aliases: ['BEC', 'Bapatla'],
+      city: 'Bapatla',
+      state: 'Andhra Pradesh',
+      logo_url: null,
+      student_strength: 3000,
+      size_category: 'large',
+      status: 'approved',
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'col-andhra-loyo',
+      name: 'Andhra Loyola Institute of Engineering and Technology',
+      normalized_name: 'andhra loyola institute of engineering and technology',
+      aliases: ['ALIET', 'Loyola Tech'],
+      city: 'Vijayawada',
+      state: 'Andhra Pradesh',
+      logo_url: null,
+      student_strength: 1800,
+      size_category: 'small',
+      status: 'approved',
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+    {
+      id: 'col-guntur-eng',
+      name: 'Guntur Engineering College',
+      normalized_name: 'guntur engineering college',
+      aliases: ['GEC'],
+      city: 'Guntur',
+      state: 'Andhra Pradesh',
+      logo_url: null,
+      student_strength: 1200,
+      size_category: 'small',
+      status: 'approved',
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-20T00:00:00.000Z',
+    },
+  ] as Array<Record<string, unknown>>,
+  leaderboardConfig: {
+    edition_slug: '2026',
+    size_threshold: 2000,
+    points_per_verified_participant: 1.0,
+    points_per_idea_submission: 5.0,
+    points_per_attendance_confirmation: 3.0,
+    min_verified_to_appear: 1,
+    target_registrations: 500,
+    frozen: false,
+    frozen_at: null,
+  },
+  leaderboardSnapshots: [] as Array<Record<string, unknown>>,
+  leaderboardAuditLogs: [] as Array<Record<string, unknown>>,
 };
 
 export class DatabaseService {
@@ -752,13 +879,35 @@ export class DatabaseService {
     mockStorage.teams.push(team);
 
     for (const p of params.participants) {
+      const cleanEmail = (p.email as string).toLowerCase().trim();
+      let collegeId = (p.college_id as string) || (p.collegeId as string);
+      if (!collegeId && p.college) {
+        const norm = normalizeCollegeName(p.college as string);
+        const matched = (mockStorage.colleges as any[]).find(
+          (c) =>
+            c.normalized_name === norm ||
+            (Array.isArray(c.aliases) && c.aliases.some((a: string) => normalizeCollegeName(a) === norm))
+        );
+        if (matched) collegeId = matched.id;
+      }
+      const isAutoVerify = isCollegeDomain(cleanEmail) || params.isSpotRegistration || this.allowMock;
+      const verificationStatus = (p.verification_status as string) || (isAutoVerify ? 'verified' : 'unverified');
+
       mockStorage.participants.push({
         id: `p_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         team_id: teamId,
         edition_slug: params.editionSlug,
         checkin_token: crypto.randomUUID(),
         ...p,
-        email: (p.email as string).toLowerCase().trim(),
+        college_id: collegeId || null,
+        theme: (p.theme as string) || (params as any).theme || 'Open Innovation',
+        referral_code: (p.referral_code as string) || (p.referralCode as string) || (params as any).referralCode || null,
+        verification_status: verificationStatus,
+        verified_at: verificationStatus === 'verified' ? new Date().toISOString() : null,
+        idea_submitted: Boolean(p.idea_submitted),
+        idea_submitted_at: p.idea_submitted ? new Date().toISOString() : null,
+        attendance_confirmed: Boolean(p.attendance_confirmed),
+        email: cleanEmail,
       });
     }
 
@@ -5799,6 +5948,773 @@ export class DatabaseService {
     session.certified_at = new Date().toISOString();
     session.certified_by = certifiedBy;
     return session;
+  }
+
+  // ============================================================================
+  // College vs College Leaderboard & Verification Methods
+  // ============================================================================
+
+  async getColleges(query?: string, status: 'approved' | 'pending' | 'all' = 'approved') {
+    this.assertCanExecute();
+    const cleanQ = (query || '').toLowerCase().trim();
+
+    if (this.isLive && this.client) {
+      let req = this.client.from('colleges').select('*');
+      if (status !== 'all') {
+        req = req.eq('status', status);
+      }
+      if (cleanQ) {
+        req = req.or(`name.ilike.%${cleanQ}%,normalized_name.ilike.%${cleanQ}%,city.ilike.%${cleanQ}%`);
+      }
+      const { data, error } = await req.order('name', { ascending: true }).limit(200);
+      if (error) throw new Error(`Database error fetching colleges: ${error.message}`);
+      return data || [];
+    }
+
+    let list = (mockStorage.colleges as CollegeRecord[]);
+    if (status !== 'all') {
+      list = list.filter((c) => c.status === status);
+    }
+    if (cleanQ) {
+      list = list.filter((c) => {
+        const nameMatch = (c.name || '').toLowerCase().includes(cleanQ);
+        const normMatch = (c.normalized_name || '').includes(cleanQ);
+        const cityMatch = (c.city || '').toLowerCase().includes(cleanQ);
+        const aliasMatch = Array.isArray(c.aliases) && c.aliases.some((a) => a.toLowerCase().includes(cleanQ));
+        return nameMatch || normMatch || cityMatch || aliasMatch;
+      });
+    }
+    return list.slice(0, 200);
+  }
+
+  async getCollegeById(id: string): Promise<CollegeRecord | null> {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('colleges')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) throw new Error(`Error fetching college: ${error.message}`);
+      return data;
+    }
+    const found = (mockStorage.colleges as CollegeRecord[]).find((c) => c.id === id);
+    return found || null;
+  }
+
+  async createCollege(input: CollegeInput, actorId?: string): Promise<CollegeRecord> {
+    this.assertCanExecute();
+    const normalizedName = normalizeCollegeName(input.name);
+    const threshold = (mockStorage.leaderboardConfig as any).size_threshold || 2000;
+    const strength = input.studentStrength ?? null;
+    const sizeCategory = strength !== null && strength >= threshold ? 'large' : 'small';
+
+    const newCollege: CollegeRecord = {
+      id: crypto.randomUUID(),
+      name: input.name.trim(),
+      normalized_name: normalizedName,
+      aliases: input.aliases || [],
+      city: input.city?.trim() || null,
+      state: input.state?.trim() || null,
+      logo_url: input.logoUrl?.trim() || null,
+      student_strength: strength,
+      size_category: sizeCategory,
+      status: input.status || 'approved',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('colleges')
+        .insert(newCollege)
+        .select()
+        .single();
+      if (error) throw new Error(`Failed to create college: ${error.message}`);
+
+      if (actorId) {
+        await this.logLeaderboardAudit({
+          actorId,
+          action: 'CREATE_COLLEGE',
+          targetType: 'college',
+          targetId: data.id,
+          reason: `College created with status ${data.status}`,
+          details: { name: data.name },
+        });
+      }
+      return data;
+    }
+
+    mockStorage.colleges.push(newCollege as any);
+    if (actorId) {
+      this.logLeaderboardAudit({
+        actorId,
+        action: 'CREATE_COLLEGE',
+        targetType: 'college',
+        targetId: newCollege.id,
+        reason: `College created with status ${newCollege.status}`,
+        details: { name: newCollege.name },
+      });
+    }
+    return newCollege;
+  }
+
+  async updateCollege(id: string, updates: UpdateCollegeInput, actorId?: string): Promise<CollegeRecord> {
+    this.assertCanExecute();
+    const threshold = (mockStorage.leaderboardConfig as any).size_threshold || 2000;
+
+    if (this.isLive && this.client) {
+      const payload: Record<string, any> = { ...updates, updated_at: new Date().toISOString() };
+      if (updates.name) {
+        payload.normalized_name = normalizeCollegeName(updates.name);
+      }
+      if (updates.studentStrength !== undefined) {
+        payload.student_strength = updates.studentStrength;
+        payload.size_category = updates.studentStrength !== null && updates.studentStrength >= threshold ? 'large' : 'small';
+      }
+      if (updates.logoUrl !== undefined) payload.logo_url = updates.logoUrl;
+
+      const { data, error } = await this.client
+        .from('colleges')
+        .update(payload)
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) throw new Error(`Failed to update college: ${error.message}`);
+
+      if (actorId) {
+        await this.logLeaderboardAudit({
+          actorId,
+          action: 'UPDATE_COLLEGE',
+          targetType: 'college',
+          targetId: id,
+          reason: 'Admin updated college details',
+          details: updates,
+        });
+      }
+      return data;
+    }
+
+    const index = (mockStorage.colleges as any[]).findIndex((c) => c.id === id);
+    if (index === -1) throw new Error(`College ${id} not found`);
+
+    const col = (mockStorage.colleges as any[])[index];
+    if (updates.name) {
+      col.name = updates.name.trim();
+      col.normalized_name = normalizeCollegeName(updates.name);
+    }
+    if (updates.city !== undefined) col.city = updates.city?.trim() || null;
+    if (updates.state !== undefined) col.state = updates.state?.trim() || null;
+    if (updates.logoUrl !== undefined) col.logo_url = updates.logoUrl?.trim() || null;
+    if (updates.aliases) col.aliases = updates.aliases;
+    if (updates.status) col.status = updates.status;
+    if (updates.studentStrength !== undefined) {
+      col.student_strength = updates.studentStrength;
+      col.size_category = updates.studentStrength !== null && updates.studentStrength >= threshold ? 'large' : 'small';
+    }
+    col.updated_at = new Date().toISOString();
+
+    if (actorId) {
+      this.logLeaderboardAudit({
+        actorId,
+        action: 'UPDATE_COLLEGE',
+        targetType: 'college',
+        targetId: id,
+        reason: 'Admin updated college details',
+        details: updates,
+      });
+    }
+    return col;
+  }
+
+  async mergeColleges(sourceCollegeId: string, targetCollegeId: string, reason: string, actorId?: string) {
+    this.assertCanExecute();
+    if (sourceCollegeId === targetCollegeId) {
+      throw new Error('Source and target colleges cannot be the same');
+    }
+
+    const source = await this.getCollegeById(sourceCollegeId);
+    const target = await this.getCollegeById(targetCollegeId);
+    if (!source) throw new Error(`Source college ${sourceCollegeId} not found`);
+    if (!target) throw new Error(`Target college ${targetCollegeId} not found`);
+
+    // Combine aliases
+    const combinedAliases = Array.from(
+      new Set([
+        ...(target.aliases || []),
+        source.name,
+        ...(source.aliases || []),
+      ])
+    ).filter(Boolean);
+
+    if (this.isLive && this.client) {
+      // 1. Repoint all participants
+      const { error: repointErr } = await this.client
+        .from('participants')
+        .update({ college_id: targetCollegeId, college: target.name })
+        .eq('college_id', sourceCollegeId);
+      if (repointErr) throw new Error(`Failed to repoint participants: ${repointErr.message}`);
+
+      // 2. Update target with combined aliases
+      await this.client
+        .from('colleges')
+        .update({ aliases: combinedAliases, updated_at: new Date().toISOString() })
+        .eq('id', targetCollegeId);
+
+      // 3. Delete source college
+      await this.client.from('colleges').delete().eq('id', sourceCollegeId);
+
+      // 4. Audit log
+      await this.logLeaderboardAudit({
+        actorId,
+        action: 'MERGE_COLLEGES',
+        targetType: 'college',
+        targetId: targetCollegeId,
+        reason,
+        details: { sourceCollegeId, sourceCollegeName: source.name, targetCollegeName: target.name },
+      });
+
+      return { success: true, targetCollegeId, mergedSource: source.name };
+    }
+
+    // In-memory mock merge
+    // 1. Repoint participants
+    let repointedCount = 0;
+    (mockStorage.participants as any[]).forEach((p) => {
+      if (p.college_id === sourceCollegeId) {
+        p.college_id = targetCollegeId;
+        p.college = target.name;
+        repointedCount++;
+      }
+    });
+
+    // 2. Update target aliases
+    const targetCol = (mockStorage.colleges as any[]).find((c) => c.id === targetCollegeId);
+    if (targetCol) {
+      targetCol.aliases = combinedAliases;
+      targetCol.updated_at = new Date().toISOString();
+    }
+
+    // 3. Remove source college
+    mockStorage.colleges = (mockStorage.colleges as any[]).filter((c) => c.id !== sourceCollegeId);
+
+    // 4. Audit log
+    this.logLeaderboardAudit({
+      actorId,
+      action: 'MERGE_COLLEGES',
+      targetType: 'college',
+      targetId: targetCollegeId,
+      reason,
+      details: { sourceCollegeId, sourceCollegeName: source.name, targetCollegeName: target.name, repointedCount },
+    });
+
+    return { success: true, targetCollegeId, mergedSource: source.name, repointedCount };
+  }
+
+  async deleteCollege(id: string, actorId?: string) {
+    this.assertCanExecute();
+    const college = await this.getCollegeById(id);
+    if (!college) throw new Error(`College ${id} not found`);
+
+    if (this.isLive && this.client) {
+      // Unlink participants
+      await this.client.from('participants').update({ college_id: null }).eq('college_id', id);
+      const { error } = await this.client.from('colleges').delete().eq('id', id);
+      if (error) throw new Error(`Failed to delete college: ${error.message}`);
+    } else {
+      (mockStorage.participants as any[]).forEach((p) => {
+        if (p.college_id === id) p.college_id = null;
+      });
+      mockStorage.colleges = (mockStorage.colleges as any[]).filter((c) => c.id !== id);
+    }
+
+    await this.logLeaderboardAudit({
+      actorId,
+      action: 'DELETE_COLLEGE',
+      targetType: 'college',
+      targetId: id,
+      reason: `Deleted college ${college.name}`,
+    });
+
+    return { success: true };
+  }
+
+  async getLeaderboardConfig(): Promise<LeaderboardConfigInput> {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('leaderboard_config')
+        .select('*')
+        .eq('edition_slug', '2026')
+        .maybeSingle();
+      if (data) {
+        return {
+          editionSlug: data.edition_slug,
+          sizeThreshold: data.size_threshold,
+          pointsPerVerifiedParticipant: Number(data.points_per_verified_participant),
+          pointsPerIdeaSubmission: Number(data.points_per_idea_submission),
+          pointsPerAttendanceConfirmation: Number(data.points_per_attendance_confirmation),
+          minVerifiedToAppear: data.min_verified_to_appear,
+          targetRegistrations: data.target_registrations || 500,
+          frozen: Boolean(data.frozen),
+        };
+      }
+    }
+    const cfg = mockStorage.leaderboardConfig as any;
+    return {
+      editionSlug: cfg.edition_slug || '2026',
+      sizeThreshold: cfg.size_threshold,
+      pointsPerVerifiedParticipant: Number(cfg.points_per_verified_participant),
+      pointsPerIdeaSubmission: Number(cfg.points_per_idea_submission),
+      pointsPerAttendanceConfirmation: Number(cfg.points_per_attendance_confirmation),
+      minVerifiedToAppear: cfg.min_verified_to_appear,
+      targetRegistrations: cfg.target_registrations || 500,
+      frozen: Boolean(cfg.frozen),
+    };
+  }
+
+  async updateLeaderboardConfig(updates: Partial<LeaderboardConfigInput>, actorId?: string): Promise<LeaderboardConfigInput> {
+    this.assertCanExecute();
+    const current = await this.getLeaderboardConfig();
+    const updated: LeaderboardConfigInput = {
+      ...current,
+      ...updates,
+    };
+
+    if (this.isLive && this.client) {
+      const { error } = await this.client
+        .from('leaderboard_config')
+        .upsert({
+          edition_slug: updated.editionSlug,
+          size_threshold: updated.sizeThreshold,
+          points_per_verified_participant: updated.pointsPerVerifiedParticipant,
+          points_per_idea_submission: updated.pointsPerIdeaSubmission,
+          points_per_attendance_confirmation: updated.pointsPerAttendanceConfirmation,
+          min_verified_to_appear: updated.minVerifiedToAppear,
+          target_registrations: updated.targetRegistrations,
+          frozen: updated.frozen,
+          frozen_at: updated.frozen ? new Date().toISOString() : null,
+          updated_at: new Date().toISOString(),
+        });
+      if (error) throw new Error(`Failed to update config: ${error.message}`);
+    } else {
+      Object.assign(mockStorage.leaderboardConfig, {
+        size_threshold: updated.sizeThreshold,
+        points_per_verified_participant: updated.pointsPerVerifiedParticipant,
+        points_per_idea_submission: updated.pointsPerIdeaSubmission,
+        points_per_attendance_confirmation: updated.pointsPerAttendanceConfirmation,
+        min_verified_to_appear: updated.minVerifiedToAppear,
+        target_registrations: updated.targetRegistrations,
+        frozen: updated.frozen,
+        frozen_at: updated.frozen ? new Date().toISOString() : null,
+      });
+    }
+
+    await this.logLeaderboardAudit({
+      actorId,
+      action: 'UPDATE_CONFIG',
+      targetType: 'config',
+      targetId: updated.editionSlug,
+      reason: 'Admin modified leaderboard point weights or parameters',
+      details: updates,
+    });
+
+    return updated;
+  }
+
+  async getLeaderboardRankings(params: {
+    scope?: string;
+    themeSlug?: string;
+    limit?: number;
+    offset?: number;
+    query?: string;
+  }) {
+    this.assertCanExecute();
+    const scope = params.scope || 'overall';
+    const limit = params.limit ?? 50;
+    const offset = params.offset ?? 0;
+    const query = (params.query || '').toLowerCase().trim();
+
+    const config = await this.getLeaderboardConfig();
+    const colleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
+
+    // Load participants
+    let participants: any[] = [];
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('participants')
+        .select('id, college_id, college, verification_status, verified_at, created_at, theme, referral_code, idea_submitted, idea_submitted_at, attendance_confirmed')
+        .eq('edition_slug', '2026');
+      if (error) throw new Error(`Failed to load participants: ${error.message}`);
+      participants = data || [];
+    } else {
+      participants = mockStorage.participants as any[];
+    }
+
+    // Load snapshots for rank delta calculation
+    const snapshots24h = await this.getLatestSnapshotRows('daily', scope);
+    const snapshots7d = await this.getLatestSnapshotRows('weekly', scope);
+
+    let rankings = LeaderboardEngine.computeRankings({
+      colleges,
+      participants,
+      config,
+      scope,
+      themeSlug: params.themeSlug,
+      snapshots24h,
+      snapshots7d,
+    });
+
+    if (query) {
+      rankings = rankings.filter(
+        (r) =>
+          r.college_name.toLowerCase().includes(query) ||
+          (r.city && r.city.toLowerCase().includes(query)) ||
+          (r.state && r.state.toLowerCase().includes(query))
+      );
+    }
+
+    const total = rankings.length;
+    const paginated = rankings.slice(offset, offset + limit);
+
+    // Compute aggregate milestone progress
+    const verifiedBuildersCount = participants.filter((p) => p.verification_status === 'verified').length;
+
+    return {
+      success: true,
+      scope,
+      themeSlug: params.themeSlug || null,
+      total,
+      limit,
+      offset,
+      isFrozen: Boolean(config.frozen),
+      targetRegistrations: config.targetRegistrations,
+      verifiedBuildersCount,
+      lastUpdated: new Date().toISOString(),
+      rankings: paginated,
+    };
+  }
+
+  async getLeaderboardCollegeDetail(collegeId: string): Promise<CollegeDetailResponse> {
+    this.assertCanExecute();
+    const college = await this.getCollegeById(collegeId);
+    if (!college) throw new Error(`College ${collegeId} not found`);
+
+    const config = await this.getLeaderboardConfig();
+    const allColleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
+
+    let participants: any[] = [];
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('participants')
+        .select('id, college_id, college, verification_status, verified_at, created_at, theme, referral_code, idea_submitted, idea_submitted_at, attendance_confirmed')
+        .eq('edition_slug', '2026');
+      participants = data || [];
+    } else {
+      participants = mockStorage.participants as any[];
+    }
+
+    return LeaderboardEngine.getCollegeDetails({
+      college,
+      allColleges,
+      participants,
+      config,
+    });
+  }
+
+  async revokeParticipantRegistration(participantId: string, reason: string, actorId?: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { error } = await this.client
+        .from('participants')
+        .update({ verification_status: 'revoked' })
+        .eq('id', participantId);
+      if (error) throw new Error(`Failed to revoke registration: ${error.message}`);
+    } else {
+      const p = (mockStorage.participants as any[]).find((x) => x.id === participantId);
+      if (!p) throw new Error(`Participant ${participantId} not found`);
+      p.verification_status = 'revoked';
+    }
+
+    await this.logLeaderboardAudit({
+      actorId,
+      action: 'REVOKE_REGISTRATION',
+      targetType: 'registration',
+      targetId: participantId,
+      reason,
+    });
+
+    return { success: true, participantId, status: 'revoked' };
+  }
+
+  async restoreParticipantRegistration(participantId: string, reason: string, actorId?: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { error } = await this.client
+        .from('participants')
+        .update({ verification_status: 'verified', verified_at: new Date().toISOString() })
+        .eq('id', participantId);
+      if (error) throw new Error(`Failed to restore registration: ${error.message}`);
+    } else {
+      const p = (mockStorage.participants as any[]).find((x) => x.id === participantId);
+      if (!p) throw new Error(`Participant ${participantId} not found`);
+      p.verification_status = 'verified';
+      p.verified_at = new Date().toISOString();
+    }
+
+    await this.logLeaderboardAudit({
+      actorId,
+      action: 'RESTORE_REGISTRATION',
+      targetType: 'registration',
+      targetId: participantId,
+      reason,
+    });
+
+    return { success: true, participantId, status: 'verified' };
+  }
+
+  async createLeaderboardSnapshot(snapshotType: 'daily' | 'weekly' | 'manual' = 'daily') {
+    this.assertCanExecute();
+    const config = await this.getLeaderboardConfig();
+    const colleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
+
+    let participants: any[] = [];
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('participants')
+        .select('*')
+        .eq('edition_slug', '2026');
+      participants = data || [];
+    } else {
+      participants = mockStorage.participants as any[];
+    }
+
+    const scopes = ['overall', 'large', 'small', 'per_capita', 'rising'];
+    const today = new Date().toISOString().split('T')[0];
+    const generated: Array<{ scope: string; count: number }> = [];
+
+    for (const sc of scopes) {
+      const ranked = LeaderboardEngine.computeRankings({
+        colleges,
+        participants,
+        config,
+        scope: sc,
+      });
+
+      if (this.isLive && this.client) {
+        await this.client
+          .from('leaderboard_snapshots')
+          .upsert({
+            edition_slug: '2026',
+            snapshot_date: today,
+            snapshot_type: snapshotType,
+            scope: sc,
+            ranked_rows: ranked,
+            created_at: new Date().toISOString(),
+          });
+      } else {
+        const existingIdx = (mockStorage.leaderboardSnapshots as any[]).findIndex(
+          (s) => s.snapshot_date === today && s.scope === sc
+        );
+        const record = {
+          id: crypto.randomUUID(),
+          edition_slug: '2026',
+          snapshot_date: today,
+          snapshot_type: snapshotType,
+          scope: sc,
+          ranked_rows: ranked,
+          created_at: new Date().toISOString(),
+        };
+        if (existingIdx !== -1) {
+          (mockStorage.leaderboardSnapshots as any[])[existingIdx] = record;
+        } else {
+          mockStorage.leaderboardSnapshots.push(record);
+        }
+      }
+      generated.push({ scope: sc, count: ranked.length });
+    }
+
+    return {
+      success: true,
+      snapshotDate: today,
+      snapshotType,
+      scopes: generated,
+    };
+  }
+
+  async getLatestSnapshotRows(snapshotType: 'daily' | 'weekly', scope: string): Promise<LeaderboardRow[]> {
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('leaderboard_snapshots')
+        .select('ranked_rows')
+        .eq('edition_slug', '2026')
+        .eq('scope', scope)
+        .order('snapshot_date', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return (data?.ranked_rows as LeaderboardRow[]) || [];
+    }
+
+    const matching = (mockStorage.leaderboardSnapshots as any[])
+      .filter((s) => s.scope === scope)
+      .sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date));
+    return matching[0]?.ranked_rows || [];
+  }
+
+  async logLeaderboardAudit(params: {
+    actorId?: string;
+    action: string;
+    targetType: 'college' | 'registration' | 'participant' | 'config';
+    targetId: string;
+    reason?: string;
+    details?: any;
+  }) {
+    const record = {
+      id: crypto.randomUUID(),
+      actor_id: params.actorId || null,
+      action: params.action,
+      target_type: params.targetType,
+      target_id: params.targetId,
+      reason: params.reason || null,
+      details: params.details || {},
+      created_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      await this.client.from('leaderboard_audit_log').insert(record);
+    } else {
+      mockStorage.leaderboardAuditLogs.push(record);
+    }
+  }
+
+  async getLeaderboardAuditLogs(limit = 100) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('leaderboard_audit_log')
+        .select('*, profiles:actor_id(full_name, email)')
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      return data || [];
+    }
+    return [...(mockStorage.leaderboardAuditLogs as any[])]
+      .reverse()
+      .slice(0, limit);
+  }
+
+  async importCollegesCSV(csvText: string, actorId?: string) {
+    this.assertCanExecute();
+    const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length <= 1) {
+      throw new Error('CSV file contains no data rows');
+    }
+
+    // Expected header: name, city, state, student_strength
+    const header = lines[0].toLowerCase().split(',').map((h) => h.trim().replace(/^["']|["']$/g, ''));
+    const nameIdx = header.findIndex((h) => h === 'name' || h === 'college' || h === 'collegename');
+    const cityIdx = header.findIndex((h) => h === 'city' || h === 'district');
+    const stateIdx = header.findIndex((h) => h === 'state');
+    const strengthIdx = header.findIndex((h) => h.includes('strength') || h.includes('students') || h.includes('size'));
+
+    if (nameIdx === -1) {
+      throw new Error("CSV must have a 'name' column");
+    }
+
+    const created: string[] = [];
+    const skipped: string[] = [];
+
+    const existingColleges = await this.getColleges('', 'all');
+    const existingNorms = new Set(existingColleges.map((c) => c.normalized_name));
+
+    for (let i = 1; i < lines.length; i++) {
+      const row = lines[i].split(',').map((c) => c.trim().replace(/^["']|["']$/g, ''));
+      const rawName = row[nameIdx];
+      if (!rawName || rawName.length < 2) continue;
+
+      const norm = normalizeCollegeName(rawName);
+      if (existingNorms.has(norm)) {
+        skipped.push(rawName);
+        continue;
+      }
+
+      const city = cityIdx !== -1 ? row[cityIdx] : undefined;
+      const state = stateIdx !== -1 ? row[stateIdx] : undefined;
+      let strength: number | undefined;
+      if (strengthIdx !== -1 && row[strengthIdx]) {
+        const parsed = parseInt(row[strengthIdx], 10);
+        if (!isNaN(parsed) && parsed >= 0) strength = parsed;
+      }
+
+      await this.createCollege(
+        {
+          name: rawName,
+          city,
+          state,
+          studentStrength: strength,
+          aliases: [],
+          status: 'approved',
+        },
+        actorId
+      );
+      existingNorms.add(norm);
+      created.push(rawName);
+    }
+
+    return {
+      success: true,
+      totalRows: lines.length - 1,
+      createdCount: created.length,
+      skippedCount: skipped.length,
+      createdColleges: created,
+    };
+  }
+
+  async backfillParticipantColleges() {
+    this.assertCanExecute();
+    const colleges = await this.getColleges('', 'approved');
+    let participants: any[] = [];
+
+    if (this.isLive && this.client) {
+      const { data } = await this.client.from('participants').select('*');
+      participants = data || [];
+    } else {
+      participants = mockStorage.participants as any[];
+    }
+
+    let matchedCount = 0;
+    const unmatchedList: Array<{ participantId: string; collegeText: string }> = [];
+
+    for (const p of participants) {
+      if (p.college_id) continue; // Already matched
+      if (!p.college) continue;
+
+      const pNorm = normalizeCollegeName(p.college);
+      const matched = colleges.find(
+        (c) =>
+          c.normalized_name === pNorm ||
+          (Array.isArray(c.aliases) && c.aliases.some((a) => normalizeCollegeName(a) === pNorm))
+      );
+
+      if (matched) {
+        p.college_id = matched.id;
+        if (this.isLive && this.client) {
+          await this.client
+            .from('participants')
+            .update({ college_id: matched.id })
+            .eq('id', p.id);
+        }
+        matchedCount++;
+      } else {
+        unmatchedList.push({ participantId: p.id, collegeText: p.college });
+      }
+    }
+
+    return {
+      success: true,
+      matchedCount,
+      unmatchedCount: unmatchedList.length,
+      unmatched: unmatchedList,
+    };
   }
 }
 

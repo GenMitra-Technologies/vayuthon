@@ -11,6 +11,7 @@ import AdminAnnouncementsPanel from './admin/AdminAnnouncementsPanel';
 import AdminVisitorPanel from './admin/AdminVisitorPanel';
 import AdminPresentationPanel from './admin/AdminPresentationPanel';
 import AdminRedemptionsPanel from './admin/AdminRedemptionsPanel';
+import AdminLeaderboardPanel from './admin/AdminLeaderboardPanel';
 
 interface Participant {
   name: string;
@@ -310,6 +311,12 @@ export default function AdminPanel({
       title: 'Teams & Participants',
       subtitle: 'View registered teams, team members, payment status, and project submissions.',
       showExport: true,
+    },
+    leaderboard: {
+      tag: 'CAMPUS CLASH LEADERBOARD',
+      title: 'College Leaderboard & Directory',
+      subtitle: 'Manage colleges, verify participants, configure scoring point weights, and review audit history.',
+      showExport: false,
     },
     users: {
       tag: 'USER ACCOUNTS',
@@ -1396,6 +1403,7 @@ export default function AdminPanel({
       )}
 
       {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}
+      {activeSubView === 'leaderboard' && <AdminLeaderboardPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'collections' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="collections" />}
 
       {/* SUBVIEW 3: EVENT CONFIG */}

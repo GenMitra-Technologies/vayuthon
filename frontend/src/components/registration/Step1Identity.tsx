@@ -6,6 +6,10 @@ interface Step1IdentityProps {
   setTeamName: (val: string) => void;
   solutionMedium: SolutionMedium;
   setSolutionMedium: (val: SolutionMedium) => void;
+  theme: string;
+  setTheme: (val: string) => void;
+  referralCode?: string;
+  setReferralCode?: (val: string) => void;
   problemTitle: string;
   setProblemTitle: (val: string) => void;
   hardwareDetails: string;
@@ -19,6 +23,10 @@ export default function Step1Identity({
   setTeamName,
   solutionMedium,
   setSolutionMedium,
+  theme,
+  setTheme,
+  referralCode = '',
+  setReferralCode,
   problemTitle,
   setProblemTitle,
   hardwareDetails,
@@ -47,6 +55,30 @@ export default function Step1Identity({
 
         <div>
           <label className="form-label">
+            HACKATHON THEME *
+          </label>
+          <select
+            value={theme}
+            onChange={(e) => setTheme(e.target.value)}
+            className="form-input"
+            style={{ background: '#FFFFFF' }}
+          >
+            <option value="Open Innovation">Open Innovation (General)</option>
+            <option value="Agriculture & Rural Development">Agriculture & Rural Development</option>
+            <option value="Disaster Management">Disaster Management</option>
+            <option value="MedTech / BioTech / HealthTech">MedTech / BioTech / HealthTech</option>
+            <option value="Robotics & Drones">Robotics & Drones</option>
+            <option value="Autonomous Systems & Automation">Autonomous Systems & Automation</option>
+            <option value="Blockchain & Cybersecurity">Blockchain & Cybersecurity</option>
+            <option value="Renewable & Sustainable Energy">Renewable & Sustainable Energy</option>
+            <option value="Circular Economy & Waste-to-Wealth">Circular Economy & Waste-to-Wealth</option>
+            <option value="Assistive Technology & Independent Living">Assistive Technology & Independent Living</option>
+            <option value="Self Innovation">Self Innovation (Wildcard)</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="form-label">
             SOLUTION MEDIUM *
           </label>
           <select
@@ -60,6 +92,20 @@ export default function Step1Identity({
             <option value="hybrid">Connected Hybrid (Cyber-Physical)</option>
             <option value="deeptech_other">Deep Tech / Wildcard Experiment</option>
           </select>
+        </div>
+
+        <div>
+          <label className="form-label">
+            CAMPUS REFERRAL CODE (OPTIONAL)
+          </label>
+          <input
+            type="text"
+            maxLength={50}
+            placeholder="e.g. AMB-AP-01"
+            value={referralCode}
+            onChange={(e) => setReferralCode && setReferralCode(e.target.value)}
+            className="form-input"
+          />
         </div>
 
         <div style={{ gridColumn: '1 / -1' }}>
