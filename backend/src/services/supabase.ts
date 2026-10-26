@@ -1239,12 +1239,42 @@ export class DatabaseService {
     }
 
     if (this.isLive && this.client) {
-      const { data, error } = await this.client
+      const payload = { ...updates, updated_at: new Date().toISOString() };
+      let { data, error } = await this.client
         .from('event_config')
-        .update({ ...updates, updated_at: new Date().toISOString() })
+        .update(payload)
         .eq('edition_slug', editionSlug)
         .select()
         .single();
+
+      // Graceful fallback if PostgREST schema cache is missing newly added optional columns
+      if (error && (error.code === 'PGRST204' || error.message.includes('schema cache'))) {
+        console.warn('[DatabaseService] Missing column in event_config schema cache, attempting sanitized update:', error.message);
+        const { data: sampleRow } = await this.client.from('event_config').select('*').limit(1).single();
+        if (sampleRow) {
+          const knownCols = new Set(Object.keys(sampleRow));
+          const sanitizedPayload: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(payload)) {
+            if (knownCols.has(k)) {
+              sanitizedPayload[k] = v;
+            } else {
+              console.warn(`[DatabaseService] Skipping unmapped event_config column: '${k}'`);
+            }
+          }
+          const retry = await this.client
+            .from('event_config')
+            .update(sanitizedPayload)
+            .eq('edition_slug', editionSlug)
+            .select()
+            .single();
+
+          if (!retry.error && retry.data) {
+            return retry.data;
+          }
+          error = retry.error || error;
+        }
+      }
+
       if (error) throw new Error(`Database error updating event config: ${error.message}`);
       return data;
     }

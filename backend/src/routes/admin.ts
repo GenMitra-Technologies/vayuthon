@@ -394,13 +394,18 @@ adminRouter.patch('/config', async (c) => {
     }
   }
 
-  const updated = await db.updateConfig(editionSlug, filteredUpdates);
+  try {
+    const updated = await db.updateConfig(editionSlug, filteredUpdates);
 
-  return c.json({
-    success: true,
-    message: 'Event configuration updated successfully.',
-    config: updated,
-  });
+    return c.json({
+      success: true,
+      message: 'Event configuration updated successfully.',
+      config: updated,
+    });
+  } catch (err: any) {
+    console.error('[AdminRoute] Failed to update event config:', err.message);
+    return c.json({ success: false, error: err.message || 'Failed to update event configuration.' }, 500);
+  }
 });
 
 /**
