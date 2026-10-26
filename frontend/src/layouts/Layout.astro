@@ -136,7 +136,45 @@ const structuredData = {
           <li><a href="/tracks">Tracks</a></li>
           <li><a href="/prizes">Prizes</a></li>
           <li><a href="/schedule">Schedule</a></li>
-          <li><a href="/leaderboard">Campuses</a></li>
+          <li class="nav-dropdown-item">
+            <button type="button" class="nav-dropdown-trigger" id="campusesDropdownTrigger" aria-expanded="false" aria-haspopup="true">
+              <span>Campuses</span>
+              <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="nav-dropdown-menu campuses-dropdown-menu" id="campusesDropdownMenu" role="menu" style="left: -20px; right: auto; width: 310px;">
+              <div class="nav-dropdown-header">// CAMPUS RECOGNITION</div>
+              <a href="/leaderboard" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🌟</div>
+                <div>
+                  <div class="dropdown-link-title">Campus Spotlight</div>
+                  <div class="dropdown-link-desc">Top 10 spotlight & Partner Colleges Wall</div>
+                </div>
+              </a>
+              <a href="/partner-colleges" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🤝</div>
+                <div>
+                  <div class="dropdown-link-title">Partner College Programme</div>
+                  <div class="dropdown-link-desc">Institutional onboarding, OD circular kit & plaques</div>
+                </div>
+              </a>
+              <a href="/awards" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🏆</div>
+                <div>
+                  <div class="dropdown-link-title">Institutional Awards</div>
+                  <div class="dropdown-link-desc">Theme champions, special honours & citations</div>
+                </div>
+              </a>
+              <div class="nav-dropdown-divider"></div>
+              <div class="nav-dropdown-header">// FACULTY COORDINATORS</div>
+              <a href="/college-portal" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🔐</div>
+                <div>
+                  <div class="dropdown-link-title">Faculty Coordinator Portal</div>
+                  <div class="dropdown-link-desc">Private builder counts, OD notes & notice packs</div>
+                </div>
+              </a>
+            </div>
+          </li>
           <li><a href="/guidelines">Guidelines</a></li>
           <li><a href="/showcase">Showcase</a></li>
           <li id="headerNavLiveItem" style="display: none;">
@@ -152,20 +190,6 @@ const structuredData = {
             </button>
             <div class="nav-dropdown-menu" id="moreDropdownMenu" role="menu">
               <div class="nav-dropdown-header">// EVENT INFORMATION</div>
-              <a href="/partner-colleges" class="dropdown-link" role="menuitem">
-                <div class="dropdown-icon-box">🏛️</div>
-                <div>
-                  <div class="dropdown-link-title">Partner Colleges</div>
-                  <div class="dropdown-link-desc">Institutional onboarding, OD circular kit & portal</div>
-                </div>
-              </a>
-              <a href="/awards" class="dropdown-link" role="menuitem">
-                <div class="dropdown-icon-box">🏅</div>
-                <div>
-                  <div class="dropdown-link-title">Institutional Awards</div>
-                  <div class="dropdown-link-desc">Campus recognition honours & theme trophies</div>
-                </div>
-              </a>
               <a href="/about-the-event" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">🛡️</div>
                 <div>
@@ -275,13 +299,42 @@ const structuredData = {
       <ul class="mobile-drawer-links">
         <li><a href="/">Home</a></li>
         <li><a href="/tracks">Innovation Tracks</a></li>
-        <li>
-          <a href="/leaderboard" style="display: flex; align-items: center; justify-content: space-between;">
-            <span>College Leaderboard</span>
-            <span style="font-size: 10px; font-weight: 800; color: #FF5500; background: #FFF1EB; padding: 2px 8px; border-radius: 9999px;">
-              LIVE
-            </span>
-          </a>
+        <!-- Mobile Expandable Campuses Dropdown -->
+        <li class="mobile-drawer-accordion-item">
+          <button type="button" id="mobileCampusesAccordionBtn" class="mobile-drawer-accordion-btn" aria-expanded="false" aria-controls="mobileCampusesAccordionPanel">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span>Campuses & Recognition</span>
+            </div>
+            <svg class="mobile-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div id="mobileCampusesAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileCampusesAccordionBtn">
+            <ul class="mobile-drawer-sublinks">
+              <li>
+                <a href="/leaderboard">
+                  <span class="sublink-icon">🌟</span>
+                  <span>Campus Spotlight & Wall</span>
+                </a>
+              </li>
+              <li>
+                <a href="/partner-colleges">
+                  <span class="sublink-icon">🤝</span>
+                  <span>Partner College Programme</span>
+                </a>
+              </li>
+              <li>
+                <a href="/awards">
+                  <span class="sublink-icon">🏆</span>
+                  <span>Institutional Awards</span>
+                </a>
+              </li>
+              <li>
+                <a href="/college-portal">
+                  <span class="sublink-icon">🔐</span>
+                  <span>Faculty Coordinator Portal</span>
+                </a>
+              </li>
+            </ul>
+          </div>
         </li>
         <li><a href="/prizes">Prize Pool & Bounties</a></li>
         <li><a href="/schedule">24H Timeline</a></li>
@@ -307,6 +360,12 @@ const structuredData = {
           </button>
           <div id="mobileMoreAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileMoreAccordionBtn">
             <ul class="mobile-drawer-sublinks">
+              <li>
+                <a href="/about-the-event">
+                  <span class="sublink-icon">🛡️</span>
+                  <span>Why Trust Us & Safety</span>
+                </a>
+              </li>
               <li>
                 <a href="/verify">
                   <span class="sublink-icon">🏆</span>
@@ -976,8 +1035,19 @@ const structuredData = {
     // 4. Active Navigation Link Highlighting
     try {
       const currentPath = window.location.pathname.replace(/\/$/, '') || '/';
-      const dropdownPaths = ['/venue', '/sponsors', '/faq', '/about', '/contact'];
-      if (dropdownPaths.includes(currentPath)) {
+      const campusPaths = ['/leaderboard', '/partner-colleges', '/awards', '/college-portal'];
+      const morePaths = ['/venue', '/sponsors', '/faq', '/about', '/contact', '/about-the-event', '/verify', '/showcase'];
+      
+      if (campusPaths.includes(currentPath)) {
+        document.getElementById('campusesDropdownTrigger')?.classList.add('active');
+        const mobileCampBtn = document.getElementById('mobileCampusesAccordionBtn');
+        const mobileCampPanel = document.getElementById('mobileCampusesAccordionPanel');
+        mobileCampBtn?.classList.add('active', 'open');
+        mobileCampPanel?.classList.add('open');
+        mobileCampBtn?.setAttribute('aria-expanded', 'true');
+      }
+      
+      if (morePaths.includes(currentPath)) {
         document.getElementById('moreDropdownTrigger')?.classList.add('active');
         const mobileMoreBtn = document.getElementById('mobileMoreAccordionBtn');
         const mobileMorePanel = document.getElementById('mobileMoreAccordionPanel');
@@ -995,35 +1065,67 @@ const structuredData = {
       // safe fallback
     }
 
-    // 5. Desktop More Dropdown Click & Outside Click Controller
-    const dropdownTrigger = document.getElementById('moreDropdownTrigger');
-    const dropdownMenu = document.getElementById('moreDropdownMenu');
+    // 5. Desktop Dropdowns Click & Outside Click Controller
+    const campusesTrigger = document.getElementById('campusesDropdownTrigger');
+    const campusesMenu = document.getElementById('campusesDropdownMenu');
+    const moreTrigger = document.getElementById('moreDropdownTrigger');
+    const moreMenu = document.getElementById('moreDropdownMenu');
 
-    dropdownTrigger?.addEventListener('click', (e) => {
+    campusesTrigger?.addEventListener('click', (e) => {
       e.stopPropagation();
-      const isOpen = dropdownMenu?.classList.toggle('open');
-      dropdownTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      moreMenu?.classList.remove('open');
+      moreTrigger?.setAttribute('aria-expanded', 'false');
+      const isOpen = campusesMenu?.classList.toggle('open');
+      campusesTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
+    moreTrigger?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      campusesMenu?.classList.remove('open');
+      campusesTrigger?.setAttribute('aria-expanded', 'false');
+      const isOpen = moreMenu?.classList.toggle('open');
+      moreTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
     });
 
     document.addEventListener('click', (e) => {
-      if (dropdownMenu?.classList.contains('open') && !dropdownMenu.contains(e.target as Node) && e.target !== dropdownTrigger) {
-        dropdownMenu.classList.remove('open');
-        dropdownTrigger?.setAttribute('aria-expanded', 'false');
+      const target = e.target as Node;
+      if (campusesMenu?.classList.contains('open') && !campusesMenu.contains(target) && target !== campusesTrigger) {
+        campusesMenu.classList.remove('open');
+        campusesTrigger?.setAttribute('aria-expanded', 'false');
+      }
+      if (moreMenu?.classList.contains('open') && !moreMenu.contains(target) && target !== moreTrigger) {
+        moreMenu.classList.remove('open');
+        moreTrigger?.setAttribute('aria-expanded', 'false');
       }
     });
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && dropdownMenu?.classList.contains('open')) {
-        dropdownMenu.classList.remove('open');
-        dropdownTrigger?.setAttribute('aria-expanded', 'false');
-        dropdownTrigger?.focus();
+      if (e.key === 'Escape') {
+        if (campusesMenu?.classList.contains('open')) {
+          campusesMenu.classList.remove('open');
+          campusesTrigger?.setAttribute('aria-expanded', 'false');
+          campusesTrigger?.focus();
+        }
+        if (moreMenu?.classList.contains('open')) {
+          moreMenu.classList.remove('open');
+          moreTrigger?.setAttribute('aria-expanded', 'false');
+          moreTrigger?.focus();
+        }
       }
     });
 
-    // 6. Mobile Drawer More Accordion Toggle Controller
+    // 6. Mobile Drawer Accordion Controllers
+    const mobileCampBtn = document.getElementById('mobileCampusesAccordionBtn');
+    const mobileCampPanel = document.getElementById('mobileCampusesAccordionPanel');
+    mobileCampBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = mobileCampPanel?.classList.toggle('open');
+      mobileCampBtn?.classList.toggle('open', isOpen);
+      mobileCampBtn?.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
     const mobileMoreBtn = document.getElementById('mobileMoreAccordionBtn');
     const mobileMorePanel = document.getElementById('mobileMoreAccordionPanel');
-
     mobileMoreBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       const isOpen = mobileMorePanel?.classList.toggle('open');
