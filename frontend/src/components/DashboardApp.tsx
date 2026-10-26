@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { validateProjectSubmission } from '../utils/validations';
 import RegistrationForm from './RegistrationForm';
 import type {
   AuthUser,
@@ -631,6 +632,13 @@ export default function DashboardApp() {
     e.preventDefault();
     if (!team || !token) return;
     setStatusMsg(null);
+
+    const validationRes = validateProjectSubmission(subTitle, subSummary, subGithub);
+    if (!validationRes.valid) {
+      setStatusMsg({ type: 'error', text: validationRes.error || 'Please fill in all required project deliverables correctly.' });
+      return;
+    }
+
     setSubmittingProject(true);
 
     const techArray = subTechStack.split(',').map((s) => s.trim()).filter(Boolean);
@@ -673,8 +681,24 @@ export default function DashboardApp() {
     structuredFeedback?: { strengths?: string; improvements?: string; nextSteps?: string }
   ) => {
     if (!token) return;
-    setSavingScore(true);
     setStatusMsg(null);
+
+    if (status === 'submitted') {
+      const scores = [
+        { name: 'Domain Innovation', val: Number(scoreInnov) },
+        { name: 'Technical Depth & Feasibility', val: Number(scoreFeas) },
+        { name: 'Real-world Impact', val: Number(scoreImpact) },
+        { name: 'Presentation & Pitch', val: Number(scorePres) },
+      ];
+      for (const s of scores) {
+        if (isNaN(s.val) || s.val < 0 || s.val > 25) {
+          setStatusMsg({ type: 'error', text: `${s.name} score must be between 0 and 25.` });
+          return;
+        }
+      }
+    }
+
+    setSavingScore(true);
 
     try {
       const res = await fetch(`${apiBase}/api/judge/evaluate`, {

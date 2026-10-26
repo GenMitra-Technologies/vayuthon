@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
 import type { TeamData, AuthUser, TeamParticipant } from '../types';
+import {
+  validateFullName,
+  validateEmail,
+  validateIndianPhone,
+  validateGraduationYear,
+  sanitizePhone,
+} from '../../../utils/validations';
 
 interface TeamWorkspaceProps {
   team: TeamData | null;
@@ -74,9 +81,50 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingMember) return;
-    setSaving(true);
     setErrorMsg('');
     setSuccessMsg('');
+
+    const nameRes = validateFullName(editName, 'Full Name');
+    if (!nameRes.valid) {
+      setErrorMsg(nameRes.error || 'Invalid name');
+      return;
+    }
+
+    if (editPhone.trim()) {
+      const phoneRes = validateIndianPhone(editPhone, 'Phone Number');
+      if (!phoneRes.valid) {
+        setErrorMsg(phoneRes.error || 'Invalid phone number');
+        return;
+      }
+    }
+
+    const cleanCollege = editCollege.trim();
+    if (!cleanCollege || cleanCollege.length < 2) {
+      setErrorMsg('College name must be at least 2 characters.');
+      return;
+    }
+    if (cleanCollege.length > 200) {
+      setErrorMsg('College name cannot exceed 200 characters.');
+      return;
+    }
+
+    const cleanDegree = editDegree.trim();
+    if (!cleanDegree || cleanDegree.length < 2) {
+      setErrorMsg('Degree program must be at least 2 characters.');
+      return;
+    }
+    if (cleanDegree.length > 100) {
+      setErrorMsg('Degree program cannot exceed 100 characters.');
+      return;
+    }
+
+    const gradRes = validateGraduationYear(editGradYear, 'Graduation Year');
+    if (!gradRes.valid) {
+      setErrorMsg(gradRes.error || 'Invalid graduation year');
+      return;
+    }
+
+    setSaving(true);
 
     try {
       const authToken = token || localStorage.getItem('vayuthon_token');
@@ -87,10 +135,10 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
           Authorization: `Bearer ${authToken}`,
         },
         body: JSON.stringify({
-          name: editName,
-          phone: editPhone,
-          college: editCollege,
-          degree: editDegree,
+          name: editName.trim(),
+          phone: editPhone.trim() || undefined,
+          college: cleanCollege,
+          degree: cleanDegree,
           graduationYear: Number(editGradYear),
         }),
       });
@@ -112,9 +160,66 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
 
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setErrorMsg('');
     setSuccessMsg('');
+
+    const nameRes = validateFullName(addName, 'Full Name');
+    if (!nameRes.valid) {
+      setErrorMsg(nameRes.error || 'Invalid name');
+      return;
+    }
+
+    const emailRes = validateEmail(addEmail, 'Email Address');
+    if (!emailRes.valid) {
+      setErrorMsg(emailRes.error || 'Invalid email address');
+      return;
+    }
+
+    const cleanEmail = addEmail.trim().toLowerCase();
+    if (participants.some((p: any) => p.email && p.email.toLowerCase() === cleanEmail)) {
+      setErrorMsg(`A teammate with email "${cleanEmail}" is already registered in this squad.`);
+      return;
+    }
+
+    const phoneRes = validateIndianPhone(addPhone, 'Phone Number');
+    if (!phoneRes.valid) {
+      setErrorMsg(phoneRes.error || 'Invalid phone number');
+      return;
+    }
+
+    const cleanPhone = addPhone.trim();
+    if (participants.some((p: any) => p.phone && p.phone.trim() === cleanPhone)) {
+      setErrorMsg(`A teammate with phone "${cleanPhone}" is already registered in this squad.`);
+      return;
+    }
+
+    const cleanCollege = addCollege.trim();
+    if (!cleanCollege || cleanCollege.length < 2) {
+      setErrorMsg('College name must be at least 2 characters.');
+      return;
+    }
+    if (cleanCollege.length > 200) {
+      setErrorMsg('College name cannot exceed 200 characters.');
+      return;
+    }
+
+    const cleanDegree = addDegree.trim();
+    if (!cleanDegree || cleanDegree.length < 2) {
+      setErrorMsg('Degree program must be at least 2 characters.');
+      return;
+    }
+    if (cleanDegree.length > 100) {
+      setErrorMsg('Degree program cannot exceed 100 characters.');
+      return;
+    }
+
+    const gradRes = validateGraduationYear(addGradYear, 'Graduation Year');
+    if (!gradRes.valid) {
+      setErrorMsg(gradRes.error || 'Invalid graduation year');
+      return;
+    }
+
+    setSaving(true);
 
     try {
       const authToken = token || localStorage.getItem('vayuthon_token');
@@ -125,11 +230,11 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
           Authorization: `Bearer ${authToken}`,
         },
         body: JSON.stringify({
-          name: addName,
-          email: addEmail,
-          phone: addPhone,
-          college: addCollege,
-          degree: addDegree,
+          name: addName.trim(),
+          email: cleanEmail,
+          phone: cleanPhone,
+          college: cleanCollege,
+          degree: cleanDegree,
           graduationYear: Number(addGradYear),
         }),
       });
@@ -366,58 +471,67 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
 
             <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Full Name</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Full Name *</label>
                 <input
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   required
+                  minLength={2}
+                  maxLength={70}
                   style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Phone Number</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Phone Number (10 Digits)</label>
                 <input
                   type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[6-9][0-9]{9}"
                   value={editPhone}
-                  onChange={(e) => setEditPhone(e.target.value)}
-                  placeholder="+91 9876543210"
+                  onChange={(e) => setEditPhone(sanitizePhone(e.target.value))}
+                  placeholder="9876543210"
                   style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>College / University</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>College / University *</label>
                 <input
                   type="text"
                   value={editCollege}
                   onChange={(e) => setEditCollege(e.target.value)}
                   required
+                  minLength={2}
+                  maxLength={200}
                   style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '8px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Degree / Branch</label>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Degree / Branch *</label>
                   <input
                     type="text"
                     value={editDegree}
                     onChange={(e) => setEditDegree(e.target.value)}
                     placeholder="B.Tech CSE"
                     required
+                    minLength={2}
+                    maxLength={100}
                     style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Grad Year</label>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Grad Year *</label>
                   <input
                     type="number"
                     value={editGradYear}
                     onChange={(e) => setEditGradYear(Number(e.target.value))}
                     min={2024}
-                    max={2030}
+                    max={2032}
                     style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                   />
                 </div>
@@ -477,73 +591,83 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
 
             <form onSubmit={handleAddMember} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Full Name</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Full Name *</label>
                 <input
                   type="text"
                   value={addName}
                   onChange={(e) => setAddName(e.target.value)}
                   placeholder="e.g. Rahul Sharma"
                   required
+                  minLength={2}
+                  maxLength={70}
                   style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Email Address</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Email Address *</label>
                 <input
                   type="email"
                   value={addEmail}
                   onChange={(e) => setAddEmail(e.target.value)}
                   placeholder="rahul@college.edu"
                   required
+                  maxLength={150}
                   style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Phone Number</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Phone Number *</label>
                 <input
                   type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[6-9][0-9]{9}"
                   value={addPhone}
-                  onChange={(e) => setAddPhone(e.target.value)}
-                  placeholder="+91 9876543210"
+                  onChange={(e) => setAddPhone(sanitizePhone(e.target.value))}
+                  placeholder="9876543210"
                   required
                   style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>College / University</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>College / University *</label>
                 <input
                   type="text"
                   value={addCollege}
                   onChange={(e) => setAddCollege(e.target.value)}
                   placeholder="e.g. Chalapathi University"
                   required
+                  minLength={2}
+                  maxLength={200}
                   style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '8px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Degree / Branch</label>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Degree / Branch *</label>
                   <input
                     type="text"
                     value={addDegree}
                     onChange={(e) => setAddDegree(e.target.value)}
                     placeholder="B.Tech ECE"
                     required
+                    minLength={2}
+                    maxLength={100}
                     style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Grad Year</label>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Grad Year *</label>
                   <input
                     type="number"
                     value={addGradYear}
                     onChange={(e) => setAddGradYear(Number(e.target.value))}
                     min={2024}
-                    max={2030}
+                    max={2032}
                     style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                   />
                 </div>

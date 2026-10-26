@@ -142,18 +142,79 @@ export function validateProblemTitle(title: string): ValidationResult {
   return { valid: true };
 }
 
+/**
+ * Validates graduation year (supports 2024 - 2032).
+ */
+export function validateGraduationYear(year: number | string | undefined, label = 'Graduation Year'): ValidationResult {
+  if (year === undefined || year === null || year === '') {
+    return { valid: false, error: `Please select a ${label}.` };
+  }
+  const num = Number(year);
+  if (isNaN(num) || !Number.isInteger(num)) {
+    return { valid: false, error: `${label} must be a valid four-digit year.` };
+  }
+  if (num < 2024 || num > 2032) {
+    return { valid: false, error: `${label} must be between 2024 and 2032 (selected: ${num}).` };
+  }
+  return { valid: true };
+}
+
+/**
+ * Validates project deliverables before submission.
+ */
+export function validateProjectSubmission(
+  title: string,
+  summary: string,
+  githubUrl: string
+): ValidationResult {
+  const cleanTitle = (title || '').trim();
+  if (!cleanTitle || cleanTitle.length < 3) {
+    return { valid: false, error: 'Project Title must be at least 3 characters.' };
+  }
+  if (cleanTitle.length > 150) {
+    return { valid: false, error: 'Project Title cannot exceed 150 characters.' };
+  }
+
+  const cleanSummary = (summary || '').trim();
+  if (!cleanSummary || cleanSummary.length < 10) {
+    return { valid: false, error: 'Project Summary must be at least 10 characters.' };
+  }
+  if (cleanSummary.length > 1000) {
+    return { valid: false, error: 'Project Summary cannot exceed 1000 characters.' };
+  }
+
+  const cleanGit = (githubUrl || '').trim();
+  if (!cleanGit) {
+    return { valid: false, error: 'GitHub / GitLab repository URL is required.' };
+  }
+  try {
+    const parsed = new URL(cleanGit);
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      return { valid: false, error: 'Repository URL must begin with http:// or https://' };
+    }
+  } catch {
+    return { valid: false, error: 'Please enter a valid repository URL.' };
+  }
+  if (!cleanGit.includes('github.com') && !cleanGit.includes('gitlab.com')) {
+    return { valid: false, error: 'Repository URL must be a valid GitHub or GitLab repository.' };
+  }
+
+  return { valid: true };
+}
+
 export interface SquadParticipantItem {
   name: string;
   email: string;
   phone: string;
   college: string;
   degree: string;
+  graduationYear?: number | string;
   isCaptain?: boolean;
 }
 
 /**
  * Validates an entire squad roster including:
- * - Individual member fields (name, email, phone, college, degree)
+ * - Individual member fields (name, email, phone, college, degree, graduationYear)
  * - Cross-member duplicate email detection
  * - Cross-member duplicate phone detection
  */
@@ -207,12 +268,22 @@ export function validateSquadRoster(participants: SquadParticipantItem[]): Valid
     if (!cleanCollege || cleanCollege.length < 2) {
       return { valid: false, error: `Please enter College / Institution (at least 2 characters) for ${role}.` };
     }
+    if (cleanCollege.length > 200) {
+      return { valid: false, error: `College / Institution for ${role} cannot exceed 200 characters.` };
+    }
 
     // 5. Degree Program validation
     const cleanDegree = (p.degree || '').trim();
     if (!cleanDegree || cleanDegree.length < 2) {
       return { valid: false, error: `Please enter Degree Program for ${role}.` };
     }
+    if (cleanDegree.length > 100) {
+      return { valid: false, error: `Degree Program for ${role} cannot exceed 100 characters.` };
+    }
+
+    // 6. Graduation Year validation (2024 - 2032)
+    const gradRes = validateGraduationYear(p.graduationYear, `Graduation Year for ${role}`);
+    if (!gradRes.valid) return gradRes;
   }
 
   return { valid: true };

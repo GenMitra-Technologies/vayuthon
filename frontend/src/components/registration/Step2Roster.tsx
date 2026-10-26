@@ -91,6 +91,8 @@ export default function Step2Roster({
                 <input
                   type="text"
                   required
+                  minLength={2}
+                  maxLength={70}
                   placeholder="e.g. Vikram Rao"
                   value={p.name}
                   onChange={(e) => updateParticipant(idx, 'name', e.target.value)}
@@ -106,6 +108,7 @@ export default function Step2Roster({
                 <input
                   type="email"
                   required
+                  maxLength={150}
                   placeholder="e.g. vikram123@college.edu"
                   value={p.email}
                   onChange={(e) => handleEmailInput(idx, e.target.value)}
@@ -145,6 +148,8 @@ export default function Step2Roster({
                 <input
                   type="text"
                   required
+                  minLength={2}
+                  maxLength={200}
                   placeholder="e.g. Chalapathi University"
                   value={p.college}
                   onChange={(e) => updateParticipant(idx, 'college', e.target.value)}
@@ -160,6 +165,8 @@ export default function Step2Roster({
                 <input
                   type="text"
                   required
+                  minLength={2}
+                  maxLength={100}
                   placeholder="e.g. B.Tech Computer Science"
                   value={p.degree}
                   onChange={(e) => updateParticipant(idx, 'degree', e.target.value)}
@@ -178,11 +185,15 @@ export default function Step2Roster({
                   className="form-input"
                   style={{ padding: '9px 12px', fontSize: '13px', background: '#FFFFFF' }}
                 >
+                  <option value={2024}>2024</option>
                   <option value={2025}>2025</option>
                   <option value={2026}>2026</option>
                   <option value={2027}>2027</option>
                   <option value={2028}>2028</option>
                   <option value={2029}>2029</option>
+                  <option value={2030}>2030</option>
+                  <option value={2031}>2031</option>
+                  <option value={2032}>2032</option>
                 </select>
               </div>
             </div>

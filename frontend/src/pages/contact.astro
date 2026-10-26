@@ -97,22 +97,22 @@ import Layout from '../layouts/Layout.astro';
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
               <div>
                 <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">YOUR NAME *</label>
-                <input type="text" required placeholder="Full Name" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
+                <input type="text" name="name" required minlength="2" maxlength="70" placeholder="Full Name" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
               </div>
               <div>
                 <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">PHONE / WHATSAPP *</label>
-                <input type="tel" required placeholder="+91 98765 43210" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
+                <input type="tel" id="contactPhoneInput" name="phone" required inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile (e.g. 9876543210)" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
               </div>
             </div>
 
             <div>
               <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">EMAIL ADDRESS *</label>
-              <input type="email" required placeholder="you@example.com" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
+              <input type="email" name="email" required maxlength="150" placeholder="you@example.com" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
             </div>
 
             <div>
               <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">SUBJECT</label>
-              <select style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px; background: #FFFFFF;">
+              <select name="subject" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px; background: #FFFFFF;">
                 <option value="registration">Registration / Payment Query</option>
                 <option value="transit">Travel & Transit to Mothdaka</option>
                 <option value="general">General Inquiry</option>
@@ -121,7 +121,7 @@ import Layout from '../layouts/Layout.astro';
 
             <div>
               <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">MESSAGE *</label>
-              <textarea rows="4" required placeholder="How can we assist your squad?" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;"></textarea>
+              <textarea name="message" rows="4" required minlength="10" maxlength="1000" placeholder="How can we assist your squad? (At least 10 characters)" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;"></textarea>
             </div>
 
             <button type="submit" class="btn-builder-orange" style="justify-content: center; font-size: 14px; padding: 12px;">
@@ -179,11 +179,27 @@ import Layout from '../layouts/Layout.astro';
   </style>
 
   <script>
-    const cForm = document.getElementById('contactDirectForm');
+    const cForm = document.getElementById('contactDirectForm') as HTMLFormElement | null;
     const cMsg = document.getElementById('contactSuccessMsg');
+    const phoneInput = document.getElementById('contactPhoneInput') as HTMLInputElement | null;
+
+    phoneInput?.addEventListener('input', (e) => {
+      const target = e.target as HTMLInputElement;
+      let digits = target.value.replace(/\D/g, '');
+      if (digits.length === 12 && digits.startsWith('91')) {
+        digits = digits.slice(2);
+      } else if (digits.length === 11 && digits.startsWith('0')) {
+        digits = digits.slice(1);
+      }
+      target.value = digits.slice(0, 10);
+    });
 
     cForm?.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!cForm.checkValidity()) {
+        cForm.reportValidity();
+        return;
+      }
       if (cMsg) cMsg.style.display = 'block';
       cForm.style.display = 'none';
     });

@@ -28,6 +28,8 @@ export default function LoginForm({
         <input
           type="email"
           required
+          maxLength={150}
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="captain@example.com"
@@ -62,6 +64,9 @@ export default function LoginForm({
         <input
           type="password"
           required
+          minLength={6}
+          maxLength={100}
+          autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="••••••••"

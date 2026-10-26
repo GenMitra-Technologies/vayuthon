@@ -315,6 +315,8 @@ export default function ProjectDeliverables({
             <input
               type="text"
               required
+              minLength={3}
+              maxLength={150}
               value={subTitle}
               onChange={(e) => setSubTitle(e.target.value)}
               placeholder="e.g. AeroTelemetry: Real-time Agricultural Drone Mesh"
@@ -328,6 +330,8 @@ export default function ProjectDeliverables({
             </label>
             <textarea
               required
+              minLength={10}
+              maxLength={1000}
               rows={4}
               value={subSummary}
               onChange={(e) => setSubSummary(e.target.value)}
@@ -344,6 +348,7 @@ export default function ProjectDeliverables({
               <input
                 type="url"
                 required
+                maxLength={300}
                 value={subGithub}
                 onChange={(e) => setSubGithub(e.target.value)}
                 placeholder="https://github.com/your-username/your-repo"
@@ -360,6 +365,7 @@ export default function ProjectDeliverables({
               </label>
               <input
                 type="url"
+                maxLength={300}
                 value={subDemoVideo}
                 onChange={(e) => setSubDemoVideo(e.target.value)}
                 placeholder="https://youtu.be/... or Loom link"
@@ -378,6 +384,7 @@ export default function ProjectDeliverables({
               </label>
               <input
                 type="url"
+                maxLength={300}
                 value={subLiveDemo}
                 onChange={(e) => setSubLiveDemo(e.target.value)}
                 placeholder="https://yourproject.pages.dev"

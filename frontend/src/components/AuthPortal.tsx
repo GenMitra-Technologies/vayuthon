@@ -40,9 +40,9 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const emailErr = validateEmail(email);
-    if (emailErr) {
-      setErrorMsg(emailErr);
+    const emailRes = validateEmail(email, 'Email Address');
+    if (!emailRes.valid) {
+      setErrorMsg(emailRes.error || 'Please enter a valid email address.');
       return;
     }
 
@@ -76,6 +76,18 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     setErrorMsg(null);
     setSuccessMsg(null);
     setCanResendConfirm(false);
+
+    const emailRes = validateEmail(email, 'Email Address');
+    if (!emailRes.valid) {
+      setErrorMsg(emailRes.error || 'Please enter a valid email address.');
+      return;
+    }
+
+    if (!password) {
+      setErrorMsg('Please enter your account password.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -149,10 +161,52 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
       return;
     }
 
+    if (password.length > 100) {
+      setErrorMsg('Password cannot exceed 100 characters.');
+      setLoading(false);
+      return;
+    }
+
     if (phone.trim()) {
       const phoneRes = validateIndianPhone(phone, 'Phone Number');
       if (!phoneRes.valid) {
         setErrorMsg(phoneRes.error || 'Invalid Indian phone number.');
+        setLoading(false);
+        return;
+      }
+    }
+
+    if (organization.trim().length > 150) {
+      setErrorMsg('College / Organization cannot exceed 150 characters.');
+      setLoading(false);
+      return;
+    }
+
+    if (linkedinUrl.trim()) {
+      if (linkedinUrl.trim().length > 300) {
+        setErrorMsg('LinkedIn URL cannot exceed 300 characters.');
+        setLoading(false);
+        return;
+      }
+      try {
+        new URL(linkedinUrl.trim());
+      } catch {
+        setErrorMsg('Please enter a valid LinkedIn URL.');
+        setLoading(false);
+        return;
+      }
+    }
+
+    if (githubUrl.trim()) {
+      if (githubUrl.trim().length > 300) {
+        setErrorMsg('GitHub URL cannot exceed 300 characters.');
+        setLoading(false);
+        return;
+      }
+      try {
+        new URL(githubUrl.trim());
+      } catch {
+        setErrorMsg('Please enter a valid GitHub URL.');
         setLoading(false);
         return;
       }

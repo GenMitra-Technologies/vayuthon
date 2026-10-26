@@ -36,6 +36,8 @@ export default function Step1Identity({
           <input
             type="text"
             required
+            minLength={3}
+            maxLength={60}
             placeholder="e.g. AeroBuilders Alpha"
             value={teamName}
             onChange={(e) => setTeamName(e.target.value)}
@@ -67,6 +69,8 @@ export default function Step1Identity({
           <input
             type="text"
             required
+            minLength={5}
+            maxLength={250}
             placeholder="e.g. Autonomous high-voltage line inspection drone with edge vision"
             value={problemTitle}
             onChange={(e) => setProblemTitle(e.target.value)}
@@ -86,6 +90,7 @@ export default function Step1Identity({
               placeholder="Mention key microcontrollers, batteries, drone propellers, or sensor shields you plan to bring..."
               value={hardwareDetails}
               onChange={(e) => setHardwareDetails(e.target.value)}
+              maxLength={1000}
               rows={3}
               className="form-textarea"
             />

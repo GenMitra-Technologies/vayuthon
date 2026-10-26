@@ -47,6 +47,9 @@ export default function RegisterForm({
         <input
           type="text"
           required
+          minLength={2}
+          maxLength={70}
+          autoComplete="name"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           placeholder="Ravi Teja"
@@ -61,6 +64,8 @@ export default function RegisterForm({
         <input
           type="email"
           required
+          maxLength={150}
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="ravi@university.edu"
@@ -76,6 +81,8 @@ export default function RegisterForm({
           type="password"
           required
           minLength={8}
+          maxLength={100}
+          autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Create a secure password"
@@ -122,6 +129,7 @@ export default function RegisterForm({
         </label>
         <input
           type="text"
+          maxLength={150}
           value={organization}
           onChange={(e) => setOrganization(e.target.value)}
           placeholder="e.g. Chalapathi University"
