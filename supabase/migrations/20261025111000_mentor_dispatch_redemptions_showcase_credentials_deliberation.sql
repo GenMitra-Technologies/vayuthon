@@ -36,9 +36,19 @@ CREATE POLICY "Squad members can view own tickets"
 ON public.mentor_tickets FOR SELECT
 USING (
     EXISTS (
-        SELECT 1 FROM public.team_members
-        WHERE team_members.team_id = mentor_tickets.squad_id
-        AND team_members.user_id = auth.uid()
+        SELECT 1 FROM public.participants
+        WHERE participants.team_id = mentor_tickets.squad_id
+        AND (
+            participants.user_id = auth.uid()
+            OR LOWER(TRIM(participants.email)) = (SELECT LOWER(TRIM(email)) FROM public.profiles WHERE id = auth.uid())
+        )
+    ) OR EXISTS (
+        SELECT 1 FROM public.teams
+        WHERE teams.id = mentor_tickets.squad_id
+        AND (
+            teams.captain_user_id = auth.uid()
+            OR LOWER(TRIM(teams.captain_email)) = (SELECT LOWER(TRIM(email)) FROM public.profiles WHERE id = auth.uid())
+        )
     ) OR EXISTS (
         SELECT 1 FROM public.profiles
         WHERE profiles.id = auth.uid()
@@ -50,9 +60,19 @@ CREATE POLICY "Squad members can create tickets"
 ON public.mentor_tickets FOR INSERT
 WITH CHECK (
     EXISTS (
-        SELECT 1 FROM public.team_members
-        WHERE team_members.team_id = mentor_tickets.squad_id
-        AND team_members.user_id = auth.uid()
+        SELECT 1 FROM public.participants
+        WHERE participants.team_id = mentor_tickets.squad_id
+        AND (
+            participants.user_id = auth.uid()
+            OR LOWER(TRIM(participants.email)) = (SELECT LOWER(TRIM(email)) FROM public.profiles WHERE id = auth.uid())
+        )
+    ) OR EXISTS (
+        SELECT 1 FROM public.teams
+        WHERE teams.id = mentor_tickets.squad_id
+        AND (
+            teams.captain_user_id = auth.uid()
+            OR LOWER(TRIM(teams.captain_email)) = (SELECT LOWER(TRIM(email)) FROM public.profiles WHERE id = auth.uid())
+        )
     )
 );
 
@@ -64,9 +84,19 @@ USING (
         WHERE profiles.id = auth.uid()
         AND profiles.role IN ('admin', 'mentor', 'coordinator')
     ) OR EXISTS (
-        SELECT 1 FROM public.team_members
-        WHERE team_members.team_id = mentor_tickets.squad_id
-        AND team_members.user_id = auth.uid()
+        SELECT 1 FROM public.participants
+        WHERE participants.team_id = mentor_tickets.squad_id
+        AND (
+            participants.user_id = auth.uid()
+            OR LOWER(TRIM(participants.email)) = (SELECT LOWER(TRIM(email)) FROM public.profiles WHERE id = auth.uid())
+        )
+    ) OR EXISTS (
+        SELECT 1 FROM public.teams
+        WHERE teams.id = mentor_tickets.squad_id
+        AND (
+            teams.captain_user_id = auth.uid()
+            OR LOWER(TRIM(teams.captain_email)) = (SELECT LOWER(TRIM(email)) FROM public.profiles WHERE id = auth.uid())
+        )
     )
 );
 
