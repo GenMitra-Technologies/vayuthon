@@ -195,6 +195,82 @@ test('Auth: GET /api/auth/me returns profile when authenticated, 401 when missin
   assert.equal(meData.user.fullName, 'Me Profile User');
 });
 
+test('Auth: Forgot password requests recovery link and reset password updates credentials', async () => {
+  const email = `forgot_pass_${Date.now()}@example.com`;
+  const regRes = await app.request(
+    '/api/auth/register',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email,
+        password: 'oldPassword123',
+        fullName: 'Forgot Password Tester',
+      }),
+    },
+    mockEnv
+  );
+  assert.equal(regRes.status, 201);
+  const { session } = await regRes.json();
+
+  // 1. Request forgot password
+  const forgotRes = await app.request(
+    '/api/auth/forgot-password',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    },
+    mockEnv
+  );
+  assert.equal(forgotRes.status, 200);
+  const forgotData = await forgotRes.json();
+  assert.equal(forgotData.success, true);
+
+  // 2. Reset password using bearer token (from recovery link session)
+  const resetRes = await app.request(
+    '/api/auth/reset-password',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({ password: 'brandNewPassword123' }),
+    },
+    mockEnv
+  );
+  assert.equal(resetRes.status, 200);
+  const resetData = await resetRes.json();
+  assert.equal(resetData.success, true);
+
+  // 3. Login with old password fails
+  const oldLoginRes = await app.request(
+    '/api/auth/login',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: 'oldPassword123' }),
+    },
+    mockEnv
+  );
+  assert.equal(oldLoginRes.status, 401);
+
+  // 4. Login with new password succeeds
+  const newLoginRes = await app.request(
+    '/api/auth/login',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: 'brandNewPassword123' }),
+    },
+    mockEnv
+  );
+  assert.equal(newLoginRes.status, 200);
+  const newLoginData = await newLoginRes.json();
+  assert.equal(newLoginData.success, true);
+});
+
 test('Role Guard: Judge endpoints reject participant role with 403 Forbidden', async () => {
   const email = `builder_${Date.now()}@example.com`;
   const regRes = await app.request(

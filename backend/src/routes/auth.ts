@@ -1,7 +1,12 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
-import { RegisterUserInputSchema, LoginUserInputSchema } from '../types/index.ts';
+import {
+  RegisterUserInputSchema,
+  LoginUserInputSchema,
+  ForgotPasswordInputSchema,
+  ResetPasswordInputSchema,
+} from '../types/index.ts';
 
 export const authRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -109,6 +114,95 @@ authRouter.post('/login', async (c) => {
   } catch (err: any) {
     console.warn('[AuthRoute] Login failed:', err.message);
     return c.json({ success: false, error: 'Invalid email or password' }, 401);
+  }
+});
+
+/**
+ * Request password recovery email
+ * POST /api/auth/forgot-password
+ */
+authRouter.post('/forgot-password', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const parseResult = ForgotPasswordInputSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json(
+      {
+        success: false,
+        error: 'Validation failed',
+        details: parseResult.error.errors.map((e) => ({
+          field: e.path.join('.'),
+          message: e.message,
+        })),
+      },
+      400
+    );
+  }
+
+  const { email, redirectTo } = parseResult.data;
+  const db = new DatabaseService(c.env);
+
+  try {
+    await db.requestPasswordReset(email, redirectTo);
+    return c.json({
+      success: true,
+      message: 'If an account exists with this email, a password reset link has been sent.',
+    });
+  } catch (err: any) {
+    console.error('[AuthRoute] Forgot password error:', err.message);
+    // Maintain security: always return success message so email enumeration is mitigated
+    return c.json({
+      success: true,
+      message: 'If an account exists with this email, a password reset link has been sent.',
+    });
+  }
+});
+
+/**
+ * Reset password for authenticated user (via recovery link session)
+ * POST /api/auth/reset-password
+ */
+authRouter.post('/reset-password', requireAuth(), async (c) => {
+  const user = c.get('user');
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const parseResult = ResetPasswordInputSchema.safeParse(body);
+  if (!parseResult.success) {
+    return c.json(
+      {
+        success: false,
+        error: 'Validation failed',
+        details: parseResult.error.errors.map((e) => ({
+          field: e.path.join('.'),
+          message: e.message,
+        })),
+      },
+      400
+    );
+  }
+
+  const { password } = parseResult.data;
+  const db = new DatabaseService(c.env);
+
+  try {
+    await db.updateUserPassword(user.id, password);
+    return c.json({
+      success: true,
+      message: 'Password updated successfully. You can now use your new password.',
+    });
+  } catch (err: any) {
+    console.error('[AuthRoute] Reset password error:', err.message);
+    return c.json({ success: false, error: err.message || 'Failed to update password' }, 400);
   }
 });
 

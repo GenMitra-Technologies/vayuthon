@@ -174,6 +174,15 @@ export const LoginUserInputSchema = z.object({
   password: z.string().min(6, 'Password required'),
 });
 
+export const ForgotPasswordInputSchema = z.object({
+  email: z.string().email('Invalid email address').toLowerCase().trim(),
+  redirectTo: z.string().url().optional(),
+});
+
+export const ResetPasswordInputSchema = z.object({
+  password: z.string().min(8, 'Password must be at least 8 characters').max(100),
+});
+
 export const SubmitProjectInputSchema = z.object({
   teamId: z.string().uuid('Invalid team ID'),
   title: z.string().min(3, 'Project title required').max(150).trim(),

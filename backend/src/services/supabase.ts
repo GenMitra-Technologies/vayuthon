@@ -1439,6 +1439,43 @@ export class DatabaseService {
     };
   }
 
+  async requestPasswordReset(email: string, redirectTo?: string) {
+    this.assertCanExecute();
+    const cleanEmail = email.toLowerCase().trim();
+    const targetRedirect = redirectTo || 'https://vayuthon.genmitra.com/login#recovery';
+
+    if (this.isLive && this.client) {
+      const { error } = await this.client.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: targetRedirect,
+      });
+      if (error) {
+        console.warn('[SupabaseService] resetPasswordForEmail warning:', error.message);
+      }
+      return { success: true };
+    }
+
+    // Mock storage
+    const user = mockStorage.users.find((u: any) => u.email === cleanEmail);
+    return { success: true, simulated: Boolean(user) };
+  }
+
+  async updateUserPassword(userId: string, newPassword: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.auth.admin.updateUserById(userId, {
+        password: newPassword,
+      });
+      if (error) throw new Error(error.message);
+      return { success: true, user: data.user };
+    }
+
+    // Mock storage
+    const user = mockStorage.users.find((u: any) => u.id === userId);
+    if (!user) throw new Error('User not found');
+    user.password = newPassword;
+    return { success: true };
+  }
+
   async getUserByToken(token: string) {
     this.assertCanExecute();
     if (!token) return null;
