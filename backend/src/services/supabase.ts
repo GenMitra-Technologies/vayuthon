@@ -579,10 +579,14 @@ export class DatabaseService {
   private supabaseUrl: string = '';
   private supabaseAnonKey: string = '';
   private serviceRoleKey: string = '';
+  private publicSiteUrl: string = 'https://vayuthon.genmitra.com';
 
   constructor(env: SupabaseEnv & { USE_MOCK_STORAGE?: string; ENVIRONMENT?: string; ALLOW_MOCK_FOR_TESTS?: string; PUBLIC_SITE_URL?: string }) {
-    if (env.PUBLIC_SITE_URL && mockStorage.config) {
-      mockStorage.config.website_url = env.PUBLIC_SITE_URL;
+    if (env.PUBLIC_SITE_URL) {
+      this.publicSiteUrl = env.PUBLIC_SITE_URL;
+      if (mockStorage.config) {
+        mockStorage.config.website_url = env.PUBLIC_SITE_URL;
+      }
     }
     if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
       this.supabaseUrl = env.SUPABASE_URL;
@@ -1260,17 +1264,18 @@ export class DatabaseService {
     phone?: string;
     organization?: string;
     spotRegistrationAuthorized?: boolean;
+    autoConfirm?: boolean;
   }) {
     this.assertCanExecute();
     const cleanEmail = params.email.toLowerCase().trim();
     const defaultRole = params.role || 'participant';
 
     if (this.isLive && this.client) {
-      // 1. Sign up with Supabase Auth (using admin service role for auto-confirmed active accounts)
       let authUser: any = null;
       let session: any = null;
 
-      try {
+      if (params.autoConfirm) {
+        // Staff provisioning or on-site spot registration: bypass confirmation
         const { data, error } = await this.client.auth.admin.createUser({
           email: cleanEmail,
           password: params.password,
@@ -1285,26 +1290,34 @@ export class DatabaseService {
 
         if (error) {
           if (error.message.includes('already registered') || error.message.includes('already exists')) {
-            // Never reset an existing account from a registration or staff-add flow.
-            const { data: listData } = await this.client.auth.admin.listUsers();
-            const existing = listData?.users?.find((u) => u.email?.toLowerCase() === cleanEmail);
-            if (existing) {
-              throw new Error('An account with this email is already registered.');
-            } else {
-              throw error;
-            }
-          } else {
-            throw error;
+            throw new Error('User already registered with this email address.');
           }
-        } else {
-          authUser = data.user;
+          throw new Error(error.message);
         }
-      } catch (adminErr: any) {
-        // Fallback to client auth signUp
-        const { data, error } = await this.client.auth.signUp({
+        authUser = data.user;
+      } else {
+        // Public registration: check for duplicate profile first
+        const { data: existingProfile } = await this.client
+          .from('profiles')
+          .select('id')
+          .eq('email', cleanEmail)
+          .maybeSingle();
+
+        if (existingProfile) {
+          throw new Error('User already registered with this email address.');
+        }
+
+        // Use public auth signUp so Supabase triggers the branded confirmation email!
+        const authClient = createClient(this.supabaseUrl, this.supabaseAnonKey || this.serviceRoleKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+
+        const redirectTo = `${this.publicSiteUrl}/login#confirmation`;
+        const { data, error } = await authClient.auth.signUp({
           email: cleanEmail,
           password: params.password,
           options: {
+            emailRedirectTo: redirectTo,
             data: {
               full_name: params.fullName,
               role: defaultRole,
@@ -1313,7 +1326,18 @@ export class DatabaseService {
             },
           },
         });
-        if (error) throw new Error(error.message);
+
+        if (error) {
+          if (error.message.includes('already registered') || error.message.includes('already exists')) {
+            throw new Error('User already registered with this email address.');
+          }
+          throw new Error(error.message);
+        }
+
+        if (data.user?.identities && data.user.identities.length === 0) {
+          throw new Error('User already registered with this email address.');
+        }
+
         authUser = data.user;
         session = data.session;
       }
@@ -1351,6 +1375,7 @@ export class DatabaseService {
           role: defaultRole,
         },
         session: session,
+        emailConfirmationRequired: !authUser.email_confirmed_at && !session,
       };
     }
 
@@ -1467,6 +1492,32 @@ export class DatabaseService {
         expires_in: 3600,
       },
     };
+  }
+
+  async resendConfirmationEmail(email: string, redirectTo?: string) {
+    this.assertCanExecute();
+    const cleanEmail = email.toLowerCase().trim();
+    const targetRedirect = redirectTo || `${this.publicSiteUrl}/login#confirmation`;
+
+    if (this.isLive && this.client) {
+      const authClient = createClient(this.supabaseUrl, this.supabaseAnonKey || this.serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { error } = await authClient.auth.resend({
+        type: 'signup',
+        email: cleanEmail,
+        options: {
+          emailRedirectTo: targetRedirect,
+        },
+      });
+      if (error) {
+        console.warn('[SupabaseService] resend confirmation error:', error.message);
+        throw new Error(error.message);
+      }
+      return { success: true };
+    }
+
+    return { success: true };
   }
 
   async requestPasswordReset(email: string, redirectTo?: string) {

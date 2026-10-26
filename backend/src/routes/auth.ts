@@ -41,6 +41,7 @@ authRouter.post('/register', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
+    const isTestEnv = c.env.ENVIRONMENT === 'test';
     const result = await db.signUpUser({
       email: input.email,
       password: input.password,
@@ -50,14 +51,18 @@ authRouter.post('/register', async (c) => {
       role: input.role === 'captain' ? 'captain' : 'participant',
       phone: input.phone,
       organization: input.organization,
+      autoConfirm: isTestEnv,
     });
 
     return c.json(
       {
         success: true,
-        message: 'Registration successful',
+        message: result.emailConfirmationRequired
+          ? 'Registration successful! A confirmation email has been dispatched. Please verify your email before logging in.'
+          : 'Registration successful',
         user: result.user,
         session: result.session,
+        emailConfirmationRequired: Boolean(result.emailConfirmationRequired),
       },
       201
     );
@@ -113,7 +118,47 @@ authRouter.post('/login', async (c) => {
     });
   } catch (err: any) {
     console.warn('[AuthRoute] Login failed:', err.message);
+    const msg = (err.message || '').toLowerCase();
+    if (msg.includes('email not confirmed')) {
+      return c.json({
+        success: false,
+        error: 'Your email address has not been confirmed yet. Please check your inbox for the confirmation link.',
+        code: 'EMAIL_NOT_CONFIRMED',
+      }, 401);
+    }
     return c.json({ success: false, error: 'Invalid email or password' }, 401);
+  }
+});
+
+/**
+ * Resend confirmation email
+ * POST /api/auth/resend-confirmation
+ */
+authRouter.post('/resend-confirmation', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const email = (typeof body === 'object' && body !== null && 'email' in body && typeof (body as any).email === 'string')
+    ? (body as any).email.trim().toLowerCase()
+    : '';
+
+  if (!email || !email.includes('@')) {
+    return c.json({ success: false, error: 'A valid email address is required' }, 400);
+  }
+
+  const db = new DatabaseService(c.env);
+  try {
+    await db.resendConfirmationEmail(email);
+    return c.json({
+      success: true,
+      message: 'If an unconfirmed account exists with this email address, a new confirmation link has been dispatched.',
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to resend confirmation email' }, 500);
   }
 });
 

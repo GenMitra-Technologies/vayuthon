@@ -24,6 +24,8 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [canResendConfirm, setCanResendConfirm] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const apiBase =
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
@@ -70,6 +72,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+    setCanResendConfirm(false);
     setLoading(true);
 
     try {
@@ -81,6 +84,9 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
+        if (data.code === 'EMAIL_NOT_CONFIRMED' || (data.error && data.error.toLowerCase().includes('not confirmed'))) {
+          setCanResendConfirm(true);
+        }
         throw new Error(data.error || 'Failed to authenticate.');
       }
 
@@ -117,6 +123,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+    setCanResendConfirm(false);
     setLoading(true);
 
     const nameRes = validateFullName(fullName, 'Full Name');
@@ -167,15 +174,21 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
         throw new Error(data.error || 'Account registration failed.');
       }
 
-      if (typeof window !== 'undefined' && data.session?.access_token) {
-        localStorage.setItem('vayuthon_token', data.session.access_token);
-        localStorage.setItem('vayuthon_user', JSON.stringify(data.user));
+      if (data.session?.access_token) {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('vayuthon_token', data.session.access_token);
+          localStorage.setItem('vayuthon_user', JSON.stringify(data.user));
+        }
+        setSuccessMsg(`Account created for ${data.user.fullName}! Initializing dashboard...`);
+        setTimeout(() => {
+          window.location.href = '/dashboard#squad';
+        }, 700);
+      } else {
+        setSuccessMsg(
+          data.message ||
+            `Account created for ${data.user.fullName}! A confirmation email has been dispatched to ${data.user.email}. Please verify your email before signing in.`
+        );
       }
-
-      setSuccessMsg(`Account created for ${data.user.fullName}! Initializing dashboard...`);
-      setTimeout(() => {
-        window.location.href = '/dashboard#squad';
-      }, 700);
     } catch (err: any) {
       setErrorMsg(err.message || 'Registration failed');
     } finally {
@@ -214,13 +227,54 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
       {/* Main Card */}
       <div className="auth-card">
         {errorMsg && (
-          <div className="auth-alert-error">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-            <span>{errorMsg}</span>
+          <div className="auth-alert-error" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+              <span>{errorMsg}</span>
+            </div>
+            {canResendConfirm && (
+              <button
+                type="button"
+                disabled={resending}
+                onClick={async () => {
+                  setResending(true);
+                  try {
+                    const res = await fetch(`${apiBase}/api/auth/resend-confirmation`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ email: email.trim() }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) throw new Error(data.error);
+                    setSuccessMsg(data.message || 'Confirmation email resent! Please check your inbox.');
+                    setErrorMsg(null);
+                    setCanResendConfirm(false);
+                  } catch (e: any) {
+                    setErrorMsg(e.message || 'Failed to resend confirmation email.');
+                  } finally {
+                    setResending(false);
+                  }
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#DC2626',
+                  fontFamily: 'JetBrains Mono, monospace',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  textDecoration: 'underline',
+                  cursor: 'pointer',
+                  padding: 0,
+                  marginTop: '2px',
+                }}
+              >
+                {resending ? 'Dispatching link...' : 'Resend confirmation email →'}
+              </button>
+            )}
           </div>
         )}
 
