@@ -221,13 +221,13 @@ export default function AdminPanel({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'vayuthon_2026_sponsor_talent_book.csv';
+      a.download = 'vayuthon_2026_talent_directory.csv';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch (e: any) {
-      alert('Failed to export Sponsor Talent Directory: ' + e.message);
+      alert('Failed to export Talent Directory: ' + e.message);
     } finally {
       setExportingTalent(false);
     }
@@ -491,10 +491,10 @@ export default function AdminPanel({
                   borderColor: '#BBF7D0',
                   color: '#166534',
                 }}
-                title="Export opted-in sponsor talent"
+                title="Export opted-in talent directory"
               >
                 <span>🎓</span>
-                <span>{exportingTalent ? 'Exporting...' : 'Sponsor Talent'}</span>
+                <span>{exportingTalent ? 'Exporting...' : 'Talent CSV'}</span>
               </button>
             </>
           )}

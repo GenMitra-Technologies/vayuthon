@@ -175,7 +175,7 @@ export default function Step3Review({
             style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}
           />
           <span style={{ fontSize: '12.5px', color: '#78350F' }}>
-            Share squad profile with sponsors for jobs, internships & higher education / study abroad opportunities (Optional)
+            Share squad profile for job, internship & higher education / study abroad opportunities (Optional)
           </span>
         </label>
       </div>

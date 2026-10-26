@@ -136,7 +136,7 @@ export default function RegisterForm({
           onChange={(e) => setShareWithSponsors && setShareWithSponsors(e.target.checked)}
           style={{ width: '15px', height: '15px', accentColor: '#FF5500' }}
         />
-        <span>Share profile with sponsors for career & higher education / study abroad opportunities (Optional)</span>
+        <span>Share profile for career, job & higher education / study abroad opportunities (Optional)</span>
       </label>
 
       <button

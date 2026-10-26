@@ -32,7 +32,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'vayuthon_2026_sponsor_talent_book.csv';
+      a.download = 'vayuthon_2026_talent_directory.csv';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

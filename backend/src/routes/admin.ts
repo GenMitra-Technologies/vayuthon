@@ -454,7 +454,7 @@ adminRouter.get('/export/sponsor-talent/csv', async (c) => {
 
   return c.text(csvContent, 200, {
     'Content-Type': 'text/csv; charset=UTF-8',
-    'Content-Disposition': 'attachment; filename="vayuthon_2026_sponsor_talent_book.csv"',
+    'Content-Disposition': 'attachment; filename="vayuthon_2026_talent_directory.csv"',
     'Cache-Control': 'no-store, no-cache, must-revalidate',
   });
 });
