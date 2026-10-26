@@ -32,6 +32,7 @@ export default function RegistrationForm({
   authToken,
   registrationLabel = 'SQUAD REGISTRATION',
   spotPaymentMode,
+  enabledGateways: propGateways,
 }: RegistrationFormProps = {}) {
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [teamName, setTeamName] = useState('');
@@ -40,6 +41,43 @@ export default function RegistrationForm({
   const [hardwareDetails, setHardwareDetails] = useState('');
   const [preferredProvider, setPreferredProvider] = useState<PaymentProvider>('razorpay');
   const [consent, setConsent] = useState(false);
+  const [gateways, setGateways] = useState<Array<'razorpay' | 'cashfree'>>(
+    propGateways || ['razorpay', 'cashfree']
+  );
+
+  const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || 'https://vayuthonapi.genmitra.com';
+
+  useEffect(() => {
+    if (propGateways && propGateways.length > 0) {
+      setGateways(propGateways);
+      return;
+    }
+    const loadConfig = async () => {
+      try {
+        const res = await fetch(`${apiBase}/api/config`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.config?.enabledPaymentGateways)) {
+            const valid = data.config.enabledPaymentGateways.filter(
+              (g: string) => g === 'razorpay' || g === 'cashfree'
+            );
+            if (valid.length > 0) {
+              setGateways(valid);
+            }
+          }
+        }
+      } catch (err) {}
+    };
+    loadConfig();
+  }, [propGateways]);
+
+  useEffect(() => {
+    if (spotPaymentMode === 'cash') {
+      setPreferredProvider('cash_on_site');
+    } else if (gateways.length > 0 && !gateways.includes(preferredProvider as any)) {
+      setPreferredProvider(gateways[0]);
+    }
+  }, [spotPaymentMode, gateways, preferredProvider]);
 
   const [participants, setParticipants] = useState<Participant[]>([
     {
@@ -441,8 +479,9 @@ export default function RegistrationForm({
           setConsent={setConsent}
           loading={loading}
           onSubmit={handleSubmit}
-        onBack={() => setCurrentStep(2)}
+          onBack={() => setCurrentStep(2)}
           spotPaymentMode={spotPaymentMode}
+          enabledGateways={gateways}
         />
       )}
     </div>

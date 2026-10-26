@@ -36,4 +36,5 @@ export interface RegistrationFormProps {
   authToken?: string | null;
   registrationLabel?: string;
   spotPaymentMode?: 'portal' | 'cash' | 'both';
+  enabledGateways?: Array<'razorpay' | 'cashfree'>;
 }

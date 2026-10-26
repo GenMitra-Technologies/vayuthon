@@ -15,6 +15,7 @@ interface Step3ReviewProps {
   onSubmit: () => void;
   onBack: () => void;
   spotPaymentMode?: 'portal' | 'cash' | 'both';
+  enabledGateways?: Array<'razorpay' | 'cashfree'>;
 }
 
 export default function Step3Review({
@@ -31,6 +32,7 @@ export default function Step3Review({
   onSubmit,
   onBack,
   spotPaymentMode,
+  enabledGateways,
 }: Step3ReviewProps) {
   return (
     <div>
@@ -124,7 +126,16 @@ export default function Step3Review({
           className="form-input"
           style={{ background: '#FFFFFF', fontSize: '13.5px' }}
         >
-          {spotPaymentMode !== 'cash' && <><option value="razorpay">Razorpay (UPI / Cards / NetBanking)</option><option value="cashfree">Cashfree (UPI / Cards / Wallets)</option></>}
+          {spotPaymentMode !== 'cash' && (
+            <>
+              {(!enabledGateways || enabledGateways.includes('razorpay')) && (
+                <option value="razorpay">Razorpay (UPI / Cards / NetBanking)</option>
+              )}
+              {(!enabledGateways || enabledGateways.includes('cashfree')) && (
+                <option value="cashfree">Cashfree (UPI / Cards / Wallets)</option>
+              )}
+            </>
+          )}
           {spotPaymentMode && spotPaymentMode !== 'portal' && <option value="cash_on_site">Cash to Onboarder (confirmation at desk)</option>}
         </select>
       </div>

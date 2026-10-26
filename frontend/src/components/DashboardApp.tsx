@@ -204,6 +204,7 @@ export default function DashboardApp() {
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
   const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
   const [spotPaymentMode, setSpotPaymentMode] = useState<'portal' | 'cash' | 'both'>('both');
+  const [enabledGateways, setEnabledGateways] = useState<Array<'razorpay' | 'cashfree'>>(['razorpay', 'cashfree']);
   const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
   const [urgentAlert, setUrgentAlert] = useState<{ title: string; message: string } | null>(null);
   const [alertDismissed, setAlertDismissed] = useState(false);
@@ -317,6 +318,10 @@ export default function DashboardApp() {
         if (st) setEventStatus(st);
         const paymentMode = data.config?.spotRegistrationPaymentMode;
         if (paymentMode === 'portal' || paymentMode === 'cash' || paymentMode === 'both') setSpotPaymentMode(paymentMode);
+        if (Array.isArray(data.config?.enabledPaymentGateways)) {
+          const valid = data.config.enabledPaymentGateways.filter((g: string) => g === 'razorpay' || g === 'cashfree');
+          if (valid.length > 0) setEnabledGateways(valid);
+        }
         setProjectFeedbackEnabled(Boolean(data.config?.projectFeedbackEnabled));
       }
     } catch (e) {}
@@ -1008,6 +1013,7 @@ export default function DashboardApp() {
                   authToken={token}
                   registrationLabel={user?.spotRegistrationAuthorized ? 'ON-SITE SQUAD REGISTRATION' : 'SQUAD REGISTRATION'}
                   spotPaymentMode={user?.spotRegistrationAuthorized ? spotPaymentMode : undefined}
+                  enabledGateways={enabledGateways}
                   onSuccess={(newTeamData) => {
                     setStatusMsg({ type: 'success', text: `Squad "${newTeamData.teamName || 'Your squad'}" registered successfully!` });
                     if (token) fetchMyTeam(token, 'overview');
