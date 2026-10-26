@@ -576,12 +576,18 @@ export class DatabaseService {
   private client: SupabaseClient | null = null;
   private isLive = false;
   private allowMock = false;
+  private supabaseUrl: string = '';
+  private supabaseAnonKey: string = '';
+  private serviceRoleKey: string = '';
 
   constructor(env: SupabaseEnv & { USE_MOCK_STORAGE?: string; ENVIRONMENT?: string; ALLOW_MOCK_FOR_TESTS?: string; PUBLIC_SITE_URL?: string }) {
     if (env.PUBLIC_SITE_URL && mockStorage.config) {
       mockStorage.config.website_url = env.PUBLIC_SITE_URL;
     }
     if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
+      this.supabaseUrl = env.SUPABASE_URL;
+      this.supabaseAnonKey = env.SUPABASE_ANON_KEY || '';
+      this.serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
       this.client = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
         auth: { persistSession: false },
       });
@@ -666,6 +672,26 @@ export class DatabaseService {
       });
 
       if (error) throw new Error(error.message);
+
+      // If captain already has an account, link captain_user_id immediately
+      try {
+        const cleanCaptainEmail = params.captainEmail.toLowerCase().trim();
+        const { data: existingProfile } = await this.client
+          .from('profiles')
+          .select('id')
+          .eq('email', cleanCaptainEmail)
+          .maybeSingle();
+
+        if (existingProfile?.id && data?.team_id) {
+          await this.client
+            .from('teams')
+            .update({ captain_user_id: existingProfile.id })
+            .eq('id', data.team_id);
+        }
+      } catch (linkErr) {
+        console.warn('[SupabaseService] Auto-linking captain_user_id on createTeamAtomic failed non-critically:', linkErr);
+      }
+
       return data;
     }
 
@@ -1386,7 +1412,11 @@ export class DatabaseService {
     const cleanEmail = params.email.toLowerCase().trim();
 
     if (this.isLive && this.client) {
-      const { data, error } = await this.client.auth.signInWithPassword({
+      // Use an isolated auth client to authenticate credentials so the main client retains pure service_role privileges
+      const authClient = createClient(this.supabaseUrl, this.supabaseAnonKey || this.serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data, error } = await authClient.auth.signInWithPassword({
         email: cleanEmail,
         password: params.password,
       });
