@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import CredibilityHelpdesk from '../components/credibility/CredibilityHelpdesk';
 ---
 
 <Layout
@@ -166,26 +167,7 @@ import Layout from '../layouts/Layout.astro';
       </div>
 
       {/* Verified Contacts Desk */}
-      <div style="background: #0B0F19; color: #FFFFFF; border-radius: 16px; padding: 32px 28px; box-shadow: 6px 6px 0 #FF5500;">
-        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; color: #FF5500; text-transform: uppercase;">
-          // VERIFIED INSTITUTIONAL HELPDESK
-        </span>
-        <h3 style="font-size: 22px; font-weight: 800; margin: 6px 0 16px;">Direct Convener Contacts</h3>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; font-size: 13.5px;">
-          <div>
-            <div style="color: #94A3B8; font-size: 11px; text-transform: uppercase;">Chalapathi University Host Desk:</div>
-            <strong style="color: #FFFFFF;">Prof. K. Rama Rao (Convener)</strong>
-            <div style="color: #CBD5E1;">Email: convener@chalapathi.edu.in</div>
-            <div style="color: #CBD5E1;">Hotline: +91 863 234 5678</div>
-          </div>
-          <div>
-            <div style="color: #94A3B8; font-size: 11px; text-transform: uppercase;">GenMitra Organizing Director:</div>
-            <strong style="color: #FFFFFF;">Operations Directorate</strong>
-            <div style="color: #CBD5E1;">Email: vayuthon@genmitra.com</div>
-            <div style="color: #CBD5E1;">Support: +91 949 000 1234</div>
-          </div>
-        </div>
-      </div>
+      <CredibilityHelpdesk client:load />
     </div>
   </main>
 </Layout>
