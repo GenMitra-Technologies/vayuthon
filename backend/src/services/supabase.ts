@@ -3507,8 +3507,18 @@ export class DatabaseService {
 
   async updateSponsor(id: string, updates: Record<string, any>) {
     this.assertCanExecute();
+    const sanitizedUpdates = { ...updates };
+    if ('subtitle' in sanitizedUpdates && (sanitizedUpdates.subtitle === null || sanitizedUpdates.subtitle === undefined)) {
+      sanitizedUpdates.subtitle = '';
+    }
+    if ('category' in sanitizedUpdates && (sanitizedUpdates.category === null || sanitizedUpdates.category === undefined)) {
+      sanitizedUpdates.category = 'partner';
+    }
+    if ('featured_message' in sanitizedUpdates && (sanitizedUpdates.featured_message === null || sanitizedUpdates.featured_message === undefined)) {
+      sanitizedUpdates.featured_message = '';
+    }
     const updatePayload = {
-      ...updates,
+      ...sanitizedUpdates,
       updated_at: new Date().toISOString(),
     };
 

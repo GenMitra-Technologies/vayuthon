@@ -157,6 +157,9 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
     setMessage(null);
     const payload = {
       ...form,
+      subtitle: form.subtitle || '',
+      category: form.category || 'partner',
+      featured_message: form.featured_message || '',
       published_from: form.published_from || null,
       published_until: form.published_until || null,
     };

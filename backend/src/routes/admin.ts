@@ -85,12 +85,15 @@ const sponsorPayload = (body: Record<string, unknown>, partial = false) => {
     if (typeof body.tier !== 'string' || !sponsorTiers.has(body.tier)) throw new Error('Select a valid sponsorship tier.');
     result.tier = body.tier;
   }
-  assignText('category', 80);
-  assignText('subtitle', 280);
-  // featured_message is intentionally NOT NULL in the database so a featured
-  // sponsor can safely render its fallback copy. Unlike the other optional
-  // text fields, an empty input must therefore remain an empty string rather
-  // than being normalized to null.
+  // category, subtitle, and featured_message are NOT NULL in the database with defaults.
+  // When an empty input or null is provided, they must be normalized to safe string defaults
+  // rather than null to satisfy the PostgreSQL NOT NULL constraints.
+  const category = cleanOptionalText(body.category, 80);
+  if (category !== undefined) result.category = category ?? 'partner';
+
+  const subtitle = cleanOptionalText(body.subtitle, 280);
+  if (subtitle !== undefined) result.subtitle = subtitle ?? '';
+
   const featuredMessage = cleanOptionalText(body.featured_message, 320);
   if (featuredMessage !== undefined) result.featured_message = featuredMessage ?? '';
   assignText('offer_label', 60);
