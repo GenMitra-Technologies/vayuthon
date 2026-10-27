@@ -233,15 +233,29 @@ export async function syncPrizesPodium(containerId: string = 'podium-cards-conta
  * Syncs the sponsors showcase marquee with active partners
  */
 export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
+  const showcaseSections = document.querySelectorAll<HTMLElement>('#sponsors-showcase, #sponsors-marquee-section');
+
   try {
     const apiBase = getApiBase(customBase);
     const res = await fetch(`${apiBase}/api/content/sponsors`, { cache: 'no-cache' });
-    if (!res.ok) return;
+    if (!res.ok) {
+      showcaseSections.forEach((el) => { el.style.display = 'none'; });
+      return;
+    }
     const data = await res.json();
-    if (!data.success || !Array.isArray(data.sponsors) || data.sponsors.length === 0) return;
+    if (!data.success || !Array.isArray(data.sponsors)) {
+      showcaseSections.forEach((el) => { el.style.display = 'none'; });
+      return;
+    }
 
     const sponsors = data.sponsors.filter((s: any) => s.is_active !== false);
-    if (sponsors.length === 0) return;
+    if (sponsors.length === 0) {
+      showcaseSections.forEach((el) => { el.style.display = 'none'; });
+      return;
+    }
+
+    // Unhide sections since verified active sponsors exist
+    showcaseSections.forEach((el) => { el.style.display = ''; });
 
     let singleSponsorSet = '';
     sponsors.forEach((s: any) => {
@@ -277,7 +291,7 @@ export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
       track.innerHTML = visibleCards + visibleCards;
     });
   } catch {
-    // Keep fallback HTML
+    showcaseSections.forEach((el) => { el.style.display = 'none'; });
   }
 }
 
