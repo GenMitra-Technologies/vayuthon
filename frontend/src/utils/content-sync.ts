@@ -231,31 +231,34 @@ export async function syncPrizesPodium(containerId: string = 'podium-cards-conta
 
 /**
  * Syncs the sponsors showcase marquee with active partners
+ * Only shows the marquee list when sponsors or partners are added
  */
 export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
-  const showcaseSections = document.querySelectorAll<HTMLElement>('#sponsors-showcase, #sponsors-marquee-section');
+  const marqueeWrappers = document.querySelectorAll<HTMLElement>('.sponsors-showcase-wrapper');
 
   try {
     const apiBase = getApiBase(customBase);
     const res = await fetch(`${apiBase}/api/content/sponsors`, { cache: 'no-cache' });
     if (!res.ok) {
-      showcaseSections.forEach((el) => { el.style.display = 'none'; });
+      marqueeWrappers.forEach((w) => { w.style.display = 'none'; });
       return;
     }
     const data = await res.json();
     if (!data.success || !Array.isArray(data.sponsors)) {
-      showcaseSections.forEach((el) => { el.style.display = 'none'; });
+      marqueeWrappers.forEach((w) => { w.style.display = 'none'; });
       return;
     }
 
     const sponsors = data.sponsors.filter((s: any) => s.is_active !== false);
+
+    // Only show marquee list when sponsors or partners are added
     if (sponsors.length === 0) {
-      showcaseSections.forEach((el) => { el.style.display = 'none'; });
+      marqueeWrappers.forEach((w) => { w.style.display = 'none'; });
       return;
     }
 
-    // Unhide sections since verified active sponsors exist
-    showcaseSections.forEach((el) => { el.style.display = ''; });
+    // Unhide the marquee wrappers since active sponsors exist
+    marqueeWrappers.forEach((w) => { w.style.display = ''; });
 
     let singleSponsorSet = '';
     sponsors.forEach((s: any) => {
@@ -291,7 +294,7 @@ export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
       track.innerHTML = visibleCards + visibleCards;
     });
   } catch {
-    showcaseSections.forEach((el) => { el.style.display = 'none'; });
+    marqueeWrappers.forEach((w) => { w.style.display = 'none'; });
   }
 }
 

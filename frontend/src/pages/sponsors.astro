@@ -47,7 +47,7 @@ import Layout from '../layouts/Layout.astro';
   </section>
 
   <!-- Scrolling Partner Network Showcase -->
-  <section id="sponsors-marquee-section" class="sponsors-section" style="display: none; padding: 24px 0 32px; background: #FFFFFF; border-bottom: 1px solid var(--border-light);">
+  <section id="sponsors-marquee-section" class="sponsors-section" style="padding: 24px 0 32px; background: #FFFFFF; border-bottom: 1px solid var(--border-light);">
     <div class="container" style="text-align: center; margin-bottom: 16px;">
       <div style="display: inline-flex; align-items: center; gap: 8px; background: #FEF3C7; color: #92400E; border: 1.5px solid #F59E0B; padding: 3px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 800; font-family: var(--font-mono); text-transform: uppercase;">
         <span style="width: 6px; height: 6px; border-radius: 50%; background: #D97706; display: inline-block;"></span>
@@ -55,8 +55,8 @@ import Layout from '../layouts/Layout.astro';
       </div>
     </div>
 
-    <!-- Dual Scrolling Carousel Marquee -->
-    <div class="sponsors-showcase-wrapper" style="margin: 0;">
+    <!-- Dual Scrolling Carousel Marquee (Only shown when sponsors or partners are added) -->
+    <div class="sponsors-showcase-wrapper" style="display: none; margin: 0;">
       <div class="sponsors-marquee-container" aria-label="Partnership Tracks Row 1">
         <div class="sponsors-marquee-track track-left">
           <div class="sponsor-card">
