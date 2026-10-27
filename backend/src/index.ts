@@ -172,7 +172,7 @@ export default Object.assign(app, {
     try {
       const db = new DatabaseService(env);
       const snapshotDate = new Date().toISOString().split('T')[0];
-      await db.createLeaderboardSnapshot(snapshotDate, 'cron_scheduled');
+      await db.createLeaderboardSnapshot('daily');
       console.log(`[CRON] Scheduled leaderboard snapshot created for ${snapshotDate}`);
     } catch (err) {
       console.error('[CRON] Failed to create scheduled leaderboard snapshot:', err);

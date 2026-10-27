@@ -516,7 +516,7 @@ export const CollegeInputSchema = z.object({
   logoConsent: z.boolean().default(false),
   milestoneTarget: z.number().int().min(1).default(50),
 });
-export type CollegeInput = z.infer<typeof CollegeInputSchema>;
+export type CollegeInput = z.input<typeof CollegeInputSchema>;
 
 export const UpdateCollegeSchema = z.object({
   name: z.string().min(2).max(200).trim().optional(),

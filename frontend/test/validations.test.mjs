@@ -135,6 +135,7 @@ describe('VAYUTHON Reusable Form Validations', () => {
       phone: '9876543210',
       college: 'IIT Madras',
       degree: 'B.Tech / B.E.',
+      graduationYear: '2026',
       isCaptain: true,
     };
 
@@ -144,6 +145,7 @@ describe('VAYUTHON Reusable Form Validations', () => {
       phone: '8765432109',
       college: 'IIT Madras',
       degree: 'B.Tech / B.E.',
+      graduationYear: '2026',
       isCaptain: false,
     };
 

@@ -1660,26 +1660,27 @@ export class DatabaseService {
 
     const profileMap = new Map<string, any>();
     for (const pr of optedInProfiles) {
-      if (pr.email) {
-        profileMap.set(pr.email.toLowerCase().trim(), pr);
+      const prEmail = (pr as any).email;
+      if (prEmail) {
+        profileMap.set(String(prEmail).toLowerCase().trim(), pr);
       }
     }
 
     const seenEmails = new Set<string>();
 
     for (const p of optedInParticipants) {
-      const email = (p.email || '').toLowerCase().trim();
+      const email = String((p as any).email || '').toLowerCase().trim();
       seenEmails.add(email);
       const matchedProfile = profileMap.get(email);
-      const team = mockStorage.teams.find((t: any) => t.id === p.team_id) as any || {};
+      const team = mockStorage.teams.find((t: any) => t.id === (p as any).team_id) as any || {};
 
       rows.push([
-        escapeCsv(p.name || matchedProfile?.full_name || 'Builder'),
+        escapeCsv((p as any).name || matchedProfile?.full_name || 'Builder'),
         escapeCsv(email),
-        escapeCsv(p.phone || matchedProfile?.phone || ''),
-        escapeCsv(p.college || matchedProfile?.organization || ''),
-        escapeCsv(p.degree || ''),
-        escapeCsv(p.graduation_year || ''),
+        escapeCsv((p as any).phone || matchedProfile?.phone || ''),
+        escapeCsv((p as any).college || matchedProfile?.organization || ''),
+        escapeCsv((p as any).degree || ''),
+        escapeCsv((p as any).graduation_year || ''),
         escapeCsv(matchedProfile?.linkedin_url || ''),
         escapeCsv(matchedProfile?.github_url || ''),
         escapeCsv(team.public_id || ''),
@@ -1687,12 +1688,12 @@ export class DatabaseService {
         escapeCsv(team.problem_statement_title || ''),
         escapeCsv(team.solution_medium || ''),
         escapeCsv('Opted-In (DPDP Act 2023 Compliant)'),
-        escapeCsv(p.created_at || ''),
+        escapeCsv((p as any).created_at || ''),
       ].join(','));
     }
 
     for (const pr of optedInProfiles) {
-      const email = (pr.email || '').toLowerCase().trim();
+      const email = String((pr as any).email || '').toLowerCase().trim();
       if (!seenEmails.has(email)) {
         seenEmails.add(email);
         rows.push([
@@ -6115,7 +6116,7 @@ export class DatabaseService {
       return data || [];
     }
 
-    let list = (mockStorage.colleges as CollegeRecord[]);
+    let list = (mockStorage.colleges as unknown as CollegeRecord[]);
     if (status !== 'all') {
       list = list.filter((c) => c.status === status);
     }
@@ -6142,7 +6143,7 @@ export class DatabaseService {
       if (error) throw new Error(`Error fetching college: ${error.message}`);
       return data;
     }
-    const found = (mockStorage.colleges as CollegeRecord[]).find((c) => c.id === id);
+    const found = (mockStorage.colleges as unknown as CollegeRecord[]).find((c) => c.id === id);
     return found || null;
   }
 
@@ -7313,7 +7314,7 @@ export class DatabaseService {
   async logLeaderboardAudit(params: {
     actorId?: string;
     action: string;
-    targetType: 'college' | 'registration' | 'participant' | 'config';
+    targetType: 'college' | 'registration' | 'participant' | 'config' | 'award' | 'content';
     targetId: string;
     reason?: string;
     details?: any;
@@ -7441,7 +7442,7 @@ export class DatabaseService {
       const matched = colleges.find(
         (c) =>
           c.normalized_name === pNorm ||
-          (Array.isArray(c.aliases) && c.aliases.some((a) => normalizeCollegeName(a) === pNorm))
+          (Array.isArray(c.aliases) && c.aliases.some((a: string) => normalizeCollegeName(a) === pNorm))
       );
 
       if (matched) {

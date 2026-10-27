@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@9.10.0",
   "scripts": {
-    "build": "pnpm --filter vayuthon-v2-backend run typecheck",
+    "build": "pnpm --filter vayuthon-v2-backend run typecheck && pnpm --filter vayuthon-frontend run build",
     "build:frontend": "pnpm --filter vayuthon-frontend run build",
     "build:backend": "pnpm --filter vayuthon-v2-backend run typecheck",
     "deploy:staging": "pnpm --filter vayuthon-v2-backend run deploy:staging",

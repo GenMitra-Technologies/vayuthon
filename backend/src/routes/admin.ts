@@ -1617,7 +1617,7 @@ adminRouter.post('/colleges/merge', async (c) => {
       actorId
     );
     invalidateLeaderboardCache();
-    return c.json({ success: true, ...res, message: 'Colleges merged and registrations repointed successfully!' });
+    return c.json({ ...res, message: 'Colleges merged and registrations repointed successfully!' });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 400);
   }
@@ -1867,9 +1867,8 @@ adminRouter.get('/leaderboard/internal', async (c) => {
       isAdmin: true, // Bypass recognition mode cap
     });
     return c.json({
-      success: true,
-      notice: 'CONFIDENTIAL: Internal Administrative Analytics Only — Do Not Share or Publish Publicly.',
       ...result,
+      notice: 'CONFIDENTIAL: Internal Administrative Analytics Only — Do Not Share or Publish Publicly.',
     });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);

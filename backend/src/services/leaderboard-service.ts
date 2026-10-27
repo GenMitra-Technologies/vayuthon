@@ -82,6 +82,7 @@ export interface RawParticipantEntry {
   idea_submitted?: boolean;
   idea_submitted_at?: string | null;
   attendance_confirmed?: boolean;
+  solution_medium?: string | null;
   ip_address?: string | null;
   email?: string;
   name?: string;
