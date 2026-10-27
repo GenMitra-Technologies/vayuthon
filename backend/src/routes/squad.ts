@@ -822,7 +822,7 @@ squadRouter.get('/receipt', async (c) => {
           organization: 'GENMITRA INNOVATIONS LLP',
           event: 'VAYUTHON 2026 — Open Innovation Hackathon',
           venue: config?.venue_name || 'Chalapathi University, Guntur, AP',
-          address: config?.venue_address || 'AR Nagar, Mothdaka, Guntur, Andhra Pradesh',
+          address: config?.venue_address || 'Chalapathi University Campus, AR Nagar, Mothadaka, Guntur - 522016, Andhra Pradesh',
           gstinNote: 'Educational & Technical Hackathon Program Fee Receipt',
           supportEmail: config?.contact_email || 'partnerships@genmitra.com',
           supportPhone: config?.contact_phone || '+91 7399994699',

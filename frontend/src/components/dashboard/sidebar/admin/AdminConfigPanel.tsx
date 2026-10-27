@@ -33,7 +33,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [registrationFee, setRegistrationFee] = useState(999);
   const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
   const [venueName, setVenueName] = useState('Chalapathi University');
-  const [venueAddress, setVenueAddress] = useState('AR Nagar, Mothdaka, Guntur, Andhra Pradesh');
+  const [venueAddress, setVenueAddress] = useState('Chalapathi University Campus, AR Nagar, Mothadaka, Guntur - 522016, Andhra Pradesh');
   const [venueZone, setVenueZone] = useState('Innovation Hall & Ground Floor Labs');
   const [wifiSsid, setWifiSsid] = useState('Chalapathi-Vayuthon-5G');
   const [wifiPassword, setWifiPassword] = useState('innovate@vayu2026');

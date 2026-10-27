@@ -357,7 +357,7 @@ contentRouter.get('/circular-kit', async (c) => {
     success: true,
     eventName: 'VAYUTHON 2026',
     dates: '19–20 December 2026',
-    venue: 'Chalapathi University Campus, AR Nagar, Mothadaka, Guntur, Andhra Pradesh',
+    venue: 'Chalapathi University Campus, AR Nagar, Mothadaka, Guntur - 522016, Andhra Pradesh',
     hostUniversity: 'Chalapathi University',
     organizer: 'GenMitra Innovations LLP',
     helplinePhone: '+91 7399994699',
