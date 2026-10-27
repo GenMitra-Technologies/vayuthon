@@ -149,6 +149,16 @@ describe('Partner College Recognition Programme & Awards Suite', () => {
   });
 
   test('4. Auto-award calculations & coverage view (colleges with 0 awards)', async () => {
+    // Verify POST /api/admin/awards/calculate-auto & GET /api/admin/awards/calculate-auto
+    const calcPostRes = await app.request('/api/admin/awards/calculate-auto', { method: 'POST', headers: adminHeaders }, env);
+    assert.equal(calcPostRes.status, 200);
+    const calcPostData = await calcPostRes.json();
+    assert.equal(calcPostData.success, true);
+    assert.ok(Array.isArray(calcPostData.results));
+
+    const calcGetRes = await app.request('/api/admin/awards/calculate-auto', { method: 'GET', headers: adminHeaders }, env);
+    assert.equal(calcGetRes.status, 200);
+
     const coverageRes = await app.request('/api/admin/awards/coverage', { headers: adminHeaders }, env);
     assert.equal(coverageRes.status, 200);
     const coverageData = await coverageRes.json();
@@ -179,6 +189,13 @@ describe('Partner College Recognition Programme & Awards Suite', () => {
   });
 
   test('5. Partner onboarding flow & status transitions', async () => {
+    // Verify GET /api/colleges/search
+    const searchRes = await app.request('/api/colleges/search?q=Chalapathi', { method: 'GET' }, env);
+    assert.equal(searchRes.status, 200);
+    const searchData = await searchRes.json();
+    assert.equal(searchData.success, true);
+    assert.ok(Array.isArray(searchData.colleges));
+
     const payload = {
       collegeName: 'Siddhartha Academy of Technology',
       city: 'Vijayawada',

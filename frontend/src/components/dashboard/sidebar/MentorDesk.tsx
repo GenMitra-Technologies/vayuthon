@@ -21,8 +21,18 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
   const [resolvingTicketId, setResolvingTicketId] = useState<string | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState<string>('');
 
+  const apiBase =
+    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
+    import.meta.env.PUBLIC_API_URL ||
+    '';
+  const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
+
   const loadTickets = () => {
-    fetch('/api/mentor/tickets')
+    fetch(`${apiBase}/api/mentor/tickets`, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
       .then((r) => r.json())
       .then((d) => {
         if (d.success && Array.isArray(d.tickets)) setTickets(d.tickets);
@@ -34,11 +44,17 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
     loadTickets();
     const interval = setInterval(loadTickets, 10000);
     return () => clearInterval(interval);
-  }, []);
+  }, [token]);
 
   const handleClaimTicket = async (ticketId: string) => {
     try {
-      const res = await fetch(`/api/mentor/tickets/${ticketId}/claim`, { method: 'PATCH' });
+      const res = await fetch(`${apiBase}/api/mentor/tickets/${ticketId}/claim`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
       const data = await res.json();
       if (data.success) loadTickets();
     } catch (_) {}
@@ -46,9 +62,12 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
 
   const handleResolveTicket = async (ticketId: string) => {
     try {
-      const res = await fetch(`/api/mentor/tickets/${ticketId}/resolve`, {
+      const res = await fetch(`${apiBase}/api/mentor/tickets/${ticketId}/resolve`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ resolutionNotes }),
       });
       const data = await res.json();

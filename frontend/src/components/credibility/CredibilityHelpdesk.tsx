@@ -6,6 +6,7 @@ export default function CredibilityHelpdesk() {
 
   const apiBase =
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
+    import.meta.env.PUBLIC_API_URL ||
     'https://vayuthonapi.genmitra.com';
 
   useEffect(() => {

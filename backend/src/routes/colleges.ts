@@ -102,10 +102,10 @@ collegesRouter.patch('/portal/:token/status', async (c) => {
 });
 
 /**
- * GET /api/colleges
- * Typeahead search for registration form (approved colleges)
+ * GET /api/colleges & GET /api/colleges/search
+ * Typeahead search for registration form & partner onboarding (approved colleges)
  */
-collegesRouter.get('/', async (c) => {
+const handleCollegeSearch = async (c: any) => {
   const q = c.req.query('q') || '';
   try {
     const db = new DatabaseService(c.env);
@@ -125,7 +125,10 @@ collegesRouter.get('/', async (c) => {
   } catch (err: any) {
     return c.json({ success: false, error: err.message || 'Failed to search colleges' }, 500);
   }
-});
+};
+
+collegesRouter.get('/search', handleCollegeSearch);
+collegesRouter.get('/', handleCollegeSearch);
 
 /**
  * POST /api/colleges

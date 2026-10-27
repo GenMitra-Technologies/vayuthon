@@ -23,12 +23,17 @@ export default function ShowcaseGallery() {
   const [voteMsg, setVoteMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [hasVotedLocally, setHasVotedLocally] = useState<string | null>(null);
 
+  const apiBase =
+    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
+    import.meta.env.PUBLIC_API_URL ||
+    '';
+
   useEffect(() => {
     // Check if voter token exists in localStorage
     const savedToken = localStorage.getItem('vayu_checkin_token') || localStorage.getItem('vayuthon_token');
     if (savedToken) setVoterToken(savedToken);
 
-    fetch('/api/content/showcase')
+    fetch(`${apiBase}/api/content/showcase`)
       .then((r) => r.json())
       .then((d) => {
         if (d.success && Array.isArray(d.squads)) {
@@ -37,7 +42,7 @@ export default function ShowcaseGallery() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [apiBase]);
 
   const tracks = ['All', ...Array.from(new Set(squads.map((s) => s.track).filter(Boolean)))];
 
@@ -59,7 +64,7 @@ export default function ShowcaseGallery() {
     }
 
     try {
-      const res = await fetch('/api/content/showcase/vote', {
+      const res = await fetch(`${apiBase}/api/content/showcase/vote`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ voterToken: voterToken.trim(), squadId }),

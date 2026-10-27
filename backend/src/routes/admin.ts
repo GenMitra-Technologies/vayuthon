@@ -2015,22 +2015,19 @@ adminRouter.get('/awards/coverage', async (c) => {
   }
 });
 
-adminRouter.get('/awards/auto-leaders', async (c) => {
+const handleCalculateAutoAwards = async (c: any) => {
   try {
     const db = new DatabaseService(c.env);
-    const colleges = (await db.getColleges('', 'approved')) as any[];
-    const participants = (await db.getLeaderboardRankings({ limit: 1 })).verifiedBuildersCount ? (db as any).mockStorage?.participants || [] : [];
-    const config = await db.getLeaderboardConfig();
-    const autoLeaders = (LeaderboardEngine as any).calculateAutoAwards({
-      colleges,
-      participants,
-      config,
-    });
-    return c.json({ success: true, autoLeaders });
+    const autoLeaders = await db.calculateAutoAwards();
+    return c.json({ success: true, results: autoLeaders, autoLeaders });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);
   }
-});
+};
+
+adminRouter.post('/awards/calculate-auto', handleCalculateAutoAwards);
+adminRouter.get('/awards/calculate-auto', handleCalculateAutoAwards);
+adminRouter.get('/awards/auto-leaders', handleCalculateAutoAwards);
 
 /**
  * Credibility Content Management

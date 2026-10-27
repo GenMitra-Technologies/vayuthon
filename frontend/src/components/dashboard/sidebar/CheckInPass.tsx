@@ -19,9 +19,15 @@ export default function CheckInPass({ pass, loading = false }: CheckInPassProps)
   const [redemptionItems, setRedemptionItems] = useState<ConfiguredRedemptionItem[]>([]);
   const [redemptions, setRedemptions] = useState<string[]>([]);
 
+  const apiBase =
+    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
+    import.meta.env.PUBLIC_API_URL ||
+    '';
+  const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
+
   useEffect(() => {
     // Fetch dynamically configured redemption items for this edition
-    fetch('/api/content/redemptions/items')
+    fetch(`${apiBase}/api/content/redemptions/items`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.items)) {
@@ -34,7 +40,11 @@ export default function CheckInPass({ pass, loading = false }: CheckInPassProps)
     QRCode.toDataURL(pass.token, { width: 220, margin: 1, errorCorrectionLevel: 'M' }).then(setQrImage).catch(() => setQrImage(''));
 
     // Fetch personal redemptions
-    fetch('/api/squad/redemptions')
+    fetch(`${apiBase}/api/squad/redemptions`, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.redemptions)) {
@@ -42,7 +52,7 @@ export default function CheckInPass({ pass, loading = false }: CheckInPassProps)
         }
       })
       .catch(() => {});
-  }, [pass?.token]);
+  }, [pass?.token, token]);
 
   if (!pass) {
     return (

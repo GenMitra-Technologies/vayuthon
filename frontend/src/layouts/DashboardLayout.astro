@@ -782,7 +782,8 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
           return;
         }
 
-        const res = await fetch('/api/content/announcements');
+        const apiBase = ((window as any).PUBLIC_API_URL) || '';
+        const res = await fetch(`${apiBase}/api/content/announcements`).catch(() => fetch('/api/content/announcements'));
         if (!res.ok) return;
         const data = await res.json();
         if (data.success && Array.isArray(data.announcements)) {

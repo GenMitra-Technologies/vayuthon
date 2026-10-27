@@ -34,9 +34,15 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scanningRef = useRef(false);
 
+  const apiBase =
+    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
+    import.meta.env.PUBLIC_API_URL ||
+    '';
+  const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
+
   useEffect(() => {
     // Dynamically load configured redemption items from server
-    fetch('/api/content/redemptions/items')
+    fetch(`${apiBase}/api/content/redemptions/items`)
       .then((r) => r.json())
       .then((data) => {
         if (data.success && Array.isArray(data.items)) {
@@ -55,7 +61,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
         }
       })
       .catch(() => {});
-  }, [initialMode]);
+  }, [initialMode, apiBase]);
 
   const stopCamera = async () => {
     const scanner = scannerRef.current;
@@ -85,9 +91,12 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
 
     // Meal or swag redemption mode
     try {
-      const res = await fetch('/api/volunteer/redeem', {
+      const res = await fetch(`${apiBase}/api/volunteer/redeem`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           participantToken: decodedText,
           itemType: scanMode,

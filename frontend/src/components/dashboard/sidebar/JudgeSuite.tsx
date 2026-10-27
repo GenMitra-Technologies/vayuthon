@@ -113,8 +113,18 @@ export default function JudgeSuite({
     return () => clearInterval(interval);
   }, [timerRunning, timerSeconds]);
 
+  const apiBase =
+    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
+    import.meta.env.PUBLIC_API_URL ||
+    '';
+  const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
+
   useEffect(() => {
-    fetch('/api/judge/deliberation/current')
+    fetch(`${apiBase}/api/judge/deliberation/current`, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
       .then((r) => r.json())
       .then((d) => {
         if (d.success && d.session) {
@@ -122,16 +132,19 @@ export default function JudgeSuite({
         }
       })
       .catch(() => {});
-  }, []);
+  }, [token]);
 
   const handleCastDeliberationVote = async (squadId: string) => {
     if (!deliberationSession) return;
     setDelibSubmitting(true);
     setDelibSuccessMsg('');
     try {
-      const res = await fetch('/api/judge/deliberation/vote', {
+      const res = await fetch(`${apiBase}/api/judge/deliberation/vote`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           deliberationId: deliberationSession.id,
           selectedSquadId: squadId,

@@ -7123,6 +7123,31 @@ export class DatabaseService {
   }
 
   /**
+   * Calculates auto award leaders based on current verified participants and institutional thresholds.
+   */
+  async calculateAutoAwards() {
+    this.assertCanExecute();
+    const colleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
+    let participants: any[] = [];
+    if (this.isLive && this.client) {
+      const { data } = await this.client
+        .from('participants')
+        .select('id, college_id, verification_status, theme, solution_medium')
+        .eq('edition_slug', '2026');
+      participants = data || [];
+    } else {
+      participants = mockStorage.participants as any[];
+    }
+
+    const config = await this.getLeaderboardConfig();
+    return LeaderboardEngine.calculateAutoAwards({
+      colleges,
+      participants,
+      config,
+    });
+  }
+
+  /**
    * Coverage Matrix helper: ensures every single partner college receives recognition.
    */
   async getAwardsCoverage() {
