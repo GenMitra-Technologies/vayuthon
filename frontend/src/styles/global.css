@@ -306,13 +306,32 @@ header {
   padding: 6px 10px 4px;
 }
 .dropdown-link {
-  display: flex !important;
+  display: flex;
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
   border-radius: 8px;
   text-decoration: none;
   transition: background 0.15s ease, transform 0.15s ease;
+}
+
+/* Live Stream Dynamic Header Visibility (Hidden by default; shown only when broadcasting live) */
+#headerNavLiveItem,
+#headerDropdownLiveLink,
+#mobileDrawerLiveItem {
+  display: none !important;
+}
+
+#headerNavLiveItem.is-live {
+  display: inline-flex !important;
+}
+
+#headerDropdownLiveLink.is-live {
+  display: flex !important;
+}
+
+#mobileDrawerLiveItem.is-live {
+  display: block !important;
 }
 .dropdown-link:hover,
 .dropdown-link:focus-visible,

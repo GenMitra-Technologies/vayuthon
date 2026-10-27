@@ -1165,36 +1165,66 @@ const structuredData = {
       syncLayoutTicker();
     }).catch(() => {});
 
-    // 10. Live Stream Header Visibility: Only show Live link in header when stream is actively ON
+    // 10. Live Stream Header Visibility: Only show Live link in header when stream is actively started ('live' status with valid URL)
     try {
       const navLiveItem = document.getElementById('headerNavLiveItem');
       const dropdownLiveLink = document.getElementById('headerDropdownLiveLink');
       const drawerLiveItem = document.getElementById('mobileDrawerLiveItem');
 
-      function syncLiveHeaderVisibility() {
-        fetch('/api/content/config')
-          .then((res) => (res.ok ? res.json() : null))
-          .then((data) => {
-            const cfg = data?.config || {};
-            const isLive = (cfg.live_stream_status || cfg.liveStreamStatus) === 'live' && Boolean(cfg.live_stream_url || cfg.liveStreamUrl);
-
-            if (navLiveItem) {
-              navLiveItem.style.display = isLive ? 'inline-flex' : 'none';
-            }
-            if (dropdownLiveLink) {
-              dropdownLiveLink.style.display = isLive ? 'flex' : 'none';
-            }
-            if (drawerLiveItem) {
-              drawerLiveItem.style.display = isLive ? 'block' : 'none';
-            }
-          })
-          .catch(() => {});
+      function updateLiveVisibility(isLive: boolean) {
+        if (navLiveItem) {
+          if (isLive) {
+            navLiveItem.classList.add('is-live');
+            navLiveItem.style.setProperty('display', 'inline-flex', 'important');
+          } else {
+            navLiveItem.classList.remove('is-live');
+            navLiveItem.style.setProperty('display', 'none', 'important');
+          }
+        }
+        if (dropdownLiveLink) {
+          if (isLive) {
+            dropdownLiveLink.classList.add('is-live');
+            dropdownLiveLink.style.setProperty('display', 'flex', 'important');
+          } else {
+            dropdownLiveLink.classList.remove('is-live');
+            dropdownLiveLink.style.setProperty('display', 'none', 'important');
+          }
+        }
+        if (drawerLiveItem) {
+          if (isLive) {
+            drawerLiveItem.classList.add('is-live');
+            drawerLiveItem.style.setProperty('display', 'block', 'important');
+          } else {
+            drawerLiveItem.classList.remove('is-live');
+            drawerLiveItem.style.setProperty('display', 'none', 'important');
+          }
+        }
       }
 
+      function syncLiveHeaderVisibility() {
+        const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+
+        fetch(`${apiBase}/api/config`, { cache: 'no-cache' })
+          .catch(() => fetch('/api/content/config', { cache: 'no-cache' }))
+          .then((res) => (res && res.ok ? res.json() : null))
+          .then((data) => {
+            const cfg = data?.config || {};
+            const status = String(cfg.live_stream_status || cfg.liveStreamStatus || '').toLowerCase().trim();
+            const url = String(cfg.live_stream_url || cfg.liveStreamUrl || '').trim();
+            const isLive = status === 'live' && url.length > 0;
+            updateLiveVisibility(isLive);
+          })
+          .catch(() => {
+            updateLiveVisibility(false);
+          });
+      }
+
+      // Initial check
+      updateLiveVisibility(false);
       syncLiveHeaderVisibility();
       setInterval(syncLiveHeaderVisibility, 20000);
     } catch (e) {
-      // safe fallback
+      // safe fallback: stays hidden
     }
   </script>
 </body>
