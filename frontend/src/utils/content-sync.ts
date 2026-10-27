@@ -240,29 +240,39 @@ export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
     const data = await res.json();
     if (!data.success || !Array.isArray(data.sponsors) || data.sponsors.length === 0) return;
 
-    const sponsors = data.sponsors.filter((s: any) => s.is_active);
+    const sponsors = data.sponsors.filter((s: any) => s.is_active !== false);
     if (sponsors.length === 0) return;
 
-    let sponsorCards = '';
+    let singleSponsorSet = '';
     sponsors.forEach((s: any) => {
-      sponsorCards += `
+      const tierLabel = s.subtitle || s.category || s.tier || 'Partner';
+      const isVenueOrAcademic = (s.tier && s.tier.toLowerCase() === 'partner') || (s.category && s.category.toLowerCase().includes('venue'));
+      const fallbackIcon = isVenueOrAcademic ? '🏛️' : '🤝';
+
+      singleSponsorSet += `
         <div class="sponsor-card">
           <div class="sponsor-logo-box">
-            ${s.logo_url ? `<img src="${escapeHtml(s.logo_url)}" alt="${escapeHtml(s.name)}" style="max-height: 22px; max-width: 22px; object-fit: contain;" />` : `<span>🤝</span>`}
+            ${s.logo_url ? `<img src="${escapeHtml(s.logo_url)}" alt="${escapeHtml(s.name)}" style="max-height: 22px; max-width: 22px; object-fit: contain;" />` : `<span>${fallbackIcon}</span>`}
           </div>
           <div class="sponsor-info">
             <span class="sponsor-name">${escapeHtml(s.name)}</span>
-            <span class="sponsor-tier">${escapeHtml(s.tier || 'Partner')}</span>
+            <span class="sponsor-tier" style="color: var(--brand-orange);">${escapeHtml(tierLabel)}</span>
           </div>
         </div>
       `;
     });
 
+    // Ensure at least 6-8 items per repetition so CSS marquee animation runs smoothly without gaps
+    const repeatTimes = Math.max(1, Math.ceil(8 / sponsors.length));
+    const sponsorCards = singleSponsorSet.repeat(repeatTimes);
+
     const includePartnershipCategories = data.showPartnershipCategoriesWithSponsors === true;
     document.querySelectorAll<HTMLElement>('.sponsors-marquee-track').forEach((track) => {
-      if (!track.dataset.partnershipCards) track.dataset.partnershipCards = track.innerHTML;
+      if (!track.dataset.partnershipCards) {
+        // Save initial fallback template cards
+        track.dataset.partnershipCards = track.innerHTML;
+      }
       const partnershipCards = includePartnershipCategories ? track.dataset.partnershipCards : '';
-      // Duplicate the complete set to preserve the seamless marquee loop.
       const visibleCards = sponsorCards + partnershipCards;
       track.innerHTML = visibleCards + visibleCards;
     });

@@ -881,12 +881,12 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         <div class="sponsors-marquee-track track-right">
           <!-- Set 1 -->
           <div class="sponsor-card">
-            <div class="sponsor-logo-box" style="padding: 2px;">
-              <img src="/genmitra-logo.png" alt="GenMitra Innovations" width="28" height="28" />
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24M14.83 14.83l4.24 4.24M14.83 9.17l4.24-4.24M4.93 19.07l4.24-4.24"/></svg>
             </div>
             <div class="sponsor-info">
-              <span class="sponsor-name">GenMitra</span>
-              <span class="sponsor-tier" style="color: var(--brand-orange);">Organizing Partner</span>
+              <span class="sponsor-name">Open Source & Web3</span>
+              <span class="sponsor-tier">Grants & Bounties</span>
             </div>
           </div>
 
@@ -932,12 +932,12 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
 
           <!-- Duplicate Set for Seamless Continuous Loop -->
           <div class="sponsor-card" aria-hidden="true">
-            <div class="sponsor-logo-box" style="padding: 2px;">
-              <img src="/genmitra-logo.png" alt="GenMitra Innovations" width="28" height="28" />
+            <div class="sponsor-logo-box">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24M14.83 14.83l4.24 4.24M14.83 9.17l4.24-4.24M4.93 19.07l4.24-4.24"/></svg>
             </div>
             <div class="sponsor-info">
-              <span class="sponsor-name">GenMitra</span>
-              <span class="sponsor-tier" style="color: var(--brand-orange);">Organizing Partner</span>
+              <span class="sponsor-name">Open Source & Web3</span>
+              <span class="sponsor-tier">Grants & Bounties</span>
             </div>
           </div>
 
@@ -1808,7 +1808,11 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
 
 <script>
   import { fetchAndApplyRuntimeConfig, getRegistrationCountdownState } from '../utils/runtime-config';
+  import { syncSponsorsMarquee } from '../utils/content-sync';
   const apiUrl = import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+
+  // Synchronize live partner and sponsor cards from the database
+  syncSponsorsMarquee(apiUrl);
 
   // Automatic Rolling Billboard Controller
   const slides = document.querySelectorAll('.banner-slide');

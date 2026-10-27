@@ -370,7 +370,7 @@ export default function AdminPanel({
       tag: 'PARTNERS & SPONSORS',
       title: 'Sponsors & Partners',
       subtitle: 'Manage partner logos, sponsorship tiers, and website links.',
-      showExport: true,
+      showExport: false,
     },
     rules: {
       tag: 'GUIDELINES',
