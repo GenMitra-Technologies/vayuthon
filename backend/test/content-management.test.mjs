@@ -131,6 +131,7 @@ test('Content Management Suite: Admin RBAC & CRUD Controls', async (t) => {
     const createData = await createRes.json();
     const itemId = createData.item.id;
     assert.ok(itemId);
+    assert.match(itemId, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 
     // 2. Update
     const updateRes = await app.request(`/api/admin/schedule/${itemId}`, {
@@ -172,6 +173,7 @@ test('Content Management Suite: Admin RBAC & CRUD Controls', async (t) => {
     assert.equal(createRes.status, 201);
     const createData = await createRes.json();
     const prizeId = createData.prize.id;
+    assert.match(prizeId, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 
     const updateRes = await app.request(`/api/admin/prizes/${prizeId}`, {
       method: 'PUT',
@@ -212,6 +214,7 @@ test('Content Management Suite: Admin RBAC & CRUD Controls', async (t) => {
     assert.equal(createRes.status, 201);
     const createData = await createRes.json();
     const sponsorId = createData.sponsor.id;
+    assert.match(sponsorId, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 
     const updateRes = await app.request(`/api/admin/sponsors/${sponsorId}`, {
       method: 'PUT',
@@ -272,6 +275,7 @@ test('Content Management Suite: Admin RBAC & CRUD Controls', async (t) => {
     assert.equal(createRes.status, 201);
     const createData = await createRes.json();
     const ruleId = createData.rule.id;
+    assert.match(ruleId, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 
     const updateRes = await app.request(`/api/admin/rules/${ruleId}`, {
       method: 'PUT',
@@ -301,6 +305,7 @@ test('Content Management Suite: Admin RBAC & CRUD Controls', async (t) => {
     assert.equal(createRes.status, 201);
     const createData = await createRes.json();
     const annId = createData.announcement.id;
+    assert.match(annId, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 
     const updateRes = await app.request(`/api/admin/announcements/${annId}`, {
       method: 'PUT',

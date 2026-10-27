@@ -35,6 +35,10 @@ export interface SupabaseEnv {
 const isCheckinEligibleTeamStatus = (status: unknown) =>
   status === 'confirmed' || status === 'checked_in';
 
+const isUUID = (val: unknown): val is string =>
+  typeof val === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val);
+
 // In-memory mock storage for local testing when Supabase keys are absent
 export const mockStorage = {
   config: {
@@ -3218,8 +3222,8 @@ export class DatabaseService {
 
   async createScheduleItem(editionSlug: string, itemData: Record<string, any>) {
     this.assertCanExecute();
-    const newItem = {
-      id: itemData.id || `sch-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+    const itemRecord: Record<string, any> = {
+      ...(itemData.id && isUUID(itemData.id) ? { id: itemData.id } : {}),
       edition_slug: editionSlug,
       day_number: Number(itemData.day_number || 1),
       day_label: itemData.day_label || 'DAY 01 // SATURDAY',
@@ -3238,17 +3242,22 @@ export class DatabaseService {
       try {
         const { data, error } = await this.client
           .from('schedule_items')
-          .insert(newItem)
+          .insert(itemRecord)
           .select('*')
           .single();
         if (!error && data) return data;
+        if (error) console.warn('[DatabaseService] createScheduleItem live error:', error.message);
       } catch (err: any) {
         console.warn('[DatabaseService] createScheduleItem live insert error:', err.message);
       }
     }
 
-    mockStorage.scheduleItems.push(newItem);
-    return newItem;
+    const fallbackItem = {
+      id: itemData.id || crypto.randomUUID(),
+      ...itemRecord,
+    };
+    mockStorage.scheduleItems.push(fallbackItem);
+    return fallbackItem;
   }
 
   async updateScheduleItem(id: string, updates: Record<string, any>) {
@@ -3329,8 +3338,8 @@ export class DatabaseService {
 
   async createPrize(editionSlug: string, prizeData: Record<string, any>) {
     this.assertCanExecute();
-    const newPrize = {
-      id: prizeData.id || `prz-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+    const prizeRecord: Record<string, any> = {
+      ...(prizeData.id && isUUID(prizeData.id) ? { id: prizeData.id } : {}),
       edition_slug: editionSlug,
       category: prizeData.category || 'podium',
       rank_or_title: prizeData.rank_or_title || 'Award Category',
@@ -3350,17 +3359,22 @@ export class DatabaseService {
       try {
         const { data, error } = await this.client
           .from('prizes')
-          .insert(newPrize)
+          .insert(prizeRecord)
           .select('*')
           .single();
         if (!error && data) return data;
+        if (error) console.warn('[DatabaseService] createPrize live error:', error.message);
       } catch (err: any) {
         console.warn('[DatabaseService] createPrize live error:', err.message);
       }
     }
 
-    mockStorage.prizes.push(newPrize);
-    return newPrize;
+    const fallbackPrize = {
+      id: prizeData.id || crypto.randomUUID(),
+      ...prizeRecord,
+    };
+    mockStorage.prizes.push(fallbackPrize);
+    return fallbackPrize;
   }
 
   async updatePrize(id: string, updates: Record<string, any>) {
@@ -3446,8 +3460,8 @@ export class DatabaseService {
 
   async createSponsor(editionSlug: string, sponsorData: Record<string, any>) {
     this.assertCanExecute();
-    const newSponsor = {
-      id: sponsorData.id || `spn-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+    const sponsorRecord: Record<string, any> = {
+      ...(sponsorData.id && isUUID(sponsorData.id) ? { id: sponsorData.id } : {}),
       edition_slug: editionSlug,
       name: sponsorData.name || 'Sponsor Name',
       tier: sponsorData.tier || 'partner',
@@ -3476,15 +3490,19 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('sponsors')
-        .insert(newSponsor)
+        .insert(sponsorRecord)
         .select('*')
         .single();
       if (error || !data) throw new Error(`Database error creating sponsor: ${error?.message || 'No record returned'}`);
       return data;
     }
 
-    mockStorage.sponsors.push(newSponsor);
-    return newSponsor;
+    const fallbackSponsor = {
+      id: sponsorData.id || crypto.randomUUID(),
+      ...sponsorRecord,
+    };
+    mockStorage.sponsors.push(fallbackSponsor);
+    return fallbackSponsor;
   }
 
   async updateSponsor(id: string, updates: Record<string, any>) {
@@ -3627,8 +3645,8 @@ export class DatabaseService {
 
   async createRule(editionSlug: string, ruleData: Record<string, any>) {
     this.assertCanExecute();
-    const newRule = {
-      id: ruleData.id || `rul-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+    const ruleRecord: Record<string, any> = {
+      ...(ruleData.id && isUUID(ruleData.id) ? { id: ruleData.id } : {}),
       edition_slug: editionSlug,
       section_number: String(ruleData.section_number || '01').padStart(2, '0'),
       section_title: ruleData.section_title || 'Rulebook Section',
@@ -3645,17 +3663,22 @@ export class DatabaseService {
       try {
         const { data, error } = await this.client
           .from('rules')
-          .insert(newRule)
+          .insert(ruleRecord)
           .select('*')
           .single();
         if (!error && data) return data;
+        if (error) console.warn('[DatabaseService] createRule live error:', error.message);
       } catch (err: any) {
         console.warn('[DatabaseService] createRule live error:', err.message);
       }
     }
 
-    mockStorage.rules.push(newRule);
-    return newRule;
+    const fallbackRule = {
+      id: ruleData.id || crypto.randomUUID(),
+      ...ruleRecord,
+    };
+    mockStorage.rules.push(fallbackRule);
+    return fallbackRule;
   }
 
   async updateRule(id: string, updates: Record<string, any>) {
@@ -3736,8 +3759,8 @@ export class DatabaseService {
 
   async createAnnouncement(editionSlug: string, annData: Record<string, any>) {
     this.assertCanExecute();
-    const newAnn = {
-      id: annData.id || `ann-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+    const annRecord: Record<string, any> = {
+      ...(annData.id && isUUID(annData.id) ? { id: annData.id } : {}),
       edition_slug: editionSlug,
       message: annData.message || 'Announcement Message',
       type: annData.type || 'ticker',
@@ -3754,17 +3777,22 @@ export class DatabaseService {
       try {
         const { data, error } = await this.client
           .from('announcements')
-          .insert(newAnn)
+          .insert(annRecord)
           .select('*')
           .single();
         if (!error && data) return data;
+        if (error) console.warn('[DatabaseService] createAnnouncement live error:', error.message);
       } catch (err: any) {
         console.warn('[DatabaseService] createAnnouncement live error:', err.message);
       }
     }
 
-    mockStorage.announcements.push(newAnn);
-    return newAnn;
+    const fallbackAnn = {
+      id: annData.id || crypto.randomUUID(),
+      ...annRecord,
+    };
+    mockStorage.announcements.push(fallbackAnn);
+    return fallbackAnn;
   }
 
   async updateAnnouncement(id: string, updates: Record<string, any>) {
