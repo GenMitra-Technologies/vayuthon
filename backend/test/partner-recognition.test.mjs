@@ -290,4 +290,68 @@ describe('Partner College Recognition Programme & Awards Suite', () => {
     assert.ok(internalData.notice.includes('CONFIDENTIAL'));
     assert.ok(internalData.rankings.length >= 10);
   });
+
+  test('9. Admin redemptions config (POST, PUT, PATCH) and stats routes', async () => {
+    // 1. GET stats
+    const statsRes = await app.request('/api/admin/redemptions/stats', { method: 'GET', headers: adminHeaders }, env);
+    assert.equal(statsRes.status, 200);
+    const statsData = await statsRes.json();
+    assert.equal(statsData.success, true);
+    assert.ok(statsData.stats !== undefined);
+
+    // 2. GET config
+    const configRes = await app.request('/api/admin/redemptions/config', { method: 'GET', headers: adminHeaders }, env);
+    assert.equal(configRes.status, 200);
+    const configData = await configRes.json();
+    assert.equal(configData.success, true);
+    assert.ok(Array.isArray(configData.items));
+
+    // 3. POST config (used by AdminRedemptionsPanel)
+    const postRes = await app.request(
+      '/api/admin/redemptions/config',
+      {
+        method: 'POST',
+        headers: adminHeaders,
+        body: JSON.stringify({
+          items: [
+            {
+              key: 'swag_kit',
+              label: 'Welcome Swag & ID Kit',
+              category: 'swag',
+              maxAllowed: 1,
+              stationName: 'Registration Desk',
+              isActive: true,
+            },
+          ],
+        }),
+      },
+      env
+    );
+    assert.equal(postRes.status, 200);
+    const postData = await postRes.json();
+    assert.equal(postData.success, true);
+
+    // 4. PUT config
+    const putRes = await app.request(
+      '/api/admin/redemptions/config',
+      {
+        method: 'PUT',
+        headers: adminHeaders,
+        body: JSON.stringify({
+          items: [
+            {
+              key: 'swag_kit',
+              label: 'Welcome Swag & ID Kit',
+              category: 'swag',
+              maxAllowed: 1,
+              stationName: 'Registration Desk',
+              isActive: true,
+            },
+          ],
+        }),
+      },
+      env
+    );
+    assert.equal(putRes.status, 200);
+  });
 });

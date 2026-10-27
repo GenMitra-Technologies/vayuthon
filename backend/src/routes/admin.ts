@@ -224,7 +224,7 @@ adminRouter.get('/registrations', async (c) => {
 /**
  * Update operational event settings
  */
-adminRouter.patch('/config', async (c) => {
+const handleUpdateEventConfig = async (c: any) => {
   const body = await c.req.json();
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
@@ -415,7 +415,11 @@ adminRouter.patch('/config', async (c) => {
     console.error('[AdminRoute] Failed to update event config:', err.message);
     return c.json({ success: false, error: err.message || 'Failed to update event configuration.' }, 500);
   }
-});
+};
+
+adminRouter.patch('/config', handleUpdateEventConfig);
+adminRouter.put('/config', handleUpdateEventConfig);
+adminRouter.post('/config', handleUpdateEventConfig);
 
 /**
  * Export participant directory as CSV
@@ -731,13 +735,15 @@ adminRouter.post('/schedule', async (c) => {
   return c.json({ success: true, item }, 201);
 });
 
-adminRouter.put('/schedule/:id', async (c) => {
+const handleUpdateSchedule = async (c: any) => {
   const id = c.req.param('id');
   const body = await c.req.json();
   const db = new DatabaseService(c.env);
   const updated = await db.updateScheduleItem(id, body);
   return c.json({ success: true, item: updated });
-});
+};
+adminRouter.put('/schedule/:id', handleUpdateSchedule);
+adminRouter.patch('/schedule/:id', handleUpdateSchedule);
 
 adminRouter.delete('/schedule/:id', async (c) => {
   const id = c.req.param('id');
@@ -765,13 +771,15 @@ adminRouter.post('/prizes', async (c) => {
   return c.json({ success: true, prize }, 201);
 });
 
-adminRouter.put('/prizes/:id', async (c) => {
+const handleUpdatePrize = async (c: any) => {
   const id = c.req.param('id');
   const body = await c.req.json();
   const db = new DatabaseService(c.env);
   const updated = await db.updatePrize(id, body);
   return c.json({ success: true, prize: updated });
-});
+};
+adminRouter.put('/prizes/:id', handleUpdatePrize);
+adminRouter.patch('/prizes/:id', handleUpdatePrize);
 
 adminRouter.delete('/prizes/:id', async (c) => {
   const id = c.req.param('id');
@@ -811,7 +819,7 @@ adminRouter.post('/sponsors', async (c) => {
   }
 });
 
-adminRouter.put('/sponsors/:id', async (c) => {
+const handleUpdateSponsor = async (c: any) => {
   const id = c.req.param('id');
   let body: Record<string, unknown>;
   try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed sponsor payload.' }, 400); }
@@ -822,7 +830,9 @@ adminRouter.put('/sponsors/:id', async (c) => {
   } catch (error: any) {
     return c.json({ success: false, error: error.message || 'Unable to update sponsor.' }, 400);
   }
-});
+};
+adminRouter.put('/sponsors/:id', handleUpdateSponsor);
+adminRouter.patch('/sponsors/:id', handleUpdateSponsor);
 
 adminRouter.delete('/sponsors/:id', async (c) => {
   const id = c.req.param('id');
@@ -850,13 +860,15 @@ adminRouter.post('/rules', async (c) => {
   return c.json({ success: true, rule }, 201);
 });
 
-adminRouter.put('/rules/:id', async (c) => {
+const handleUpdateRule = async (c: any) => {
   const id = c.req.param('id');
   const body = await c.req.json();
   const db = new DatabaseService(c.env);
   const updated = await db.updateRule(id, body);
   return c.json({ success: true, rule: updated });
-});
+};
+adminRouter.put('/rules/:id', handleUpdateRule);
+adminRouter.patch('/rules/:id', handleUpdateRule);
 
 adminRouter.delete('/rules/:id', async (c) => {
   const id = c.req.param('id');
@@ -884,13 +896,15 @@ adminRouter.post('/announcements', async (c) => {
   return c.json({ success: true, announcement }, 201);
 });
 
-adminRouter.put('/announcements/:id', async (c) => {
+const handleUpdateAnnouncement = async (c: any) => {
   const id = c.req.param('id');
   const body = await c.req.json();
   const db = new DatabaseService(c.env);
   const updated = await db.updateAnnouncement(id, body);
   return c.json({ success: true, announcement: updated });
-});
+};
+adminRouter.put('/announcements/:id', handleUpdateAnnouncement);
+adminRouter.patch('/announcements/:id', handleUpdateAnnouncement);
 
 adminRouter.delete('/announcements/:id', async (c) => {
   const id = c.req.param('id');
@@ -1469,7 +1483,7 @@ adminRouter.get('/redemptions/stats', async (c) => {
 
   try {
     const stats = await db.getRedemptionStats(editionSlug);
-    return c.json({ success: true, stats });
+    return c.json({ success: true, stats, ...stats });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);
   }
@@ -1492,10 +1506,10 @@ adminRouter.get('/redemptions/config', async (c) => {
 });
 
 /**
- * PUT /api/admin/redemptions/config
+ * PUT/POST/PATCH /api/admin/redemptions/config
  * Update configurable redemption items (add/remove meals, change allowances, toggle active)
  */
-adminRouter.put('/redemptions/config', async (c) => {
+const handleUpdateRedemptionsConfig = async (c: any) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
 
@@ -1511,7 +1525,11 @@ adminRouter.put('/redemptions/config', async (c) => {
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 400);
   }
-});
+};
+
+adminRouter.put('/redemptions/config', handleUpdateRedemptionsConfig);
+adminRouter.post('/redemptions/config', handleUpdateRedemptionsConfig);
+adminRouter.patch('/redemptions/config', handleUpdateRedemptionsConfig);
 
 // ============================================================================
 // Admin College vs College Leaderboard & Verification Endpoints

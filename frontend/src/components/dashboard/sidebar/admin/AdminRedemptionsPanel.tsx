@@ -33,15 +33,31 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
     if (!token) return;
     setLoading(true);
 
-    // Load items config
-    fetch(`${apiBase}/api/content/redemptions/items`)
+    // Load items config from admin endpoint with content fallback
+    fetch(`${apiBase}/api/admin/redemptions/config`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
       .then((r) => r.json())
       .then((d) => {
         if (d.success && Array.isArray(d.items)) {
           setItems(d.items);
+        } else {
+          fetch(`${apiBase}/api/content/redemptions/items`)
+            .then((r2) => r2.json())
+            .then((d2) => {
+              if (d2.success && Array.isArray(d2.items)) setItems(d2.items);
+            })
+            .catch(() => {});
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        fetch(`${apiBase}/api/content/redemptions/items`)
+          .then((r2) => r2.json())
+          .then((d2) => {
+            if (d2.success && Array.isArray(d2.items)) setItems(d2.items);
+          })
+          .catch(() => {});
+      });
 
     // Load stats
     fetch(`${apiBase}/api/admin/redemptions/stats`, {
@@ -49,7 +65,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
     })
       .then((r) => r.json())
       .then((d) => {
-        if (d.success) setStats(d);
+        if (d.success) setStats(d.stats || d);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
