@@ -177,7 +177,6 @@ const structuredData = {
             </div>
           </li>
           <li><a href="/guidelines">Guidelines</a></li>
-          <li><a href="/showcase">Showcase</a></li>
           <li id="headerNavLiveItem" style="display: none;">
             <a href="/live" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #DC2626;">
               <span style="width: 7px; height: 7px; border-radius: 50%; background: #DC2626; display: inline-block; box-shadow: 0 0 8px rgba(220, 38, 38, 0.8); animation: footerDotPulse 1.8s infinite ease-in-out;"></span>
@@ -227,22 +226,6 @@ const structuredData = {
                 <div>
                   <div class="dropdown-link-title">FAQ Knowledgebase</div>
                   <div class="dropdown-link-desc">Hardware, food, team rules & submission questions</div>
-                </div>
-              </a>
-              <div class="nav-dropdown-divider"></div>
-              <div class="nav-dropdown-header">// PLATFORM & CREDENTIALS</div>
-              <a href="/showcase" class="dropdown-link" role="menuitem">
-                <div class="dropdown-icon-box">🚀</div>
-                <div>
-                  <div class="dropdown-link-title">Showcase & Community Voting</div>
-                  <div class="dropdown-link-desc">Browse submitted projects and cast Community Choice vote</div>
-                </div>
-              </a>
-              <a href="/verify" class="dropdown-link" role="menuitem">
-                <div class="dropdown-icon-box">🏆</div>
-                <div>
-                  <div class="dropdown-link-title">Verify Digital Credential</div>
-                  <div class="dropdown-link-desc">Cryptographically verify hackathon certificates & badges</div>
                 </div>
               </a>
               <div class="nav-dropdown-divider"></div>
@@ -340,7 +323,6 @@ const structuredData = {
         <li><a href="/prizes">Prize Pool & Bounties</a></li>
         <li><a href="/schedule">24H Timeline</a></li>
         <li><a href="/guidelines">Rules & Eligibility</a></li>
-        <li><a href="/showcase">Project Showcase & Voting</a></li>
         <li id="mobileDrawerLiveItem" style="display: none;">
           <a href="/live" style="display: flex; align-items: center; justify-content: space-between;">
             <span>Live Stream</span>
@@ -365,12 +347,6 @@ const structuredData = {
                 <a href="/about-the-event">
                   <span class="sublink-icon">🛡️</span>
                   <span>Why Trust Us & Safety</span>
-                </a>
-              </li>
-              <li>
-                <a href="/verify">
-                  <span class="sublink-icon">🏆</span>
-                  <span>Verify Digital Certificate</span>
                 </a>
               </li>
               <li>
@@ -1037,7 +1013,7 @@ const structuredData = {
     try {
       const currentPath = window.location.pathname.replace(/\/$/, '') || '/';
       const campusPaths = ['/leaderboard', '/partner-colleges', '/awards', '/college-portal'];
-      const morePaths = ['/venue', '/sponsors', '/faq', '/about', '/contact', '/about-the-event', '/verify', '/showcase'];
+      const morePaths = ['/venue', '/sponsors', '/faq', '/about', '/contact', '/about-the-event'];
       
       if (campusPaths.includes(currentPath)) {
         document.getElementById('campusesDropdownTrigger')?.classList.add('active');
