@@ -17,48 +17,36 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       <!-- 1. Full Image Scrolling Billboard (No Text Overlays, Click to Redirect) -->
       <div class="hero-scroll-banner" id="heroScrollBanner" tabindex="0" aria-label="Featured Hackathon Banners">
         <div class="banner-track" id="bannerTrack">
-          <!-- Slide 1: Hackathon Kickoff & Registrations Open -->
+          <!-- Slide 1: Official Venue Partner — Chalapathi University -->
           <div class="banner-slide active" data-index="0">
-            <a href="/dashboard?action=register" class="banner-slide-link" aria-label="VAYUTHON 2026 Kickoff — Register Squad">
+            <a href="/venue" class="banner-slide-link" aria-label="Official Venue Partner — Chalapathi University">
               <img
-                src="/banners/banner_hackathon_kickoff.jpg"
-                alt="VAYUTHON 2026 Hackathon Kickoff — Registrations Open"
+                src="/banners/banner_venue_partner.svg"
+                alt="Official Venue Partner — Chalapathi University, Mothadaka, Guntur"
                 class="banner-full-img"
                 loading="eager"
               />
             </a>
           </div>
 
-          <!-- Slide 2: Mega Cash Prizes & Paid Internships -->
+          <!-- Slide 2: Prize Awards Distributed On Spot When Winners Announced -->
           <div class="banner-slide" data-index="1">
-            <a href="#domains" class="banner-slide-link" aria-label="VAYUTHON 2026 Innovation Themes and Prizes">
+            <a href="/prizes" class="banner-slide-link" aria-label="Prize Awards Distributed On-Spot When Winners Announced">
               <img
-                src="/banners/banner_prize_bounties.jpg"
-                alt="VAYUTHON 2026 Prize Pool and Innovation Themes"
+                src="/banners/banner_on_spot_prizes.svg"
+                alt="Prize Awards Distributed On-Spot — Zero Waiting Periods, Immediate Stage Handover"
                 class="banner-full-img"
                 loading="lazy"
               />
             </a>
           </div>
 
-          <!-- Slide 3: 24-Hour Rapid Prototyping Sprint -->
+          <!-- Slide 3: Registrations Start Soon -->
           <div class="banner-slide" data-index="2">
-            <a href="#schedule" class="banner-slide-link" aria-label="VAYUTHON 2026 24-Hour Non-Stop Sprint Schedule">
+            <a href="/dashboard?action=register" class="banner-slide-link" aria-label="Registrations Start Soon — Form Your Squad">
               <img
-                src="/banners/banner_rapid_sprint.jpg"
-                alt="24-Hour Rapid Prototyping Sprint — Code, Solder, Ship"
-                class="banner-full-img"
-                loading="lazy"
-              />
-            </a>
-          </div>
-
-          <!-- Slide 4: Student & Developer Squad Network -->
-          <div class="banner-slide" data-index="3">
-            <a href="/dashboard?action=register" class="banner-slide-link" aria-label="Register Squad Now">
-              <img
-                src="/banners/banner_campus_network.jpg"
-                alt="Form Squads of 1 to 5 Builders — Genuine Open Innovation"
+                src="/banners/banner_registrations_soon.svg"
+                alt="Registrations Start Soon — Assemble Your Squad of 1 to 5 Builders"
                 class="banner-full-img"
                 loading="lazy"
               />
@@ -1840,7 +1828,9 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
 
   function startAutoPlay() {
     stopAutoPlay();
-    bannerTimer = setInterval(nextSlide, 5000);
+    if (slides.length > 1) {
+      bannerTimer = setInterval(nextSlide, 5000);
+    }
   }
 
   function stopAutoPlay() {
