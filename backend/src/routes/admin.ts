@@ -2026,8 +2026,14 @@ adminRouter.post('/awards/publish', async (c) => {
 adminRouter.get('/awards/coverage', async (c) => {
   try {
     const db = new DatabaseService(c.env);
-    const coverage = await db.getAwardsCoverage();
-    return c.json({ success: true, coverage });
+    const coverage: any = await db.getAwardsCoverage();
+    const normalizedCoverage = {
+      ...coverage,
+      total_colleges: coverage.totalCount ?? coverage.total_colleges ?? 0,
+      covered_colleges: coverage.coveredColleges ?? coverage.covered_colleges ?? [],
+      uncovered_colleges: coverage.uncoveredColleges ?? coverage.uncovered_colleges ?? [],
+    };
+    return c.json({ success: true, coverage: normalizedCoverage });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);
   }

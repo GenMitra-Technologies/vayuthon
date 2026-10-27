@@ -187,7 +187,14 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
       }
       if (covRes.ok) {
         const d = await covRes.json();
-        if (d.success && d.coverage) setAwardsCoverage(d.coverage);
+        if (d.success && d.coverage) {
+          const cov = d.coverage;
+          setAwardsCoverage({
+            total_colleges: cov.total_colleges ?? cov.totalCount ?? 0,
+            covered_colleges: cov.covered_colleges ?? cov.coveredColleges ?? [],
+            uncovered_colleges: cov.uncovered_colleges ?? cov.uncoveredColleges ?? [],
+          });
+        }
       }
     } catch (err) {
       console.error(err);
@@ -805,61 +812,70 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
       {activeTab === 'awards' && (
         <div>
           {/* Coverage Indicator */}
-          <div
-            style={{
-              background: awardsCoverage.uncovered_colleges.length === 0 ? '#ECFDF5' : '#FFFBEB',
-              border: `2px solid ${awardsCoverage.uncovered_colleges.length === 0 ? '#A7F3D0' : '#FDE68A'}`,
-              borderRadius: '12px',
-              padding: '18px 20px',
-              marginBottom: '20px',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '12px',
-            }}
-          >
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                <span style={{ fontSize: '20px' }}>{awardsCoverage.uncovered_colleges.length === 0 ? '🎉' : '⚠️'}</span>
-                <strong style={{ fontSize: '15px', color: '#0B0F19' }}>
-                  Awards Coverage: {awardsCoverage.covered_colleges.length} / {awardsCoverage.total_colleges} Partner Colleges Covered
-                </strong>
-              </div>
-              <div style={{ fontSize: '12.5px', color: '#64748B' }}>
-                {awardsCoverage.uncovered_colleges.length === 0
-                  ? '100% Guaranteed Coverage: Every approved partner college has at least one award recognition!'
-                  : `${awardsCoverage.uncovered_colleges.length} partner colleges currently have 0 awards. Use manual assignment to ensure every college wins something.`}
-              </div>
-            </div>
+          {(() => {
+            const uncoveredCount = awardsCoverage?.uncovered_colleges?.length ?? 0;
+            const coveredCount = awardsCoverage?.covered_colleges?.length ?? 0;
+            const totalColleges = awardsCoverage?.total_colleges ?? 0;
+            const is100Percent = uncoveredCount === 0;
 
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={handleCalculateAutoAwards}
-                className="btn-builder-white"
-                style={{ fontSize: '12px', padding: '8px 14px', cursor: 'pointer' }}
+            return (
+              <div
+                style={{
+                  background: is100Percent ? '#ECFDF5' : '#FFFBEB',
+                  border: `2px solid ${is100Percent ? '#A7F3D0' : '#FDE68A'}`,
+                  borderRadius: '12px',
+                  padding: '18px 20px',
+                  marginBottom: '20px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                }}
               >
-                ⚡ Compute Auto Awards
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowAssignModal(true)}
-                className="btn-builder-orange"
-                style={{ fontSize: '12px', padding: '8px 14px', cursor: 'pointer' }}
-              >
-                + Assign Award
-              </button>
-              <button
-                type="button"
-                onClick={handlePublishAwards}
-                className="btn-builder-white"
-                style={{ fontSize: '12px', padding: '8px 14px', cursor: 'pointer' }}
-              >
-                📢 Publish to Public Page
-              </button>
-            </div>
-          </div>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                    <span style={{ fontSize: '20px' }}>{is100Percent ? '🎉' : '⚠️'}</span>
+                    <strong style={{ fontSize: '15px', color: '#0B0F19' }}>
+                      Awards Coverage: {coveredCount} / {totalColleges} Partner Colleges Covered
+                    </strong>
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#64748B' }}>
+                    {is100Percent
+                      ? '100% Guaranteed Coverage: Every approved partner college has at least one award recognition!'
+                      : `${uncoveredCount} partner colleges currently have 0 awards. Use manual assignment to ensure every college wins something.`}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={handleCalculateAutoAwards}
+                    className="btn-builder-white"
+                    style={{ fontSize: '12px', padding: '8px 14px', cursor: 'pointer' }}
+                  >
+                    ⚡ Compute Auto Awards
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAssignModal(true)}
+                    className="btn-builder-orange"
+                    style={{ fontSize: '12px', padding: '8px 14px', cursor: 'pointer' }}
+                  >
+                    + Assign Award
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePublishAwards}
+                    className="btn-builder-white"
+                    style={{ fontSize: '12px', padding: '8px 14px', cursor: 'pointer' }}
+                  >
+                    📢 Publish to Public Page
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Assigned Awards Table */}
           <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
