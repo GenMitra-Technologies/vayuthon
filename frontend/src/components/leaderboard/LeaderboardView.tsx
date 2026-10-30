@@ -87,7 +87,7 @@ export default function LeaderboardView() {
   const [displayMode, setDisplayMode] = useState<'recognition' | 'full_ranking'>('recognition');
   const [displayLabel, setDisplayLabel] = useState('Campus Spotlight');
   const [showRankNumbersInTop10, setShowRankNumbersInTop10] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [isFrozen, setIsFrozen] = useState(false);
   const [frozenAt, setFrozenAt] = useState<string | null>(null);
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
@@ -325,12 +325,12 @@ export default function LeaderboardView() {
             textAlign: 'left',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
             <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#0B0F19' }}>
-              🎯 TOP CAMPUS VERIFIED BUILDERS: {totalBuilders} / {milestoneTarget}
+              🎯 {totalBuilders} / {milestoneTarget} verified builders
             </span>
             <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#FF5500' }}>
-              {milestonePct}% OF TARGET REACHED
+              {milestonePct}% of target
             </span>
           </div>
           <div style={{ width: '100%', height: '12px', background: '#F1F5F9', borderRadius: '9999px', overflow: 'hidden', border: '1px solid #CBD5E1' }}>
@@ -725,14 +725,14 @@ export default function LeaderboardView() {
         {loading ? (
           <div style={{ padding: '48px 20px', textAlign: 'center', color: '#64748B' }}>
             <div style={{ fontSize: '24px', marginBottom: '8px' }}>⏳</div>
-            <p style={{ margin: 0, fontSize: '14px' }}>Loading campus spotlight...</p>
+            <p style={{ margin: 0, fontSize: '14px' }}>Loading...</p>
           </div>
         ) : rows.length === 0 ? (
           <div style={{ padding: '48px 20px', textAlign: 'center', color: '#64748B' }}>
             <div style={{ fontSize: '28px', marginBottom: '8px' }}>🏛️</div>
-            <h3 style={{ margin: '0 0 6px', fontSize: '16px', color: '#0B0F19' }}>No campuses in this view</h3>
+            <h3 style={{ margin: '0 0 6px', fontSize: '16px', color: '#0B0F19' }}>No campuses highlighted yet</h3>
             <p style={{ margin: 0, fontSize: '13px' }}>
-              Be the first squad to represent your campus in this category!
+              No campuses highlighted yet - be the first partner college.
             </p>
           </div>
         ) : (

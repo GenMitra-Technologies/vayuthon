@@ -1,10 +1,14 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { eventData } from '../data/event';
+
+const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
+const sparksLabel = eventData.innovation?.sparksLabel || 'Inspiration Sparks';
 ---
 
 <Layout 
-  title="10 Inspiration Sparks & Open Mandate — VAYUTHON 2026"
-  description="Explore the 10 Inspiration Sparks for VAYUTHON 2026. No rigid locked tracks — build under any spark or bring your own wildcard challenge."
+  title={hasSparks ? `10 ${sparksLabel} & Open Mandate — VAYUTHON 2026` : 'Open Innovation Mandate — VAYUTHON 2026'}
+  description={hasSparks ? `Explore the 10 ${sparksLabel} for VAYUTHON 2026. No rigid locked tracks — build under any spark or bring your own wildcard challenge.` : 'VAYUTHON 2026 operates under 100% Unrestricted Open Innovation. Build software, hardware, or hybrid solutions for any problem worth solving.'}
 >
   <!-- Page Hero -->
   <section class="page-hero">
@@ -12,20 +16,36 @@ import Layout from '../layouts/Layout.astro';
       <div class="page-hero-eyebrow">
         <span>// OPEN INNOVATION MANDATE</span>
       </div>
-      <h1 class="page-hero-title">10 Inspiration Sparks: Zero Locked Tracks</h1>
+      <h1 class="page-hero-title">
+        {hasSparks ? `10 ${sparksLabel}: Zero Locked Tracks` : 'Open Innovation: Zero Locked Tracks'}
+      </h1>
       <p class="page-hero-desc">
-        At VAYUTHON, you are <strong>never forced into rigid track silos</strong>. The 10 domains below are optional inspiration sparks designed to prompt ideas. You are completely free to build across multiple sparks or bring your own <strong>Self Innovation (Wildcard)</strong> problem statement.
+        {hasSparks ? (
+          <>
+            At VAYUTHON, you are <strong>never forced into rigid track silos</strong>. The 10 domains below are optional inspiration sparks designed to prompt ideas. You are completely free to build across multiple sparks or bring your own <strong>Self Innovation (Wildcard)</strong> problem statement.
+          </>
+        ) : (
+          <>
+            At VAYUTHON, you are <strong>never forced into rigid track silos</strong>. VAYUTHON operates under <strong>100% Unrestricted Open Innovation</strong> across software, hardware, and hybrid systems. Bring any problem statement of your own choosing and build real working prototypes.
+          </>
+        )}
       </p>
 
       <div class="page-quick-stats">
-        <div class="stat-pill">
-          <span style="color: var(--brand-orange);">⚡ 10</span> Inspiration Sparks
-        </div>
+        {hasSparks ? (
+          <div class="stat-pill">
+            <span style="color: var(--brand-orange);">⚡ 10</span> {sparksLabel}
+          </div>
+        ) : (
+          <div class="stat-pill">
+            <span style="color: var(--brand-orange);">✨ 100%</span> Open Innovation
+          </div>
+        )}
         <div class="stat-pill">
           <span style="color: var(--brand-indigo);">🔓 Zero</span> Locked Track Restrictions
         </div>
         <div class="stat-pill">
-          <span style="color: #059669;">✨ 100%</span> Open to Software, Hardware & Hybrids
+          <span style="color: #059669;">💻 ⚙️</span> Software, Hardware & Hybrids
         </div>
       </div>
     </div>
@@ -51,8 +71,8 @@ import Layout from '../layouts/Layout.astro';
         <a href="/dashboard?action=register" class="btn-builder-orange" style="white-space: nowrap;">Register Squad</a>
       </div>
 
-      <!-- 10 Sparks Grid -->
-      <div class="sparks-container">
+      {hasSparks ? (
+        <div class="sparks-container">
         
         <!-- Spark 01 -->
         <article class="neo-card spark-item">
@@ -255,6 +275,33 @@ import Layout from '../layouts/Layout.astro';
         </article>
 
       </div>
+      ) : (
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px;">
+          <div class="neo-card">
+            <div style="font-size: 28px; margin-bottom: 12px;">💻</div>
+            <h3 style="font-family: var(--font-display); font-size: 18px; font-weight: 800; color: var(--text-main); margin: 0 0 8px;">Pure Software & AI</h3>
+            <p style="font-size: 13px; color: var(--text-body); line-height: 1.6; margin: 0;">
+              Web platforms, mobile apps, autonomous AI agents, developer tools, distributed backends, algorithms, and analytics dashboards.
+            </p>
+          </div>
+
+          <div class="neo-card">
+            <div style="font-size: 28px; margin-bottom: 12px;">⚙️</div>
+            <h3 style="font-family: var(--font-display); font-size: 18px; font-weight: 800; color: var(--text-main); margin: 0 0 8px;">Hardware & Robotics</h3>
+            <p style="font-size: 13px; color: var(--text-body); line-height: 1.6; margin: 0;">
+              Microcontroller circuits (ESP32, STM32, Arduino), drones, rovers, custom sensors, wearable telemetry, and physical engineering rigs.
+            </p>
+          </div>
+
+          <div class="neo-card">
+            <div style="font-size: 28px; margin-bottom: 12px;">🌐</div>
+            <h3 style="font-family: var(--font-display); font-size: 18px; font-weight: 800; color: var(--text-main); margin: 0 0 8px;">Cyber-Physical & IoT</h3>
+            <p style="font-size: 13px; color: var(--text-body); line-height: 1.6; margin: 0;">
+              Edge IoT connected to cloud backends, remote automation systems, smart telemetry nodes, and industrial monitoring.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   </section>
 

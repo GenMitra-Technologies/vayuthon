@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { eventData } from '../../data/event';
 
 export default function CredibilityHelpdesk() {
   const [contacts, setContacts] = useState<any | null>(null);
@@ -21,11 +22,12 @@ export default function CredibilityHelpdesk() {
       .finally(() => setLoading(false));
   }, []);
 
-  const isPublished = Boolean(
-    contacts?.is_published === true &&
-    contacts?.convenor_name &&
-    contacts?.convenor_name.trim().length > 0
-  );
+  const facultyConvener = eventData.contacts.facultyConvener || (contacts?.is_published && contacts?.convenor_name ? {
+    name: contacts.convenor_name,
+    title: contacts.convenor_title || 'Faculty Convener, Chalapathi University',
+    email: contacts.host_email,
+    phone: contacts.host_phone,
+  } : null);
 
   return (
     <div style={{ background: '#0B0F19', color: '#FFFFFF', borderRadius: '16px', padding: '32px 28px', boxShadow: '6px 6px 0 #FF5500' }}>
@@ -37,13 +39,13 @@ export default function CredibilityHelpdesk() {
           fontFamily: "'JetBrains Mono', monospace",
           fontSize: '10.5px',
           fontWeight: 800,
-          color: isPublished ? '#10B981' : '#F59E0B',
-          background: isPublished ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-          border: `1px solid ${isPublished ? 'rgba(16, 185, 129, 0.4)' : 'rgba(245, 158, 11, 0.4)'}`,
+          color: '#10B981',
+          background: 'rgba(16, 185, 129, 0.15)',
+          border: '1px solid rgba(16, 185, 129, 0.4)',
           padding: '2px 8px',
           borderRadius: '4px'
         }}>
-          {isPublished ? 'VERIFIED ACTIVE' : 'WILL BE ADDED SOON'}
+          ACTIVE HELPDESK
         </span>
       </div>
 
@@ -51,46 +53,28 @@ export default function CredibilityHelpdesk() {
         Direct Convener Contacts
       </h3>
 
-      {isPublished ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', fontSize: '13.5px', marginTop: '16px' }}>
-          <div>
-            <div style={{ color: '#94A3B8', fontSize: '11px', textTransform: 'uppercase' }}>Chalapathi University Host Desk:</div>
-            <strong style={{ color: '#FFFFFF', fontSize: '15px' }}>{contacts.convenor_name}</strong>
-            {contacts.convenor_title && <div style={{ color: '#94A3B8', fontSize: '12px' }}>{contacts.convenor_title}</div>}
-            {contacts.host_email && <div style={{ color: '#CBD5E1', marginTop: '4px' }}>Email: {contacts.host_email}</div>}
-            {contacts.host_phone && <div style={{ color: '#CBD5E1' }}>Hotline: {contacts.host_phone}</div>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px', fontSize: '13.5px', marginTop: '16px' }}>
+        {facultyConvener && (
+          <div style={{ background: 'rgba(255, 255, 255, 0.04)', padding: '16px 18px', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
+            <div style={{ color: '#94A3B8', fontSize: '11px', textTransform: 'uppercase', marginBottom: '4px' }}>Chalapathi Faculty Convener:</div>
+            <strong style={{ color: '#FFFFFF', fontSize: '15px' }}>{facultyConvener.name}</strong>
+            {facultyConvener.title && <div style={{ color: '#94A3B8', fontSize: '12px', marginTop: '2px' }}>{facultyConvener.title}</div>}
+            {facultyConvener.email && <div style={{ color: '#CBD5E1', marginTop: '6px' }}>Email: <a href={`mailto:${facultyConvener.email}`} style={{ color: '#FF5500' }}>{facultyConvener.email}</a></div>}
+            {facultyConvener.phone && <div style={{ color: '#CBD5E1', marginTop: '2px' }}>Hotline: <a href={`tel:${facultyConvener.phone}`} style={{ color: '#FF5500' }}>{facultyConvener.phone}</a></div>}
           </div>
-          <div>
-            <div style={{ color: '#94A3B8', fontSize: '11px', textTransform: 'uppercase' }}>GenMitra Organizing Directorate:</div>
-            <strong style={{ color: '#FFFFFF', fontSize: '15px' }}>{contacts.organizer || 'GenMitra Innovations LLP'}</strong>
-            {contacts.organizer_email && <div style={{ color: '#CBD5E1', marginTop: '4px' }}>Email: {contacts.organizer_email}</div>}
-            {contacts.organizer_phone && <div style={{ color: '#CBD5E1' }}>Hotline: {contacts.organizer_phone}</div>}
+        )}
+
+        <div style={{ background: 'rgba(255, 255, 255, 0.04)', padding: '16px 18px', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
+          <div style={{ color: '#94A3B8', fontSize: '11px', textTransform: 'uppercase', marginBottom: '4px' }}>General Event Support:</div>
+          <strong style={{ color: '#FFFFFF', fontSize: '15px' }}>GenMitra Innovations LLP</strong>
+          <div style={{ color: '#CBD5E1', marginTop: '6px' }}>
+            Email: <a href={`mailto:${eventData.contacts.helpdeskEmail}`} style={{ color: '#FF5500', textDecoration: 'none' }}>{eventData.contacts.helpdeskEmail}</a>
           </div>
-        </div>
-      ) : (
-        <div>
-          <p style={{ color: '#94A3B8', fontSize: '14px', margin: '0 0 20px', lineHeight: 1.6, maxWidth: '680px' }}>
-            {contacts?.message ||
-              'Official institutional convener desk contacts and direct hotlines for Chalapathi University and GenMitra Innovations will be announced soon upon final committee appointment.'}
-          </p>
-          <div style={{ background: 'rgba(255, 255, 255, 0.05)', border: '1px dashed rgba(255, 255, 255, 0.2)', borderRadius: '10px', padding: '18px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '14px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <span style={{ fontSize: '24px' }}>⏳</span>
-              <div>
-                <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#FFFFFF' }}>Committee Appointments in Progress</div>
-                <div style={{ fontSize: '12px', color: '#94A3B8' }}>For any immediate institutional inquiries, reach out to general event support.</div>
-              </div>
-            </div>
-            <a
-              href="/contact"
-              className="btn-builder-white"
-              style={{ fontSize: '12px', padding: '8px 16px', textDecoration: 'none' }}
-            >
-              General Event Support →
-            </a>
+          <div style={{ color: '#CBD5E1', marginTop: '2px' }}>
+            Phone: <a href={`tel:${eventData.contacts.helpdeskPhone.replace(/\s+/g, '')}`} style={{ color: '#FF5500', textDecoration: 'none' }}>{eventData.contacts.helpdeskPhone}</a>
           </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -1,11 +1,14 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import CredibilityHelpdesk from '../components/credibility/CredibilityHelpdesk';
+import { eventData } from '../data/event';
+
+const isLetterIssued = Boolean(eventData.invitationLetter?.issued);
 ---
 
 <Layout
   title="Why Trust Us | Event Credibility, Host & Safety | VAYUTHON 2026"
-  description="Verified host credentials, NAAC 'A' grade campus infrastructure at Chalapathi University, 24/7 women's safety protocols, on-campus medical standby, and official invitation letterhead for VAYUTHON 2026."
+  description="Verified host credentials, NAAC accredited campus infrastructure at Chalapathi University, 24/7 women's safety protocols, on-campus medical standby, and official invitation letterhead for VAYUTHON 2026."
   image="/banners/banner_hackathon_kickoff.jpg"
 >
   <main style="background: #FAFAFC; min-height: 85vh; padding: 40px 16px 80px;">
@@ -57,12 +60,12 @@ import CredibilityHelpdesk from '../components/credibility/CredibilityHelpdesk';
             </div>
           </div>
           <p style="font-size: 13.5px; color: #475569; line-height: 1.6; margin: 0 0 16px;">
-            Chalapathi University (Mothadaka, Guntur) is one of Andhra Pradesh’s foremost centers for technical education. Equipped with air-conditioned hackathon auditoriums, round-the-clock labs, 10Gbps dedicated internet pipeline, and complete power redundancy.
+            Chalapathi University (Mothadaka, Guntur) is one of Andhra Pradesh’s foremost centers for technical education. Campus Wi-Fi, workspace with power points, and first-aid support on campus.
           </p>
           <ul style="font-size: 12.5px; color: #334155; padding-left: 20px; margin: 0; line-height: 1.8;">
             <li>NAAC Accredited Higher Educational Institution</li>
-            <li>Fully equipped 1,200+ capacity maker arena</li>
-            <li>Continuous 24-hour campus security & medical standby</li>
+            <li>Workspace seating and power connectivity for all teams</li>
+            <li>First-aid support on campus</li>
           </ul>
         </div>
 
@@ -78,10 +81,10 @@ import CredibilityHelpdesk from '../components/credibility/CredibilityHelpdesk';
             </div>
           </div>
           <p style="font-size: 13.5px; color: #475569; line-height: 1.6; margin: 0 0 16px;">
-            A registered innovation and technology entity driving university-industry collaborative hackathons across South India. Fostering real-world prototypes across 10 vital themes with corporate mentors and industry evaluators.
+            A registered innovation and technology startup. Fostering real-world prototypes with open innovation across software, hardware and hybrid projects with mentors and evaluators.
           </p>
           <ul style="font-size: 12.5px; color: #334155; padding-left: 20px; margin: 0; line-height: 1.8;">
-            <li>Transparent evaluation by industry CTOs & founders</li>
+            <li>Evaluation by an industry and academic jury</li>
             <li>Zero commercial exploitation of student IP</li>
             <li>Direct cash awards & institutional recognition</li>
           </ul>
@@ -92,40 +95,40 @@ import CredibilityHelpdesk from '../components/credibility/CredibilityHelpdesk';
       <div style="background: #FFFFFF; border: 2px solid #0B0F19; border-radius: 16px; padding: 32px; box-shadow: 6px 6px 0 #0B0F19; margin-bottom: 36px;">
         <div style="margin-bottom: 24px;">
           <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; color: #059669; text-transform: uppercase;">// STUDENT LOGISTICS & INTEGRITY</span>
-          <h2 style="font-size: 22px; font-weight: 800; color: #0B0F19; margin: 4px 0 6px;">Safety, Lodging & Logistics Commitments</h2>
+          <h2 style="font-size: 22px; font-weight: 800; color: #0B0F19; margin: 4px 0 6px;">Safety & Logistics Commitments</h2>
           <p style="margin: 0; font-size: 14px; color: #64748B;">Everything parent institutions and faculty need to verify before releasing students on duty.</p>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px;">
           <div style="background: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 20px;">
             <div style="font-size: 28px; margin-bottom: 8px;">👩‍💻</div>
-            <h3 style="font-size: 15px; font-weight: 800; color: #0B0F19; margin: 0 0 6px;">Women's Safety & Dorms</h3>
+            <h3 style="font-size: 15px; font-weight: 800; color: #0B0F19; margin: 0 0 6px;">Women's Safety</h3>
             <p style="margin: 0; font-size: 12.5px; color: #475569; line-height: 1.55;">
-              Dedicated female security personnel, strictly monitored residential quarters, verified female wardens, and zero-tolerance safety protocols.
+              Dedicated security personnel and zero-tolerance safety protocols during the event.
             </p>
           </div>
 
           <div style="background: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 20px;">
             <div style="font-size: 28px; margin-bottom: 8px;">🩺</div>
-            <h3 style="font-size: 15px; font-weight: 800; color: #0B0F19; margin: 0 0 6px;">24/7 Medical Response</h3>
+            <h3 style="font-size: 15px; font-weight: 800; color: #0B0F19; margin: 0 0 6px;">Medical Standby</h3>
             <p style="margin: 0; font-size: 12.5px; color: #475569; line-height: 1.55;">
-              On-campus medical first-aid desk with a licensed duty doctor and emergency ambulance stationed round-the-clock.
+              First-aid support on campus throughout the sprint for participant health and safety.
             </p>
           </div>
 
           <div style="background: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 20px;">
             <div style="font-size: 28px; margin-bottom: 8px;">🚌</div>
-            <h3 style="font-size: 15px; font-weight: 800; color: #0B0F19; margin: 0 0 6px;">Transit & Station Shuttles</h3>
+            <h3 style="font-size: 15px; font-weight: 800; color: #0B0F19; margin: 0 0 6px;">Getting Here</h3>
             <p style="margin: 0; font-size: 12.5px; color: #475569; line-height: 1.55;">
-              Scheduled bus shuttles connecting Guntur Central Railway Station and Vijayawada Junction directly to the campus venue.
+              Directions from Guntur Junction and Vijayawada are on the <a href="/venue" style="color: #FF5500; font-weight: 700; text-decoration: underline;">Venue page</a>.
             </p>
           </div>
 
           <div style="background: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 20px;">
             <div style="font-size: 28px; margin-bottom: 8px;">🍲</div>
-            <h3 style="font-size: 15px; font-weight: 800; color: #0B0F19; margin: 0 0 6px;">Free Meals & Hydration</h3>
+            <h3 style="font-size: 15px; font-weight: 800; color: #0B0F19; margin: 0 0 6px;">Meals Included</h3>
             <p style="margin: 0; font-size: 12.5px; color: #475569; line-height: 1.55;">
-              Nutritious breakfast, lunch, high-tea, dinner, and midnight energy refreshments provided completely free for verified participants.
+              Saturday lunch and dinner are included in the squad registration fee.
             </p>
           </div>
         </div>
@@ -138,31 +141,59 @@ import CredibilityHelpdesk from '../components/credibility/CredibilityHelpdesk';
             <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; color: #FF5500; text-transform: uppercase;">// OFFICIAL ENDORSEMENT</span>
             <h2 style="font-size: 20px; font-weight: 800; color: #0B0F19; margin: 4px 0 0;">Host University Invitation Letter</h2>
           </div>
-          <a
-            href="/documents/VAYUTHON_2026_Official_Invitation_Letter.pdf"
-            class="btn-builder-white"
-            style="font-size: 12px; padding: 8px 14px; text-decoration: none;"
-            download
-          >
-            📥 Download Letterhead PDF
-          </a>
+          {isLetterIssued ? (
+            <a
+              href={eventData.invitationLetter?.pdfUrl || '/documents/VAYUTHON_2026_Official_Invitation_Letter.pdf'}
+              class="btn-builder-white"
+              style="font-size: 12px; padding: 8px 14px; text-decoration: none;"
+              download
+            >
+              📥 Download Letterhead PDF
+            </a>
+          ) : (
+            <div
+              style="display: inline-flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 700; color: #92400E; background: #FEF3C7; border: 1.5px solid #F59E0B; padding: 6px 12px; border-radius: 6px;"
+            >
+              <span>⏳</span>
+              <span>Letter in Issuance (Pending Release)</span>
+            </div>
+          )}
         </div>
 
-        <div style="background: #FFFDF9; border: 1.5px solid #E2E8F0; border-radius: 10px; padding: 24px; font-family: 'Georgia', serif; font-size: 14px; color: #1E293B; line-height: 1.7; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
-          <div style="text-align: center; border-bottom: 1.5px solid #0B0F19; padding-bottom: 14px; margin-bottom: 18px; font-family: 'Space Grotesk', sans-serif;">
-            <strong style="font-size: 18px; color: #0B0F19; display: block;">CHALAPATHI UNIVERSITY</strong>
-            <span style="font-size: 12px; color: #64748B;">Accredited by NAAC &bull; AR Nagar, Mothadaka, Guntur, Andhra Pradesh – 522016</span>
+        <div style="position: relative; border-radius: 10px; overflow: hidden;">
+          <div style={`background: #FFFDF9; border: 1.5px solid #E2E8F0; border-radius: 10px; padding: 24px; font-family: 'Georgia', serif; font-size: 14px; color: #1E293B; line-height: 1.7; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02); transition: filter 0.3s ease; ${!isLetterIssued ? 'filter: blur(6px); user-select: none; pointer-events: none; opacity: 0.55;' : ''}`}>
+            <div style="text-align: center; border-bottom: 1.5px solid #0B0F19; padding-bottom: 14px; margin-bottom: 18px; font-family: 'Space Grotesk', sans-serif;">
+              <strong style="font-size: 18px; color: #0B0F19; display: block;">CHALAPATHI UNIVERSITY</strong>
+              <span style="font-size: 12px; color: #64748B;">Accredited by NAAC &bull; AR Nagar, Mothadaka, Guntur, Andhra Pradesh – 522016</span>
+            </div>
+
+            <p style="margin: 0 0 12px;"><strong>To:</strong> The Principals, Directors & Heads of Departments,</p>
+            <p style="margin: 0 0 12px;"><strong>Subject:</strong> Official Invitation for VAYUTHON 2026 – 24-Hour Nationwide Open Innovation Hackathon (19–20 December 2026).</p>
+            <p style="margin: 0 0 12px;">Dear Sir / Madam,</p>
+            <p style="margin: 0 0 14px;">
+              Chalapathi University cordially invites your esteemed institution to participate as an Official Partner College in <strong>VAYUTHON 2026</strong>, organized in collaboration with GenMitra Innovations LLP. This event brings together top engineering minds to build solutions to problems of their own choosing. All participating students will be provided workspace and meals on campus during the 24-hour sprint.
+            </p>
+            <p style="margin: 0; font-style: italic; color: #475569;">
+              We request you to kindly grant On-Duty (OD) attendance permissions and nominate a Nodal Faculty Coordinator for seamless institutional coordination.
+            </p>
           </div>
 
-          <p style="margin: 0 0 12px;"><strong>To:</strong> The Principals, Directors & Heads of Departments,</p>
-          <p style="margin: 0 0 12px;"><strong>Subject:</strong> Official Invitation for VAYUTHON 2026 – 24-Hour State-Level Open Innovation Hackathon (19–20 December 2026).</p>
-          <p style="margin: 0 0 12px;">Dear Sir / Madam,</p>
-          <p style="margin: 0 0 14px;">
-            Chalapathi University cordially invites your esteemed institution to participate as an Official Partner College in <strong>VAYUTHON 2026</strong>, organized in collaboration with GenMitra Innovations LLP. This event brings together top engineering minds to build solutions across 10 vital societal domains. All participating students will be provided complimentary boarding, hygienic lodging, and state-of-the-art makerspace facilities on our campus.
-          </p>
-          <p style="margin: 0; font-style: italic; color: #475569;">
-            We request you to kindly grant On-Duty (OD) attendance permissions and nominate a Nodal Faculty Coordinator for seamless institutional coordination.
-          </p>
+          {!isLetterIssued && (
+            <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.45); backdrop-filter: blur(1px); text-align: center; padding: 20px;">
+              <div style="background: #FFFFFF; border: 2px solid #0B0F19; box-shadow: 4px 4px 0 #0B0F19; border-radius: 12px; padding: 22px 28px; max-width: 480px;">
+                <div style="font-size: 26px; margin-bottom: 8px;">🔒</div>
+                <div style="font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 800; color: #0B0F19; margin-bottom: 6px;">
+                  Official Invitation Letter in Issuance
+                </div>
+                <p style="font-size: 13px; color: #475569; margin: 0 0 12px; line-height: 1.5; font-family: 'Inter', sans-serif;">
+                  The official endorsement letterhead is currently under authorization with Chalapathi University administration. It will be revealed and made downloadable here once officially released.
+                </p>
+                <div style="display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; color: #92400E; background: #FEF3C7; padding: 4px 10px; border-radius: 4px; border: 1px solid #FCD34D;">
+                  Awaiting Host University Release
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

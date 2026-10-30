@@ -1,10 +1,14 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { eventData } from '../data/event';
+
+const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
+const sparksLabel = eventData.innovation?.sparksLabel || 'Inspiration Sparks';
 ---
 
 <Layout 
   title="About VAYUTHON 2026 — The Open Innovation Movement"
-  description="Learn about VAYUTHON 2026, organized by GenMitra Innovations LLP and hosted at Chalapathi University, Mothdaka, Guntur, AP."
+  description="Learn about VAYUTHON 2026, organized by GenMitra Innovations LLP and hosted at Chalapathi University, Mothadaka, Guntur, AP."
 >
   <!-- Page Hero -->
   <section class="page-hero">
@@ -19,7 +23,7 @@ import Layout from '../layouts/Layout.astro';
 
       <div class="page-quick-stats">
         <div class="stat-pill">⚡ Saturday Morning to Sunday Morning</div>
-        <div class="stat-pill">🏛️ Hosted at Chalapathi University, Mothdaka</div>
+        <div class="stat-pill">🏛️ Hosted at Chalapathi University, Mothadaka</div>
         <div class="stat-pill">🚀 Organized by GenMitra Innovations</div>
         <div class="stat-pill">🇮🇳 Nationwide Builders</div>
       </div>
@@ -52,7 +56,9 @@ import Layout from '../layouts/Layout.astro';
           <div style="display: flex; flex-direction: column; gap: 18px; font-size: 14px;">
             <div>
               <strong style="color: #FFFFFF; font-size: 15px;">1. Open Innovation Mandate:</strong>
-              <div style="color: #94A3B8; margin-top: 3px;">Use our 10 Inspiration Sparks or build under Self Innovation (Wildcard). You define the problem statement.</div>
+              <div style="color: #94A3B8; margin-top: 3px;">
+                {hasSparks ? `Use our 10 ${sparksLabel} or build under Self Innovation (Wildcard). You define the problem statement.` : 'Build under 100% Open Innovation. Define your own problem statement across software, hardware, or hybrid prototypes.'}
+              </div>
             </div>
             <div>
               <strong style="color: #FFFFFF; font-size: 15px;">2. Hardware & Software Parity:</strong>
@@ -116,8 +122,8 @@ import Layout from '../layouts/Layout.astro';
             <div style="font-size: 13px; font-weight: 700; color: var(--text-main); margin-top: 4px;">Saturday to Sunday</div>
           </div>
           <div>
-            <div style="font-family: var(--font-mono); font-size: 32px; font-weight: 900; color: var(--brand-indigo);">10</div>
-            <div style="font-size: 13px; font-weight: 700; color: var(--text-main); margin-top: 4px;">Inspiration Sparks</div>
+            <div style="font-family: var(--font-mono); font-size: 32px; font-weight: 900; color: var(--brand-indigo);">{hasSparks ? '10' : 'Open'}</div>
+            <div style="font-size: 13px; font-weight: 700; color: var(--text-main); margin-top: 4px;">{hasSparks ? sparksLabel : 'Open Innovation'}</div>
           </div>
           <div>
             <div style="font-family: var(--font-mono); font-size: 32px; font-weight: 900; color: #059669;">100%</div>

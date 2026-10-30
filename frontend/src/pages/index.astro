@@ -1,9 +1,12 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { formatCalendarDate, formatCalendarDateShort } from '../utils/timezone';
+import { eventData } from '../data/event';
 
 const eventDateDisplay = formatCalendarDate('2026-12-19');
 const eventDateShort = formatCalendarDateShort('2026-12-19');
+const hasOpensAt = Boolean(eventData.registration?.opensAt);
+const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
 ---
 
 <Layout
@@ -70,7 +73,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             <span id="registrationCountdownLabel">REGISTRATION STATUS</span>
           </div>
-          <div class="countdown-display-boxes" id="heroCountdownTimer">
+          <div class="countdown-display-boxes" id="heroCountdownTimer" style={hasOpensAt ? '' : 'display: none;'}>
             <div class="cd-digit-box">
               <span class="cd-num" id="cdDays">--</span>
               <span class="cd-unit">DAYS</span>
@@ -91,7 +94,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
               <span class="cd-unit">SECONDS</span>
             </div>
           </div>
-          <span class="countdown-schedule" id="registrationCountdownSchedule">Opening date to be announced</span>
+          <span class="countdown-schedule" id="registrationCountdownSchedule">{hasOpensAt ? 'Opening countdown' : 'Registration opens soon'}</span>
         </div>
 
         <div class="enroll-col-actions">
@@ -102,7 +105,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </a>
           <a href="#open-mandate" class="btn-builder-white" style="padding: 13px 20px; font-size: 13.5px;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-            <span>Explore Innovation Areas</span>
+            <span>Explore Open Innovation</span>
           </a>
         </div>
 
@@ -272,7 +275,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
     </div>
   </section>
 
-  <!-- Inspiration Sparks (10 Domains) -->
+  {hasSparks && (
   <section id="sparks" style="background: #FFFFFF; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);">
     <div class="container">
       <div class="section-head">
@@ -283,7 +286,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         </p>
       </div>
 
-      <!-- Mandatory Prominent Sentence Requirement -->
+      {/* Mandatory Prominent Sentence Requirement */}
       <div class="sparks-callout-box">
         <div class="sparks-callout-text">
           <h4>
@@ -297,9 +300,9 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         </div>
       </div>
 
-      <!-- Desktop 5x2 Grid (Strictly as in Image 1) -->
+      {/* Desktop 5x2 Grid (Strictly as in Image 1) */}
       <div class="sparks-desktop-grid" data-cfg="sparks-grid" id="sparksDesktopGrid">
-        <!-- SPARK 01 -->
+        {/* SPARK 01 */}
         <div class="spark-tile" data-spark-num="1">
           <div class="spark-tile-body">
             <div class="spark-no">SPARK // 01</div>
@@ -311,7 +314,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
         </div>
 
-        <!-- SPARK 02 -->
+        {/* SPARK 02 */}
         <div class="spark-tile" data-spark-num="2">
           <div class="spark-tile-body">
             <div class="spark-no">SPARK // 02</div>
@@ -323,7 +326,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
         </div>
 
-        <!-- SPARK 03 -->
+        {/* SPARK 03 */}
         <div class="spark-tile" data-spark-num="3">
           <div class="spark-tile-body">
             <div class="spark-no">SPARK // 03</div>
@@ -335,7 +338,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
         </div>
 
-        <!-- SPARK 04 -->
+        {/* SPARK 04 */}
         <div class="spark-tile" data-spark-num="4">
           <div class="spark-tile-body">
             <div class="spark-no">SPARK // 04</div>
@@ -347,7 +350,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
         </div>
 
-        <!-- SPARK 05 -->
+        {/* SPARK 05 */}
         <div class="spark-tile" data-spark-num="5">
           <div class="spark-tile-body">
             <div class="spark-no">SPARK // 05</div>
@@ -359,7 +362,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
         </div>
 
-        <!-- SPARK 06 -->
+        {/* SPARK 06 */}
         <div class="spark-tile" data-spark-num="6">
           <div class="spark-tile-body">
             <div class="spark-no">SPARK // 06</div>
@@ -371,7 +374,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
         </div>
 
-        <!-- SPARK 07 -->
+        {/* SPARK 07 */}
         <div class="spark-tile" data-spark-num="7">
           <div class="spark-tile-body">
             <div class="spark-no">SPARK // 07</div>
@@ -383,7 +386,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
         </div>
 
-        <!-- SPARK 08 -->
+        {/* SPARK 08 */}
         <div class="spark-tile" data-spark-num="8">
           <div class="spark-tile-body">
             <div class="spark-no">SPARK // 08</div>
@@ -395,7 +398,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
         </div>
 
-        <!-- SPARK 09 -->
+        {/* SPARK 09 */}
         <div class="spark-tile" data-spark-num="9">
           <div class="spark-tile-body">
             <div class="spark-no">SPARK // 09</div>
@@ -407,7 +410,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
           </div>
         </div>
 
-        <!-- SPARK 10 -->
+        {/* SPARK 10 */}
         <div class="spark-tile" data-spark-num="10">
           <div class="spark-tile-body">
             <div class="spark-no">SPARK // 10</div>
@@ -420,10 +423,10 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         </div>
       </div>
 
-      <!-- Mobile Swipe Card Deck (Strictly as in Image 2, only visible <= 768px) -->
+      {/* Mobile Swipe Card Deck (Strictly as in Image 2, only visible <= 768px) */}
       <div class="sparks-mobile-wrapper" id="sparksMobileWrapper">
         <div class="sparks-mobile-grid" id="sparksMobileGrid">
-          <!-- SPARK 01 -->
+          {/* SPARK 01 */}
           <div class="spark-mobile-card spark-tile" data-spark-num="1" data-index="0">
             <div class="spark-tile-accent" style="background: #FF5500;"></div>
             <div class="spark-tile-top">
@@ -441,7 +444,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
           </div>
 
-          <!-- SPARK 02 -->
+          {/* SPARK 02 */}
           <div class="spark-mobile-card spark-tile" data-spark-num="2" data-index="1">
             <div class="spark-tile-accent" style="background: #EF4444;"></div>
             <div class="spark-tile-top">
@@ -459,7 +462,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
           </div>
 
-          <!-- SPARK 03 -->
+          {/* SPARK 03 */}
           <div class="spark-mobile-card spark-tile" data-spark-num="3" data-index="2">
             <div class="spark-tile-accent" style="background: #10B981;"></div>
             <div class="spark-tile-top">
@@ -477,7 +480,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
           </div>
 
-          <!-- SPARK 04 -->
+          {/* SPARK 04 */}
           <div class="spark-mobile-card spark-tile" data-spark-num="4" data-index="3">
             <div class="spark-tile-accent" style="background: #0EA5E9;"></div>
             <div class="spark-tile-top">
@@ -495,7 +498,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
           </div>
 
-          <!-- SPARK 05 -->
+          {/* SPARK 05 */}
           <div class="spark-mobile-card spark-tile" data-spark-num="5" data-index="4">
             <div class="spark-tile-accent" style="background: #8B5CF6;"></div>
             <div class="spark-tile-top">
@@ -513,7 +516,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
           </div>
 
-          <!-- SPARK 06 -->
+          {/* SPARK 06 */}
           <div class="spark-mobile-card spark-tile" data-spark-num="6" data-index="5">
             <div class="spark-tile-accent" style="background: #F59E0B;"></div>
             <div class="spark-tile-top">
@@ -531,7 +534,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
           </div>
 
-          <!-- SPARK 07 -->
+          {/* SPARK 07 */}
           <div class="spark-mobile-card spark-tile" data-spark-num="7" data-index="6">
             <div class="spark-tile-accent" style="background: #06B6D4;"></div>
             <div class="spark-tile-top">
@@ -549,7 +552,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
           </div>
 
-          <!-- SPARK 08 -->
+          {/* SPARK 08 */}
           <div class="spark-mobile-card spark-tile" data-spark-num="8" data-index="7">
             <div class="spark-tile-accent" style="background: #EC4899;"></div>
             <div class="spark-tile-top">
@@ -567,7 +570,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
           </div>
 
-          <!-- SPARK 09 -->
+          {/* SPARK 09 */}
           <div class="spark-mobile-card spark-tile" data-spark-num="9" data-index="8">
             <div class="spark-tile-accent" style="background: #6366F1;"></div>
             <div class="spark-tile-top">
@@ -585,7 +588,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
           </div>
 
-          <!-- SPARK 10 -->
+          {/* SPARK 10 */}
           <div class="spark-mobile-card spark-tile" data-spark-num="10" data-index="9">
             <div class="spark-tile-accent" style="background: #FF5500;"></div>
             <div class="spark-tile-top">
@@ -610,6 +613,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
       </div>
     </div>
   </section>
+  )}
 
   <!-- 24H Builder Journey -->
   <section id="journey">
@@ -632,7 +636,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         <div class="journey-step">
           <span class="journey-step-num">STEP 02</span>
           <h4>Campus Check-in</h4>
-          <p data-cfg="sprint-venue">Arrive at Chalapathi University, Mothdaka (AP). Grab your workbench, power strip, and high-speed Wi-Fi.</p>
+          <p data-cfg="sprint-venue">Arrive at Chalapathi University, Mothadaka (AP). Grab your workbench, power strip, and high-speed Wi-Fi.</p>
         </div>
 
         <div class="journey-step">
@@ -742,7 +746,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
         </div>
         <h2 class="section-title">Partner with VAYUTHON 2026</h2>
         <p class="section-desc" style="max-width: 620px; margin: 0 auto;">
-          Official sponsorship opportunities are now open. Empower 500+ elite software developers, robotics engineers, and deep-tech builders.
+          Official sponsorship opportunities are now open. Empower hundreds of student builders.
         </p>
       </div>
     </div>
@@ -926,7 +930,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
             <div class="sponsor-info">
               <span class="sponsor-name">Community & Media</span>
-              <span class="sponsor-tier">50,000+ Student Reach</span>
+              <span class="sponsor-tier">Student Community Outreach</span>
             </div>
           </div>
 
@@ -977,7 +981,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
             </div>
             <div class="sponsor-info">
               <span class="sponsor-name">Community & Media</span>
-              <span class="sponsor-tier">50,000+ Student Reach</span>
+              <span class="sponsor-tier">Student Community Outreach</span>
             </div>
           </div>
         </div>
@@ -1809,6 +1813,7 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
 <script>
   import { fetchAndApplyRuntimeConfig, getRegistrationCountdownState } from '../utils/runtime-config';
   import { syncSponsorsMarquee } from '../utils/content-sync';
+  import { eventData } from '../data/event';
   const apiUrl = import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
 
   // Synchronize live partner and sponsor cards from the database
@@ -1863,23 +1868,58 @@ const eventDateShort = formatCalendarDateShort('2026-12-19');
   function applyRegistrationCountdown(config: any) {
     if (registrationCountdownTimer) clearInterval(registrationCountdownTimer);
 
-    const state = getRegistrationCountdownState(
-      config?.status,
-      config?.registrationOpenAt,
-      config?.registrationCloseAt,
-    );
+    const opensAtTarget = eventData.registration?.opensAt || config?.registrationOpenAt;
     const label = document.getElementById('registrationCountdownLabel');
     const schedule = document.getElementById('registrationCountdownSchedule');
     const timer = document.getElementById('heroCountdownTimer');
-    if (label) label.textContent = state.label;
 
-    if (state.mode !== 'closing' || !state.targetAt) {
-      setCountdownDigits('--', '--', '--', '--');
-      if (schedule) schedule.textContent = state.display || 'Date to be announced';
-      if (timer) timer.setAttribute('aria-label', state.label);
+    if (!opensAtTarget && (!config?.registrationCloseAt || config?.status === 'UPCOMING')) {
+      if (timer) timer.style.display = 'none';
+      if (schedule) schedule.textContent = 'Registration opens soon';
+      if (label) label.textContent = 'REGISTRATION STATUS';
       return;
     }
 
+    if (opensAtTarget && new Date(opensAtTarget).getTime() > Date.now()) {
+      if (timer) timer.style.display = 'flex';
+      if (label) label.textContent = 'REGISTRATION OPENS IN';
+      if (schedule) schedule.textContent = 'Countdown to registration opening';
+
+      const targetDate = new Date(opensAtTarget).getTime();
+      const updateCountdown = () => {
+        const diff = Math.max(0, targetDate - Date.now());
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+        setCountdownDigits(days, hours, minutes, seconds);
+
+        if (diff <= 0 && registrationCountdownTimer) {
+          clearInterval(registrationCountdownTimer);
+          registrationCountdownTimer = null;
+          if (schedule) schedule.textContent = 'Registration is now open!';
+        }
+      };
+
+      updateCountdown();
+      registrationCountdownTimer = setInterval(updateCountdown, 1000);
+      return;
+    }
+
+    const state = getRegistrationCountdownState(
+      config?.status,
+      opensAtTarget,
+      config?.registrationCloseAt,
+    );
+    if (label) label.textContent = state.label;
+
+    if (state.mode !== 'closing' || !state.targetAt) {
+      if (timer) timer.style.display = 'none';
+      if (schedule) schedule.textContent = 'Registration opens soon';
+      return;
+    }
+
+    if (timer) timer.style.display = 'flex';
     const targetDate = new Date(state.targetAt).getTime();
     const updateCountdown = () => {
       const diff = Math.max(0, targetDate - Date.now());

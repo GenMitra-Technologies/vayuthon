@@ -394,7 +394,7 @@ export function applyConfigToDOM(
   setText('[data-cfg="wb-venue"]', `${venueName.toUpperCase()}, AP`);
   setText(
     '[data-cfg="sprint-venue"]',
-    `Arrive at ${venueName}, Mothdaka (AP). Grab your workbench, power strip, and high-speed Wi-Fi.`
+    `Arrive at ${venueName}, Mothadaka (AP). Grab your workbench, power strip, and high-speed Wi-Fi.`
   );
   setText(
     '[data-cfg="rules-venue-text"]',

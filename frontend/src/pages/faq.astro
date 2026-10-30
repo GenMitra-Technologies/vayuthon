@@ -1,10 +1,14 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { eventData } from '../data/event';
+
+const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
+const sparksLabel = eventData.innovation?.sparksLabel || 'Inspiration Sparks';
 ---
 
 <Layout 
   title="Frequently Asked Questions (FAQ) — VAYUTHON 2026"
-  description="Instant answers to common questions about VAYUTHON 2026: registration fee, cross-college teams, food, stay, wifi, and the 10 Inspiration Sparks."
+  description="Instant answers to common questions about VAYUTHON 2026: registration fee, cross-college teams, food, stay, wifi, and Open Innovation."
 >
   <!-- Page Hero -->
   <section class="page-hero">
@@ -40,7 +44,7 @@ import Layout from '../layouts/Layout.astro';
         <button class="faq-filter-btn" data-cat="reg">Registration & Fees</button>
         <button class="faq-filter-btn" data-cat="team">Team & Eligibility</button>
         <button class="faq-filter-btn" data-cat="stay">Food, Stay & Wi-Fi</button>
-        <button class="faq-filter-btn" data-cat="sparks">Tracks & Sparks</button>
+        <button class="faq-filter-btn" data-cat="sparks">{hasSparks ? `Tracks & ${sparksLabel}` : 'Open Innovation'}</button>
         <button class="faq-filter-btn" data-cat="prizes">Judging & IP</button>
       </div>
 
@@ -82,7 +86,7 @@ import Layout from '../layouts/Layout.astro';
             <span>What food and meals are provided during the event?</span>
           </summary>
           <div class="accordion-content">
-            Food is provided for <strong>Saturday Lunch</strong> and <strong>Saturday Dinner</strong>. Because the hackathon runs from Saturday morning to Sunday morning and wraps up, <strong>no Sunday breakfast is provided</strong>.
+            Food is provided for <strong>Saturday Lunch</strong> and <strong>Saturday Dinner</strong> only, included in the squad registration fee. The event concludes on Sunday morning.
           </div>
         </details>
 
@@ -102,7 +106,7 @@ import Layout from '../layouts/Layout.astro';
             <span>Where is the venue located and how long does the event run?</span>
           </summary>
           <div class="accordion-content">
-            The venue is <strong>Chalapathi University, Mothdaka, Guntur District, Andhra Pradesh</strong>. The hackathon runs continuously from Saturday morning until Sunday morning.
+            The venue is <strong>Chalapathi University, Mothadaka, Guntur District, Andhra Pradesh</strong>. The hackathon runs continuously from Saturday morning until Sunday morning.
           </div>
         </details>
 
@@ -112,7 +116,15 @@ import Layout from '../layouts/Layout.astro';
             <span>Are there rigid mandatory tracks we must pick during registration?</span>
           </summary>
           <div class="accordion-content">
-            <strong>No!</strong> There are zero rigid locked tracks. We provide <strong>10 Inspiration Sparks</strong> as prompts to inspire your project. You can build across any spark or bring your own original challenge under Spark 10: Self Innovation (Wildcard).
+            {hasSparks ? (
+              <>
+                <strong>No!</strong> There are zero rigid locked tracks. We provide <strong>10 Inspiration Sparks</strong> as prompts to inspire your project. You can build across any spark or bring your own original challenge under Spark 10: Self Innovation (Wildcard).
+              </>
+            ) : (
+              <>
+                <strong>No!</strong> VAYUTHON 2026 operates under <strong>100% Unrestricted Open Innovation</strong>. There are zero rigid locked tracks or mandatory themes. You are free to build software, hardware, or hybrid systems for any problem statement of your own choosing.
+              </>
+            )}
           </div>
         </details>
 

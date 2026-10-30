@@ -84,7 +84,12 @@ export default function DashboardSidebar({
       {/* Top Header Row in Sidebar */}
       <div className="dash-sidebar-header">
         {/* User Identity */}
-        <div className="dash-user-card">
+        <div
+          className="dash-user-card"
+          onClick={() => handleSelect('profile')}
+          style={{ cursor: 'pointer' }}
+          title="View & Edit Profile"
+        >
           <div className="dash-avatar">
             {(user?.fullName?.charAt(0) || 'B').toUpperCase()}
           </div>
@@ -168,6 +173,20 @@ export default function DashboardSidebar({
               </span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => handleSelect('profile')}
+              className={`dashboard-nav-btn ${currentSection === 'profile' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+                <span>My Profile</span>
+              </div>
+            </button>
+
             <a
               href="/guidelines"
               target="_blank"
@@ -208,6 +227,9 @@ export default function DashboardSidebar({
             </button>
             <button type="button" onClick={() => handleSelect('team')} className={`dashboard-nav-btn ${currentSection === 'team' ? 'active' : ''}`}>
               <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M17 11h6"/></svg><span>Team details</span></div>
+            </button>
+            <button type="button" onClick={() => handleSelect('profile')} className={`dashboard-nav-btn ${currentSection === 'profile' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span>My Profile</span></div>
             </button>
             <button
               type="button"
@@ -270,6 +292,9 @@ export default function DashboardSidebar({
             </button>
             <button type="button" onClick={() => handleSelect('team')} className={`dashboard-nav-btn ${currentSection === 'team' ? 'active' : ''}`}>
               <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M17 11h6"/></svg><span>Team details</span></div>
+            </button>
+            <button type="button" onClick={() => handleSelect('profile')} className={`dashboard-nav-btn ${currentSection === 'profile' ? 'active' : ''}`}>
+              <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span>My Profile</span></div>
             </button>
             <button type="button" onClick={() => handleSelect('payment')} className={`dashboard-nav-btn ${currentSection === 'payment' ? 'active' : ''}`}>
               <div className="nav-btn-content"><svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h2"/></svg><span>Payment status</span></div>

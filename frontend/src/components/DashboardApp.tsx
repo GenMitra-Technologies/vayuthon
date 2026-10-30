@@ -36,12 +36,14 @@ import OnboarderOverview from './dashboard/sidebar/OnboarderOverview';
 import OnboarderPaymentDesk from './dashboard/sidebar/OnboarderPaymentDesk';
 import VisitorDesk from './dashboard/sidebar/VisitorDesk';
 import { OnboarderVisitorCollections, OnboarderVisitorList } from './dashboard/sidebar/VisitorReports';
+import ProfileWorkspace from './dashboard/sidebar/ProfileWorkspace';
 import './dashboard/dashboard.css';
 
 const ALL_DASHBOARD_TABS: DashboardTab[] = [
   'admin',
   'squad',
   'team',
+  'profile',
   'payment',
   'checkinPass',
   'register',
@@ -72,14 +74,15 @@ const ALL_DASHBOARD_TABS: DashboardTab[] = [
 ];
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
-  captain: ['squad', 'team', 'payment', 'checkinPass', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
-  participant: ['squad', 'team', 'payment', 'checkinPass', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
-  judge: ['judge', 'judgeQueue', 'deliberation', 'presentation', 'network'],
-  mentor: ['mentor', 'mentorTeams', 'mentorTickets', 'presentation', 'network'],
-  volunteer: ['volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
-  onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
-  coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
+  captain: ['squad', 'team', 'profile', 'payment', 'checkinPass', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+  participant: ['squad', 'team', 'profile', 'payment', 'checkinPass', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+  judge: ['profile', 'judge', 'judgeQueue', 'deliberation', 'presentation', 'network'],
+  mentor: ['profile', 'mentor', 'mentorTeams', 'mentorTickets', 'presentation', 'network'],
+  volunteer: ['profile', 'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
+  onboarder: ['profile', 'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
+  coordinator: ['profile', 'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
   admin: [
+    'profile',
     'admin',
     'presentation',
     'network',
@@ -362,7 +365,7 @@ export default function DashboardApp() {
     const isBuilder = user?.role === 'captain' || user?.role === 'participant';
     if (!loading && isBuilder) {
       if (!team) {
-        if (activeTab !== 'squad' && activeTab !== 'register') {
+        if (activeTab !== 'squad' && activeTab !== 'register' && activeTab !== 'profile') {
           setActiveTab('squad');
           if (typeof window !== 'undefined' && window.location.hash !== '#squad') {
             window.location.hash = 'squad';
@@ -371,7 +374,7 @@ export default function DashboardApp() {
       } else {
         const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in';
         if (!isConfirmed) {
-          const allowedUnpaidTabs: DashboardTab[] = ['squad', 'team', 'payment', 'register'];
+          const allowedUnpaidTabs: DashboardTab[] = ['squad', 'team', 'profile', 'payment', 'register'];
           if (!allowedUnpaidTabs.includes(activeTab)) {
             setActiveTab('payment');
             if (typeof window !== 'undefined' && window.location.hash !== '#payment') {
@@ -895,6 +898,17 @@ export default function DashboardApp() {
                   fetchMyTeam(token, 'team');
                   fetchMyTeam(token, 'overview');
                 }
+              }}
+            />
+          )}
+
+          {activeTab === 'profile' && (
+            <ProfileWorkspace
+              user={user}
+              apiBase={apiBase}
+              token={token}
+              onProfileUpdated={(updated) => {
+                setUser((prev) => (prev ? { ...prev, ...updated } : prev));
               }}
             />
           )}

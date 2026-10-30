@@ -94,6 +94,7 @@ export default function DashboardHeader({ activeSection, activeTab, team, apiBas
           {currentSection === 'coordinatorTasks' && 'Task List'}
           {currentSection === 'coordinatorIncidents' && 'Reported Issues'}
           {currentSection === 'coordinatorContent' && 'Schedule & Announcements'}
+          {currentSection === 'profile' && 'My Profile'}
           {currentSection === 'admin' && 'Admin & Settings'}
         </h1>
         <p className="dash-subtitle">
@@ -101,6 +102,7 @@ export default function DashboardHeader({ activeSection, activeTab, team, apiBas
             ? `${team.problemStatementTitle} • ${team.solutionMedium?.toUpperCase()} Track`
             : 'View your team profile, members, and project status.'
           )}
+          {currentSection === 'profile' && 'Manage your personal details, future plans, and career preferences.'}
           {currentSection === 'team' && 'View your team members, contact info, and team roles.'}
           {currentSection === 'payment' && 'Check your registration payment status and download receipts.'}
           {currentSection === 'checkinPass' && 'Show this QR code at campus check-in and food counters for meals and goodies.'}

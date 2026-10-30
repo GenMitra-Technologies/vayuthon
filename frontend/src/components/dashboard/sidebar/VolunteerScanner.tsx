@@ -16,7 +16,7 @@ const DEFAULT_STATIONS: ScanStationMode[] = [
 ];
 
 function getCategoryIcon(category?: string, label?: string) {
-  if (category === 'meal' || label?.toLowerCase().includes('dinner') || label?.toLowerCase().includes('lunch') || label?.toLowerCase().includes('breakfast')) return '🍽️';
+  if (category === 'meal' || label?.toLowerCase().includes('dinner') || label?.toLowerCase().includes('lunch') || label?.toLowerCase().includes('meal')) return '🍽️';
   if (label?.toLowerCase().includes('snack') || label?.toLowerCase().includes('coffee') || label?.toLowerCase().includes('tea')) return '☕';
   if (category === 'swag' || label?.toLowerCase().includes('swag') || label?.toLowerCase().includes('kit')) return '🎒';
   if (label?.toLowerCase().includes('shirt')) return '👕';

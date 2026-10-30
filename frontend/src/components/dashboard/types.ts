@@ -7,6 +7,14 @@ export interface AuthUser {
   organization?: string;
   spotRegistrationAuthorized?: boolean;
   publicId?: string;
+  shareWithSponsors?: boolean;
+  linkedinUrl?: string;
+  githubUrl?: string;
+  futurePlan?: string;
+  abroadTargetCountries?: string[];
+  abroadTargetIntake?: string;
+  abroadTargetDegree?: string;
+  resumeUrl?: string;
 }
 
 export interface TeamParticipant {
@@ -109,6 +117,7 @@ export interface VolunteerParticipant {
 export type DashboardSection =
   | 'squad'
   | 'team'
+  | 'profile'
   | 'payment'
   | 'checkinPass'
   | 'network'

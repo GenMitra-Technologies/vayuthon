@@ -1535,6 +1535,11 @@ export class DatabaseService {
       'College / Institution',
       'Degree',
       'Graduation Year',
+      'Future Plan',
+      'Abroad Target Countries',
+      'Abroad Target Intake',
+      'Abroad Target Degree',
+      'Resume URL',
       'LinkedIn Profile',
       'GitHub Profile',
       'Squad Public ID',
@@ -1589,7 +1594,7 @@ export class DatabaseService {
       // 2. Fetch all opted-in profiles
       const { data: profiles, error: profErr } = await this.client
         .from('profiles')
-        .select('id, email, full_name, phone, organization, linkedin_url, github_url, share_with_sponsors, created_at')
+        .select('id, email, full_name, phone, organization, linkedin_url, github_url, share_with_sponsors, future_plan, abroad_target_countries, abroad_target_intake, abroad_target_degree, resume_url, created_at')
         .eq('share_with_sponsors', true);
 
       if (profErr) console.warn('[SupabaseService] Error querying opted-in profiles:', profErr.message);
@@ -1609,6 +1614,10 @@ export class DatabaseService {
         const matchedProfile = profileMap.get(email);
         const team = (p.teams as any) || {};
 
+        const abroadCountries = Array.isArray(matchedProfile?.abroad_target_countries)
+          ? matchedProfile.abroad_target_countries.join('; ')
+          : '';
+
         rows.push([
           escapeCsv(p.name || matchedProfile?.full_name || 'Builder'),
           escapeCsv(email),
@@ -1616,6 +1625,11 @@ export class DatabaseService {
           escapeCsv(p.college || matchedProfile?.organization || ''),
           escapeCsv(p.degree || ''),
           escapeCsv(p.graduation_year || ''),
+          escapeCsv(matchedProfile?.future_plan || (p as any).future_plan || ''),
+          escapeCsv(abroadCountries),
+          escapeCsv(matchedProfile?.abroad_target_intake || ''),
+          escapeCsv(matchedProfile?.abroad_target_degree || ''),
+          escapeCsv(matchedProfile?.resume_url || ''),
           escapeCsv(matchedProfile?.linkedin_url || ''),
           escapeCsv(matchedProfile?.github_url || ''),
           escapeCsv(team.public_id || ''),
@@ -1632,6 +1646,10 @@ export class DatabaseService {
         const email = (pr.email || '').toLowerCase().trim();
         if (!seenEmails.has(email)) {
           seenEmails.add(email);
+          const abroadCountries = Array.isArray(pr.abroad_target_countries)
+            ? pr.abroad_target_countries.join('; ')
+            : '';
+
           rows.push([
             escapeCsv(pr.full_name || 'Builder'),
             escapeCsv(email),
@@ -1639,6 +1657,11 @@ export class DatabaseService {
             escapeCsv(pr.organization || ''),
             escapeCsv(''),
             escapeCsv(''),
+            escapeCsv(pr.future_plan || ''),
+            escapeCsv(abroadCountries),
+            escapeCsv(pr.abroad_target_intake || ''),
+            escapeCsv(pr.abroad_target_degree || ''),
+            escapeCsv(pr.resume_url || ''),
             escapeCsv(pr.linkedin_url || ''),
             escapeCsv(pr.github_url || ''),
             escapeCsv(''),
@@ -1678,6 +1701,10 @@ export class DatabaseService {
       const matchedProfile = profileMap.get(email);
       const team = mockStorage.teams.find((t: any) => t.id === (p as any).team_id) as any || {};
 
+      const abroadCountries = Array.isArray(matchedProfile?.abroad_target_countries)
+        ? matchedProfile.abroad_target_countries.join('; ')
+        : '';
+
       rows.push([
         escapeCsv((p as any).name || matchedProfile?.full_name || 'Builder'),
         escapeCsv(email),
@@ -1685,6 +1712,11 @@ export class DatabaseService {
         escapeCsv((p as any).college || matchedProfile?.organization || ''),
         escapeCsv((p as any).degree || ''),
         escapeCsv((p as any).graduation_year || ''),
+        escapeCsv(matchedProfile?.future_plan || (p as any).future_plan || ''),
+        escapeCsv(abroadCountries),
+        escapeCsv(matchedProfile?.abroad_target_intake || ''),
+        escapeCsv(matchedProfile?.abroad_target_degree || ''),
+        escapeCsv(matchedProfile?.resume_url || ''),
         escapeCsv(matchedProfile?.linkedin_url || ''),
         escapeCsv(matchedProfile?.github_url || ''),
         escapeCsv(team.public_id || ''),
@@ -1700,21 +1732,30 @@ export class DatabaseService {
       const email = String((pr as any).email || '').toLowerCase().trim();
       if (!seenEmails.has(email)) {
         seenEmails.add(email);
+        const abroadCountries = Array.isArray((pr as any).abroad_target_countries)
+          ? (pr as any).abroad_target_countries.join('; ')
+          : '';
+
         rows.push([
-          escapeCsv(pr.full_name || 'Builder'),
+          escapeCsv((pr as any).full_name || 'Builder'),
           escapeCsv(email),
-          escapeCsv(pr.phone || ''),
-          escapeCsv(pr.organization || ''),
+          escapeCsv((pr as any).phone || ''),
+          escapeCsv((pr as any).organization || ''),
           escapeCsv(''),
           escapeCsv(''),
-          escapeCsv(pr.linkedin_url || ''),
-          escapeCsv(pr.github_url || ''),
+          escapeCsv((pr as any).future_plan || ''),
+          escapeCsv(abroadCountries),
+          escapeCsv((pr as any).abroad_target_intake || ''),
+          escapeCsv((pr as any).abroad_target_degree || ''),
+          escapeCsv((pr as any).resume_url || ''),
+          escapeCsv((pr as any).linkedin_url || ''),
+          escapeCsv((pr as any).github_url || ''),
           escapeCsv(''),
           escapeCsv(''),
           escapeCsv(''),
           escapeCsv(''),
           escapeCsv('Opted-In (DPDP Act 2023 Compliant)'),
-          escapeCsv(pr.created_at || ''),
+          escapeCsv((pr as any).created_at || ''),
         ].join(','));
       }
     }
@@ -2240,6 +2281,27 @@ export class DatabaseService {
       Object.assign(profile, updates, { updated_at: new Date().toISOString() });
     }
     return profile;
+  }
+
+  async syncProfileToParticipant(email: string, updates: Record<string, unknown>) {
+    this.assertCanExecute();
+    const cleanEmail = email.toLowerCase().trim();
+    if (!cleanEmail) return;
+
+    if (this.isLive && this.client) {
+      const { error } = await this.client
+        .from('participants')
+        .update(updates)
+        .eq('email', cleanEmail);
+      if (error) console.warn('[SupabaseService] Error syncing profile to participants:', error.message);
+      return;
+    }
+
+    for (const p of mockStorage.participants) {
+      if ((p as any).email?.toLowerCase().trim() === cleanEmail) {
+        Object.assign(p, updates);
+      }
+    }
   }
 
   async getTeamForUser(

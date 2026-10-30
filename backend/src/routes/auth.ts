@@ -267,7 +267,21 @@ authRouter.get('/me', requireAuth(), async (c) => {
     success: true,
     user: {
       ...user,
-      ...(profile ? { phone: profile.phone, organization: profile.organization, bio: profile.bio, publicId: profile.public_id, spotRegistrationAuthorized: Boolean(profile.spot_registration_authorized) } : {}),
+      ...(profile ? {
+        phone: profile.phone,
+        organization: profile.organization,
+        bio: profile.bio,
+        publicId: profile.public_id,
+        spotRegistrationAuthorized: Boolean(profile.spot_registration_authorized),
+        shareWithSponsors: Boolean(profile.share_with_sponsors),
+        linkedinUrl: profile.linkedin_url || '',
+        githubUrl: profile.github_url || '',
+        futurePlan: profile.future_plan || '',
+        abroadTargetCountries: Array.isArray(profile.abroad_target_countries) ? profile.abroad_target_countries : [],
+        abroadTargetIntake: profile.abroad_target_intake || '',
+        abroadTargetDegree: profile.abroad_target_degree || '',
+        resumeUrl: profile.resume_url || '',
+      } : {}),
     },
   });
 });
@@ -307,9 +321,41 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
   if (typeof body.githubUrl === 'string') {
     allowedUpdates.github_url = body.githubUrl.trim();
   }
+  if (typeof body.futurePlan === 'string') {
+    allowedUpdates.future_plan = body.futurePlan.trim();
+  }
+  if (Array.isArray(body.abroadTargetCountries)) {
+    allowedUpdates.abroad_target_countries = body.abroadTargetCountries.filter((c: any) => typeof c === 'string');
+  }
+  if (typeof body.abroadTargetIntake === 'string') {
+    allowedUpdates.abroad_target_intake = body.abroadTargetIntake.trim();
+  }
+  if (typeof body.abroadTargetDegree === 'string') {
+    allowedUpdates.abroad_target_degree = body.abroadTargetDegree.trim();
+  }
+  if (typeof body.resumeUrl === 'string') {
+    allowedUpdates.resume_url = body.resumeUrl.trim();
+  }
 
   const db = new DatabaseService(c.env);
   const updated = await db.updateProfile(user.id, allowedUpdates);
+
+  // If user has participant records matching their email, also keep consent & future plans synchronized
+  if (user.email && (allowedUpdates.share_with_sponsors !== undefined || allowedUpdates.future_plan !== undefined || allowedUpdates.resume_url !== undefined)) {
+    try {
+      const pUpdates: Record<string, unknown> = {};
+      if (allowedUpdates.share_with_sponsors !== undefined) pUpdates.share_with_sponsors = allowedUpdates.share_with_sponsors;
+      if (allowedUpdates.future_plan !== undefined) pUpdates.future_plan = allowedUpdates.future_plan;
+      if (allowedUpdates.abroad_target_countries !== undefined) pUpdates.abroad_target_countries = allowedUpdates.abroad_target_countries;
+      if (allowedUpdates.abroad_target_intake !== undefined) pUpdates.abroad_target_intake = allowedUpdates.abroad_target_intake;
+      if (allowedUpdates.abroad_target_degree !== undefined) pUpdates.abroad_target_degree = allowedUpdates.abroad_target_degree;
+      if (allowedUpdates.resume_url !== undefined) pUpdates.resume_url = allowedUpdates.resume_url;
+
+      await db.syncProfileToParticipant(user.email, pUpdates);
+    } catch (syncErr: any) {
+      console.warn('[authRouter] Could not sync profile updates to participants table:', syncErr?.message);
+    }
+  }
 
   return c.json({
     success: true,
