@@ -99,6 +99,13 @@ const structuredData = {
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script is:inline>
+    try {
+      if (localStorage.getItem('vayuthon_token')) {
+        document.documentElement.classList.add('user-logged-in');
+      }
+    } catch (_) {}
+  </script>
 </head>
 <body>
   <div class="dot-pattern"></div>
@@ -261,10 +268,14 @@ const structuredData = {
         <div id="nav-user-badge" class="nav-user-badge">
           <span id="nav-role-pill" class="nav-role-pill"></span>
         </div>
-        <a href="/dashboard" id="nav-dash-link" class="btn-builder-white nav-action-dash">
+        <a href="/login" id="nav-dash-link" class="btn-builder-white nav-action-dash">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           <span id="nav-dash-text">Portal Login</span>
         </a>
+        <button id="navSignOutBtn" type="button" class="nav-action-signout" aria-label="Sign Out">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Sign Out</span>
+        </button>
         <a href="/dashboard?action=register" class="btn-builder nav-action-register" data-cfg="nav-reg-btn">
           <span class="nav-reg-text-full" data-cfg="nav-reg-text">Register Squad</span>
           <span class="nav-reg-text-compact">Register</span>
@@ -767,8 +778,13 @@ const structuredData = {
               rolePill.style.color = currentCfg.color;
               rolePill.style.border = `1px solid ${currentCfg.border}`;
             }
-            if (regBtn && isStaff) {
+            document.documentElement.classList.add('user-logged-in');
+            if (regBtn) {
               (regBtn as HTMLElement).style.setProperty('display', 'none', 'important');
+            }
+            const mobileDrawerRegBtn = document.getElementById('mobileDrawerRegBtn');
+            if (mobileDrawerRegBtn) {
+              (mobileDrawerRegBtn as HTMLElement).style.setProperty('display', 'none', 'important');
             }
             if (drawerDashLink && drawerDashText) {
               drawerDashText.textContent = currentCfg.label;
@@ -896,6 +912,7 @@ const structuredData = {
       const navBadge = document.getElementById('nav-user-badge');
       const rolePill = document.getElementById('nav-role-pill');
       const regBtn = document.querySelector('.nav-action-register');
+      const navSignOutBtn = document.getElementById('navSignOutBtn');
       const drawerDashLink = document.getElementById('mobileDrawerDashLink');
       const drawerDashText = document.getElementById('mobileDrawerDashText');
       const mobileDrawerRegBtn = document.getElementById('mobileDrawerRegBtn');
@@ -906,6 +923,8 @@ const structuredData = {
       const signOutBtn = document.getElementById('mobileDrawerSignOutBtn');
 
       if (token) {
+        document.documentElement.classList.add('user-logged-in');
+
         let role = 'participant';
         let fullName = 'Builder';
         try {
@@ -928,22 +947,13 @@ const structuredData = {
         };
 
         const currentCfg = roleConfig[role] || roleConfig.participant;
-        const isStaff = ['admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator'].includes(role);
 
-        // Staff accounts do not register squads
+        // When logged in, hide registration buttons completely (users are already registered & authenticated)
         if (regBtn) {
-          if (isStaff) {
-            (regBtn as HTMLElement).style.setProperty('display', 'none', 'important');
-          } else {
-            (regBtn as HTMLAnchorElement).href = '/dashboard?action=register';
-          }
+          (regBtn as HTMLElement).style.setProperty('display', 'none', 'important');
         }
         if (mobileDrawerRegBtn) {
-          if (isStaff) {
-            (mobileDrawerRegBtn as HTMLElement).style.setProperty('display', 'none', 'important');
-          } else {
-            (mobileDrawerRegBtn as HTMLAnchorElement).href = '/dashboard?action=register';
-          }
+          (mobileDrawerRegBtn as HTMLElement).style.setProperty('display', 'none', 'important');
         }
 
         if (dashLink && dashText) {
@@ -959,6 +969,18 @@ const structuredData = {
           rolePill.style.background = currentCfg.bg;
           rolePill.style.color = currentCfg.color;
           rolePill.style.border = `1px solid ${currentCfg.border}`;
+        }
+
+        const handleSignOut = () => {
+          localStorage.removeItem('vayuthon_token');
+          localStorage.removeItem('vayuthon_user');
+          document.documentElement.classList.remove('user-logged-in');
+          window.location.href = '/login';
+        };
+
+        if (navSignOutBtn) {
+          navSignOutBtn.style.display = 'inline-flex';
+          navSignOutBtn.onclick = handleSignOut;
         }
 
         if (drawerDashLink && drawerDashText) {
@@ -978,11 +1000,38 @@ const structuredData = {
 
         if (signOutBtn) {
           signOutBtn.style.display = 'flex';
-          signOutBtn.addEventListener('click', () => {
-            localStorage.removeItem('vayuthon_token');
-            localStorage.removeItem('vayuthon_user');
-            window.location.href = '/login';
-          });
+          signOutBtn.onclick = handleSignOut;
+        }
+      } else {
+        document.documentElement.classList.remove('user-logged-in');
+
+        if (regBtn) {
+          (regBtn as HTMLElement).style.removeProperty('display');
+        }
+        if (mobileDrawerRegBtn) {
+          (mobileDrawerRegBtn as HTMLElement).style.removeProperty('display');
+        }
+        if (dashLink && dashText) {
+          dashText.textContent = 'Portal Login';
+          dashLink.setAttribute('href', '/login');
+          dashLink.classList.remove('btn-builder');
+          dashLink.classList.add('btn-builder-white');
+        }
+        if (navBadge) {
+          navBadge.style.display = 'none';
+        }
+        if (navSignOutBtn) {
+          navSignOutBtn.style.display = 'none';
+        }
+        if (drawerDashLink && drawerDashText) {
+          drawerDashText.textContent = 'Portal Login';
+          drawerDashLink.setAttribute('href', '/login');
+        }
+        if (mobileDrawerUserRow) {
+          mobileDrawerUserRow.style.display = 'none';
+        }
+        if (signOutBtn) {
+          signOutBtn.style.display = 'none';
         }
       }
     } catch (e) {
