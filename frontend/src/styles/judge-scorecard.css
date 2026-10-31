@@ -1,0 +1,713 @@
+.judge-studio {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  color: #0b0f19;
+  container: judge-workspace / inline-size;
+}
+.judge-studio :is(h2, h3, h4, p) {
+  margin: 0;
+}
+.judge-studio-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 180px) auto;
+  align-items: center;
+  gap: 16px;
+}
+.judge-studio-toolbar h2 {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-top: 3px;
+}
+.judge-studio-eyebrow {
+  font: 700 10px var(--font-mono, monospace);
+  color: #4f46e5;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.judge-studio-progress {
+  display: grid;
+  gap: 6px;
+  margin-left: 0;
+  min-width: 0;
+  font-size: 12px;
+  color: #64748b;
+}
+.judge-studio-progress strong {
+  color: #0b0f19;
+}
+.judge-studio-progress progress {
+  width: 100%;
+  height: 5px;
+  accent-color: #4f46e5;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.judge-studio-progress progress::-webkit-progress-bar {
+  background: #e2e8f0;
+}
+.judge-studio-progress progress::-webkit-progress-value {
+  background: #4f46e5;
+}
+.judge-primary,
+.judge-secondary {
+  min-height: 40px;
+  padding: 10px 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  font: 700 12px var(--font-body, Inter, sans-serif);
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+}
+.judge-primary {
+  background: #ff5500;
+  color: #fff;
+  border: 1px solid #ff5500;
+  box-shadow: 0 2px 0 #c2410c;
+}
+.judge-primary:hover:not(:disabled) {
+  background: #e84e00;
+}
+.judge-secondary {
+  background: white;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+.judge-secondary:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+.judge-studio button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  box-shadow: none;
+}
+.judge-studio :is(button, input, select, textarea, a, summary):focus-visible {
+  outline: 3px solid #6366f1;
+  outline-offset: 3px;
+}
+.judge-workbench {
+  display: grid;
+  grid-template-columns: 225px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+.judge-team-rail {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  position: sticky;
+  top: 100px;
+}
+.judge-rail-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 14px 12px;
+}
+.judge-rail-heading h3 {
+  font-size: 13px;
+  font-weight: 800;
+}
+.judge-rail-heading > span {
+  font-size: 10px;
+  color: #64748b;
+}
+.judge-search,
+.judge-filter {
+  display: block;
+  margin: 0 12px 10px;
+}
+.judge-search input,
+.judge-filter select,
+.judge-mobile-switch select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 12px;
+  color: #334155;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  border-radius: 7px;
+}
+.judge-team-list {
+  max-height: clamp(180px, calc(100dvh - 300px), 640px);
+  overflow-y: auto;
+  border-top: 1px solid #f1f5f9;
+}
+.judge-team-choice {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid #f1f5f9;
+  border-left: 3px solid transparent;
+  background: #fff;
+  padding: 14px 11px;
+  display: grid;
+  gap: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.judge-team-choice:hover {
+  background: #f8fafc;
+}
+.judge-team-choice.selected {
+  background: #eef2ff;
+  border-left-color: #4f46e5;
+}
+.judge-choice-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: #64748b;
+}
+.judge-team-choice strong {
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.judge-team-choice > small {
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.judge-card-status {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 20px;
+  color: #64748b;
+  background: #f1f5f9;
+  white-space: nowrap;
+}
+.judge-card-status.submitted {
+  background: #ecfdf5;
+  color: #047857;
+}
+.judge-card-status.draft,
+.judge-card-status.unsaved {
+  background: #fff7ed;
+  color: #9a3412;
+}
+.judge-rail-note,
+.judge-list-empty {
+  padding: 14px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #64748b;
+}
+.judge-editor-column {
+  min-width: 0;
+}
+.judge-scorecard {
+  margin: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 0 #e2e8f0;
+  min-width: 0;
+  container: judge-editor / inline-size;
+}
+.judge-scorecard-heading {
+  padding: 19px 22px 14px;
+}
+.judge-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  color: #64748b;
+  font-size: 10px;
+  margin-bottom: 7px;
+  text-transform: capitalize;
+}
+.judge-scorecard-heading h3 {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.judge-scorecard-heading h3:focus {
+  outline: none;
+}
+.judge-scorecard-heading p {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #475569;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.judge-project-context {
+  margin: 0 22px;
+  padding: 10px 0 14px;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #64748b;
+}
+.judge-project-context details {
+  margin-top: 4px;
+}
+.judge-project-context summary {
+  cursor: pointer;
+}
+.judge-project-context p {
+  padding: 8px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.judge-project-links {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+.judge-project-links a {
+  color: #4338ca;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.judge-scorecard-body {
+  border: 0;
+  padding: 18px 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 22px;
+  min-width: 0;
+  margin: 0;
+}
+.judge-column-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.judge-column-heading h4 {
+  font-size: 13px;
+  font-weight: 800;
+}
+.judge-column-heading > span {
+  color: #64748b;
+  font-size: 10px;
+}
+.judge-criteria {
+  display: grid;
+  gap: 9px;
+}
+.judge-criterion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 8px;
+  padding: 11px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+.judge-criterion-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.judge-criterion label {
+  font-weight: 700;
+  font-size: 12px;
+  min-width: 0;
+}
+.judge-criterion-label-row > span {
+  flex: none;
+  color: #64748b;
+  font: 700 10px var(--font-mono, monospace);
+  white-space: nowrap;
+}
+.judge-criterion p {
+  font-size: 10px;
+  color: #64748b;
+  line-height: 1.5;
+  margin-top: 3px;
+}
+.judge-criterion input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 4px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #0b0f19;
+  font: 700 16px var(--font-body, Inter, sans-serif);
+  text-align: center;
+}
+.judge-criterion .judge-field-error {
+  grid-column: 1 / -1;
+}
+.judge-text-field {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 12px;
+  min-width: 0;
+}
+.judge-text-field > span {
+  font-size: 10px;
+  font-weight: 400;
+  color: #64748b;
+}
+.judge-text-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-width: 0;
+  min-height: 65px;
+  padding: 9px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  color: #0b0f19;
+  font: 400 12px/1.55 var(--font-body, Inter, sans-serif);
+}
+.judge-text-field small {
+  font-size: 10px;
+  color: #64748b;
+  font-weight: 400;
+}
+.judge-private-notes {
+  margin-top: 14px;
+  margin-bottom: 0;
+}
+.judge-private-notes textarea {
+  min-height: 60px;
+}
+.judge-feedback-column .judge-text-field:last-child {
+  margin-bottom: 0;
+}
+.judge-field-error,
+.judge-text-field .judge-field-error {
+  color: #b91c1c;
+  font-size: 10px;
+  font-weight: 500;
+}
+.judge-studio [aria-invalid="true"] {
+  border-color: #dc2626;
+  background: #fffafa;
+}
+.judge-correction {
+  grid-column: 1 / -1;
+  padding: 12px;
+  border: 1px solid #fed7aa;
+  background: #fff7ed;
+  border-radius: 8px;
+  margin: 0;
+}
+.judge-scorecard-actions {
+  padding: 14px 22px;
+  border-top: 1px solid #e2e8f0;
+  background: #fff;
+  border-radius: 0 0 12px 12px;
+  position: static;
+}
+.judge-actions-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.judge-live-total {
+  display: grid;
+  gap: 3px;
+}
+.judge-live-total > span {
+  font-size: 10px;
+  color: #64748b;
+}
+.judge-live-total strong {
+  font-size: 23px;
+  line-height: 1.2;
+  font-weight: 800;
+}
+.judge-live-total strong small {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 400;
+}
+.judge-save-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.judge-studio .judge-save-notice {
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 7px;
+}
+.judge-save-notice.success {
+  color: #047857;
+  background: #ecfdf5;
+}
+.judge-save-notice.error {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+.judge-scorecard-empty {
+  padding: 65px 30px;
+  text-align: center;
+  min-height: 430px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  box-sizing: border-box;
+}
+.judge-empty-symbol {
+  width: 50px;
+  height: 50px;
+  background: #eef2ff;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #4f46e5;
+  font-size: 28px;
+}
+.judge-scorecard-empty h3 {
+  font-size: 21px;
+  font-weight: 800;
+}
+.judge-scorecard-empty p {
+  font-size: 13px;
+  color: #64748b;
+  max-width: 360px;
+  line-height: 1.7;
+}
+.judge-studio-info {
+  font-size: 12px;
+  line-height: 1.7;
+  padding: 12px 15px;
+  background: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
+  border-radius: 8px;
+}
+.judge-studio-info a {
+  text-decoration: underline;
+}
+.judge-mobile-switch {
+  display: none;
+}
+.judge-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Size the queue from the space left by the main dashboard navigation. */
+@container judge-workspace (max-width: 900px) {
+  .judge-workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .judge-team-rail {
+    display: none;
+  }
+  .judge-mobile-switch {
+    display: grid;
+    gap: 7px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    min-width: 0;
+  }
+}
+@container judge-workspace (max-width: 560px) {
+  .judge-studio-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .judge-studio-toolbar > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .judge-studio-toolbar h2 {
+    font-size: 19px;
+  }
+  .judge-studio-toolbar > .judge-secondary {
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+}
+/* minmax(0, 1fr) prevents native textarea and numeric-input minimums
+   from widening the grid beyond the scorecard. */
+@container judge-editor (max-width: 660px) {
+  .judge-scorecard-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .judge-score-column {
+    display: contents;
+  }
+  .judge-score-column > .judge-column-heading {
+    order: 0;
+    margin: 0;
+  }
+  .judge-criteria {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    order: 1;
+  }
+  .judge-criterion {
+    grid-template-columns: minmax(0, 1fr) 76px;
+  }
+  .judge-criterion p {
+    display: none;
+  }
+  .judge-feedback-column {
+    order: 2;
+  }
+  .judge-private-notes {
+    order: 3;
+    margin-top: 0;
+  }
+  .judge-correction {
+    order: 4;
+  }
+}
+@container judge-editor (min-width: 521px) and (max-width: 660px) {
+  .judge-feedback-column {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .judge-feedback-column > .judge-column-heading,
+  .judge-feedback-column > .judge-feedback-intro,
+  .judge-feedback-column > .judge-text-field:last-child {
+    grid-column: 1 / -1;
+  }
+  .judge-feedback-column > .judge-text-field {
+    margin-bottom: 0;
+  }
+}
+@container judge-editor (max-width: 520px) {
+  .judge-scorecard-heading {
+    padding: 16px 15px 12px;
+  }
+  .judge-project-context {
+    margin: 0 15px;
+  }
+  .judge-scorecard-body {
+    padding: 16px 15px;
+  }
+  .judge-criteria {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .judge-criterion p {
+    display: block;
+  }
+  .judge-criterion {
+    padding: 10px;
+  }
+  .judge-scorecard-heading h3 {
+    font-size: 20px;
+  }
+  .judge-scorecard-actions {
+    padding: 12px 15px;
+  }
+  .judge-actions-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .judge-live-total {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .judge-live-total > span:last-child {
+    margin-left: auto;
+    text-align: right;
+  }
+  .judge-save-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .judge-save-buttons > button:only-child {
+    grid-column: 1 / -1;
+  }
+  .judge-save-buttons button {
+    min-height: 44px;
+    padding: 10px 8px;
+  }
+  .judge-scorecard-empty {
+    padding: 40px 20px;
+    min-height: 300px;
+  }
+}
+.judge-feedback-intro {
+  color: #64748b;
+  font-size: 11px !important;
+  line-height: 1.5;
+  margin: -4px 0 12px !important;
+}
+.judge-text-field small:empty {
+  display: none;
+}
+.judge-score-column,
+.judge-feedback-column,
+.judge-criteria,
+.judge-criterion,
+.judge-save-buttons,
+.judge-studio-toolbar > * {
+  min-width: 0;
+}
+.judge-studio :is(input, textarea, select, button) {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.judge-mobile-switch select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 960px), (pointer: coarse) {
+  .judge-studio :is(input, textarea, select) {
+    font-size: 16px;
+  }
+  .judge-studio button,
+  .judge-mobile-switch select,
+  .judge-criterion input {
+    min-height: 44px;
+  }
+}
+@media (max-height: 650px) {
+  .judge-team-rail {
+    position: static;
+  }
+}

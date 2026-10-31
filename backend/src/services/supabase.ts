@@ -894,11 +894,11 @@ export class DatabaseService {
   juryWorkflow() { this.assertCanExecute(); return new JuryRounds(this.client, mockStorage); }
 
   async getJuryWorkflow(edition: string) {
-    const [state, floor, final, judges, prizes, legacy] = await Promise.all([
+    const [state, floor, final, judges, prizes, legacy, config] = await Promise.all([
       this.juryWorkflow().state(edition), this.getGlobalLeaderboard(edition, 'floor'),
-      this.getGlobalLeaderboard(edition, 'final'), this.listJudgesWithExpertise(edition), this.getPrizes(edition), this.getGlobalLeaderboard(edition, 'legacy'),
+      this.getGlobalLeaderboard(edition, 'final'), this.listJudgesWithExpertise(edition), this.getPrizes(edition), this.getGlobalLeaderboard(edition, 'legacy'), this.getEventConfig(edition),
     ]);
-    return { ...state, floor, final, judges, prizes, legacy };
+    return { ...state, floor, final, judges, prizes, legacy, feedbackReleased: Boolean(config.feedback_released) };
   }
 
   async juryAction(edition: string, actor: string, action: string, payload: any) {
@@ -916,13 +916,13 @@ export class DatabaseService {
         }
       }
     }
-    if (action === 'lock') {
+    if (action === 'lock' || action === 'deliberation') {
       const ranking = await this.getGlobalLeaderboard(edition, 'final');
       // Unresolved ties can be decided by documented deliberation, but review
       // coverage and conflicts cannot be bypassed by a reason.
       const blockers = ranking.readinessForPodiumLock.blockers.filter((b: string) => !b.startsWith('Unresolved tie'));
       if (blockers.length) throw new Error(blockers.join(' '));
-      payload = { ...payload, ranking: ranking.leaderboard, calibration: ranking.calibration };
+      payload = { ...payload, ranking: ranking.leaderboard, calibration: ranking.calibration, expectedRoundRevision: ranking.round.revision };
     }
     return this.juryWorkflow().action(edition, actor, action, payload);
   }
@@ -2873,7 +2873,10 @@ export class DatabaseService {
         Number(existingEval.score_presentation) === Number(input.scorePresentation) &&
         (existingEval.feedback_strengths || '') === (input.feedbackStrengths || '') &&
         (existingEval.feedback_improvements || '') === (input.feedbackImprovements || '') &&
-        (existingEval.feedback_next_steps || '') === (input.feedbackNextSteps || '');
+        (existingEval.feedback_next_steps || '') === (input.feedbackNextSteps || '') &&
+        (existingEval.private_feedback || '') === (input.privateFeedback || '') &&
+        (existingEval.public_feedback || '') === (input.publicFeedback || '') &&
+        (existingEval.stage_id || null) === (input.stageId || null) && existingEval.status === evalStatus;
 
       // Repeated identical submission is deterministic and safe
       if (isScoresSame) {
@@ -2893,6 +2896,10 @@ export class DatabaseService {
         judge_id: judgeId,
         edition_slug: editionSlug,
         prior_values: {
+          total_score: existingEval.total_score,
+          private_feedback: existingEval.private_feedback,
+          public_feedback: existingEval.public_feedback,
+          stage_id: existingEval.stage_id,
           score_innovation: existingEval.score_innovation,
           score_feasibility: existingEval.score_feasibility,
           score_impact: existingEval.score_impact,
@@ -2903,6 +2910,10 @@ export class DatabaseService {
           status: existingEval.status,
         },
         new_values: {
+          total_score: [input.scoreInnovation,input.scoreFeasibility,input.scorePresentation,input.scoreImpact].every(s => typeof s === 'number') ? input.scoreInnovation+input.scoreFeasibility+input.scorePresentation+input.scoreImpact : null,
+          private_feedback: input.privateFeedback || null,
+          public_feedback: input.publicFeedback || null,
+          stage_id: input.stageId || null,
           score_innovation: input.scoreInnovation,
           score_feasibility: input.scoreFeasibility,
           score_impact: input.scoreImpact,
@@ -5290,10 +5301,11 @@ export class DatabaseService {
 
     const releasedAt = new Date().toISOString();
     if (this.isLive && this.client) {
-      await this.client
+      const { error } = await this.client
         .from('event_config')
         .update({ feedback_released: true, feedback_released_at: releasedAt, updated_at: releasedAt })
         .eq('edition_slug', editionSlug);
+      if (error) throw new Error(`Could not release judge feedback: ${error.message}`);
       return { success: true, feedbackReleasedAt: releasedAt };
     }
 
@@ -5999,7 +6011,9 @@ export class DatabaseService {
   // 5. GRAND FINALE JURY DELIBERATION & HEAD-TO-HEAD
   // ==========================================
   async initJuryDeliberation(editionSlug: string, topSquadIds: string[], title = 'Final Jury Deliberation', actorId = 'system_admin', reason = 'Organizer started final jury deliberation.') {
-    const result = await this.juryWorkflow().action(editionSlug, actorId, 'deliberation', { teamIds: topSquadIds, title, reason });
+    const state = await this.juryWorkflow().state(editionSlug);
+    if (state.rounds.find(r => r.kind === 'final')?.status !== 'closed') throw new Error('Close final judging before deliberation.');
+    const result = await this.juryAction(editionSlug, actorId, 'deliberation', { teamIds: topSquadIds, title, reason });
     return result.session;
   }
 

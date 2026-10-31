@@ -7,6 +7,7 @@ export interface JuryRound {
   kind: RoundKind;
   status: "pending" | "open" | "closed";
   min_reviews: number;
+  revision: number;
   judge_ids: string[];
   allow_generalists: boolean;
 }
@@ -65,6 +66,7 @@ export class JuryRounds {
           kind,
           status: kind === "legacy" ? "closed" : "pending",
           min_reviews: 2,
+          revision: 0,
           judge_ids: [],
           allow_generalists: false,
         });
@@ -244,6 +246,10 @@ export class JuryRounds {
         created_at: new Date().toISOString(),
       });
     } else if (action === "lock") {
+      if (payload.expectedRoundRevision !== final.revision)
+        throw new Error(
+          "Final round changed while preparing results. Refresh and confirm again.",
+        );
       if (final.status !== "closed")
         throw new Error("Close final judging before confirming winners.");
       const shared = final.judge_ids.filter((judgeId) =>
@@ -328,6 +334,8 @@ export class JuryRounds {
       });
       this.store.config.status = "RESULTS_PUBLISHED";
     } else throw new Error("Unknown jury action.");
+    if (round && ["open", "close", "reopen"].includes(action))
+      round.revision = (round.revision || 0) + 1;
     this.store.config.current_phase = this.store.config.status;
     this.store.juryRoundEvents.push({
       id: crypto.randomUUID(),

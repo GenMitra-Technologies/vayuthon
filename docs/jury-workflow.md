@@ -9,9 +9,17 @@ Open **Dashboard → Judging & Finale → Jury Rounds & Winners** (`/dashboard#a
 3. **Final jury:** choose a shared panel of at least two judges and open the final. Every panel member receives every finalist with a fresh scorecard. Every selected final judge must review every finalist before winners can be confirmed.
 4. **Deliberate if needed:** close final judging, then optionally start a discussion session for up to ten leading finalists. Panel recommendations and rationales are recorded separately from numeric marks. They do not add points or automatically select a winner.
 5. **Confirm and lock winners:** choose distinct teams and prizes for ranks 1, 2, and 3, and record the decision reason. Explain any tie resolution or departure from the score ranking. If a deliberation is active, this same transaction certifies it and locks the podium. A failed certification does not leave a partial podium lock.
-6. **Publish:** publish locked winners when ready for the public announcement. Before publication, winner confirmation remains private. Release judge feedback separately after publication, using the existing feedback-release control.
+6. **Publish:** publish locked winners when ready for the public announcement. Before publication, winner confirmation remains private. Release judge feedback separately after publication, using **Release judge feedback** in the same workflow screen.
 
 **Final-round marks alone determine the score ranking. Floor marks never contribute to the final average. Audience Choice, project visitor feedback, and general event feedback remain separate.**
+
+## The judge scorecard
+
+Open **Table judging** and choose an assigned team from the compact list (or the team selector on a phone). One scorecard shows the project context, four scores, and three written-feedback fields together. There are no preset feedback buttons: judges write their own observations, improvements, and next steps for the project's actual domain.
+
+New scores start blank. Use **Save draft** for an incomplete review, or complete all four scores and all three feedback fields and select **Submit evaluation**. A successful submission stays visible with a **Next pending team** action. Errors appear in the scorecard and preserve the inputs for retry. Corrections require a written reason.
+
+Unsaved edits stay with their own team and round when switching teams, refreshing the queue, or moving between dashboard sections. They remain in the current dashboard session only; use **Save draft** before closing or reloading the browser. They are not carried into a fresh final-round scorecard. Private notes are separate from the feedback later released to teams.
 
 ## Settings and judging rules
 
@@ -39,7 +47,16 @@ A judge's browser sends the round ID with every scorecard. Stale-round requests 
 
 ## Existing data and deployment
 
-Apply `supabase/migrations/20261031103204_independent_jury_rounds.sql` to the dedicated V2 project **before** deploying this backend and frontend together. The previous event feedback migration remains a separate change. No migrations or deployments are performed automatically by this implementation.
+### If SQL Editor reports “relation jury_rounds already exists”
+
+An earlier jury installation is already present. The `20261031103204_independent_jury_rounds.sql` file is a one-time installer and must not be rerun against that installation.
+
+Open **`supabase/migrations/20261031163301_upgrade_existing_jury_rounds.sql`** and run that **entire file** in the dedicated V2 project's SQL Editor instead. It upgrades the existing tables and functions, adds missing revision tracking, and preserves scorecard round IDs, round states, finalists, podium locks, and audit history. Only scorecards with no round ID are classified as legacy. It can also install the jury schema on a fresh V2 database and can be repeated without resetting judging data.
+
+This is a forward migration. For CLI-managed deployments where the original migration is already recorded, apply the new migration through the normal migration workflow. For a fresh CLI-managed database, apply both migrations in timestamp order. The upgrade is transactional; incompatible schemas cause it to roll back rather than silently replacing data.
+
+
+For a fresh CLI-managed installation, apply both jury migrations in timestamp order to the dedicated V2 project **before** deploying this backend and frontend together. For an existing installation or manual SQL Editor recovery, use the upgrade file described above. The previous event feedback migration remains a separate change. No migrations or deployments are performed automatically by this implementation.
 
 Existing scorecards are assigned to a closed, read-only **legacy** round. Their original floor/final identity is not guessed. They are excluded from the new floor and final rankings; submitted legacy totals are visible in the workflow's legacy section. Existing historical podium locks remain intact and prevent starting a second competition for that edition.
 
@@ -47,7 +64,7 @@ Presentation stages continue to represent physical rooms and live presenters. A 
 
 ## Integrity and verification
 
-The database enforces a unique scorecard per team, judge, and round, with a matching event edition. Score writes validate the open round, judge/team eligibility, assignments or final-panel membership, conflicts, and complete submitted feedback. Round transitions, score writes, and deliberation votes coordinate on the event row lock to prevent a late write racing a round close or winner confirmation.
+The database enforces a unique scorecard per team, judge, and round, with a matching event edition. Score writes validate the open round, judge/team eligibility, assignments or final-panel membership, conflicts, and complete submitted feedback. Round transitions, score writes, and deliberation votes coordinate on the event row lock to prevent a late write racing a round close or winner confirmation. Podium confirmation also checks that the final round has not changed since its score snapshot was prepared.
 
 New round and finalist tables and decision history use RLS and are accessible through the Worker service role only. Direct anonymous/authenticated access to evaluations, votes, deliberations, and podium locks is revoked. The administration API still requires verified administrator authorization; judge operations use the verified judge's identity.
 

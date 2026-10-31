@@ -21,6 +21,7 @@ type Ranking = {
   readinessForPodiumLock: { isReady: boolean; blockers: string[] };
 };
 type Workflow = {
+  feedbackReleased: boolean;
   rounds: Round[];
   finalistIds: string[];
   floor: Ranking;
@@ -98,13 +99,11 @@ export default function AdminJuryWorkflow({
       );
       setWinners(
         result.podiumLock?.prize_mappings ||
-          result.final.leaderboard
-            .slice(0, 3)
-            .map((row: Row, i: number) => ({
-              teamId: row.teamId,
-              rank: i + 1,
-              prizeId: "",
-            })),
+          result.final.leaderboard.slice(0, 3).map((row: Row, i: number) => ({
+            teamId: row.teamId,
+            rank: i + 1,
+            prizeId: "",
+          })),
       );
     }
   }
@@ -655,6 +654,43 @@ export default function AdminJuryWorkflow({
               Winners are locked. Scorecards and round decisions can no longer
               change.
             </p>
+            {data.podiumLock?.is_published && (
+              <div className="jury-deliberation">
+                <h4>Participant judge feedback</h4>
+                <p>
+                  {data.feedbackReleased
+                    ? "Constructive judge feedback is available to the participating teams."
+                    : "Results are public. Choose when to share constructive judge feedback with the teams."}
+                </p>
+                <button
+                  className="btn-builder-white"
+                  disabled={busy || data.feedbackReleased}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError("");
+                    try {
+                      await request("event/release-feedback", {});
+                      setNotice(
+                        "Judge feedback released to participating teams.",
+                      );
+                      await load();
+                    } catch (err) {
+                      setError(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not release judge feedback.",
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {data.feedbackReleased
+                    ? "Feedback released"
+                    : "Release judge feedback"}
+                </button>
+              </div>
+            )}
             {!data.podiumLock?.is_published && (
               <button
                 className="btn-builder-orange"

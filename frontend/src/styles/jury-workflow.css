@@ -255,3 +255,36 @@
     max-width: none;
   }
 }
+
+/* Card headings must not inherit the public site's sticky page-header style. */
+.jury-card header {
+  position: static;
+  top: auto;
+  z-index: auto;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.jury-card ol,
+.jury-card ul {
+  padding-left: 22px;
+  margin: 12px 0;
+}
+/* These compact result tables fit on phones without the dashboard's wide-table minimum. */
+.dash-main-area .jury-workflow table {
+  min-width: 0;
+  table-layout: fixed;
+}
+.jury-workflow th,
+.jury-workflow td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .jury-workflow th,
+  .jury-workflow td {
+    padding: 10px 7px;
+  }
+}

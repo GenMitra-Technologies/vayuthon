@@ -69,17 +69,6 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
   const [loadingMatrix, setLoadingMatrix] = useState(false);
   const [autoAssigning, setAutoAssigning] = useState(false);
 
-  // Global Podium & Calibration State
-  const [podiumData, setPodiumData] = useState<any | null>(null);
-  const [loadingPodium, setLoadingPodium] = useState(false);
-  const [lockingPodium, setLockingPodium] = useState(false);
-  const [publishingPodium, setPublishingPodium] = useState(false);
-  const [releasingFeedback, setReleasingFeedback] = useState(false);
-
-  // Grand Finale Deliberation State
-  const [deliberationData, setDeliberationData] = useState<any | null>(null);
-  const [loadingDelib, setLoadingDelib] = useState(false);
-  const [certifyingDelib, setCertifyingDelib] = useState(false);
   const [generatingCerts, setGeneratingCerts] = useState(false);
   const [certResultMsg, setCertResultMsg] = useState('');
 
@@ -141,189 +130,6 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
       setMsg({ type: 'error', text: e.message || 'Auto-assign failed' });
     }
     setAutoAssigning(false);
-  };
-
-  const fetchPodiumData = async () => {
-    setLoadingPodium(true);
-    const authToken = getAuthToken();
-    try {
-      const res = await fetch(`${apiBase}/api/admin/scoring/top3`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setPodiumData(data);
-      }
-    } catch {}
-    setLoadingPodium(false);
-  };
-
-  const handleLockPodium = async () => {
-    if (!podiumData?.top3Prizes || podiumData.top3Prizes.length < 3) return;
-    setLockingPodium(true);
-    const authToken = getAuthToken();
-    try {
-      const confirmedWinners = podiumData.top3Prizes.map((p: any) => ({
-        teamId: p.teamId,
-        rank: p.rank,
-        prizeId: p.prize?.id || 'prz-1',
-      }));
-      const res = await fetch(`${apiBase}/api/admin/scoring/lock-podium`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          rubricVersion: 'v1-standard-100',
-          scoringMethod: 'calibrated_jury_mean_with_standard_tiebreaks',
-          confirmedWinners,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setMsg({ type: 'success', text: 'Official Top 3 Podium has been atomically locked!' });
-        fetchPodiumData();
-      } else {
-        setMsg({ type: 'error', text: data.error || 'Failed to lock podium' });
-      }
-    } catch (e: any) {
-      setMsg({ type: 'error', text: e.message || 'Error locking podium' });
-    }
-    setLockingPodium(false);
-  };
-
-  const handlePublishResults = async () => {
-    setPublishingPodium(true);
-    const authToken = getAuthToken();
-    try {
-      const res = await fetch(`${apiBase}/api/admin/event/publish-results`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setMsg({ type: 'success', text: 'Official results published across event!' });
-        fetchPodiumData();
-      } else {
-        setMsg({ type: 'error', text: data.error || 'Failed to publish results' });
-      }
-    } catch (e: any) {
-      setMsg({ type: 'error', text: e.message || 'Error publishing results' });
-    }
-    setPublishingPodium(false);
-  };
-
-  const handleReleaseFeedback = async () => {
-    setReleasingFeedback(true);
-    const authToken = getAuthToken();
-    try {
-      const res = await fetch(`${apiBase}/api/admin/event/release-feedback`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setMsg({ type: 'success', text: 'Judge constructive feedback released to squads!' });
-        fetchPodiumData();
-      } else {
-        setMsg({ type: 'error', text: data.error || 'Failed to release feedback' });
-      }
-    } catch (e: any) {
-      setMsg({ type: 'error', text: e.message || 'Error releasing feedback' });
-    }
-    setReleasingFeedback(false);
-  };
-
-  const fetchDeliberationData = async () => {
-    setLoadingDelib(true);
-    const authToken = getAuthToken();
-    try {
-      const res = await fetch(`${apiBase}/api/admin/deliberation/current`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setDeliberationData(data.session);
-      }
-    } catch {}
-    setLoadingDelib(false);
-  };
-
-  const handleInitDeliberation = async () => {
-    const authToken = getAuthToken();
-    // Use top candidates from podiumData or masterSheet
-    let candidateIds: string[] = [];
-    if (podiumData?.top3Prizes && podiumData.top3Prizes.length >= 2) {
-      candidateIds = podiumData.top3Prizes.map((p: any) => p.teamId);
-    } else if (masterSheet.length >= 2) {
-      candidateIds = masterSheet.slice(0, 3).map((s: any) => s.teamId);
-    }
-    if (candidateIds.length < 2) {
-      alert('At least 2 candidates required. Ensure leaderboard or scoresheet is populated.');
-      return;
-    }
-    setLoadingDelib(true);
-    try {
-      const res = await fetch(`${apiBase}/api/admin/deliberation/init`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          topSquadIds: candidateIds,
-          title: 'Grand Finale Lead Jury Deliberation',
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setMsg({ type: 'success', text: 'Deliberation session initialized!' });
-        fetchDeliberationData();
-      } else {
-        setMsg({ type: 'error', text: data.error || 'Failed to initialize deliberation' });
-      }
-    } catch (e: any) {
-      setMsg({ type: 'error', text: e.message || 'Error initializing deliberation' });
-    } finally {
-      setLoadingDelib(false);
-    }
-  };
-
-  const handleCertifyDeliberation = async () => {
-    if (!deliberationData || !deliberationData.topSquads || deliberationData.topSquads.length < 2) return;
-    setCertifyingDelib(true);
-    const authToken = getAuthToken();
-    try {
-      const podium = deliberationData.topSquads.slice(0, 3).map((sq: any, idx: number) => ({
-        squadId: sq.id,
-        rank: idx + 1,
-        title: idx === 0 ? '1st Place Grand Winner' : idx === 1 ? 'Runner Up' : '2nd Runner Up',
-      }));
-
-      const res = await fetch(`${apiBase}/api/admin/deliberation/certify`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          deliberationId: deliberationData.id,
-          podium,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setMsg({ type: 'success', text: 'Grand Finale podium successfully certified by Jury Consensus!' });
-        fetchDeliberationData();
-      } else {
-        setMsg({ type: 'error', text: data.error || 'Certification failed' });
-      }
-    } catch (e: any) {
-      setMsg({ type: 'error', text: e.message || 'Error certifying deliberation' });
-    } finally {
-      setCertifyingDelib(false);
-    }
   };
 
   const handleGenerateCredentials = async () => {
@@ -399,8 +205,6 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
   useEffect(() => {
     const targetTab = initialTab || (viewMode === 'deliberation' ? 'deliberation' : viewMode === 'credentials' ? 'podium' : 'stages');
     setPanelTab(targetTab);
-    if (targetTab === 'podium') fetchPodiumData();
-    if (targetTab === 'deliberation') fetchDeliberationData();
     if (targetTab === 'matrix') fetchMatrix();
   }, [initialTab, viewMode]);
 
@@ -702,7 +506,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
           <>
             <button
               type="button"
-              onClick={() => { setPanelTab('deliberation'); fetchDeliberationData(); }}
+              onClick={() => setPanelTab('deliberation')}
               style={{
                 padding: '8px 16px',
                 borderRadius: '8px',
@@ -743,7 +547,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
           <>
             <button
               type="button"
-              onClick={() => { setPanelTab('podium'); fetchPodiumData(); }}
+              onClick={() => setPanelTab('podium')}
               style={{
                 padding: '8px 16px',
                 borderRadius: '8px',

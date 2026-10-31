@@ -120,7 +120,8 @@ judgeRouter.get('/deliberation/current', async (c) => {
 
   try {
     const session = await db.getCurrentJuryDeliberation(editionSlug);
-    return c.json({ success: true, session });
+    const { votes, ...safeSession } = session || {};
+    return c.json({ success: true, session: session ? safeSession : null });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);
   }

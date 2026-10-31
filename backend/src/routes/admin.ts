@@ -1470,7 +1470,7 @@ adminRouter.post('/deliberation/certify', async (c) => {
       return c.json({ success: false, error: 'Validation failed', details: parsed.error.issues }, 400);
     }
 
-    const session = await db.certifyJuryDeliberation(
+    const result = await db.certifyJuryDeliberation(
       parsed.data.deliberationId,
       parsed.data.podium,
       user.id,
@@ -1478,7 +1478,8 @@ adminRouter.post('/deliberation/certify', async (c) => {
       c.env.EDITION_SLUG || '2026'
     );
 
-    return c.json({ success: true, session, message: 'Grand Finale podium successfully certified!' });
+    const session = await db.getCurrentJuryDeliberation(c.env.EDITION_SLUG || '2026');
+    return c.json({ ...result, success: true, session, message: 'Deliberation certified and winners locked. Publish results when ready to announce them.' });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 400);
   }

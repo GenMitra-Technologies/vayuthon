@@ -183,6 +183,18 @@ test("Jury lifecycle separates rounds, restricts finalists and atomically confir
     ).status,
     409,
   );
+  // Closing early must not allow an incomplete deliberation to freeze judging.
+  assert.equal((await action("close", { kind: "final" })).status, 200);
+  assert.equal(
+    (
+      await request("/api/admin/deliberation/init", {
+        topSquadIds: teams.slice(0, 3).map((t) => t.id),
+      })
+    ).status,
+    400,
+  );
+  assert.equal(mockStorage.juryDeliberations.length, 0);
+  assert.equal((await action("reopen", { kind: "final" })).status, 200);
   // Reverse the order deliberately: floor scores must have no effect on final winners.
   for (const [i, team] of teams.slice(0, 3).entries())
     for (const judge of judges.slice(0, 2))

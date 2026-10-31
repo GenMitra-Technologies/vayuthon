@@ -1,3 +1,4 @@
+import type { JudgeDrafts, JudgeSaveInput, JudgeSaveResult } from '../utils/judge-scorecard';
 import React, { useState, useEffect, useRef } from 'react';
 import { validateProjectSubmission } from '../utils/validations';
 import RegistrationForm from './RegistrationForm';
@@ -182,7 +183,6 @@ export default function DashboardApp() {
   const [judgeTeams, setJudgeTeams] = useState<any[]>([]);
   const [judgeStageOpen, setJudgeStageOpen] = useState<boolean | null>(null);
   const [judgeAssignmentCount, setJudgeAssignmentCount] = useState(0);
-  const [judgeStageAssignment, setJudgeStageAssignment] = useState<any | null>(null);
   const [mentorTeams, setMentorTeams] = useState<MentorTeam[]>([]);
   const [mentorAssignmentCount, setMentorAssignmentCount] = useState(0);
   const [volunteerParticipants, setVolunteerParticipants] = useState<VolunteerParticipant[]>([]);
@@ -240,11 +240,7 @@ export default function DashboardApp() {
 
   // Judge scoring state
   const [evaluatingTeamId, setEvaluatingTeamId] = useState<string | null>(null);
-  const [scoreInnov, setScoreInnov] = useState<number>(20);
-  const [scoreFeas, setScoreFeas] = useState<number>(20);
-  const [scoreImpact, setScoreImpact] = useState<number>(20);
-  const [scorePres, setScorePres] = useState<number>(20);
-  const [evalFeedback, setEvalFeedback] = useState('');
+  const [judgeDrafts, setJudgeDrafts] = useState<JudgeDrafts>({});
   const [savingScore, setSavingScore] = useState(false);
   const [coordinatorCapabilities, setCoordinatorCapabilities] = useState<{ canManageOperations: boolean; canManageContent: boolean } | null>(null);
 
@@ -525,9 +521,10 @@ export default function DashboardApp() {
         setJudgeStageOpen(data.stageOpen !== false);
         setJudgeAssignmentCount(data.totalTeams || 0);
         setJudgeTeams(data.teams || []);
-        setJudgeStageAssignment(data.stageAssignment || null);
+        return true;
       }
     } catch (e) {}
+    return false;
   };
 
   const fetchJudgeSummary = async (authToken: string) => {
@@ -678,72 +675,24 @@ export default function DashboardApp() {
     }
   };
 
-  const handleSaveEvaluation = async (
-    teamId: string,
-    status: 'draft' | 'submitted' = 'submitted',
-    structuredFeedback?: { strengths?: string; improvements?: string; nextSteps?: string; correctionReason?: string }
-  ) => {
-    if (!token) return;
-    setStatusMsg(null);
-
-    if (status === 'submitted') {
-      const scores = [
-        { name: 'Domain Innovation', val: Number(scoreInnov) },
-        { name: 'Technical Depth & Feasibility', val: Number(scoreFeas) },
-        { name: 'Real-world Impact', val: Number(scoreImpact) },
-        { name: 'Presentation & Pitch', val: Number(scorePres) },
-      ];
-      for (const s of scores) {
-        if (isNaN(s.val) || s.val < 0 || s.val > 25) {
-          setStatusMsg({ type: 'error', text: `${s.name} score must be between 0 and 25.` });
-          return;
-        }
-      }
-    }
-
+  const handleSaveEvaluation = async (input: JudgeSaveInput): Promise<JudgeSaveResult> => {
+    if (!token) return { success: false, error: 'Your session has expired. Sign in again before saving.' };
+    const team = judgeTeams.find(t => t.id === input.teamId);
+    if (!team || team.roundId !== input.roundId) return { success: false, error: 'The judging round changed. Refresh the queue before saving.' };
     setSavingScore(true);
-
     try {
       const res = await fetch(`${apiBase}/api/judge/evaluate`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          roundId: judgeTeams.find(t => t.id === teamId)?.roundId,
-          correctionReason: structuredFeedback?.correctionReason || undefined,
-          teamId,
-          scoreInnovation: Number(scoreInnov),
-          scoreFeasibility: Number(scoreFeas),
-          scoreImpact: Number(scoreImpact),
-          scorePresentation: Number(scorePres),
-          privateFeedback: evalFeedback.trim() || undefined,
-          feedbackStrengths: structuredFeedback?.strengths?.trim() || undefined,
-          feedbackImprovements: structuredFeedback?.improvements?.trim() || undefined,
-          feedbackNextSteps: structuredFeedback?.nextSteps?.trim() || undefined,
-          status,
-        }),
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(input),
       });
-
       const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to save evaluation');
-      }
-
-      setStatusMsg({
-        type: 'success',
-        text: status === 'draft' ? 'Draft evaluation saved.' : `Evaluation locked & submitted! Total Score: ${data.evaluation.total_score}/100`,
-      });
-      if (status === 'submitted') {
-        setEvaluatingTeamId(null);
-      }
-      fetchJudgeTeams(token);
-    } catch (err: any) {
-      setStatusMsg({ type: 'error', text: err.message || 'Evaluation error' });
-    } finally {
-      setSavingScore(false);
-    }
+      if (!res.ok || !data.success) return { success: false, error: data.error || 'Could not save your evaluation. Please try again.' };
+      setJudgeTeams(current => current.map(row => row.id === input.teamId && row.roundId === input.roundId ? { ...row, myEvaluation: data.evaluation } : row));
+      void fetchJudgeSummary(token);
+      return { success: true, evaluation: data.evaluation };
+    } catch {
+      return { success: false, error: 'Could not connect. Your scores and comments have been kept; please retry.' };
+    } finally { setSavingScore(false); }
   };
 
   const handleRoleChange = async (targetUserId: string, newRole: string) => {
@@ -1086,19 +1035,11 @@ export default function DashboardApp() {
             <JudgeSuite
               judgeTeams={judgeTeams}
               stageOpen={judgeStageOpen}
-              stageAssignment={judgeStageAssignment}
               evaluatingTeamId={evaluatingTeamId}
               setEvaluatingTeamId={setEvaluatingTeamId}
-              scoreInnov={scoreInnov}
-              setScoreInnov={setScoreInnov}
-              scoreFeas={scoreFeas}
-              setScoreFeas={setScoreFeas}
-              scoreImpact={scoreImpact}
-              setScoreImpact={setScoreImpact}
-              scorePres={scorePres}
-              setScorePres={setScorePres}
-              evalFeedback={evalFeedback}
-              setEvalFeedback={setEvalFeedback}
+              drafts={judgeDrafts}
+              setDrafts={setJudgeDrafts}
+              onRefresh={async () => token ? await fetchJudgeTeams(token) : false}
               savingScore={savingScore}
               onSaveEvaluation={handleSaveEvaluation}
             />
