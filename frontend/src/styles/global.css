@@ -10,6 +10,10 @@
   padding: 0;
 }
 
+html {
+  scroll-padding-top: 90px;
+}
+
 :root {
   --bg-canvas: #FAFAFC;
   --bg-white: #FFFFFF;

@@ -7,6 +7,7 @@ type Entry = {
   edition_slug: string;
   category: string;
   rating: number;
+  category_ratings?: Record<string, number>;
   message: string;
   name: string | null;
   email: string | null;
@@ -24,6 +25,8 @@ type Inbox = {
     total: number;
     average: number | null;
     ratings: Record<string, number>;
+    totalRatings?: number;
+    categoryAverages?: Record<string, { count: number; average: number | null }>;
   };
 };
 const categories = {
@@ -32,6 +35,7 @@ const categories = {
   website_issue: "Website issue",
   suggestion: "Suggestion",
   other: "Other",
+  all_categories: "Ratings across all categories",
 };
 
 type Draft = { status: string; notes: string };
@@ -76,6 +80,25 @@ function Review({
           <small>/5</small>
         </span>
       </div>
+      {entry.category_ratings && (
+        <div className="feedback-entry-category-ratings" aria-label="Ratings by category">
+          {Object.entries(categories)
+            .filter(([key]) => key !== "all_categories" && entry.category_ratings?.[key] != null)
+            .map(([key, label]) => {
+              const score = entry.category_ratings?.[key];
+              if (score == null) return null;
+              return (
+                <div className="feedback-entry-category-rating" key={key}>
+                  <span>{label}</span>
+                  <strong aria-label={`${score} out of 5 stars`}>
+                    {"★".repeat(score)}{"☆".repeat(5 - score)}
+                    <small> {score}/5</small>
+                  </strong>
+                </div>
+              );
+            })}
+        </div>
+      )}
       <p className="feedback-message">{entry.message}</p>
       <div className="feedback-meta">
         <span>
@@ -266,6 +289,7 @@ export default function AdminFeedbackPanel({
         "edition_slug",
         "category",
         "rating",
+        "category_ratings",
         "message",
         "name",
         "email",
@@ -276,7 +300,15 @@ export default function AdminFeedbackPanel({
       const csv = [
         columns.join(","),
         ...rows.map((row) =>
-          columns.map((key) => feedbackCsvCell(row[key])).join(","),
+          columns
+            .map((key) =>
+              feedbackCsvCell(
+                key === "category_ratings"
+                  ? JSON.stringify(row[key] || {})
+                  : row[key],
+              ),
+            )
+            .join(","),
         ),
       ].join("\r\n");
       const url = URL.createObjectURL(
@@ -427,18 +459,18 @@ export default function AdminFeedbackPanel({
             </strong>
             <small>
               {data.stats.total
-                ? "Across all responses"
+                ? "Across all category ratings"
                 : "Waiting for your first response"}
             </small>
           </div>
           <div className="feedback-distribution">
-            <span>Rating distribution</span>
+            <span>Category rating distribution</span>
             {[5, 4, 3, 2, 1].map((n) => (
               <div className="feedback-rating-row" key={n}>
                 <span>{n} ★</span>
                 <meter
                   min={0}
-                  max={Math.max(data.stats.total, 1)}
+                  max={Math.max(data.stats.totalRatings || data.stats.total, 1)}
                   value={data.stats.ratings[n] || 0}
                   aria-label={`${n} star responses`}
                 />
@@ -446,6 +478,25 @@ export default function AdminFeedbackPanel({
               </div>
             ))}
           </div>
+        </div>
+      )}
+      {data?.stats.categoryAverages && (
+        <div className="feedback-category-summary" aria-label="Average rating per category">
+          {Object.entries(categories)
+            .filter(([key]) => key !== "all_categories")
+            .map(([key, label]) => {
+              const summary = data.stats.categoryAverages?.[key];
+              return (
+                <div className="feedback-category-summary-card" key={key}>
+                  <span>{label}</span>
+                  <strong>
+                    {summary?.average == null ? "—" : Number(summary.average).toFixed(1)}
+                    <small> / 5</small>
+                  </strong>
+                  <small>{summary?.count || 0} ratings</small>
+                </div>
+              );
+            })}
         </div>
       )}
       <div className="feedback-inbox-title">
@@ -508,7 +559,7 @@ export default function AdminFeedbackPanel({
           </select>
         </label>
         <label className="feedback-field">
-          Rating
+          Average rating
           <select
             value={rating}
             onChange={(e) => {

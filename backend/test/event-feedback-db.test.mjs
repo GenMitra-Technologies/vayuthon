@@ -38,6 +38,15 @@ test("Event feedback migration enforces constraints and database permissions", (
         "utf8",
       ),
     );
+    run(
+      readFileSync(
+        new URL(
+          "../../supabase/migrations/20261031182651_event_feedback_multi_category_ratings.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
     assert.equal(
       run(
         "SELECT event_feedback_enabled FROM event_config WHERE edition_slug='2026';",
@@ -54,6 +63,21 @@ test("Event feedback migration enforces constraints and database permissions", (
     assert.equal(stats.total, 1);
     assert.equal(stats.average, 5);
     assert.equal(stats.ratings["5"], 1);
+    const multiRatingInsert = `INSERT INTO public.event_feedback (edition_slug, submission_id, payload_hash, category, rating, category_ratings, message) VALUES ('2026', '33333333-3333-4333-8333-333333333333', repeat('b', 64), 'all_categories', 3, '{"event_experience":1,"registration":2,"website_issue":3,"suggestion":4,"other":5}', 'Rated every feedback category.');`;
+    run(`SET ROLE service_role; ${multiRatingInsert}`);
+    const multiStats = JSON.parse(
+      run("SET ROLE service_role; SELECT public.event_feedback_stats('2026');")
+        .split("\n")
+        .find((line) => line.startsWith("{")),
+    );
+    assert.equal(multiStats.total, 2);
+    assert.equal(multiStats.totalRatings, 6);
+    assert.equal(multiStats.categoryAverages.registration.average, 2);
+    assert.equal(multiStats.categoryAverages.other.count, 2);
+    assert.throws(
+      () => run(`SET ROLE service_role; ${multiRatingInsert.replace('"other":5', '"other":6').replace('33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444')}`),
+      /check constraint/,
+    );
     assert.match(
       run("SET ROLE service_role; SELECT public.event_feedback_stats('2027');"),
       /"total": 0/,
@@ -105,10 +129,10 @@ test("Event feedback migration enforces constraints and database permissions", (
       }
     }
     run(
-      "SET ROLE service_role; UPDATE public.event_feedback SET status='resolved', internal_notes='Reviewed';",
+      "SET ROLE service_role; UPDATE public.event_feedback SET status='resolved', internal_notes='Reviewed' WHERE submission_id='11111111-1111-4111-8111-111111111111';",
     );
     assert.equal(
-      run("SELECT status FROM public.event_feedback;").trim(),
+      run("SELECT status FROM public.event_feedback WHERE submission_id='11111111-1111-4111-8111-111111111111';").trim(),
       "resolved",
     );
     assert.throws(

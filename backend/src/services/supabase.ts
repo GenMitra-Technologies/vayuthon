@@ -1,6 +1,6 @@
 import { JuryRounds, type RoundKind } from './jury-rounds.ts';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import type { EventFeedbackRecord, FeedbackFilters } from '../types/event-feedback.ts';
+import { feedbackRatingCategories, type EventFeedbackRecord, type FeedbackFilters } from '../types/event-feedback.ts';
 import {
   assignJudgesToSquads,
   computeGlobalLeaderboard,
@@ -1413,7 +1413,7 @@ export class DatabaseService {
     };
   }
 
-  async recordEventFeedback(input: Pick<EventFeedbackRecord, 'edition_slug' | 'submission_id' | 'payload_hash' | 'category' | 'rating' | 'message' | 'name' | 'email' | 'user_id'>) {
+  async recordEventFeedback(input: Pick<EventFeedbackRecord, 'edition_slug' | 'submission_id' | 'payload_hash' | 'category' | 'rating' | 'category_ratings' | 'message' | 'name' | 'email' | 'user_id'>) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
       // A unique key makes concurrent retries atomic without overwriting reviews.
@@ -1435,16 +1435,17 @@ export class DatabaseService {
     this.assertCanExecute();
     const offset = (filters.page - 1) * 50;
     if (this.isLive && this.client) {
-      let query = this.client.from('event_feedback').select('id,edition_slug,category,rating,message,name,email,user_id,status,internal_notes,created_at,updated_at', { count: 'exact' }).eq('edition_slug', edition);
+      let query = this.client.from('event_feedback').select('id,edition_slug,category,rating,category_ratings,message,name,email,user_id,status,internal_notes,created_at,updated_at', { count: 'exact' }).eq('edition_slug', edition);
       if (filters.before) query = query.lte('created_at', filters.before);
-      if (filters.category) query = query.eq('category', filters.category);
+      if (filters.category === 'all_categories') query = query.eq('category', 'all_categories');
+      else if (filters.category) query = query.not(`category_ratings->>${filters.category}`, 'is', null);
       if (filters.status) query = query.eq('status', filters.status);
       if (filters.rating) query = query.eq('rating', filters.rating);
       const { data, count, error } = await query.order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + 49);
       if (error) throw new Error('Could not load feedback.');
       return { entries: data || [], total: count || 0 };
     }
-    const rows = mockStorage.eventFeedback.filter(row => row.edition_slug === edition && (!filters.before || row.created_at <= filters.before) && (!filters.category || row.category === filters.category) && (!filters.status || row.status === filters.status) && (!filters.rating || row.rating === filters.rating)).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+    const rows = mockStorage.eventFeedback.filter(row => row.edition_slug === edition && (!filters.before || row.created_at <= filters.before) && (!filters.category || (filters.category === 'all_categories' ? row.category === 'all_categories' : row.category_ratings?.[filters.category as keyof typeof row.category_ratings] != null || row.category === filters.category)) && (!filters.status || row.status === filters.status) && (!filters.rating || row.rating === filters.rating)).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
     return { entries: rows.slice(offset, offset + 50).map(({ submission_id, payload_hash, ...row }) => row), total: rows.length };
   }
 
@@ -1456,7 +1457,20 @@ export class DatabaseService {
       return data;
     }
     const rows = mockStorage.eventFeedback.filter(row => row.edition_slug === edition);
-    return { total: rows.length, average: rows.length ? rows.reduce((sum, row) => sum + row.rating, 0) / rows.length : null, ratings: Object.fromEntries([1, 2, 3, 4, 5].map(rating => [rating, rows.filter(row => row.rating === rating).length])) };
+    const scores = rows.flatMap(row => feedbackRatingCategories.flatMap(category => {
+      const value = row.category_ratings?.[category] ?? (row.category === category ? row.rating : undefined);
+      return value == null ? [] : [{ category, rating: value }];
+    }));
+    return {
+      total: rows.length,
+      totalRatings: scores.length,
+      average: scores.length ? scores.reduce((sum, score) => sum + score.rating, 0) / scores.length : null,
+      ratings: Object.fromEntries([1, 2, 3, 4, 5].map(rating => [rating, scores.filter(score => score.rating === rating).length])),
+      categoryAverages: Object.fromEntries(feedbackRatingCategories.map(category => {
+        const categoryScores = scores.filter(score => score.category === category);
+        return [category, { count: categoryScores.length, average: categoryScores.length ? categoryScores.reduce((sum, score) => sum + score.rating, 0) / categoryScores.length : null }];
+      })),
+    };
   }
 
   async reviewEventFeedback(edition: string, id: string, input: { status: EventFeedbackRecord['status']; internalNotes: string }) {

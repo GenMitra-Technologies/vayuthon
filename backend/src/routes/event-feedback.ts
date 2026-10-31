@@ -48,7 +48,7 @@ eventFeedbackRouter.post(
         {
           success: false,
           error:
-            "Choose a category, a rating from 1 to 5, and a message of 10–3000 characters. Check optional contact details.",
+            "Choose a 1–5 star rating for every category and enter feedback of 10–3000 characters. Check optional contact details.",
         },
         400,
       );
@@ -82,9 +82,16 @@ eventFeedbackRouter.post(
       name = user.fullName;
       email = user.email;
     }
+    const categoryRatings = input.categoryRatings || {
+      [input.category!]: input.rating!,
+    };
+    const ratingValues = Object.values(categoryRatings);
     const payload = {
-      category: input.category,
-      rating: input.rating,
+      category: input.categoryRatings ? "all_categories" as const : input.category!,
+      rating: input.categoryRatings
+        ? Math.round(ratingValues.reduce((sum, value) => sum + value, 0) / ratingValues.length)
+        : input.rating!,
+      category_ratings: categoryRatings,
       message: input.message,
       name,
       email,

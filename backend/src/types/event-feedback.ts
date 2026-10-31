@@ -1,24 +1,42 @@
 import { z } from "zod";
 
-export const feedbackCategories = [
+export const feedbackRatingCategories = [
   "event_experience",
   "registration",
   "website_issue",
   "suggestion",
   "other",
 ] as const;
+export const feedbackCategories = [...feedbackRatingCategories, "all_categories"] as const;
 export const feedbackStatuses = ["new", "reviewing", "resolved"] as const;
+const categoryRatingsSchema = z.object({
+  event_experience: z.number().int().min(1).max(5),
+  registration: z.number().int().min(1).max(5),
+  website_issue: z.number().int().min(1).max(5),
+  suggestion: z.number().int().min(1).max(5),
+  other: z.number().int().min(1).max(5),
+}).strict();
 export const EventFeedbackSchema = z
   .object({
     submissionId: z.string().uuid(),
-    category: z.enum(feedbackCategories),
-    rating: z.number().int().min(1).max(5),
+    category: z.enum(feedbackRatingCategories).optional(),
+    rating: z.number().int().min(1).max(5).optional(),
+    categoryRatings: categoryRatingsSchema.optional(),
     message: z.string().trim().min(10).max(3000),
     name: z.string().trim().max(100).default(""),
     email: z.string().trim().max(254).email().or(z.literal("")).default(""),
     shareIdentity: z.boolean().default(false),
   })
-  .strict();
+  .strict()
+  .superRefine((input, context) => {
+    if (!input.categoryRatings && (!input.category || input.rating === undefined)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Rate every feedback category or provide one legacy category rating.",
+        path: ["categoryRatings"],
+      });
+    }
+  });
 export const FeedbackFiltersSchema = z.object({
   category: z.enum(feedbackCategories).optional(),
   status: z.enum(feedbackStatuses).optional(),
@@ -39,6 +57,7 @@ export interface EventFeedbackRecord {
   payload_hash: string;
   category: (typeof feedbackCategories)[number];
   rating: number;
+  category_ratings: Partial<Record<(typeof feedbackRatingCategories)[number], number>>;
   message: string;
   name: string | null;
   email: string | null;

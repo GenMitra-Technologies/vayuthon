@@ -16,8 +16,13 @@ const admin = {
 let ip = 1;
 const payload = (extra = {}) => ({
   submissionId: crypto.randomUUID(),
-  category: "website_issue",
-  rating: 4,
+  categoryRatings: {
+    event_experience: 4,
+    registration: 4,
+    website_issue: 4,
+    suggestion: 4,
+    other: 4,
+  },
   message: "The schedule could be easier to find.",
   ...extra,
 });
@@ -112,6 +117,7 @@ test("Event feedback lifecycle, privacy, validation, isolation, and moderation",
     payload({ message: "          " }),
     payload({ rating: 6 }),
     payload({ category: "anything" }),
+    payload({ categoryRatings: { event_experience: 1, registration: 2, website_issue: 3, suggestion: 4, other: 6 } }),
     payload({ email: "bad-email" }),
     payload({ internal_notes: "injected" }),
   ])
@@ -125,6 +131,14 @@ test("Event feedback lifecycle, privacy, validation, isolation, and moderation",
   assert.equal(mockStorage.eventFeedback.length, 1);
   assert.equal(mockStorage.eventFeedback[0].user_id, null);
   assert.equal(mockStorage.eventFeedback[0].email, null);
+  assert.equal(mockStorage.eventFeedback[0].category, "all_categories");
+  assert.deepEqual(mockStorage.eventFeedback[0].category_ratings, {
+    event_experience: 4,
+    registration: 4,
+    website_issue: 4,
+    suggestion: 4,
+    other: 4,
+  });
   assert.equal(
     (
       await submit({
@@ -156,6 +170,7 @@ test("Event feedback lifecycle, privacy, validation, isolation, and moderation",
         payload({
           name: "Guest",
           email: "guest@example.com",
+          categoryRatings: undefined,
           category: "suggestion",
           rating: 2,
         }),
@@ -172,7 +187,13 @@ test("Event feedback lifecycle, privacy, validation, isolation, and moderation",
   const list = await listResponse.json();
   assert.equal(list.total, 2);
   assert.equal(list.stats.total, 3);
-  assert.equal(list.stats.ratings["4"], 2);
+  assert.equal(list.stats.ratings["4"], 10);
+  assert.equal(list.stats.categoryAverages.website_issue.average, 4);
+  assert.equal(list.stats.totalRatings, 11);
+  const registrationList = await (
+    await app.request("/api/admin/feedback?category=registration", { headers: admin }, env)
+  ).json();
+  assert.equal(registrationList.total, 2);
   assert.equal("payload_hash" in list.entries[0], false);
   assert.equal("submission_id" in list.entries[0], false);
   const id = list.entries[0].id;
@@ -269,6 +290,7 @@ test("Feedback paging and export cutoff keep later submissions out", async () =>
       payload_hash: "a".repeat(64),
       category: "other",
       rating: 3,
+      category_ratings: { other: 3 },
       message: "Paging test response.",
       name: null,
       email: null,
