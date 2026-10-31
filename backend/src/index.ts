@@ -15,6 +15,7 @@ import { coordinatorRouter } from './routes/coordinator.ts';
 import { onboarderRouter } from './routes/onboarder.ts';
 import { contentRouter } from './routes/content.ts';
 import { feedbackRouter } from './routes/feedback.ts';
+import { eventFeedbackRouter } from './routes/event-feedback.ts';
 import { leaderboardRouter } from './routes/leaderboard.ts';
 import { collegesRouter } from './routes/colleges.ts';
 import { rateLimiter } from './middleware/rate-limiter.ts';
@@ -143,6 +144,7 @@ app.route('/api/coordinator', coordinatorRouter);
 app.route('/api/onboarder', onboarderRouter);
 app.route('/api/content', contentRouter);
 app.route('/api/feedback', feedbackRouter);
+app.route('/api/event-feedback', eventFeedbackRouter);
 app.route('/api/leaderboard', leaderboardRouter);
 app.route('/api/colleges', collegesRouter);
 

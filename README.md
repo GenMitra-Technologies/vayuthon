@@ -201,3 +201,7 @@ Razorpay checkout receives the publishable `RAZORPAY_KEY_ID` from the Worker whe
   - Monospace Data & Tags: *Fira Code* (400 / 500)
 - **Grid**: Tactile 24px dot pattern with SVG radial gradient background.
 - **Shadows**: 3px–4px solid offset shadows (`box-shadow: 4px 4px 0px #0B0F19`).
+
+## Event & Website Feedback
+
+The `/event-feedback` page supports anonymous feedback and optional contact sharing. Administrators can review responses, save internal notes, filter and export CSV, and open or close collection from **Feedback Inbox** in the dashboard. Apply the new feedback migration before deployment; collection starts closed. See [setup and verification](docs/event-feedback.md).

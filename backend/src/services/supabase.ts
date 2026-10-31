@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import type { EventFeedbackRecord, FeedbackFilters } from '../types/event-feedback.ts';
 import {
   assignJudgesToSquads,
   computeGlobalLeaderboard,
@@ -41,6 +42,7 @@ const isUUID = (val: unknown): val is string =>
 
 // In-memory mock storage for local testing when Supabase keys are absent
 export const mockStorage = {
+  eventFeedback: [] as EventFeedbackRecord[],
   config: {
     edition_slug: '2026',
     year: 2026,
@@ -68,6 +70,7 @@ export const mockStorage = {
     spot_registration_fee: 0,
     spot_registration_payment_mode: 'both',
     project_feedback_enabled: false,
+    event_feedback_enabled: false,
     live_stream_url: '',
     live_stream_title: 'VAYUTHON 2026 Grand Finale & Main Dais Live Stream',
     live_stream_status: 'standby',
@@ -1371,6 +1374,66 @@ export class DatabaseService {
       recentSquads: [...teams].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 5).map((team) => ({ public_id: team.public_id || team.id, team_name: team.team_name, status: team.status, created_at: team.created_at })),
       recentVisitors: [...visitors].sort((a, b) => String(b.checked_in_at).localeCompare(String(a.checked_in_at))).slice(0, 5).map((visitor) => ({ public_id: visitor.public_id || visitor.id, full_name: visitor.full_name, payment_status: visitor.payment_status, checked_in_at: visitor.checked_in_at })),
     };
+  }
+
+  async recordEventFeedback(input: Pick<EventFeedbackRecord, 'edition_slug' | 'submission_id' | 'payload_hash' | 'category' | 'rating' | 'message' | 'name' | 'email' | 'user_id'>) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      // A unique key makes concurrent retries atomic without overwriting reviews.
+      const { data, error } = await this.client.from('event_feedback').insert(input).select('id').single();
+      if (!error) return { created: true, conflict: false };
+      if (error.code !== '23505') throw new Error('Could not save feedback. Please try again.');
+      const { data: existing, error: readError } = await this.client.from('event_feedback').select('payload_hash').eq('edition_slug', input.edition_slug).eq('submission_id', input.submission_id).single();
+      if (readError || !existing) throw new Error('Could not verify feedback submission. Please try again.');
+      return { created: false, conflict: existing.payload_hash !== input.payload_hash };
+    }
+    const existing = mockStorage.eventFeedback.find(row => row.edition_slug === input.edition_slug && row.submission_id === input.submission_id);
+    if (existing) return { created: false, conflict: existing.payload_hash !== input.payload_hash };
+    const now = new Date().toISOString();
+    mockStorage.eventFeedback.push({ ...input, id: crypto.randomUUID(), status: 'new', internal_notes: '', created_at: now, updated_at: now });
+    return { created: true, conflict: false };
+  }
+
+  async listEventFeedback(edition: string, filters: FeedbackFilters) {
+    this.assertCanExecute();
+    const offset = (filters.page - 1) * 50;
+    if (this.isLive && this.client) {
+      let query = this.client.from('event_feedback').select('id,edition_slug,category,rating,message,name,email,user_id,status,internal_notes,created_at,updated_at', { count: 'exact' }).eq('edition_slug', edition);
+      if (filters.before) query = query.lte('created_at', filters.before);
+      if (filters.category) query = query.eq('category', filters.category);
+      if (filters.status) query = query.eq('status', filters.status);
+      if (filters.rating) query = query.eq('rating', filters.rating);
+      const { data, count, error } = await query.order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + 49);
+      if (error) throw new Error('Could not load feedback.');
+      return { entries: data || [], total: count || 0 };
+    }
+    const rows = mockStorage.eventFeedback.filter(row => row.edition_slug === edition && (!filters.before || row.created_at <= filters.before) && (!filters.category || row.category === filters.category) && (!filters.status || row.status === filters.status) && (!filters.rating || row.rating === filters.rating)).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+    return { entries: rows.slice(offset, offset + 50).map(({ submission_id, payload_hash, ...row }) => row), total: rows.length };
+  }
+
+  async getEventFeedbackStats(edition: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.rpc('event_feedback_stats', { p_edition_slug: edition });
+      if (error) throw new Error('Could not load feedback summary.');
+      return data;
+    }
+    const rows = mockStorage.eventFeedback.filter(row => row.edition_slug === edition);
+    return { total: rows.length, average: rows.length ? rows.reduce((sum, row) => sum + row.rating, 0) / rows.length : null, ratings: Object.fromEntries([1, 2, 3, 4, 5].map(rating => [rating, rows.filter(row => row.rating === rating).length])) };
+  }
+
+  async reviewEventFeedback(edition: string, id: string, input: { status: EventFeedbackRecord['status']; internalNotes: string }) {
+    this.assertCanExecute();
+    const update = { status: input.status, internal_notes: input.internalNotes, updated_at: new Date().toISOString() };
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('event_feedback').update(update).eq('id', id).eq('edition_slug', edition).select('id,status,internal_notes,updated_at').maybeSingle();
+      if (error) throw new Error('Could not update feedback.');
+      return data;
+    }
+    const row = mockStorage.eventFeedback.find(row => row.id === id && row.edition_slug === edition);
+    if (!row) return null;
+    Object.assign(row, update);
+    return { id: row.id, ...update };
   }
 
   async getFeedbackTeam(token: string) {

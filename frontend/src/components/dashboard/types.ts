@@ -152,6 +152,7 @@ export type DashboardTab = DashboardSection; // Backwards-compatible alias
 export type AdminSubView =
   | 'dashboard'
   | 'squads'
+  | 'feedback'
   | 'leaderboard'
   | 'users'
   | 'visitors'

@@ -1,0 +1,16 @@
+---
+import Layout from '../layouts/Layout.astro';
+import EventFeedbackForm from '../components/EventFeedbackForm';
+---
+<Layout title="Event & Website Feedback — VAYUTHON" description="Share your VAYUTHON event experience, website issues, and suggestions with the organizing team.">
+  <section class="section-padding">
+    <div class="container" style="max-width: 900px;">
+      <div class="section-header" style="text-align:center;margin-bottom:32px;">
+        <span class="badge-tag badge-tag-orange">HELP US IMPROVE</span>
+        <h1 class="section-title">Event & Website Feedback</h1>
+        <p class="section-subtitle">Tell us about your experience and what we can improve for builders.</p>
+      </div>
+      <EventFeedbackForm client:load />
+    </div>
+  </section>
+</Layout>

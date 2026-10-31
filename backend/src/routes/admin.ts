@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { adminFeedbackRouter } from './event-feedback.ts';
 import { DatabaseService } from '../services/supabase.ts';
 import { parseToTimestamptz } from '../utils/timezone.ts';
 import { requireAuth } from '../middleware/auth.ts';
@@ -123,6 +124,7 @@ const sponsorPayload = (body: Record<string, unknown>, partial = false) => {
 
 // Strict Bearer Auth middleware for admin endpoints (supports Supabase admin JWT and ADMIN_API_TOKEN)
 adminRouter.use('*', requireAuth(['admin']));
+adminRouter.route('/feedback', adminFeedbackRouter);
 
 adminRouter.get('/visitors', async (c) => {
   try {

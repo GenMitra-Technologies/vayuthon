@@ -12,6 +12,7 @@ import AdminVisitorPanel from './admin/AdminVisitorPanel';
 import AdminPresentationPanel from './admin/AdminPresentationPanel';
 import AdminRedemptionsPanel from './admin/AdminRedemptionsPanel';
 import AdminLeaderboardPanel from './admin/AdminLeaderboardPanel';
+import AdminFeedbackPanel from './admin/AdminFeedbackPanel';
 
 interface Participant {
   name: string;
@@ -312,6 +313,7 @@ export default function AdminPanel({
       subtitle: 'View registered teams, team members, payment status, and project submissions.',
       showExport: true,
     },
+    feedback: { tag: 'EVENT FEEDBACK', title: 'Feedback Inbox', subtitle: 'Review event experiences, website issues, and suggestions.' },
     leaderboard: {
       tag: 'CAMPUS CLASH LEADERBOARD',
       title: 'College Leaderboard & Directory',
@@ -440,6 +442,7 @@ export default function AdminPanel({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {activeSubView !== 'feedback' && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -458,6 +461,7 @@ export default function AdminPanel({
             <span>⟳</span>
             <span>Refresh</span>
           </button>
+          )}
 
           {currentHeader.showExport && (
             <>
@@ -1403,6 +1407,7 @@ export default function AdminPanel({
       )}
 
       {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}
+      {activeSubView === 'feedback' && <AdminFeedbackPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'leaderboard' && <AdminLeaderboardPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'collections' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="collections" />}
 
