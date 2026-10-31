@@ -1,3 +1,4 @@
+import { seedRoundFixture } from './helpers/jury-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
@@ -39,6 +40,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
   await t.test('1. Evaluation Completeness: Missing Criteria, Invalid Scores, Partial Drafts & Overwrite Protection', async () => {
     // 1.1 Missing criteria cannot silently default to 0 for submission
     const missingInno = SubmitEvaluationInputSchema.safeParse({
+      roundId: '11111111-1111-4111-8111-111111111111',
       teamId: 'squad-1',
       status: 'submitted',
       scoreTechnicalDepth: 20,
@@ -52,6 +54,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
     assert.ok(missingInno.error.errors.some((e) => e.path.includes('scoreInnovation')));
 
     const missingTech = SubmitEvaluationInputSchema.safeParse({
+      roundId: '11111111-1111-4111-8111-111111111111',
       teamId: 'squad-1',
       status: 'submitted',
       scoreInnovation: 20,
@@ -64,6 +67,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
     assert.equal(missingTech.success, false, 'Missing technical depth on submission must fail validation');
 
     const missingImpact = SubmitEvaluationInputSchema.safeParse({
+      roundId: '11111111-1111-4111-8111-111111111111',
       teamId: 'squad-1',
       status: 'submitted',
       scoreInnovation: 20,
@@ -76,6 +80,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
     assert.equal(missingImpact.success, false, 'Missing scoreImpact on submission must fail validation');
 
     const missingDemo = SubmitEvaluationInputSchema.safeParse({
+      roundId: '11111111-1111-4111-8111-111111111111',
       teamId: 'squad-1',
       status: 'submitted',
       scoreInnovation: 20,
@@ -89,6 +94,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
 
     // 1.2 Out of bounds scores (<0 or >25) rejected
     const negativeScore = SubmitEvaluationInputSchema.safeParse({
+      roundId: '11111111-1111-4111-8111-111111111111',
       teamId: 'squad-1',
       status: 'submitted',
       scoreInnovation: -1,
@@ -102,6 +108,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
     assert.equal(negativeScore.success, false, 'Negative scores must fail validation');
 
     const overflowScore = SubmitEvaluationInputSchema.safeParse({
+      roundId: '11111111-1111-4111-8111-111111111111',
       teamId: 'squad-1',
       status: 'submitted',
       scoreInnovation: 26,
@@ -116,6 +123,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
 
     // 1.3 Missing/short feedback (<5 chars) rejected on submission
     const shortFeedback = SubmitEvaluationInputSchema.safeParse({
+      roundId: '11111111-1111-4111-8111-111111111111',
       teamId: 'squad-1',
       status: 'submitted',
       scoreInnovation: 20,
@@ -130,6 +138,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
 
     // 1.4 Valid partial draft saving: allowed with incomplete criteria and notes
     const validDraftParse = SubmitEvaluationInputSchema.safeParse({
+      roundId: '11111111-1111-4111-8111-111111111111',
       teamId: 'squad-1',
       status: 'draft',
       scoreInnovation: 22,
@@ -141,6 +150,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
 
     // 1.5 Valid complete submission passes
     const validSubParse = SubmitEvaluationInputSchema.safeParse({
+      roundId: '11111111-1111-4111-8111-111111111111',
       teamId: 'squad-1',
       status: 'submitted',
       scoreInnovation: 22,
@@ -471,8 +481,10 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
     await db.assignStaffToTeam(t3.id, judge1.user.id, 'jury');
     await db.assignStaffToTeam(t3.id, judge2.user.id, 'jury');
 
+    const round = await seedRoundFixture(db,{ kind:'final',teamIds:[t1.id,t2.id,t3.id],judgeIds:[judge1.user.id,judge2.user.id] });
     for (const [tRec, s1, s2] of [[t1, 24, 25], [t2, 22, 23], [t3, 20, 21]]) {
       await db.submitEvaluation(judge1.user.id, '2026', {
+        roundId: round.id,
         teamId: tRec.id,
         status: 'submitted',
         scoreInnovation: s1,
@@ -485,6 +497,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
         notesPrivate: 'Confidential judge assessment: possible IP overlap with commercial drone.',
       });
       await db.submitEvaluation(judge2.user.id, '2026', {
+        roundId: round.id,
         teamId: tRec.id,
         status: 'submitted',
         scoreInnovation: s2,
@@ -504,8 +517,10 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
       allow_fallback_reviews_to_qualify: true,
     });
 
+    await db.juryAction('2026','system_admin','close',{kind:'final',reason:'Shared panel completed all final reviews.'});
     // Lock podium
     const lock = await db.lockPodiumWinners('admin-user-id', '2026', {
+      decisionReason: 'Confirm verified final scores.',
       confirmedWinners: [
         { teamId: t1.id, rank: 1, prizeId: 'prz-1' },
         { teamId: t2.id, rank: 2, prizeId: 'prz-2' },

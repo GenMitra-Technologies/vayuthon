@@ -205,3 +205,7 @@ Razorpay checkout receives the publishable `RAZORPAY_KEY_ID` from the Worker whe
 ## Event & Website Feedback
 
 The `/event-feedback` page supports anonymous feedback and optional contact sharing. Administrators can review responses, save internal notes, filter and export CSV, and open or close collection from **Feedback Inbox** in the dashboard. Apply the new feedback migration before deployment; collection starts closed. See [setup and verification](docs/event-feedback.md).
+
+## Jury Rounds & Winners
+
+Judging now uses separate floor and final rounds. Floor scores choose finalists; a shared final panel receives fresh scorecards, and only final scores determine the winner ranking. Administrators close rounds, confirm finalists, record decisions, lock winners, and publish results through **Jury Rounds & Winners**. Existing scorecards are preserved in a read-only legacy round. See the [organizer guide and migration notes](docs/jury-workflow.md).

@@ -1,3 +1,4 @@
+import { seedRoundFixture } from './helpers/jury-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseService, mockStorage } from '../src/services/supabase.ts';
@@ -195,50 +196,28 @@ test('New Features: Full Lifecycle Suite', async (t) => {
   });
 
   // 5. GRAND FINALE JURY DELIBERATION
-  await t.test('5. Grand Finale Jury Deliberation: Init, Radar Diagnostics, Vote, and Podium Certification', async () => {
-    mockStorage.config.status = 'FINAL_JURY';
-    // Seed 2nd squad
-    mockStorage.teams.push({
-      id: 'squad-feat-test-2',
-      name: 'CyberShield AI',
-      edition_slug: '2026',
-      status: 'confirmed',
-      track: 'Blockchain & Cybersecurity',
-      table_number: 'Desk C-02',
-    });
-
-    // Admin initializes deliberation for top 2 contenders
-    const session = await db.initJuryDeliberation('2026', [squadId, 'squad-feat-test-2'], 'Final Deliberation War Room');
-    assert.equal(session.status, 'active');
-    assert.equal(session.top_squad_ids.length, 2);
-
-    // Current deliberation view
-    const current = await db.getCurrentJuryDeliberation('2026');
-    assert.ok(current);
-    assert.equal(current.topSquads.length, 2);
-    assert.ok(current.topSquads[0].metrics.innovation > 0);
-
-    // Judges cast head-to-head votes
-    const vote1 = await db.castJuryDeliberationVote(session.id, 'judge-1', squadId, 'Outstanding hardware autonomous test flight.');
-    assert.equal(vote1.selected_squad_id, squadId);
-
-    // Certify podium
-    const certified = await db.certifyJuryDeliberation(
-      session.id,
-      [
-        { squadId, rank: 1, title: 'Grand Winner - Cash Award' },
-        { squadId: 'squad-feat-test-2', rank: 2, title: 'Runner Up' },
-        { squadId: 'squad-feat-test-2', rank: 3, title: '2nd Runner Up' },
-      ],
-      'lead-jury-user-1'
-    );
-
-    assert.equal(certified.status, 'certified');
-    assert.equal(certified.certified_podium.length, 3);
+  await t.test('5. Grand Finale Jury Deliberation uses real scores and confirms a distinct podium', async () => {
+    mockStorage.config.status='FINAL_JURY';
+    const ids=[squadId,crypto.randomUUID(),crypto.randomUUID()];
+    for (const [i,id] of ids.slice(1).entries()) mockStorage.teams.push({id,team_name:`Finalist ${i}`,edition_slug:'2026',status:'confirmed',domain_tags:[]});
+    for (const id of ['judge-1','judge-2']) if(!mockStorage.profiles.some(p=>p.id===id)) mockStorage.profiles.push({id,role:'judge',email:`${id}@example.com`,full_name:id,expertise_domains:[]});
+    const round=await seedRoundFixture(db,{kind:'final',teamIds:ids,judgeIds:['judge-1','judge-2'],status:'closed'});
+    ids.forEach((team_id,i)=>['judge-1','judge-2'].forEach(judge_id=>mockStorage.evaluations.push({id:crypto.randomUUID(),edition_slug:'2026',round_id:round.id,team_id,judge_id,status:'submitted',score_innovation:24-i,score_feasibility:24-i,score_presentation:24-i,score_impact:24-i,total_score:96-i*4})));
+    const session=await db.initJuryDeliberation('2026',ids,'Final deliberation');
+    const current=await db.getCurrentJuryDeliberation('2026');
+    assert.equal(current.topSquads.length,3);assert.equal(current.topSquads[0].metrics.innovation,9.6);
+    await db.castJuryDeliberationVote(session.id,'judge-1',ids[0],'Excellent working demonstration.');
+    assert.equal((await db.getCurrentJuryDeliberation('2026')).votesCount,1);
+    const podium=ids.map((squadId,i)=>({squadId,rank:i+1,title:`Place ${i+1}`,prizeId:`prz-${i+1}`}));
+    const result=await db.certifyJuryDeliberation(session.id,podium,'system_admin','Verified final panel recommendation.');
+    assert.equal(result.podiumLock.is_published,false);
+    assert.equal((await db.getCurrentJuryDeliberation('2026')).status,'certified');
   });
 
   // 6. EVENT LIFECYCLE STAGES VERIFICATION
   await t.test('6. Event Lifecycle Stages: Strict Feature Gating by Stage', async () => {
+    mockStorage.podiumLocks.length=0; mockStorage.juryDeliberations.length=0;
+    const round=await seedRoundFixture(db,{kind:'floor'});
     // 6.1: REGISTRATION_OPEN stage
     await db.updateConfig('2026', { status: 'REGISTRATION_OPEN' });
     let cfg = await db.getEventConfig('2026');
@@ -248,6 +227,7 @@ test('New Features: Full Lifecycle Suite', async (t) => {
     await assert.rejects(
       async () => {
         await db.submitEvaluation('judge-stage-test', '2026', {
+          roundId: round.id,
           teamId: squadId,
           scoreInnov: 20,
           scoreFeas: 20,
@@ -302,7 +282,7 @@ test('New Features: Full Lifecycle Suite', async (t) => {
       async () => {
         await db.initJuryDeliberation('2026', [squadId, 'squad-feat-test-2']);
       },
-      /Jury deliberation is only permitted during FINAL_JURY or EVALUATION stages/
+      /Close final judging before deliberation/
     );
 
     // In DEVELOPMENT, digital credentials generation must be locked
@@ -317,6 +297,7 @@ test('New Features: Full Lifecycle Suite', async (t) => {
     await assert.rejects(
       async () => {
         await db.submitEvaluation('judge-stage-test', '2026', {
+          roundId: round.id,
           teamId: squadId,
           scoreInnov: 20,
           scoreFeas: 20,
@@ -346,6 +327,7 @@ test('New Features: Full Lifecycle Suite', async (t) => {
 
     // Evaluation succeeds during EVALUATION stage
     const evalResult = await db.submitEvaluation('judge-stage-test', '2026', {
+      roundId: round.id,
       teamId: squadId,
       scoreInnovation: 22,
       scoreFeasibility: 23,

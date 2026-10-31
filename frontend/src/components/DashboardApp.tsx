@@ -681,7 +681,7 @@ export default function DashboardApp() {
   const handleSaveEvaluation = async (
     teamId: string,
     status: 'draft' | 'submitted' = 'submitted',
-    structuredFeedback?: { strengths?: string; improvements?: string; nextSteps?: string }
+    structuredFeedback?: { strengths?: string; improvements?: string; nextSteps?: string; correctionReason?: string }
   ) => {
     if (!token) return;
     setStatusMsg(null);
@@ -711,6 +711,8 @@ export default function DashboardApp() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
+          roundId: judgeTeams.find(t => t.id === teamId)?.roundId,
+          correctionReason: structuredFeedback?.correctionReason || undefined,
           teamId,
           scoreInnovation: Number(scoreInnov),
           scoreFeasibility: Number(scoreFeas),

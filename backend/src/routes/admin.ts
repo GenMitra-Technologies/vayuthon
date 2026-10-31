@@ -1,3 +1,4 @@
+import { juryWorkflowRouter } from './jury-workflow.ts';
 import { Hono } from 'hono';
 import { adminFeedbackRouter } from './event-feedback.ts';
 import { DatabaseService } from '../services/supabase.ts';
@@ -125,6 +126,7 @@ const sponsorPayload = (body: Record<string, unknown>, partial = false) => {
 // Strict Bearer Auth middleware for admin endpoints (supports Supabase admin JWT and ADMIN_API_TOKEN)
 adminRouter.use('*', requireAuth(['admin']));
 adminRouter.route('/feedback', adminFeedbackRouter);
+adminRouter.route('/jury-workflow', juryWorkflowRouter);
 
 adminRouter.get('/visitors', async (c) => {
   try {
@@ -214,6 +216,7 @@ adminRouter.get('/registrations', async (c) => {
       evaluations: (t.evaluations || []).map((evaluation: any) => ({
         id: evaluation.id,
         judgeId: evaluation.judge_id,
+        roundKind: evaluation.round?.kind || 'legacy',
         totalScore: evaluation.total_score,
         status: evaluation.status,
         updatedAt: evaluation.updated_at,
@@ -1426,7 +1429,8 @@ adminRouter.post('/deliberation/init', async (c) => {
       editionSlug,
       parsed.data.topSquadIds,
       parsed.data.title,
-      user.id
+      user.id,
+      parsed.data.reason
     );
 
     return c.json({ success: true, session });
@@ -1469,7 +1473,9 @@ adminRouter.post('/deliberation/certify', async (c) => {
     const session = await db.certifyJuryDeliberation(
       parsed.data.deliberationId,
       parsed.data.podium,
-      user.id
+      user.id,
+      parsed.data.decisionReason,
+      c.env.EDITION_SLUG || '2026'
     );
 
     return c.json({ success: true, session, message: 'Grand Finale podium successfully certified!' });

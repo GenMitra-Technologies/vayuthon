@@ -27,16 +27,15 @@ judgeRouter.get('/teams', async (c) => {
         teams: [],
       });
     }
-    if (c.req.query('summary') === 'true') {
-      const teamIds = await db.listAssignedTeamIds(user.id, 'jury');
-      return c.json({ success: true, stageOpen: true, totalTeams: teamIds.length, teams: [] });
-    }
-    const teams = await db.listTeamsForJudge(user.id);
+    const { round } = await db.juryWorkflow().context(editionSlug, config.status);
+    const teams = await db.listTeamsForJudge(user.id, editionSlug);
+    if (c.req.query('summary') === 'true') return c.json({ success: true, stageOpen: round.status === 'open', round, totalTeams: teams.length, teams: [] });
     const stageContext = await db.getJudgeStageAssignment(user.id, editionSlug);
 
     return c.json({
       success: true,
-      stageOpen: true,
+      stageOpen: round.status === 'open',
+      round,
       totalTeams: teams.length,
       stageAssignment: stageContext,
       teams: teams.map((t: any) => ({
@@ -50,6 +49,9 @@ judgeRouter.get('/teams', async (c) => {
         matchedExpertise: t.matchedExpertise || [],
         submission: t.submissions?.[0] || null,
         myEvaluation: t.myEvaluation || null,
+        roundId: round.id,
+        roundKind: round.kind,
+        roundStatus: round.status,
       })),
     });
   } catch (err: any) {
@@ -104,7 +106,7 @@ judgeRouter.post('/evaluate', async (c) => {
       message.includes('FINAL_JURY') ||
       message.includes('not assigned') ||
       message.includes('Conflict of interest');
-    return c.json({ success: false, error: message }, isAccessDenied ? 403 : 500);
+    return c.json({ success: false, error: message }, isAccessDenied ? 403 : 409);
   }
 });
 
@@ -143,7 +145,8 @@ judgeRouter.post('/deliberation/vote', async (c) => {
       parsed.data.deliberationId,
       user.id,
       parsed.data.selectedSquadId,
-      parsed.data.rationale
+      parsed.data.rationale,
+      c.env.EDITION_SLUG || '2026'
     );
 
     return c.json({ success: true, vote });

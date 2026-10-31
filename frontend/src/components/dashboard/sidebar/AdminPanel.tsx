@@ -1,3 +1,4 @@
+import AdminJuryWorkflow from './admin/AdminJuryWorkflow';
 import React, { useState } from 'react';
 import type { AdminSubView } from '../types';
 import AdminConfigPanel from './admin/AdminConfigPanel';
@@ -53,6 +54,7 @@ interface SquadRegistration {
   evaluations?: Array<{
     id: string;
     judgeId: string;
+    roundKind?: string;
     totalScore: number | string;
     status: string;
     updatedAt?: string;
@@ -393,9 +395,9 @@ export default function AdminPanel({
       showExport: false,
     },
     deliberation: {
-      tag: 'FINAL WINNERS SELECTION',
-      title: 'Final Winners Selection',
-      subtitle: 'Review top team scores, compare judges’ votes, and confirm final champions.',
+      tag: 'JURY ROUNDS & RESULTS',
+      title: 'Jury Rounds & Winners',
+      subtitle: 'Run floor evaluation, confirm finalists, score the final, and publish verified winners.',
       showExport: false,
     },
     redemptions: {
@@ -442,7 +444,7 @@ export default function AdminPanel({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          {activeSubView !== 'feedback' && (
+          {!['feedback', 'deliberation'].includes(activeSubView) && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -1155,7 +1157,7 @@ export default function AdminPanel({
                                   <div style={{ fontSize: '10px', fontWeight: 800, color: '#047857', fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px' }}>JURY SCORECARDS ({evaluations.length})</div>
                                   {evaluations.length === 0 ? <div style={{ fontSize: '11px', color: '#64748B' }}>No scorecards submitted yet.</div> : evaluations.map((evaluation) => (
                                     <div key={evaluation.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'center', background: evaluation.status === 'submitted' ? '#ECFDF5' : '#F8FAFC', border: `1px solid ${evaluation.status === 'submitted' ? '#A7F3D0' : '#CBD5E1'}`, borderRadius: '6px', padding: '7px 9px', marginBottom: '5px', flexWrap: 'wrap' }}>
-                                      <div><strong style={{ fontSize: '11px' }}>{evaluation.judge?.fullName || evaluation.judge?.email || 'Assigned judge'}</strong><div style={{ fontSize: '10px', color: '#64748B' }}>{evaluation.status === 'submitted' ? 'Submitted' : 'Draft'}{evaluation.updatedAt ? ` · ${new Date(evaluation.updatedAt).toLocaleString()}` : ''}</div></div>
+                                      <div><strong style={{ fontSize: '11px' }}>{evaluation.judge?.fullName || evaluation.judge?.email || 'Assigned judge'}</strong><div style={{ fontSize: '10px', color: '#64748B' }}>{evaluation.roundKind || 'legacy'} · {evaluation.status === 'submitted' ? 'Submitted' : 'Draft'}{evaluation.updatedAt ? ` · ${new Date(evaluation.updatedAt).toLocaleString()}` : ''}</div></div>
                                       <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', fontWeight: 800, color: evaluation.status === 'submitted' ? '#047857' : '#475569' }}>{Number(evaluation.totalScore || 0)}/100</span>
                                     </div>
                                   ))}
@@ -1433,7 +1435,7 @@ export default function AdminPanel({
 
       {/* SUBVIEW 9: LIVE PRESENTATION & PEER RANKING */}
       {activeSubView === 'presentation' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="stages" viewMode="presentation" />}
-      {activeSubView === 'deliberation' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="deliberation" viewMode="deliberation" />}
+      {activeSubView === 'deliberation' && <AdminJuryWorkflow apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'redemptions' && <AdminRedemptionsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'credentials' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="podium" viewMode="credentials" />}
     </div>

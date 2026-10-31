@@ -224,6 +224,7 @@ export const SubmitProjectInputSchema = z.object({
 
 export const SubmitEvaluationInputSchema = z
   .object({
+    roundId: z.string().uuid(),
     teamId: z.string().min(1).optional(),
     squadId: z.string().min(1).optional(),
     stageId: z.string().optional(),
@@ -349,6 +350,8 @@ export const AutoAssignJudgesSchema = z.object({
 export type AutoAssignJudgesInput = z.infer<typeof AutoAssignJudgesSchema>;
 
 export const LockPodiumSchema = z.object({
+  decisionReason: z.string().trim().min(5).max(2000),
+  deliberationId: z.string().uuid().optional(),
   rubricVersion: z.string().default('v1-standard-100'),
   scoringMethod: z.string().default('calibrated_jury_mean_with_standard_tiebreaks'),
   confirmedWinners: z.array(
@@ -461,6 +464,7 @@ export type GenerateCredentialsInput = z.infer<typeof GenerateCredentialsSchema>
 
 // --- Final Stage Deliberation Matrix & Head-to-Head Comparison ---
 export const InitDeliberationSchema = z.object({
+  reason: z.string().trim().min(5).max(2000).default('Organizer started final jury deliberation.'),
   topSquadIds: z.array(z.string().min(1)).min(2).max(10),
   title: z.string().min(2).max(100).default('Grand Finale Jury Deliberation'),
 });
@@ -474,8 +478,10 @@ export const DeliberationVoteSchema = z.object({
 export type DeliberationVoteInput = z.infer<typeof DeliberationVoteSchema>;
 
 export const CertifyDeliberationSchema = z.object({
+  decisionReason: z.string().trim().min(5).max(2000),
   deliberationId: z.string().min(1),
   podium: z.array(z.object({
+    prizeId: z.string().uuid(),
     squadId: z.string().min(1),
     rank: z.number().int().min(1).max(3),
     title: z.string().min(1),

@@ -24,7 +24,7 @@ interface JudgeSuiteProps {
   onSaveEvaluation: (
     teamId: string,
     status?: 'draft' | 'submitted',
-    structuredFeedback?: { strengths?: string; improvements?: string; nextSteps?: string }
+    structuredFeedback?: { strengths?: string; improvements?: string; nextSteps?: string; correctionReason?: string }
   ) => void;
 }
 
@@ -85,9 +85,13 @@ export default function JudgeSuite({
   const [sortBy, setSortBy] = useState<'floor' | 'pending' | 'name'>('floor');
 
   // Structured Feedback state
+  const [correctionReason, setCorrectionReason] = useState('');
   const [strengths, setStrengths] = useState('');
   const [improvements, setImprovements] = useState('');
   const [nextSteps, setNextSteps] = useState('');
+
+  useEffect(() => setCorrectionReason(''), [evaluatingTeamId]);
+  useEffect(() => { setEvaluatingTeamId(null); setCorrectionReason(''); }, [judgeTeams[0]?.roundId]);
 
   // 5-Minute In-Person Table Evaluation Timer
   const [timerSeconds, setTimerSeconds] = useState(300); // 5 mins
@@ -176,13 +180,13 @@ export default function JudgeSuite({
         <div className="judge-locked-icon" aria-hidden="true">⌁</div>
         <div>
           <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#FF5500', fontWeight: 800 }}>
-            EVALUATION NOT STARTED
+            SCORING UNAVAILABLE
           </div>
           <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', margin: '4px 0 8px' }}>
-            Table evaluation has not started yet
+            This evaluation round is not open
           </h2>
           <p style={{ color: '#64748B', fontSize: '13.5px' }}>
-            Table-by-table scoring will unlock when organizers open the judging stage. Your assigned team tables will appear here automatically.
+            Organizers must open the evaluation round before marks can be entered. Use Final Winners Selection for deliberation when final scoring has closed.
           </p>
         </div>
       </section>
@@ -237,6 +241,7 @@ export default function JudgeSuite({
 
   return (
     <div className="judge-workspace" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div className="dashboard-panel" style={{ padding: 16 }}><strong>{judgeTeams[0]?.roundKind === 'final' ? 'Final jury · fresh scorecards' : 'Floor evaluation · shortlist round'}</strong><p style={{ fontSize: 13 }}>Floor and final marks are stored separately. Only submitted scorecards count. Corrections to submitted marks require a reason.</p></div>
       {/* Grand Finale Jury Deliberation Ballot (When Active) */}
       {deliberationSession && deliberationSession.status === 'active' && (
         <div style={{
@@ -1056,6 +1061,7 @@ export default function JudgeSuite({
                     />
                   </div>
 
+                  {isSubmitted && <label style={{ display: 'grid', gap: 8, fontSize: 13 }}>Correction reason (required when changing a submitted scorecard)<textarea value={correctionReason} maxLength={500} rows={2} onChange={e => setCorrectionReason(e.target.value)} /></label>}
                   {/* Total & Action Buttons */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                     <div style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 800, fontSize: '18px', color: '#1E1B4B' }}>
@@ -1077,7 +1083,7 @@ export default function JudgeSuite({
                           onSaveEvaluation(t.id, 'draft', {
                             strengths,
                             improvements,
-                            nextSteps,
+                            nextSteps, correctionReason,
                           })
                         }
                         style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#B45309', fontWeight: 700, cursor: 'pointer', fontSize: '12px' }}
@@ -1092,7 +1098,7 @@ export default function JudgeSuite({
                           onSaveEvaluation(t.id, 'submitted', {
                             strengths,
                             improvements,
-                            nextSteps,
+                            nextSteps, correctionReason,
                           });
                         }}
                         className="btn-builder"

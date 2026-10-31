@@ -1,0 +1,257 @@
+.jury-workflow {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  color: #0b0f19;
+}
+.jury-workflow h3,
+.jury-workflow h4 {
+  margin: 0;
+  font-weight: 800;
+}
+.jury-workflow p {
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 10px 0;
+}
+.jury-intro,
+.jury-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.jury-card {
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  min-width: 0;
+}
+.jury-progress {
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.jury-progress li {
+  padding: 12px;
+  background: #f1f5f9;
+  border-radius: 8px;
+  font-size: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.jury-progress li.complete {
+  background: #ecfdf5;
+  color: #047857;
+}
+.jury-progress li span {
+  font-weight: 800;
+}
+.jury-guide {
+  padding: 18px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.jury-guide summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.jury-guide ol {
+  padding-left: 22px;
+}
+.jury-guide li {
+  margin-top: 10px;
+}
+.jury-reason {
+  display: grid;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 20px;
+  background: #eef2ff;
+  border-radius: 10px;
+}
+.jury-workflow textarea,
+.jury-workflow select,
+.jury-workflow input[type="number"] {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-sizing: border-box;
+  font: inherit;
+  background: white;
+  color: #0b0f19;
+}
+.jury-workflow label {
+  font-size: 12px;
+}
+.jury-workflow small,
+.jury-muted {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 400;
+}
+.jury-actions {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.jury-actions label {
+  display: grid;
+  gap: 8px;
+  max-width: 220px;
+}
+.jury-state {
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #f1f5f9;
+  text-transform: capitalize;
+}
+.jury-state.open {
+  background: #ecfdf5;
+  color: #047857;
+}
+.jury-state.closed {
+  background: #fff7ed;
+  color: #9a3412;
+}
+.jury-table-wrap {
+  overflow: auto;
+  margin: 16px 0;
+  max-height: 420px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+.jury-workflow table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+.jury-workflow caption {
+  padding: 12px;
+  text-align: left;
+  font-weight: 700;
+  background: #f8fafc;
+}
+.jury-workflow td,
+.jury-workflow th {
+  padding: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.jury-workflow thead {
+  background: #f8fafc;
+}
+.jury-panel-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.jury-panel-list label {
+  display: flex;
+  gap: 8px;
+  align-items: start;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+.jury-panel-list small {
+  display: block;
+  margin-top: 5px;
+}
+.jury-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.jury-workflow input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #4f46e5;
+  flex-shrink: 0;
+}
+.jury-winner {
+  display: grid;
+  grid-template-columns: 80px 1fr 1fr;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+}
+.jury-winner label {
+  display: grid;
+  gap: 8px;
+}
+.jury-warning {
+  padding: 14px;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 12px;
+  margin: 16px 0;
+}
+.jury-error {
+  background: #fef2f2;
+  color: #b91c1c;
+  padding: 14px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.jury-success {
+  background: #ecfdf5;
+  color: #047857;
+  padding: 14px;
+  border-radius: 8px;
+}
+.jury-deliberation {
+  padding: 16px;
+  background: #eef2ff;
+  border-radius: 8px;
+  margin-top: 16px;
+  font-size: 13px;
+}
+.jury-workflow .btn-builder-orange,
+.jury-workflow .btn-builder-white {
+  padding: 10px 14px;
+  font-size: 12px;
+}
+.jury-workflow button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.jury-workflow :is(button, select, textarea, input, summary):focus-visible {
+  outline: 3px solid #4f46e5;
+  outline-offset: 3px;
+}
+@media (max-width: 800px) {
+  .jury-progress {
+    grid-template-columns: 1fr 1fr;
+  }
+  .jury-card {
+    padding: 16px;
+  }
+  .jury-winner {
+    grid-template-columns: 1fr;
+  }
+  .jury-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .jury-actions label {
+    max-width: none;
+  }
+}

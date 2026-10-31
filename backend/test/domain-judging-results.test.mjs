@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
-import { DatabaseService } from '../src/services/supabase.ts';
+import { seedRoundFixture } from './helpers/jury-fixtures.mjs';
+import { DatabaseService, mockStorage } from '../src/services/supabase.ts';
 import { computeGlobalLeaderboard } from '../src/services/scoring-engine.ts';
 import { authRouter } from '../src/routes/auth.ts';
 import { squadRouter } from '../src/routes/squad.ts';
@@ -52,6 +53,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     calibration_policy_approved: true,
     allow_fallback_reviews_to_qualify: true,
   });
+  const roundId = (await db.juryWorkflow().state('2026')).rounds.find(r => r.kind === 'final').id;
   const initialConfig = await db.getEventConfig('2026');
   assert.equal(initialConfig.status, 'FINAL_JURY');
 
@@ -225,6 +227,8 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     mockEnv
   );
 
+  await db.updateConfig('2026',{status:'EVALUATION'});
+  await seedRoundFixture(db,{kind:'floor'});
   await t.test('Phase 1: Deterministic Domain-Matched Judge Assignment & Workload Balancing', async () => {
     const autoAssignRes = await app.request(
       '/api/admin/judging/auto-assign',
@@ -266,6 +270,9 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     assert.ok(team2JudgeIds.includes(judgeAI.user.id), 'Team 2 should match AI judge');
   });
 
+  await db.updateConfig('2026',{status:'FINAL_JURY'});
+  await seedRoundFixture(db, { kind: 'final', teamIds: [team1.id,team2.id,team3.id], judgeIds: [judgeAI.user.id,judgeRobo.user.id,judgeCyber.user.id,judgeGeneral.user.id] });
+
   await t.test('Phase 1: Conflict of Interest Prevention (Judges Scoring Own Squad)', async () => {
     // Register judge with same organization as Team 1 participant ('IIT Madras')
     const conflictedJudge = await db.signUpUser({
@@ -283,6 +290,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     await assert.rejects(
       async () => {
         await db.submitEvaluation(conflictedJudge.user.id, '2026', {
+          roundId,
           teamId: team1.id,
           status: 'submitted',
           scoreInnovation: 20,
@@ -322,6 +330,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeAI.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team1.id,
           status: 'submitted',
           scoreInnovation: 30, // Exceeds 25 max
@@ -345,6 +354,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${unassignedJudge.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team1.id,
           status: 'submitted',
           scoreInnovation: 20,
@@ -369,6 +379,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeAI.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team1.id,
           status: 'draft',
           scoreInnovation: 24,
@@ -399,6 +410,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeAI.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team1.id,
           status: 'submitted',
           scoreInnovation: 24,
@@ -421,6 +433,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeAI.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team1.id,
           status: 'submitted',
           scoreInnovation: 24,
@@ -446,6 +459,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeAI.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team1.id,
           status: 'submitted',
           scoreInnovation: 24,
@@ -469,6 +483,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeAI.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team1.id,
           status: 'submitted',
           scoreInnovation: 20, // Modified score
@@ -482,7 +497,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
       },
       mockEnv
     );
-    assert.equal(silentOverwriteRes.status, 500);
+    assert.equal(silentOverwriteRes.status, 409);
     const silentErr = await silentOverwriteRes.json();
     assert.ok(silentErr.error.includes('correction reason'), 'Must require auditable correction reason');
 
@@ -493,6 +508,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeAI.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team1.id,
           status: 'submitted',
           scoreInnovation: 24,
@@ -517,6 +533,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeRobo.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team1.id,
           status: 'submitted',
           scoreInnovation: 23,
@@ -541,6 +558,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeCyber.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team2.id,
           status: 'submitted',
           scoreInnovation: 22,
@@ -563,6 +581,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeAI.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team2.id,
           status: 'submitted',
           scoreInnovation: 21,
@@ -586,6 +605,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeRobo.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team3.id,
           status: 'submitted',
           scoreInnovation: 18,
@@ -608,6 +628,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeGeneral.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team3.id,
           status: 'submitted',
           scoreInnovation: 19,
@@ -695,6 +716,17 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     assert.equal(lateVoteRes.status, 403, 'Late voting when window closed must be rejected');
   });
 
+  // Every finalist is evaluated by the shared final panel. Extra panel
+  // scorecards use the established mean so the ranking assertions stay exact.
+  for (const [team, average] of [[team1,95],[team2,88],[team3,74]]) {
+    for (const judge of [judgeAI,judgeRobo,judgeCyber,judgeGeneral]) {
+      if (!mockStorage.evaluations.some(e => e.round_id===roundId && e.team_id===team.id && e.judge_id===judge.user.id)) {
+        await db.submitEvaluation(judge.user.id,'2026',{ roundId,teamId:team.id,status:'submitted',scoreInnovation:average/4,scoreFeasibility:average/4,scorePresentation:average/4,scoreImpact:average/4,feedbackStrengths:'Verified final demonstration',feedbackImprovements:'Add more integration tests',feedbackNextSteps:'Run supervised field trials' });
+      }
+    }
+  }
+  await db.juryAction('2026','system_admin','close',{kind:'final',reason:'All final panel scorecards completed.'});
+
   await t.test('Phase 5: Global Leaderboard, Calibration Diagnostics & 5-Tier Tie-Breaking', async () => {
     const lbRes = await app.request(
       '/api/admin/scoring/leaderboard',
@@ -741,6 +773,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     ];
     const evals = [
       {
+        roundId,
         teamId: 'squad-y',
         status: 'submitted',
         judgeId: 'j1',
@@ -751,6 +784,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         totalScore: 90,
       },
       {
+        roundId,
         teamId: 'squad-x',
         status: 'submitted',
         judgeId: 'j2',
@@ -814,6 +848,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
         body: JSON.stringify({
+          decisionReason: 'Verified shared final panel ranking.',
           confirmedWinners: [
             { teamId: team1.id, rank: 1, prizeId: 'prz-foreign-999' },
             { teamId: team2.id, rank: 2, prizeId: 'prz-2' },
@@ -825,7 +860,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     );
     assert.equal(invalidPrizeLockRes.status, 400);
     const invalidPrizeData = await invalidPrizeLockRes.json();
-    assert.ok(invalidPrizeData.error.includes('Invalid prize ID'), 'Must reject foreign edition prize ID');
+    assert.ok(invalidPrizeData.error.includes('prizes must belong'), 'Must reject foreign edition prize ID');
 
     // 3. Lock Official Podium Atomically with Valid 2026 Edition Prizes
     const lockRes = await app.request(
@@ -834,6 +869,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
         body: JSON.stringify({
+          decisionReason: 'Verified shared final panel ranking.',
           confirmedWinners: [
             { teamId: team1.id, rank: 1, prizeId: 'prz-1' },
             { teamId: team2.id, rank: 2, prizeId: 'prz-2' },
@@ -859,6 +895,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
         body: JSON.stringify({
+          decisionReason: 'Verified shared final panel ranking.',
           confirmedWinners: [
             { teamId: team1.id, rank: 1, prizeId: 'prz-1' },
             { teamId: team2.id, rank: 2, prizeId: 'prz-2' },
@@ -877,6 +914,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judgeAI.token}` },
         body: JSON.stringify({
+          roundId,
           teamId: team1.id,
           status: 'submitted',
           scoreInnovation: 20,
@@ -891,7 +929,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
       },
       mockEnv
     );
-    assert.equal(evalAfterLockRes.status, 500);
+    assert.equal(evalAfterLockRes.status, 409);
     const evalAfterLockData = await evalAfterLockRes.json();
     assert.ok(evalAfterLockData.error.includes('podium is locked'), 'Must reject score modification after podium lock');
   });
@@ -949,6 +987,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
         body: JSON.stringify({
+          decisionReason: 'Verified shared final panel ranking.',
           confirmedWinners: [
             { teamId: team1.id, rank: 1, prizeId: 'prz-1' },
             { teamId: team2.id, rank: 2, prizeId: 'prz-2' },
@@ -1001,7 +1040,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     const fbDataUnlocked = await fbResUnlocked.json();
     assert.equal(fbDataUnlocked.success, true);
     assert.equal(fbDataUnlocked.gateOpen, true);
-    assert.equal(fbDataUnlocked.scorecards.length, 2, 'Team 1 should receive 2 judge scorecards');
+    assert.equal(fbDataUnlocked.scorecards.length, 4, 'Team 1 should receive 4 judge scorecards');
 
     // Verify Constructive Content Present
     const sc = fbDataUnlocked.scorecards[0];

@@ -1,3 +1,4 @@
+import { seedRoundFixture } from './helpers/jury-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
@@ -820,6 +821,7 @@ test('Judge: scoring is blocked until FINAL_JURY and a jury assignment exist', a
         Authorization: `Bearer ${session.access_token}`,
       },
       body: JSON.stringify({
+        roundId: (await db.juryWorkflow().state('2026')).rounds.find(r => r.kind === 'floor').id,
         teamId: fakeTeamId,
         scoreInnovation: 24,
         scoreFeasibility: 22,
@@ -881,7 +883,9 @@ test('Admin: registration detail shows staff assignments and submitted jury scor
   await db.assignStaffToTeam(team.team_id, mentor.user.id, 'mentor', mentor.user.id);
   await db.assignStaffToTeam(team.team_id, judge.user.id, 'jury', judge.user.id);
   await db.updateConfig('2026', { status: 'FINAL_JURY' });
+  const round = await seedRoundFixture(db,{ kind:'final',teamIds:[team.team_id],judgeIds:[judge.user.id] });
   await db.submitEvaluation(judge.user.id, '2026', {
+    roundId: round.id,
     teamId: team.team_id,
     scoreInnovation: 24,
     scoreFeasibility: 23,
