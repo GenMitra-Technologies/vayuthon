@@ -76,11 +76,15 @@ export function consentEvents(
   }));
 }
 export function modalConsentEvents(email: string, edition: string, choices: ConsentChoices, method: ConsentEvent["method"], evidence: { ip_hash: string; user_agent_hash: string }, userId?: string, recordedBy?: string, includeAge = true) {
+  return consentEvents(email, edition, modalConsentChoices(choices, includeAge), method, evidence, userId, recordedBy);
+}
+
+export function modalConsentChoices(choices: ConsentChoices, includeAge = true): ConsentChoices {
   const selected: ConsentChoices = { event_processing: true, college_sharing: true, event_media: true };
   if (includeAge) selected.age_18_declaration = true;
   if (choices.career_opportunities) selected.career_opportunities = true;
   if (choices.study_abroad_partners) selected.study_abroad_partners = true;
-  return consentEvents(email, edition, selected, method, evidence, userId, recordedBy);
+  return selected;
 }
 export function currentConsent(
   events: ConsentEvent[],

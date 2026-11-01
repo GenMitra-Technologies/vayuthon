@@ -1670,7 +1670,7 @@ export class DatabaseService {
     let participants: any[], profiles: any[], events: ConsentEvent[];
     if (this.client) {
       const results = await Promise.all([
-        this.client.from('participants').select('id,name,email,phone,college,degree,graduation_year,edition_slug,confirmation_status,age_category').eq('edition_slug', editionSlug),
+        this.client.from('participants').select('id,name,email,phone,college,degree,graduation_year,edition_slug,confirmation_status,age_category,is_captain').eq('edition_slug', editionSlug),
         this.client.from('current_consent').select('subject_email,edition_slug,purpose,granted,notice_version,method,created_at').eq('edition_slug', editionSlug),
       ]);
       if (results.some(r => r.error)) throw new Error('Unable to build consent-filtered export');
@@ -1692,7 +1692,10 @@ export class DatabaseService {
     for (const p of participants) {
       if (p.age_category === 'minor' || p.confirmation_status !== 'confirmed') continue;
       const current = currentConsent(events, p.email, editionSlug);
-      if (!hasConsent(current, 'event_processing') || !hasConsent(current, 'age_18_declaration')) continue;
+      // Captains make the adult declaration in their registration modal. Member
+      // links deliberately do not create that event; their confirmed, non-minor
+      // event-processing and purpose-specific grants remain the export gate.
+      if (!hasConsent(current, 'event_processing') || (p.is_captain && !hasConsent(current, 'age_18_declaration'))) continue;
       const career = hasConsent(current, 'career_opportunities'), study = hasConsent(current, 'study_abroad_partners');
       if (!career && !study) continue;
       const profile = profiles.find(pr => pr.email.toLowerCase() === p.email.toLowerCase()) || {};

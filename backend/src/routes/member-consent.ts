@@ -37,7 +37,7 @@ memberConsentRouter.post("/confirm/:token", async (c) => {
     return c.json(
       {
         success: false,
-        error: "Enter four phone digits and the required consent choices.",
+        error: "Required consent choices are missing.",
       },
       400,
     );
