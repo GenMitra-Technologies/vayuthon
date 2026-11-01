@@ -32,6 +32,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
   const [cameraLoading, setCameraLoading] = useState(false);
   const [scanError, setScanError] = useState('');
   const [scanSuccess, setScanSuccess] = useState<string>('');
+  const [blockedParticipantId, setBlockedParticipantId] = useState<string | null>(null);
   const [pendingToken, setPendingToken] = useState<string>('');
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scanningRef = useRef(false);
@@ -183,7 +184,65 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
         <button type="button" onClick={cameraOpen ? stopCamera : startCamera} disabled={cameraLoading} className="btn-builder" style={{ padding: '10px 18px', fontSize: '13px', cursor: cameraLoading ? 'wait' : 'pointer' }}>
           {cameraLoading ? 'Opening camera…' : cameraOpen ? 'Close scanner' : `Open QR scanner (${stationModes.find(m => m.key === scanMode)?.label.split(' ')[1] || 'Check-In'})`}
         </button>
-        {pendingToken && <div role="region" aria-label="Entrance age check" style={{ marginTop: 14, padding: 14, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 8 }}><strong>Physical ID age check</strong><p>Confirm the participant’s age before check-in.</p><button type="button" onClick={async()=>{try{const result=await onCheckInToken(pendingToken,'adult');setScanSuccess(`Check-in confirmed successfully!${result.confirmationStatus !== 'confirmed' ? ' Consent confirmation is still pending.' : ''}`)}catch(e:any){setScanError(e.message)}finally{setPendingToken('')}}}>18 or older</button>{' '}<button type="button" onClick={async()=>{try{const result=await onCheckInToken(pendingToken,'minor');setScanSuccess(`Check-in confirmed successfully!${result.confirmationStatus !== 'confirmed' ? ' Consent confirmation is still pending.' : ''}`)}catch(e:any){setScanError(e.message)}finally{setPendingToken('')}}}>Under 18 (13-17)</button>{' '}<button type="button" onClick={async()=>{try{await onCheckInToken(pendingToken,'under13')}catch(e:any){setScanError(e.message)}finally{setPendingToken('')}}}>Under 13 - not eligible</button></div>}
+        {pendingToken && (
+          <div role="region" aria-label="Entrance age check" style={{ marginTop: 14, padding: 14, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 8 }}>
+            <strong>Physical ID age check</strong>
+            <p>Confirm the participant’s age before check-in.</p>
+            <button
+              type="button"
+              onClick={async () => {
+                setScanError('');
+                setBlockedParticipantId(null);
+                try {
+                  const result = await onCheckInToken(pendingToken, 'adult');
+                  setScanSuccess(`Check-in confirmed successfully!${result.confirmationStatus !== 'confirmed' ? ' Consent confirmation is still pending.' : ''}`);
+                } catch (e: any) {
+                  setScanError(e.message);
+                  if (e.participantId) setBlockedParticipantId(e.participantId);
+                } finally {
+                  setPendingToken('');
+                }
+              }}
+            >
+              18 or older
+            </button>{' '}
+            <button
+              type="button"
+              onClick={async () => {
+                setScanError('');
+                setBlockedParticipantId(null);
+                try {
+                  const result = await onCheckInToken(pendingToken, 'minor');
+                  setScanSuccess(`Check-in confirmed successfully!${result.confirmationStatus !== 'confirmed' ? ' Consent confirmation is still pending.' : ''}`);
+                } catch (e: any) {
+                  setScanError(e.message);
+                  if (e.participantId) setBlockedParticipantId(e.participantId);
+                } finally {
+                  setPendingToken('');
+                }
+              }}
+            >
+              Under 18 (13-17)
+            </button>{' '}
+            <button
+              type="button"
+              onClick={async () => {
+                setScanError('');
+                setBlockedParticipantId(null);
+                try {
+                  await onCheckInToken(pendingToken, 'under13');
+                } catch (e: any) {
+                  setScanError(e.message);
+                  if (e.participantId) setBlockedParticipantId(e.participantId);
+                } finally {
+                  setPendingToken('');
+                }
+              }}
+            >
+              Under 13 - not eligible
+            </button>
+          </div>
+        )}
 
         {scanSuccess && (
           <div role="status" className="privacy-scan-note">
@@ -192,7 +251,32 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
         )}
         {scanError && (
           <div role="alert" style={{ margin: '14px 0 0', padding: '12px 16px', background: '#FEE2E2', border: '1px solid #FCA5A5', borderRadius: '8px', color: '#991B1B', fontSize: '13px', fontWeight: 600 }}>
-            ✕ {scanError}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <span>✕ {scanError}</span>
+              {(blockedParticipantId || scanError.toLowerCase().includes('onboarder desk')) && (
+                <a
+                  href={blockedParticipantId ? `/desk/consent?id=${encodeURIComponent(blockedParticipantId)}` : '/desk/consent'}
+                  className="btn-builder-white"
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    padding: '6px 12px',
+                    minHeight: '34px',
+                    textDecoration: 'none',
+                    color: '#0B0F19',
+                    background: '#FFFFFF',
+                    border: '1px solid #CBD5E1',
+                    borderRadius: '6px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    boxShadow: '1px 1px 0 #0B0F19',
+                  }}
+                >
+                  Send to Onboarder desk →
+                </a>
+              )}
+            </div>
           </div>
         )}
 

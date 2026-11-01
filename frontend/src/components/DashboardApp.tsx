@@ -724,7 +724,12 @@ export default function DashboardApp() {
       body: JSON.stringify({ token: checkinToken, ageDecision }),
     });
     const data = await res.json();
-    if (!res.ok || !data.success) throw new Error(data.error || 'Unable to check in this pass.');
+    if (!res.ok || !data.success) {
+      const err: any = new Error(data.error || 'Unable to check in this pass.');
+      if (data.participantId) err.participantId = data.participantId;
+      else if (data.participant?.id) err.participantId = data.participant.id;
+      throw err;
+    }
     setStatusMsg({ type: 'success', text: `${data.participant.name} checked in successfully.` });
     fetchVolunteerSummary(token);
     if (activeTab === 'volunteerRoster') fetchVolunteerRoster(token);

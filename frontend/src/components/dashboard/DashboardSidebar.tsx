@@ -429,6 +429,15 @@ export default function DashboardSidebar({
         {user?.role === 'onboarder' && (
           <>
             <button type="button" onClick={() => handleSelect('onboarderOverview')} className={`dashboard-nav-btn ${currentSection === 'onboarderOverview' ? 'active' : ''}`}><div className="nav-btn-content"><span>Overview</span></div></button>
+            <a href="/desk/consent" className="dashboard-nav-btn" style={{ textDecoration: 'none' }}>
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                <span>Desk Consent</span>
+              </div>
+              <span className="nav-status-badge nav-status-live" style={{ background: '#EDE9FE', color: '#6B21A8', border: '1px solid #C4B5FD' }}>
+                MINORS
+              </span>
+            </a>
             <button type="button" onClick={() => handleSelect('onboarder')} className={`dashboard-nav-btn ${currentSection === 'onboarder' ? 'active' : ''}`}><div className="nav-btn-content"><span>Captain accounts</span></div></button>
             <button type="button" onClick={() => handleSelect('onboarderPayments')} className={`dashboard-nav-btn ${currentSection === 'onboarderPayments' ? 'active' : ''}`}><div className="nav-btn-content"><span>Squad collection</span></div></button>
             <div className="dash-nav-group-label">Visitor desk</div>
@@ -439,6 +448,15 @@ export default function DashboardSidebar({
             <button type="button" onClick={() => handleSelect('volunteerRoster')} className={`dashboard-nav-btn ${currentSection === 'volunteerRoster' ? 'active' : ''}`}><div className="nav-btn-content"><span>Arrival roster</span></div></button>
             <button type="button" onClick={() => handleSelect('presentation')} className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}><div className="nav-btn-content"><span>Live presentation</span></div></button>
             <button type="button" onClick={() => handleSelect('network')} className={`dashboard-nav-btn ${currentSection === 'network' ? 'active' : ''}`}><div className="nav-btn-content"><span>Wi-Fi & Network</span></div></button>
+            <a href="/desk/consent" className="dashboard-nav-btn" style={{ textDecoration: 'none' }}>
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                <span>Desk Consent</span>
+              </div>
+              <span className="nav-status-badge nav-status-live" style={{ background: '#EDE9FE', color: '#6B21A8', border: '1px solid #C4B5FD' }}>
+                MINORS
+              </span>
+            </a>
           </>
         )}
 
@@ -460,6 +478,15 @@ export default function DashboardSidebar({
             <button type="button" onClick={() => handleSelect('mentorTeams')} className={`dashboard-nav-btn ${currentSection === 'mentorTeams' ? 'active' : ''}`}><div className="nav-btn-content"><span>Mentor squads</span></div></button>
             <button type="button" onClick={() => handleSelect('presentation')} className={`dashboard-nav-btn ${currentSection === 'presentation' ? 'active' : ''}`}><div className="nav-btn-content"><span>Live presentation</span></div></button>
             <button type="button" onClick={() => handleSelect('network')} className={`dashboard-nav-btn ${currentSection === 'network' ? 'active' : ''}`}><div className="nav-btn-content"><span>Wi-Fi & Network</span></div></button>
+            <a href="/desk/consent" className="dashboard-nav-btn" style={{ textDecoration: 'none' }}>
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                <span>Desk Consent</span>
+              </div>
+              <span className="nav-status-badge nav-status-live" style={{ background: '#EDE9FE', color: '#6B21A8', border: '1px solid #C4B5FD' }}>
+                MINORS
+              </span>
+            </a>
           </>
         )}
 
@@ -540,6 +567,17 @@ export default function DashboardSidebar({
                 {adminUserCount}
               </span>
             </button>
+
+            {/* 3b. Desk Consent */}
+            <a href="/desk/consent" className="dashboard-nav-btn" style={{ textDecoration: 'none' }}>
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                <span>Desk Consent</span>
+              </div>
+              <span className="nav-status-badge nav-status-live" style={{ background: '#EDE9FE', color: '#6B21A8', border: '1px solid #C4B5FD' }}>
+                MINORS
+              </span>
+            </a>
 
             <button
               type="button"

@@ -1,4 +1,3 @@
-import DeskConsent from '../../privacy/DeskConsent';
 import React, { useEffect, useState } from 'react';
 
 interface OnboarderDeskProps {
@@ -60,12 +59,31 @@ export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
 
   if (!config?.enabled) {
     return (
-      <section className="dashboard-panel">
-        <div className="dashboard-eyebrow">// ON-SITE REGISTRATION</div>
-<DeskConsent apiBase={apiBase} token={token} />
-        <h1 className="dashboard-panel-title">Spot registration is closed</h1>
-        <p className="dashboard-panel-copy">An administrator must enable on-site registration in Event Config before you can add squads after public registration closes.</p>
-      </section>
+      <div style={{ display: 'grid', gap: '18px' }}>
+        <section className="dashboard-panel" style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '16px', padding: '20px', boxShadow: '2px 2px 0 #0B0F19', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+          <div>
+            <div className="dashboard-eyebrow" style={{ color: '#9333EA' }}>// PARTICIPANT VERIFICATION & CONSENT</div>
+            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 700, margin: '4px 0', color: '#0B0F19' }}>
+              In-Person Desk Consent & Parent Approval
+            </h2>
+            <p style={{ margin: 0, color: '#64748B', fontSize: '13px' }}>
+              Process minor parent approval calls, verify paper forms, or record adult in-person consent at the dedicated station.
+            </p>
+          </div>
+          <a
+            href="/desk/consent"
+            className="btn-builder-orange"
+            style={{ textDecoration: 'none', padding: '10px 18px', fontSize: '13px', fontWeight: 700, borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            Open Desk Consent Station →
+          </a>
+        </section>
+        <section className="dashboard-panel">
+          <div className="dashboard-eyebrow">// ON-SITE REGISTRATION</div>
+          <h1 className="dashboard-panel-title">Spot registration is closed</h1>
+          <p className="dashboard-panel-copy">An administrator must enable on-site registration in Event Config before you can add squads after public registration closes.</p>
+        </section>
+      </div>
     );
   }
 
@@ -82,7 +100,24 @@ export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
 
   return (
     <div style={{ display: 'grid', gap: '18px' }}>
-      <DeskConsent apiBase={apiBase} token={token} />
+      <section className="dashboard-panel" style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '16px', padding: '20px', boxShadow: '2px 2px 0 #0B0F19', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <div className="dashboard-eyebrow" style={{ color: '#9333EA' }}>// PARTICIPANT VERIFICATION & CONSENT</div>
+          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 700, margin: '4px 0', color: '#0B0F19' }}>
+            In-Person Desk Consent & Parent Approval
+          </h2>
+          <p style={{ margin: 0, color: '#64748B', fontSize: '13px' }}>
+            Process minor parent approval calls, verify paper forms, or record adult in-person consent at the dedicated station.
+          </p>
+        </div>
+        <a
+          href="/desk/consent"
+          className="btn-builder-orange"
+          style={{ textDecoration: 'none', padding: '10px 18px', fontSize: '13px', fontWeight: 700, borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+        >
+          Open Desk Consent Station →
+        </a>
+      </section>
       <section className="dashboard-panel">
         <div className="dashboard-eyebrow">// ON-SITE REGISTRATION</div>
         <h1 className="dashboard-panel-title">Provision a walk-in captain</h1>
