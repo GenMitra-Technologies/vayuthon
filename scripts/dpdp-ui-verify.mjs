@@ -6,7 +6,7 @@ const out='docs/dpdp/ui-screens';
 const report={checks:[],accessibility:[],limitations:['Browser-only mock APIs; no persisted data or live authentication tested.','Member cancellation callback retains the mounted dialog; closing it requires a separately authorized caller behavior change.','No component-render test framework exists: frontend tests use node:test source assertions. Real DOM render checks are provided by this Playwright script.']};
 for(const width of [390,768,1280]){
 const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
-let memberState='ready',privacyState='ready',role='participant';
+let memberState='ready',privacyState='ready',role='participant',privacyRequests=0;
 const user={id:'visual-user',fullName:'Demo Builder',email:'builder@example.test',phone:'9876543210',organization:'Demo College',role};
 await context.route('**/*',async route=>{
 const url=new URL(route.request().url());
@@ -21,6 +21,7 @@ if(url.pathname.startsWith('/api/')){
   data={firstName:'Demo',college:'Demo College',success:true};
  }
  if(url.pathname==='/api/privacy/consent'){
+  privacyRequests++;
   if(privacyState==='loading')await new Promise(r=>setTimeout(r,2000));
   if(privacyState==='error')return route.fulfill({status:503,json:{error:'Unable to load privacy choices. Please try again later.'}});
   data={participant:{confirmationStatus:'pending'},consents:{event_processing:{granted:true,changedAt:'2026-11-01T12:00:00Z'}}};
@@ -76,12 +77,12 @@ for(const state of ['loading','error','ready']){
 }
 await page.evaluate(u=>{localStorage.setItem('vayuthon_user',JSON.stringify(u));localStorage.setItem('vayuthon_token','visual-mock-only');},user);
 for(const state of ['loading','error','ready']){
- privacyState=state;await go('/dashboard?visual='+state);await page.getByRole('heading',{name:'Register Your Squad to Unlock Full Workspace'}).waitFor();await page.evaluate(()=>{window.location.hash='profile';});
+ privacyState=state;privacyRequests=0;await go('/dashboard?visual='+state+'#profile');await page.getByRole('heading',{name:'My Profile',exact:true}).waitFor();await expect(page.locator('.privacy-workspace')).toHaveCount(0);expect(privacyRequests).toBe(0);await page.getByRole('link',{name:'Manage privacy choices'}).click();await expect(page).toHaveURL(/#privacy$/);
  if(state==='loading'){await page.getByText('Loading privacy choices…').waitFor();await shot('privacy-loading');}
  if(state==='error'){await page.locator('.privacy-workspace [role="alert"]').waitFor();await shot('privacy-error');}
  if(state==='ready'){
   await page.getByRole('button',{name:'Save privacy choices'}).waitFor();await expect(page.getByRole('button',{name:'Confirm my own membership'})).toBeDisabled();
-  await axe('.privacy-workspace','My Privacy');
+  await axe('.privacy-workspace','My Privacy');await expect(page.getByRole('link',{name:'Back to profile'})).toBeVisible();expect(await page.locator('.dashboard-nav-btn').filter({hasText:'My Privacy'}).count()).toBe(0);report.checks.push({width,privacyOnlyAfterProfileLink:true,noConsentFetchOnProfile:true,noPrivacyNavItem:true});
   await page.getByRole('button',{name:'Save privacy choices'}).click();await page.getByText('Your privacy choices have been saved.').waitFor();await shot('privacy-success');
  }
 }

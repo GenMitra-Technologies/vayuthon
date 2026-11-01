@@ -1352,3 +1352,7 @@
     gap: 12px;
   }
 }
+
+.profile-privacy-link { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--border-light); color: var(--text-body); font-size: 14px; line-height: 1.65; }
+.profile-privacy-link a { color: var(--brand-indigo); text-decoration: underline; text-underline-offset: 3px; }
+.profile-privacy-link a:focus-visible { outline: 3px solid var(--brand-indigo); outline-offset: 3px; }

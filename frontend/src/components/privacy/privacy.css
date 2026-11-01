@@ -55,3 +55,7 @@
 @media (prefers-reduced-motion: reduce) {
   .privacy-modal *, .privacy-workspace *, .privacy-panel { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+.privacy-page .privacy-workspace { margin: 16px 0 0; padding: 0; border: 0; }
+.privacy-back-link { color: var(--brand-indigo); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.privacy-back-link:focus-visible { outline: 3px solid var(--brand-indigo); outline-offset: 3px; }

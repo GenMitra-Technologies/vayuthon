@@ -36,7 +36,8 @@ export default function DashboardSidebar({
   adminUserCount = 0,
   coordinatorCapabilities,
 }: DashboardSidebarProps) {
-  const currentSection = activeSection || activeTab || 'squad';
+  const selectedSection = activeSection || activeTab || 'squad';
+  const currentSection = selectedSection === 'privacy' ? 'profile' : selectedSection;
   const handleSelect = (section: DashboardSection) => {
     setActiveSection?.(section);
     setActiveTab?.(section);

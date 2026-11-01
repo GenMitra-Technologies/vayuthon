@@ -120,6 +120,7 @@ export type DashboardSection =
   | 'squad'
   | 'team'
   | 'profile'
+  | 'privacy'
   | 'payment'
   | 'checkinPass'
   | 'network'

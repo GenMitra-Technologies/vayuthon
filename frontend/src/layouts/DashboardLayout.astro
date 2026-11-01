@@ -651,6 +651,8 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       });
       if (headerTabIndicator) {
         const labels: Record<string, string> = {
+          profile: '// MY PROFILE',
+          privacy: '// MY PRIVACY',
           squad: '// SQUAD OVERVIEW',
           team: '// TEAM DETAILS',
           payment: '// PAYMENT STATUS',
@@ -730,7 +732,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         updateRoleBadge(role);
         applyRoleVisibility(u, null);
 
-        const allowed = roleTabs[role] || ['squad'];
+        const allowed = [...(roleTabs[role] || ['squad']), ...(roleTabs[role] ? ['profile', 'privacy'] : [])];
         const defaultTab = defaultTabs[role] || 'squad';
         let rawHash = window.location.hash.replace('#', '');
         let baseTab = rawHash.split(/[\/\?#&]/)[0];

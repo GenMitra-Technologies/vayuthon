@@ -1,4 +1,3 @@
-import MyPrivacy from '../../privacy/MyPrivacy';
 import React, { useState, useEffect } from 'react';
 import type { AuthUser } from '../types';
 
@@ -129,7 +128,6 @@ export default function ProfileWorkspace({
 
   return (
     <section className="dash-card" style={{ maxWidth: '960px' }}>
-      <MyPrivacy apiBase={apiBase} token={token} />
       {/* Header */}
       <div style={{ marginBottom: '16px' }}>
         <p className="dash-eyebrow" style={{ margin: 0 }}>// BUILDER PROFILE</p>
@@ -462,6 +460,9 @@ export default function ProfileWorkspace({
           )}
         </div>
       </form>
+      <p className="profile-privacy-link">
+        Privacy choices are managed separately. <a href="#privacy">Manage privacy choices →</a>
+      </p>
     </section>
   );
 }

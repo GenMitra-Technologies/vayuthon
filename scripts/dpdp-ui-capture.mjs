@@ -30,7 +30,7 @@ await context.route('**/*',async route=>{
 });
 const page=await context.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>logs.push({width,error:e.message}));
 async function goto(path){await page.goto('http://127.0.0.1:4321'+path);await page.waitForTimeout(900);await page.evaluate(()=>document.fonts.ready);}
-async function snap(name){if(name.includes('modal'))await page.getByRole('dialog').waitFor();await page.waitForTimeout(150);await page.screenshot({path:`${out}/${phase}-${name}-${width}.png`});if(phase==='after'&&['my-privacy','parent-form'].includes(name))await page.screenshot({path:`${out}/${phase}-${name}-full-${width}.png`,fullPage:true});console.log(`${phase}-${name}-${width}`);}
+async function snap(name){if(name.includes('modal'))await page.getByRole('dialog').waitFor();await page.waitForTimeout(150);await page.screenshot({path:`${out}/${phase}-${name}-${width}.png`});if(phase==='after'&&['my-privacy','parent-form','profile'].includes(name))await page.screenshot({path:`${out}/${phase}-${name}-full-${width}.png`,fullPage:true});console.log(`${phase}-${name}-${width}`);}
 await goto('/');await snap('home');
 await page.evaluate(u=>{localStorage.setItem('vayuthon_user',JSON.stringify(u));localStorage.setItem('vayuthon_token','visual-mock-only');},user);
 await goto('/register');await page.getByPlaceholder('e.g. AeroBuilders Alpha').waitFor();await snap('register-step1');
@@ -48,7 +48,7 @@ await page.getByRole('button',{name:'Complete Registration'}).click();await snap
 await goto('/confirm/member/');await page.getByRole('dialog').waitFor();await snap('member-modal');
 await page.evaluate(u=>{localStorage.setItem('vayuthon_user',JSON.stringify(u));localStorage.setItem('vayuthon_token','visual-mock-only');},user);
 hasTeam=true;await goto('/dashboard#overview');await snap('dashboard');
-await goto('/dashboard#profile');await page.getByRole('heading',{name:'My Privacy',exact:true}).waitFor();await snap('my-privacy');
+await goto('/dashboard#profile');await page.getByRole('heading',{name:'My Profile',exact:true}).waitFor();if(phase==='after')await snap('profile');await page.getByRole('link',{name:'Manage privacy choices'}).click();await page.getByRole('heading',{name:'My Privacy',exact:true}).waitFor();await snap('my-privacy');
 await page.evaluate(u=>localStorage.setItem('vayuthon_user',JSON.stringify({...u,role:'volunteer'})),user);
 user.role='volunteer';await goto('/dashboard?visual=volunteer#volunteerScan');await page.getByRole('button',{name:/Open QR scanner/i}).click();await page.getByRole('button',{name:'18 or older',exact:true}).click();await page.getByText(/Consent confirmation is still pending/).waitFor();await snap('scanner');user.role='participant';
 await goto('/parent-form');await snap('parent-form');
