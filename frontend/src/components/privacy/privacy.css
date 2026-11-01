@@ -16,7 +16,6 @@
 .privacy-modal::backdrop { background: color-mix(in srgb, var(--text-main) 68%, transparent); backdrop-filter: blur(4px); }
 .privacy-modal__header { position: static; flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 24px 16px; background: var(--bg-white); border-bottom: 1px solid var(--border-light); backdrop-filter: none; }
 .privacy-modal__header > div { min-width: 0; }
-.privacy-modal__header > button { flex: 0 0 auto; padding: 8px 12px; }
 .privacy-modal__title { margin: 6px 0 0; color: var(--text-main); font: 700 clamp(1.25rem, 3vw, 1.65rem)/1.3 var(--font-display); overflow-wrap: anywhere; }
 .privacy-modal__notice { flex: 0 0 auto; margin: 12px 24px 0; color: var(--text-muted); font: 500 11px/1.6 var(--font-mono); }
 .privacy-modal__reading { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; position: relative; }
@@ -42,13 +41,10 @@
 .privacy-choice + .privacy-choice { margin-top: 10px; }
 .privacy-choice--required { border-left: 3px solid var(--brand-orange); }
 .privacy-workspace { padding: 0 0 24px; margin: 0 0 24px; border-bottom: 1px solid var(--border-light); }
-.privacy-modal [lang='te'], .privacy-modal:has([lang='te']) .privacy-modal__title { font-family: 'Noto Sans Telugu', var(--font-body); line-height: 1.8; }
-.privacy-modal [lang='te'] h3 { font-family: 'Noto Sans Telugu', var(--font-display); }
 @media (max-width: 560px) {
   .privacy-panel { padding: 20px; margin-inline: 12px !important; }
   .privacy-modal { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; box-shadow: none; border: 0; }
   .privacy-modal__header { padding: max(16px, env(safe-area-inset-top)) 16px 12px; gap: 10px; }
-  .privacy-modal__header > button { font-size: 12px; }
   .privacy-modal__notice { margin-inline: 16px; }
   .privacy-modal__scroll { margin: 8px 16px; }
   .privacy-modal__footer { padding: 12px 16px max(20px, env(safe-area-inset-bottom)); }

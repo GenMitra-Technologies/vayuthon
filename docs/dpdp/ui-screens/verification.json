@@ -1,0 +1,1400 @@
+{
+  "checks": [
+    {
+      "width": 390,
+      "contrast": [
+        {
+          "tag": "SPAN",
+          "className": "privacy-kicker",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H2",
+          "className": "privacy-modal__title",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "privacy-modal__notice",
+          "foreground": "rgb(100, 116, 139)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 4.76
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "P",
+          "className": "privacy-copy",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "A",
+          "className": "",
+          "foreground": "rgb(79, 70, 229)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 6.29
+        },
+        {
+          "tag": "P",
+          "className": "privacy-modal__age",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 241, 235)",
+          "ratio": 6.87
+        },
+        {
+          "tag": "SPAN",
+          "className": "privacy-choice__label",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(250, 250, 252)",
+          "ratio": 18.37
+        },
+        {
+          "tag": "SPAN",
+          "className": "privacy-choice__hint",
+          "foreground": "rgb(100, 116, 139)",
+          "background": "rgb(250, 250, 252)",
+          "ratio": 4.57
+        },
+        {
+          "tag": "BUTTON",
+          "className": "btn-builder-white privacy-button",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "BUTTON",
+          "className": "btn-builder-orange privacy-button privacy-button--primary",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 85, 0)",
+          "ratio": 5.97
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "focusContained": true,
+      "focusRestored": true,
+      "escapeClosesSignup": true,
+      "defaultOff": true,
+      "readGate": true,
+      "cueDisappears": true,
+      "englishOnly": true,
+      "motion": {
+        "transition": "0s",
+        "animation": "none"
+      }
+    },
+    {
+      "width": 390,
+      "print": {
+        "navHidden": true,
+        "footerHidden": true,
+        "buttonHidden": true,
+        "bodyBackground": "rgb(255, 255, 255)",
+        "cardShadow": "none"
+      }
+    },
+    {
+      "width": 768,
+      "contrast": [
+        {
+          "tag": "SPAN",
+          "className": "privacy-kicker",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H2",
+          "className": "privacy-modal__title",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "privacy-modal__notice",
+          "foreground": "rgb(100, 116, 139)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 4.76
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "P",
+          "className": "privacy-copy",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "A",
+          "className": "",
+          "foreground": "rgb(79, 70, 229)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 6.29
+        },
+        {
+          "tag": "P",
+          "className": "privacy-modal__age",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 241, 235)",
+          "ratio": 6.87
+        },
+        {
+          "tag": "SPAN",
+          "className": "privacy-choice__label",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(250, 250, 252)",
+          "ratio": 18.37
+        },
+        {
+          "tag": "SPAN",
+          "className": "privacy-choice__hint",
+          "foreground": "rgb(100, 116, 139)",
+          "background": "rgb(250, 250, 252)",
+          "ratio": 4.57
+        },
+        {
+          "tag": "BUTTON",
+          "className": "btn-builder-white privacy-button",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "BUTTON",
+          "className": "btn-builder-orange privacy-button privacy-button--primary",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 85, 0)",
+          "ratio": 5.97
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "focusContained": true,
+      "focusRestored": true,
+      "escapeClosesSignup": true,
+      "defaultOff": true,
+      "readGate": true,
+      "cueDisappears": true,
+      "englishOnly": true,
+      "motion": {
+        "transition": "0s",
+        "animation": "none"
+      }
+    },
+    {
+      "width": 768,
+      "print": {
+        "navHidden": true,
+        "footerHidden": true,
+        "buttonHidden": true,
+        "bodyBackground": "rgb(255, 255, 255)",
+        "cardShadow": "none"
+      }
+    },
+    {
+      "width": 1280,
+      "contrast": [
+        {
+          "tag": "SPAN",
+          "className": "privacy-kicker",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H2",
+          "className": "privacy-modal__title",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "privacy-modal__notice",
+          "foreground": "rgb(100, 116, 139)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 4.76
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "H3",
+          "className": "",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "P",
+          "className": "",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "P",
+          "className": "privacy-copy",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 7.58
+        },
+        {
+          "tag": "A",
+          "className": "",
+          "foreground": "rgb(79, 70, 229)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 6.29
+        },
+        {
+          "tag": "P",
+          "className": "privacy-modal__age",
+          "foreground": "rgb(71, 85, 105)",
+          "background": "rgb(255, 241, 235)",
+          "ratio": 6.87
+        },
+        {
+          "tag": "SPAN",
+          "className": "privacy-choice__label",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(250, 250, 252)",
+          "ratio": 18.37
+        },
+        {
+          "tag": "SPAN",
+          "className": "privacy-choice__hint",
+          "foreground": "rgb(100, 116, 139)",
+          "background": "rgb(250, 250, 252)",
+          "ratio": 4.57
+        },
+        {
+          "tag": "BUTTON",
+          "className": "btn-builder-white privacy-button",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 255, 255)",
+          "ratio": 19.15
+        },
+        {
+          "tag": "BUTTON",
+          "className": "btn-builder-orange privacy-button privacy-button--primary",
+          "foreground": "rgb(11, 15, 25)",
+          "background": "rgb(255, 85, 0)",
+          "ratio": 5.97
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "focusContained": true,
+      "focusRestored": true,
+      "escapeClosesSignup": true,
+      "defaultOff": true,
+      "readGate": true,
+      "cueDisappears": true,
+      "englishOnly": true,
+      "motion": {
+        "transition": "0s",
+        "animation": "none"
+      }
+    },
+    {
+      "width": 1280,
+      "print": {
+        "navHidden": true,
+        "footerHidden": true,
+        "buttonHidden": true,
+        "bodyBackground": "rgb(255, 255, 255)",
+        "cardShadow": "none"
+      }
+    }
+  ],
+  "accessibility": [
+    {
+      "width": 390,
+      "name": "English modal",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            {
+              "target": [
+                ".privacy-kicker"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                "#privacy-modal-title"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__notice"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(5) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(6) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(6) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(7) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(7) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(8) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(8) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-copy"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                "a[rel=\"noreferrer\"]"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__age"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-choice__label"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-choice__hint"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-button.btn-builder-white[type=\"button\"]"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-button--primary"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "name": "English enabled modal",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            {
+              "target": [
+                ".privacy-kicker"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                "#privacy-modal-title"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__notice"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(5) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(6) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(6) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(7) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(7) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(8) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(8) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-copy"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                "a[rel=\"noreferrer\"]"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__age"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-choice__label"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-choice__hint"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-button.btn-builder-white[type=\"button\"]"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-button--primary"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "name": "My Privacy",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "width": 390,
+      "name": "Parent form",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            {
+              "target": [
+                ".parent-form__section:nth-child(7)"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it partially overlaps other elements"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "name": "English modal",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            {
+              "target": [
+                ".privacy-modal__notice"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(4) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(5) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(5) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(6) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(6) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(7) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(7) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(8) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(8) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-copy"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                "a[rel=\"noreferrer\"]"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__age"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-choice__label"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-choice__hint"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-button.btn-builder-white[type=\"button\"]"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-button--primary"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "name": "English enabled modal",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            {
+              "target": [
+                ".privacy-modal__notice"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(4) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(5) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(5) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(6) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(6) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(7) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(7) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(8) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(8) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-copy"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                "a[rel=\"noreferrer\"]"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__age"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-choice__label"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-choice__hint"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-button.btn-builder-white[type=\"button\"]"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-button--primary"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "name": "My Privacy",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "width": 768,
+      "name": "Parent form",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "width": 1280,
+      "name": "English modal",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            {
+              "target": [
+                ".privacy-kicker"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                "#privacy-modal-title"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__notice"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(4) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(5) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(5) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(6) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(6) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(7) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(7) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(8) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(8) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-copy"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                "a[rel=\"noreferrer\"]"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__age"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-choice__label"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-choice__hint"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-button.btn-builder-white[type=\"button\"]"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-button--primary"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "name": "English enabled modal",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            {
+              "target": [
+                ".privacy-kicker"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                "#privacy-modal-title"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__notice"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(4) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(5) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(5) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(6) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(6) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(7) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(7) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(8) > h3"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__section:nth-child(8) > p"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-copy"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                "a[rel=\"noreferrer\"]"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-modal__age"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-choice__label"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-choice__hint"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-button.btn-builder-white[type=\"button\"]"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            },
+            {
+              "target": [
+                ".privacy-button--primary"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it is overlapped by another element"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "name": "My Privacy",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "width": 1280,
+      "name": "Parent form",
+      "violations": [],
+      "incomplete": []
+    }
+  ],
+  "limitations": [
+    "Browser-only mock APIs; no persisted data or live authentication tested.",
+    "Member cancellation callback retains the mounted dialog; closing it requires a separately authorized caller behavior change.",
+    "No component-render test framework exists: frontend tests use node:test source assertions. Real DOM render checks are provided by this Playwright script."
+  ]
+}
