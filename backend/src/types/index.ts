@@ -6,7 +6,7 @@ export const ConsentChoicesSchema = z.object({
   event_media: z.boolean().optional(), age_18_declaration: z.boolean().optional(),
 }).strict();
 export const RequiredConsentSchema = ConsentChoicesSchema.extend({ event_processing: z.literal(true), age_18_declaration: z.literal(true) });
-export const MemberConfirmationSchema = z.object({ verification: z.string().regex(/^\d{4}$/), consents: RequiredConsentSchema }).strict();
+export const MemberConfirmationSchema = z.object({ consents: RequiredConsentSchema }).strict();
 export const PrivacyConsentInputSchema = z.object({ purposes: ConsentChoicesSchema.refine(c => Object.keys(c).length > 0, 'Choose at least one purpose') }).strict();
 
 

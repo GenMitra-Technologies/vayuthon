@@ -45,7 +45,6 @@ memberConsentRouter.post("/confirm/:token", async (c) => {
     return c.json({ success: false, error: INVALID_LINK }, 400);
   const result = await new DatabaseService(c.env).confirmations().confirm({
     token: c.req.param("token"),
-    verification: parsed.data.verification,
     choices: parsed.data.consents,
     method: "member_link",
     evidence: await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT),
