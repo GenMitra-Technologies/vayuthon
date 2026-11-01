@@ -4,7 +4,8 @@ import {
   type ConsentPurpose,
   type ConsentChoices,
 } from "../../../shared/consent.ts";
-export const NOTICE_VERSION = "v1-2026-11";
+export { NOTICE_VERSION } from "../../../shared/consent.ts";
+import { NOTICE_VERSION } from "../../../shared/consent.ts";
 export interface ConsentEvent {
   subject_email: string;
   participant_id?: string | null;
