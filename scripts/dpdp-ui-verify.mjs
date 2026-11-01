@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { writeFile } from 'node:fs/promises';
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const out='docs/dpdp/ui-screens';
-const report={checks:[],accessibility:[],limitations:['Browser-only mock APIs; no persisted data or live authentication tested.','Member cancellation callback retains the mounted dialog; closing it requires a separately authorized caller behavior change.','No component-render test framework exists: frontend tests use node:test source assertions. Real DOM render checks are provided by this Playwright script.']};
+const report={checks:[],accessibility:[],limitations:['Browser-only mock APIs; no persisted data or live authentication tested.','Member cancellation dismisses locally without a confirmation write.','No component-render test framework exists: frontend tests use node:test source assertions. Real DOM render checks are provided by this Playwright script.']};
 for(const width of [390,768,1280]){
 const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
 let memberState='ready',privacyState='ready',role='participant',privacyRequests=0;
@@ -70,7 +70,7 @@ for(const state of ['loading','error','ready']){
  if(state==='loading'){await page.getByText('Loading…',{exact:true}).waitFor();await shot('member-loading');}
  if(state==='error'){await page.getByRole('alert').waitFor();await shot('member-error');}
  if(state==='ready'){
-  await dialog.waitFor();await page.keyboard.press('Escape');await expect(dialog).toBeVisible();
+  await dialog.waitFor();await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await page.getByText('No problem. You can still take part. Open your link again any time to confirm.',{exact:true}).waitFor();await shot('member-dismissed');await go('/confirm/member/');await dialog.waitFor();
   await page.locator('.privacy-modal__scroll').evaluate(el=>{el.scrollTop=el.scrollHeight;el.dispatchEvent(new Event('scroll',{bubbles:true}));});
   await dialog.getByRole('button',{name:'I agree & continue'}).click();await page.getByText(/Your registration and privacy choices are confirmed/).waitFor();await shot('member-success');
  }

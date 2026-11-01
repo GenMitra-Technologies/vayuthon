@@ -6,6 +6,7 @@ export default function MemberConfirmation() {
   const [member, setMember] = useState<any>(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const [loading, setLoading] = useState(true);
   const api =
     import.meta.env.PUBLIC_API_URL || "https://vayuthonapi.genmitra.com";
@@ -57,6 +58,13 @@ export default function MemberConfirmation() {
       setLoading(false);
     }
   }
+  if (dismissed) {
+    return (
+      <section className="privacy-surface privacy-panel" style={{ maxWidth: 680, margin: "32px auto" }}>
+        <p className="privacy-copy" role="status">No problem. You can still take part. Open your link again any time to confirm.</p>
+      </section>
+    );
+  }
   return (
     <section
       className="privacy-surface privacy-panel"
@@ -78,7 +86,7 @@ export default function MemberConfirmation() {
             <p className="privacy-copy">
               Hello {member.firstName}, {member.college}. Choose for yourself.
             </p>
-            <ConsentModal variant="member" onCancel={() => setError("Consent was cancelled.")} onAgree={({optionalOpportunities}) => submit(optionalOpportunities)} />
+            <ConsentModal variant="member" onCancel={() => setDismissed(true)} onAgree={({optionalOpportunities}) => submit(optionalOpportunities)} />
           </div>
         )
       )}

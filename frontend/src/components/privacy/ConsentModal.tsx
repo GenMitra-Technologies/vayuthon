@@ -72,7 +72,7 @@ export default function ConsentModal({ variant, onAgree, onCancel }: {
             <span className="privacy-choice__hint">Optional · Not available for participants under 18.</span></span>
         </label>
         <div className="privacy-modal__actions">
-          <button className="btn-builder-white privacy-button" type="button" onClick={onCancel}>Cancel</button>
+          <button className="btn-builder-white privacy-button" type="button" onClick={onCancel}>{variant === "member" ? "Not now" : "Cancel"}</button>
           <button className="btn-builder-orange privacy-button privacy-button--primary" type="button" disabled={!read} onClick={()=>onAgree({optionalOpportunities:optional})}>I agree &amp; continue</button>
         </div>
       </footer>
