@@ -128,9 +128,11 @@ export class ConfirmationService {
         const team = this.storage.teams.find((t) => t.id === p.team_id);
         const rawCalls = ((this.storage as any).minorGuardianCalls || [])
           .filter((c: any) => c.participant_id === p.id);
-        const callsDesc = [...rawCalls].sort((a: any, b: any) =>
-          new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
-        );
+        const callsDesc = [...rawCalls].sort((a: any, b: any) => {
+          const diff = new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+          if (diff !== 0) return diff;
+          return (b.attempt_count || 0) - (a.attempt_count || 0);
+        });
         const latest = callsDesc[0];
         const attempts = rawCalls.filter((c: any) => c.outcome === "no_answer").length;
         const callHistory = callsDesc.map((c: any) => ({
