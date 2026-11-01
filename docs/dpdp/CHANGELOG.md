@@ -276,3 +276,17 @@ Owner-only `docs/dpdp/rotate-college-portal-tokens.sql` regenerates ALL college 
 - Confirmation expiry uses `event_config.end_at` when available, otherwise `event_date` at 23:59:59 IST plus `duration_hours`. Confirm event configuration semantics before production use.
 - Consent withdrawal prevents future internal sharing/export eligibility; it cannot recall data already delivered to sponsors or colleges. Owner needs an external recipient/deletion workflow.
 - Same device/network is a review signal, not an automated fraud or eligibility decision.
+
+## M1: Minor participant and guardian data model
+
+- Files and functions: `supabase/migrations/20261101151500_dpdp_minors_model.sql`: participant columns, `enforce_minor_age_on_event_date`, consent-event constraints.
+- Before → after: Participants had only adult/self-consent fields. Minors now have minimally scoped DOB and guardian-confirmation data, while consent events can identify guardian-given consent and the guardian-link method.
+- Why: Support 13–17 year olds without treating their roster entry as adult self-consent.
+- New migration: `20261101151500_dpdp_minors_model.sql`.
+- How to verify: In a disposable database, an adult row succeeds with defaults; a minor needs DOB and guardian fields, cannot be captain, and must be 13–17 on the configured event date. `guardian_link` and `guardian_consent_participation` ledger rows insert only through service-role workflow.
+- WHERE IT SHOWS UP: no UI change in this model-only part.
+- Rollback: Disable minor registration before reverting. Retain consent evidence; do not drop guardian data until the retention decision is applied.
+
+### M1 implementation note
+
+PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a local CHECK for minor shape/captain state and a BEFORE trigger for the required age-on-configured-event-date rule; both reject invalid writes.
