@@ -1,5 +1,5 @@
 import { invalidateLeaderboardCache } from './leaderboard.ts';
-import { consentEvents, consentEvidence } from '../services/consent.ts';
+import { modalConsentEvents, consentEvents, consentEvidence } from '../services/consent.ts';
 import { allChoices } from '../../../shared/consent.ts';
 import { ConsentChoicesSchema } from '../types/index.ts';
 import { Hono } from 'hono';
@@ -62,7 +62,7 @@ authRouter.post('/register', async (c) => {
       autoConfirm: isTestEnv,
     });
 
-    await db.recordConsentEvents(consentEvents(input.email, c.env.EDITION_SLUG || '2026', allChoices(input.consents), 'self_web', evidence, result.user.id));
+    await db.recordConsentEvents(modalConsentEvents(input.email, c.env.EDITION_SLUG || '2026', input.consents, 'self_web', evidence, result.user.id));
     return c.json(
       {
         success: true,

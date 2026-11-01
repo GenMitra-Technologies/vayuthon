@@ -390,3 +390,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Navigate registration Step 3 or signup; no consent checkbox group appears. Select Confirm/Register, read to the end, optionally toggle opportunities, and agree; only then does the request start.
 - WHERE IT SHOWS UP: `/register` Step 3 and `/login` signup.
 - Rollback: Restore the former forms only with matching server validation; retain the ledger history.
+
+## A2-1: Server-authored modal consent batches
+
+- Files and functions: `backend/src/services/consent.ts`: `modalConsentEvents`; registration, account registration and spot-registration routes.
+- Before → after: Modal clients could submit every optional purpose as false, creating unnecessary ledger events. Server code now always records required adult-captain purposes and appends opportunity purposes only when the modal switch is true.
+- Why: Preserve specific affirmative consent while avoiding fabricated opt-out events for untouched optional purposes.
+- New migration: none.
+- How to verify: Register with the switch off and inspect the event batch: event processing, college sharing, media and age declaration only. Switch on and verify career/study events are additionally present.
+- WHERE IT SHOWS UP: Registration, signup and spot registration ledger behavior.
+- Rollback: Keep the append-only ledger; revert only the route helper if a compatible UI is restored.

@@ -1,4 +1,4 @@
-import { consentEvidence, consentEvents } from '../services/consent.ts';
+import { consentEvidence, modalConsentEvents } from '../services/consent.ts';
 import { allChoices } from '../../../shared/consent.ts';
 import { Hono } from 'hono';
 import { RegisterTeamInputSchema } from '../types/index.ts';
@@ -181,7 +181,7 @@ registrationsRouter.post('/', async (c) => {
       provider: provider,
     } as any);
 
-    await db.recordConsentEvents(consentEvents(captain.email!, input.editionSlug, allChoices(input.consents), 'self_web', evidence));
+    await db.recordConsentEvents(modalConsentEvents(captain.email!, input.editionSlug, input.consents, 'self_web', evidence));
     const memberLinks = await db.confirmations().initialize(result.team_id, captain.email!, evidence);
     c.header('Cache-Control', 'no-store');
     return c.json(
