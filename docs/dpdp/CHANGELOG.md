@@ -290,3 +290,13 @@ Owner-only `docs/dpdp/rotate-college-portal-tokens.sql` regenerates ALL college 
 ### M1 implementation note
 
 PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a local CHECK for minor shape/captain state and a BEFORE trigger for the required age-on-configured-event-date rule; both reject invalid writes.
+
+## M2: Adult-led registration and minimal minor roster inputs
+
+- Files and functions: `backend/src/types/index.ts`: participant/team schemas; `backend/src/routes/registrations.ts`: roster mapping; `backend/src/services/supabase.ts`: mock team creation; `frontend/src/components/registration/Step2Roster.tsx`; `frontend/src/components/registration/types.ts`; `supabase/migrations/20261101152000_dpdp_minors_registration.sql`.
+- Before → after: Every roster member required a personal email and phone. A non-captain can now be marked minor, supplies DOB and guardian contact details instead, and server validation requires an adult captain with the requested explanatory message.
+- Why: Minors must join an adult-led team without collecting their own contact identifiers.
+- New migration: `20261101152000_dpdp_minors_registration.sql` makes participant email/phone nullable for the minor-only path.
+- How to verify: Add a minor in registration Step 2; their email/phone fields disappear and guardian fields are required. A minor captain, a solo minor, or an adult-marked-minor outside 13–17 fails server/database validation.
+- WHERE IT SHOWS UP: `/register` Step 2 roster and server registration validation.
+- Rollback: Disable minor toggle before reverting schema; do not require newly-created minors to supply email/phone retroactively.

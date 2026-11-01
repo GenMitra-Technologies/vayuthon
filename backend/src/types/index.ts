@@ -30,10 +30,8 @@ export const HACKATHON_THEMES = [
 
 export type HackathonTheme = (typeof HACKATHON_THEMES)[number];
 
-export const ParticipantInputSchema = z.object({
+const ParticipantBaseSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(100),
-  email: z.string().email('Invalid email address').toLowerCase().trim(),
-  phone: z.string().min(10, 'Phone must be at least 10 digits').max(15),
   college: z.string().min(2, 'College name required').max(200),
   collegeId: z.string().min(1).optional().or(z.literal('')),
   degree: z.string().min(2, 'Degree required').max(100),
@@ -42,6 +40,10 @@ export const ParticipantInputSchema = z.object({
   theme: z.string().optional(),
   referralCode: z.string().max(50).optional(),
 });
+export const ParticipantInputSchema = z.union([
+  ParticipantBaseSchema.extend({ ageCategory: z.literal('adult').default('adult'), email: z.string().email('Invalid email address').toLowerCase().trim(), phone: z.string().min(10).max(15) }),
+  ParticipantBaseSchema.extend({ ageCategory: z.literal('minor'), email: z.string().optional(), phone: z.string().optional(), dateOfBirth: z.string().date(), guardianName: z.string().min(2).max(100), guardianRelationship: z.string().min(2).max(80), guardianPhone: z.string().min(10).max(15) }).refine(p => !p.isCaptain, { message: 'Participants aged 13-17 can join a team led by an adult captain (18+).', path: ['isCaptain'] }),
+]);
 
 export const RegisterTeamInputSchema = z.object({
   editionSlug: z.string().default('2026'),
@@ -65,11 +67,13 @@ export const RegisterTeamInputSchema = z.object({
   path: ['participants'],
 }).refine((data) => {
   // Check for duplicate emails within the submitted squad
-  const emails = data.participants.map((p) => p.email.toLowerCase());
+  const emails = data.participants.map((p) => p.email?.toLowerCase()).filter(Boolean);
   return new Set(emails).size === emails.length;
 }, {
   message: 'All squad participants must have unique email addresses.',
   path: ['participants'],
+}).refine((data) => data.participants.some((p) => p.isCaptain && p.ageCategory === 'adult'), {
+  message: 'Participants aged 13-17 can join a team led by an adult captain (18+).', path: ['participants'],
 });
 
 export type ParticipantInput = z.infer<typeof ParticipantInputSchema>;
@@ -83,14 +87,10 @@ export const UpdateParticipantInputSchema = z.object({
   graduationYear: z.number().int().min(2024).max(2032).optional(),
 });
 
-export const AddParticipantInputSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters').max(100),
-  email: z.string().email('Invalid email address').toLowerCase().trim(),
-  phone: z.string().min(10, 'Phone must be at least 10 digits').max(15),
-  college: z.string().min(2, 'College name required').max(200),
-  degree: z.string().min(2, 'Degree required').max(100),
-  graduationYear: z.number().int().min(2024).max(2032),
-});
+export const AddParticipantInputSchema = z.discriminatedUnion('ageCategory', [
+  ParticipantBaseSchema.omit({ isCaptain: true, theme: true, referralCode: true }).extend({ ageCategory: z.literal('adult').default('adult'), email: z.string().email().toLowerCase().trim(), phone: z.string().min(10).max(15), isCaptain: z.literal(false).optional() }),
+  ParticipantBaseSchema.omit({ isCaptain: true, theme: true, referralCode: true }).extend({ ageCategory: z.literal('minor'), email: z.string().optional(), phone: z.string().optional(), dateOfBirth: z.string().date(), guardianName: z.string().min(2).max(100), guardianRelationship: z.string().min(2).max(80), guardianPhone: z.string().min(10).max(15), isCaptain: z.literal(false).optional() }),
+]);
 
 export type UpdateParticipantInput = z.infer<typeof UpdateParticipantInputSchema>;
 export type AddParticipantInput = z.infer<typeof AddParticipantInputSchema>;

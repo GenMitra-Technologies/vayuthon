@@ -318,15 +318,15 @@ squadRouter.post('/spot-register', async (c) => {
   try {
     orderResult = requestedProvider === 'cash_on_site'
       ? { orderId: `cash_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, amountSubunits: Math.round(fee * 100) }
-      : await new PaymentService(c.env).createOrder(requestedProvider, { teamId: `spot_draft_${Date.now()}`, teamName: input.teamName, editionSlug: input.editionSlug, amount: fee, amountSubunits: Math.round(fee * 100), currency: config.currency || 'INR', customer: { name: captain.name, email: captain.email, phone: captain.phone } });
+      : await new PaymentService(c.env).createOrder(requestedProvider, { teamId: `spot_draft_${Date.now()}`, teamName: input.teamName, editionSlug: input.editionSlug, amount: fee, amountSubunits: Math.round(fee * 100), currency: config.currency || 'INR', customer: { name: captain.name, email: captain.email!, phone: captain.phone! } });
     const result = await db.createTeamAtomic({
       editionSlug: input.editionSlug, teamName: input.teamName, problemStatement: input.problemStatementTitle, solutionMedium: input.solutionMedium,
-      captainName: captain.name, captainEmail: captain.email, captainPhone: captain.phone, captainConsent: input.captainConsent,
+      captainName: captain.name, captainEmail: captain.email!, captainPhone: captain.phone!, captainConsent: input.captainConsent,
       participants: input.participants.map((participant) => ({ name: participant.name, email: participant.email, phone: participant.phone, college: participant.college, degree: participant.degree, graduation_year: participant.graduationYear, is_captain: participant.isCaptain })),
       fee, orderId: orderResult?.orderId || null, provider: requestedProvider, isSpotRegistration: true,
     });
-    await db.recordConsentEvents(consentEvents(captain.email, input.editionSlug, allChoices(input.consents), 'self_web', evidence, user.id));
-    const memberLinks = await db.confirmations().initialize(result.team_id, captain.email, evidence);
+    await db.recordConsentEvents(consentEvents(captain.email!, input.editionSlug, allChoices(input.consents), 'self_web', evidence, user.id));
+    const memberLinks = await db.confirmations().initialize(result.team_id, captain.email!, evidence);
     c.header('Cache-Control', 'no-store');
     return c.json({ success: true, memberLinks, teamId: result.team_id, teamName: input.teamName, status: result.status, payment: { required: fee > 0, fee, feeUnit: 'per_team', currency: config.currency || 'INR', provider: requestedProvider, orderId: orderResult?.orderId, amountSubunits: orderResult?.amountSubunits, paymentSessionId: orderResult?.paymentSessionId, checkoutKeyId: orderResult?.checkoutKeyId, status: fee > 0 ? 'unpaid' : 'paid' } }, 201);
   } catch (err: any) {

@@ -1059,7 +1059,8 @@ export class DatabaseService {
 
     // 2. Enforce unique participant emails
     for (const p of params.participants) {
-      const cleanEmail = (p.email as string).toLowerCase().trim();
+      const cleanEmail = String(p.email || '').toLowerCase().trim();
+      if (!cleanEmail) continue;
       const duplicateParticipant = mockStorage.participants.find(
         (existing) => (existing as any).edition_slug === params.editionSlug &&
                       (existing as any).email.toLowerCase().trim() === cleanEmail
@@ -1087,7 +1088,7 @@ export class DatabaseService {
     mockStorage.teams.push(team);
 
     for (const p of params.participants) {
-      const cleanEmail = (p.email as string).toLowerCase().trim();
+      const cleanEmail = String(p.email || '').toLowerCase().trim();
       let collegeId = (p.college_id as string) || (p.collegeId as string);
       if (!collegeId && p.college) {
         const norm = normalizeCollegeName(p.college as string);
@@ -1098,7 +1099,7 @@ export class DatabaseService {
         );
         if (matched) collegeId = matched.id;
       }
-      const isAutoVerify = isCollegeDomain(cleanEmail) || params.isSpotRegistration || this.allowMock;
+      const isAutoVerify = (cleanEmail && isCollegeDomain(cleanEmail)) || params.isSpotRegistration || this.allowMock;
       const verificationStatus = (p.verification_status as string) || (isAutoVerify ? 'verified' : 'unverified');
 
       mockStorage.participants.push({

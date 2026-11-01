@@ -85,6 +85,7 @@ export default function Step2Roster({
             </div>
 
             <div className="roster-grid">
+              {!p.isCaptain && <div className="roster-field"><label className="roster-field-label"><input type="checkbox" checked={p.ageCategory === 'minor'} onChange={(e) => updateParticipant(idx, 'ageCategory', e.target.checked ? 'minor' : 'adult')} /> This member is under 18 (age 13-17)</label></div>}
               <div className="roster-field">
                 <label className="roster-field-label">
                   Full Name *
@@ -102,7 +103,7 @@ export default function Step2Roster({
                 />
               </div>
 
-              <div className="roster-field">
+              {p.ageCategory !== 'minor' && <div className="roster-field">
                 <label className="roster-field-label">
                   Email Address *
                 </label>
@@ -119,9 +120,16 @@ export default function Step2Roster({
                 <span className="roster-field-hint">
                   Supports letters, numbers & symbols
                 </span>
-              </div>
+              </div>}
 
-              <div className="roster-field">
+              {p.ageCategory === 'minor' && <>
+                <div className="roster-field"><label className="roster-field-label">Date of birth *</label><input className="form-input" type="date" required value={p.dateOfBirth || ''} onChange={(e) => updateParticipant(idx, 'dateOfBirth', e.target.value)} /></div>
+                <div className="roster-field"><label className="roster-field-label">Guardian name *</label><input className="form-input" required value={p.guardianName || ''} onChange={(e) => updateParticipant(idx, 'guardianName', e.target.value)} /></div>
+                <div className="roster-field"><label className="roster-field-label">Relationship *</label><input className="form-input" required value={p.guardianRelationship || ''} onChange={(e) => updateParticipant(idx, 'guardianRelationship', e.target.value)} /></div>
+                <div className="roster-field"><label className="roster-field-label">Guardian phone *</label><input className="form-input" required value={p.guardianPhone || ''} onChange={(e) => updateParticipant(idx, 'guardianPhone', sanitizePhone(e.target.value))} /></div>
+              </>}
+
+              {p.ageCategory !== 'minor' && <div className="roster-field">
                 <label className="roster-field-label">
                   Phone Number *
                 </label>
@@ -140,7 +148,7 @@ export default function Step2Roster({
                 <span className="roster-field-hint">
                   10 digits for India (starts with 6-9)
                 </span>
-              </div>
+              </div>}
 
               <div className="roster-field">
                 <label className="roster-field-label">

@@ -135,8 +135,8 @@ registrationsRouter.post('/', async (c) => {
       currency: config.currency || 'INR',
       customer: {
         name: captain.name,
-        email: captain.email,
-        phone: captain.phone,
+        email: captain.email!,
+        phone: captain.phone!,
       },
     });
   } catch (err: any) {
@@ -160,8 +160,8 @@ registrationsRouter.post('/', async (c) => {
       theme: input.theme || 'Open Innovation',
       referralCode: input.referralCode,
       captainName: captain.name,
-      captainEmail: captain.email,
-      captainPhone: captain.phone,
+      captainEmail: captain.email!,
+      captainPhone: captain.phone!,
       captainConsent: input.captainConsent,
       participants: input.participants.map((p) => ({
         name: p.name,
@@ -175,14 +175,20 @@ registrationsRouter.post('/', async (c) => {
         theme: p.theme || input.theme || 'Open Innovation',
         referral_code: p.referralCode || input.referralCode || undefined,
         share_with_sponsors: false,
+        age_category: p.ageCategory,
+        date_of_birth: p.ageCategory === 'minor' ? p.dateOfBirth : null,
+        guardian_name: p.ageCategory === 'minor' ? p.guardianName : null,
+        guardian_relationship: p.ageCategory === 'minor' ? p.guardianRelationship : null,
+        guardian_phone: p.ageCategory === 'minor' ? p.guardianPhone : null,
+        guardian_confirmation_status: p.ageCategory === 'minor' ? 'pending' : 'not_required',
       })),
       fee: totalFee,
       orderId: orderResult?.orderId || null,
       provider: provider,
     } as any);
 
-    await db.recordConsentEvents(consentEvents(captain.email, input.editionSlug, allChoices(input.consents), 'self_web', evidence));
-    const memberLinks = await db.confirmations().initialize(result.team_id, captain.email, evidence);
+    await db.recordConsentEvents(consentEvents(captain.email!, input.editionSlug, allChoices(input.consents), 'self_web', evidence));
+    const memberLinks = await db.confirmations().initialize(result.team_id, captain.email!, evidence);
     c.header('Cache-Control', 'no-store');
     return c.json(
       {
