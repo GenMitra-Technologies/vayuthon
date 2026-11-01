@@ -310,3 +310,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Generate a minor guardian link, open `/guardian/<token>`, submit the matching guardian phone suffix and declaration, then retry the token. It is consumed; five wrong attempts lock it.
 - WHERE IT SHOWS UP: `/guardian/<token>` and captain-provided links.
 - Rollback: Stop issuing guardian links before hiding the page. Retain ledger evidence and use the grievance route for withdrawal/erasure.
+
+## M4: Minor sharing and self-confirmation restrictions
+
+- Files and functions: `backend/src/services/supabase.ts`: college eligibility, sponsor export and credentials; `backend/src/services/confirmation.ts`: member-link lookup.
+- Before → after: A confirmed participant could enter adult sharing flows. Minor rows are excluded from sponsor export, college sharing inputs and credential generation; the adult member-link endpoint treats minor links as invalid.
+- Why: Guardian participation/media consent is not sponsor, study, college-sharing or adult self-consent.
+- New migration: none.
+- How to verify: Seed a confirmed minor with optional consent rows; sponsor CSV, college aggregate and credential generation omit them. Attempting the adult confirmation route returns an invalid-link response.
+- WHERE IT SHOWS UP: Admin sponsor CSV, college/leaderboard data, credentials and `/confirm/<token>`.
+- Rollback: Disable these public/export flows rather than reintroducing minor personal disclosure.

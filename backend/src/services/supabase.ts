@@ -909,7 +909,7 @@ export class DatabaseService {
     } else events = mockStorage.consentEvents;
     return participants.filter(p => {
       const current = currentConsent(events, p.email || '', edition);
-      return p.edition_slug === edition && p.confirmation_status === 'confirmed' && hasConsent(current, 'event_processing') && hasConsent(current, 'college_sharing');
+      return p.age_category !== 'minor' && p.edition_slug === edition && p.confirmation_status === 'confirmed' && hasConsent(current, 'event_processing') && hasConsent(current, 'college_sharing');
     });
   }
 
@@ -1670,7 +1670,7 @@ export class DatabaseService {
     let participants: any[], profiles: any[], events: ConsentEvent[];
     if (this.client) {
       const results = await Promise.all([
-        this.client.from('participants').select('id,name,email,phone,college,degree,graduation_year,edition_slug,confirmation_status').eq('edition_slug', editionSlug),
+        this.client.from('participants').select('id,name,email,phone,college,degree,graduation_year,edition_slug,confirmation_status,age_category').eq('edition_slug', editionSlug),
         this.client.from('current_consent').select('subject_email,edition_slug,purpose,granted,notice_version,method,created_at').eq('edition_slug', editionSlug),
       ]);
       if (results.some(r => r.error)) throw new Error('Unable to build consent-filtered export');
@@ -1690,7 +1690,7 @@ export class DatabaseService {
     const csv = (value: unknown) => '"' + String(value ?? '').replace(/^[=+@\-\t\r]/, "'$&").replace(/"/g, '""') + '"';
     const rows = [['Candidate Name','Candidate Email','Phone Number','College / Institution','Degree','Graduation Year','LinkedIn Profile','GitHub Profile','Resume URL','Future Plan','Abroad Target Countries','Abroad Target Intake','Abroad Target Degree','Consent Status']];
     for (const p of participants) {
-      if (p.confirmation_status !== 'confirmed') continue;
+      if (p.age_category === 'minor' || p.confirmation_status !== 'confirmed') continue;
       const current = currentConsent(events, p.email, editionSlug);
       if (!hasConsent(current, 'event_processing') || !hasConsent(current, 'age_18_declaration')) continue;
       const career = hasConsent(current, 'career_opportunities'), study = hasConsent(current, 'study_abroad_partners');
@@ -5764,11 +5764,11 @@ export class DatabaseService {
       : (mockStorage.teams as any[]).filter((t) => t.status === 'confirmed' || t.status === 'checked_in');
 
     const participants = this.client
-      ? (await this.client.from('participants').select('id,name,email,team_id,confirmation_status').eq('edition_slug',editionSlug)).data || []
+      ? (await this.client.from('participants').select('id,name,email,team_id,confirmation_status,age_category').eq('edition_slug',editionSlug)).data || []
       : (mockStorage.participants as any[]);
 
     for (const p of participants) {
-      if (p.confirmation_status !== 'confirmed') continue;
+      if (p.age_category === 'minor' || p.confirmation_status !== 'confirmed') continue;
       if (!hasConsent(await this.getCurrentConsent(p.email, editionSlug), 'event_processing')) continue;
       const team = confirmedTeams.find((t: any) => t.id === p.team_id);
       if (!team) continue;

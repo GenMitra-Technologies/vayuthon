@@ -174,7 +174,7 @@ export class ConfirmationService {
       const { data, error } = await this.client
         .from("participants")
         .select(
-          "id,name,college,confirmation_status,confirmation_expires_at,confirmation_attempts",
+          "id,name,college,age_category,confirmation_status,confirmation_expires_at,confirmation_attempts",
         )
         .eq("confirmation_token_hash", hash)
         .maybeSingle();
@@ -186,7 +186,7 @@ export class ConfirmationService {
       );
     if (
       !p ||
-      p.confirmation_status === "confirmed" ||
+      p.age_category === "minor" || p.confirmation_status === "confirmed" ||
       !p.confirmation_expires_at ||
       new Date(p.confirmation_expires_at).getTime() <= Date.now() ||
       p.confirmation_attempts >= 5
