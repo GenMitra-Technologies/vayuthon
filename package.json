@@ -9,5 +9,8 @@
     "deploy:staging": "pnpm --filter vayuthon-v2-backend run deploy:staging",
     "deploy:live": "pnpm --filter vayuthon-v2-backend run deploy:live",
     "test": "pnpm --filter vayuthon-frontend test && pnpm --filter vayuthon-v2-backend test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1"
   }
 }

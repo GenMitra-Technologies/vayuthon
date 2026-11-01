@@ -470,3 +470,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Open captain and member consent dialogs; age statements and the optional-sharing hint use “participants”. Frontend consent regression tests and diff checks pass.
 - WHERE IT SHOWS UP: Registration Step 3, signup and member confirmation consent dialogs.
 - Rollback: Revert this wording-only commit; requirements and consent behavior are unchanged.
+
+## V1: Browser inventory and before screenshots
+
+- Files and functions: `scripts/dpdp-ui-capture.mjs`; `docs/dpdp/ui-diff.md`; `docs/dpdp/ui-screens/before-*`; root Playwright development dependency.
+- Before → after: Added repeatable browser captures and concrete reference-versus-consent observations, including inherited global section spacing and inconsistent controls.
+- Why: Ground the visual correction in actual rendered screens.
+- New migration: none.
+- How to verify: Start the frontend dev server and run `node scripts/dpdp-ui-capture.mjs before`; API responses and scanner decoding are browser-only synthetic fixtures.
+- WHERE IT SHOWS UP: Developer visual evidence for registration, signup, confirmation, My Privacy, volunteer scanner and parent form.
+- Rollback: Revert this evidence/tooling commit. `.hintrc` remains untracked: no Webhint project task requires it.
