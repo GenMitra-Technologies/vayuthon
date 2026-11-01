@@ -4,6 +4,7 @@ import { DatabaseService, mockStorage } from "../src/services/supabase.ts";
 import {
   consentEvents,
   consentEvidence,
+  modalConsentEvents,
   NOTICE_VERSION,
 } from "../src/services/consent.ts";
 import { consentTestSalt } from "./fixtures/dpdp.mjs";
@@ -44,6 +45,25 @@ test("required purposes reject missing, false and unknown client fields", () => 
     }).success,
     false,
   );
+});
+test("modal event batches record only affirmative purposes for each variant", () => {
+  const captain = modalConsentEvents(
+    "captain@example.test", "2026", {}, "self_web", evidence,
+  );
+  assert.deepEqual(
+    captain.map((event) => event.purpose).sort(),
+    ["age_18_declaration", "college_sharing", "event_media", "event_processing"].sort(),
+  );
+  const member = modalConsentEvents(
+    "member@example.test", "2026",
+    { career_opportunities: true, study_abroad_partners: true },
+    "member_link", evidence, undefined, undefined, false,
+  );
+  assert.deepEqual(
+    member.map((event) => event.purpose).sort(),
+    ["event_processing", "college_sharing", "event_media", "career_opportunities", "study_abroad_partners"].sort(),
+  );
+  assert.equal(member.some((event) => event.purpose === "age_18_declaration"), false);
 });
 test("latest consent, atomic compatibility flags, withdrawal and legacy exclusion", async () => {
   const email = "ledger@example.test";
