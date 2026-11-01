@@ -14,22 +14,26 @@ export default function NetworkWorkspace({ team, apiBase = '', token }: NetworkW
   useEffect(() => {
     // Fetch live config from server
     fetch(`${apiBase}/api/content/config`)
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error('Unable to load network settings');
+        return res.json();
+      })
       .then((data) => {
         if (data.success && data.config) {
+          const wifi = data.config.wifi || {};
           setConfigWifi({
-            ssid: data.config.wifi_ssid || 'Chalapathi-Vayuthon-5G',
-            password: data.config.wifi_password || 'innovate@vayu2026',
-            zone: data.config.venue_zone || 'Innovation Hall & Ground Floor Labs',
+            ssid: wifi.ssid || data.config.wifi_ssid || 'Chalapathi-Vayuthon-5G',
+            password: wifi.password || data.config.wifi_password || 'innovate@vayu2026',
+            zone: wifi.zone || data.config.venue_zone || 'Innovation Hall & Ground Floor Labs',
           });
         }
       })
       .catch(() => {});
   }, [apiBase]);
 
-  const ssid = team?.wifi?.ssid || configWifi?.ssid || 'Chalapathi-Vayuthon-5G';
-  const password = team?.wifi?.password || configWifi?.password || 'innovate@vayu2026';
-  const zone = team?.wifi?.zone || configWifi?.zone || 'Innovation Hall & Ground Floor Labs';
+  const ssid = configWifi?.ssid || team?.wifi?.ssid || 'Chalapathi-Vayuthon-5G';
+  const password = configWifi?.password || team?.wifi?.password || 'innovate@vayu2026';
+  const zone = configWifi?.zone || team?.wifi?.zone || 'Innovation Hall & Ground Floor Labs';
 
   const handleCopyPass = () => {
     if (navigator?.clipboard) {

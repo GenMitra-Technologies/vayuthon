@@ -90,13 +90,14 @@ export default function AdminPanel({
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchUser, setSearchUser] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
-  const [expandedTeamIds, setExpandedTeamIds] = useState<Record<string, boolean>>({});
+  const [viewingTeamId, setViewingTeamId] = useState<string | null>(null);
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
   const [staffRole, setStaffRole] = useState<'judge' | 'mentor' | 'volunteer' | 'onboarder' | 'coordinator'>('mentor');
   const [staffCoordinatorWorkstream, setStaffCoordinatorWorkstream] = useState<'operations' | 'content' | 'both'>('operations');
   const [addingStaff, setAddingStaff] = useState(false);
+  const [addStaffOpen, setAddStaffOpen] = useState(false);
   const [assignmentEmail, setAssignmentEmail] = useState('');
   const [assignmentType, setAssignmentType] = useState<'mentor' | 'jury'>('mentor');
   const [assigningTeamId, setAssigningTeamId] = useState<string | null>(null);
@@ -180,13 +181,6 @@ export default function AdminPanel({
     return matchesSearch && matchesRole;
   });
 
-  const toggleExpandTeam = (teamId: string) => {
-    setExpandedTeamIds((prev) => ({
-      ...prev,
-      [teamId]: !prev[teamId],
-    }));
-  };
-
   const handleExportCsv = async () => {
     const t = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
     if (!t) return;
@@ -256,6 +250,7 @@ export default function AdminPanel({
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Unable to add staff account.');
       setStaffName(''); setStaffEmail(''); setStaffPassword(''); setStaffCoordinatorWorkstream('operations');
+      setAddStaffOpen(false);
       onRefresh?.();
     } catch (error: any) {
       alert(error.message || 'Unable to add staff account.');
@@ -974,8 +969,14 @@ export default function AdminPanel({
             </div>
           </div>
 
+          {viewingTeamId && (
+            <button className="admin-squad-back-button" type="button" onClick={() => setViewingTeamId(null)}>
+              ← Back to all squads
+            </button>
+          )}
+
           {/* Squad Table Card */}
-          <div style={{
+          <div className={`admin-squad-table-card${viewingTeamId ? ' is-detail-view' : ''}`} style={{
             background: '#FFFFFF',
             border: '1px solid #CBD5E1',
             borderRadius: '12px',
@@ -987,7 +988,7 @@ export default function AdminPanel({
                 No squad registrations match the specified criteria.
               </div>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
+              <div className={`admin-squad-table-wrap${viewingTeamId ? ' is-detail-view' : ''}`} style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
                   <thead>
                     <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#475569' }}>
@@ -995,16 +996,16 @@ export default function AdminPanel({
                       <th style={{ padding: '10px 14px' }}>TRACK</th>
                       <th style={{ padding: '10px 14px' }}>CAPTAIN</th>
                       <th style={{ padding: '10px 14px' }}>ROSTER</th>
-                      <th style={{ padding: '10px 14px' }}>PROBLEM STATEMENT</th>
+                      <th className="admin-squad-problem-column" style={{ padding: '10px 14px' }}>PROBLEM STATEMENT</th>
                       <th style={{ padding: '10px 14px' }}>STATUS</th>
                       <th style={{ padding: '10px 14px' }}>ACTIONS</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredSquads.map((team) => {
+                    {filteredSquads.filter((team) => !viewingTeamId || team.id === viewingTeamId).map((team) => {
                       const med = (team.medium || 'software').toLowerCase();
                       const medStyle = mediumColors[med] || mediumColors.software;
-                      const isExpanded = Boolean(expandedTeamIds[team.id]);
+                      const isExpanded = viewingTeamId === team.id;
                       const participants = team.participants || [];
                       const assignments = team.assignments || [];
                       const mentorAssignments = assignments.filter((assignment) => assignment.assignmentType === 'mentor');
@@ -1013,7 +1014,7 @@ export default function AdminPanel({
 
                       return (
                         <React.Fragment key={team.id}>
-                          <tr style={{ borderBottom: isExpanded ? 'none' : '1px solid #E2E8F0' }}>
+                          <tr className="admin-squad-summary-row" style={{ borderBottom: isExpanded ? 'none' : '1px solid #E2E8F0' }}>
                             <td style={{ padding: '10px 14px', fontWeight: 800, color: '#0B0F19' }}>
                               <div style={{ fontSize: '12.5px' }}>{team.teamName}</div>
                               {team.createdAt && (
@@ -1047,12 +1048,20 @@ export default function AdminPanel({
                             </td>
 
                             <td style={{ padding: '10px 14px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px' }}>
-                              <span style={{ fontWeight: 700 }}>
-                                {team.participantCount || participants.length} builders
+                              <span
+                                aria-label={`${team.participantCount || participants.length} builders`}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 700 }}
+                              >
+                                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                  <circle cx="10" cy="7" r="4" />
+                                  <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                                </svg>
+                                <span>{team.participantCount || participants.length}</span>
                               </span>
                             </td>
 
-                            <td style={{ padding: '10px 14px', maxWidth: '280px', fontSize: '11.5px', color: '#334155', lineHeight: 1.4 }}>
+                            <td className="admin-squad-problem-column" style={{ padding: '10px 14px', maxWidth: '280px', fontSize: '11.5px', color: '#334155', lineHeight: 1.4 }}>
                               {team.problemStatement}
                             </td>
 
@@ -1075,22 +1084,14 @@ export default function AdminPanel({
                             <td style={{ padding: '10px 14px' }}>
                               <button
                                 type="button"
-                                onClick={() => toggleExpandTeam(team.id)}
-                                style={{
-                                  background: isExpanded ? '#0B0F19' : '#F1F5F9',
-                                  color: isExpanded ? '#FFFFFF' : '#0B0F19',
-                                  border: '1px solid #CBD5E1',
-                                  borderRadius: '5px',
-                                  padding: '4px 8px',
-                                  fontSize: '11px',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '3px',
-                                }}
+                                aria-label={`View details for ${team.teamName}`}
+                                title="View details"
+                                onClick={() => setViewingTeamId(team.id)}
+                                className="admin-squad-view-button"
                               >
-                                <span>{isExpanded ? '▲ Hide' : '▼ Roster'}</span>
+                                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none">
+                                  <path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                </svg>
                               </button>
                             </td>
                           </tr>
@@ -1099,6 +1100,10 @@ export default function AdminPanel({
                           {isExpanded && (
                             <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #CBD5E1' }}>
                               <td colSpan={7} style={{ padding: '12px 16px' }}>
+                                <div className="admin-squad-expanded-problem">
+                                  <div>PROBLEM STATEMENT</div>
+                                  <p>{team.problemStatement || 'No problem statement provided.'}</p>
+                                </div>
                                 <div style={{ fontSize: '11px', fontWeight: 800, marginBottom: '6px', color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
                                   ROSTER MEMBERS ({participants.length}):
                                 </div>
@@ -1189,17 +1194,22 @@ export default function AdminPanel({
       {/* ============================================================== */}
       {activeSubView === 'users' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <form onSubmit={handleAddStaff} style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: '10px', padding: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'end' }}>
-            <div style={{ width: '100%', fontSize: '12px', fontWeight: 800, color: '#9A3412' }}>Add staff account</div>
-            <input required value={staffName} onChange={(e) => setStaffName(e.target.value)} placeholder="Full name" style={{ flex: '1 1 150px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
-            <input required type="email" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} placeholder="Email" style={{ flex: '1 1 190px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
-            <input required minLength={8} type="password" value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} placeholder="Temporary password" style={{ flex: '1 1 160px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
-            <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as typeof staffRole)} style={{ padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }}>
-              <option value="mentor">Mentor</option><option value="judge">Judge</option><option value="volunteer">Volunteer</option><option value="onboarder">Onboarder</option><option value="coordinator">Coordinator</option>
-            </select>
-            {staffRole === 'coordinator' && <select value={staffCoordinatorWorkstream} onChange={(e) => setStaffCoordinatorWorkstream(e.target.value as typeof staffCoordinatorWorkstream)} aria-label="Coordinator workstream" style={{ padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }}><option value="operations">Operations</option><option value="content">Content</option><option value="both">Operations + content</option></select>}
-            <button type="submit" className="btn-builder" disabled={addingStaff} style={{ padding: '8px 12px', cursor: 'pointer' }}>{addingStaff ? 'Adding…' : 'Add staff'}</button>
-          </form>
+          <button type="button" aria-expanded={addStaffOpen} onClick={() => setAddStaffOpen((open) => !open)} style={{ alignSelf: 'flex-start', border: '1px solid #FDBA74', background: addStaffOpen ? '#FFF7ED' : '#FFFFFF', color: '#9A3412', borderRadius: '8px', padding: '9px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}>
+            {addStaffOpen ? '− Close staff form' : '+ Add staff account'}
+          </button>
+          {addStaffOpen && (
+            <form onSubmit={handleAddStaff} style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: '10px', padding: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'end' }}>
+              <div style={{ width: '100%', fontSize: '12px', fontWeight: 800, color: '#9A3412' }}>Create a staff account</div>
+              <input required value={staffName} onChange={(e) => setStaffName(e.target.value)} placeholder="Full name" style={{ flex: '1 1 150px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
+              <input required type="email" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} placeholder="Email" style={{ flex: '1 1 190px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
+              <input required minLength={8} type="password" value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} placeholder="Temporary password" style={{ flex: '1 1 160px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
+              <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as typeof staffRole)} style={{ padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }}>
+                <option value="mentor">Mentor</option><option value="judge">Judge</option><option value="volunteer">Volunteer</option><option value="onboarder">Onboarder</option><option value="coordinator">Coordinator</option>
+              </select>
+              {staffRole === 'coordinator' && <select value={staffCoordinatorWorkstream} onChange={(e) => setStaffCoordinatorWorkstream(e.target.value as typeof staffCoordinatorWorkstream)} aria-label="Coordinator workstream" style={{ padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }}><option value="operations">Operations</option><option value="content">Content</option><option value="both">Operations + content</option></select>}
+              <button type="submit" className="btn-builder" disabled={addingStaff} style={{ padding: '8px 12px', cursor: 'pointer' }}>{addingStaff ? 'Adding…' : 'Create account'}</button>
+            </form>
+          )}
           {/* Role Distribution Metrics Row */}
           <div style={{
             display: 'grid',
@@ -1298,12 +1308,12 @@ export default function AdminPanel({
             overflow: 'hidden',
             boxShadow: '3px 3px 0 #0B0F19',
           }}>
-            <div style={{ overflowX: 'auto' }}>
+            <div className="admin-user-table-scroll" style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#475569' }}>
                     <th style={{ padding: '10px 14px' }}>USER IDENTITY</th>
-                    <th style={{ padding: '10px 14px' }}>EMAIL ADDRESS</th>
+                    <th style={{ padding: '10px 14px' }}>CONTACT</th>
                     <th style={{ padding: '10px 14px' }}>ORGANIZATION</th>
                     <th style={{ padding: '10px 14px' }}>ROLE</th>
                     <th style={{ padding: '10px 14px' }}>REASSIGN PRIVILEGES</th>
@@ -1321,9 +1331,9 @@ export default function AdminPanel({
                       const col = roleColors[u.role] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
                       return (
                         <tr key={u.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                          <td style={{ padding: '10px 14px', fontWeight: 700, color: '#0B0F19' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <div style={{
+                          <td data-label="User identity" style={{ padding: '10px 14px', fontWeight: 700, color: '#0B0F19' }}>
+                            <div className="admin-user-identity" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <div className="admin-user-avatar" style={{
                                 width: '26px',
                                 height: '26px',
                                 borderRadius: '50%',
@@ -1337,26 +1347,24 @@ export default function AdminPanel({
                               }}>
                                 {(u.fullName?.charAt(0) || 'U').toUpperCase()}
                               </div>
-                              <div>
-                                <div style={{ fontSize: '12.5px' }}>{u.fullName}</div>
-                                {u.phone && (
-                                  <div style={{ fontSize: '10px', color: '#94A3B8', fontFamily: "'JetBrains Mono', monospace" }}>
-                                    {u.phone}
-                                  </div>
-                                )}
+                              <div className="admin-user-identity-copy">
+                                <div className="admin-user-name" style={{ fontSize: '12.5px' }}>{u.fullName}</div>
                               </div>
                             </div>
                           </td>
 
-                          <td style={{ padding: '10px 14px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#475569' }}>
-                            {u.email}
+                          <td data-label="Contact" className="admin-user-contact-column" style={{ padding: '10px 14px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#475569' }}>
+                            <div className="admin-user-contact">
+                              <span>{u.email || '—'}</span>
+                              {u.phone && <span className="admin-user-phone">{u.phone}</span>}
+                            </div>
                           </td>
 
-                          <td style={{ padding: '10px 14px', color: '#64748B', fontSize: '11.5px' }}>
+                          <td data-label="Organization" style={{ padding: '10px 14px', color: '#64748B', fontSize: '11.5px' }}>
                             {u.organization || '—'}
                           </td>
 
-                          <td style={{ padding: '10px 14px' }}>
+                          <td data-label="Role" style={{ padding: '10px 14px' }}>
                             <span style={{
                               fontSize: '10px',
                               fontWeight: 800,
@@ -1372,8 +1380,9 @@ export default function AdminPanel({
                             </span>
                           </td>
 
-                          <td style={{ padding: '10px 14px' }}>
+                          <td data-label="Reassign" className="admin-user-reassign-column" style={{ padding: '10px 14px' }}>
                             <select
+                              className="admin-user-reassign"
                               value={u.role}
                               onChange={(e) => onRoleChange(u.id, e.target.value)}
                               style={{

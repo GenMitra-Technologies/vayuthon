@@ -146,9 +146,11 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
       </div>
 
       {/* Navigation Sub-Tabs */}
-      <div style={{ display: 'flex', gap: '10px' }}>
+      <div className="dashboard-tab-row mentor-workspace-tabs" role="tablist" aria-label="Mentor workspace">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'roster'}
           onClick={() => setActiveTab('roster')}
           style={{
             padding: '10px 18px',
@@ -166,6 +168,8 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'tickets'}
           onClick={() => setActiveTab('tickets')}
           style={{
             padding: '10px 18px',

@@ -558,7 +558,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
       </div>
 
       {/* Sub-tab navigation */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '22px', borderBottom: '1px solid #E2E8F0', paddingBottom: '12px', flexWrap: 'wrap' }}>
+      <div className="dashboard-tab-row admin-leaderboard-tabs" role="tablist" aria-label="Leaderboard sections" style={{ marginBottom: '22px', borderBottom: '1px solid #E2E8F0', paddingBottom: '12px' }}>
         {[
           { id: 'colleges', label: '🏛️ Colleges Directory', count: colleges.length },
           { id: 'pipeline', label: '🤝 Partner Pipeline' },
@@ -571,6 +571,8 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
           <button
             key={tab.id}
             type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id as any)}
             style={{
               padding: '8px 16px',

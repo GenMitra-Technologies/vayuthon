@@ -812,31 +812,49 @@
   box-sizing: border-box;
 }
 
-/* Inline dashboard panels use flexible grids and tables. Prevent one long
-   email, URL, or data card from widening the workspace beyond its column. */
+/* Keep nested layout children shrinkable inside the dashboard workspace. */
 .dash-main-area > * { min-width: 0; max-width: 100%; }
-.dash-main-area :is(p, strong, td, th, span) { overflow-wrap: anywhere; }
+.dash-main-area :is(div, section, article, form, fieldset, label, ul, ol) {
+  min-width: 0;
+  max-width: 100%;
+}
+.dash-main-area :is(p, strong, td, th, span) { overflow-wrap: break-word; }
+.dash-main-area div:has(> table) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
 
-/* Dashboard views are largely composed from local inline flex/grid layouts.
-   Apply a safe responsive baseline so an unwrapped action row, form field, or
-   long value cannot widen the page while the browser is resized. Data tables
-   retain their own explicit scroll wrappers. */
-.dash-main-area :is(form, fieldset, label) { min-width: 0; max-width: 100%; }
-.dash-main-area :is(input, select, textarea) { max-width: 100%; box-sizing: border-box; }
-.dash-main-area [style*="display: flex"]:not(.dash-input-prefix-group):not(.dash-no-wrap):not([style*="flex-wrap: nowrap"]):not([style*="flexWrap: nowrap"]) { min-width: 0; max-width: 100%; flex-wrap: wrap; }
-.dash-main-area [style*="display: grid"] { min-width: 0; max-width: 100%; }
+/* Form controls should shrink with their containing column. */
+.dash-main-area :is(input, select, textarea) { min-width: 0; max-width: 100%; box-sizing: border-box; }
 
 /* Tab bars deliberately preserve their labels on one line and scroll inside
    their own row rather than overflowing the dashboard canvas. */
 .dashboard-tab-row {
   display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 8px;
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   overscroll-behavior-x: contain;
-  padding: 1px 3px 5px 1px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: #94A3B8 transparent;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 4px 8px 2px;
 }
-.dashboard-tab-row > button { flex: 0 0 auto; white-space: nowrap; }
+.dashboard-tab-row::-webkit-scrollbar { height: 5px; }
+.dashboard-tab-row::-webkit-scrollbar-thumb { border-radius: 999px; background: #94A3B8; }
+.dashboard-tab-row > button { flex: 0 0 auto; max-width: none; white-space: nowrap; scroll-snap-align: start; }
 .dashboard-tab-row > button[aria-selected="true"] { border: 2px solid #0B0F19; box-shadow: 2px 2px 0 #CBD5E1; }
+.admin-leaderboard-tabs > button,
+.admin-presentation-tabs > button,
+.mentor-workspace-tabs > button { min-height: 42px; }
+.admin-leaderboard-tabs > button { font-size: 12px !important; padding: 7px 12px !important; }
+.admin-presentation-tabs > button { font-size: 12px !important; padding: 7px 12px !important; }
+.mentor-workspace-tabs > button { flex: 0 0 auto; }
 .coordinator-content-tabs { margin-top: 18px; }
 .dashboard-loading-state { padding: 28px; color: #64748B; }
 .coordinator-stat-grid { margin-top: 20px; }
@@ -1041,10 +1059,71 @@
   margin-bottom: 14px;
 }
 
+.admin-squad-expanded-problem { display: none; }
+.admin-squad-table-card.is-detail-view .admin-squad-table-wrap { overflow-x: visible !important; }
+.admin-squad-table-card.is-detail-view table { width: 100%; min-width: 0; }
+.admin-squad-table-card.is-detail-view thead,
+.admin-squad-table-card.is-detail-view .admin-squad-summary-row { display: none; }
+.admin-squad-table-card.is-detail-view .admin-squad-expanded-problem {
+  display: block;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  background: #FFFFFF;
+}
+.admin-squad-table-card.is-detail-view .admin-squad-expanded-problem > div {
+  color: #64748B;
+  font: 800 9px 'JetBrains Mono', monospace;
+  letter-spacing: .04em;
+}
+.admin-squad-table-card.is-detail-view .admin-squad-expanded-problem p {
+  margin: 5px 0 0;
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.admin-squad-back-button {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #334155;
+  font: 700 12px 'Inter', sans-serif;
+  cursor: pointer;
+}
+.admin-squad-back-button:hover { border-color: #0B0F19; color: #0B0F19; }
+.admin-squad-view-button {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+  transition: color .15s ease, background-color .15s ease, transform .15s ease;
+}
+.admin-squad-view-button:hover { background: #FFF1EB; color: #FF5500; transform: translateX(2px); }
+.admin-squad-view-button:focus-visible { outline: 2px solid #FF5500; outline-offset: 2px; }
+.admin-user-table-scroll { scrollbar-width: thin; scrollbar-color: #94A3B8 #F1F5F9; }
+.admin-user-table-scroll::-webkit-scrollbar { height: 6px; }
+.admin-user-table-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: #94A3B8; }
+.admin-user-identity-copy { min-width: 0; }
+.admin-user-contact { display: grid; gap: 3px; min-width: 0; }
+.admin-user-contact > span { overflow-wrap: anywhere; }
+.admin-user-phone { color: #94A3B8; font-size: 10px; }
+.admin-user-reassign { width: 100%; max-width: 132px; }
+
+
 /* ==========================================================================
    RESPONSIVE LAYOUT FOR TABLETS & SMALL SCREENS (<= 960px)
-   Hide sidebar from page flow — navigation is cleanly accessed via
-   the header hamburger dropdown menu.
+   Keep the desktop sidebar in normal page flow as a scrollable nav strip.
    ========================================================================== */
 
 @media (max-width: 960px) {
@@ -1053,9 +1132,7 @@
     gap: 12px;
   }
 
-  /* Keep every role action reachable on tablets and phones. The desktop rail
-     becomes a compact horizontally-scrollable command strip instead of
-     disappearing behind a partial mobile menu. */
+  /* Keep the complete role navigation reachable in the familiar scroll strip. */
   .dash-sidebar {
     display: block !important;
     position: static !important;
@@ -1066,6 +1143,7 @@
     padding: 8px;
     border-radius: 10px;
     box-shadow: 2px 2px 0 #0B0F19;
+    overflow-x: clip;
   }
 
   .dash-sidebar-header,
@@ -1073,23 +1151,28 @@
   .dash-nav-group-label { display: none; }
 
   .dash-nav-list {
+    display: flex;
     flex-direction: row;
     flex-wrap: nowrap;
     gap: 6px;
     overflow-x: auto;
+    overflow-y: hidden;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
-    padding: 1px;
+    padding: 1px 1px 5px;
+    -webkit-overflow-scrolling: touch;
   }
 
   .dashboard-nav-btn {
     flex: 0 0 auto;
     width: auto;
-    min-height: 36px;
-    padding: 7px 10px;
+    min-height: 40px;
+    padding: 7px 9px;
     white-space: nowrap;
     scroll-snap-align: start;
   }
+
+  .nav-btn-content { flex: 0 0 auto; }
 
   .dashboard-nav-btn.active { box-shadow: 1px 1px 0 #FF5500 !important; }
   .nav-status-badge { display: none; }
@@ -1104,9 +1187,25 @@
   .dash-main-area input,
   .dash-main-area select,
   .dash-main-area textarea {
+    min-width: 0;
     max-width: 100%;
     box-sizing: border-box;
   }
+
+  .dash-main-area [style*="display: flex"]:not(.dash-input-prefix-group):not(.dash-no-wrap):not([style*="flex-wrap: nowrap"]):not([style*="flexWrap: nowrap"]) {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .dash-main-area [style*="display: grid"] { min-width: 0; }
+
+  /* Preserve the user identity's avatar/name row inside the scrollable table. */
+  .admin-user-table-scroll { width: 100%; max-width: 100%; overscroll-behavior-x: contain; }
+  .admin-user-table-scroll table { min-width: 760px; }
+  .admin-user-identity { min-width: 170px; flex-wrap: nowrap !important; }
+  .admin-user-avatar { flex: 0 0 26px; }
+  .admin-user-identity > div:last-child { min-width: 0; overflow-wrap: anywhere; }
 
   .dash-header-card {
     padding: 14px 16px;
@@ -1124,17 +1223,15 @@
     padding: 16px;
   }
 
-  /* A dashboard can contain inline admin forms written with auto-fit grids.
-     Ensure those grid tracks can shrink inside the tablet workspace. */
-  .dash-main-area [style*="grid-template-columns"] {
-    min-width: 0 !important;
-  }
-
 }
 
 /* Narrow tablets and landscape phones: a second card column is no longer
    useful and can overflow once the dashboard padding is accounted for. */
 @media (max-width: 700px) {
+  .admin-user-contact-column { min-width: 150px; }
+  .admin-user-reassign-column { width: 104px; min-width: 104px; }
+  .admin-user-reassign { width: 100%; max-width: 104px; padding: 4px 5px !important; font-size: 10px !important; }
+  .admin-squad-problem-column { display: none; }
   .dashboard-panel { padding: 20px; }
   .dashboard-form-grid, .dashboard-list-card { grid-template-columns: minmax(0, 1fr); }
   .dashboard-field-wide { grid-column: auto; }
@@ -1147,10 +1244,6 @@
   .payment-workspace-body { align-items: flex-start; }
   .payment-workspace-actions { align-items: flex-start; flex-direction: column; }
   .payment-workspace-actions .btn-builder-orange { width: 100%; }
-
-  .dash-main-area [style*="grid-template-columns"] {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
 
   .dash-main-area [style*="min-width: 280px"],
   .dash-main-area [style*="min-width: 260px"] {
@@ -1169,13 +1262,12 @@
 @media (max-width: 640px) {
   .dash-sidebar { padding: 6px; border-radius: 8px; }
 
+  .squad-status-info { flex: 1 1 100% !important; }
+  .squad-status-meta { width: 100%; align-items: flex-start !important; }
+
   .dash-container { gap: 10px; }
 
-  .dashboard-nav-btn {
-    min-height: 34px;
-    padding: 6px 9px;
-    font-size: 11px;
-  }
+  .dashboard-nav-btn { min-height: 40px; padding: 7px 8px; font-size: 11px; }
 
   .nav-btn-content { gap: 7px; }
 
@@ -1204,15 +1296,13 @@
     width: 100%;
   }
 
-  .dash-main-area [style*="minmax(320px"] {
+  .dash-main-area [style*="minmax(320px"],
+  .dash-main-area [style*="minmax(280px"] {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 
-  /* Keep data-heavy admin and volunteer tables readable: the table scrolls in
-     its own panel instead of squeezing columns or widening the entire page. */
-  .dash-main-area table {
-    min-width: 640px;
-  }
+  /* Keep data tables readable; their direct wrapper owns horizontal scrolling. */
+  .dash-main-area table { min-width: 640px; }
 
   .dash-main-area [style*="min-width: 210px"],
   .dash-main-area [style*="min-width: 130px"] {

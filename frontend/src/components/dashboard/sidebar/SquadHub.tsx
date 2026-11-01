@@ -192,8 +192,8 @@ export default function SquadHub({
           padding: '24px 28px',
           boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.04)',
         }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-            <div style={{ flex: 1, minWidth: '260px' }}>
+          <div className="squad-status-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
+            <div className="squad-status-info" style={{ flex: 1, minWidth: '260px' }}>
               <span style={{
                 fontFamily: "'JetBrains Mono', monospace",
                 fontSize: '10.5px',
@@ -221,7 +221,7 @@ export default function SquadHub({
               </p>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+            <div className="squad-status-meta" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
               <span style={{
                 fontFamily: "'JetBrains Mono', monospace",
                 fontWeight: 800,

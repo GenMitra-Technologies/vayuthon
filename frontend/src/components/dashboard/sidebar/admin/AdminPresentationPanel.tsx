@@ -424,11 +424,13 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
       )}
 
       {/* Mode-Specific Navigation Tabs */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '2px solid #E2E8F0', paddingBottom: '10px', flexWrap: 'wrap' }}>
+      <div className="dashboard-tab-row admin-presentation-tabs" role="tablist" aria-label="Presentation sections" style={{ borderBottom: '2px solid #E2E8F0', paddingBottom: '10px' }}>
         {viewMode === 'presentation' && (
           <>
             <button
               type="button"
+              role="tab"
+              aria-selected={panelTab === 'stages'}
               onClick={() => setPanelTab('stages')}
               style={{
                 padding: '8px 16px',
@@ -447,6 +449,8 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={panelTab === 'ranking'}
               onClick={() => setPanelTab('ranking')}
               style={{
                 padding: '8px 16px',
@@ -465,6 +469,8 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={panelTab === 'matrix'}
               onClick={() => { setPanelTab('matrix'); fetchMatrix(); }}
               style={{
                 padding: '8px 16px',
@@ -483,6 +489,8 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={panelTab === 'scoresheet'}
               onClick={() => setPanelTab('scoresheet')}
               style={{
                 padding: '8px 16px',
@@ -506,6 +514,8 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
           <>
             <button
               type="button"
+              role="tab"
+              aria-selected={panelTab === 'deliberation'}
               onClick={() => setPanelTab('deliberation')}
               style={{
                 padding: '8px 16px',
@@ -524,6 +534,8 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={panelTab === 'scoresheet'}
               onClick={() => setPanelTab('scoresheet')}
               style={{
                 padding: '8px 16px',
@@ -547,6 +559,8 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
           <>
             <button
               type="button"
+              role="tab"
+              aria-selected={panelTab === 'podium'}
               onClick={() => setPanelTab('podium')}
               style={{
                 padding: '8px 16px',
@@ -565,6 +579,8 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={panelTab === 'scoresheet'}
               onClick={() => setPanelTab('scoresheet')}
               style={{
                 padding: '8px 16px',

@@ -156,7 +156,7 @@ const templatesData = templateConfigs.map((cfg) => {
       </div>
 
       <!-- Main Layout: Sidebar & Preview Area -->
-      <div style="display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 28px; align-items: start;">
+      <div class="email-preview-main-grid">
         
         <!-- Left: Template Selector Sidebar -->
         <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 16px; box-shadow: 2px 2px 0 #0B0F19;">
@@ -209,7 +209,7 @@ const templatesData = templateConfigs.map((cfg) => {
               </div>
 
               <!-- Action Buttons -->
-              <div style="display: flex; align-items: center; gap: 10px;">
+              <div class="email-preview-actions" style="display: flex; align-items: center; gap: 10px;">
                 <button
                   id="copySubjectBtn"
                   type="button"
@@ -237,7 +237,7 @@ const templatesData = templateConfigs.map((cfg) => {
             </div>
 
             <!-- Viewport Controls & Code Mode Toggle -->
-            <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #E2E8F0; padding-top: 14px;">
+            <div class="email-preview-toolbar" style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #E2E8F0; padding-top: 14px;">
               <div style="display: flex; align-items: center; gap: 8px;">
                 <button id="viewRenderedBtn" type="button" class="mode-toggle active" style="font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 5px; border: 1px solid #CBD5E1; background: #0B0F19; color: #FFFFFF; cursor: pointer;">
                   Live Preview

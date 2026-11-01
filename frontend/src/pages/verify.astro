@@ -6,31 +6,31 @@ import Layout from '../layouts/Layout.astro';
   title="Verify Digital Credential | VAYUTHON 2026"
   description="Cryptographically verifiable digital credential issued for VAYUTHON 2026 Open Innovation Hackathon."
 >
-  <main style="background: #FAFAFC; min-height: 85vh; padding: 48px 20px; font-family: 'Inter', sans-serif;">
-    <div style="max-width: 800px; margin: 0 auto;">
+  <main class="verify-page">
+    <div class="verify-shell">
       <!-- Verification Header -->
-      <div style="text-align: center; margin-bottom: 32px;">
+      <div class="verify-header">
         <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; color: #15803D; letter-spacing: 0.08em; margin-bottom: 6px;">
           // CRYPTOGRAPHIC VERIFICATION PORTAL
         </div>
-        <h1 style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 800; color: #0B0F19; margin: 0 0 8px;">
+        <h1 class="verify-title">
           Certificate of Achievement & Participation
         </h1>
-        <p style="color: #64748B; font-size: 14px; margin: 0;">
+        <p class="verify-subtitle">
           Issued by VAYUTHON Open Innovation Platform • Chalapathi University, Guntur
         </p>
       </div>
 
       <!-- Credential Card Container -->
-      <div id="credential-root" style="background: #FFFFFF; border: 2px solid #0B0F19; border-radius: 20px; padding: 40px; box-shadow: 6px 6px 0 #0B0F19;">
+      <div id="credential-root" class="verify-card">
         <!-- Search / Input when no ID provided -->
         <div id="lookup-box" style="display: none; margin-bottom: 24px; text-align: center;">
-          <label style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 8px;">
+          <label for="input-cert-id" style="display: block; font-size: 13px; font-weight: 700; color: #334155; margin-bottom: 8px;">
             Enter Credential Certificate ID to Verify
           </label>
-          <div style="display: flex; gap: 8px; justify-content: center; max-width: 440px; margin: 0 auto;">
-            <input id="input-cert-id" type="text" placeholder="e.g. VAYU-2026-XXXXX" style="flex: 1; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 13px;" />
-            <button id="lookup-btn" type="button" style="padding: 8px 16px; background: #0B0F19; color: #FFF; border: none; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer;">Verify</button>
+          <div class="verify-lookup-fields">
+            <input id="input-cert-id" type="text" placeholder="e.g. VAYU-2026-XXXXX" />
+            <button id="lookup-btn" type="button">Verify</button>
           </div>
         </div>
 
@@ -59,7 +59,7 @@ import Layout from '../layouts/Layout.astro';
             <div style="font-family: 'Space Grotesk', sans-serif; font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: #94A3B8; margin-bottom: 8px;">
               This is proudly presented to
             </div>
-            <h2 id="recipient-name" style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 800; color: #0B0F19; margin: 0 0 10px;">
+            <h2 id="recipient-name" class="verify-recipient-name" style="font-family: 'Space Grotesk', sans-serif; font-weight: 800; color: #0B0F19; margin: 0 0 10px;">
               Builder Name
             </h2>
             <div id="squad-info" style="font-size: 15px; color: #475569; margin-bottom: 20px;">
@@ -109,6 +109,64 @@ import Layout from '../layouts/Layout.astro';
     </div>
   </main>
 
+  <style>
+    .verify-page {
+      min-height: 85vh;
+      padding: clamp(28px, 6vw, 48px) 16px;
+      background: #FAFAFC;
+      font-family: 'Inter', sans-serif;
+    }
+    .verify-shell { width: min(100%, 800px); margin: 0 auto; }
+    .verify-header { margin-bottom: 28px; text-align: center; }
+    .verify-title {
+      margin: 0 0 8px;
+      color: #0B0F19;
+      font: 800 clamp(25px, 6vw, 32px)/1.12 'Space Grotesk', sans-serif;
+      text-wrap: balance;
+    }
+    .verify-subtitle { margin: 0; color: #64748B; font-size: 14px; line-height: 1.55; }
+    .verify-card {
+      padding: clamp(16px, 4vw, 40px);
+      border: 2px solid #0B0F19;
+      border-radius: 16px;
+      background: #FFFFFF;
+      box-shadow: 5px 5px 0 #0B0F19;
+    }
+    .verify-lookup-fields {
+      display: flex;
+      width: min(100%, 440px);
+      margin: 0 auto;
+      gap: 8px;
+    }
+    .verify-lookup-fields input {
+      flex: 1 1 auto;
+      width: 100%;
+      min-width: 0;
+      padding: 9px 12px;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      font: 13px 'JetBrains Mono', monospace;
+    }
+    .verify-lookup-fields button {
+      flex: 0 0 auto;
+      padding: 8px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #0B0F19;
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .verify-recipient-name { font-size: clamp(24px, 6vw, 32px); line-height: 1.15; overflow-wrap: anywhere; }
+    @media (max-width: 480px) {
+      .verify-header { margin-bottom: 22px; }
+      .verify-lookup-fields { flex-direction: column; }
+      .verify-lookup-fields button { width: 100%; min-height: 42px; }
+      #credential-root { border-radius: 14px; }
+    }
+  </style>
+
   <script is:inline>
     function getQueryOrPathId() {
       const urlParams = new URLSearchParams(window.location.search);
@@ -116,6 +174,12 @@ import Layout from '../layouts/Layout.astro';
       const parts = window.location.pathname.split('/').filter(Boolean);
       if (parts.length >= 2 && parts[0] === 'verify') return parts[1];
       return null;
+    }
+
+    function escapeXml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
+      })[character]);
     }
 
     function verifyCert(certId) {
@@ -138,26 +202,31 @@ import Layout from '../layouts/Layout.astro';
             document.getElementById('issue-date').textContent = new Date(cred.issued_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
             document.getElementById('download-cert-btn').onclick = () => {
+              const recipientName = escapeXml(cred.recipient_name);
+              const squadName = escapeXml(cred.squad_name || 'Contender');
+              const track = escapeXml(cred.track || 'Open Innovation');
+              const awardTitle = escapeXml(cred.award_title || 'Official Participant');
+              const credentialId = escapeXml(cred.id);
               const svgData = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
                 <rect width="800" height="500" fill="#0B0F19" rx="16"/>
                 <rect x="20" y="20" width="760" height="460" fill="#FAFAFC" rx="12" stroke="#FF5500" stroke-width="3"/>
                 <text x="400" y="80" font-family="sans-serif" font-size="28" font-weight="bold" text-anchor="middle" fill="#0B0F19">VAYUTHON 2026</text>
                 <text x="400" y="110" font-family="monospace" font-size="12" text-anchor="middle" fill="#FF5500">// CERTIFICATE OF ACHIEVEMENT</text>
                 <text x="400" y="180" font-family="sans-serif" font-size="14" text-anchor="middle" fill="#64748B">PROUDLY PRESENTED TO</text>
-                <text x="400" y="230" font-family="sans-serif" font-size="32" font-weight="bold" text-anchor="middle" fill="#0B0F19">${cred.recipient_name}</text>
-                <text x="400" y="270" font-family="sans-serif" font-size="16" text-anchor="middle" fill="#475569">Squad: ${cred.squad_name || 'Contender'} • Track: ${cred.track || 'Open Innovation'}</text>
-                <text x="400" y="320" font-family="sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#D97706">${cred.award_title || 'Official Participant'}</text>
+                <text x="400" y="230" font-family="sans-serif" font-size="32" font-weight="bold" text-anchor="middle" fill="#0B0F19">${recipientName}</text>
+                <text x="400" y="270" font-family="sans-serif" font-size="16" text-anchor="middle" fill="#475569">Squad: ${squadName} • Track: ${track}</text>
+                <text x="400" y="320" font-family="sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#D97706">${awardTitle}</text>
                 <line x1="100" y1="380" x2="700" y2="380" stroke="#CBD5E1" stroke-width="1"/>
-                <text x="120" y="420" font-family="monospace" font-size="11" fill="#64748B">ID: ${cred.id}</text>
+                <text x="120" y="420" font-family="monospace" font-size="11" fill="#64748B">ID: ${credentialId}</text>
                 <text x="680" y="420" font-family="monospace" font-size="11" text-anchor="end" fill="#15803D">✓ VERIFIED</text>
               </svg>`;
               const blob = new Blob([svgData], { type: 'image/svg+xml' });
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
-              a.download = `VAYUTHON-Certificate-${cred.id}.svg`;
+              a.download = `VAYUTHON-Certificate-${String(cred.id).replace(/[^a-zA-Z0-9._-]/g, '_')}.svg`;
               a.click();
-              URL.revokeObjectURL(url);
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
             };
           } else {
             document.getElementById('credential-error').style.display = 'block';

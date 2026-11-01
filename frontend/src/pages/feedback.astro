@@ -1,7 +1,231 @@
 ---
 import '../styles/global.css';
 ---
-<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width"/><meta name="robots" content="noindex, nofollow, noarchive"/><title>Project Feedback — VAYUTHON</title></head><body><main class="page-shell" style="max-width:720px;padding:48px 20px"><section class="dashboard-panel"><div class="dashboard-eyebrow">// VAYUTHON PROJECT FEEDBACK</div><h1 id="title" class="dashboard-panel-title">Loading project…</h1><p id="project" class="dashboard-panel-copy"></p><form id="form" style="display:none;margin-top:22px"><label class="form-label">Your name (optional)<input class="form-input" name="name"/></label><label class="form-label">Email (optional)<input class="form-input" name="email" type="email"/></label><label class="form-label">Rating<select class="form-input" name="rating"><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3">3 — Useful</option><option value="2">2 — Needs work</option><option value="1">1 — Poor</option></select></label><label class="form-label">Feedback<textarea class="form-textarea" required minlength="3" name="feedback" rows="5" placeholder="What did you like, or what could this project improve?"></textarea></label><button class="btn-builder-orange" style="border:none;cursor:pointer" type="submit">Send feedback</button></form><p id="message" class="dashboard-panel-copy" style="margin-top:16px"></p></section></main><script>
-const api=(window.PUBLIC_API_URL)||import.meta.env.PUBLIC_API_URL||'http://localhost:8787'; const token=new URLSearchParams(location.search).get('team'); const title=document.querySelector('#title'), project=document.querySelector('#project'), form=document.querySelector('#form'), message=document.querySelector('#message');
-if(!token){title.textContent='Invalid feedback link';}else{fetch(`${api}/api/feedback/${token}`).then(async r=>({r,d:await r.json()})).then(({r,d})=>{if(!r.ok)throw Error(d.error);title.textContent=d.project.teamName;project.textContent=`${d.project.problemStatement} · ${d.project.medium}`;form.style.display='block';}).catch(e=>{title.textContent='Feedback unavailable';message.textContent=e.message;});form.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(form);const res=await fetch(`${api}/api/feedback/${token}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:fd.get('name'),email:fd.get('email'),rating:Number(fd.get('rating')),feedback:fd.get('feedback')})});const d=await res.json();message.textContent=d.message||d.error;if(res.ok)form.reset();});}
-</script></body></html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Project Feedback — VAYUTHON</title>
+  </head>
+  <body>
+    <main class="project-feedback-page">
+      <div class="project-feedback-shell">
+        <a class="project-feedback-brand" href="/" aria-label="VAYUTHON home">
+          <span class="project-feedback-mark">V</span>
+          <span>VAYUTHON</span>
+        </a>
+
+        <section class="project-feedback-card" aria-labelledby="title">
+          <div class="project-feedback-eyebrow"><span></span> PROJECT REVIEW</div>
+          <h1 id="title" class="project-feedback-title">Loading project…</h1>
+          <p id="project" class="project-feedback-description"></p>
+
+          <form id="form" class="project-feedback-form" style="display:none">
+            <div class="project-feedback-form-grid">
+              <label class="project-feedback-field">
+                <span>Your name <small>Optional</small></span>
+                <input name="name" autocomplete="name" placeholder="Name" />
+              </label>
+              <label class="project-feedback-field">
+                <span>Email <small>Optional</small></span>
+                <input name="email" type="email" autocomplete="email" placeholder="you@example.com" />
+              </label>
+            </div>
+
+            <label class="project-feedback-field">
+              <span>How would you rate this project?</span>
+              <select name="rating">
+                <option value="5">5 — Excellent</option>
+                <option value="4">4 — Good</option>
+                <option value="3">3 — Useful</option>
+                <option value="2">2 — Needs work</option>
+                <option value="1">1 — Poor</option>
+              </select>
+            </label>
+
+            <label class="project-feedback-field">
+              <span>Your feedback</span>
+              <textarea required minlength="3" name="feedback" rows="5" placeholder="What stood out? What could the team improve?"></textarea>
+            </label>
+
+            <div class="project-feedback-submit-row">
+              <p>Your response helps the team improve their project.</p>
+              <button id="submit-feedback" type="submit">Send feedback <span aria-hidden="true">→</span></button>
+            </div>
+          </form>
+
+          <p id="message" class="project-feedback-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <p class="project-feedback-footer">VAYUTHON 2026 <span>•</span> Builder feedback</p>
+      </div>
+    </main>
+  </body>
+</html>
+
+<style>
+  .project-feedback-page {
+    min-height: 100vh;
+    padding: clamp(28px, 7vh, 64px) 16px;
+    background: #F8FAFC;
+  }
+  .project-feedback-shell { width: min(100%, 720px); margin: 0 auto; }
+  .project-feedback-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0 0 24px 2px;
+    color: #0B0F19;
+    font: 900 14px/1 'Space Grotesk', sans-serif;
+    letter-spacing: .03em;
+    text-decoration: none;
+  }
+  .project-feedback-mark {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border-radius: 8px;
+    background: #0B0F19;
+    box-shadow: 2px 2px 0 #FF5500;
+    color: #FFFFFF;
+    font-size: 15px;
+  }
+  .project-feedback-card {
+    padding: clamp(22px, 5vw, 40px);
+    border: 2px solid #0B0F19;
+    border-radius: 16px;
+    background: #FFFFFF;
+    box-shadow: 5px 5px 0 #0B0F19;
+  }
+  .project-feedback-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #C2410C;
+    font: 800 10px/1.4 'JetBrains Mono', monospace;
+    letter-spacing: .08em;
+  }
+  .project-feedback-eyebrow span { width: 7px; height: 7px; border-radius: 50%; background: #FF5500; }
+  .project-feedback-title {
+    margin: 10px 0 8px;
+    color: #0B0F19;
+    font: 900 clamp(24px, 5vw, 34px)/1.12 'Space Grotesk', sans-serif;
+    overflow-wrap: anywhere;
+  }
+  .project-feedback-description { margin: 0; color: #64748B; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+  .project-feedback-form { display: grid; gap: 18px; margin-top: 28px; }
+  .project-feedback-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .project-feedback-field { display: grid; min-width: 0; gap: 7px; color: #334155; font-size: 12px; font-weight: 750; }
+  .project-feedback-field span { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .project-feedback-field small { color: #94A3B8; font-size: 10px; font-weight: 600; }
+  .project-feedback-field input,
+  .project-feedback-field select,
+  .project-feedback-field textarea {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 11px 12px;
+    border: 1.5px solid #CBD5E1;
+    border-radius: 8px;
+    outline: none;
+    background: #FFFFFF;
+    color: #0B0F19;
+    font: 13px 'Inter', sans-serif;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .project-feedback-field textarea { min-height: 140px; resize: vertical; line-height: 1.5; }
+  .project-feedback-field input:focus,
+  .project-feedback-field select:focus,
+  .project-feedback-field textarea:focus { border-color: #FF5500; box-shadow: 0 0 0 3px rgba(255, 85, 0, .13); }
+  .project-feedback-submit-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 2px; }
+  .project-feedback-submit-row p { margin: 0; color: #64748B; font-size: 11px; line-height: 1.45; }
+  .project-feedback-submit-row button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1.5px solid #0B0F19;
+    border-radius: 8px;
+    background: #FF5500;
+    box-shadow: 3px 3px 0 #0B0F19;
+    color: #FFFFFF;
+    font: 800 12px 'Inter', sans-serif;
+    cursor: pointer;
+  }
+  .project-feedback-submit-row button:hover { transform: translateY(-1px); box-shadow: 4px 4px 0 #0B0F19; }
+  .project-feedback-submit-row button:disabled { opacity: .65; cursor: wait; transform: none; }
+  .project-feedback-message { margin: 0; color: #334155; font-size: 13px; line-height: 1.5; }
+  .project-feedback-footer { margin: 22px 2px 0; color: #94A3B8; font: 700 9px 'JetBrains Mono', monospace; letter-spacing: .04em; text-transform: uppercase; }
+  .project-feedback-footer span { padding: 0 5px; color: #FF5500; }
+  @media (max-width: 560px) {
+    .project-feedback-page { padding: 24px 14px; }
+    .project-feedback-brand { margin-bottom: 18px; }
+    .project-feedback-card { border-radius: 13px; box-shadow: 4px 4px 0 #0B0F19; }
+    .project-feedback-form-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .project-feedback-submit-row { align-items: stretch; flex-direction: column; }
+    .project-feedback-submit-row button { width: 100%; }
+  }
+</style>
+
+<script>
+  const api = (((window as any).PUBLIC_API_URL) || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com').replace(/\/$/, '');
+  const token = new URLSearchParams(location.search).get('team');
+  const title = document.querySelector<HTMLElement>('#title');
+  const project = document.querySelector<HTMLElement>('#project');
+  const form = document.querySelector<HTMLFormElement>('#form');
+  const message = document.querySelector<HTMLElement>('#message');
+  const submitButton = document.querySelector<HTMLButtonElement>('#submit-feedback');
+
+  if (!token) {
+    title!.textContent = 'Invalid feedback link';
+    message!.textContent = 'This feedback link is missing its team token.';
+  } else {
+    fetch(`${api}/api/feedback/${encodeURIComponent(token)}`)
+      .then(async (response) => ({ response, data: await response.json() }))
+      .then(({ response, data }) => {
+        if (!response.ok) throw new Error(data.error || 'This feedback link is no longer available.');
+        title!.textContent = data.project?.teamName || 'Project feedback';
+        project!.textContent = [data.project?.problemStatement, data.project?.medium].filter(Boolean).join(' · ');
+        form!.style.display = 'grid';
+      })
+      .catch((error) => {
+        title!.textContent = 'Feedback unavailable';
+        message!.textContent = error.message || 'Please try again later.';
+      });
+
+    form!.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const values = new FormData(form!);
+      submitButton!.disabled = true;
+      submitButton!.textContent = 'Sending…';
+      message!.textContent = '';
+      try {
+        const response = await fetch(`${api}/api/feedback/${encodeURIComponent(token)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: values.get('name'),
+            email: values.get('email'),
+            rating: Number(values.get('rating')),
+            feedback: values.get('feedback'),
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Unable to submit feedback. Please try again.');
+        message!.textContent = data.message || 'Thank you for your feedback.';
+        form!.reset();
+      } catch (error: any) {
+        message!.textContent = error.message || 'Network error. Please check your connection and try again.';
+      } finally {
+        submitButton!.disabled = false;
+        submitButton!.textContent = 'Send feedback →';
+      }
+    });
+  }
+</script>

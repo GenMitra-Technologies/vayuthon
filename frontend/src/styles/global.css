@@ -2431,3 +2431,84 @@ body[data-role="admin"] #appHeaderNotifDropdown {
     justify-content: center;
   }
 }
+
+/* Shared responsive safeguards for every public page. */
+img,
+video,
+iframe,
+svg {
+  max-width: 100%;
+}
+
+pre,
+code {
+  overflow-wrap: anywhere;
+}
+
+.policy-page-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  gap: 36px;
+  align-items: start;
+}
+
+.email-preview-main-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.email-preview-main-grid > *,
+.trust-host-grid > *,
+.live-companion-grid > * {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .policy-page-layout,
+  .email-preview-main-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .email-preview-actions,
+  .email-preview-toolbar {
+    justify-content: flex-start !important;
+    flex-wrap: wrap;
+  }
+
+  .email-preview-main-grid iframe {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .policy-page-layout {
+    gap: 20px;
+  }
+
+  .trust-host-grid,
+  .live-companion-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 16px !important;
+  }
+
+  .policy-page-layout .neo-card,
+  .policy-page-layout > *,
+  .email-preview-main-grid > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .email-preview-main-grid > div:first-child {
+    padding: 12px !important;
+  }
+
+  .email-preview-toolbar {
+    align-items: flex-start !important;
+  }
+
+  .email-preview-toolbar > div {
+    flex-wrap: wrap;
+  }
+}
