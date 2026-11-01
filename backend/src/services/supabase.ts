@@ -708,7 +708,7 @@ export const mockStorage = {
     spotlight_college_id: 'col-chalapathi-univ',
     spotlight_headline: 'Host University & State Leader',
     spotlight_text: 'Chalapathi University leads statewide institutional innovation hosting over 40+ engineering campuses at VAYUTHON 2026.',
-    spotlight_image_url: '/banners/banner_hackathon_kickoff.jpg',
+    spotlight_image_url: '/banners/hero-venue-partner-v3.webp',
   },
   awardCategories: [
     {
@@ -6629,7 +6629,7 @@ export class DatabaseService {
           logoUrl: found.logo_url,
           headline: config.spotlightHeadline || 'Spotlight Campus of the Week',
           text: config.spotlightText || 'Recognized for active innovation culture and student participation in VAYUTHON 2026.',
-          imageUrl: config.spotlightImageUrl || found.logo_url || '/banners/banner_hackathon_kickoff.jpg',
+          imageUrl: config.spotlightImageUrl || found.logo_url || '/banners/hero-venue-partner-v3.webp',
         };
       }
     }

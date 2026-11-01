@@ -22,35 +22,42 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
         <div class="banner-track" id="bannerTrack">
           <!-- Slide 1: Official Venue Partner — Chalapathi University -->
           <div class="banner-slide active" data-index="0">
-            <a href="/venue" class="banner-slide-link" aria-label="Official Venue Partner — Chalapathi University">
+            <a href="/venue" class="banner-slide-link" aria-label="Explore the venue: Chalapathi University, Mothadaka, Guntur — 19–20 December 2026">
               <img
-                src="/banners/banner_venue_partner.svg"
-                alt="Official Venue Partner — Chalapathi University, Mothadaka, Guntur"
+                src="/banners/hero-venue-partner-v3.webp"
+                alt="VAYUTHON 2026. Official Venue Partner. Chalapathi University. Mothadaka, Guntur. 19–20 December 2026. Explore the venue."
                 class="banner-full-img"
+                width="1672"
+                height="941"
                 loading="eager"
+                fetchpriority="high"
               />
             </a>
           </div>
 
-          <!-- Slide 2: Prize Awards Distributed On Spot When Winners Announced -->
+          <!-- Slide 2: Prizes awarded on stage — 20 December 2026 -->
           <div class="banner-slide" data-index="1">
-            <a href="/prizes" class="banner-slide-link" aria-label="Prize Awards Distributed On-Spot When Winners Announced">
+            <a href="/prizes" class="banner-slide-link" aria-label="Explore prizes: cash awards, cheques and trophies awarded on stage — 20 December 2026">
               <img
-                src="/banners/banner_on_spot_prizes.svg"
-                alt="Prize Awards Distributed On-Spot — Zero Waiting Periods, Immediate Stage Handover"
+                src="/banners/hero-on-spot-prizes-v3.webp"
+                alt="VAYUTHON 2026. Prizes awarded on stage. Cash awards, cheques &amp; trophies. 20 December 2026. Explore prizes."
                 class="banner-full-img"
+                width="1672"
+                height="941"
                 loading="lazy"
               />
             </a>
           </div>
 
-          <!-- Slide 3: Registrations Start Soon -->
+          <!-- Slide 3: Registrations Now Open — Closes 15 December 2026 -->
           <div class="banner-slide" data-index="2">
-            <a href="/dashboard?action=register" class="banner-slide-link" aria-label="Registrations Start Soon — Form Your Squad">
+            <a href="/dashboard?action=register" class="banner-slide-link" aria-label="Register your squad: registrations now open, closes 15 December 2026 — ₹999 per squad of 1–5 members">
               <img
-                src="/banners/banner_registrations_soon.svg"
-                alt="Registrations Start Soon — Assemble Your Squad of 1 to 5 Builders"
+                src="/banners/hero-registrations-open.webp"
+                alt="VAYUTHON 2026. Registrations now open. Closes 15 December 2026. ₹999 per squad · 1–5 members. Register your squad."
                 class="banner-full-img"
+                width="1672"
+                height="941"
                 loading="lazy"
               />
             </a>
@@ -1037,14 +1044,15 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
   /* 1. Large Rounded Scroll Banner Billboard */
   .hero-scroll-banner {
     position: relative;
-    border-radius: 24px;
-    border: 2px solid var(--text-main);
-    box-shadow: 4px 4px 0 var(--text-main);
+    border-radius: 16px;
+    border: 1px solid var(--border-light);
+    box-shadow: 0 8px 24px rgb(11 15 25 / 8%);
     overflow: hidden;
     background: #0B0F19;
     width: 100%;
-    aspect-ratio: 1376 / 768;
-    min-height: 100%;
+    aspect-ratio: 1672 / 941;
+    min-height: 0;
+    align-self: start;
   }
 
   .banner-track {
@@ -1083,7 +1091,7 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
   .banner-full-img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     display: block;
   }
 
@@ -1773,7 +1781,7 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
       opacity: 0.85;
     }
     .hero-banner-section { padding: 16px 0 24px; }
-    .hero-scroll-banner { border-radius: 16px; box-shadow: 4px 4px 0 var(--text-main); }
+    .hero-scroll-banner { border-radius: 12px; box-shadow: 0 8px 24px rgb(11 15 25 / 8%); }
     .hero-enrollment-card {
       grid-template-columns: 1fr;
       padding: 20px 16px;
