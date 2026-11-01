@@ -532,3 +532,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - WHERE IT SHOWS UP: `/privacy` and registration/signup/member consent dialogs.
 - Reference: Official DPDP Act text, sections 7 and 17: https://www.meity.gov.in/static/uploads/2024/02/Digital-Personal-Data-Protection-Act-2023.pdf. The policy wording remains conditional on applicable law; it does not assert that every statutory provision is already in force.
 - Rollback: Revert this copy-only commit. No server, consent-purpose, notice-version, validation, ledger or disclosure implementation changes.
+
+## U10: Let members confirm later without recording consent
+
+- Files and functions: `ConsentModal.tsx`: member secondary action; `MemberConfirmation.tsx`: local dismissal state; `frontend/test/dpdp-member-dismiss.spec.mjs`; browser verification script and UI notes.
+- Before → after: Member cancellation left the modal mounted with an error. Members now see a project-secondary “Not now” button; clicking it or pressing Escape closes the modal and shows: “No problem. You can still take part. Open your link again any time to confirm.” Registration/signup retain their Cancel label and behavior.
+- Why: Allow members to defer their own confirmation without implying participation is blocked.
+- New migration: none.
+- How to verify: Two Playwright tests exercise the actual member page through browser-only mock APIs, including an optional-sharing selection before dismissal. Each asserts no mutation requests, only the initial confirmation GET, a neutral page without an alert, and reuse of the original token URL with a second GET and fresh unchecked choices. Run `pnpm exec playwright test frontend/test/dpdp-member-dismiss.spec.mjs --workers=1 --reporter=line --output=/tmp/dpdp-dismiss-results` against the local frontend dev server. Full `pnpm test`: 57 frontend and 172 backend tests pass, zero skips. Both typechecks and the 35-page frontend build pass.
+- WHERE IT SHOWS UP: `/confirm/<token>` member consent modal and its deferred-confirmation page.
+- Rollback: Revert this commit. Dismissal changes only local UI state: no consent submission, consent events, member confirmation update or token consumption; the original link can be opened again. No server, ledger or validation changes.
