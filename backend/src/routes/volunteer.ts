@@ -72,7 +72,12 @@ volunteerRouter.post('/checkin-token', async (c) => {
     if (classification === 'minor' || classification === 'under13') {
       const participant = await db.classifyEntranceAge(token, classification, c.get('user').id);
       if (!participant) return c.json({ success: false, error: 'Check-in pass not found.' }, 404);
-      return c.json({ success: false, code: classification === 'under13' ? 'UNDER_13_NOT_ELIGIBLE' : 'PARENT_FORM_REQUIRED', error: classification === 'under13' ? 'Under 13 - not eligible.' : 'Do not admit - see Onboarder desk' }, 409);
+      return c.json({
+        success: false,
+        code: classification === 'under13' ? 'UNDER_13_NOT_ELIGIBLE' : 'PARENT_FORM_REQUIRED',
+        error: classification === 'under13' ? 'Under 13 - not eligible.' : 'Do not admit - see Onboarder desk',
+        participantId: participant.id,
+      }, 409);
     }
     const checkIn = await db.checkInWithToken(token);
     if (!checkIn) return c.json({ success: false, error: 'Check-in pass not found.' }, 404);
@@ -81,6 +86,7 @@ volunteerRouter.post('/checkin-token', async (c) => {
         success: false,
         code: checkIn.error ? 'GUARDIAN_CONSENT_PENDING' : 'PAYMENT_PENDING',
         error: checkIn.error || 'Payment is pending. Please direct this squad to the onboarding payment desk.',
+        participantId: checkIn.participant?.id,
       }, 409);
     }
     const participant = checkIn.participant;
