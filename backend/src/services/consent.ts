@@ -24,6 +24,8 @@ export interface ConsentEvent {
   recorded_by?: string | null;
   ip_hash?: string | null;
   user_agent_hash?: string | null;
+  given_by?: "self" | "guardian";
+  given_by_name?: string | null;
   id?: string;
   created_at?: string;
 }

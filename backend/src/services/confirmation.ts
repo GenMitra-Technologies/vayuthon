@@ -44,7 +44,7 @@ export class ConfirmationService {
       let query = this.client
         .from("participants")
         .select(
-          "id,team_id,edition_slug,name,email,college,age_category,guardian_confirmation_status,guardian_verified_in_person_at,confirmation_status,confirmed_at,same_device_as_captain",
+          "id,team_id,edition_slug,name,email,college,age_category,under13_flagged_at,guardian_verified_in_person_at,confirmation_status,confirmed_at,same_device_as_captain",
         );
       if (teamId) query = query.eq("team_id", teamId);
       const { data, error } = await query;
@@ -62,7 +62,7 @@ export class ConfirmationService {
       email: p.email,
       college: p.college,
       ageCategory: p.age_category || "adult",
-      guardianConfirmationStatus: p.guardian_confirmation_status || "not_required",
+      under13FlaggedAt: p.under13_flagged_at || null,
       guardianVerifiedInPersonAt: p.guardian_verified_in_person_at || null,
       confirmationStatus: p.confirmation_status || "pending",
       confirmedAt: p.confirmed_at || null,
@@ -143,7 +143,6 @@ export class ConfirmationService {
     const members = await this.list(teamId),
       links = [];
     for (const m of members) {
-      if (m.ageCategory === "minor") { links.push(await this.createGuardianLink(m.id)); continue; }
       if (m.email.toLowerCase() === captainEmail.toLowerCase()) {
         const p = await this.participant(m.id);
         const updates = {
@@ -194,23 +193,6 @@ export class ConfirmationService {
       p.confirmation_attempts >= 5
     )
       return null;
-    return { firstName: p.name.trim().split(/\s+/)[0], college: p.college };
-  }
-  async createGuardianLink(id: string) {
-    const p = await this.participant(id);
-    if (!p || p.age_category !== "minor" || p.guardian_confirmation_status === "confirmed") throw new Error("Only pending minor members can receive a guardian link");
-    const config = await this.config(p.edition_slug);
-    const expiry = config.end_at ? new Date(config.end_at).getTime() : new Date(`${config.event_date}T23:59:59+05:30`).getTime() + Number(config.duration_hours || 24) * 3600000;
-    const raw = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
-    const updates = { guardian_confirmation_token_hash: await sha256(raw), guardian_confirmation_expires_at: new Date(expiry).toISOString(), guardian_attempts: 0 };
-    if (this.client) { const { error } = await this.client.from("participants").update(updates).eq("id", id).eq("guardian_confirmation_status", "pending"); if (error) throw new Error("Guardian link generation failed"); }
-    else Object.assign(p, updates);
-    return { participantId: id, name: p.name, token: raw };
-  }
-  async guardianLookup(raw: string) {
-    const hash = await sha256(raw);
-    const p = this.client ? (await this.client.from("participants").select("id,name,college,guardian_confirmation_status,guardian_confirmation_expires_at,guardian_attempts").eq("guardian_confirmation_token_hash", hash).maybeSingle()).data : this.storage.participants.find(p => p.guardian_confirmation_token_hash === hash);
-    if (!p || p.guardian_confirmation_status !== "pending" || !p.guardian_confirmation_expires_at || new Date(p.guardian_confirmation_expires_at) <= new Date() || p.guardian_attempts >= 5) return null;
     return { firstName: p.name.trim().split(/\s+/)[0], college: p.college };
   }
   async confirm(input: {

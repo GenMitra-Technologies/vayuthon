@@ -714,12 +714,12 @@ export default function DashboardApp() {
     } catch (e) {}
   };
 
-  const handleTokenCheckIn = async (checkinToken: string) => {
+  const handleTokenCheckIn = async (checkinToken: string, ageDecision: 'adult' | 'minor' | 'under13' = 'adult') => {
     if (!token) throw new Error('Your session has expired.');
     const res = await fetch(`${apiBase}/api/volunteer/checkin-token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ token: checkinToken }),
+      body: JSON.stringify({ token: checkinToken, ageDecision }),
     });
     const data = await res.json();
     if (!res.ok || !data.success) throw new Error(data.error || 'Unable to check in this pass.');

@@ -173,6 +173,7 @@ export default function Step3Review({
       </div>
 
       <ConsentFields value={consents} onChange={setConsents} />
+      <p>Players aged 13-17 are welcome. Each player under 18 must bring a signed parent form to the event (<a href="/parent-form" target="_blank" rel="noreferrer">download</a>). Players under 13 cannot join.</p>
       {/* Step 3 Actions */}
       <div className="step-footer-actions">
         <button

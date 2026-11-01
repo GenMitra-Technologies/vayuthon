@@ -1,6 +1,0 @@
----
-import Layout from '../../layouts/Layout.astro';
-import GuardianConfirmation from '../../components/privacy/GuardianConfirmation.tsx';
-export function getStaticPaths(){return [{params:{token:'member'}}]}
----
-<Layout title="Guardian consent" privatePage={true}><GuardianConfirmation client:load /></Layout>

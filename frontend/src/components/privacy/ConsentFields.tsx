@@ -28,7 +28,7 @@ export default function ConsentFields({
         </a>
         .
       </p>
-      {PURPOSES.map((p) => (
+      {PURPOSES.filter((p) => p !== "guardian_consent_participation").map((p) => (
         <label key={p} style={{ display: "block", margin: "12px 0" }}>
           <input
             type="checkbox"

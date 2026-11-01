@@ -36,7 +36,7 @@ export default function AdminConsentPanel({
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Unable to generate link");
-      setLink(`${window.location.origin}/${d.guardian ? 'guardian' : 'confirm'}/${d.link.token}`);
+      setLink(`${window.location.origin}/confirm/${d.link.token}`);
     } catch (e: any) {
       setError(e.message);
     }
@@ -51,7 +51,7 @@ export default function AdminConsentPanel({
           <option value="pending">Pending</option>
           <option value="confirmed">Confirmed</option>
           <option value="flagged">Flagged</option>
-          <option value="minors">Minors</option><option value="guardian_pending">Guardian pending</option><option value="not_verified">Not verified</option>
+          <option value="minors">Minors</option><option value="parent_form_pending">Parent form pending</option><option value="under13">Under 13 flagged</option>
         </select>
       </label>{" "}
       <button
@@ -61,7 +61,7 @@ export default function AdminConsentPanel({
         Refresh
       </button>
       {error && <p role="alert">{error}</p>}
-      {report && <p>Minors: {report.minors} · Guardian confirmed: {report.guardianConfirmed} · In-person verified: {report.inPersonVerified}</p>}
+      {report && <p>Minors: {report.minors} · Parent form verified: {report.parentFormVerified} · Under 13 flagged: {report.under13Flagged}</p>}
       {link && (
         <p role="status">
           Share this replacement only with the verified member:{" "}
@@ -96,7 +96,7 @@ export default function AdminConsentPanel({
           <p>
             Squad {m.teamId}: {pending[m.teamId] || 0} pending
           </p>
-          {m.ageCategory === 'minor' && <p>Minor · guardian {m.guardianConfirmationStatus} · in-person verified: {m.guardianVerifiedInPersonAt ? 'yes' : 'no'}</p>}
+          {m.ageCategory === 'minor' && <p>Minor · parent form verified: {m.guardianVerifiedInPersonAt ? 'yes' : 'no'}</p>}
           {m.confirmationStatus === "pending" && (
             <button type="button" onClick={() => regenerate(m.id)}>
               Regenerate link
