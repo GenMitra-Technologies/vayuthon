@@ -521,3 +521,14 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Frontend tests, TypeScript and build; browser checks at 390/768/1280 confirm no consent form or consent request on Profile, navigation from the text link, existing privacy loading/error/save states, and no new sidebar entry. Updated screenshots show both views.
 - WHERE IT SHOWS UP: Dashboard > My Profile, below Save Profile; separate Dashboard > My Privacy workspace reached from that link. Privacy notice instructions now name the link.
 - Rollback: Revert this navigation/presentation commit. Profile submit fields, consent API payloads, server validation and ledger remain unchanged. Existing profile-role access also governs the privacy view.
+
+## U9: Explain limited legal and safety disclosures
+
+- Files and functions: `shared/consent.ts`: `LEGAL_SAFETY_NOTICE`; public privacy policy and shared consent modal.
+- Before → after: The policy mentioned fraud prevention but did not explicitly describe legal/safety disclosures. It now explains necessary disclosures for legal obligations or valid court orders and, where permitted by law, fraud investigations, security incidents and participant/website safety. Recipients are limited to relevant authorities or parties needing the information. Optional sponsor sharing still requires opt-in.
+- Why: Make the exceptional disclosure purposes transparent without claiming an unrestricted right to share information.
+- New migration: none.
+- How to verify: Frontend tests, TypeScript and build; inspect Privacy Policy > Data Sharing & Non-Disclosure and the modal's “Who else can see it” section.
+- WHERE IT SHOWS UP: `/privacy` and registration/signup/member consent dialogs.
+- Reference: Official DPDP Act text, sections 7 and 17: https://www.meity.gov.in/static/uploads/2024/02/Digital-Personal-Data-Protection-Act-2023.pdf. The policy wording remains conditional on applicable law; it does not assert that every statutory provision is already in force.
+- Rollback: Revert this copy-only commit. No server, consent-purpose, notice-version, validation, ledger or disclosure implementation changes.

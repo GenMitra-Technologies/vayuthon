@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { CONSENT_MODAL_COPY, NOTICE_VERSION } from "../../../../shared/consent";
+import { CONSENT_MODAL_COPY, LEGAL_SAFETY_NOTICE, NOTICE_VERSION } from "../../../../shared/consent";
 import { createPortal } from "react-dom";
 import "./privacy.css";
 
@@ -8,7 +8,7 @@ const sectionDetails: Record<string, string> = {
   "Why": "We use this information to manage registration, event entry and participation, communicate event updates and issue certificates.",
   "Photos and video at the event": "Your agreement includes permission to use event photos and video featuring you in event broadcasts and publicity.",
   "Sharing with your college": "Your agreement includes sharing your participation information with your college for recognition and attendance.",
-  "Who else can see it": "Authorized event staff and operational partners use information needed to run the event. If you enable optional sharing below, your profile and contact details may also be shared with hiring, education and study abroad partners.",
+  "Who else can see it": `Authorized event staff and operational partners use information needed to run the event. If you enable optional sharing below, your profile and contact details may also be shared with hiring, education and study abroad partners. ${LEGAL_SAFETY_NOTICE}`,
   "How long we keep it": "Information is retained for event administration and certificate issuance. Transaction records and other legally required records may be retained to meet applicable obligations.",
   "How to withdraw": "Sign in with your registered email and open Dashboard → Profile → Manage privacy choices to change or withdraw your choices. Withdrawing event processing stops participation beyond essential operations. For copies already shared, contact the organizers for follow-up.",
   "Contact vayuthon@genmitra.com": "For privacy questions or requests to access, correct or delete your information, contact vayuthon@genmitra.com.",
