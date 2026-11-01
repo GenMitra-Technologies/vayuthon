@@ -595,4 +595,15 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - WHERE IT SHOWS UP: `/desk/consent` (stats strip, filters, call history, reveal button), `/dashboard#admin/squads` (Admin consent panel stats, filters, call history, reveal button), and database retention runbook `docs/dpdp/purge-minor-data.sql`.
 - Rollback: Revert this commit. Parent phones will no longer be masked or audited on reveal; admin filters and purge script extensions will be removed.
 
+## C1: De-clutter Admin Squads view and consolidate consent into dedicated /desk/consent station
+
+- Files and functions: `frontend/src/components/dashboard/sidebar/AdminPanel.tsx`: removed embedded `<AdminConsentPanel />` from `activeSubView === 'squads'`, added direct `Desk Consent ↗` link in Squads header action bar; `scripts/dpdp-m2-screenshots.mjs`: updated visual captures to verify clean Squads panel at 390px and 1280px; `docs/dpdp/ui-screens/README.md`: documented clean Squads captures.
+- Before → after: Admin Squads tab (`#admin/squads`) previously had the entire `Participant consent confirmations` panel hardcoded at the top of the screen, pushing down team registrations, rosters, and operational KPI telemetry. The embedded component is now removed from the Squads view, restoring Squads to a focused team registration workspace with a compact `Desk Consent ↗` button in its header action bar alongside the existing sidebar navigation link pointing to the dedicated `/desk/consent` station.
+- Why: Consolidate consent, minor safeguarding, parent call dialogue, paper verification, and phone privacy into the dedicated `/desk/consent` station (which already supports admins), eliminating duplicate UI and de-cluttering the admin team management interface.
+- New migration: none.
+- How to verify: Run `npm test --prefix backend` and `npm test --prefix frontend`; run `npm run build --prefix frontend`; run `node scripts/dpdp-m2-screenshots.mjs` to capture clean Squads screenshots (`after-admin-squads-clean-390.png` and `after-admin-squads-clean-1280.png`).
+- WHERE IT SHOWS UP: `/dashboard#admin/squads` (clean Teams & Participants workspace with header `Desk Consent ↗` shortcut).
+- Rollback: Revert this commit to re-mount `<AdminConsentPanel />` in `AdminPanel.tsx`.
+
+
 

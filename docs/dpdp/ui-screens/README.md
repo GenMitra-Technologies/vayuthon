@@ -23,6 +23,7 @@ All data is synthetic. Chrome, 900px viewport height, reduced motion enabled. Be
 | m2-desk-consent | [before 390](desk-consent-390.png) | [after 390](after-m2-desk-consent-390.png) | — | [before 1280](desk-consent-1280.png) | [after 1280](after-m2-desk-consent-1280.png) |
 | m2-desk-revealed | — | [after 390](after-m2-desk-revealed-390.png) | — | — | [after 1280](after-m2-desk-revealed-1280.png) |
 | m2-admin-consent | — | [after 390](after-m2-admin-consent-390.png) | — | — | [after 1280](after-m2-admin-consent-1280.png) |
+| admin-squads-clean | [before 390](after-m2-admin-consent-390.png) | [after 390](after-admin-squads-clean-390.png) | — | [before 1280](after-m2-admin-consent-1280.png) | [after 1280](after-admin-squads-clean-1280.png) |
 
 ## Additional states and full-page captures
 

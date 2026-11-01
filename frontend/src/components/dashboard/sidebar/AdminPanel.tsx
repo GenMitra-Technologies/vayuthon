@@ -1,4 +1,3 @@
-import AdminConsentPanel from './admin/AdminConsentPanel';
 import AdminCollegeRequests from './admin/AdminCollegeRequests';
 import AdminJuryWorkflow from './admin/AdminJuryWorkflow';
 import React, { useState } from 'react';
@@ -415,7 +414,6 @@ export default function AdminPanel({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {activeSubView === 'squads' && <AdminConsentPanel token={token} />}
       {activeSubView === 'leaderboard' && <AdminCollegeRequests token={token} />}
       {/* Unified Command & Operations Header Card (Single dynamic header, no duplicates) */}
       <div style={{
@@ -466,6 +464,27 @@ export default function AdminPanel({
 
           {currentHeader.showExport && (
             <>
+              {activeSubView === 'squads' && (
+                <a
+                  href="/desk/consent"
+                  className="btn-builder-white"
+                  style={{
+                    padding: '7px 12px',
+                    fontSize: '11.5px',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    borderRadius: '6px',
+                    textDecoration: 'none',
+                    color: '#0B0F19',
+                  }}
+                  title="Open Desk Consent & Minor Safeguarding Station"
+                >
+                  <span>📋</span>
+                  <span>Desk Consent ↗</span>
+                </a>
+              )}
               <button
                 type="button"
                 onClick={handleExportCsv}
