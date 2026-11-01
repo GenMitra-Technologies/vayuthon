@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 
 export interface LeaderboardRow {
   rank: number;
@@ -87,10 +87,12 @@ export default function LeaderboardView() {
   const [displayMode, setDisplayMode] = useState<'recognition' | 'full_ranking'>('recognition');
   const [displayLabel, setDisplayLabel] = useState('Campus Spotlight');
   const [showRankNumbersInTop10, setShowRankNumbersInTop10] = useState(true);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const rankingsRequest = useRef<AbortController | null>(null);
   const [isFrozen, setIsFrozen] = useState(false);
   const [frozenAt, setFrozenAt] = useState<string | null>(null);
-  const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
+  const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [activeCollegeDetail, setActiveCollegeDetail] = useState<CollegeDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [copiedCollegeId, setCopiedCollegeId] = useState<string | null>(null);
@@ -102,7 +104,12 @@ export default function LeaderboardView() {
     'https://vayuthonapi.genmitra.com';
 
   const fetchRankings = async () => {
+    rankingsRequest.current?.abort();
+    const controller = new AbortController();
+    rankingsRequest.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 15000);
     setLoading(true);
+    setLoadError('');
     try {
       let url = `${apiBase}/api/leaderboard?scope=${scope}`;
       if (scope === 'theme') {
@@ -112,30 +119,40 @@ export default function LeaderboardView() {
         url += `&q=${encodeURIComponent(search.trim())}`;
       }
 
-      const res = await fetch(url);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          setRows(data.rankings || []);
-          setPartnerWall(data.partnerWall || []);
-          setSpotlightCollege(data.spotlightCollege || null);
-          setDisplayMode(data.displayMode || 'recognition');
-          setDisplayLabel(data.displayLabel || 'Campus Spotlight');
-          setShowRankNumbersInTop10(data.showRankNumbersInTop10 !== false);
-          setIsFrozen(Boolean(data.isFrozen));
-          setFrozenAt(data.frozenAt || null);
-          setLastRefreshed(new Date());
-        }
-      }
+      const res = await fetch(url, { signal: controller.signal, cache: 'no-cache' });
+      if (!res.ok) throw new Error('Could not load campus spotlight.');
+      const data = await res.json();
+      if (!data.success || !Array.isArray(data.rankings)) throw new Error('Could not load campus spotlight.');
+      if (rankingsRequest.current !== controller) return;
+      setRows(data.rankings);
+      setPartnerWall(Array.isArray(data.partnerWall) ? data.partnerWall : []);
+      setSpotlightCollege(data.spotlightCollege || null);
+      setDisplayMode(data.displayMode || 'recognition');
+      setDisplayLabel(data.displayLabel || 'Campus Spotlight');
+      setShowRankNumbersInTop10(data.showRankNumbersInTop10 !== false);
+      setIsFrozen(Boolean(data.isFrozen));
+      setFrozenAt(data.frozenAt || null);
+      setLastRefreshed(new Date());
     } catch (err) {
-      console.error('Failed to fetch leaderboard rankings', err);
+      if (rankingsRequest.current !== controller) return;
+      setLoadError(controller.signal.aborted
+        ? 'Campus spotlight took too long to load. Please try again.'
+        : 'Could not load campus spotlight. Please try again.');
     } finally {
-      setLoading(false);
+      clearTimeout(timeout);
+      if (rankingsRequest.current === controller) {
+        rankingsRequest.current = null;
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchRankings();
+    void fetchRankings();
+    return () => {
+      rankingsRequest.current?.abort();
+      rankingsRequest.current = null;
+    };
   }, [scope, selectedTheme, search]);
 
   // Read URL query params for ?college=<id> on initial load
@@ -349,7 +366,7 @@ export default function LeaderboardView() {
         {/* Refresh & Rules */}
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '14px', flexWrap: 'wrap', fontSize: '12px', color: '#64748B' }}>
           <span>
-            Updated: <strong>{lastRefreshed.toLocaleTimeString()}</strong>
+            Updated: <strong>{lastRefreshed ? lastRefreshed.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Awaiting first update'}</strong>
           </span>
           <button
             type="button"
@@ -725,14 +742,19 @@ export default function LeaderboardView() {
         {loading ? (
           <div style={{ padding: '48px 20px', textAlign: 'center', color: '#64748B' }}>
             <div style={{ fontSize: '24px', marginBottom: '8px' }}>⏳</div>
-            <p style={{ margin: 0, fontSize: '14px' }}>Loading...</p>
+            <p style={{ margin: 0, fontSize: '14px' }} role="status">Loading campus spotlight…</p>
+          </div>
+        ) : loadError ? (
+          <div style={{ padding: '48px 20px', textAlign: 'center', color: '#64748B' }}>
+            <p style={{ margin: '0 0 12px', fontSize: '14px' }} role="alert">{loadError}</p>
+            <button type="button" className="btn-builder-white" onClick={fetchRankings}>Try again</button>
           </div>
         ) : rows.length === 0 ? (
           <div style={{ padding: '48px 20px', textAlign: 'center', color: '#64748B' }}>
             <div style={{ fontSize: '28px', marginBottom: '8px' }}>🏛️</div>
             <h3 style={{ margin: '0 0 6px', fontSize: '16px', color: '#0B0F19' }}>No campuses highlighted yet</h3>
             <p style={{ margin: 0, fontSize: '13px' }}>
-              No campuses highlighted yet - be the first partner college.
+              Partner campuses will appear here once verified builders are recorded.
             </p>
           </div>
         ) : (

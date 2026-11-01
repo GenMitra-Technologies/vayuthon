@@ -34,12 +34,16 @@ Explore the venue →
 ## Prizes
 
 Retain the realistic trophy and award envelope photograph.
+Internship eligibility remains exclusive to the 1st place champion squad on
+the prize details page; describe it as an opportunity, not a guaranteed offer.
 
 ```text
 VAYUTHON 2026
-Prizes awarded on stage
-Cash awards, cheques & trophies
-20 December 2026
+Winner rewards
+Cheques at the venue
+One per winning team member
+Winner certificates
+Paid internship opportunities
 Explore prizes →
 ```
 

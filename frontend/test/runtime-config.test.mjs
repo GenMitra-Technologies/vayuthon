@@ -204,6 +204,25 @@ describe('VAYUTHON Runtime Database-Driven Frontend', () => {
       assert.equal(closed.targetAt, null);
       assert.equal(closed.label, 'REGISTRATION CLOSED');
     });
+
+    it('does not create a countdown or precise opening time from missing or invalid dates', () => {
+      const now = Date.parse('2026-10-21T06:30:00.000Z');
+      for (const opening of [null, '', 'not-a-date', '2026-11-01', '2026-02-30T09:00:00+05:30', '2026-11-01T24:00:00+05:30']) {
+        const state = getRegistrationCountdownState('UPCOMING', opening, null, now);
+        assert.equal(state.mode, 'closed');
+        assert.equal(state.targetAt, null);
+        assert.equal(state.display, 'Opening date to be announced');
+      }
+    });
+
+    it('rejects invalid registration deadlines instead of showing an invalid clock', () => {
+      const now = Date.parse('2026-10-21T06:30:00.000Z');
+      for (const deadline of [null, 'not-a-date', '2026-11-01', '2026-11-31T09:00:00+05:30']) {
+        const state = getRegistrationCountdownState('REGISTRATION_OPEN', null, deadline, now);
+        assert.equal(state.mode, 'open-no-deadline');
+        assert.equal(state.targetAt, null);
+      }
+    });
   });
 
   describe('Event Date & Time Invariants', () => {

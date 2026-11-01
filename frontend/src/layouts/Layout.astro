@@ -592,9 +592,6 @@ const structuredData = {
     </div>
   </button>
 
-  <!-- Auth Notification Toast / Modal (Rendered client-side only when auth params are present) -->
-  <div id="authNoticeBackdrop" class="auth-notice-backdrop" style="display: none;"></div>
-
   <script>
     // 1. Supabase Auth Hash & Email Verification Handler
     try {
@@ -604,12 +601,21 @@ const structuredData = {
 
       const accessToken = hashParams.get('access_token');
       const refreshToken = hashParams.get('refresh_token');
-      const errorCode = hashParams.get('error') || hashParams.get('error_code') || searchParams.get('error');
+      const errorCode = hashParams.get('error') || hashParams.get('error_code') || searchParams.get('error') || searchParams.get('error_code');
       const errorDesc = hashParams.get('error_description') || searchParams.get('error_description');
+      const authType = hashParams.get('type') || searchParams.get('type') || '';
 
-      const modal = document.getElementById('authNoticeBackdrop');
-
-      if ((errorCode || accessToken) && modal) {
+      // Ordinary page visits contain no verification dialog, even hidden markup.
+      // Supabase implicit callbacks provide a session token or an auth error.
+      if (errorCode || accessToken) {
+        const modal = document.createElement('div');
+        modal.id = 'authNoticeBackdrop';
+        modal.className = 'auth-notice-backdrop';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'authNoticeTitle');
+        modal.style.display = 'none';
+        document.body.appendChild(modal);
         modal.innerHTML = `
           <div class="auth-notice-card" id="authNoticeCard">
             <div class="auth-notice-icon-box" id="authNoticeIcon">
@@ -687,8 +693,6 @@ const structuredData = {
           localStorage.setItem('vayuthon_refresh_token', refreshToken);
         }
 
-        const authType = hashParams.get('type') || '';
-
         // 2. Display verification toast/modal tailored to the Supabase auth event
         modal.style.display = 'flex';
         if (authType === 'recovery') {
@@ -719,13 +723,19 @@ const structuredData = {
           pillEl.style.color = '#059669';
           pillEl.style.borderColor = '#A7F3D0';
           bodyEl.textContent = 'Your new email address has been verified and bound to your account. Connecting your profile...';
-        } else {
+        } else if (authType === 'signup') {
           titleEl.textContent = '🎉 Email Verified Successfully!';
           pillEl.textContent = 'ACTIVE';
           pillEl.style.background = 'rgba(16, 185, 129, 0.15)';
           pillEl.style.color = '#059669';
           pillEl.style.borderColor = 'rgba(16, 185, 129, 0.3)';
           bodyEl.textContent = 'Your email address has been confirmed and your builder account is active. Connecting your profile...';
+        } else {
+          titleEl.textContent = 'Signed In Successfully';
+          pillEl.textContent = 'SIGNED IN';
+          pillEl.style.background = '#ECFDF5';
+          pillEl.style.color = '#059669';
+          bodyEl.textContent = 'Your sign-in session is ready. Connecting to your dashboard...';
         }
         
         // Clean hash from URL for safety & clean look

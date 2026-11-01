@@ -10,7 +10,7 @@ const internshipDetails = eventData.prizes?.internship;
 
 <Layout 
   title="Prizes & Spot Cheque Awards — VAYUTHON 2026"
-  description="Prizes for VAYUTHON 2026: 1st, 2nd, 3rd place Spot Cheque cash awards, Paid Internship for the Champion, plus an exclusive special prize revealed at the venue."
+  description="VAYUTHON 2026 winner rewards: individual spot cheques and winner certificates for winning squad members, paid internship opportunities exclusively for the 1st place champion squad, and a special prize revealed at the venue."
 >
   <!-- Page Hero -->
   <section class="page-hero prizes-hero">
@@ -20,14 +20,14 @@ const internshipDetails = eventData.prizes?.internship;
       </div>
       <h1 class="page-hero-title">Prize Pool & Spot Cheque Awards</h1>
       <p class="page-hero-desc">
-        All cash prizes are distributed via <strong>Spot Cheques directly on stage</strong> during the valedictory ceremony! Plus, a prestigious <strong>Paid Internship</strong> is awarded exclusively to the 1st place champion squad.
+        Each member of the 1st, 2nd, and 3rd place winning squads receives an <strong>individual Spot Cheque and winner certificate at the venue</strong> during the valedictory ceremony. <strong>Paid internship opportunities</strong> are available exclusively to the 1st place champion squad.
       </p>
 
       <div class="page-quick-stats">
         <div class="stat-pill" style="border-color: var(--brand-orange); color: var(--brand-orange); background: #FFF7ED;">
           💵 Spot Cheque Awards on Stage
         </div>
-        <div class="stat-pill">🥇 1st Place: Spot Cheque + Paid Internship</div>
+        <div class="stat-pill">🥇 1st Place: Spot Cheque + Paid Internship Opportunity</div>
         <div class="stat-pill">🥈 2nd Place: Spot Cheque Cash</div>
         <div class="stat-pill">🥉 3rd Place: Spot Cheque Cash</div>
         <div class="stat-pill">🎁 1 Special Prize (Venue Reveal)</div>
@@ -46,10 +46,10 @@ const internshipDetails = eventData.prizes?.internship;
             ⚡ INSTANT ON-STAGE DISBURSEMENT
           </div>
           <h2 style="font-family: var(--font-display); font-size: 22px; font-weight: 900; color: #FFFFFF; margin: 0 0 6px;">
-            Guaranteed Spot Cheque Handover
+            Individual Cheques for Winning Squad Members
           </h2>
           <p style="font-size: 14px; color: #CBD5E1; margin: 0; line-height: 1.6;">
-            No long waiting periods or bureaucratic delays. Cash awards for 1st, 2nd, and 3rd place are physically presented as <strong>Spot Cheques directly to the winning squads on the grand stage</strong> during the closing ceremony.
+            Each member of the 1st, 2nd, and 3rd place winning squads receives an <strong>individual Spot Cheque at the venue</strong> during the closing ceremony. Winner certificates recognise every winning squad member.
           </p>
         </div>
         <div class="prize-callout-status" style="padding: 14px 20px; background: rgba(255, 85, 0, 0.15); border: 2px solid var(--brand-orange); border-radius: 12px; text-align: center;">
@@ -86,8 +86,8 @@ const internshipDetails = eventData.prizes?.internship;
             </p>
           </div>
           <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; border-top: 1px dashed var(--border-light); padding-top: 14px;">
-            <li>✓ <strong>Spot Cheque</strong> handed over on stage</li>
-            <li>✓ Certified Podia Certificates of Excellence</li>
+            <li>✓ <strong>Individual Spot Cheque</strong> for each winning squad member at the venue</li>
+            <li>✓ Winner Certificates of Excellence</li>
           </ul>
         </div>
 
@@ -102,14 +102,14 @@ const internshipDetails = eventData.prizes?.internship;
               1st Place Winner
             </h2>
             <div style="font-family: var(--font-mono); font-size: 20px; font-weight: 800; color: var(--brand-orange); margin-bottom: 10px;">
-              {firstPlacePrize ? `${firstPlacePrize} Spot Cheque + Paid Internship` : 'Grand Cash Prize + Paid Internship'}
+              {firstPlacePrize ? `${firstPlacePrize} Spot Cheque + Paid Internship Opportunity` : 'Grand Cash Prize + Paid Internship Opportunity'}
             </div>
-            <div style="display: inline-flex; gap: 8px; align-items: center; margin-bottom: 14px;">
+            <div style="display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px;">
               <span style="background: var(--brand-orange); color: #FFFFFF; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px;">
                 💵 SPOT CHEQUE
               </span>
               <span style="background: rgba(16, 185, 129, 0.2); color: #34D399; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.4);">
-                💼 PAID INTERNSHIP
+                💼 PAID INTERNSHIP OPPORTUNITY
               </span>
             </div>
             <p style="font-size: 13px; line-height: 1.6; color: #94A3B8; margin-bottom: 16px;">
@@ -117,8 +117,8 @@ const internshipDetails = eventData.prizes?.internship;
             </p>
           </div>
           <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; border-top: 1px dashed rgba(255,255,255,0.2); padding-top: 14px; color: #E2E8F0;">
-            <li>✓ <strong>Spot Cheque</strong> handed over on stage</li>
-            <li>✓ <strong>Paid Internship Offer</strong> {internshipDetails?.offeringOrganization ? `with ${internshipDetails.offeringOrganization}` : ''} {internshipDetails?.duration ? `(${internshipDetails.duration})` : ''} {internshipDetails?.stipend ? `[${internshipDetails.stipend}]` : ''} exclusively for the 1st Place Champion squad</li>
+            <li>✓ <strong>Individual Spot Cheque</strong> for each winning squad member at the venue</li>
+            <li>✓ <strong>Paid Internship Opportunity</strong> {internshipDetails?.offeringOrganization ? `with ${internshipDetails.offeringOrganization}` : ''} {internshipDetails?.duration ? `(${internshipDetails.duration})` : ''} {internshipDetails?.stipend ? `[${internshipDetails.stipend}]` : ''} exclusively for the 1st Place Champion squad</li>
             <li>✓ Winner Certificates of Excellence</li>
           </ul>
         </div>
@@ -144,8 +144,8 @@ const internshipDetails = eventData.prizes?.internship;
             </p>
           </div>
           <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; border-top: 1px dashed var(--border-light); padding-top: 14px;">
-            <li>✓ <strong>Spot Cheque</strong> handed over on stage</li>
-            <li>✓ Certified Podia Certificates of Excellence</li>
+            <li>✓ <strong>Individual Spot Cheque</strong> for each winning squad member at the venue</li>
+            <li>✓ Winner Certificates of Excellence</li>
           </ul>
         </div>
 

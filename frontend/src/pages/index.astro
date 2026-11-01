@@ -5,7 +5,6 @@ import { eventData } from '../data/event';
 
 const eventDateDisplay = formatCalendarDate('2026-12-19');
 const eventDateShort = formatCalendarDateShort('2026-12-19');
-const hasOpensAt = Boolean(eventData.registration?.opensAt);
 const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
 ---
 
@@ -35,12 +34,12 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
             </a>
           </div>
 
-          <!-- Slide 2: Prizes awarded on stage — 20 December 2026 -->
+          <!-- Slide 2: Winner rewards — Individual cheques, certificates and internship opportunities -->
           <div class="banner-slide" data-index="1">
-            <a href="/prizes" class="banner-slide-link" aria-label="Explore prizes: cash awards, cheques and trophies awarded on stage — 20 December 2026">
+            <a href="/prizes" class="banner-slide-link" aria-label="Explore winner rewards: cheques at the venue for each winning team member, winner certificates and paid internship opportunities">
               <img
                 src="/banners/hero-on-spot-prizes-v3.webp"
-                alt="VAYUTHON 2026. Prizes awarded on stage. Cash awards, cheques &amp; trophies. 20 December 2026. Explore prizes."
+                alt="VAYUTHON 2026. Winner rewards. Cheques at the venue. One per winning team member. Winner certificates. Paid internship opportunities. Explore prizes."
                 class="banner-full-img"
                 width="1672"
                 height="941"
@@ -80,7 +79,7 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             <span id="registrationCountdownLabel">REGISTRATION STATUS</span>
           </div>
-          <div class="countdown-display-boxes" id="heroCountdownTimer" style={hasOpensAt ? '' : 'display: none;'}>
+          <div class="countdown-display-boxes" id="heroCountdownTimer" style="display: none;">
             <div class="cd-digit-box">
               <span class="cd-num" id="cdDays">--</span>
               <span class="cd-unit">DAYS</span>
@@ -101,7 +100,7 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
               <span class="cd-unit">SECONDS</span>
             </div>
           </div>
-          <span class="countdown-schedule" id="registrationCountdownSchedule">{hasOpensAt ? 'Opening countdown' : 'Registration opens soon'}</span>
+          <span class="countdown-schedule" id="registrationCountdownSchedule">Registration opens soon</span>
         </div>
 
         <div class="enroll-col-actions">
@@ -120,7 +119,6 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
         <div style="display: none;" aria-hidden="true">
           <span data-cfg="hero-tagline">Innovation at the speed of wind.</span>
           <span data-cfg="pill-date-duration">{eventDateShort} (24 Hours)</span>
-          <span data-cfg="pill-time">Time: To be announced</span>
           <span data-cfg="pill-venue">Chalapathi University, AP</span>
           <span data-cfg="pill-fee">₹999 / Team</span>
           <span data-cfg="pill-status">Registration: Starts soon</span>
@@ -1000,7 +998,7 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
       <div class="sponsors-cta-bar">
         <div class="sponsors-cta-text">
           <h4>Looking to recruit top engineers or launch a track bounty?</h4>
-          <p>Partner with VAYUTHON 2026 to engage 500+ top engineering builders, review live prototypes, and recruit verified talent.</p>
+          <p>Partner with VAYUTHON 2026 to engage hundreds of student builders, review live prototypes, and recruit verified talent.</p>
         </div>
         <a href="/sponsors" class="sponsors-cta-btn">
           <span>Explore Partnership Decks</span>
@@ -1875,44 +1873,12 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
 
   function applyRegistrationCountdown(config: any) {
     if (registrationCountdownTimer) clearInterval(registrationCountdownTimer);
+    registrationCountdownTimer = null;
 
-    const opensAtTarget = eventData.registration?.opensAt || config?.registrationOpenAt;
+    const opensAtTarget = config?.registrationOpenAt ?? eventData.registration?.opensAt;
     const label = document.getElementById('registrationCountdownLabel');
     const schedule = document.getElementById('registrationCountdownSchedule');
     const timer = document.getElementById('heroCountdownTimer');
-
-    if (!opensAtTarget && (!config?.registrationCloseAt || config?.status === 'UPCOMING')) {
-      if (timer) timer.style.display = 'none';
-      if (schedule) schedule.textContent = 'Registration opens soon';
-      if (label) label.textContent = 'REGISTRATION STATUS';
-      return;
-    }
-
-    if (opensAtTarget && new Date(opensAtTarget).getTime() > Date.now()) {
-      if (timer) timer.style.display = 'flex';
-      if (label) label.textContent = 'REGISTRATION OPENS IN';
-      if (schedule) schedule.textContent = 'Countdown to registration opening';
-
-      const targetDate = new Date(opensAtTarget).getTime();
-      const updateCountdown = () => {
-        const diff = Math.max(0, targetDate - Date.now());
-        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-        const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-        setCountdownDigits(days, hours, minutes, seconds);
-
-        if (diff <= 0 && registrationCountdownTimer) {
-          clearInterval(registrationCountdownTimer);
-          registrationCountdownTimer = null;
-          if (schedule) schedule.textContent = 'Registration is now open!';
-        }
-      };
-
-      updateCountdown();
-      registrationCountdownTimer = setInterval(updateCountdown, 1000);
-      return;
-    }
 
     const state = getRegistrationCountdownState(
       config?.status,
@@ -1923,30 +1889,41 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
 
     if (state.mode !== 'closing' || !state.targetAt) {
       if (timer) timer.style.display = 'none';
-      if (schedule) schedule.textContent = 'Registration opens soon';
+      if (state.mode === 'opens-on') {
+        if (schedule) schedule.textContent = `Opens ${state.display}`;
+      } else if (state.mode === 'open-no-deadline') {
+        if (schedule) schedule.textContent = 'Registration is open';
+      } else {
+        const deadlinePassed = state.display === 'Registration deadline has passed';
+        if (label && !deadlinePassed) label.textContent = 'REGISTRATION STATUS';
+        if (schedule) schedule.textContent = deadlinePassed ? state.display : 'Registration opens soon';
+      }
       return;
     }
 
     if (timer) timer.style.display = 'flex';
     const targetDate = new Date(state.targetAt).getTime();
     const updateCountdown = () => {
-      const diff = Math.max(0, targetDate - Date.now());
+      const diff = targetDate - Date.now();
+      if (diff <= 0) {
+        if (registrationCountdownTimer) clearInterval(registrationCountdownTimer);
+        registrationCountdownTimer = null;
+        if (timer) timer.style.display = 'none';
+        if (label) label.textContent = 'REGISTRATION CLOSED';
+        if (schedule) schedule.textContent = 'Registration deadline has passed';
+        return;
+      }
       const days = Math.floor(diff / (1000 * 60 * 60 * 24));
       const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
       const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
       const seconds = Math.floor((diff % (1000 * 60)) / 1000);
       setCountdownDigits(days, hours, minutes, seconds);
-
-      if (diff <= 0 && registrationCountdownTimer) {
-        clearInterval(registrationCountdownTimer);
-        registrationCountdownTimer = null;
-      }
     };
 
     if (schedule) schedule.textContent = 'Registration deadline';
     if (timer) timer.setAttribute('aria-label', 'Registration closes in');
     updateCountdown();
-    registrationCountdownTimer = setInterval(updateCountdown, 1000);
+    if (targetDate > Date.now()) registrationCountdownTimer = setInterval(updateCountdown, 1000);
   }
 
   void fetchAndApplyRuntimeConfig(apiUrl).then((result) => {

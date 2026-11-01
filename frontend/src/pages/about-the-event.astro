@@ -60,12 +60,11 @@ const isLetterIssued = Boolean(eventData.invitationLetter?.issued);
             </div>
           </div>
           <p style="font-size: 13.5px; color: #475569; line-height: 1.6; margin: 0 0 16px;">
-            Chalapathi University (Mothadaka, Guntur) is one of Andhra Pradesh’s foremost centers for technical education. Campus Wi-Fi, workspace with power points, and first-aid support on campus.
+            Chalapathi University is a NAAC-accredited university in Guntur, located at Mothadaka.
           </p>
           <ul style="font-size: 12.5px; color: #334155; padding-left: 20px; margin: 0; line-height: 1.8;">
             <li>NAAC Accredited Higher Educational Institution</li>
             <li>Workspace seating and power connectivity for all teams</li>
-            <li>First-aid support on campus</li>
           </ul>
         </div>
 
@@ -160,8 +159,8 @@ const isLetterIssued = Boolean(eventData.invitationLetter?.issued);
           )}
         </div>
 
-        <div style="position: relative; border-radius: 10px; overflow: hidden;">
-          <div style={`background: #FFFDF9; border: 1.5px solid #E2E8F0; border-radius: 10px; padding: 24px; font-family: 'Georgia', serif; font-size: 14px; color: #1E293B; line-height: 1.7; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02); transition: filter 0.3s ease; ${!isLetterIssued ? 'filter: blur(6px); user-select: none; pointer-events: none; opacity: 0.55;' : ''}`}>
+        {isLetterIssued ? (
+          <div style="background: #FFFDF9; border: 1.5px solid #E2E8F0; border-radius: 10px; padding: 24px; font-family: 'Georgia', serif; font-size: 14px; color: #1E293B; line-height: 1.7; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
             <div style="text-align: center; border-bottom: 1.5px solid #0B0F19; padding-bottom: 14px; margin-bottom: 18px; font-family: 'Space Grotesk', sans-serif;">
               <strong style="font-size: 18px; color: #0B0F19; display: block;">CHALAPATHI UNIVERSITY</strong>
               <span style="font-size: 12px; color: #64748B;">Accredited by NAAC &bull; AR Nagar, Mothadaka, Guntur, Andhra Pradesh – 522016</span>
@@ -178,9 +177,8 @@ const isLetterIssued = Boolean(eventData.invitationLetter?.issued);
             </p>
           </div>
 
-          {!isLetterIssued && (
-            <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.45); backdrop-filter: blur(1px); text-align: center; padding: 20px;">
-              <div style="background: #FFFFFF; border: 2px solid #0B0F19; box-shadow: 4px 4px 0 #0B0F19; border-radius: 12px; padding: 22px 28px; max-width: 480px;">
+        ) : (
+            <div style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 10px; text-align: center; padding: 24px;" role="status">
                 <div style="font-size: 26px; margin-bottom: 8px;">🔒</div>
                 <div style="font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 800; color: #0B0F19; margin-bottom: 6px;">
                   Official Invitation Letter in Issuance
@@ -191,10 +189,8 @@ const isLetterIssued = Boolean(eventData.invitationLetter?.issued);
                 <div style="display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; color: #92400E; background: #FEF3C7; padding: 4px 10px; border-radius: 4px; border: 1px solid #FCD34D;">
                   Awaiting Host University Release
                 </div>
-              </div>
             </div>
-          )}
-        </div>
+        )}
       </div>
 
       {/* Verified Contacts Desk */}
