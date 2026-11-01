@@ -38,7 +38,7 @@ The owner subsequently directed English only. The final UI removes language swit
 | --- | --- |
 | Registration and signup | Global spacing reset, full-height mobile sheet, token styling, English-only header, footer, cue/fade and keyboard checks completed. |
 | Member confirmation | Shared modal corrected; shell/loading/error/success presentation aligned. Existing non-dismissal on cancellation remains. |
-| My Privacy | Compact section, aligned type/control scale, project buttons, readable metadata and clear status panels completed. |
+| My Privacy | Moved into a separate authenticated workspace reached only by the text link after the profile form. Aligned type/control scale, project buttons, readable metadata and clear status panels completed. |
 | Scanner consent note | Pending consent now appears in a neutral operational panel; check-in and age handlers remain unchanged. |
 | Parent form | Project card/type/button presentation, responsive wrapping, font fallback and one-page A4 output completed. Paper placeholder prefix removed at the owner's request. |
 
@@ -51,3 +51,7 @@ The owner subsequently directed English only. The final UI removes language swit
 5. Open the A4 PDF and check signature space and that no navigation or shadows print.
 
 See [the screenshot index](ui-screens/README.md) for every artifact and side-by-side before/after links.
+
+## Profile navigation follow-up
+
+The owner requested that consent choices no longer appear in Profile. The final Profile screen ends with one line linking to “Manage privacy choices”. It has no mounted consent component and makes no consent API request. The link opens `#privacy`, using the same authenticated roles as Profile, with a back link and unchanged consent controls. The sidebar continues to show My Profile; no additional privacy navigation item is introduced. Browser checks cover lazy loading, separate-view navigation and existing save/error states.

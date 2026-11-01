@@ -10,7 +10,7 @@ const sectionDetails: Record<string, string> = {
   "Sharing with your college": "Your agreement includes sharing your participation information with your college for recognition and attendance.",
   "Who else can see it": "Authorized event staff and operational partners use information needed to run the event. If you enable optional sharing below, your profile and contact details may also be shared with hiring, education and study abroad partners.",
   "How long we keep it": "Information is retained for event administration and certificate issuance. Transaction records and other legally required records may be retained to meet applicable obligations.",
-  "How to withdraw": "Sign in with your registered email and open Dashboard → Profile → My Privacy to change or withdraw your choices. Withdrawing event processing stops participation beyond essential operations. For copies already shared, contact the organizers for follow-up.",
+  "How to withdraw": "Sign in with your registered email and open Dashboard → Profile → Manage privacy choices to change or withdraw your choices. Withdrawing event processing stops participation beyond essential operations. For copies already shared, contact the organizers for follow-up.",
   "Contact vayuthon@genmitra.com": "For privacy questions or requests to access, correct or delete your information, contact vayuthon@genmitra.com.",
 };
 export default function ConsentModal({ variant, onAgree, onCancel }: {

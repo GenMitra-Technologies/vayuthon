@@ -511,3 +511,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Search tracked text for standalone placeholder task markers; run frontend tests, TypeScript, build and the browser verification script. Refreshed parent-form screenshots and A4 output show the clean notice.
 - WHERE IT SHOWS UP: `/parent-form` screen and print; shared guardian notice copy.
 - Rollback: Revert this wording-only commit. No consent choices, validation, server or ledger behavior changed.
+
+## U8: Separate profile editing from privacy choices
+
+- Files and functions: `ProfileWorkspace.tsx`; dashboard view types/routing/header; shared privacy styles; browser capture/verification scripts and visual evidence.
+- Before → after: Privacy choices appeared before the profile form and loaded on every profile visit. Profile now contains only its existing editing form followed by a short “Manage privacy choices” link. That link opens the separate authenticated `#privacy` workspace with a back-to-profile link; no privacy item is added to the main navigation.
+- Why: Let participants finish their profile and manage consent separately when they choose.
+- New migration: none.
+- How to verify: Frontend tests, TypeScript and build; browser checks at 390/768/1280 confirm no consent form or consent request on Profile, navigation from the text link, existing privacy loading/error/save states, and no new sidebar entry. Updated screenshots show both views.
+- WHERE IT SHOWS UP: Dashboard > My Profile, below Save Profile; separate Dashboard > My Privacy workspace reached from that link. Privacy notice instructions now name the link.
+- Rollback: Revert this navigation/presentation commit. Profile submit fields, consent API payloads, server validation and ledger remain unchanged. Existing profile-role access also governs the privacy view.

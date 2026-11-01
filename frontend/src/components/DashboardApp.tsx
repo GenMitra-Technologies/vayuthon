@@ -38,6 +38,7 @@ import OnboarderPaymentDesk from './dashboard/sidebar/OnboarderPaymentDesk';
 import VisitorDesk from './dashboard/sidebar/VisitorDesk';
 import { OnboarderVisitorCollections, OnboarderVisitorList } from './dashboard/sidebar/VisitorReports';
 import ProfileWorkspace from './dashboard/sidebar/ProfileWorkspace';
+import MyPrivacy from './privacy/MyPrivacy';
 import './dashboard/dashboard.css';
 
 const ALL_DASHBOARD_TABS: DashboardTab[] = [
@@ -45,6 +46,7 @@ const ALL_DASHBOARD_TABS: DashboardTab[] = [
   'squad',
   'team',
   'profile',
+  'privacy',
   'payment',
   'checkinPass',
   'register',
@@ -108,7 +110,7 @@ export const getDefaultTabForRole = (role?: string): DashboardTab => {
 export const isTabAllowedForRole = (role?: string, tab?: DashboardTab): boolean => {
   const effectiveRole = role || 'participant';
   const allowed = ROLE_ALLOWED_TABS[effectiveRole] || ['squad'];
-  return !!tab && allowed.includes(tab);
+  return !!tab && allowed.includes(tab === 'privacy' ? 'profile' : tab);
 };
 
 export const parseDashboardHash = (
@@ -361,7 +363,7 @@ export default function DashboardApp() {
     const isBuilder = user?.role === 'captain' || user?.role === 'participant';
     if (!loading && isBuilder) {
       if (!team) {
-        if (activeTab !== 'squad' && activeTab !== 'register' && activeTab !== 'profile') {
+        if (activeTab !== 'squad' && activeTab !== 'register' && activeTab !== 'profile' && activeTab !== 'privacy') {
           setActiveTab('squad');
           if (typeof window !== 'undefined' && window.location.hash !== '#squad') {
             window.location.hash = 'squad';
@@ -370,7 +372,7 @@ export default function DashboardApp() {
       } else {
         const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in';
         if (!isConfirmed) {
-          const allowedUnpaidTabs: DashboardTab[] = ['squad', 'team', 'profile', 'payment', 'register'];
+          const allowedUnpaidTabs: DashboardTab[] = ['squad', 'team', 'profile', 'privacy', 'payment', 'register'];
           if (!allowedUnpaidTabs.includes(activeTab)) {
             setActiveTab('payment');
             if (typeof window !== 'undefined' && window.location.hash !== '#payment') {
@@ -863,6 +865,13 @@ export default function DashboardApp() {
                 setUser((prev) => (prev ? { ...prev, ...updated } : prev));
               }}
             />
+          )}
+
+          {activeTab === 'privacy' && isTabAllowedForRole(user?.role, 'privacy') && (
+            <section className="dash-card privacy-page" style={{ maxWidth: '960px' }}>
+              <a className="privacy-back-link" href="#profile">← Back to profile</a>
+              <MyPrivacy apiBase={apiBase} token={token} />
+            </section>
           )}
 
           {activeTab === 'payment' && (user?.role === 'captain' || user?.role === 'participant') && (

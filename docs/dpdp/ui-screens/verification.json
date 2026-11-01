@@ -203,6 +203,12 @@
     },
     {
       "width": 390,
+      "privacyOnlyAfterProfileLink": true,
+      "noConsentFetchOnProfile": true,
+      "noPrivacyNavItem": true
+    },
+    {
+      "width": 390,
       "print": {
         "navHidden": true,
         "footerHidden": true,
@@ -414,6 +420,12 @@
     },
     {
       "width": 768,
+      "privacyOnlyAfterProfileLink": true,
+      "noConsentFetchOnProfile": true,
+      "noPrivacyNavItem": true
+    },
+    {
+      "width": 768,
       "print": {
         "navHidden": true,
         "footerHidden": true,
@@ -622,6 +634,12 @@
         "transition": "0s",
         "animation": "none"
       }
+    },
+    {
+      "width": 1280,
+      "privacyOnlyAfterProfileLink": true,
+      "noConsentFetchOnProfile": true,
+      "noPrivacyNavItem": true
     },
     {
       "width": 1280,
@@ -867,7 +885,19 @@
       "width": 390,
       "name": "My Privacy",
       "violations": [],
-      "incomplete": []
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            {
+              "target": [
+                ".privacy-choice:nth-child(4) > .privacy-choice__label"
+              ],
+              "summary": "Fix any of the following:\n  Element's background color could not be determined because it partially overlaps other elements"
+            }
+          ]
+        }
+      ]
     },
     {
       "width": 390,

@@ -10,6 +10,7 @@ All data is synthetic. Chrome, 900px viewport height, reduced motion enabled. Be
 | register-step1 | [before 390](before-register-step1-390.png) | [after 390](after-register-step1-390.png) | [after 768](after-register-step1-768.png) | [before 1280](before-register-step1-1280.png) | [after 1280](after-register-step1-1280.png) |
 | login | [before 390](before-login-390.png) | [after 390](after-login-390.png) | [after 768](after-login-768.png) | [before 1280](before-login-1280.png) | [after 1280](after-login-1280.png) |
 | dashboard | [before 390](before-dashboard-390.png) | [after 390](after-dashboard-390.png) | [after 768](after-dashboard-768.png) | [before 1280](before-dashboard-1280.png) | [after 1280](after-dashboard-1280.png) |
+| profile | — | [after 390](after-profile-390.png) | [after 768](after-profile-768.png) | — | [after 1280](after-profile-1280.png) |
 | register-modal | [before 390](before-register-modal-390.png) | [after 390](after-register-modal-390.png) | [after 768](after-register-modal-768.png) | [before 1280](before-register-modal-1280.png) | [after 1280](after-register-modal-1280.png) |
 | signup-modal | [before 390](before-signup-modal-390.png) | [after 390](after-signup-modal-390.png) | [after 768](after-signup-modal-768.png) | [before 1280](before-signup-modal-1280.png) | [after 1280](after-signup-modal-1280.png) |
 | member-modal | [before 390](before-member-modal-390.png) | [after 390](after-member-modal-390.png) | [after 768](after-member-modal-768.png) | [before 1280](before-member-modal-1280.png) | [after 1280](after-member-modal-1280.png) |
@@ -30,10 +31,12 @@ All data is synthetic. Chrome, 900px viewport height, reduced motion enabled. Be
 | privacy-error | [390](after-privacy-error-390.png) | [768](after-privacy-error-768.png) | [1280](after-privacy-error-1280.png) |
 | privacy-success | [390](after-privacy-success-390.png) | [768](after-privacy-success-768.png) | [1280](after-privacy-success-1280.png) |
 | my-privacy-full | [390](after-my-privacy-full-390.png) | [768](after-my-privacy-full-768.png) | [1280](after-my-privacy-full-1280.png) |
+| profile-full | [390](after-profile-full-390.png) | [768](after-profile-full-768.png) | [1280](after-profile-full-1280.png) |
 | parent-form-full | [390](after-parent-form-full-390.png) | [768](after-parent-form-full-768.png) | [1280](after-parent-form-full-1280.png) |
 | parent-form-print | [390](after-parent-form-print-390.png) | [768](after-parent-form-print-768.png) | [1280](after-parent-form-print-1280.png) |
 
 [One-page A4 PDF](after-parent-form-a4.pdf) · [Browser verification results](verification.json) · [Before browser errors](before-browser-log.json) · [After browser errors](after-browser-log.json)
+
 
 ## Exact PNG file inventory
 
@@ -88,6 +91,12 @@ All data is synthetic. Chrome, 900px viewport height, reduced motion enabled. Be
 - [after-privacy-success-1280.png](after-privacy-success-1280.png)
 - [after-privacy-success-390.png](after-privacy-success-390.png)
 - [after-privacy-success-768.png](after-privacy-success-768.png)
+- [after-profile-1280.png](after-profile-1280.png)
+- [after-profile-390.png](after-profile-390.png)
+- [after-profile-768.png](after-profile-768.png)
+- [after-profile-full-1280.png](after-profile-full-1280.png)
+- [after-profile-full-390.png](after-profile-full-390.png)
+- [after-profile-full-768.png](after-profile-full-768.png)
 - [after-register-modal-1280.png](after-register-modal-1280.png)
 - [after-register-modal-390.png](after-register-modal-390.png)
 - [after-register-modal-768.png](after-register-modal-768.png)
