@@ -42,6 +42,8 @@ privacyRouter.post("/consent", async (c) => {
     return c.json({ success: false, error: "Invalid purposes map" }, 400);
   const user = c.get("user"),
     db = new DatabaseService(c.env);
+  const participant = await db.confirmations().forEmail(user.email, c.env.EDITION_SLUG || "2026");
+  if ((participant as any)?.age_category === "minor" && (parsed.data.purposes.career_opportunities || parsed.data.purposes.study_abroad_partners || parsed.data.purposes.college_sharing)) return c.json({ success: false, error: "Optional sharing is not available for players under 18." }, 403);
   await db.recordConsentEvents(
     consentEvents(
       user.email,

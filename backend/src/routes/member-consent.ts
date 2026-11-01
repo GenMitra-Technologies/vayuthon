@@ -110,6 +110,7 @@ memberConsentRouter.post("/self", requireAuth(), async (c) => {
     .confirmations()
     .forEmail(user.email, c.env.EDITION_SLUG || "2026");
   if (!member) return c.json({ error: "No participant record found" }, 404);
+  if ((member as any).age_category === "minor") return c.json({ error: "Minors cannot self-confirm online; present the signed parent form at the Onboarder desk." }, 403);
   const result = await db.confirmations().confirm({
     participantId: member.id,
     choices: parsed.data,
