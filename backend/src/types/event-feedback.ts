@@ -3,23 +3,33 @@ import { z } from "zod";
 export const feedbackRatingCategories = [
   "event_experience",
   "registration",
-  "website_issue",
-  "suggestion",
-  "other",
+  "venue_facilities",
+  "food_refreshments",
 ] as const;
-export const feedbackCategories = [...feedbackRatingCategories, "all_categories"] as const;
+export const legacyFeedbackRatingCategories = ["website_issue", "suggestion", "other"] as const;
+export const allFeedbackRatingCategories = [...feedbackRatingCategories, ...legacyFeedbackRatingCategories] as const;
+export const feedbackCategories = [...allFeedbackRatingCategories, "all_categories"] as const;
 export const feedbackStatuses = ["new", "reviewing", "resolved"] as const;
-const categoryRatingsSchema = z.object({
-  event_experience: z.number().int().min(1).max(5),
-  registration: z.number().int().min(1).max(5),
-  website_issue: z.number().int().min(1).max(5),
-  suggestion: z.number().int().min(1).max(5),
-  other: z.number().int().min(1).max(5),
-}).strict();
+const rating = z.number().int().min(1).max(5);
+const categoryRatingsSchema = z.union([
+  z.object({
+    event_experience: rating,
+    registration: rating,
+    venue_facilities: rating,
+    food_refreshments: rating,
+  }).strict(),
+  z.object({
+    event_experience: rating,
+    registration: rating,
+    website_issue: rating,
+    suggestion: rating,
+    other: rating,
+  }).strict(),
+]);
 export const EventFeedbackSchema = z
   .object({
     submissionId: z.string().uuid(),
-    category: z.enum(feedbackRatingCategories).optional(),
+    category: z.enum(allFeedbackRatingCategories).optional(),
     rating: z.number().int().min(1).max(5).optional(),
     categoryRatings: categoryRatingsSchema.optional(),
     message: z.string().trim().min(10).max(3000),
@@ -57,7 +67,7 @@ export interface EventFeedbackRecord {
   payload_hash: string;
   category: (typeof feedbackCategories)[number];
   rating: number;
-  category_ratings: Partial<Record<(typeof feedbackRatingCategories)[number], number>>;
+  category_ratings: Partial<Record<(typeof allFeedbackRatingCategories)[number], number>>;
   message: string;
   name: string | null;
   email: string | null;

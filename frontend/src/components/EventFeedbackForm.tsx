@@ -4,28 +4,23 @@ import "../styles/event-feedback.css";
 const feedbackCategories = [
   {
     value: "event_experience",
-    label: "Event experience",
-    description: "Venue, sessions, and event-day experience",
+    label: "Overall event experience",
+    description: "How was your experience at the event?",
   },
   {
     value: "registration",
-    label: "Registration",
+    label: "Registration & check-in",
     description: "Sign-up, check-in, and participant support",
   },
   {
-    value: "website_issue",
-    label: "Website issue",
-    description: "Website, dashboard, or online tools",
+    value: "venue_facilities",
+    label: "Venue & facilities",
+    description: "Venue comfort, facilities, and accessibility",
   },
   {
-    value: "suggestion",
-    label: "Suggestion",
-    description: "An idea to make VAYUTHON better",
-  },
-  {
-    value: "other",
-    label: "Other",
-    description: "Something else you want us to know",
+    value: "food_refreshments",
+    label: "Food & refreshments",
+    description: "Meals, snacks, and drinking water",
   },
 ] as const;
 const ratingLabels = ["Poor", "Needs improvement", "Okay", "Good", "Excellent"];
@@ -33,9 +28,8 @@ type RatingCategory = (typeof feedbackCategories)[number]["value"];
 const emptyRatings = (): Record<RatingCategory, number | null> => ({
   event_experience: null,
   registration: null,
-  website_issue: null,
-  suggestion: null,
-  other: null,
+  venue_facilities: null,
+  food_refreshments: null,
 });
 
 export default function EventFeedbackForm() {

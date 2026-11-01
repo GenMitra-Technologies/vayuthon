@@ -30,13 +30,16 @@ type Inbox = {
   };
 };
 const categories = {
-  event_experience: "Event experience",
-  registration: "Registration",
-  website_issue: "Website issue",
-  suggestion: "Suggestion",
-  other: "Other",
+  event_experience: "Overall event experience",
+  registration: "Registration & check-in",
+  venue_facilities: "Venue & facilities",
+  food_refreshments: "Food & refreshments",
+  website_issue: "Website issue (legacy)",
+  suggestion: "Suggestion rating (legacy)",
+  other: "Other rating (legacy)",
   all_categories: "Ratings across all categories",
 };
+const currentRatingCategories = ["event_experience", "registration", "venue_facilities", "food_refreshments"] as const;
 
 type Draft = { status: string; notes: string };
 const statusLabels: Record<string, string> = {
@@ -337,8 +340,7 @@ export default function AdminFeedbackPanel({
           <div className="feedback-eyebrow">FEEDBACK COLLECTION</div>
           <h3>Listen to your attendees</h3>
           <p className="feedback-muted">
-            Collect event experiences and website suggestions in one private
-            inbox.
+            Review event ratings and attendee suggestions in one private inbox.
           </p>
         </div>
         <div className="feedback-settings-actions">
@@ -482,9 +484,8 @@ export default function AdminFeedbackPanel({
       )}
       {data?.stats.categoryAverages && (
         <div className="feedback-category-summary" aria-label="Average rating per category">
-          {Object.entries(categories)
-            .filter(([key]) => key !== "all_categories")
-            .map(([key, label]) => {
+          {currentRatingCategories.map((key) => {
+              const label = categories[key];
               const summary = data.stats.categoryAverages?.[key];
               return (
                 <div className="feedback-category-summary-card" key={key}>

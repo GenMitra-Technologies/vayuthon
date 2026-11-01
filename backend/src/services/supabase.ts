@@ -1,6 +1,6 @@
 import { JuryRounds, type RoundKind } from './jury-rounds.ts';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { feedbackRatingCategories, type EventFeedbackRecord, type FeedbackFilters } from '../types/event-feedback.ts';
+import { allFeedbackRatingCategories, feedbackRatingCategories, type EventFeedbackRecord, type FeedbackFilters } from '../types/event-feedback.ts';
 import {
   assignJudgesToSquads,
   computeGlobalLeaderboard,
@@ -1457,7 +1457,7 @@ export class DatabaseService {
       return data;
     }
     const rows = mockStorage.eventFeedback.filter(row => row.edition_slug === edition);
-    const scores = rows.flatMap(row => feedbackRatingCategories.flatMap(category => {
+    const scores = rows.flatMap(row => allFeedbackRatingCategories.flatMap(category => {
       const value = row.category_ratings?.[category] ?? (row.category === category ? row.rating : undefined);
       return value == null ? [] : [{ category, rating: value }];
     }));
@@ -1466,7 +1466,7 @@ export class DatabaseService {
       totalRatings: scores.length,
       average: scores.length ? scores.reduce((sum, score) => sum + score.rating, 0) / scores.length : null,
       ratings: Object.fromEntries([1, 2, 3, 4, 5].map(rating => [rating, scores.filter(score => score.rating === rating).length])),
-      categoryAverages: Object.fromEntries(feedbackRatingCategories.map(category => {
+      categoryAverages: Object.fromEntries(allFeedbackRatingCategories.map(category => {
         const categoryScores = scores.filter(score => score.category === category);
         return [category, { count: categoryScores.length, average: categoryScores.length ? categoryScores.reduce((sum, score) => sum + score.rating, 0) / categoryScores.length : null }];
       })),
