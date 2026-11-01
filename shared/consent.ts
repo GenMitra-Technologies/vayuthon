@@ -7,6 +7,7 @@ export const PURPOSES = [
   "age_18_declaration",
   "guardian_consent_participation",
 ] as const;
+export const NOTICE_VERSION = "v1-2026-11";
 export type ConsentPurpose = (typeof PURPOSES)[number];
 export type ConsentChoices = Partial<Record<ConsentPurpose, boolean>>;
 export const CONSENT_NOTICE =
@@ -40,4 +41,13 @@ export const GUARDIAN_NOTICE =
 export const GUARDIAN_LABELS = {
   guardian_consent_participation: "I am this participant's parent or legal guardian, am 18 or older, and consent to their participation.",
   event_media: "I allow photos and video of this minor to be used in event broadcasts and publicity.",
+} as const;
+
+export const CONSENT_MODAL_COPY = {
+  en: {
+    adult_captain: { title: "Privacy and participation", age: "I'm 18 or older. Players aged 13-17 are welcome; players under 18 need a parent's permission by phone at the event. Players under 13 cannot join." },
+    member: { title: "Privacy and participation", age: "I'm 13 or older. Players aged 13-17 are welcome; players under 18 need a parent's permission by phone at the event. Players under 13 cannot join." },
+    sections: ["What we collect", "Why", "Photos and video at the event", "Sharing with your college", "Who else can see it", "How long we keep it", "How to withdraw", "Contact vayuthon@genmitra.com"],
+  },
+  te: { adult_captain: { title: "Privacy and participation — TODO: translate", age: "TODO: translate" }, member: { title: "Privacy and participation — TODO: translate", age: "TODO: translate" }, sections: ["TODO: translate"] },
 } as const;
