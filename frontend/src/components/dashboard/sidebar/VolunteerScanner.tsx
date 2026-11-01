@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Html5Qrcode } from 'html5-qrcode';
 
 interface VolunteerScannerProps {
-  onCheckInToken: (token: string) => Promise<{ confirmationStatus?: string }>;
+  onCheckInToken: (token: string, ageDecision?: 'adult' | 'minor' | 'under13') => Promise<{ confirmationStatus?: string }>;
   initialMode?: string;
 }
 
@@ -31,6 +31,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
   const [cameraLoading, setCameraLoading] = useState(false);
   const [scanError, setScanError] = useState('');
   const [scanSuccess, setScanSuccess] = useState<string>('');
+  const [pendingToken, setPendingToken] = useState<string>('');
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scanningRef = useRef(false);
 
@@ -80,16 +81,10 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
     setScanSuccess('');
 
     if (scanMode === 'checkin') {
-      try {
-        const participant = await onCheckInToken(decodedText);
-        setScanSuccess(participant.confirmationStatus === 'confirmed' ? 'Check-in confirmed successfully!' : 'Check-in recorded · Consent pending');
-      } catch (error: any) {
-        setScanError(error?.message || 'Unable to check in this pass.');
-      }
+      setPendingToken(decodedText);
       return;
     }
 
-    // Meal or swag redemption mode
     try {
       const res = await fetch(`${apiBase}/api/volunteer/redeem`, {
         method: 'POST',
@@ -187,6 +182,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
         <button type="button" onClick={cameraOpen ? stopCamera : startCamera} disabled={cameraLoading} className="btn-builder" style={{ padding: '10px 18px', fontSize: '13px', cursor: cameraLoading ? 'wait' : 'pointer' }}>
           {cameraLoading ? 'Opening camera…' : cameraOpen ? 'Close scanner' : `Open QR scanner (${stationModes.find(m => m.key === scanMode)?.label.split(' ')[1] || 'Check-In'})`}
         </button>
+        {pendingToken && <div role="region" aria-label="Entrance age check" style={{ marginTop: 14, padding: 14, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 8 }}><strong>Physical ID age check</strong><p>Confirm the participant’s age before check-in.</p><button type="button" onClick={async()=>{try{await onCheckInToken(pendingToken,'adult');setScanSuccess('Check-in confirmed successfully!')}catch(e:any){setScanError(e.message)}finally{setPendingToken('')}}}>18 or older</button>{' '}<button type="button" onClick={async()=>{try{await onCheckInToken(pendingToken,'minor')}catch(e:any){setScanError(e.message)}finally{setPendingToken('')}}}>Under 18 (13-17)</button>{' '}<button type="button" onClick={async()=>{try{await onCheckInToken(pendingToken,'under13')}catch(e:any){setScanError(e.message)}finally{setPendingToken('')}}}>Under 13 - not eligible</button></div>}
 
         {scanSuccess && (
           <div role="status" style={{ margin: '14px 0 0', padding: '12px 16px', background: '#DCFCE7', border: '1px solid #86EFAC', borderRadius: '8px', color: '#166534', fontSize: '13px', fontWeight: 600 }}>

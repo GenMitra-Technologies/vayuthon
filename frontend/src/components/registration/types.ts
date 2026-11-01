@@ -2,11 +2,6 @@ export interface Participant {
   name: string;
   email: string;
   phone: string;
-  ageCategory?: 'adult' | 'minor';
-  dateOfBirth?: string;
-  guardianName?: string;
-  guardianRelationship?: string;
-  guardianPhone?: string;
   college: string;
   collegeId?: string;
   degree: string;

@@ -14,7 +14,7 @@ export default function DeskConsent({
     [search, setSearch] = useState(""),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false), [idType, setIdType] = useState('signed-form');
   const headers = {
     Authorization: `Bearer ${token}`,
     "Content-Type": "application/json",
@@ -49,6 +49,7 @@ export default function DeskConsent({
       setBusy(false);
     }
   }
+  async function verifyParent(member: any, noPhotoSticker = false) { setBusy(true); try { const res=await fetch(`${apiBase}/api/consent/desk/${member.id}/guardian-verify`,{method:'POST',headers,body:JSON.stringify({idType,noPhotoSticker})}); const d=await res.json(); if(!res.ok) throw Error(d.error); setMessage(noPhotoSticker?'No-photo sticker recorded.':'Parent form and ID type recorded.'); await load(); } catch(e:any){setError(e.message)} finally{setBusy(false)} }
   return (
     <section className="neo-card">
       <h2>In-person member consent</h2>
@@ -86,6 +87,8 @@ export default function DeskConsent({
             </button>
           </p>
         ))}
+      <h3>Minors: parent form verification</h3><label>ID type only <select value={idType} onChange={e=>setIdType(e.target.value)}><option value="signed-form">Signed form</option><option value="aadhaar-card">Aadhaar card</option><option value="passport">Passport</option><option value="driving-licence">Driving licence</option><option value="voter-id">Voter ID</option></select></label>
+      {members.filter(m=>m.ageCategory==='minor'&&!m.guardianVerifiedInPersonAt).map(m=><p key={`minor-${m.id}`}>{m.name} · <button type="button" disabled={busy} onClick={()=>verifyParent(m)}>Parent form received and ID seen</button>{' '}<button type="button" disabled={busy} onClick={()=>verifyParent(m,true)}>No-photo sticker</button></p>)}
       {active && (
         <div role="region" aria-label="Member chooses consent">
           <h3>{active.name}: your choices</h3>

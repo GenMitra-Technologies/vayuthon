@@ -1,5 +1,5 @@
 import { ConfirmationService } from './confirmation.ts';
-import { ConsentService, type ConsentEvent, hasConsent, currentConsent } from './consent.ts';
+import { ConsentService, type ConsentEvent, hasConsent, currentConsent, consentEvents } from './consent.ts';
 import { PUBLIC_COLLEGE_COLUMNS, publicCollege, publicCredential } from './public-data.ts';
 import { JuryRounds, type RoundKind } from './jury-rounds.ts';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
@@ -3018,7 +3018,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('participants')
-        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status)')
+        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status)')
         .eq('email', cleanEmail)
         .maybeSingle();
       if (error) throw new Error(`Database error fetching check-in pass: ${error.message}`);
@@ -3038,12 +3038,13 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data: candidate, error: candidateError } = await this.client
         .from('participants')
-        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status)')
+        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status)')
         .eq('checkin_token', token)
         .maybeSingle();
       if (candidateError) throw new Error(`Database error validating check-in pass: ${candidateError.message}`);
       if (!candidate) return null;
-      if (candidate.age_category === 'minor' && (candidate.guardian_confirmation_status !== 'confirmed' || !candidate.guardian_verified_in_person_at)) return { participant: candidate, eligible: false, error: 'Guardian consent pending - send to Onboarder desk' };
+      if (candidate.under13_flagged_at) return { participant: candidate, eligible: false, error: 'Under 13 - not eligible.' };
+      if (candidate.age_category === 'minor' && !candidate.guardian_verified_in_person_at) return { participant: candidate, eligible: false, error: 'Parent form verification pending - send to Onboarder desk' };
       if (!isCheckinEligibleTeamStatus((candidate.teams as any)?.status)) {
         return { participant: candidate, eligible: false };
       }
@@ -3061,10 +3062,34 @@ export class DatabaseService {
     if (!participant) return null;
     const team = mockStorage.teams.find((item: any) => item.id === participant.team_id) as any;
     const payload = { ...participant, teams: team ? { team_name: team.team_name, status: team.status } : null };
-    if (participant.age_category === 'minor' && (participant.guardian_confirmation_status !== 'confirmed' || !participant.guardian_verified_in_person_at)) return { participant: payload, eligible: false, error: 'Guardian consent pending - send to Onboarder desk' };
+    if (participant.under13_flagged_at) return { participant: payload, eligible: false, error: 'Under 13 - not eligible.' };
+    if (participant.age_category === 'minor' && !participant.guardian_verified_in_person_at) return { participant: payload, eligible: false, error: 'Parent form verification pending - send to Onboarder desk' };
     if (!isCheckinEligibleTeamStatus(team?.status)) return { participant: payload, eligible: false };
     participant.checked_in_at = new Date().toISOString();
     return { participant: { ...payload, checked_in_at: participant.checked_in_at }, eligible: true };
+  }
+
+  async classifyEntranceAge(token: string, classification: 'adult' | 'minor' | 'under13', staffId: string) {
+    this.assertCanExecute();
+    const minor = classification === 'minor';
+    const updates: any = classification === 'under13'
+      ? { under13_flagged_at: new Date().toISOString() }
+      : { age_category: minor ? 'minor' : 'adult', guardian_confirmation_status: 'not_required' };
+    let participant: any;
+    if (this.isLive && this.client) {
+      const result = await this.client.from('participants').update(updates).eq('checkin_token', token).select('*').maybeSingle();
+      if (result.error) throw new Error(`Unable to record entrance age check: ${result.error.message}`);
+      participant = result.data;
+    } else {
+      participant = mockStorage.participants.find((p: any) => p.checkin_token === token);
+      if (participant) Object.assign(participant, updates);
+    }
+    if (!participant) return null;
+    if (minor) {
+      const events = consentEvents(participant.email, participant.edition_slug, { career_opportunities: false, study_abroad_partners: false } as any, 'onboarder_desk', { ip_hash: '', user_agent_hash: '' }, undefined, staffId).map((event: any) => ({ ...event, participant_id: participant.id, given_by: 'guardian' }));
+      await this.recordConsentEvents(events);
+    }
+    return participant;
   }
 
   async getCoordinatorOverview(coordinatorId: string, editionSlug: string) {

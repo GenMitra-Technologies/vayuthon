@@ -40,10 +40,7 @@ const ParticipantBaseSchema = z.object({
   theme: z.string().optional(),
   referralCode: z.string().max(50).optional(),
 });
-export const ParticipantInputSchema = z.union([
-  ParticipantBaseSchema.extend({ ageCategory: z.literal('adult').default('adult'), email: z.string().email('Invalid email address').toLowerCase().trim(), phone: z.string().min(10).max(15) }),
-  ParticipantBaseSchema.extend({ ageCategory: z.literal('minor'), email: z.string().optional(), phone: z.string().optional(), dateOfBirth: z.string().date(), guardianName: z.string().min(2).max(100), guardianRelationship: z.string().min(2).max(80), guardianPhone: z.string().min(10).max(15) }).refine(p => !p.isCaptain, { message: 'Participants aged 13-17 can join a team led by an adult captain (18+).', path: ['isCaptain'] }),
-]);
+export const ParticipantInputSchema = ParticipantBaseSchema.extend({ email: z.string().email('Invalid email address').toLowerCase().trim(), phone: z.string().min(10).max(15) });
 
 export const RegisterTeamInputSchema = z.object({
   editionSlug: z.string().default('2026'),
@@ -72,8 +69,6 @@ export const RegisterTeamInputSchema = z.object({
 }, {
   message: 'All squad participants must have unique email addresses.',
   path: ['participants'],
-}).refine((data) => data.participants.some((p) => p.isCaptain && p.ageCategory === 'adult'), {
-  message: 'Participants aged 13-17 can join a team led by an adult captain (18+).', path: ['participants'],
 });
 
 export type ParticipantInput = z.infer<typeof ParticipantInputSchema>;
@@ -87,10 +82,7 @@ export const UpdateParticipantInputSchema = z.object({
   graduationYear: z.number().int().min(2024).max(2032).optional(),
 });
 
-export const AddParticipantInputSchema = z.discriminatedUnion('ageCategory', [
-  ParticipantBaseSchema.omit({ isCaptain: true, theme: true, referralCode: true }).extend({ ageCategory: z.literal('adult').default('adult'), email: z.string().email().toLowerCase().trim(), phone: z.string().min(10).max(15), isCaptain: z.literal(false).optional() }),
-  ParticipantBaseSchema.omit({ isCaptain: true, theme: true, referralCode: true }).extend({ ageCategory: z.literal('minor'), email: z.string().optional(), phone: z.string().optional(), dateOfBirth: z.string().date(), guardianName: z.string().min(2).max(100), guardianRelationship: z.string().min(2).max(80), guardianPhone: z.string().min(10).max(15), isCaptain: z.literal(false).optional() }),
-]);
+export const AddParticipantInputSchema = ParticipantBaseSchema.omit({ isCaptain: true, theme: true, referralCode: true }).extend({ email: z.string().email().toLowerCase().trim(), phone: z.string().min(10).max(15), isCaptain: z.literal(false).optional() });
 
 export type UpdateParticipantInput = z.infer<typeof UpdateParticipantInputSchema>;
 export type AddParticipantInput = z.infer<typeof AddParticipantInputSchema>;

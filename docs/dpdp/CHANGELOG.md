@@ -350,3 +350,23 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Review the script only; on a disposable database seed an expired minor and confirm fields are nulled while the row remains.
 - WHERE IT SHOWS UP: no public UI; owner runbook only.
 - Rollback: Do not run the purge without approved retention policy and backup. A completed purge is intentionally irreversible for the nulled values.
+
+## R1-R4: Paper guardian form conversion
+
+- Files and functions: `supabase/migrations/20261101153000_dpdp_paper_guardian.sql`; registration schemas/roster; removed guardian page/API; `frontend/src/pages/parent-form.astro`.
+- Before → after: Registration collected minor DOB/guardian information and issued guardian links. Registration now uses the normal roster flow only; age is staff-set at entry, the guardian web route is removed, and parents bring a printable paper form.
+- Why: Minimise minor data collection before entrance verification.
+- New migration: `20261101153000_dpdp_paper_guardian.sql` relaxes the prior minor DOB/guardian trigger and adds the under-13 marker.
+- How to verify: `/register` contains no minor fields; `/guardian/<token>` is absent; `/parent-form` prints without sending data.
+- WHERE IT SHOWS UP: Registration success and `/parent-form`.
+- Rollback: Revert application and migration only with public registration paused. Historical guardian columns remain unused for retention purge.
+
+## R5-R6: Entrance age classification and paper-form operations
+
+- Files and functions: Volunteer scanner, `checkInWithToken`, `classifyEntranceAge`, Onboarder Desk consent panel, Admin consent panel.
+- Before → after: Guardian-link status determined minor entry. Scanner staff now choose adult, 13–17, or under-13 after a physical ID check; a minor is sent to the desk until paper-form verification, while under-13 entry is blocked and marked for retention handling.
+- Why: Age verification and parent permission happen in person without registration-time minor data collection.
+- New migration: uses `under13_flagged_at` from `20261101153000_dpdp_paper_guardian.sql`.
+- How to verify: Scan a player, select 13–17, verify check-in blocks; record the paper form at Onboarder Desk and rescan; select Under 13 and confirm entry remains blocked. Admin filters show minors, flagged players and parent-form status.
+- WHERE IT SHOWS UP: Volunteer Scanner, Onboarder Desk, Dashboard Admin > squads.
+- Rollback: Do not remove the check-in block until an approved entrance safeguarding replacement exists.

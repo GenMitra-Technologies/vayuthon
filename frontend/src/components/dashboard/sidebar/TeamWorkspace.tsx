@@ -265,6 +265,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
   return (
     <section className="dash-card">
       {isCaptain && <MemberLinks key={createdLinks.length} teamId={team.id} apiBase={apiBase} token={token} initialLinks={createdLinks} />}
+      <p><a href="/parent-form" target="_blank" rel="noreferrer">Parent form (for players under 18)</a></p>
 
       {/* Squad Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>

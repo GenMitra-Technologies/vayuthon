@@ -65,6 +65,7 @@ export default function RegistrationSuccess({
       </p>
 
       <MemberLinks teamId={successData.teamId} apiBase={import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com'} token={typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null} initialLinks={successData.memberLinks || []} />
+      <p><a href="/parent-form" target="_blank" rel="noreferrer">Parent form (for players under 18)</a></p>
       {paymentPending && (
         <div style={{
           background: '#F8FAFC',

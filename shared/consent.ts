@@ -5,6 +5,7 @@ export const PURPOSES = [
   "study_abroad_partners",
   "event_media",
   "age_18_declaration",
+  "guardian_consent_participation",
 ] as const;
 export type ConsentPurpose = (typeof PURPOSES)[number];
 export type ConsentChoices = Partial<Record<ConsentPurpose, boolean>>;
@@ -22,6 +23,8 @@ export const CONSENT_LABELS: Record<ConsentPurpose, string> = {
     "Share my profile, contact details and study plans with education and study abroad partners.",
   event_media:
     "Allow event photos and video featuring me to be used in event broadcasts and publicity.",
+  guardian_consent_participation:
+    "Guardian consent for minor participation.",
 };
 export function allChoices(
   choices: ConsentChoices,

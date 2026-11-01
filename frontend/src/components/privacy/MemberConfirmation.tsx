@@ -87,6 +87,7 @@ export default function MemberConfirmation() {
               />
             </label>
             <ConsentFields value={choices} onChange={setChoices} />
+            <p>Players aged 13-17 are welcome. Each player under 18 must bring a signed parent form to the event (<a href="/parent-form" target="_blank" rel="noreferrer">download</a>). Players under 13 cannot join.</p>
             <button disabled={loading} type="submit">
               Confirm my consent
             </button>

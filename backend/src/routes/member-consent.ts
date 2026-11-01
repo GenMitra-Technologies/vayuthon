@@ -8,6 +8,7 @@ import {
   RequiredConsentSchema,
 } from "../types/index.ts";
 import { consentEvidence } from "../services/consent.ts";
+import { consentEvents } from "../services/consent.ts";
 import { INVALID_LINK } from "../services/confirmation.ts";
 import { CONSENT_NOTICE, CONSENT_LABELS } from "../../../shared/consent.ts";
 export const memberConsentRouter = new Hono<{
@@ -165,5 +166,6 @@ memberConsentRouter.post("/desk/:id/guardian-verify", requireAuth(["onboarder", 
   if (!p || p.age_category !== "minor") return c.json({error:"Minor participant not found"},404);
   const update={guardian_verified_in_person_at:new Date().toISOString(),guardian_verified_in_person_by:c.get("user").id,guardian_id_type:body.idType};
   if (db.isLive) await db.client.from("participants").update(update).eq("id",p.id); else Object.assign(p,update);
+  await db.recordConsentEvents(consentEvents(p.email,p.edition_slug,{guardian_consent_participation:true,event_media:body.noPhotoSticker!==true} as any,"onboarder_desk",await consentEvidence(c.req.raw.headers,c.env.CONSENT_HASH_SALT),undefined,c.get("user").id).map((event:any)=>({...event,participant_id:p.id,given_by:"guardian"})));
   return c.json({success:true});
 });

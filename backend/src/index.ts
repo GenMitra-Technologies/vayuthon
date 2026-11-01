@@ -1,5 +1,4 @@
 import { memberConsentRouter } from './routes/member-consent.ts';
-import { guardianConsentRouter } from './routes/guardian-consent.ts';
 import { privacyRouter } from './routes/privacy.ts';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -145,7 +144,6 @@ app.route('/api/admin', adminRouter);
 app.route('/api/auth', authRouter);
 app.route('/api/privacy', privacyRouter);
 app.route('/api/consent', memberConsentRouter);
-app.route('/api/consent/guardian', guardianConsentRouter);
 app.route('/api/squad', squadRouter);
 app.route('/api/judge', judgeRouter);
 app.route('/api/mentor', mentorRouter);

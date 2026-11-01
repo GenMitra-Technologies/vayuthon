@@ -68,6 +68,12 @@ volunteerRouter.post('/checkin-token', async (c) => {
 
   const db = new DatabaseService(c.env);
   try {
+    const classification = body.ageDecision;
+    if (classification === 'minor' || classification === 'under13') {
+      const participant = await db.classifyEntranceAge(token, classification, c.get('user').id);
+      if (!participant) return c.json({ success: false, error: 'Check-in pass not found.' }, 404);
+      return c.json({ success: false, code: classification === 'under13' ? 'UNDER_13_NOT_ELIGIBLE' : 'PARENT_FORM_REQUIRED', error: classification === 'under13' ? 'Under 13 - not eligible.' : 'Send to Onboarder desk for parent form verification.' }, 409);
+    }
     const checkIn = await db.checkInWithToken(token);
     if (!checkIn) return c.json({ success: false, error: 'Check-in pass not found.' }, 404);
     if (!checkIn.eligible) {
