@@ -370,3 +370,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Scan a player, select 13–17, verify check-in blocks; record the paper form at Onboarder Desk and rescan; select Under 13 and confirm entry remains blocked. Admin filters show minors, flagged players and parent-form status.
 - WHERE IT SHOWS UP: Volunteer Scanner, Onboarder Desk, Dashboard Admin > squads.
 - Rollback: Do not remove the check-in block until an approved entrance safeguarding replacement exists.
+
+## R6-1: Minor self-service restrictions
+
+- Files and functions: `backend/src/routes/privacy.ts`; `backend/src/routes/member-consent.ts`; `backend/src/services/confirmation.ts`.
+- Before → after: A player marked minor could still use adult self-confirmation or optional opportunity-sharing controls. Those endpoints now reject minor participation for self-confirmation and career, study-abroad, or college-sharing choices.
+- Why: Entry staff classification must immediately enforce the existing minor export exclusions.
+- New migration: none.
+- How to verify: Mark a participant minor at the scanner, then attempt `POST /api/consent/self` or enable optional sharing in My Privacy; both return 403.
+- WHERE IT SHOWS UP: Member confirmation and My Privacy API behavior.
+- Rollback: Do not re-enable optional sharing for minors.

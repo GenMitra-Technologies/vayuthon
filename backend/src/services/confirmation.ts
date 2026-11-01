@@ -80,7 +80,7 @@ export class ConfirmationService {
       );
     const { data, error } = await this.client
       .from("participants")
-      .select("id,team_id,confirmation_status,confirmed_at")
+      .select("id,team_id,age_category,confirmation_status,confirmed_at")
       .eq("email", email.toLowerCase())
       .eq("edition_slug", edition)
       .maybeSingle();
