@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { allChoices, type ConsentChoices } from "../../../shared/consent.ts";
-import { consentEvents, sha256, type ConsentEvent } from "./consent.ts";
+import { type ConsentChoices } from "../../../shared/consent.ts";
+import { modalConsentChoices, modalConsentEvents, sha256, type ConsentEvent } from "./consent.ts";
 type Evidence = { ip_hash: string; user_agent_hash: string };
 type Storage = {
   participants: any[];
@@ -205,22 +205,23 @@ export class ConfirmationService {
     userId?: string;
     evidence: Evidence;
   }) {
-    if (!input.choices.event_processing || !input.choices.age_18_declaration)
-      throw new Error("Event processing and age 18 declaration are required");
+    const isMemberLink = input.method === "member_link";
+    if (!input.choices.event_processing || (!isMemberLink && !input.choices.age_18_declaration))
+      throw new Error("Event processing and the required declaration are required");
+    if (isMemberLink && (!input.choices.college_sharing || !input.choices.event_media))
+      throw new Error("Required member consent choices are missing");
     const tokenHash = input.token ? await sha256(input.token) : null;
     if (this.client) {
-      let verification = input.verification || null;
-      if (input.method === "member_link" && tokenHash && !verification) {
-        const { data } = await this.client.from("participants").select("phone").eq("confirmation_token_hash", tokenHash).maybeSingle();
-        verification = String(data?.phone || "").replace(/\D/g, "").slice(-4);
-      }
       const { data, error } = await this.client.rpc(
         "confirm_participant_consent",
         {
           p_participant_id: input.participantId || null,
           p_token_hash: tokenHash,
-          p_verification: verification,
-          p_choices: allChoices(input.choices),
+          // Member links intentionally pass null: the SQL function derives the
+          // suffix from the locked, current participant phone, so a phone edit
+          // cannot invalidate a legitimate link.
+          p_verification: isMemberLink ? null : input.verification || null,
+          p_choices: modalConsentChoices(input.choices, !isMemberLink),
           p_method: input.method,
           p_recorded_by:
             input.recordedBy === "system_admin"
@@ -243,6 +244,8 @@ export class ConfirmationService {
         : this.storage.participants.find((p) => p.id === input.participantId);
     if (!p || p.confirmation_status === "confirmed")
       return { success: false, error: INVALID_LINK };
+    if (p.age_category === "minor" && (input.choices.career_opportunities || input.choices.study_abroad_partners))
+      return { success: false, error: "Optional sharing is not available for players under 18." };
     if (input.method === "member_link") {
       if (
         !p.confirmation_expires_at ||
@@ -250,9 +253,10 @@ export class ConfirmationService {
         p.confirmation_attempts >= 5
       )
         return { success: false, error: INVALID_LINK };
-      if (
-        input.verification && (!/^\d{4}$/.test(input.verification) || String(p.phone).replace(/\D/g, "").slice(-4) !== input.verification)
-      ) {
+      // Mirror the stored function: a modal request omits verification and the
+      // current phone suffix is derived only after the token row is selected.
+      const verification = input.verification || String(p.phone).replace(/\D/g, "").slice(-4);
+      if (!/^\d{4}$/.test(verification) || String(p.phone).replace(/\D/g, "").slice(-4) !== verification) {
         p.confirmation_attempts = (p.confirmation_attempts || 0) + 1;
         return {
           success: false,
@@ -268,14 +272,15 @@ export class ConfirmationService {
     p.confirmation_token_hash = null;
     try {
       await this.record(
-        consentEvents(
+        modalConsentEvents(
           p.email,
           p.edition_slug,
-          allChoices(input.choices),
+          input.choices,
           input.method,
           input.evidence,
           input.userId || p.user_id,
           input.recordedBy,
+          !isMemberLink,
         ).map((e) => ({ ...e, participant_id: p.id })),
       );
     } catch (e) {

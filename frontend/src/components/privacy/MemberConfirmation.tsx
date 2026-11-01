@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import ConsentModal from "./ConsentModal";
-import { allChoices } from "../../../../shared/consent";
 export default function MemberConfirmation() {
   const [token, setToken] = useState("");
   const [member, setMember] = useState<any>(null);
@@ -33,7 +32,15 @@ export default function MemberConfirmation() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          consents: allChoices({ event_processing: true, college_sharing: true, event_media: true, age_18_declaration: true, career_opportunities: optionalOpportunities, study_abroad_partners: optionalOpportunities }),
+          consents: {
+            event_processing: true,
+            college_sharing: true,
+            event_media: true,
+            ...(optionalOpportunities ? {
+              career_opportunities: true,
+              study_abroad_partners: true,
+            } : {}),
+          },
         }),
       });
       const data = await res.json();

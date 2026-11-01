@@ -347,6 +347,10 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
   if (body.consents !== undefined) {
     const parsed = ConsentChoicesSchema.safeParse(body.consents);
     if (!parsed.success) return c.json({ success: false, error: 'Invalid consent choices' }, 400);
+    const participant = await db.confirmations().forEmail(user.email, c.env.EDITION_SLUG || '2026');
+    if ((participant as any)?.age_category === 'minor' && (parsed.data.career_opportunities || parsed.data.study_abroad_partners)) {
+      return c.json({ success: false, error: 'Optional sharing is not available for players under 18.' }, 403);
+    }
     await db.recordConsentEvents(consentEvents(user.email, c.env.EDITION_SLUG || '2026', parsed.data, 'self_web', await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT), user.id));
     invalidateLeaderboardCache();
   }

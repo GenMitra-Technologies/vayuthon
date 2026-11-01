@@ -6,7 +6,19 @@ export const ConsentChoicesSchema = z.object({
   event_media: z.boolean().optional(), age_18_declaration: z.boolean().optional(),
 }).strict();
 export const RequiredConsentSchema = ConsentChoicesSchema.extend({ event_processing: z.literal(true), age_18_declaration: z.literal(true) });
-export const MemberConfirmationSchema = z.object({ verification: z.string().regex(/^\d{4}$/).optional(), consents: RequiredConsentSchema }).strict();
+// The member-link modal does not ask a member to make the captain's adult declaration.
+// Optional opportunities are omitted when the switch is off, so no synthetic opt-out
+// event can be written by this endpoint.
+export const MemberConfirmationSchema = z.object({
+  verification: z.string().regex(/^\d{4}$/).optional(), // accepted for legacy clients; ignored by the route
+  consents: z.object({
+    event_processing: z.literal(true),
+    college_sharing: z.literal(true),
+    event_media: z.literal(true),
+    career_opportunities: z.literal(true).optional(),
+    study_abroad_partners: z.literal(true).optional(),
+  }).strict(),
+}).strict();
 export const PrivacyConsentInputSchema = z.object({ purposes: ConsentChoicesSchema.refine(c => Object.keys(c).length > 0, 'Choose at least one purpose') }).strict();
 
 
