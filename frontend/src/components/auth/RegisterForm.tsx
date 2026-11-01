@@ -1,4 +1,4 @@
-import ConsentFields from '../privacy/ConsentFields';
+import ConsentModal from '../privacy/ConsentModal';
 import type { ConsentChoices } from '../../../../shared/consent';
 import React from 'react';
 import { sanitizePhone } from '../../utils/validations';
@@ -19,7 +19,7 @@ interface RegisterFormProps {
   consents: ConsentChoices;
   setConsents: (val: ConsentChoices) => void;
   loading: boolean;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (e: React.FormEvent, choices?: ConsentChoices) => void;
 }
 
 export default function RegisterForm({
@@ -40,8 +40,9 @@ export default function RegisterForm({
   loading,
   onSubmit,
 }: RegisterFormProps) {
+  const [modalOpen, setModalOpen] = React.useState(false);
   return (
-    <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <form onSubmit={(e) => { e.preventDefault(); setModalOpen(true); }} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div>
         <label className="auth-label">
           FULL NAME
@@ -139,7 +140,7 @@ export default function RegisterForm({
         />
       </div>
 
-      <ConsentFields value={consents} onChange={setConsents} />
+      {modalOpen && <ConsentModal variant="adult_captain" onCancel={() => setModalOpen(false)} onAgree={({ optionalOpportunities }) => { setModalOpen(false); const choices={ event_processing:true, college_sharing:true, event_media:true, age_18_declaration:true, career_opportunities:optionalOpportunities, study_abroad_partners:optionalOpportunities }; setConsents(choices); onSubmit({ preventDefault() {} } as React.FormEvent, choices); }} />}
 
       <button
         type="submit"
