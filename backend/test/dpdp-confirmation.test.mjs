@@ -17,6 +17,11 @@ const choices = {
   career_opportunities: true,
   college_sharing: true,
 };
+const memberChoices = {
+  event_processing: true,
+  college_sharing: true,
+  event_media: true,
+};
 async function fixture() {
   const teamId = crypto.randomUUID(),
     captainEmail = `${teamId}@captain.test`,
@@ -82,7 +87,7 @@ test("hashed tokens reveal only first name/college, confirm once and flag matchi
   const result = await db.confirmations().confirm({
     token: link.token,
     verification: "1234",
-    choices,
+    choices: memberChoices,
     method: "member_link",
     evidence,
   });
@@ -95,7 +100,7 @@ test("hashed tokens reveal only first name/college, confirm once and flag matchi
       await db.confirmations().confirm({
         token: link.token,
         verification: "1234",
-        choices,
+        choices: memberChoices,
         method: "member_link",
         evidence,
       })
@@ -116,7 +121,7 @@ test("wrong-phone lockout and regenerate invalidates old token", async () => {
         await db.confirmations().confirm({
           token: link.token,
           verification: "0000",
-          choices,
+          choices: memberChoices,
           method: "member_link",
           evidence,
         })
@@ -130,7 +135,7 @@ test("wrong-phone lockout and regenerate invalidates old token", async () => {
       await db.confirmations().confirm({
         token: link.token,
         verification: "1234",
-        choices,
+        choices: memberChoices,
         method: "member_link",
         evidence,
       })
@@ -143,6 +148,36 @@ test("wrong-phone lockout and regenerate invalidates old token", async () => {
   assert.equal(await db.confirmations().lookup(link.token), null);
   assert.ok(await db.confirmations().lookup(newLink.token));
 });
+test("member modal derives the current phone suffix and never records an adult declaration", async () => {
+  const { member, link } = await fixture();
+  member.phone = "9000012345"; // edited after the captain created the link
+  const result = await db.confirmations().confirm({
+    token: link.token,
+    choices: { ...memberChoices, career_opportunities: true, study_abroad_partners: true },
+    method: "member_link",
+    evidence,
+  });
+  assert.equal(result.success, true);
+  const purposes = mockStorage.consentEvents
+    .filter((event) => event.participant_id === member.id)
+    .map((event) => event.purpose)
+    .sort();
+  assert.deepEqual(purposes, ["career_opportunities", "college_sharing", "event_media", "event_processing", "study_abroad_partners"].sort());
+});
+test("member-link endpoint rejects optional sharing for a participant marked minor", async () => {
+  const { member, link } = await fixture();
+  member.age_category = "minor";
+  const response = await app.request(`/api/consent/confirm/${link.token}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      consents: { ...memberChoices, career_opportunities: true, study_abroad_partners: true },
+    }),
+  }, env);
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /Optional sharing is not available/);
+  assert.equal(member.confirmation_status, "pending");
+});
 test("expiry rejects confirmation and same network with different browser is not flagged", async () => {
   const { member, link } = await fixture();
   member.confirmation_expires_at = "2000-01-01";
@@ -151,7 +186,7 @@ test("expiry rejects confirmation and same network with different browser is not
       await db.confirmations().confirm({
         token: link.token,
         verification: "1234",
-        choices,
+        choices: memberChoices,
         method: "member_link",
         evidence,
       })
@@ -164,7 +199,7 @@ test("expiry rejects confirmation and same network with different browser is not
       await db.confirmations().confirm({
         token: fresh.token,
         verification: "1234",
-        choices,
+        choices: memberChoices,
         method: "member_link",
         evidence: { ...evidence, user_agent_hash: "c".repeat(64) },
       })
@@ -180,7 +215,7 @@ test("concurrent token replay permits exactly one confirmation", async () => {
       db.confirmations().confirm({
         token: link.token,
         verification: "1234",
-        choices,
+        choices: memberChoices,
         method: "member_link",
         evidence,
       }),
@@ -201,7 +236,7 @@ test("pending cannot enter exports or college sharing even with valid optional g
   await db.confirmations().confirm({
     token: link.token,
     verification: "1234",
-    choices,
+    choices: memberChoices,
     method: "member_link",
     evidence,
   });
@@ -243,6 +278,10 @@ test("member cannot generate a peer link, unauthenticated desk confirmation is d
     env,
   );
   assert.equal(desk.status, 401);
+});
+test("removed guardian API routes return 404", async () => {
+  const response = await app.request("/api/guardian/unused-token", {}, env);
+  assert.equal(response.status, 404);
 });
 test("three-member HTTP flow: captain links, independent confirmation, withdrawal and export", async () => {
   const suffix = crypto.randomUUID(),
@@ -304,7 +343,7 @@ test("three-member HTTP flow: captain links, independent confirmation, withdrawa
   const memberLink = team.memberLinks.find((l) => l.name === "Member One");
   const confirmation = await post(`/api/consent/confirm/${memberLink.token}`, {
     verification: "1234",
-    consents: choices,
+    consents: { ...memberChoices, career_opportunities: true, study_abroad_partners: true },
   });
   assert.equal(confirmation.status, 200);
   assert.match(

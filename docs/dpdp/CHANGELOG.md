@@ -410,3 +410,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Confirm a member with the switch off and inspect exactly `event_processing`, `college_sharing`, `event_media`; switch on and inspect the two opportunity events too, with no age declaration. Edit that member’s phone before confirming and submit without phone digits; confirmation succeeds. Mark a participant minor and request opportunities through member, My Privacy or profile routes; it is rejected. Scan an unconfirmed adult and observe entry succeeds with “Consent confirmation is still pending.”
 - WHERE IT SHOWS UP: `/confirm/<token>`, My Privacy/profile consent endpoints, sponsor export eligibility, and Dashboard > Volunteer Scanner.
 - Rollback: Stop serving the member modal before reverting the application and migration together. Do not delete consent events; retain the current-consent view and use withdrawal events for changed choices.
+
+## A3: Modal, ledger and removed-route regression coverage
+
+- Files and functions: `backend/test/dpdp-consent.test.mjs`; `backend/test/dpdp-confirmation.test.mjs`; `frontend/test/dpdp-modal.test.mjs`.
+- Before → after: The shared modal and member-specific ledger behavior had no direct regression tests. Tests now cover scroll-gated agree, optional default-off, captain/member purpose batches, edited-phone confirmation, minor opportunity rejection, page-level checkbox removal, and removed guardian API/page routes.
+- Why: Ensure the consent flow cannot silently reintroduce an adult declaration for members, synthetic optional events, or a removed guardian web route.
+- New migration: none.
+- How to verify: Run `pnpm --dir backend test`, `pnpm --dir frontend test`, backend and frontend typechecks, and `pnpm --dir frontend build`. The member-confirmation test changes a member phone before posting without digits, proving the server-derived current suffix path.
+- WHERE IT SHOWS UP: Automated backend and frontend test suites; no new runtime surface.
+- Rollback: Revert the tests only together with the behavior they specify; do not relax ledger/export/minor checks to make a test pass.
