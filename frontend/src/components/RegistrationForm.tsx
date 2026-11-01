@@ -225,8 +225,7 @@ export default function RegistrationForm({
     setCurrentStep(stepNumber);
   };
 
-  const handleSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const handleSubmit = async (choices = consents) => {
     setErrorMsg(null);
 
     if (!validateStep1()) {
@@ -237,11 +236,7 @@ export default function RegistrationForm({
       setCurrentStep(2);
       return;
     }
-    if (!consents.event_processing || !consents.age_18_declaration) { setErrorMsg('Please agree to event processing and confirm you are 18 or older.'); return; }
-    if (!consent) {
-      setErrorMsg('Please confirm Captain authorization by checking the verification box.');
-      return;
-    }
+    if (!choices.event_processing || !choices.age_18_declaration) { setErrorMsg('Consent is required.'); return; }
 
     setLoading(true);
 
@@ -258,7 +253,7 @@ export default function RegistrationForm({
         problemStatementTitle: problemTitle.trim(),
         solutionMedium,
         captainConsent: true,
-        consents: allChoices(consents),
+        consents: allChoices(choices),
         hardwareDetails: hardwareDetails.trim() || undefined,
         preferredProvider,
         theme: theme.trim() || undefined,

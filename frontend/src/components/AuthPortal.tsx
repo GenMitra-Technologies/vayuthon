@@ -135,7 +135,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     }
   };
 
-  const handleRegister = async (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent, modalChoices = consents) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -213,7 +213,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
       }
     }
 
-    if (!consents.event_processing || !consents.age_18_declaration) { setErrorMsg('Agree to event processing and confirm you are 18 or older.'); setLoading(false); return; }
+    if (!modalChoices.event_processing || !modalChoices.age_18_declaration) { setErrorMsg('Consent is required.'); setLoading(false); return; }
     try {
       const res = await fetch(`${apiBase}/api/auth/register`, {
         method: 'POST',
@@ -225,7 +225,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
           phone: phone.trim() || undefined,
           role,
           organization: organization.trim() || undefined,
-          consents: allChoices(consents),
+          consents: allChoices(modalChoices),
           linkedinUrl: linkedinUrl.trim() || undefined,
           githubUrl: githubUrl.trim() || undefined,
         }),

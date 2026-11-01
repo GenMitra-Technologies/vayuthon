@@ -1,4 +1,4 @@
-import ConsentFields from '../privacy/ConsentFields';
+import ConsentModal from '../privacy/ConsentModal';
 import type { ConsentChoices } from '../../../../shared/consent';
 import React from 'react';
 import type { Participant, PaymentProvider, SolutionMedium } from './types';
@@ -16,7 +16,7 @@ interface Step3ReviewProps {
   consents: ConsentChoices;
   setConsents: (val: ConsentChoices) => void;
   loading: boolean;
-  onSubmit: () => void;
+  onSubmit: (choices?: ConsentChoices) => void;
   onBack: () => void;
   spotPaymentMode?: 'portal' | 'cash' | 'both';
   enabledGateways?: Array<'razorpay' | 'cashfree'>;
@@ -40,6 +40,7 @@ export default function Step3Review({
   spotPaymentMode,
   enabledGateways,
 }: Step3ReviewProps) {
+  const [modalOpen, setModalOpen] = React.useState(false);
   return (
     <div>
       {/* Summary Block */}
@@ -146,34 +147,7 @@ export default function Step3Review({
         </select>
       </div>
 
-      {/* Captain Verification & Talent Network */}
-      <div style={{
-        background: '#FFFBEB',
-        border: '1px solid #FDE68A',
-        borderRadius: '12px',
-        padding: '16px',
-        marginBottom: '24px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '12px',
-      }}>
-        <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', cursor: 'pointer' }}>
-          <input
-            type="checkbox"
-            checked={consent}
-            onChange={(e) => setConsent(e.target.checked)}
-            style={{ width: '18px', height: '18px', marginTop: '1px', accentColor: '#FF5500' }}
-          />
-          <span style={{ fontSize: '13px', color: '#92400E', lineHeight: 1.45 }}>
-            <strong>Captain Authorization:</strong> I verify the roster details are accurate. Each member will confirm their own consent separately.
-          </span>
-        </label>
-
-
-      </div>
-
-      <ConsentFields value={consents} onChange={setConsents} />
-      <p>Players aged 13-17 are welcome. Each player under 18 must bring a signed parent form to the event (<a href="/parent-form" target="_blank" rel="noreferrer">download</a>). Players under 13 cannot join.</p>
+      {modalOpen && <ConsentModal variant="adult_captain" onCancel={() => setModalOpen(false)} onAgree={({ optionalOpportunities }) => { setModalOpen(false); onSubmit({ event_processing: true, college_sharing: true, event_media: true, age_18_declaration: true, career_opportunities: optionalOpportunities, study_abroad_partners: optionalOpportunities }); }} />}
       {/* Step 3 Actions */}
       <div className="step-footer-actions">
         <button
@@ -187,7 +161,7 @@ export default function Step3Review({
         <button
           type="button"
           disabled={loading}
-          onClick={onSubmit}
+          onClick={() => setModalOpen(true)}
           className="btn-builder-orange"
           style={{
             fontSize: '15px',

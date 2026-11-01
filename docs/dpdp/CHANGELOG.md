@@ -380,3 +380,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Mark a participant minor at the scanner, then attempt `POST /api/consent/self` or enable optional sharing in My Privacy; both return 403.
 - WHERE IT SHOWS UP: Member confirmation and My Privacy API behavior.
 - Rollback: Do not re-enable optional sharing for minors.
+
+## A1: Modal-only registration and signup consent
+
+- Files and functions: `frontend/src/components/privacy/ConsentModal.tsx`; `Step3Review.tsx`; `RegistrationForm.tsx`; `auth/RegisterForm.tsx`; `AuthPortal.tsx`.
+- Before → after: Registration and account signup displayed purpose checkboxes in their pages. Their final action now opens the one shared adult-captain modal, and the network request receives its choices only after the modal agree action.
+- Why: Present one readable notice and one affirmative action instead of multiple page-level checkboxes.
+- New migration: none.
+- How to verify: Navigate registration Step 3 or signup; no consent checkbox group appears. Select Confirm/Register, read to the end, optionally toggle opportunities, and agree; only then does the request start.
+- WHERE IT SHOWS UP: `/register` Step 3 and `/login` signup.
+- Rollback: Restore the former forms only with matching server validation; retain the ledger history.
