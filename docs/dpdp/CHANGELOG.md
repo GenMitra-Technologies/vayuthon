@@ -460,3 +460,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Run frontend tests, TypeScript and build. Open the dialog and confirm all eight sections contain relevant copy and no TODO labels appear.
 - WHERE IT SHOWS UP: Registration Step 3, signup and member confirmation consent dialogs.
 - Rollback: Revert this copy-only change; consent choices, validation and ledger behavior are unchanged.
+
+## U5: Participant terminology in consent dialogs
+
+- Files and functions: `shared/consent.ts`: modal age copy; `frontend/src/components/privacy/ConsentModal.tsx`: optional-sharing hint.
+- Before → after: Replaced “players” with “participants” throughout the consent dialog.
+- Why: Use consistent event terminology.
+- New migration: none.
+- How to verify: Open captain and member consent dialogs; age statements and the optional-sharing hint use “participants”. Frontend consent regression tests and diff checks pass.
+- WHERE IT SHOWS UP: Registration Step 3, signup and member confirmation consent dialogs.
+- Rollback: Revert this wording-only commit; requirements and consent behavior are unchanged.
