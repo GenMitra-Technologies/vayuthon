@@ -49,5 +49,4 @@ export const CONSENT_MODAL_COPY = {
     member: { title: "Privacy and participation", age: "I'm 13 or older. Players aged 13-17 are welcome; players under 18 need a parent's permission by phone at the event. Players under 13 cannot join." },
     sections: ["What we collect", "Why", "Photos and video at the event", "Sharing with your college", "Who else can see it", "How long we keep it", "How to withdraw", "Contact vayuthon@genmitra.com"],
   },
-  te: { adult_captain: { title: "Privacy and participation — TODO: translate", age: "TODO: translate" }, member: { title: "Privacy and participation — TODO: translate", age: "TODO: translate" }, sections: ["TODO: translate"] },
 } as const;
