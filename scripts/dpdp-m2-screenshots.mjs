@@ -233,12 +233,12 @@ for (const width of [390, 1280]) {
   const adminPage = await adminContext.newPage();
   adminPage.on('pageerror', (e) => errors.push(e.message));
 
-  console.log(`[${width}] Navigating to Admin Panel`);
+  console.log(`[${width}] Navigating to Admin Squads Panel`);
   await adminPage.goto('http://localhost:4321/dashboard#admin/squads');
-  await adminPage.getByText('Participant consent confirmations').waitFor();
-  await adminPage.getByText('Minor stats:').waitFor();
+  await adminPage.getByRole('heading', { name: 'Teams & Participants' }).waitFor();
+  await adminPage.getByRole('link', { name: 'Desk Consent ↗' }).waitFor();
   await adminPage.evaluate(() => document.fonts.ready);
-  await adminPage.screenshot({ path: `${out}/after-m2-admin-consent-${width}.png`, fullPage: true });
+  await adminPage.screenshot({ path: `${out}/after-admin-squads-clean-${width}.png`, fullPage: true });
   await adminContext.close();
 }
 
