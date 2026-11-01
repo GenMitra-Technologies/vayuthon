@@ -450,3 +450,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Run frontend tests, TypeScript and build; open registration/signup/member confirmation on desktop and mobile and check the overlay covers the page. Optional sharing remains off initially and agree retains its scroll gate.
 - WHERE IT SHOWS UP: `/register` Step 3, `/login` signup, and member confirmation.
 - Rollback: Revert this commit; server validation and consent ledger are unchanged.
+
+## U4: Professional consent dialog copy
+
+- Files and functions: `frontend/src/components/privacy/ConsentModal.tsx`.
+- Before → after: Removed visible legal-review TODO labels and repeated placeholder paragraphs. Each section now explains its topic using the existing privacy notice and consent-purpose labels, with a link to the full notice.
+- Why: Make the dialog clear and ready for participants to read.
+- New migration: none.
+- How to verify: Run frontend tests, TypeScript and build. Open the dialog and confirm all eight sections contain relevant copy and no TODO labels appear.
+- WHERE IT SHOWS UP: Registration Step 3, signup and member confirmation consent dialogs.
+- Rollback: Revert this copy-only change; consent choices, validation and ledger behavior are unchanged.
