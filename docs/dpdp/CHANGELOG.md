@@ -440,3 +440,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Review the inventory against `VolunteerScanner.tsx`, `DeskConsent.tsx`, and `AdminConsentPanel.tsx`; no runtime behavior or server route changes should appear.
 - WHERE IT SHOWS UP: Developer documentation for future scanner, paper-form and admin work; no new runtime UI.
 - Rollback: Revert the documentation-only commit if the design system changes.
+
+## U3: English-only consent dialog above the page
+
+- Files and functions: `ConsentModal.tsx`; `privacy.css`; `shared/consent.ts`: modal display copy.
+- Before → after: The language toggle exposed unfinished Telugu translation, and ancestor stacking contexts could contain the overlay. The dialog now uses English only and renders through a React portal into the document body, above page layers.
+- Why: Keep the notice readable and the dialog clear of page containers.
+- New migration: none.
+- How to verify: Run frontend tests, TypeScript and build; open registration/signup/member confirmation on desktop and mobile and check the overlay covers the page. Optional sharing remains off initially and agree retains its scroll gate.
+- WHERE IT SHOWS UP: `/register` Step 3, `/login` signup, and member confirmation.
+- Rollback: Revert this commit; server validation and consent ledger are unchanged.
