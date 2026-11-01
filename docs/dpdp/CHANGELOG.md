@@ -430,3 +430,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Open the modal from registration, signup, and a member confirmation link at desktop and narrow widths. Confirm the agree action is still disabled until the notice is read, the optional switch remains off initially, language switching, cancel, and agree retain their existing outcomes.
 - WHERE IT SHOWS UP: `/register` Step 3, `/login` signup, `/confirm/<token>`, in-person choice fieldsets, and dashboard privacy controls.
 - Rollback: Revert this presentation-only commit. No consent records, validation, or server behavior are changed.
+
+## U2: Future minor-operation UI inventory and style notes
+
+- Files and functions: `docs/dpdp/ui-style-notes.md`.
+- Before → after: The future-facing age, paper-form, and admin-consent styling had no consolidated implementation note. The document now inventories the existing scanner, desk and admin surfaces, identifies the parent-call workflow as not built yet, and records reusable visual rules.
+- Why: Keep future DPDP operational screens visually consistent without broadening the current feature scope.
+- New migration: none.
+- How to verify: Review the inventory against `VolunteerScanner.tsx`, `DeskConsent.tsx`, and `AdminConsentPanel.tsx`; no runtime behavior or server route changes should appear.
+- WHERE IT SHOWS UP: Developer documentation for future scanner, paper-form and admin work; no new runtime UI.
+- Rollback: Revert the documentation-only commit if the design system changes.
