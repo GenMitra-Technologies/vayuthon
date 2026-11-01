@@ -25,5 +25,5 @@ This document is intentionally visual-only. It does not define consent wording, 
 - Resolve palette and fonts through global CSS variables; avoid duplicating hex values in consent styles. Use the existing `btn-builder-orange` / `btn-builder-white` classes. Use ink text on orange in consent actions to meet AA for normal-size text.
 - Reset global `section`, `header` and `footer` styling inside dialogs. Keep the header/footer outside the scrolling notice and reserve room for the scroll cue.
 - Use a native modal dialog in a body portal for top-layer placement and browser focus containment. Preserve each caller's cancel callback; the member caller currently reports cancellation without dismissing.
-- Telugu uses Noto Sans Telugu loaded through the existing Google Fonts CSS/link pattern, with system body fallbacks; allow generous line-height and wrapping.
+- Use English only throughout the consent UI and parent form. Do not add language toggles, translated copy or language-specific font downloads.
 - Print parent forms on A4 with 16mm margins, black on white, without site chrome; keep each paragraph/field group together.

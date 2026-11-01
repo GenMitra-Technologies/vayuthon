@@ -490,3 +490,14 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Frontend TypeScript and consent regression tests pass; compare before/after screenshots and run the V3 browser checks. Member Cancel/Escape retains its existing caller behavior.
 - WHERE IT SHOWS UP: Dashboard registration modal, login signup modal, member confirmation, Profile > My Privacy, scanner status and `/parent-form` screen/print.
 - Rollback: Revert this presentation commit. Existing consent defaults, read gate, payloads, server validation and ledger are unchanged.
+
+## V3: Browser verification and final English-only presentation
+
+- Files and functions: `scripts/dpdp-ui-verify.mjs`; capture script; `ui-diff.md`; screenshot index, after screenshots and A4 PDF; shared modal, parent form and font loading.
+- Before → after: Browser checks caught and corrected the Tab-cycle gap, named-scroll-region semantics and print hover shadow. The owner's final direction removes the language switch, translated dialog/parent-form text and Telugu font downloads. Paper fields now stack on phones and pair in print.
+- Why: Finish the visual pass with reviewable evidence and preserve the final English-only preference.
+- New migration: none.
+- How to verify: `pnpm test` passes 57 frontend and 172 backend tests, zero skips. Both typechecks and the 35-page production build pass. `node scripts/dpdp-ui-verify.mjs` checks actual rendered DOM at 390/768/1280: Tab/Shift+Tab containment, visible focus, Escape/focus restoration in signup, default-off optional sharing, read gate/cue, English-only content, reduced motion and loading/error/disabled/success states. Axe reports zero violations in scoped regions; modal contrast remains an axe overlap limitation, supplemented by computed text contrast checks (minimum 4.57:1). Print evidence is a one-page A4 PDF with no navigation, controls or shadows.
+- WHERE IT SHOWS UP: Registration/signup/member dialogs, Profile > My Privacy, volunteer scanner consent status, and `/parent-form`; all artifacts are indexed in `docs/dpdp/ui-screens/README.md`.
+- Remaining differences: Member cancellation still reports an error without dismissing the modal because its caller behavior is outside this scope. Parent-form legal-review wording is retained. Browser tests use synthetic API/QR fixtures, not live persistence or camera hardware; Chrome only. The existing build chunk-size warning remains.
+- Rollback: Revert this verification/final-presentation commit. No server, ledger, validation, eligibility or submission payload changes were made. `.hintrc` is not required by build/tests and remains untracked under the explicit preserve rule. No push, merge, deploy or email performed.

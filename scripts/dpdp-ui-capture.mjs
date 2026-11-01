@@ -30,7 +30,7 @@ await context.route('**/*',async route=>{
 });
 const page=await context.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>logs.push({width,error:e.message}));
 async function goto(path){await page.goto('http://127.0.0.1:4321'+path);await page.waitForTimeout(900);await page.evaluate(()=>document.fonts.ready);}
-async function snap(name){if(name.includes('modal'))await page.getByRole('dialog').waitFor();await page.waitForTimeout(150);await page.screenshot({path:`${out}/${phase}-${name}-${width}.png`});console.log(`${phase}-${name}-${width}`);}
+async function snap(name){if(name.includes('modal'))await page.getByRole('dialog').waitFor();await page.waitForTimeout(150);await page.screenshot({path:`${out}/${phase}-${name}-${width}.png`});if(phase==='after'&&['my-privacy','parent-form'].includes(name))await page.screenshot({path:`${out}/${phase}-${name}-full-${width}.png`,fullPage:true});console.log(`${phase}-${name}-${width}`);}
 await goto('/');await snap('home');
 await page.evaluate(u=>{localStorage.setItem('vayuthon_user',JSON.stringify(u));localStorage.setItem('vayuthon_token','visual-mock-only');},user);
 await goto('/register');await page.getByPlaceholder('e.g. AeroBuilders Alpha').waitFor();await snap('register-step1');
