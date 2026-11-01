@@ -12,6 +12,8 @@ export type ConsentPurpose = (typeof PURPOSES)[number];
 export type ConsentChoices = Partial<Record<ConsentPurpose, boolean>>;
 export const CONSENT_NOTICE =
   "GenMitra Innovations LLP uses your name, contact details, college and project details to run VAYUTHON, manage entry and issue certificates. Optional sharing is your choice. You can change or withdraw choices in My Privacy. Withdrawing event processing stops participation beyond essential operations; legally required records may be retained. Contact vayuthon@genmitra.com for access, correction or deletion requests.";
+export const LEGAL_SAFETY_NOTICE =
+  "We may disclose only the information reasonably necessary to comply with applicable law or a valid court order, or, where permitted by law, to prevent, detect or investigate fraud, address security incidents, or protect the safety of participants and the website. Such disclosures are limited to relevant authorities or parties who need the information for that purpose. This does not authorize optional sponsor or opportunity sharing without your opt-in.";
 export const CONSENT_LABELS: Record<ConsentPurpose, string> = {
   event_processing:
     "I agree to the use of my details to register me and run this event.",
