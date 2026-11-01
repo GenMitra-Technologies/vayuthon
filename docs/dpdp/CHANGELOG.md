@@ -544,3 +544,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - Rollback: Revert this commit. Dismissal changes only local UI state: no consent submission, consent events, member confirmation update or token consumption; the original link can be opened again. No server, ledger or validation changes.
 
 - Editor configuration: ignored the root `.hintrc` Webhint config; file contents unchanged. WHERE IT SHOWS UP: local editor diagnostics and Git status only.
+
+## M0: Read-only minor workflow inventory
+
+- Files and functions: `docs/dpdp/minors-status.md`; audited scanner, desk consent, classification/check-in services, ledger migrations and public/export projections.
+- Before → after: Recorded present/partial/missing features with file references; identified timestamp-only approval, non-atomic classification, missing guardian attribution in SQL, missing call history and public reclassification gaps.
+- Why: Reuse built features and keep M1 bounded to the requested parent approval workflow.
+- New migration: none.
+- How to verify: Compare the inventory with the listed source files and migration history; runtime code is unchanged by M0.
+- WHERE IT SHOWS UP: Developer audit documentation only.
+- Rollback: Revert the audit documentation commit; no data or runtime changes.
