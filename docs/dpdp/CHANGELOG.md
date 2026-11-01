@@ -340,3 +340,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Dashboard > Admin > squads filters minors, guardian pending and not verified; regenerate a pending minor and receive a `/guardian/` URL.
 - WHERE IT SHOWS UP: Dashboard > Admin > squads.
 - Rollback: Disable regeneration before hiding the panel; retain operational records.
+
+## M7: Minor data retention marker and purge runbook
+
+- Files and functions: `supabase/migrations/20261101151500_dpdp_minors_model.sql`: `minor_data_delete_after`; `docs/dpdp/purge-minor-data.sql`.
+- Before → after: Minor guardian fields had no documented end-of-retention action. Each minor receives an event-date-plus-30-day deletion marker and the owner has a deliberately non-executed SQL script that nulls identifiers while preserving anonymous participation rows.
+- Why: Reduce retention of child and guardian personal data while keeping aggregate operational counts.
+- New migration: retention column is included in `20261101151500_dpdp_minors_model.sql`.
+- How to verify: Review the script only; on a disposable database seed an expired minor and confirm fields are nulled while the row remains.
+- WHERE IT SHOWS UP: no public UI; owner runbook only.
+- Rollback: Do not run the purge without approved retention policy and backup. A completed purge is intentionally irreversible for the nulled values.
