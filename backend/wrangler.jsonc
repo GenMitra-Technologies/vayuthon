@@ -20,7 +20,7 @@
       "persist": true
     },
     "issues": {
-      "enabled": true
+      "enabled": false
     }
   },
   "triggers": {
@@ -80,7 +80,7 @@
           "persist": true
         },
         "issues": {
-          "enabled": true
+          "enabled": false
         }
       },
       "routes": [

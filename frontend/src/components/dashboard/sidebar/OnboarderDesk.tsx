@@ -1,3 +1,4 @@
+import DeskConsent from '../../privacy/DeskConsent';
 import React, { useEffect, useState } from 'react';
 
 interface OnboarderDeskProps {
@@ -61,6 +62,7 @@ export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
     return (
       <section className="dashboard-panel">
         <div className="dashboard-eyebrow">// ON-SITE REGISTRATION</div>
+<DeskConsent apiBase={apiBase} token={token} />
         <h1 className="dashboard-panel-title">Spot registration is closed</h1>
         <p className="dashboard-panel-copy">An administrator must enable on-site registration in Event Config before you can add squads after public registration closes.</p>
       </section>
@@ -80,6 +82,7 @@ export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
 
   return (
     <div style={{ display: 'grid', gap: '18px' }}>
+      <DeskConsent apiBase={apiBase} token={token} />
       <section className="dashboard-panel">
         <div className="dashboard-eyebrow">// ON-SITE REGISTRATION</div>
         <h1 className="dashboard-panel-title">Provision a walk-in captain</h1>

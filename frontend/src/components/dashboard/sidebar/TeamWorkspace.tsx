@@ -1,3 +1,4 @@
+import MemberLinks from '../../privacy/MemberLinks';
 import React, { useState } from 'react';
 import type { TeamData, AuthUser, TeamParticipant } from '../types';
 import {
@@ -17,6 +18,7 @@ interface TeamWorkspaceProps {
 }
 
 export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamUpdated }: TeamWorkspaceProps) {
+  const [createdLinks, setCreatedLinks] = useState<any[]>([]);
   const [editingMember, setEditingMember] = useState<TeamParticipant | null>(null);
   const [isAddingMember, setIsAddingMember] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -244,6 +246,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
         throw new Error(data.error || 'Failed to add teammate to squad.');
       }
 
+      if (data.memberLink) setCreatedLinks(v => [...v, data.memberLink]);
       setSuccessMsg(`Added ${addName} to the squad roster!`);
       setIsAddingMember(false);
       setAddName('');
@@ -261,6 +264,8 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
 
   return (
     <section className="dash-card">
+      {isCaptain && <MemberLinks key={createdLinks.length} teamId={team.id} apiBase={apiBase} token={token} initialLinks={createdLinks} />}
+
       {/* Squad Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
         <div>

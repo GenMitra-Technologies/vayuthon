@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Html5Qrcode } from 'html5-qrcode';
 
 interface VolunteerScannerProps {
-  onCheckInToken: (token: string) => Promise<void>;
+  onCheckInToken: (token: string) => Promise<{ confirmationStatus?: string }>;
   initialMode?: string;
 }
 
@@ -81,8 +81,8 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
 
     if (scanMode === 'checkin') {
       try {
-        await onCheckInToken(decodedText);
-        setScanSuccess('Check-in confirmed successfully!');
+        const participant = await onCheckInToken(decodedText);
+        setScanSuccess(participant.confirmationStatus === 'confirmed' ? 'Check-in confirmed successfully!' : 'Check-in recorded · Consent pending');
       } catch (error: any) {
         setScanError(error?.message || 'Unable to check in this pass.');
       }

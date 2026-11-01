@@ -1,8 +1,12 @@
+import { grantFixtureConsent } from './fixtures/dpdp.mjs';
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../src/index.ts';
 import { DatabaseService, mockStorage } from '../src/services/supabase.ts';
 import { invalidateLeaderboardCache } from '../src/routes/leaderboard.ts';
+const request = app.request.bind(app);
+app.request = (...args) => { grantFixtureConsent(mockStorage); return request(...args); };
+
 
 describe('Partner College Recognition Programme & Awards Suite', () => {
   const adminToken = 'test-admin-secret-token-that-is-at-least-32-chars-long';

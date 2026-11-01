@@ -56,6 +56,7 @@ test("latest consent, atomic compatibility flags, withdrawal and legacy exclusio
     id: "ledger-member",
     email,
     name: "Ledger Builder",
+    confirmation_status: "confirmed",
     edition_slug: "2026",
     share_with_sponsors: false,
   });

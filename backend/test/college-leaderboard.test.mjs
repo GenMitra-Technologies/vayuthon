@@ -1,3 +1,4 @@
+import { grantFixtureConsent } from './fixtures/dpdp.mjs';
 import { requiredConsents, consentTestSalt } from './fixtures/dpdp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,6 +6,9 @@ import app from '../src/index.ts';
 import { mockStorage } from '../src/services/supabase.ts';
 import { normalizeCollegeName } from '../src/services/leaderboard-service.ts';
 import { invalidateLeaderboardCache } from '../src/routes/leaderboard.ts';
+const request = app.request.bind(app);
+app.request = (...args) => { grantFixtureConsent(mockStorage); return request(...args); };
+
 
 const ADMIN_TOKEN = 'test-admin-secret-token-that-is-at-least-32-chars-long';
 

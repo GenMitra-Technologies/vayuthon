@@ -1,3 +1,4 @@
+import { grantFixtureConsent } from './fixtures/dpdp.mjs';
 import { seedRoundFixture } from './helpers/jury-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -178,6 +179,7 @@ test('New Features: Full Lifecycle Suite', async (t) => {
   // 4. VERIFIABLE DIGITAL CREDENTIALS
   await t.test('4. Verifiable Digital Credentials: Batch Generation and Public Verification', async () => {
     mockStorage.config.status = 'RESULTS_PUBLISHED';
+    grantFixtureConsent(mockStorage);
     const genResult = await db.generateVerifiableCredentials('2026', true);
     assert.equal(genResult.success, true);
     assert.ok(genResult.issuedCount >= 1);

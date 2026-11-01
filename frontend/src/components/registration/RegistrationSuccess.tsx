@@ -1,3 +1,4 @@
+import MemberLinks from '../privacy/MemberLinks';
 import React from 'react';
 import type { RegistrationSuccessData } from './types';
 
@@ -63,6 +64,7 @@ export default function RegistrationSuccess({
           : `Registration initialized for "${teamName}". Complete the squad checkout to confirm your spot.`}
       </p>
 
+      <MemberLinks teamId={successData.teamId} apiBase={import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com'} token={typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null} initialLinks={successData.memberLinks || []} />
       {paymentPending && (
         <div style={{
           background: '#F8FAFC',

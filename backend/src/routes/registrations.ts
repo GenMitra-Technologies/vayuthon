@@ -182,6 +182,8 @@ registrationsRouter.post('/', async (c) => {
     } as any);
 
     await db.recordConsentEvents(consentEvents(captain.email, input.editionSlug, allChoices(input.consents), 'self_web', evidence));
+    const memberLinks = await db.confirmations().initialize(result.team_id, captain.email, evidence);
+    c.header('Cache-Control', 'no-store');
     return c.json(
       {
         success: true,
@@ -189,6 +191,7 @@ registrationsRouter.post('/', async (c) => {
           totalFee <= 0
             ? 'Team registered and confirmed successfully! (Free Open Access)'
             : 'Team registration initiated. Complete payment checkout to confirm squad.',
+        memberLinks,
         teamId: result.team_id,
         status: result.status,
         payment: {

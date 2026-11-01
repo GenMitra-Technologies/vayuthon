@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 
 export const leaderboardRouter = new Hono<{ Bindings: Record<string, string> }>();
+leaderboardRouter.use('*', async(c,next)=>{ c.header('Cache-Control','private, no-store'); c.header('Vary','Authorization'); await next(); });
 
 // In-memory cache for fast read performance (2-minute TTL)
 let cacheSnapshot: {

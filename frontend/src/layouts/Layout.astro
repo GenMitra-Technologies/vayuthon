@@ -6,6 +6,7 @@ interface Props {
   title?: string;
   description?: string;
   noindex?: boolean;
+  privatePage?: boolean;
   image?: string;
 }
 
@@ -15,6 +16,7 @@ const {
   title = 'VAYUTHON 2026 — Open Innovation Hackathon',
   description = 'India’s 24-hour Open Innovation Hackathon organized by GenMitra Innovations LLP at Chalapathi University. Build software, hardware, or hybrid innovations. Bring any problem worth solving.',
   noindex = false,
+  privatePage = false,
   image = '/banners/hero-venue-partner-v3.webp',
 } = Astro.props;
 
@@ -77,6 +79,7 @@ const structuredData = {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  {privatePage && <meta name="referrer" content="no-referrer" />}
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/png" href="/vayuthon-logo.png" />
   <title>{title}</title>

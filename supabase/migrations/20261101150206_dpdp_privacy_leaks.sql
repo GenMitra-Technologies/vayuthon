@@ -34,7 +34,7 @@ DECLARE r public.college_contact_change_requests; BEGIN
      logo_url = COALESCE(NULLIF(r.proposed_fields->>'logoUrl',''),logo_url),
      logo_consent = COALESCE((r.proposed_fields->>'logoConsent')::boolean,false),
      logo_consent_at = CASE WHEN (r.proposed_fields->>'logoConsent')::boolean THEN now() ELSE NULL END,
-     partner_status = 'interested', updated_at = now() WHERE id = r.college_id;
+     updated_at = now() WHERE id = r.college_id;
  END IF;
  UPDATE public.college_contact_change_requests SET status = p_status, reviewed_by = p_actor, reviewed_at = now() WHERE id = p_id RETURNING * INTO r;
  RETURN to_jsonb(r);

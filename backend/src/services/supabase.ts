@@ -1,3 +1,4 @@
+import { ConfirmationService } from './confirmation.ts';
 import { ConsentService, type ConsentEvent, hasConsent, currentConsent } from './consent.ts';
 import { PUBLIC_COLLEGE_COLUMNS, publicCollege, publicCredential } from './public-data.ts';
 import { JuryRounds, type RoundKind } from './jury-rounds.ts';
@@ -895,6 +896,23 @@ export class DatabaseService {
     }
   }
 
+  confirmations() {
+    this.assertCanExecute();
+    return new ConfirmationService(this.client, mockStorage, events => this.recordConsentEvents(events), edition => this.getEventConfig(edition));
+  }
+  async collegeEligibleParticipants(participants: any[], edition = '2026') {
+    let events: ConsentEvent[];
+    if (this.client) {
+      const { data, error } = await this.client.from('current_consent').select('subject_email,edition_slug,purpose,granted,notice_version,method,created_at').eq('edition_slug', edition);
+      if (error) throw new Error('Unable to verify college sharing consent');
+      events = (data || []) as ConsentEvent[];
+    } else events = mockStorage.consentEvents;
+    return participants.filter(p => {
+      const current = currentConsent(events, p.email || '', edition);
+      return p.edition_slug === edition && p.confirmation_status === 'confirmed' && hasConsent(current, 'event_processing') && hasConsent(current, 'college_sharing');
+    });
+  }
+
   async recordConsentEvents(events: ConsentEvent[]) {
     this.assertCanExecute();
     return new ConsentService(this.client, mockStorage).recordConsentEvents(events);
@@ -1088,6 +1106,9 @@ export class DatabaseService {
         team_id: teamId,
         edition_slug: params.editionSlug,
         checkin_token: crypto.randomUUID(),
+        confirmation_status: 'pending',
+        confirmation_attempts: 0,
+        same_device_as_captain: false,
         ...p,
         college_id: collegeId || null,
         theme: (p.theme as string) || (params as any).theme || 'Open Innovation',
@@ -1648,7 +1669,7 @@ export class DatabaseService {
     let participants: any[], profiles: any[], events: ConsentEvent[];
     if (this.client) {
       const results = await Promise.all([
-        this.client.from('participants').select('id,name,email,phone,college,degree,graduation_year,edition_slug').eq('edition_slug', editionSlug),
+        this.client.from('participants').select('id,name,email,phone,college,degree,graduation_year,edition_slug,confirmation_status').eq('edition_slug', editionSlug),
         this.client.from('current_consent').select('subject_email,edition_slug,purpose,granted,notice_version,method,created_at').eq('edition_slug', editionSlug),
       ]);
       if (results.some(r => r.error)) throw new Error('Unable to build consent-filtered export');
@@ -1668,6 +1689,7 @@ export class DatabaseService {
     const csv = (value: unknown) => '"' + String(value ?? '').replace(/^[=+@\-\t\r]/, "'$&").replace(/"/g, '""') + '"';
     const rows = [['Candidate Name','Candidate Email','Phone Number','College / Institution','Degree','Graduation Year','LinkedIn Profile','GitHub Profile','Resume URL','Future Plan','Abroad Target Countries','Abroad Target Intake','Abroad Target Degree','Consent Status']];
     for (const p of participants) {
+      if (p.confirmation_status !== 'confirmed') continue;
       const current = currentConsent(events, p.email, editionSlug);
       if (!hasConsent(current, 'event_processing') || !hasConsent(current, 'age_18_declaration')) continue;
       const career = hasConsent(current, 'career_opportunities'), study = hasConsent(current, 'study_abroad_partners');
@@ -2398,6 +2420,9 @@ export class DatabaseService {
       degree: String(participantData.degree || '').trim(),
       graduation_year: Number(participantData.graduationYear || 2026),
       is_captain: false,
+      confirmation_status: 'pending',
+      confirmation_attempts: 0,
+      same_device_as_captain: false,
       checkin_token: crypto.randomUUID(),
     };
     mockStorage.participants.push(newParticipant);
@@ -2992,7 +3017,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('participants')
-        .select('id, name, email, checkin_token, checked_in_at, team_id, teams(team_name, status)')
+        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,teams(team_name,status)')
         .eq('email', cleanEmail)
         .maybeSingle();
       if (error) throw new Error(`Database error fetching check-in pass: ${error.message}`);
@@ -3012,7 +3037,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data: candidate, error: candidateError } = await this.client
         .from('participants')
-        .select('id, name, email, checkin_token, checked_in_at, team_id, teams(team_name, status)')
+        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,teams(team_name,status)')
         .eq('checkin_token', token)
         .maybeSingle();
       if (candidateError) throw new Error(`Database error validating check-in pass: ${candidateError.message}`);
@@ -3025,7 +3050,7 @@ export class DatabaseService {
         .from('participants')
         .update({ checked_in_at: new Date().toISOString() })
         .eq('checkin_token', token)
-        .select('id, name, email, checked_in_at, team_id, teams(team_name, status)')
+        .select('id,name,email,checked_in_at,team_id,confirmation_status,teams(team_name,status)')
         .maybeSingle();
       if (error) throw new Error(`Database error checking in participant: ${error.message}`);
       return data ? { participant: data, eligible: true } : null;
@@ -5662,14 +5687,15 @@ export class DatabaseService {
       // Check self-vote restriction
       const { data: memberData } = await this.client
         .from('participants')
-        .select('team_id')
-        .or(`check_in_token.eq.${voterToken},id.eq.${voterToken}`)
+        .select('team_id,email,confirmation_status')
+        .or(`checkin_token.eq.${voterToken},id.eq.${voterToken}`)
         .maybeSingle();
 
       if (memberData && memberData.team_id === squadId) {
         throw new Error('You cannot vote for your own squad in the community choice award.');
       }
 
+      if (memberData && (memberData.confirmation_status !== 'confirmed' || !hasConsent(await this.getCurrentConsent(memberData.email, editionSlug), 'event_processing'))) throw new Error('Confirm your consent before community voting.');
       const { error: insErr } = await this.client
         .from('community_votes')
         .insert({
@@ -5704,6 +5730,7 @@ export class DatabaseService {
       throw new Error('You cannot vote for your own squad in the community choice award.');
     }
 
+    if (participant && (participant.confirmation_status !== 'confirmed' || !hasConsent(await this.getCurrentConsent(participant.email, editionSlug), 'event_processing'))) throw new Error('Confirm your consent before community voting.');
     (mockStorage.communityVotes as any[]).push({
       id: `vote-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       voter_token: voterToken,
@@ -5732,14 +5759,16 @@ export class DatabaseService {
 
     // Get all participants of confirmed teams
     const confirmedTeams = this.client
-      ? (await this.client.from('teams').select('id, name, track').in('status', ['confirmed', 'checked_in'])).data || []
+      ? (await this.client.from('teams').select('id,team_name,theme').eq('edition_slug',editionSlug).in('status', ['confirmed', 'checked_in'])).data || []
       : (mockStorage.teams as any[]).filter((t) => t.status === 'confirmed' || t.status === 'checked_in');
 
     const participants = this.client
-      ? (await this.client.from('participants').select('id, name, email, team_id')).data || []
+      ? (await this.client.from('participants').select('id,name,email,team_id,confirmation_status').eq('edition_slug',editionSlug)).data || []
       : (mockStorage.participants as any[]);
 
     for (const p of participants) {
+      if (p.confirmation_status !== 'confirmed') continue;
+      if (!hasConsent(await this.getCurrentConsent(p.email, editionSlug), 'event_processing')) continue;
       const team = confirmedTeams.find((t: any) => t.id === p.team_id);
       if (!team) continue;
 
@@ -5751,8 +5780,8 @@ export class DatabaseService {
         recipient_name: p.name,
         recipient_email: p.email,
         role: 'participant',
-        squad_name: team.name,
-        track: team.track || 'Open Innovation',
+        squad_name: (team as any).team_name || (team as any).name,
+        track: (team as any).theme || (team as any).track || 'Open Innovation',
         award_title: 'Official Participant & Solution Builder',
         edition_slug: editionSlug,
         issued_at: new Date().toISOString(),
@@ -6364,13 +6393,15 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('participants')
-        .select('id, college_id, college, verification_status, verified_at, created_at, theme, referral_code, idea_submitted, idea_submitted_at, attendance_confirmed')
+        .select('id,email,confirmation_status,college_id,college,verification_status,verified_at,created_at,theme,referral_code,idea_submitted,idea_submitted_at,attendance_confirmed')
         .eq('edition_slug', '2026');
       if (error) throw new Error(`Failed to load participants: ${error.message}`);
       participants = data || [];
     } else {
       participants = mockStorage.participants as any[];
     }
+    participants = await this.collegeEligibleParticipants(participants);
+
 
     // Load snapshots for rank delta calculation
     const snapshots24h = await this.getLatestSnapshotRows('daily', scope);
@@ -6459,12 +6490,14 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data } = await this.client
         .from('participants')
-        .select('id, college_id, college, verification_status, verified_at, created_at, theme, referral_code, idea_submitted, idea_submitted_at, attendance_confirmed')
+        .select('id,email,confirmation_status,college_id,college,verification_status,verified_at,created_at,theme,referral_code,idea_submitted,idea_submitted_at,attendance_confirmed')
         .eq('edition_slug', '2026');
       participants = data || [];
     } else {
       participants = mockStorage.participants as any[];
     }
+    participants = await this.collegeEligibleParticipants(participants);
+
 
     const details = LeaderboardEngine.getCollegeDetails({
       college,
@@ -6617,12 +6650,14 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data } = await this.client
         .from('participants')
-        .select('id, college_id, verification_status, theme, idea_submitted, attendance_confirmed, team_id')
+        .select('id,email,confirmation_status,college_id,verification_status,theme,idea_submitted,attendance_confirmed,team_id')
         .eq('edition_slug', '2026');
       participants = data || [];
     } else {
       participants = mockStorage.participants as any[];
     }
+    participants = await this.collegeEligibleParticipants(participants);
+
 
     const collegeParticipants = participants.filter((p) => p.college_id === college.id);
     const verifiedParticipants = collegeParticipants.filter((p) => p.verification_status === 'verified').length;
@@ -6807,7 +6842,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       let query = this.client
         .from('awards')
-        .select('*, colleges(name, city, state, logo_url, logo_consent), award_categories(name, description, rule_type)');
+        .select('id,category_id,college_id,awarded_at,note,published,certificate_generated,colleges(name,city,state,logo_url,logo_consent),award_categories(name,description,rule_type)');
       if (publishedOnly) {
         query = query.eq('published', true);
       }
@@ -6946,12 +6981,14 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data } = await this.client
         .from('participants')
-        .select('id, college_id, verification_status, theme, solution_medium')
+        .select('id,email,confirmation_status,college_id,verification_status,theme,solution_medium')
         .eq('edition_slug', '2026');
       participants = data || [];
     } else {
       participants = mockStorage.participants as any[];
     }
+    participants = await this.collegeEligibleParticipants(participants);
+
 
     const config = await this.getLeaderboardConfig();
     return LeaderboardEngine.calculateAutoAwards({
@@ -6973,12 +7010,14 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data } = await this.client
         .from('participants')
-        .select('id, college_id, verification_status, theme, solution_medium')
+        .select('id,email,confirmation_status,college_id,verification_status,theme,solution_medium')
         .eq('edition_slug', '2026');
       participants = data || [];
     } else {
       participants = mockStorage.participants as any[];
     }
+    participants = await this.collegeEligibleParticipants(participants);
+
 
     const config = await this.getLeaderboardConfig();
     const autoAwards = LeaderboardEngine.calculateAutoAwards({
@@ -7105,6 +7144,8 @@ export class DatabaseService {
     } else {
       participants = mockStorage.participants as any[];
     }
+    participants = await this.collegeEligibleParticipants(participants);
+
 
     const scopes = ['overall', 'large', 'small', 'per_capita', 'rising'];
     const today = new Date().toISOString().split('T')[0];

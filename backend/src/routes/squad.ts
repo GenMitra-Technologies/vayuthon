@@ -20,7 +20,7 @@ squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'judge', 'm
 
 const teamSelects = {
   overview: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, created_at',
-  team: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, participants(id, name, email, phone, college, degree, graduation_year, is_captain, checked_in_at)',
+  team: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, participants(id, name, email, phone, college, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
   payment: 'id, public_id, team_name, status, table_number, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
   submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, submissions(*)',
 } as const;
@@ -65,6 +65,8 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
       graduationYear: p.graduation_year,
       isCaptain: p.is_captain,
       checkedInAt: p.checked_in_at,
+      confirmationStatus: p.confirmation_status || 'pending',
+      confirmedAt: p.confirmed_at,
     })),
     payment: payment ? {
       orderId: payment.order_id,
@@ -324,7 +326,9 @@ squadRouter.post('/spot-register', async (c) => {
       fee, orderId: orderResult?.orderId || null, provider: requestedProvider, isSpotRegistration: true,
     });
     await db.recordConsentEvents(consentEvents(captain.email, input.editionSlug, allChoices(input.consents), 'self_web', evidence, user.id));
-    return c.json({ success: true, teamId: result.team_id, teamName: input.teamName, status: result.status, payment: { required: fee > 0, fee, feeUnit: 'per_team', currency: config.currency || 'INR', provider: requestedProvider, orderId: orderResult?.orderId, amountSubunits: orderResult?.amountSubunits, paymentSessionId: orderResult?.paymentSessionId, checkoutKeyId: orderResult?.checkoutKeyId, status: fee > 0 ? 'unpaid' : 'paid' } }, 201);
+    const memberLinks = await db.confirmations().initialize(result.team_id, captain.email, evidence);
+    c.header('Cache-Control', 'no-store');
+    return c.json({ success: true, memberLinks, teamId: result.team_id, teamName: input.teamName, status: result.status, payment: { required: fee > 0, fee, feeUnit: 'per_team', currency: config.currency || 'INR', provider: requestedProvider, orderId: orderResult?.orderId, amountSubunits: orderResult?.amountSubunits, paymentSessionId: orderResult?.paymentSessionId, checkoutKeyId: orderResult?.checkoutKeyId, status: fee > 0 ? 'unpaid' : 'paid' } }, 201);
   } catch (err: any) {
     return c.json({ success: false, error: 'Spot registration failed', message: err.message }, 400);
   }
@@ -409,6 +413,8 @@ squadRouter.get('/my-team', async (c) => {
         graduationYear: p.graduation_year,
         isCaptain: p.is_captain,
         checkedInAt: p.checked_in_at,
+      confirmationStatus: p.confirmation_status || 'pending',
+      confirmedAt: p.confirmed_at,
       })),
       payment: payment
         ? {
@@ -768,7 +774,9 @@ squadRouter.post('/participants', async (c) => {
     }
 
     const participant = await db.addParticipantToSquad(team.id, editionSlug, parsed.data);
-    return c.json({ success: true, participant }, 201);
+    const memberLink = await db.confirmations().createLink(participant.id);
+    c.header('Cache-Control', 'no-store');
+    return c.json({ success: true, participant, memberLink }, 201);
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 400);
   }

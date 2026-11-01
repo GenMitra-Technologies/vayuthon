@@ -1,3 +1,4 @@
+import { invalidateLeaderboardCache } from './leaderboard.ts';
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.ts";
 import { DatabaseService } from "../services/supabase.ts";
@@ -15,7 +16,9 @@ privacyRouter.get("/consent", async (c) => {
     user.email,
     c.env.EDITION_SLUG || "2026",
   );
+  const participant = await new DatabaseService(c.env).confirmations().forEmail(user.email, c.env.EDITION_SLUG || '2026');
   return c.json({
+    participant: participant ? { confirmationStatus: participant.confirmation_status || 'pending', confirmedAt: participant.confirmed_at || null } : null,
     success: true,
     consents: Object.fromEntries(
       Object.entries(rows).map(([purpose, row]) => [
@@ -49,5 +52,6 @@ privacyRouter.post("/consent", async (c) => {
       user.id,
     ),
   );
+  invalidateLeaderboardCache();
   return c.json({ success: true });
 });

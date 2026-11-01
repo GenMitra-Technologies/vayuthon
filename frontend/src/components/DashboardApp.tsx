@@ -726,6 +726,7 @@ export default function DashboardApp() {
     setStatusMsg({ type: 'success', text: `${data.participant.name} checked in successfully.` });
     fetchVolunteerSummary(token);
     if (activeTab === 'volunteerRoster') fetchVolunteerRoster(token);
+    return data.participant;
   };
 
   if (loading) {

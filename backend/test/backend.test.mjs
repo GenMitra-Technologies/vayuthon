@@ -532,7 +532,7 @@ test('GET /api/admin/export/sponsor-talent/csv respects DPDP consent and exports
   assert.equal(regUserBRes.status, 201);
 
   const { mockStorage } = await import('../src/services/supabase.ts');
-  mockStorage.participants.push({ id: crypto.randomUUID(), edition_slug: '2026', name: 'Consenting Builder', email: 'optin.builder@domain.org', phone: '9876543210', college: 'Test College', degree: 'BTech', graduation_year: 2026 });
+  mockStorage.participants.push({ id: crypto.randomUUID(), edition_slug: '2026', name: 'Consenting Builder', confirmation_status: 'confirmed', email: 'optin.builder@domain.org', phone: '9876543210', college: 'Test College', degree: 'BTech', graduation_year: 2026 });
   // 4. Admin exports sponsor talent book
   const resTalentCsv = await app.request(
     '/api/admin/export/sponsor-talent/csv',

@@ -85,6 +85,7 @@ volunteerRouter.post('/checkin-token', async (c) => {
         name: participant.name,
         email: participant.email,
         checkedInAt: participant.checked_in_at,
+        confirmationStatus: participant.confirmation_status || 'pending',
         teamName: (participant.teams as any)?.team_name || null,
       },
     });

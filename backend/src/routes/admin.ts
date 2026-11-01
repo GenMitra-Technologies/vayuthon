@@ -137,6 +137,22 @@ adminRouter.patch('/college-contact-requests/:id', async c => {
   return c.json({ success: true, request });
 });
 
+adminRouter.get('/consent/members', async c => {
+  c.header('Cache-Control', 'no-store');
+  const all = (await new DatabaseService(c.env).confirmations().list()).filter(m => m.edition === (c.env.EDITION_SLUG || '2026'));
+  const filter = c.req.query('status');
+  if (filter && !['pending','confirmed','flagged'].includes(filter)) return c.json({error:'Invalid status filter'},400);
+  const members = all.filter(m => !filter || (filter === 'flagged' ? m.sameDeviceAsCaptain : m.confirmationStatus === filter));
+  const pendingByTeam = Object.fromEntries([...new Set(all.map(m=>m.teamId))].map(id=>[id,all.filter(m=>m.teamId===id&&m.confirmationStatus==='pending').length]));
+  return c.json({success:true,members,pendingByTeam});
+});
+adminRouter.post('/consent/members/:id/link', async c => {
+  c.header('Cache-Control', 'no-store');
+  const db = new DatabaseService(c.env), p = await db.confirmations().participant(c.req.param('id'));
+  if (!p || p.edition_slug !== (c.env.EDITION_SLUG || '2026')) return c.json({error:'Member not found'},404);
+  return c.json({success:true,link:await db.confirmations().createLink(p.id)});
+});
+
 adminRouter.route('/feedback', adminFeedbackRouter);
 adminRouter.route('/jury-workflow', juryWorkflowRouter);
 

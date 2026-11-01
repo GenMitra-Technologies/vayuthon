@@ -18,6 +18,8 @@ export interface AuthUser {
 }
 
 export interface TeamParticipant {
+  confirmationStatus?: 'pending' | 'confirmed';
+  confirmedAt?: string | null;
   id: string;
   name: string;
   email: string;

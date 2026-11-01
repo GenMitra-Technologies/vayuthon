@@ -1,0 +1,9 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import MemberConfirmation from '../../components/privacy/MemberConfirmation';
+// Pages rewrites arbitrary tokens to this one static shell; tokens are never built into assets.
+export function getStaticPaths() { return [{ params: { token: 'member' } }]; }
+---
+<Layout noindex privatePage title="Confirm your registration — VAYUTHON" description="Choose your personal privacy preferences.">
+  <MemberConfirmation client:only="react" />
+</Layout>

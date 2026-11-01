@@ -1,3 +1,4 @@
+import { invalidateLeaderboardCache } from './leaderboard.ts';
 import { consentEvents, consentEvidence } from '../services/consent.ts';
 import { allChoices } from '../../../shared/consent.ts';
 import { ConsentChoicesSchema } from '../types/index.ts';
@@ -347,6 +348,7 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
     const parsed = ConsentChoicesSchema.safeParse(body.consents);
     if (!parsed.success) return c.json({ success: false, error: 'Invalid consent choices' }, 400);
     await db.recordConsentEvents(consentEvents(user.email, c.env.EDITION_SLUG || '2026', parsed.data, 'self_web', await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT), user.id));
+    invalidateLeaderboardCache();
   }
 
   return c.json({

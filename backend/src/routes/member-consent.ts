@@ -1,0 +1,160 @@
+import { invalidateLeaderboardCache } from "./leaderboard.ts";
+import { Hono } from "hono";
+import { DatabaseService } from "../services/supabase.ts";
+import { requireAuth } from "../middleware/auth.ts";
+import { rateLimiter } from "../middleware/rate-limiter.ts";
+import {
+  MemberConfirmationSchema,
+  RequiredConsentSchema,
+} from "../types/index.ts";
+import { consentEvidence } from "../services/consent.ts";
+import { INVALID_LINK } from "../services/confirmation.ts";
+import { CONSENT_NOTICE, CONSENT_LABELS } from "../../../shared/consent.ts";
+export const memberConsentRouter = new Hono<{
+  Bindings: Record<string, string>;
+}>();
+memberConsentRouter.use("*", async (c, next) => {
+  c.header("Cache-Control", "no-store");
+  await next();
+});
+memberConsentRouter.use(
+  "/confirm/*",
+  rateLimiter({ limit: 20, windowSeconds: 60 }),
+);
+memberConsentRouter.get("/confirm/:token", async (c) => {
+  const member = await new DatabaseService(c.env)
+    .confirmations()
+    .lookup(c.req.param("token"));
+  if (!member) return c.json({ success: false, error: INVALID_LINK }, 404);
+  return c.json({ ...member, notice: CONSENT_NOTICE, labels: CONSENT_LABELS });
+});
+memberConsentRouter.post("/confirm/:token", async (c) => {
+  const parsed = MemberConfirmationSchema.safeParse(
+    await c.req.json().catch(() => null),
+  );
+  if (!parsed.success)
+    return c.json(
+      {
+        success: false,
+        error: "Enter four phone digits and the required consent choices.",
+      },
+      400,
+    );
+  if (!/^[a-f0-9]{64}$/.test(c.req.param("token")))
+    return c.json({ success: false, error: INVALID_LINK }, 400);
+  const result = await new DatabaseService(c.env).confirmations().confirm({
+    token: c.req.param("token"),
+    verification: parsed.data.verification,
+    choices: parsed.data.consents,
+    method: "member_link",
+    evidence: await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT),
+  });
+  if (result.success) invalidateLeaderboardCache();
+  return c.json(result, result.success ? 200 : 400);
+});
+memberConsentRouter.get("/team/:teamId", requireAuth(), async (c) => {
+  const db = new DatabaseService(c.env),
+    user = c.get("user");
+  const team = await db.getTeamForUser(
+    user.id,
+    user.email,
+    "id,captain_email,captain_user_id",
+  );
+  if (!team || team.id !== c.req.param("teamId"))
+    return c.json({ error: "Squad access denied" }, 403);
+  const captain =
+    team.captain_email?.toLowerCase() === user.email.toLowerCase() ||
+    team.captain_user_id === user.id;
+  const members = await db.confirmations().list(team.id);
+  return c.json({
+    success: true,
+    members: captain
+      ? members
+      : members.filter(
+          (m) => m.email.toLowerCase() === user.email.toLowerCase(),
+        ),
+  });
+});
+memberConsentRouter.post("/members/:id/link", requireAuth(), async (c) => {
+  const db = new DatabaseService(c.env),
+    user = c.get("user");
+  const member = await db.confirmations().participant(c.req.param("id")!);
+  const team = await db.getTeamForUser(
+    user.id,
+    user.email,
+    "id,captain_email,captain_user_id",
+  );
+  if (
+    !member ||
+    !team ||
+    member.team_id !== team.id ||
+    (team.captain_email?.toLowerCase() !== user.email.toLowerCase() &&
+      team.captain_user_id !== user.id)
+  )
+    return c.json({ error: "Only the squad captain can generate links" }, 403);
+  return c.json({
+    success: true,
+    link: await db.confirmations().createLink(member.id),
+  });
+});
+memberConsentRouter.post("/self", requireAuth(), async (c) => {
+  const parsed = RequiredConsentSchema.safeParse(
+    (await c.req.json().catch(() => null))?.consents,
+  );
+  if (!parsed.success)
+    return c.json({ error: "Required consent choices missing" }, 400);
+  const db = new DatabaseService(c.env),
+    user = c.get("user");
+  const member = await db
+    .confirmations()
+    .forEmail(user.email, c.env.EDITION_SLUG || "2026");
+  if (!member) return c.json({ error: "No participant record found" }, 404);
+  const result = await db.confirmations().confirm({
+    participantId: member.id,
+    choices: parsed.data,
+    method: "self_web",
+    userId: user.id,
+    evidence: await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT),
+  });
+  if (result.success) invalidateLeaderboardCache();
+  return c.json(result, result.success ? 200 : 400);
+});
+memberConsentRouter.get(
+  "/desk/members",
+  requireAuth(["onboarder", "coordinator", "admin"]),
+  async (c) => {
+    const members = (
+      await new DatabaseService(c.env)
+        .confirmations()
+        .list(c.req.query("teamId") || undefined)
+    ).filter((m) => m.edition === (c.env.EDITION_SLUG || "2026"));
+    return c.json({ success: true, members });
+  },
+);
+memberConsentRouter.post(
+  "/desk/:id",
+  requireAuth(["onboarder", "coordinator", "admin"]),
+  async (c) => {
+    const parsed = RequiredConsentSchema.safeParse(
+      (await c.req.json().catch(() => null))?.consents,
+    );
+    if (!parsed.success)
+      return c.json({ error: "Required consent choices missing" }, 400);
+    const db = new DatabaseService(c.env),
+      member = await db.confirmations().participant(c.req.param("id")!);
+    if (!member || member.edition_slug !== (c.env.EDITION_SLUG || "2026"))
+      return c.json({ error: "Member not found in this edition" }, 404);
+    const result = await db.confirmations().confirm({
+      participantId: member.id,
+      choices: parsed.data,
+      method: "onboarder_desk",
+      recordedBy: c.get("user").id,
+      evidence: await consentEvidence(
+        c.req.raw.headers,
+        c.env.CONSENT_HASH_SALT,
+      ),
+    });
+    if (result.success) invalidateLeaderboardCache();
+    return c.json(result, result.success ? 200 : 400);
+  },
+);

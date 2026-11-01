@@ -6,6 +6,7 @@ export const ConsentChoicesSchema = z.object({
   event_media: z.boolean().optional(), age_18_declaration: z.boolean().optional(),
 }).strict();
 export const RequiredConsentSchema = ConsentChoicesSchema.extend({ event_processing: z.literal(true), age_18_declaration: z.literal(true) });
+export const MemberConfirmationSchema = z.object({ verification: z.string().regex(/^\d{4}$/), consents: RequiredConsentSchema }).strict();
 export const PrivacyConsentInputSchema = z.object({ purposes: ConsentChoicesSchema.refine(c => Object.keys(c).length > 0, 'Choose at least one purpose') }).strict();
 
 
@@ -58,9 +59,9 @@ export const RegisterTeamInputSchema = z.object({
   participants: z.array(ParticipantInputSchema).min(1, 'At least 1 member required').max(5, 'Maximum 5 members allowed'),
 }).refine((data) => {
   // Ensure at least one participant is marked as captain
-  return data.participants.some((p) => p.isCaptain);
+  return data.participants.filter((p) => p.isCaptain).length === 1;
 }, {
-  message: 'At least one participant must be designated as Team Captain.',
+  message: 'Exactly one participant must be designated as Team Captain.',
   path: ['participants'],
 }).refine((data) => {
   // Check for duplicate emails within the submitted squad

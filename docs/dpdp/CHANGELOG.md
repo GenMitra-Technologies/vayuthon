@@ -172,3 +172,107 @@ Owner-only `docs/dpdp/rotate-college-portal-tokens.sql` regenerates ALL college 
 - A captain can register a team without an existing account under the established public registration flow; their own declaration is self-asserted. Team members must confirm independently in Part 3.
 - Account/team creation and their first consent batch are separate operations. A consent failure never grants export eligibility, but the account/team may exist; owner may need to recover registration operationally. Flag synchronization and every consent batch are atomic.
 - Career-only exports exclude study aspirations. All account-only profiles are excluded until they have a participant record for the selected edition.
+
+## Part 3 verification
+
+- Focused confirmation tests: `node --test backend/test/dpdp-confirmation.test.mjs` passed 8/8, including token replay, five-attempt lockout, expiry, captain/non-captain authorization, desk confirmation, withdrawal and sponsor-export exclusion.
+- Final `pnpm test` completed with frontend 54 passed and backend 168 passed, zero skipped. It includes disposable local PostgreSQL migration/permission coverage.
+- Backend `typecheck`, frontend `tsc --noEmit`, Astro production build (34 pages), and `git diff --check` passed. Neither package defines a lint script. A Prettier check reports formatting deviations in several pre-existing modified source files and cannot infer an Astro parser for the bracketed route; no bulk reformat was applied in this privacy change.
+- No browser/E2E run, linked/live migration, deployment, token rotation, email, or push was performed.
+
+## P3-1: Per-member confirmation state and hashed links
+
+- Files and functions: `supabase/migrations/20261101150928_dpdp_member_confirmation.sql`: participant/team fields and `confirm_participant_consent`; `backend/src/services/confirmation.ts`: `ConfirmationService`.
+- Before → after: A team roster had no per-member confirmation state or one-time link. Participants now begin `pending`, store only a SHA-256 link-token hash, expire at the configured event end (or event date plus configured duration), lock after five incorrect last-four-phone attempts, and become `confirmed` only through the atomic RPC.
+- Why: A captain must not be able to create affirmative consent for teammates, and raw reusable links must not be retained in the database.
+- New migration: `20261101150928_dpdp_member_confirmation.sql`.
+- How to verify: Register a 2+ member team and open a non-captain `/confirm/<token>` link. Submit matching last four phone digits and required choices once; repeat submission, expired link, or sixth bad attempt returns a generic invalid/locked result.
+- WHERE IT SHOWS UP: Registration success, Dashboard > Team workspace, `/confirm/<token>`, Admin > squads, and onboarding desk.
+- Rollback: Do not restore raw tokens. Disable registration/link issuance before reverting API/UI; retain confirmation state and ledger evidence for audit.
+
+## P3-2: Captain link issuance and captain self-confirmation
+
+- Files and functions: `backend/src/routes/registrations.ts`: registration handler; `backend/src/routes/squad.ts`: spot registration; `backend/src/services/confirmation.ts`: `initialize`, `createLink`; `frontend/src/components/privacy/MemberLinks.tsx`.
+- Before → after: Registration ended with an undifferentiated roster. The captain's own Part 2 self-web consent confirms their participant record, while every other pending member receives one short-lived replacement-capable link returned only to the captain at registration/spot-registration time.
+- Why: Give each teammate an independent confirmation route without giving captains teammate consent controls.
+- New migration: `20261101150928_dpdp_member_confirmation.sql`.
+- How to verify: In `/register`, create a three-person team with all required captain choices. The result shows two Copy/WhatsApp links; Dashboard > Team workspace shows their pending states and lets only the captain generate a replacement.
+- WHERE IT SHOWS UP: `/register` success state; `/dashboard` Team workspace; spot-registration success.
+- Rollback: Disable the public registration response before reverting. Previously issued raw links cannot be recovered after replacement; use a newly generated link if service is restored.
+
+## P3-3: Member confirmation page and safe public API
+
+- Files and functions: `frontend/src/pages/confirm/[token].astro`; `frontend/src/components/privacy/MemberConfirmation.tsx`; `frontend/public/_redirects`; `frontend/public/_headers`; `backend/src/routes/member-consent.ts`: `GET/POST /confirm/:token`; `backend/src/middleware/rate-limiter.ts`.
+- Before → after: No public member-consent page existed. The page fetches only first name and college, immediately removes the token from browser history, uses no-store/no-referrer headers, asks for last four phone digits plus independent choices, and exposes generic invalid/expired/used outcomes.
+- Why: Let members affirm their own choices while minimizing link leakage and participant disclosure.
+- New migration: none beyond `20261101150928_dpdp_member_confirmation.sql`.
+- How to verify: `curl -sS "$API/api/consent/confirm/$TOKEN"` returns only `firstName`, `college`, notice and labels. `curl -X POST "$API/api/consent/confirm/$TOKEN" -H 'content-type: application/json' --data '{"verification":"1234","consents":{"event_processing":true,"age_18_declaration":true,"career_opportunities":false,"study_opportunities":false,"college_sharing":false,"media_updates":false}}'` confirms only with the matching phone suffix.
+- WHERE IT SHOWS UP: `/confirm/<token>`; the Pages static fallback serves the app route for `/confirm/*`.
+- Rollback: Remove public navigation/issuance first, then remove the static fallback only after outstanding links have expired. Keep no-referrer/no-store headers if any confirmation route remains.
+
+## P3-4: Race-safe confirmation, retry lockout and device signal
+
+- Files and functions: `supabase/migrations/20261101150928_dpdp_member_confirmation.sql`: advisory lock and RPC; `backend/src/services/confirmation.ts`: mock-equivalent confirmation flow; `backend/test/dpdp-confirmation.test.mjs`.
+- Before → after: Parallel submissions and repeated wrong verification values had no defined handling. The RPC locks by normalized email and edition, consumes the token on successful confirmation, increments failed attempts atomically, and records a review-only same network/browser signal against captain registration evidence.
+- Why: Prevent duplicate confirmation events and make suspicious shared-device activity visible without treating it as proof of fraud.
+- New migration: `20261101150928_dpdp_member_confirmation.sql`.
+- How to verify: Submit the same valid token concurrently; exactly one response succeeds. Submit five wrong suffixes; further lookup/confirmation is invalid until a captain/admin regenerates a link. A different browser on the same network does not set the flag.
+- WHERE IT SHOWS UP: Admin > squads consent panel displays the flag as a review signal only.
+- Rollback: Preserve the lockout and audit fields. If the flag is removed from UI, do not use it for automatic rejection or deletion.
+
+## P3-5: Confirmation-aware sharing and event operations
+
+- Files and functions: `backend/src/services/supabase.ts`: `exportSponsorTalentDirectory`, college aggregation, credential generation and community vote checks; `backend/src/routes/volunteer.ts`; `frontend/src/components/dashboard/sidebar/VolunteerScanner.tsx`.
+- Before → after: Current purpose grants alone could feed sponsor export, college metrics, credentials and selected participant features. Those flows now require `confirmation_status='confirmed'` plus current-edition required consent; pending members are excluded while volunteer check-in remains allowed and visibly marked pending.
+- Why: A valid captain submission is not a teammate's affirmative confirmation.
+- New migration: `20261101150928_dpdp_member_confirmation.sql`.
+- How to verify: Keep one member pending with optional career/study/college events present. Sponsor CSV and college totals omit them; scanner check-in succeeds and shows “Consent pending”. Confirm then withdraw career/study in My Privacy; the next export omits them.
+- WHERE IT SHOWS UP: Admin sponsor talent CSV, college dashboards/leaderboard aggregates, credentials, community vote, and Volunteer scanner.
+- Rollback: Disable exports and non-essential sharing before any rollback; never fall back to historical boolean flags.
+
+## P3-6: My Privacy confirmation status and account self-confirmation
+
+- Files and functions: `backend/src/routes/privacy.ts`; `backend/src/routes/member-consent.ts`: `POST /self`; `frontend/src/components/privacy/MyPrivacy.tsx`; `backend/src/services/confirmation.ts`: `forEmail`.
+- Before → after: My Privacy displayed purpose choices but not participant confirmation. It now shows confirmation status and allows an authenticated account holder to self-confirm their matching current-edition participant record; existing withdrawal continues to append revocation events and immediately invalidate participant eligibility.
+- Why: Give members a direct authenticated recovery path without exposing a raw link.
+- New migration: `20261101150928_dpdp_member_confirmation.sql`.
+- How to verify: Sign in as a pending registered member, open Dashboard > Profile > My Privacy, select required choices and self-confirm. Refresh to see Confirmed; withdraw an optional purpose and check the sponsor export again.
+- WHERE IT SHOWS UP: `/dashboard` Profile > My Privacy.
+- Rollback: Keep the existing withdrawal UI/API. Hide self-confirmation only after support has a secure replacement process.
+
+## P3-7: Onboarder desk consent capture
+
+- Files and functions: `backend/src/routes/member-consent.ts`: `GET /desk/members`, `POST /desk/:id`; `frontend/src/components/privacy/DeskConsent.tsx`; `frontend/src/components/dashboard/sidebar/OnboarderDesk.tsx`.
+- Before → after: Staff could record attendance but had no named consent-capture route. Authorized onboarder/coordinator/admin users can find an edition member, obtain their affirmative choices in person, and append `onboarder_desk` ledger events with the authenticated staff ID as recorder.
+- Why: Preserve a usable in-person path while distinguishing it from a member-link/self-web confirmation.
+- New migration: none beyond `20261101150928_dpdp_member_confirmation.sql`.
+- How to verify: Sign in with an onboarder role, select a pending member in Onboarder Desk, record required choices with the member present, then confirm status in My Privacy/Admin panel and ledger method `onboarder_desk`.
+- WHERE IT SHOWS UP: `/dashboard` Onboarder Desk.
+- Rollback: Remove desk UI before route removal; retain recorded staff attribution and consent history.
+
+## P3-8: Admin review, filters and replacement links
+
+- Files and functions: `backend/src/routes/admin.ts`: consent members/list and replacement-link handlers; `frontend/src/components/dashboard/sidebar/admin/AdminConsentPanel.tsx`; `frontend/src/components/dashboard/sidebar/AdminPanel.tsx`.
+- Before → after: Administrators lacked a confirmation operational view. The admin squads area lists member status, filters all/pending/confirmed/flagged, displays pending counts per team, and generates a fresh link for a pending member without showing stored tokens.
+- Why: Support follow-up and safe recovery without staff editing consent state directly.
+- New migration: none beyond `20261101150928_dpdp_member_confirmation.sql`.
+- How to verify: As admin open Dashboard > Admin > squads, apply each filter, inspect per-team pending count, regenerate a pending member link and verify the old link fails while the new link works.
+- WHERE IT SHOWS UP: `/dashboard` Admin > squads > Participant consent confirmations.
+- Rollback: Disable link generation before hiding this panel. Do not display or recover token hashes.
+
+## P3-9: Deployment headers, logging and validation coverage
+
+- Files and functions: `frontend/public/_redirects`; `frontend/public/_headers`; `backend/src/index.ts`; `backend/src/middleware/rate-limiter.ts`; `backend/test/dpdp-confirmation.test.mjs`; `backend/test/dpdp-db.test.mjs`.
+- Before → after: Confirmation-link paths had no static routing/header contract or dedicated test coverage. The Pages configuration routes `/confirm/*` to the static confirmation shell, adds no-store/no-referrer headers, rate limiting keys use a route template instead of a raw token, and database/mock/HTTP tests cover the success and failure paths.
+- Why: Keep links usable on static hosting while reducing accidental secret propagation and regression risk.
+- New migration: `20261101150928_dpdp_member_confirmation.sql` (covered by disposable local PostgreSQL test).
+- How to verify: Build the frontend and request `/confirm/<64-hex-token>` in the deployed preview; it loads the shell with `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. Run `pnpm test` and observe all confirmation tests pass.
+- WHERE IT SHOWS UP: Cloudflare Pages routing/headers and Worker request logs.
+- Rollback: Remove the fallback/header files only after confirmation links are retired. Keep Worker logging configured to redact route values.
+
+## Part 3 decisions / open questions
+
+- The confirmation URL necessarily contains a raw bearer-like token in its path to meet the requested link format. Browser history is scrubbed and application logs use route templates, but CDN/access-log retention for path values remains an owner/provider configuration question.
+- Confirmation expiry uses `event_config.end_at` when available, otherwise `event_date` at 23:59:59 IST plus `duration_hours`. Confirm event configuration semantics before production use.
+- Consent withdrawal prevents future internal sharing/export eligibility; it cannot recall data already delivered to sponsors or colleges. Owner needs an external recipient/deletion workflow.
+- Same device/network is a review signal, not an automated fraud or eligibility decision.

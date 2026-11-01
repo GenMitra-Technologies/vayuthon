@@ -35,7 +35,7 @@ export function rateLimiter(options: RateLimiterOptions = { limit: 30, windowSec
       c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
       '127.0.0.1';
 
-    const routePath = c.req.path;
+    const routePath = c.req.path.replace(/(\/api\/consent\/confirm\/)[^/]+/, '$1:token');
     const rateLimitKey = `${clientIp}:${routePath}`;
 
     const env = (c.env as any) || {};
