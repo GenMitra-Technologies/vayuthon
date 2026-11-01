@@ -1,3 +1,5 @@
+import ConsentFields from '../privacy/ConsentFields';
+import type { ConsentChoices } from '../../../../shared/consent';
 import React from 'react';
 import type { Participant, PaymentProvider, SolutionMedium } from './types';
 
@@ -11,8 +13,8 @@ interface Step3ReviewProps {
   setPreferredProvider: (val: PaymentProvider) => void;
   consent: boolean;
   setConsent: (val: boolean) => void;
-  shareWithSponsors?: boolean;
-  setShareWithSponsors?: (val: boolean) => void;
+  consents: ConsentChoices;
+  setConsents: (val: ConsentChoices) => void;
   loading: boolean;
   onSubmit: () => void;
   onBack: () => void;
@@ -30,8 +32,8 @@ export default function Step3Review({
   setPreferredProvider,
   consent,
   setConsent,
-  shareWithSponsors = false,
-  setShareWithSponsors,
+  consents,
+  setConsents,
   loading,
   onSubmit,
   onBack,
@@ -163,23 +165,14 @@ export default function Step3Review({
             style={{ width: '18px', height: '18px', marginTop: '1px', accentColor: '#FF5500' }}
           />
           <span style={{ fontSize: '13px', color: '#92400E', lineHeight: 1.45 }}>
-            <strong>Captain Authorization:</strong> I verify that all listed participant details are accurate and that every member has given explicit consent to be registered for VAYUTHON 2026.
+            <strong>Captain Authorization:</strong> I verify the roster details are accurate. Each member will confirm their own consent separately.
           </span>
         </label>
 
-        <label style={{ display: 'flex', gap: '10px', alignItems: 'center', cursor: 'pointer', borderTop: '1px dashed #FDE68A', paddingTop: '10px' }}>
-          <input
-            type="checkbox"
-            checked={shareWithSponsors}
-            onChange={(e) => setShareWithSponsors && setShareWithSponsors(e.target.checked)}
-            style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}
-          />
-          <span style={{ fontSize: '12.5px', color: '#78350F' }}>
-            Share squad profile for job, internship & higher education / study abroad opportunities (Optional)
-          </span>
-        </label>
+
       </div>
 
+      <ConsentFields value={consents} onChange={setConsents} />
       {/* Step 3 Actions */}
       <div className="step-footer-actions">
         <button

@@ -1,3 +1,5 @@
+import ConsentFields from '../privacy/ConsentFields';
+import type { ConsentChoices } from '../../../../shared/consent';
 import React from 'react';
 import { sanitizePhone } from '../../utils/validations';
 
@@ -14,8 +16,8 @@ interface RegisterFormProps {
   setRole: (val: 'participant' | 'captain') => void;
   organization: string;
   setOrganization: (val: string) => void;
-  shareWithSponsors?: boolean;
-  setShareWithSponsors?: (val: boolean) => void;
+  consents: ConsentChoices;
+  setConsents: (val: ConsentChoices) => void;
   loading: boolean;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -33,8 +35,8 @@ export default function RegisterForm({
   setRole,
   organization,
   setOrganization,
-  shareWithSponsors = false,
-  setShareWithSponsors,
+  consents,
+  setConsents,
   loading,
   onSubmit,
 }: RegisterFormProps) {
@@ -137,15 +139,7 @@ export default function RegisterForm({
         />
       </div>
 
-      <label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer', fontSize: '12px', color: '#64748B' }}>
-        <input
-          type="checkbox"
-          checked={shareWithSponsors}
-          onChange={(e) => setShareWithSponsors && setShareWithSponsors(e.target.checked)}
-          style={{ width: '15px', height: '15px', accentColor: '#FF5500' }}
-        />
-        <span>Share profile for career, job & higher education / study abroad opportunities (Optional)</span>
-      </label>
+      <ConsentFields value={consents} onChange={setConsents} />
 
       <button
         type="submit"

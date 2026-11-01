@@ -1,3 +1,4 @@
+import { requiredConsents, consentTestSalt } from './fixtures/dpdp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
@@ -9,7 +10,7 @@ import { adminRouter } from '../src/routes/admin.ts';
 const mockEnv = {
   USE_MOCK_STORAGE: 'true',
   ALLOW_MOCK_FOR_TESTS: 'true',
-  ENVIRONMENT: 'test',
+  ENVIRONMENT: 'test', CONSENT_HASH_SALT: consentTestSalt,
   EDITION_SLUG: '2026',
   ADMIN_API_TOKEN: 'test_super_secure_admin_token_length_32_plus_chars!',
 };
@@ -28,7 +29,7 @@ async function registerTestUser(email, role = 'participant', name = 'Test User')
       body: JSON.stringify({
         email,
         password: 'password123',
-        fullName: name,
+        fullName: name, consents: requiredConsents,
         role,
         phone: '9876543210',
       }),
@@ -55,7 +56,7 @@ test('Presentation Ranking: Full Lifecycle (Secret Ballot, Participant Voting, A
     captainName: 'Captain Alpha',
     captainEmail: captainA.user.email,
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     provider: 'free_exemption',
     fee: 0,
     orderId: null,
@@ -84,7 +85,7 @@ test('Presentation Ranking: Full Lifecycle (Secret Ballot, Participant Voting, A
     captainName: 'Captain Beta',
     captainEmail: captainB.user.email,
     captainPhone: '9876543211',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     provider: 'free_exemption',
     fee: 0,
     orderId: null,

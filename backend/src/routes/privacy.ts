@@ -1,0 +1,53 @@
+import { Hono } from "hono";
+import { requireAuth } from "../middleware/auth.ts";
+import { DatabaseService } from "../services/supabase.ts";
+import { consentEvidence, consentEvents } from "../services/consent.ts";
+import { PrivacyConsentInputSchema } from "../types/index.ts";
+export const privacyRouter = new Hono<{ Bindings: Record<string, string> }>();
+privacyRouter.use("*", requireAuth());
+privacyRouter.use("*", async (c, next) => {
+  c.header("Cache-Control", "no-store");
+  await next();
+});
+privacyRouter.get("/consent", async (c) => {
+  const user = c.get("user");
+  const rows = await new DatabaseService(c.env).getCurrentConsent(
+    user.email,
+    c.env.EDITION_SLUG || "2026",
+  );
+  return c.json({
+    success: true,
+    consents: Object.fromEntries(
+      Object.entries(rows).map(([purpose, row]) => [
+        purpose,
+        {
+          granted:
+            row?.notice_version === "v1-2026-11" &&
+            row.method !== "legacy_import" &&
+            row.granted === true,
+          changedAt: row?.created_at,
+        },
+      ]),
+    ),
+  });
+});
+privacyRouter.post("/consent", async (c) => {
+  const parsed = PrivacyConsentInputSchema.safeParse(
+    await c.req.json().catch(() => null),
+  );
+  if (!parsed.success)
+    return c.json({ success: false, error: "Invalid purposes map" }, 400);
+  const user = c.get("user"),
+    db = new DatabaseService(c.env);
+  await db.recordConsentEvents(
+    consentEvents(
+      user.email,
+      c.env.EDITION_SLUG || "2026",
+      parsed.data.purposes,
+      "withdrawal_page",
+      await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT),
+      user.id,
+    ),
+  );
+  return c.json({ success: true });
+});

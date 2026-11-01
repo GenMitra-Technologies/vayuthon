@@ -1,3 +1,4 @@
+import { privacyRouter } from './routes/privacy.ts';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
@@ -26,6 +27,7 @@ export interface Env {
   PUBLIC_SITE_URL?: string;
   API_BASE_URL?: string;
   ALLOWED_ORIGINS?: string;
+  CONSENT_HASH_SALT?: string;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   SUPABASE_ANON_KEY?: string;
@@ -139,6 +141,7 @@ app.route('/api/registrations', registrationsRouter);
 app.route('/api/payments', paymentsRouter);
 app.route('/api/admin', adminRouter);
 app.route('/api/auth', authRouter);
+app.route('/api/privacy', privacyRouter);
 app.route('/api/squad', squadRouter);
 app.route('/api/judge', judgeRouter);
 app.route('/api/mentor', mentorRouter);

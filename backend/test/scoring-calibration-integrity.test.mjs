@@ -1,3 +1,4 @@
+import { requiredConsents, consentTestSalt } from './fixtures/dpdp.mjs';
 import { seedRoundFixture } from './helpers/jury-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +19,7 @@ import { contentRouter } from '../src/routes/content.ts';
 const mockEnv = {
   USE_MOCK_STORAGE: 'true',
   ALLOW_MOCK_FOR_TESTS: 'true',
-  ENVIRONMENT: 'test',
+  ENVIRONMENT: 'test', CONSENT_HASH_SALT: consentTestSalt,
   EDITION_SLUG: '2026',
   ADMIN_API_TOKEN: 'test_super_secure_admin_token_length_32_plus_chars!',
 };
@@ -329,9 +330,9 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
     ];
 
     const judges = [
-      { id: 'j-ai-1', email: 'j1@example.com', fullName: 'Dr. AI One', expertiseDomains: ['ai'] },
-      { id: 'j-ai-2', email: 'j2@example.com', fullName: 'Dr. AI Two', expertiseDomains: ['ai'] },
-      { id: 'j-iot-1', email: 'j3@example.com', fullName: 'Dr. IoT', expertiseDomains: ['embedded'] },
+      { id: 'j-ai-1', email: 'j1@example.com', fullName: 'Dr. AI One', consents: requiredConsents, expertiseDomains: ['ai'] },
+      { id: 'j-ai-2', email: 'j2@example.com', fullName: 'Dr. AI Two', consents: requiredConsents, expertiseDomains: ['ai'] },
+      { id: 'j-iot-1', email: 'j3@example.com', fullName: 'Dr. IoT', consents: requiredConsents, expertiseDomains: ['embedded'] },
     ];
 
     // Assign judges: Embedded Squad needs 2 judges, but only 1 IoT judge is available.
@@ -420,9 +421,9 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
 
     // 4.2 Lock podium and publish results
     // Setup 3 confirmed teams and prizes
-    const cap1 = await db.signUpUser({ email: `cap1_isol_${Date.now()}@test.com`, password: 'pw', fullName: 'Cap 1', role: 'captain' });
-    const cap2 = await db.signUpUser({ email: `cap2_isol_${Date.now()}@test.com`, password: 'pw', fullName: 'Cap 2', role: 'captain' });
-    const cap3 = await db.signUpUser({ email: `cap3_isol_${Date.now()}@test.com`, password: 'pw', fullName: 'Cap 3', role: 'captain' });
+    const cap1 = await db.signUpUser({ email: `cap1_isol_${Date.now()}@test.com`, password: 'pw', fullName: 'Cap 1', consents: requiredConsents, role: 'captain' });
+    const cap2 = await db.signUpUser({ email: `cap2_isol_${Date.now()}@test.com`, password: 'pw', fullName: 'Cap 2', consents: requiredConsents, role: 'captain' });
+    const cap3 = await db.signUpUser({ email: `cap3_isol_${Date.now()}@test.com`, password: 'pw', fullName: 'Cap 3', consents: requiredConsents, role: 'captain' });
 
     const t1Res = await db.createTeamAtomic({
       editionSlug: '2026',
@@ -432,7 +433,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
       captainName: 'Cap 1',
       captainEmail: cap1.user.email,
       captainPhone: '9876543210',
-      captainConsent: true,
+      captainConsent: true, consents: requiredConsents,
       provider: 'free_exemption',
       fee: 0,
       orderId: null,
@@ -446,7 +447,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
       captainName: 'Cap 2',
       captainEmail: cap2.user.email,
       captainPhone: '9876543210',
-      captainConsent: true,
+      captainConsent: true, consents: requiredConsents,
       provider: 'free_exemption',
       fee: 0,
       orderId: null,
@@ -460,7 +461,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
       captainName: 'Cap 3',
       captainEmail: cap3.user.email,
       captainPhone: '9876543210',
-      captainConsent: true,
+      captainConsent: true, consents: requiredConsents,
       provider: 'free_exemption',
       fee: 0,
       orderId: null,
@@ -472,8 +473,8 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
     const t3 = { id: t3Res.team_id, teamName: 'Gamma Hover' };
 
     // Submit 2 evaluations each
-    const judge1 = await db.signUpUser({ email: `j_isol_1_${Date.now()}@test.com`, password: 'pw', fullName: 'Judge 1', role: 'judge', expertiseDomains: ['drone'] });
-    const judge2 = await db.signUpUser({ email: `j_isol_2_${Date.now()}@test.com`, password: 'pw', fullName: 'Judge 2', role: 'judge', expertiseDomains: ['drone'] });
+    const judge1 = await db.signUpUser({ email: `j_isol_1_${Date.now()}@test.com`, password: 'pw', fullName: 'Judge 1', consents: requiredConsents, role: 'judge', expertiseDomains: ['drone'] });
+    const judge2 = await db.signUpUser({ email: `j_isol_2_${Date.now()}@test.com`, password: 'pw', fullName: 'Judge 2', consents: requiredConsents, role: 'judge', expertiseDomains: ['drone'] });
     await db.assignStaffToTeam(t1.id, judge1.user.id, 'jury');
     await db.assignStaffToTeam(t1.id, judge2.user.id, 'jury');
     await db.assignStaffToTeam(t2.id, judge1.user.id, 'jury');

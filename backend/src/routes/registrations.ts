@@ -1,3 +1,5 @@
+import { consentEvidence, consentEvents } from '../services/consent.ts';
+import { allChoices } from '../../../shared/consent.ts';
 import { Hono } from 'hono';
 import { RegisterTeamInputSchema } from '../types/index.ts';
 import { DatabaseService } from '../services/supabase.ts';
@@ -27,6 +29,7 @@ registrationsRouter.post('/', async (c) => {
   }
 
   const input = parseResult.data;
+  const evidence = await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT);
   if (input.preferredProvider === 'cash_on_site') {
     return c.json({ success: false, error: 'Cash payment is available only through an onboarder-issued spot-registration account.' }, 403);
   }
@@ -171,13 +174,14 @@ registrationsRouter.post('/', async (c) => {
         is_captain: p.isCaptain,
         theme: p.theme || input.theme || 'Open Innovation',
         referral_code: p.referralCode || input.referralCode || undefined,
-        share_with_sponsors: Boolean(p.shareWithSponsors),
+        share_with_sponsors: false,
       })),
       fee: totalFee,
       orderId: orderResult?.orderId || null,
       provider: provider,
     } as any);
 
+    await db.recordConsentEvents(consentEvents(captain.email, input.editionSlug, allChoices(input.consents), 'self_web', evidence));
     return c.json(
       {
         success: true,

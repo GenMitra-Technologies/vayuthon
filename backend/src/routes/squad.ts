@@ -1,3 +1,5 @@
+import { consentEvents, consentEvidence } from '../services/consent.ts';
+import { allChoices } from '../../../shared/consent.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
@@ -292,6 +294,7 @@ squadRouter.post('/spot-register', async (c) => {
   const parsed = RegisterTeamInputSchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ success: false, error: 'Validation failed', details: parsed.error.flatten() }, 400);
   const input = parsed.data;
+  const evidence = await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT);
   const db = new DatabaseService(c.env);
   const profile = await db.getProfile(user.id);
   if (!profile?.spot_registration_authorized) return c.json({ success: false, error: 'This account has not been authorized for on-site registration.' }, 403);
@@ -320,6 +323,7 @@ squadRouter.post('/spot-register', async (c) => {
       participants: input.participants.map((participant) => ({ name: participant.name, email: participant.email, phone: participant.phone, college: participant.college, degree: participant.degree, graduation_year: participant.graduationYear, is_captain: participant.isCaptain })),
       fee, orderId: orderResult?.orderId || null, provider: requestedProvider, isSpotRegistration: true,
     });
+    await db.recordConsentEvents(consentEvents(captain.email, input.editionSlug, allChoices(input.consents), 'self_web', evidence, user.id));
     return c.json({ success: true, teamId: result.team_id, teamName: input.teamName, status: result.status, payment: { required: fee > 0, fee, feeUnit: 'per_team', currency: config.currency || 'INR', provider: requestedProvider, orderId: orderResult?.orderId, amountSubunits: orderResult?.amountSubunits, paymentSessionId: orderResult?.paymentSessionId, checkoutKeyId: orderResult?.checkoutKeyId, status: fee > 0 ? 'unpaid' : 'paid' } }, 201);
   } catch (err: any) {
     return c.json({ success: false, error: 'Spot registration failed', message: err.message }, 400);

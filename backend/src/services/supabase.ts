@@ -1,3 +1,4 @@
+import { ConsentService, type ConsentEvent, hasConsent, currentConsent } from './consent.ts';
 import { PUBLIC_COLLEGE_COLUMNS, publicCollege, publicCredential } from './public-data.ts';
 import { JuryRounds, type RoundKind } from './jury-rounds.ts';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
@@ -45,6 +46,7 @@ const isUUID = (val: unknown): val is string =>
 // In-memory mock storage for local testing when Supabase keys are absent
 export const mockStorage = {
   collegeContactRequests: [] as any[],
+  consentEvents: [] as ConsentEvent[],
   eventFeedback: [] as EventFeedbackRecord[],
   config: {
     edition_slug: '2026',
@@ -893,6 +895,15 @@ export class DatabaseService {
     }
   }
 
+  async recordConsentEvents(events: ConsentEvent[]) {
+    this.assertCanExecute();
+    return new ConsentService(this.client, mockStorage).recordConsentEvents(events);
+  }
+  async getCurrentConsent(email: string, edition: string) {
+    this.assertCanExecute();
+    return new ConsentService(this.client, mockStorage).getCurrentConsent(email, edition);
+  }
+
   juryWorkflow() { this.assertCanExecute(); return new JuryRounds(this.client, mockStorage); }
 
   async getJuryWorkflow(edition: string) {
@@ -1010,18 +1021,7 @@ export class DatabaseService {
             .eq('id', data.team_id);
         }
 
-        // Ensure affirmative sponsor sharing consent is saved on participants
-        if (data?.team_id && Array.isArray(params.participants)) {
-          for (const p of params.participants) {
-            if (p.share_with_sponsors) {
-              await this.client
-                .from('participants')
-                .update({ share_with_sponsors: true })
-                .eq('team_id', data.team_id)
-                .eq('email', (p.email as string).toLowerCase().trim());
-            }
-          }
-        }
+
       } catch (linkErr) {
         console.warn('[SupabaseService] Auto-linking captain_user_id or updating sponsor consent on createTeamAtomic failed non-critically:', linkErr);
       }
@@ -1641,244 +1641,41 @@ export class DatabaseService {
   }
 
   /**
-   * DPDP Act 2023 Compliant Sponsor Talent Directory Export
-   * Strictly filters participants and profiles who have provided affirmative opt-in consent (share_with_sponsors === true).
+   * Current-edition opportunity export, authorized by purpose-specific current consent.
    */
-  async exportSponsorTalentDirectory(editionSlug?: string): Promise<string> {
+  async exportSponsorTalentDirectory(editionSlug = '2026'): Promise<string> {
     this.assertCanExecute();
-    const headers = [
-      'Candidate Name',
-      'Candidate Email',
-      'Phone Number',
-      'College / Institution',
-      'Degree',
-      'Graduation Year',
-      'Future Plan',
-      'Abroad Target Countries',
-      'Abroad Target Intake',
-      'Abroad Target Degree',
-      'Resume URL',
-      'LinkedIn Profile',
-      'GitHub Profile',
-      'Squad Public ID',
-      'Squad Name',
-      'Project Track / Problem Statement',
-      'Solution Medium',
-      'Consent Status',
-      'Registered At',
-    ];
-
-    const escapeCsv = (str: any) => {
-      if (str === null || str === undefined) return '""';
-      const s = String(str).replace(/"/g, '""');
-      return `"${s}"`;
-    };
-
-    const rows: string[] = [headers.join(',')];
-
-    if (this.isLive && this.client) {
-      // 1. Fetch opted-in participants
-      let pQuery = this.client
-        .from('participants')
-        .select(`
-          id,
-          name,
-          email,
-          phone,
-          college,
-          degree,
-          graduation_year,
-          is_captain,
-          share_with_sponsors,
-          created_at,
-          teams:team_id (
-            public_id,
-            team_name,
-            problem_statement_title,
-            solution_medium,
-            edition_slug,
-            status
-          )
-        `)
-        .eq('share_with_sponsors', true);
-
-      if (editionSlug) {
-        pQuery = pQuery.eq('edition_slug', editionSlug);
-      }
-
-      const { data: participants, error: pErr } = await pQuery;
-      if (pErr) console.warn('[SupabaseService] Error querying opted-in participants:', pErr.message);
-
-      // 2. Fetch all opted-in profiles
-      const { data: profiles, error: profErr } = await this.client
-        .from('profiles')
-        .select('id, email, full_name, phone, organization, linkedin_url, github_url, share_with_sponsors, future_plan, abroad_target_countries, abroad_target_intake, abroad_target_degree, resume_url, created_at')
-        .eq('share_with_sponsors', true);
-
-      if (profErr) console.warn('[SupabaseService] Error querying opted-in profiles:', profErr.message);
-
-      const profileMap = new Map<string, any>();
-      for (const pr of profiles || []) {
-        if (pr.email) {
-          profileMap.set(pr.email.toLowerCase().trim(), pr);
-        }
-      }
-
-      const seenEmails = new Set<string>();
-
-      for (const p of participants || []) {
-        const email = (p.email || '').toLowerCase().trim();
-        seenEmails.add(email);
-        const matchedProfile = profileMap.get(email);
-        const team = (p.teams as any) || {};
-
-        const abroadCountries = Array.isArray(matchedProfile?.abroad_target_countries)
-          ? matchedProfile.abroad_target_countries.join('; ')
-          : '';
-
-        rows.push([
-          escapeCsv(p.name || matchedProfile?.full_name || 'Builder'),
-          escapeCsv(email),
-          escapeCsv(p.phone || matchedProfile?.phone || ''),
-          escapeCsv(p.college || matchedProfile?.organization || ''),
-          escapeCsv(p.degree || ''),
-          escapeCsv(p.graduation_year || ''),
-          escapeCsv(matchedProfile?.future_plan || (p as any).future_plan || ''),
-          escapeCsv(abroadCountries),
-          escapeCsv(matchedProfile?.abroad_target_intake || ''),
-          escapeCsv(matchedProfile?.abroad_target_degree || ''),
-          escapeCsv(matchedProfile?.resume_url || ''),
-          escapeCsv(matchedProfile?.linkedin_url || ''),
-          escapeCsv(matchedProfile?.github_url || ''),
-          escapeCsv(team.public_id || ''),
-          escapeCsv(team.team_name || ''),
-          escapeCsv(team.problem_statement_title || ''),
-          escapeCsv(team.solution_medium || ''),
-          escapeCsv('Opted-In (DPDP Act 2023 Compliant)'),
-          escapeCsv(p.created_at || ''),
-        ].join(','));
-      }
-
-      // Also include opted-in profiles who might not be in participants table yet
-      for (const pr of profiles || []) {
-        const email = (pr.email || '').toLowerCase().trim();
-        if (!seenEmails.has(email)) {
-          seenEmails.add(email);
-          const abroadCountries = Array.isArray(pr.abroad_target_countries)
-            ? pr.abroad_target_countries.join('; ')
-            : '';
-
-          rows.push([
-            escapeCsv(pr.full_name || 'Builder'),
-            escapeCsv(email),
-            escapeCsv(pr.phone || ''),
-            escapeCsv(pr.organization || ''),
-            escapeCsv(''),
-            escapeCsv(''),
-            escapeCsv(pr.future_plan || ''),
-            escapeCsv(abroadCountries),
-            escapeCsv(pr.abroad_target_intake || ''),
-            escapeCsv(pr.abroad_target_degree || ''),
-            escapeCsv(pr.resume_url || ''),
-            escapeCsv(pr.linkedin_url || ''),
-            escapeCsv(pr.github_url || ''),
-            escapeCsv(''),
-            escapeCsv(''),
-            escapeCsv(''),
-            escapeCsv(''),
-            escapeCsv('Opted-In (DPDP Act 2023 Compliant)'),
-            escapeCsv(pr.created_at || ''),
-          ].join(','));
-        }
-      }
-
-      return rows.join('\n');
+    let participants: any[], profiles: any[], events: ConsentEvent[];
+    if (this.client) {
+      const results = await Promise.all([
+        this.client.from('participants').select('id,name,email,phone,college,degree,graduation_year,edition_slug').eq('edition_slug', editionSlug),
+        this.client.from('current_consent').select('subject_email,edition_slug,purpose,granted,notice_version,method,created_at').eq('edition_slug', editionSlug),
+      ]);
+      if (results.some(r => r.error)) throw new Error('Unable to build consent-filtered export');
+      participants = results[0].data || [];
+      events = (results[1].data || []) as ConsentEvent[];
+      const emails = participants.map(p => p.email);
+      if (emails.length) {
+        const { data, error } = await this.client.from('profiles').select('email,linkedin_url,github_url,future_plan,abroad_target_countries,abroad_target_intake,abroad_target_degree,resume_url').in('email', emails);
+        if (error) throw new Error('Unable to read export profiles');
+        profiles = data || [];
+      } else profiles = [];
+    } else {
+      participants = mockStorage.participants.filter(p => p.edition_slug === editionSlug);
+      profiles = mockStorage.profiles;
+      events = mockStorage.consentEvents;
     }
-
-    // Mock storage implementation for local test environments
-    const optedInParticipants = mockStorage.participants.filter(
-      (p: any) => Boolean(p.share_with_sponsors) && (!editionSlug || p.edition_slug === editionSlug)
-    );
-    const optedInProfiles = mockStorage.profiles.filter(
-      (p: any) => Boolean(p.share_with_sponsors)
-    );
-
-    const profileMap = new Map<string, any>();
-    for (const pr of optedInProfiles) {
-      const prEmail = (pr as any).email;
-      if (prEmail) {
-        profileMap.set(String(prEmail).toLowerCase().trim(), pr);
-      }
+    const csv = (value: unknown) => '"' + String(value ?? '').replace(/^[=+@\-\t\r]/, "'$&").replace(/"/g, '""') + '"';
+    const rows = [['Candidate Name','Candidate Email','Phone Number','College / Institution','Degree','Graduation Year','LinkedIn Profile','GitHub Profile','Resume URL','Future Plan','Abroad Target Countries','Abroad Target Intake','Abroad Target Degree','Consent Status']];
+    for (const p of participants) {
+      const current = currentConsent(events, p.email, editionSlug);
+      if (!hasConsent(current, 'event_processing') || !hasConsent(current, 'age_18_declaration')) continue;
+      const career = hasConsent(current, 'career_opportunities'), study = hasConsent(current, 'study_abroad_partners');
+      if (!career && !study) continue;
+      const profile = profiles.find(pr => pr.email.toLowerCase() === p.email.toLowerCase()) || {};
+      rows.push([p.name,p.email,p.phone,p.college,p.degree,p.graduation_year,profile.linkedin_url,profile.github_url,profile.resume_url,study ? profile.future_plan : '', study ? (profile.abroad_target_countries || []).join('; ') : '',study ? profile.abroad_target_intake : '',study ? profile.abroad_target_degree : '',[career && 'career_opportunities',study && 'study_abroad_partners'].filter(Boolean).join('; ')]);
     }
-
-    const seenEmails = new Set<string>();
-
-    for (const p of optedInParticipants) {
-      const email = String((p as any).email || '').toLowerCase().trim();
-      seenEmails.add(email);
-      const matchedProfile = profileMap.get(email);
-      const team = mockStorage.teams.find((t: any) => t.id === (p as any).team_id) as any || {};
-
-      const abroadCountries = Array.isArray(matchedProfile?.abroad_target_countries)
-        ? matchedProfile.abroad_target_countries.join('; ')
-        : '';
-
-      rows.push([
-        escapeCsv((p as any).name || matchedProfile?.full_name || 'Builder'),
-        escapeCsv(email),
-        escapeCsv((p as any).phone || matchedProfile?.phone || ''),
-        escapeCsv((p as any).college || matchedProfile?.organization || ''),
-        escapeCsv((p as any).degree || ''),
-        escapeCsv((p as any).graduation_year || ''),
-        escapeCsv(matchedProfile?.future_plan || (p as any).future_plan || ''),
-        escapeCsv(abroadCountries),
-        escapeCsv(matchedProfile?.abroad_target_intake || ''),
-        escapeCsv(matchedProfile?.abroad_target_degree || ''),
-        escapeCsv(matchedProfile?.resume_url || ''),
-        escapeCsv(matchedProfile?.linkedin_url || ''),
-        escapeCsv(matchedProfile?.github_url || ''),
-        escapeCsv(team.public_id || ''),
-        escapeCsv(team.team_name || ''),
-        escapeCsv(team.problem_statement_title || ''),
-        escapeCsv(team.solution_medium || ''),
-        escapeCsv('Opted-In (DPDP Act 2023 Compliant)'),
-        escapeCsv((p as any).created_at || ''),
-      ].join(','));
-    }
-
-    for (const pr of optedInProfiles) {
-      const email = String((pr as any).email || '').toLowerCase().trim();
-      if (!seenEmails.has(email)) {
-        seenEmails.add(email);
-        const abroadCountries = Array.isArray((pr as any).abroad_target_countries)
-          ? (pr as any).abroad_target_countries.join('; ')
-          : '';
-
-        rows.push([
-          escapeCsv((pr as any).full_name || 'Builder'),
-          escapeCsv(email),
-          escapeCsv((pr as any).phone || ''),
-          escapeCsv((pr as any).organization || ''),
-          escapeCsv(''),
-          escapeCsv(''),
-          escapeCsv((pr as any).future_plan || ''),
-          escapeCsv(abroadCountries),
-          escapeCsv((pr as any).abroad_target_intake || ''),
-          escapeCsv((pr as any).abroad_target_degree || ''),
-          escapeCsv((pr as any).resume_url || ''),
-          escapeCsv((pr as any).linkedin_url || ''),
-          escapeCsv((pr as any).github_url || ''),
-          escapeCsv(''),
-          escapeCsv(''),
-          escapeCsv(''),
-          escapeCsv(''),
-          escapeCsv('Opted-In (DPDP Act 2023 Compliant)'),
-          escapeCsv((pr as any).created_at || ''),
-        ].join(','));
-      }
-    }
-
-    return rows.join('\n');
+    return rows.map(row => row.map(csv).join(',')).join('\n');
   }
 
   async updateConfig(editionSlug: string, updates: Record<string, unknown>) {
@@ -1987,7 +1784,7 @@ export class DatabaseService {
             role: defaultRole,
             phone: params.phone,
             organization: params.organization,
-            share_with_sponsors: Boolean(params.shareWithSponsors),
+            share_with_sponsors: false,
             linkedin_url: params.linkedinUrl || null,
             github_url: params.githubUrl || null,
           },
@@ -2028,7 +1825,7 @@ export class DatabaseService {
               role: defaultRole,
               phone: params.phone,
               organization: params.organization,
-              share_with_sponsors: Boolean(params.shareWithSponsors),
+              share_with_sponsors: false,
               linkedin_url: params.linkedinUrl || null,
               github_url: params.githubUrl || null,
             },
@@ -2063,7 +1860,7 @@ export class DatabaseService {
           phone: params.phone || null,
           organization: params.organization || null,
           spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
-          share_with_sponsors: Boolean(params.shareWithSponsors),
+          share_with_sponsors: false,
           linkedin_url: params.linkedinUrl || null,
           github_url: params.githubUrl || null,
           updated_at: new Date().toISOString(),
@@ -2117,7 +1914,7 @@ export class DatabaseService {
       phone: params.phone || null,
       organization: params.organization || null,
       spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
-      share_with_sponsors: Boolean(params.shareWithSponsors),
+      share_with_sponsors: false,
       linkedin_url: params.linkedinUrl || null,
       github_url: params.githubUrl || null,
       created_at: new Date().toISOString(),

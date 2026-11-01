@@ -1,3 +1,4 @@
+import { requiredConsents, consentTestSalt } from './fixtures/dpdp.mjs';
 import { seedRoundFixture } from './helpers/jury-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +15,7 @@ import { onboarderRouter } from '../src/routes/onboarder.ts';
 const mockEnv = {
   USE_MOCK_STORAGE: 'true',
   ALLOW_MOCK_FOR_TESTS: 'true',
-  ENVIRONMENT: 'test',
+  ENVIRONMENT: 'test', CONSENT_HASH_SALT: consentTestSalt,
   EDITION_SLUG: '2026',
   ADMIN_API_TOKEN: 'test_super_secure_admin_token_length_32_plus_chars!',
   RAZORPAY_KEY_ID: 'rzp_test_roles',
@@ -40,7 +41,7 @@ test('Auth: Register new user succeeds and returns session & role', async () => 
       body: JSON.stringify({
         email,
         password: 'password123',
-        fullName: 'Captain Kirk',
+        fullName: 'Captain Kirk', consents: requiredConsents,
         role: 'captain',
         phone: '9876543210',
       }),
@@ -66,7 +67,7 @@ test('Auth: Duplicate registration is rejected with 409 Conflict', async () => {
       body: JSON.stringify({
         email,
         password: 'password123',
-        fullName: 'First Register',
+        fullName: 'First Register', consents: requiredConsents,
         role: 'participant',
       }),
     },
@@ -81,7 +82,7 @@ test('Auth: Duplicate registration is rejected with 409 Conflict', async () => {
       body: JSON.stringify({
         email,
         password: 'password123',
-        fullName: 'Second Register',
+        fullName: 'Second Register', consents: requiredConsents,
         role: 'participant',
       }),
     },
@@ -103,7 +104,7 @@ test('Auth: Login with valid public-registration credentials succeeds as partici
       body: JSON.stringify({
         email,
         password: 'securePassword123',
-        fullName: 'Login Tester',
+        fullName: 'Login Tester', consents: requiredConsents,
         // Public sign-up intentionally cannot create a staff account.
         role: 'judge',
       }),
@@ -141,7 +142,7 @@ test('Auth: Login with incorrect password returns 401 Unauthorized', async () =>
       body: JSON.stringify({
         email,
         password: 'correctPassword123',
-        fullName: 'Password Tester',
+        fullName: 'Password Tester', consents: requiredConsents,
       }),
     },
     mockEnv
@@ -176,7 +177,7 @@ test('Auth: GET /api/auth/me returns profile when authenticated, 401 when missin
       body: JSON.stringify({
         email,
         password: 'mypassword123',
-        fullName: 'Me Profile User',
+        fullName: 'Me Profile User', consents: requiredConsents,
         phone: '9988776655',
       }),
     },
@@ -206,7 +207,7 @@ test('Auth: Forgot password requests recovery link and reset password updates cr
       body: JSON.stringify({
         email,
         password: 'oldPassword123',
-        fullName: 'Forgot Password Tester',
+        fullName: 'Forgot Password Tester', consents: requiredConsents,
       }),
     },
     mockEnv
@@ -282,7 +283,7 @@ test('Role Guard: Judge endpoints reject participant role with 403 Forbidden', a
       body: JSON.stringify({
         email,
         password: 'password123',
-        fullName: 'Just a Builder',
+        fullName: 'Just a Builder', consents: requiredConsents,
         role: 'participant',
       }),
     },
@@ -303,7 +304,7 @@ test('Volunteer: manual participant check-in endpoint is unavailable', async () 
   const account = await db.signUpUser({
     email: `volunteer_${Date.now()}@example.com`,
     password: 'volunteerPassword123',
-    fullName: 'QR Desk Volunteer',
+    fullName: 'QR Desk Volunteer', consents: requiredConsents,
     role: 'volunteer',
   });
 
@@ -328,7 +329,7 @@ test('Volunteer: overview summary does not load the arrival roster', async () =>
   const account = await db.signUpUser({
     email: `volunteer_summary_${Date.now()}@example.com`,
     password: 'volunteerPassword123',
-    fullName: 'Volunteer Summary',
+    fullName: 'Volunteer Summary', consents: requiredConsents,
     role: 'volunteer',
   });
 
@@ -352,7 +353,7 @@ test('Onboarder: provisions a captain who can complete spot registration after p
   const onboarder = await db.signUpUser({
     email: `onboarder_${Date.now()}@example.com`,
     password: 'onboarderPassword123',
-    fullName: 'On-site Registration Desk',
+    fullName: 'On-site Registration Desk', consents: requiredConsents,
     role: 'onboarder',
   });
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -372,7 +373,7 @@ test('Onboarder: provisions a captain who can complete spot registration after p
         Authorization: `Bearer ${onboarder.session.access_token}`,
       },
       body: JSON.stringify({
-        fullName: 'Walk-in Captain', email: captainEmail, password: 'captainPassword123', phone: '9876543210', organization: 'Vayuthon Institute',
+        fullName: 'Walk-in Captain', consents: requiredConsents, email: captainEmail, password: 'captainPassword123', phone: '9876543210', organization: 'Vayuthon Institute',
       }),
     },
     mockEnv,
@@ -384,7 +385,7 @@ test('Onboarder: provisions a captain who can complete spot registration after p
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${captain.session.access_token}` },
     body: JSON.stringify({
-      teamName: `Walk-in Squad ${suffix}`, problemStatementTitle: 'Make on-site registration reliable', solutionMedium: 'software', captainConsent: true, preferredProvider: 'cash_on_site',
+      teamName: `Walk-in Squad ${suffix}`, problemStatementTitle: 'Make on-site registration reliable', solutionMedium: 'software', captainConsent: true, consents: requiredConsents, preferredProvider: 'cash_on_site',
       participants: [{ name: 'Walk-in Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
     }),
   }, mockEnv);
@@ -399,14 +400,14 @@ test('Cash-on-site squads receive no check-in pass until an onboarder confirms p
   const db = new DatabaseService(mockEnv);
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const onboarder = await db.signUpUser({
-    email: `cash_desk_${suffix}@example.com`, password: 'onboarderPassword123', fullName: 'Cash Desk', role: 'onboarder',
+    email: `cash_desk_${suffix}@example.com`, password: 'onboarderPassword123', fullName: 'Cash Desk', consents: requiredConsents, role: 'onboarder',
   });
   const volunteer = await db.signUpUser({
-    email: `cash_volunteer_${suffix}@example.com`, password: 'volunteerPassword123', fullName: 'Arrival Volunteer', role: 'volunteer',
+    email: `cash_volunteer_${suffix}@example.com`, password: 'volunteerPassword123', fullName: 'Arrival Volunteer', consents: requiredConsents, role: 'volunteer',
   });
   const captainEmail = `cash_captain_${suffix}@example.com`;
   const captain = await db.signUpUser({
-    email: captainEmail, password: 'captainPassword123', fullName: 'Cash Captain', role: 'captain', spotRegistrationAuthorized: true,
+    email: captainEmail, password: 'captainPassword123', fullName: 'Cash Captain', consents: requiredConsents, role: 'captain', spotRegistrationAuthorized: true,
   });
   await db.updateConfig('2026', {
     status: 'REGISTRATION_CLOSED', spot_registration_enabled: true, spot_registration_fee: 250, spot_registration_payment_mode: 'both',
@@ -416,7 +417,7 @@ test('Cash-on-site squads receive no check-in pass until an onboarder confirms p
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${captain.session.access_token}` },
     body: JSON.stringify({
-      teamName: `Cash-gated Squad ${suffix}`, problemStatementTitle: 'Gate QR passes on payment confirmation', solutionMedium: 'software', captainConsent: true, preferredProvider: 'cash_on_site',
+      teamName: `Cash-gated Squad ${suffix}`, problemStatementTitle: 'Gate QR passes on payment confirmation', solutionMedium: 'software', captainConsent: true, consents: requiredConsents, preferredProvider: 'cash_on_site',
       participants: [{ name: 'Cash Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
     }),
   }, mockEnv);
@@ -470,7 +471,7 @@ test('Squad: expired Cashfree payment can create a fresh checkout attempt', asyn
   const captain = await db.signUpUser({
     email: captainEmail,
     password: 'captainPassword123',
-    fullName: 'Retry Captain',
+    fullName: 'Retry Captain', consents: requiredConsents,
     role: 'captain',
     phone: '9876543210',
   });
@@ -487,7 +488,7 @@ test('Squad: expired Cashfree payment can create a fresh checkout attempt', asyn
     captainName: 'Retry Captain',
     captainEmail,
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Retry Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduation_year: 2026, is_captain: true }],
     fee: 999,
     orderId: `expired_order_${suffix}`,
@@ -521,7 +522,7 @@ test('Captain: pending Razorpay order can be reopened with secure checkout detai
   const captain = await db.signUpUser({
     email: captainEmail,
     password: 'captainPassword123',
-    fullName: 'Razorpay Retry Captain',
+    fullName: 'Razorpay Retry Captain', consents: requiredConsents,
     role: 'captain',
     phone: '9876543210',
   });
@@ -536,7 +537,7 @@ test('Captain: pending Razorpay order can be reopened with secure checkout detai
     captainName: 'Razorpay Retry Captain',
     captainEmail,
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Razorpay Retry Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduation_year: 2026, is_captain: true }],
     fee: 999,
     orderId,
@@ -585,14 +586,14 @@ test('Onboarder: dashboard portal setting permits spot checkout without the lega
   const db = new DatabaseService(mockEnv);
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const captainEmail = `portal_walkin_${suffix}@example.com`;
-  const captain = await db.signUpUser({ email: captainEmail, password: 'captainPassword123', fullName: 'Portal Walk-in Captain', role: 'captain', spotRegistrationAuthorized: true });
+  const captain = await db.signUpUser({ email: captainEmail, password: 'captainPassword123', fullName: 'Portal Walk-in Captain', consents: requiredConsents, role: 'captain', spotRegistrationAuthorized: true });
   await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED', spot_registration_enabled: true, spot_registration_fee: 250, spot_registration_payment_mode: 'both' });
 
   const response = await app.request('/api/squad/spot-register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${captain.session.access_token}` },
     body: JSON.stringify({
-      teamName: `Portal Walk-in Squad ${suffix}`, problemStatementTitle: 'Verify dashboard-controlled portal checkout', solutionMedium: 'software', captainConsent: true, preferredProvider: 'razorpay',
+      teamName: `Portal Walk-in Squad ${suffix}`, problemStatementTitle: 'Verify dashboard-controlled portal checkout', solutionMedium: 'software', captainConsent: true, consents: requiredConsents, preferredProvider: 'razorpay',
       participants: [{ name: 'Portal Walk-in Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
     }),
   }, mockEnv);
@@ -606,7 +607,7 @@ test('Onboarder: dashboard portal setting permits spot checkout without the lega
 test('Onboarder: participant cannot use staff-only spot registration', async () => {
   const db = new DatabaseService(mockEnv);
   const participant = await db.signUpUser({
-    email: `spot_builder_${Date.now()}@example.com`, password: 'builderPassword123', fullName: 'Builder', role: 'participant',
+    email: `spot_builder_${Date.now()}@example.com`, password: 'builderPassword123', fullName: 'Builder', consents: requiredConsents, role: 'participant',
   });
   const response = await app.request('/api/onboarder/config', {
     headers: { Authorization: `Bearer ${participant.session.access_token}` },
@@ -617,7 +618,7 @@ test('Onboarder: participant cannot use staff-only spot registration', async () 
 test('Visitor ledger: onboarder and admin see separate cash and UPI totals', async () => {
   const db = new DatabaseService(mockEnv);
   const onboarder = await db.signUpUser({
-    email: `visitor_desk_${Date.now()}@example.com`, password: 'onboarderPassword123', fullName: 'Visitor Desk', role: 'onboarder',
+    email: `visitor_desk_${Date.now()}@example.com`, password: 'onboarderPassword123', fullName: 'Visitor Desk', consents: requiredConsents, role: 'onboarder',
   });
   await db.updateConfig('2026', { visitor_payment_required: true, visitor_fee: 100, visitor_payment_mode: 'both' });
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${onboarder.session.access_token}` };
@@ -643,7 +644,7 @@ test('Visitor ledger: onboarder and admin see separate cash and UPI totals', asy
 test('Visitor registration: dashboard closure blocks onboarder admissions', async () => {
   const db = new DatabaseService(mockEnv);
   const onboarder = await db.signUpUser({
-    email: `visitor_closed_${Date.now()}@example.com`, password: 'onboarderPassword123', fullName: 'Closed Visitor Desk', role: 'onboarder',
+    email: `visitor_closed_${Date.now()}@example.com`, password: 'onboarderPassword123', fullName: 'Closed Visitor Desk', consents: requiredConsents, role: 'onboarder',
   });
   await db.updateConfig('2026', { visitor_registration_enabled: false });
 
@@ -651,7 +652,7 @@ test('Visitor registration: dashboard closure blocks onboarder admissions', asyn
     const response = await app.request('/api/onboarder/visitors', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${onboarder.session.access_token}` },
-      body: JSON.stringify({ fullName: 'Closed Admission Visitor' }),
+      body: JSON.stringify({ fullName: 'Closed Admission Visitor' }), consents: requiredConsents,
     }, mockEnv);
     assert.equal(response.status, 403);
     const body = await response.json();
@@ -666,15 +667,15 @@ test('Volunteer: can verify a visitor admission without visitor desk access', as
   await db.updateConfig('2026', { visitor_registration_enabled: true, visitor_payment_required: false });
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const onboarder = await db.signUpUser({
-    email: `visitor_onboarder_${suffix}@example.com`, password: 'onboarderPassword123', fullName: 'Visitor Onboarder', role: 'onboarder',
+    email: `visitor_onboarder_${suffix}@example.com`, password: 'onboarderPassword123', fullName: 'Visitor Onboarder', consents: requiredConsents, role: 'onboarder',
   });
   const volunteer = await db.signUpUser({
-    email: `visitor_volunteer_${suffix}@example.com`, password: 'volunteerPassword123', fullName: 'Visitor Volunteer', role: 'volunteer',
+    email: `visitor_volunteer_${suffix}@example.com`, password: 'volunteerPassword123', fullName: 'Visitor Volunteer', consents: requiredConsents, role: 'volunteer',
   });
   const registration = await app.request('/api/onboarder/visitors', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${onboarder.session.access_token}` },
-    body: JSON.stringify({ fullName: 'Verified Visitor' }),
+    body: JSON.stringify({ fullName: 'Verified Visitor' }), consents: requiredConsents,
   }, mockEnv);
   assert.equal(registration.status, 201);
   const registeredVisitor = await registration.json();
@@ -701,8 +702,8 @@ test('Volunteer: can verify a visitor admission without visitor desk access', as
 test('Coordinator: sees only assigned work and can report incidents', async () => {
   const db = new DatabaseService(mockEnv);
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-  const coordinator = await db.signUpUser({ email: `coordinator_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Venue Coordinator', role: 'coordinator' });
-  const anotherCoordinator = await db.signUpUser({ email: `coordinator_other_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Other Coordinator', role: 'coordinator' });
+  const coordinator = await db.signUpUser({ email: `coordinator_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Venue Coordinator', consents: requiredConsents, role: 'coordinator' });
+  const anotherCoordinator = await db.signUpUser({ email: `coordinator_other_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Other Coordinator', consents: requiredConsents, role: 'coordinator' });
   const assignment = await db.createCoordinatorAssignment({ editionSlug: '2026', coordinatorId: coordinator.user.id, assignmentType: 'zone', zone: 'Registration desk', instructions: 'Keep the registration queue moving.', createdBy: coordinator.user.id });
   await db.createCoordinatorAssignment({ editionSlug: '2026', coordinatorId: anotherCoordinator.user.id, assignmentType: 'resources', zone: 'Stage', instructions: 'Check projector availability.', createdBy: anotherCoordinator.user.id });
 
@@ -726,7 +727,7 @@ test('Coordinator: sees only assigned work and can report incidents', async () =
 test('Coordinator workstreams restrict operations and permit content publication', async () => {
   const db = new DatabaseService(mockEnv);
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-  const contentCoordinator = await db.signUpUser({ email: `content_coord_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Content Coordinator', role: 'coordinator' });
+  const contentCoordinator = await db.signUpUser({ email: `content_coord_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Content Coordinator', consents: requiredConsents, role: 'coordinator' });
   await db.setCoordinatorCapabilities(contentCoordinator.user.id, { canManageOperations: false, canManageContent: true });
   const coordinatorHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${contentCoordinator.session.access_token}` };
 
@@ -752,8 +753,8 @@ test('Coordinator workstreams restrict operations and permit content publication
 test('Admin: can reassign and unassign coordinator tasks', async () => {
   const db = new DatabaseService(mockEnv);
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-  const first = await db.signUpUser({ email: `admin_coord_a_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'First Coordinator', role: 'coordinator' });
-  const second = await db.signUpUser({ email: `admin_coord_b_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Second Coordinator', role: 'coordinator' });
+  const first = await db.signUpUser({ email: `admin_coord_a_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'First Coordinator', consents: requiredConsents, role: 'coordinator' });
+  const second = await db.signUpUser({ email: `admin_coord_b_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Second Coordinator', consents: requiredConsents, role: 'coordinator' });
   const assignment = await db.createCoordinatorAssignment({ editionSlug: '2026', coordinatorId: first.user.id, assignmentType: 'shift', zone: 'Main hall', instructions: 'Cover the opening shift.', createdBy: first.user.id });
   const adminHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` };
 
@@ -770,7 +771,7 @@ test('Admin: can reassign and unassign coordinator tasks', async () => {
 test('Admin: can create an unassigned coordinator task before assigning it', async () => {
   const db = new DatabaseService(mockEnv);
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-  const coordinator = await db.signUpUser({ email: `admin_queue_coord_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Queue Coordinator', role: 'coordinator' });
+  const coordinator = await db.signUpUser({ email: `admin_queue_coord_${suffix}@example.com`, password: 'coordinatorPassword123', fullName: 'Queue Coordinator', consents: requiredConsents, role: 'coordinator' });
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` };
   const created = await app.request('/api/admin/coordinator-assignments', { method: 'POST', headers, body: JSON.stringify({ assignmentType: 'resources', zone: 'Main hall', instructions: 'Prepare spare extension boards.' }) }, mockEnv);
   assert.equal(created.status, 201);
@@ -795,7 +796,7 @@ test('Judge: scoring is blocked until FINAL_JURY and a jury assignment exist', a
   const provisioned = await db.signUpUser({
     email,
     password: 'judgePassword123',
-    fullName: 'Dr. Jane Judge',
+    fullName: 'Dr. Jane Judge', consents: requiredConsents,
     role: 'judge',
   });
   const { session } = provisioned;
@@ -871,11 +872,11 @@ test('Admin: Can list all registered user profiles and update roles', async () =
 test('Admin: registration detail shows staff assignments and submitted jury scorecards', async () => {
   const db = new DatabaseService(mockEnv);
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-  const mentor = await db.signUpUser({ email: `mentor_${suffix}@example.com`, password: 'mentorPassword123', fullName: 'Mentor Visible', role: 'mentor' });
-  const judge = await db.signUpUser({ email: `judge_${suffix}@example.com`, password: 'judgePassword123', fullName: 'Judge Visible', role: 'judge' });
+  const mentor = await db.signUpUser({ email: `mentor_${suffix}@example.com`, password: 'mentorPassword123', fullName: 'Mentor Visible', consents: requiredConsents, role: 'mentor' });
+  const judge = await db.signUpUser({ email: `judge_${suffix}@example.com`, password: 'judgePassword123', fullName: 'Judge Visible', consents: requiredConsents, role: 'judge' });
   const team = await db.createTeamAtomic({
     editionSlug: '2026', teamName: `Visible Assignments ${suffix}`, problemStatement: 'Make assignments auditable', solutionMedium: 'software',
-    captainName: 'Visible Captain', captainEmail: `captain_${suffix}@example.com`, captainPhone: '9876543210', captainConsent: true,
+    captainName: 'Visible Captain', captainEmail: `captain_${suffix}@example.com`, captainPhone: '9876543210', captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Visible Captain', email: `captain_${suffix}@example.com`, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduation_year: 2026, is_captain: true }],
     fee: 0, orderId: null, provider: 'mock',
   });
@@ -918,9 +919,9 @@ test('Squad Roster: Team captain can edit any member, non-captain can only edit 
   const member2Email = `member2_${suffix}@example.com`;
 
   // Register Captain & Member Accounts
-  const capUser = await db.signUpUser({ email: capEmail, password: 'password123', fullName: 'Squad Captain', role: 'captain' });
-  const member1User = await db.signUpUser({ email: member1Email, password: 'password123', fullName: 'Teammate One', role: 'participant' });
-  const member2User = await db.signUpUser({ email: member2Email, password: 'password123', fullName: 'Teammate Two', role: 'participant' });
+  const capUser = await db.signUpUser({ email: capEmail, password: 'password123', fullName: 'Squad Captain', consents: requiredConsents, role: 'captain' });
+  const member1User = await db.signUpUser({ email: member1Email, password: 'password123', fullName: 'Teammate One', consents: requiredConsents, role: 'participant' });
+  const member2User = await db.signUpUser({ email: member2Email, password: 'password123', fullName: 'Teammate Two', consents: requiredConsents, role: 'participant' });
 
   // Create squad with captain and 2 teammates
   const createdTeam = await db.createTeamAtomic({
@@ -931,7 +932,7 @@ test('Squad Roster: Team captain can edit any member, non-captain can only edit 
     captainName: 'Squad Captain',
     captainEmail: capEmail,
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [
       { name: 'Squad Captain', email: capEmail, phone: '9876543210', college: 'CIT', degree: 'B.Tech', graduation_year: 2026, is_captain: true },
       { name: 'Teammate One', email: member1Email, phone: '9876543211', college: 'CIT', degree: 'B.Tech', graduation_year: 2026, is_captain: false },

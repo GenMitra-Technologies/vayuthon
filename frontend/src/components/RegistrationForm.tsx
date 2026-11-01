@@ -1,3 +1,4 @@
+import { allChoices, type ConsentChoices } from '../../../shared/consent';
 import React, { useState, useEffect } from 'react';
 import type {
   Participant,
@@ -43,7 +44,7 @@ export default function RegistrationForm({
   const [theme, setTheme] = useState('Open Innovation');
   const [referralCode, setReferralCode] = useState('');
   const [consent, setConsent] = useState(false);
-  const [shareWithSponsors, setShareWithSponsors] = useState(false);
+  const [consents, setConsents] = useState<ConsentChoices>({});
   const [gateways, setGateways] = useState<Array<'razorpay' | 'cashfree'>>(
     propGateways || ['razorpay', 'cashfree']
   );
@@ -236,6 +237,7 @@ export default function RegistrationForm({
       setCurrentStep(2);
       return;
     }
+    if (!consents.event_processing || !consents.age_18_declaration) { setErrorMsg('Please agree to event processing and confirm you are 18 or older.'); return; }
     if (!consent) {
       setErrorMsg('Please confirm Captain authorization by checking the verification box.');
       return;
@@ -256,6 +258,7 @@ export default function RegistrationForm({
         problemStatementTitle: problemTitle.trim(),
         solutionMedium,
         captainConsent: true,
+        consents: allChoices(consents),
         hardwareDetails: hardwareDetails.trim() || undefined,
         preferredProvider,
         theme: theme.trim() || undefined,
@@ -271,7 +274,7 @@ export default function RegistrationForm({
           isCaptain: p.isCaptain,
           theme: theme.trim() || undefined,
           referralCode: referralCode.trim() || undefined,
-          shareWithSponsors: shareWithSponsors,
+
         })),
       };
 
@@ -517,8 +520,8 @@ export default function RegistrationForm({
           setPreferredProvider={setPreferredProvider}
           consent={consent}
           setConsent={setConsent}
-          shareWithSponsors={shareWithSponsors}
-          setShareWithSponsors={setShareWithSponsors}
+          consents={consents}
+          setConsents={setConsents}
           loading={loading}
           onSubmit={handleSubmit}
           onBack={() => setCurrentStep(2)}

@@ -1,3 +1,6 @@
+import { consentEvents, consentEvidence } from '../services/consent.ts';
+import { allChoices } from '../../../shared/consent.ts';
+import { ConsentChoicesSchema } from '../types/index.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
@@ -38,6 +41,7 @@ authRouter.post('/register', async (c) => {
   }
 
   const input = parseResult.data;
+  const evidence = await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT);
   const db = new DatabaseService(c.env);
 
   try {
@@ -51,12 +55,13 @@ authRouter.post('/register', async (c) => {
       role: input.role === 'captain' ? 'captain' : 'participant',
       phone: input.phone,
       organization: input.organization,
-      shareWithSponsors: input.shareWithSponsors,
+      shareWithSponsors: false,
       linkedinUrl: input.linkedinUrl,
       githubUrl: input.githubUrl,
       autoConfirm: isTestEnv,
     });
 
+    await db.recordConsentEvents(consentEvents(input.email, c.env.EDITION_SLUG || '2026', allChoices(input.consents), 'self_web', evidence, result.user.id));
     return c.json(
       {
         success: true,
@@ -299,6 +304,7 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
     return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
   }
 
+  if (body.consents !== undefined && !ConsentChoicesSchema.safeParse(body.consents).success) return c.json({ success: false, error: 'Invalid consent choices' }, 400);
   const allowedUpdates: Record<string, unknown> = {};
   if (typeof body.fullName === 'string' && body.fullName.trim().length >= 2) {
     allowedUpdates.full_name = body.fullName.trim();
@@ -311,9 +317,6 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
   }
   if (typeof body.organization === 'string') {
     allowedUpdates.organization = body.organization.trim();
-  }
-  if (typeof body.shareWithSponsors === 'boolean') {
-    allowedUpdates.share_with_sponsors = body.shareWithSponsors;
   }
   if (typeof body.linkedinUrl === 'string') {
     allowedUpdates.linkedin_url = body.linkedinUrl.trim();
@@ -340,21 +343,10 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
   const db = new DatabaseService(c.env);
   const updated = await db.updateProfile(user.id, allowedUpdates);
 
-  // If user has participant records matching their email, also keep consent & future plans synchronized
-  if (user.email && (allowedUpdates.share_with_sponsors !== undefined || allowedUpdates.future_plan !== undefined || allowedUpdates.resume_url !== undefined)) {
-    try {
-      const pUpdates: Record<string, unknown> = {};
-      if (allowedUpdates.share_with_sponsors !== undefined) pUpdates.share_with_sponsors = allowedUpdates.share_with_sponsors;
-      if (allowedUpdates.future_plan !== undefined) pUpdates.future_plan = allowedUpdates.future_plan;
-      if (allowedUpdates.abroad_target_countries !== undefined) pUpdates.abroad_target_countries = allowedUpdates.abroad_target_countries;
-      if (allowedUpdates.abroad_target_intake !== undefined) pUpdates.abroad_target_intake = allowedUpdates.abroad_target_intake;
-      if (allowedUpdates.abroad_target_degree !== undefined) pUpdates.abroad_target_degree = allowedUpdates.abroad_target_degree;
-      if (allowedUpdates.resume_url !== undefined) pUpdates.resume_url = allowedUpdates.resume_url;
-
-      await db.syncProfileToParticipant(user.email, pUpdates);
-    } catch (syncErr: any) {
-      console.warn('[authRouter] Could not sync profile updates to participants table:', syncErr?.message);
-    }
+  if (body.consents !== undefined) {
+    const parsed = ConsentChoicesSchema.safeParse(body.consents);
+    if (!parsed.success) return c.json({ success: false, error: 'Invalid consent choices' }, 400);
+    await db.recordConsentEvents(consentEvents(user.email, c.env.EDITION_SLUG || '2026', parsed.data, 'self_web', await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT), user.id));
   }
 
   return c.json({

@@ -1,3 +1,4 @@
+import { requiredConsents, consentTestSalt } from './fixtures/dpdp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
@@ -12,7 +13,7 @@ import { judgeRouter } from '../src/routes/judge.ts';
 const mockEnv = {
   USE_MOCK_STORAGE: 'true',
   ALLOW_MOCK_FOR_TESTS: 'true',
-  ENVIRONMENT: 'test',
+  ENVIRONMENT: 'test', CONSENT_HASH_SALT: consentTestSalt,
   EDITION_SLUG: '2026',
   ADMIN_API_TOKEN: 'test_super_secure_admin_token_length_32_plus_chars!',
 };
@@ -32,7 +33,7 @@ async function registerTestUser(email, role = 'participant', name = 'Test User')
       body: JSON.stringify({
         email,
         password: 'password123',
-        fullName: name,
+        fullName: name, consents: requiredConsents,
         role,
         phone: '9876543210',
       }),
@@ -62,7 +63,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     const result = await db.signUpUser({
       email,
       password: 'judgePassword123',
-      fullName: name,
+      fullName: name, consents: requiredConsents,
       role: 'judge',
     });
     return { user: result.user, token: result.session.access_token };
@@ -124,7 +125,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     captainName: 'Captain Drone AI',
     captainEmail: cap1.user.email,
     captainPhone: '9876543211',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     provider: 'free_exemption',
     fee: 0,
     orderId: null,
@@ -151,7 +152,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     captainName: 'Captain SecureNet',
     captainEmail: cap2.user.email,
     captainPhone: '9876543212',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     provider: 'free_exemption',
     fee: 0,
     orderId: null,
@@ -178,7 +179,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     captainName: 'Captain GreenAgro',
     captainEmail: cap3.user.email,
     captainPhone: '9876543213',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     provider: 'free_exemption',
     fee: 0,
     orderId: null,
@@ -278,7 +279,7 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     const conflictedJudge = await db.signUpUser({
       email: `conflict_${Date.now()}@example.com`,
       password: 'password123',
-      fullName: 'Prof. Madras Alum',
+      fullName: 'Prof. Madras Alum', consents: requiredConsents,
       role: 'judge',
       organization: 'IIT Madras',
     });

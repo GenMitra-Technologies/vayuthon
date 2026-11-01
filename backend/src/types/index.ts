@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+export const ConsentChoicesSchema = z.object({
+  event_processing: z.boolean().optional(), college_sharing: z.boolean().optional(),
+  career_opportunities: z.boolean().optional(), study_abroad_partners: z.boolean().optional(),
+  event_media: z.boolean().optional(), age_18_declaration: z.boolean().optional(),
+}).strict();
+export const RequiredConsentSchema = ConsentChoicesSchema.extend({ event_processing: z.literal(true), age_18_declaration: z.literal(true) });
+export const PrivacyConsentInputSchema = z.object({ purposes: ConsentChoicesSchema.refine(c => Object.keys(c).length > 0, 'Choose at least one purpose') }).strict();
+
+
 // ============================================================================
 // Registration Schemas (Captain-Only Model)
 // ============================================================================
@@ -31,7 +40,6 @@ export const ParticipantInputSchema = z.object({
   isCaptain: z.boolean().default(false),
   theme: z.string().optional(),
   referralCode: z.string().max(50).optional(),
-  shareWithSponsors: z.boolean().default(false).optional(),
 });
 
 export const RegisterTeamInputSchema = z.object({
@@ -41,6 +49,7 @@ export const RegisterTeamInputSchema = z.object({
   solutionMedium: z.enum(['software', 'hardware', 'hybrid', 'deeptech_other']).default('hybrid'),
   theme: z.string().default('Open Innovation'),
   referralCode: z.string().max(50).optional(),
+  consents: RequiredConsentSchema,
   captainConsent: z.literal(true, {
     errorMap: () => ({ message: 'Captain must confirm accuracy and participant consent.' }),
   }),
@@ -71,7 +80,6 @@ export const UpdateParticipantInputSchema = z.object({
   college: z.string().min(2, 'College name required').max(200).optional(),
   degree: z.string().min(2, 'Degree required').max(100).optional(),
   graduationYear: z.number().int().min(2024).max(2032).optional(),
-  shareWithSponsors: z.boolean().optional(),
 });
 
 export const AddParticipantInputSchema = z.object({
@@ -81,7 +89,6 @@ export const AddParticipantInputSchema = z.object({
   college: z.string().min(2, 'College name required').max(200),
   degree: z.string().min(2, 'Degree required').max(100),
   graduationYear: z.number().int().min(2024).max(2032),
-  shareWithSponsors: z.boolean().default(false).optional(),
 });
 
 export type UpdateParticipantInput = z.infer<typeof UpdateParticipantInputSchema>;
@@ -185,13 +192,13 @@ export const APP_ROLES = ['admin', 'judge', 'mentor', 'captain', 'participant', 
 export type AppRole = (typeof APP_ROLES)[number];
 
 export const RegisterUserInputSchema = z.object({
+  consents: RequiredConsentSchema,
   email: z.string().email('Invalid email address').toLowerCase().trim(),
   password: z.string().min(8, 'Password must be at least 8 characters').max(100),
   fullName: z.string().min(2, 'Full name must be at least 2 characters').max(100).trim(),
   phone: z.string().min(10, 'Phone must be at least 10 digits').max(15).optional(),
   role: z.enum(['admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'coordinator']).default('participant'),
   organization: z.string().max(150).optional(),
-  shareWithSponsors: z.boolean().default(false).optional(),
   linkedinUrl: z.string().url('Invalid LinkedIn URL').max(300).optional().or(z.literal('')),
   githubUrl: z.string().url('Invalid GitHub URL').max(300).optional().or(z.literal('')),
 });

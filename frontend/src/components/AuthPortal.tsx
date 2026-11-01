@@ -1,3 +1,4 @@
+import { allChoices, type ConsentChoices } from '../../../shared/consent';
 import React, { useState } from 'react';
 import {
   validateEmail,
@@ -22,7 +23,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
   const [organization, setOrganization] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState('');
   const [githubUrl, setGithubUrl] = useState('');
-  const [shareWithSponsors, setShareWithSponsors] = useState(false);
+  const [consents, setConsents] = useState<ConsentChoices>({});
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -212,6 +213,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
       }
     }
 
+    if (!consents.event_processing || !consents.age_18_declaration) { setErrorMsg('Agree to event processing and confirm you are 18 or older.'); setLoading(false); return; }
     try {
       const res = await fetch(`${apiBase}/api/auth/register`, {
         method: 'POST',
@@ -223,7 +225,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
           phone: phone.trim() || undefined,
           role,
           organization: organization.trim() || undefined,
-          shareWithSponsors,
+          consents: allChoices(consents),
           linkedinUrl: linkedinUrl.trim() || undefined,
           githubUrl: githubUrl.trim() || undefined,
         }),
@@ -433,8 +435,8 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
             setRole={setRole}
             organization={organization}
             setOrganization={setOrganization}
-            shareWithSponsors={shareWithSponsors}
-            setShareWithSponsors={setShareWithSponsors}
+            consents={consents}
+            setConsents={setConsents}
             loading={loading}
             onSubmit={handleRegister}
           />

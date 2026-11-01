@@ -1,3 +1,4 @@
+import { requiredConsents, consentTestSalt } from './fixtures/dpdp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../src/index.ts';
@@ -20,7 +21,7 @@ test('Leaderboard & Colleges Suite', async (t) => {
     ADMIN_API_TOKEN: ADMIN_TOKEN,
     ALLOW_SIMULATED_PAYMENTS: 'true',
     USE_MOCK_STORAGE: 'true',
-    ENVIRONMENT: 'test',
+    ENVIRONMENT: 'test', CONSENT_HASH_SALT: consentTestSalt,
   };
 
   // Reset relevant mockStorage
@@ -122,7 +123,7 @@ test('Leaderboard & Colleges Suite', async (t) => {
           problemStatementTitle: 'Multi-node telemetry mesh for agricultural sensing',
           solutionMedium: 'hybrid',
           theme: 'Agriculture & Rural Development',
-          captainConsent: true,
+          captainConsent: true, consents: requiredConsents,
           preferredProvider: 'free_exemption',
           participants: [
             {

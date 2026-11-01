@@ -1,3 +1,4 @@
+import MyPrivacy from '../../privacy/MyPrivacy';
 import React, { useState, useEffect } from 'react';
 import type { AuthUser } from '../types';
 
@@ -90,7 +91,6 @@ export default function ProfileWorkspace({
         linkedinUrl: linkedinUrl.trim(),
         githubUrl: githubUrl.trim(),
         resumeUrl: resumeUrl.trim(),
-        shareWithSponsors: Boolean(shareWithSponsors),
       };
 
       const res = await fetch(`${apiBase}/api/auth/profile`, {
@@ -119,7 +119,6 @@ export default function ProfileWorkspace({
         linkedinUrl: linkedinUrl.trim(),
         githubUrl: githubUrl.trim(),
         resumeUrl: resumeUrl.trim(),
-        shareWithSponsors: Boolean(shareWithSponsors),
       });
     } catch (err: any) {
       setErrorMsg(err.message || 'Unable to save profile.');
@@ -130,6 +129,7 @@ export default function ProfileWorkspace({
 
   return (
     <section className="dash-card" style={{ maxWidth: '960px' }}>
+      <MyPrivacy apiBase={apiBase} token={token} />
       {/* Header */}
       <div style={{ marginBottom: '16px' }}>
         <p className="dash-eyebrow" style={{ margin: 0 }}>// BUILDER PROFILE</p>
@@ -428,26 +428,6 @@ export default function ProfileWorkspace({
               />
             </div>
           </div>
-        </div>
-
-        {/* Section 4: Consent Checkbox */}
-        <div style={{
-          background: '#FFF7ED',
-          border: '1px solid #FED7AA',
-          borderRadius: '8px',
-          padding: '11px 14px',
-        }}>
-          <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={shareWithSponsors}
-              onChange={(e) => setShareWithSponsors(e.target.checked)}
-              style={{ marginTop: '2px', width: '15px', height: '15px', cursor: 'pointer', flexShrink: 0 }}
-            />
-            <span style={{ fontSize: '12px', lineHeight: 1.5, color: '#9A3412', fontWeight: 500 }}>
-              Yes, share my profile & aspirations with VAYUTHON official sponsors and education partners to be considered for hiring, cash grants, and study abroad scholarships.
-            </span>
-          </label>
         </div>
 
         {/* Submit Action */}

@@ -1,3 +1,4 @@
+import { requiredConsents, consentTestSalt } from './fixtures/dpdp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -16,7 +17,7 @@ import {
 
 const mockEnv = {
   EDITION_SLUG: '2026',
-  ENVIRONMENT: 'test',
+  ENVIRONMENT: 'test', CONSENT_HASH_SALT: consentTestSalt,
   USE_MOCK_STORAGE: 'true',
   ADMIN_API_TOKEN: 'super_secret_admin_token_2026_xyz',
   RAZORPAY_KEY_ID: 'rzp_test_sample',
@@ -504,7 +505,7 @@ test('GET /api/admin/export/sponsor-talent/csv respects DPDP consent and exports
         email: 'optin.builder@domain.org',
         password: 'Password123!',
         fullName: 'Consenting Builder',
-        shareWithSponsors: true,
+        consents: { ...requiredConsents, career_opportunities: true },
         linkedinUrl: 'https://linkedin.com/in/consenting-builder',
         githubUrl: 'https://github.com/consenting-builder',
       }),
@@ -522,7 +523,7 @@ test('GET /api/admin/export/sponsor-talent/csv respects DPDP consent and exports
       body: JSON.stringify({
         email: 'private.builder@domain.org',
         password: 'Password123!',
-        fullName: 'Private Builder',
+        fullName: 'Private Builder', consents: requiredConsents,
         shareWithSponsors: false,
       }),
     },
@@ -530,6 +531,8 @@ test('GET /api/admin/export/sponsor-talent/csv respects DPDP consent and exports
   );
   assert.equal(regUserBRes.status, 201);
 
+  const { mockStorage } = await import('../src/services/supabase.ts');
+  mockStorage.participants.push({ id: crypto.randomUUID(), edition_slug: '2026', name: 'Consenting Builder', email: 'optin.builder@domain.org', phone: '9876543210', college: 'Test College', degree: 'BTech', graduation_year: 2026 });
   // 4. Admin exports sponsor talent book
   const resTalentCsv = await app.request(
     '/api/admin/export/sponsor-talent/csv',
@@ -544,7 +547,7 @@ test('GET /api/admin/export/sponsor-talent/csv respects DPDP consent and exports
   assert.ok(talentCsvText.includes('Consenting Builder'));
   assert.ok(talentCsvText.includes('optin.builder@domain.org'));
   assert.ok(talentCsvText.includes('https://linkedin.com/in/consenting-builder'));
-  assert.ok(talentCsvText.includes('Opted-In (DPDP Act 2023 Compliant)'));
+  assert.ok(talentCsvText.includes('career_opportunities'));
   assert.ok(!talentCsvText.includes('private.builder@domain.org'));
   assert.ok(!talentCsvText.includes('Private Builder'));
 });
@@ -562,7 +565,7 @@ test('POST /api/registrations rejects invalid payload without captain', async ()
         editionSlug: '2026',
         teamName: 'Innovators No Captain',
         problemStatementTitle: 'Drone based irrigation',
-        captainConsent: true,
+        captainConsent: true, consents: requiredConsents,
         participants: [
           {
             name: 'John Doe',
@@ -591,7 +594,7 @@ test('POST /api/registrations rejects duplicate emails within same squad', async
         editionSlug: '2026',
         teamName: 'Duplicate Members Squad',
         problemStatementTitle: 'Smart mesh network for rescue',
-        captainConsent: true,
+        captainConsent: true, consents: requiredConsents,
         participants: [
           {
             name: 'Alice',
@@ -633,7 +636,7 @@ test('POST /api/registrations rejects registration when status is REGISTRATION_C
         editionSlug: '2026',
         teamName: 'Late Squad',
         problemStatementTitle: 'Edge computing mesh network',
-        captainConsent: true,
+        captainConsent: true, consents: requiredConsents,
         participants: [
           {
             name: 'Late Captain',
@@ -667,7 +670,7 @@ test('POST /api/registrations rejects checkout with 403 when public checkout is 
         editionSlug: '2026',
         teamName: 'Attempted Paid Squad',
         problemStatementTitle: 'Smart drone sensor network',
-        captainConsent: true,
+        captainConsent: true, consents: requiredConsents,
         participants: [
           {
             name: 'Payer One',
@@ -707,7 +710,7 @@ test('POST /api/registrations rejects a gateway disabled by event administration
       editionSlug: '2026',
       teamName: 'Blocked Gateway Squad',
       problemStatementTitle: 'Energy-efficient campus grid monitoring',
-      captainConsent: true,
+      captainConsent: true, consents: requiredConsents,
       preferredProvider: 'razorpay',
       participants: [{ name: 'Gateway Tester', email: 'gateway.tester@example.com', phone: '9876543210', college: 'University', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
     }),
@@ -733,7 +736,7 @@ test('POST /api/registrations creates team atomically when public checkout is en
         teamName: 'AeroBuilders Beta',
         problemStatementTitle: 'Autonomous high-voltage line inspection drone with edge vision',
         solutionMedium: 'hybrid',
-        captainConsent: true,
+        captainConsent: true, consents: requiredConsents,
         preferredProvider: 'razorpay',
         participants: [
           {
@@ -776,7 +779,7 @@ test('POST /api/registrations rejects duplicate team name and duplicate particip
         editionSlug: '2026',
         teamName: 'AeroBuilders Beta', // Already registered above!
         problemStatementTitle: 'Alternative problem statement',
-        captainConsent: true,
+        captainConsent: true, consents: requiredConsents,
         participants: [
           {
             name: 'Different Person',
@@ -804,7 +807,7 @@ test('POST /api/registrations rejects duplicate team name and duplicate particip
         editionSlug: '2026',
         teamName: 'Brand New Team Name',
         problemStatementTitle: 'Alternative problem statement',
-        captainConsent: true,
+        captainConsent: true, consents: requiredConsents,
         participants: [
           {
             name: 'Same Person Again',
@@ -832,7 +835,7 @@ test('Payment-order creation charges ₹999 exactly once per team (99900 paise) 
     teamName: 'MultiBuilder Squad',
     problemStatementTitle: 'Decentralized Microgrid Controller',
     solutionMedium: 'hybrid',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     preferredProvider: 'razorpay',
     participants: [
       { name: 'Leader Alice', email: 'alice@mb.edu', phone: '9876543210', college: 'CU', degree: 'BTech', graduationYear: 2026, isCaptain: true },
@@ -922,7 +925,7 @@ test('POST /api/payments/verify validates Razorpay signature correctly and fails
     captainName: 'Pay Capt',
     captainEmail: 'paycapt@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'P', email: 'paycapt@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -997,7 +1000,7 @@ test('POST /api/payments/webhook/razorpay rejects invalid signature and accepts 
     captainName: 'WH Capt',
     captainEmail: 'whcapt@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'WH', email: 'whcapt@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -1114,7 +1117,7 @@ test('POST /api/payments/webhook/razorpay rejects underpayment amount mismatch',
     captainName: 'Underpay Capt',
     captainEmail: 'underpay@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'UP', email: 'underpay@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -1165,7 +1168,7 @@ test('POST /api/payments/webhook/cashfree validates timestamp replay and signatu
     captainName: 'CF Capt',
     captainEmail: 'cfcapt@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'CF', email: 'cfcapt@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -1316,7 +1319,7 @@ test('POST /api/payments/verify supports Cashfree checkout server verification a
     captainName: 'CF Verify Capt',
     captainEmail: 'cfverify@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'CF V', email: 'cfverify@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -1376,7 +1379,7 @@ test('Cashfree verification regression: rejects underpayment, overpayment, wrong
     captainName: 'Under Capt',
     captainEmail: 'cf.reg.under@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Under', email: 'cf.reg.under@example.com', is_captain: true }],
     fee: 999.00,
     orderId: underpaidOrderId,
@@ -1406,7 +1409,7 @@ test('Cashfree verification regression: rejects underpayment, overpayment, wrong
     captainName: 'Over Capt',
     captainEmail: 'cf.reg.over@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Over', email: 'cf.reg.over@example.com', is_captain: true }],
     fee: 999.00,
     orderId: overpaidOrderId,
@@ -1436,7 +1439,7 @@ test('Cashfree verification regression: rejects underpayment, overpayment, wrong
     captainName: 'Curr Capt',
     captainEmail: 'cf.reg.curr@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Curr', email: 'cf.reg.curr@example.com', is_captain: true }],
     fee: 999.00,
     orderId: wrongCurrencyOrderId,
@@ -1466,7 +1469,7 @@ test('Cashfree verification regression: rejects underpayment, overpayment, wrong
     captainName: 'Unpaid Capt',
     captainEmail: 'cf.reg.unpaid@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Unpaid', email: 'cf.reg.unpaid@example.com', is_captain: true }],
     fee: 999.00,
     orderId: unpaidOrderId,
@@ -1496,7 +1499,7 @@ test('Cashfree verification regression: rejects underpayment, overpayment, wrong
     captainName: 'Valid Capt',
     captainEmail: 'cf.reg.validcapt@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Valid', email: 'cf.reg.validcapt@example.com', is_captain: true }],
     fee: 999.00,
     orderId: validOrderId,
@@ -1540,7 +1543,7 @@ test('Duplicate webhook event processes idempotently without error', async () =>
     captainName: 'Dup Capt',
     captainEmail: 'dup@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Dup', email: 'dup@example.com', is_captain: true }],
     fee: 500.00,
     orderId,
@@ -1603,7 +1606,7 @@ test('Refund webhook marks payment refunded and prevents out-of-order capture fr
     captainName: 'Refund Capt',
     captainEmail: 'refund@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Refund', email: 'refund@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -1682,7 +1685,7 @@ test('Currency mismatch in webhook is rejected with 400', async () => {
     captainName: 'Curr Capt',
     captainEmail: 'curr@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Curr', email: 'curr@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -1729,7 +1732,7 @@ test('Razorpay webhook: order.paid and payment.captured for the same order proce
     captainName: 'Pair Capt',
     captainEmail: 'pair1@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Pair1', email: 'pair1@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -1842,7 +1845,7 @@ test('Razorpay webhook: payment.captured followed by order.paid for the same ord
     captainName: 'Pair Capt Rev',
     captainEmail: 'pairrev@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'PairRev', email: 'pairrev@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -1949,7 +1952,7 @@ test('Razorpay webhook: order.paid with ONLY order entity (no payment entity) pr
     captainName: 'Order Capt',
     captainEmail: 'orderonly@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'OrderCapt', email: 'orderonly@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -2005,7 +2008,7 @@ test('Razorpay webhook: payment.failed event followed by legitimate successful r
     captainName: 'Retry Captain',
     captainEmail: 'retrycapt@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Retry Capt', email: 'retrycapt@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -2142,7 +2145,7 @@ test('Razorpay webhook: delayed payment.failed on refunded order reflects refund
     captainName: 'Refund Capt',
     captainEmail: 'refundfail@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'RefundCapt', email: 'refundfail@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -2206,7 +2209,7 @@ test('Cashfree webhook: PAYMENT_FAILED_WEBHOOK leaves order retryable in process
     captainName: 'CF Retry Capt',
     captainEmail: 'cfretry@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'CF Retry', email: 'cfretry@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -2348,7 +2351,7 @@ test('Cashfree webhook: delayed PAYMENT_FAILED_WEBHOOK on refunded order reflect
     captainName: 'CF Refund Capt',
     captainEmail: 'cfrefund@example.com',
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'CF Refund', email: 'cfrefund@example.com', is_captain: true }],
     fee: 999.00,
     orderId,
@@ -2446,7 +2449,7 @@ test('Paid registration initialization with Cashfree returns paymentSessionId in
     teamName: 'Cashfree Order Squad',
     problemStatementTitle: 'Drone delivery network',
     solutionMedium: 'hybrid',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     preferredProvider: 'cashfree',
     participants: [
       {
@@ -2614,7 +2617,7 @@ test('GET /api/payments/status/:orderId rejects invalid format and never disclos
     captainName: 'Secret Agent',
     captainEmail: 'classified@example.com',
     captainPhone: '9998887776',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Secret Agent', email: 'classified@example.com', phone: '9998887776', is_captain: true }],
     fee: 0,
     orderId,
@@ -2646,7 +2649,7 @@ test('confirmed squad payment remains displayed when a newer checkout attempt is
   const captain = await db.signUpUser({
     email: captainEmail,
     password: 'SafePassword123!',
-    fullName: 'Paid Captain',
+    fullName: 'Paid Captain', consents: requiredConsents,
     role: 'captain',
   });
   const created = await db.createTeamAtomic({
@@ -2657,7 +2660,7 @@ test('confirmed squad payment remains displayed when a newer checkout attempt is
     captainName: 'Paid Captain',
     captainEmail,
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Paid Captain', email: captainEmail, phone: '9876543210', is_captain: true }],
     fee: 999,
     orderId: oldOrderId,
@@ -2698,7 +2701,7 @@ test('adding a captain account as a squad member demotes only its builder role',
     captainName: 'Roster Owner',
     captainEmail,
     captainPhone: '9876543210',
-    captainConsent: true,
+    captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Roster Owner', email: captainEmail, phone: '9876543210', is_captain: true }],
     fee: 0,
     orderId: null,
@@ -2707,7 +2710,7 @@ test('adding a captain account as a squad member demotes only its builder role',
   const invited = await db.signUpUser({
     email: invitedEmail,
     password: 'SafePassword123!',
-    fullName: 'Invited Captain',
+    fullName: 'Invited Captain', consents: requiredConsents,
     role: 'captain',
   });
 
