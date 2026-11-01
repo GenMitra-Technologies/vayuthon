@@ -64,7 +64,7 @@ export default function MemberConfirmation() {
     >
       <span className="privacy-kicker">Registration confirmation</span>
       <h1 className="privacy-title">Confirm your VAYUTHON registration</h1>
-      {loading && <p role="status">Loading…</p>}
+      {loading && <p className="privacy-status" role="status">Loading…</p>}
       {error && <p className="privacy-status" role="alert">{error}</p>}
       {done ? (
         <p className="privacy-status" role="status">

@@ -1,3 +1,4 @@
+import "../../privacy/privacy.css";
 import React, { useEffect, useRef, useState } from 'react';
 import type { Html5Qrcode } from 'html5-qrcode';
 
@@ -185,7 +186,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
         {pendingToken && <div role="region" aria-label="Entrance age check" style={{ marginTop: 14, padding: 14, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 8 }}><strong>Physical ID age check</strong><p>Confirm the participant’s age before check-in.</p><button type="button" onClick={async()=>{try{const result=await onCheckInToken(pendingToken,'adult');setScanSuccess(`Check-in confirmed successfully!${result.confirmationStatus !== 'confirmed' ? ' Consent confirmation is still pending.' : ''}`)}catch(e:any){setScanError(e.message)}finally{setPendingToken('')}}}>18 or older</button>{' '}<button type="button" onClick={async()=>{try{const result=await onCheckInToken(pendingToken,'minor');setScanSuccess(`Check-in confirmed successfully!${result.confirmationStatus !== 'confirmed' ? ' Consent confirmation is still pending.' : ''}`)}catch(e:any){setScanError(e.message)}finally{setPendingToken('')}}}>Under 18 (13-17)</button>{' '}<button type="button" onClick={async()=>{try{await onCheckInToken(pendingToken,'under13')}catch(e:any){setScanError(e.message)}finally{setPendingToken('')}}}>Under 13 - not eligible</button></div>}
 
         {scanSuccess && (
-          <div role="status" style={{ margin: '14px 0 0', padding: '12px 16px', background: '#DCFCE7', border: '1px solid #86EFAC', borderRadius: '8px', color: '#166534', fontSize: '13px', fontWeight: 600 }}>
+          <div role="status" className="privacy-scan-note">
             ✓ {scanSuccess}
           </div>
         )}
