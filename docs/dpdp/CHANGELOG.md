@@ -420,3 +420,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Run `pnpm --dir backend test`, `pnpm --dir frontend test`, backend and frontend typechecks, and `pnpm --dir frontend build`. The member-confirmation test changes a member phone before posting without digits, proving the server-derived current suffix path.
 - WHERE IT SHOWS UP: Automated backend and frontend test suites; no new runtime surface.
 - Rollback: Revert the tests only together with the behavior they specify; do not relax ledger/export/minor checks to make a test pass.
+
+## U1: Shared consent modal visual consistency
+
+- Files and functions: `frontend/src/components/privacy/ConsentModal.tsx`; `MemberConfirmation.tsx`; `ConsentFields.tsx`; `privacy.css`.
+- Before → after: The shared modal and confirmation shell used dense inline styles and generic controls. They now share the established ink/orange card system, readable scroll region, purpose cards, consistent button hierarchy, visible focus treatment, and a mobile bottom-sheet layout.
+- Why: Make a consequential privacy choice clear and consistent with the existing VAYUTHON registration and dashboard visual language without changing the choice flow.
+- New migration: none.
+- How to verify: Open the modal from registration, signup, and a member confirmation link at desktop and narrow widths. Confirm the agree action is still disabled until the notice is read, the optional switch remains off initially, language switching, cancel, and agree retain their existing outcomes.
+- WHERE IT SHOWS UP: `/register` Step 3, `/login` signup, `/confirm/<token>`, in-person choice fieldsets, and dashboard privacy controls.
+- Rollback: Revert this presentation-only commit. No consent records, validation, or server behavior are changed.
