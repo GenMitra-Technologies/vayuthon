@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import ConsentModal from "./ConsentModal";
+import "./privacy.css";
 export default function MemberConfirmation() {
   const [token, setToken] = useState("");
   const [member, setMember] = useState<any>(null);
@@ -58,14 +59,15 @@ export default function MemberConfirmation() {
   }
   return (
     <section
-      className="neo-card"
-      style={{ maxWidth: 760, margin: "32px auto", padding: 24 }}
+      className="privacy-surface privacy-panel"
+      style={{ maxWidth: 680, margin: "32px auto" }}
     >
-      <h1>Confirm your VAYUTHON registration</h1>
+      <span className="privacy-kicker">Registration confirmation</span>
+      <h1 className="privacy-title">Confirm your VAYUTHON registration</h1>
       {loading && <p role="status">Loading…</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <p className="privacy-status" role="alert">{error}</p>}
       {done ? (
-        <p role="status">
+        <p className="privacy-status" role="status">
           Your registration and privacy choices are confirmed. You can change
           your choices in My Privacy after creating an account or signing in
           with your registered email.
@@ -73,7 +75,7 @@ export default function MemberConfirmation() {
       ) : (
         member && (
           <div>
-            <p>
+            <p className="privacy-copy">
               Hello {member.firstName}, {member.college}. Choose for yourself.
             </p>
             <ConsentModal variant="member" onCancel={() => setError("Consent was cancelled.")} onAgree={({optionalOpportunities}) => submit(optionalOpportunities)} />
