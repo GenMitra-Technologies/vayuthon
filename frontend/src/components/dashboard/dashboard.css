@@ -290,7 +290,6 @@
   width: 100%;
   overflow-x: auto;
   padding-bottom: 4px;
-  -webkit-overflow-scrolling: touch;
 }
 
 .squad-journey-scroll::-webkit-scrollbar {
@@ -323,6 +322,7 @@
   outline: none;
   border: none;
   background: transparent;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -599,6 +599,7 @@
   font-size: 13px !important;
   font-weight: 700 !important;
   white-space: nowrap !important;
+  -webkit-user-select: none !important;
   user-select: none !important;
   flex-shrink: 0 !important;
   box-sizing: border-box !important;
@@ -840,12 +841,10 @@
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  scrollbar-width: thin;
-  scrollbar-color: #94A3B8 transparent;
-  -webkit-overflow-scrolling: touch;
   padding: 2px 4px 8px 2px;
 }
 .dashboard-tab-row::-webkit-scrollbar { height: 5px; }
+.dashboard-tab-row::-webkit-scrollbar-track { background: transparent; }
 .dashboard-tab-row::-webkit-scrollbar-thumb { border-radius: 999px; background: #94A3B8; }
 .dashboard-tab-row > button { flex: 0 0 auto; max-width: none; white-space: nowrap; scroll-snap-align: start; }
 .dashboard-tab-row > button[aria-selected="true"] { border: 2px solid #0B0F19; box-shadow: 2px 2px 0 #CBD5E1; }
@@ -1111,9 +1110,17 @@
 }
 .admin-squad-view-button:hover { background: #FFF1EB; color: #FF5500; transform: translateX(2px); }
 .admin-squad-view-button:focus-visible { outline: 2px solid #FF5500; outline-offset: 2px; }
-.admin-user-table-scroll { scrollbar-width: thin; scrollbar-color: #94A3B8 #F1F5F9; }
 .admin-user-table-scroll::-webkit-scrollbar { height: 6px; }
+.admin-user-table-scroll::-webkit-scrollbar-track { background: #F1F5F9; }
 .admin-user-table-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: #94A3B8; }
+@supports (scrollbar-width: thin) {
+  .dashboard-tab-row,
+  .admin-user-table-scroll { scrollbar-width: thin; }
+}
+@supports (scrollbar-color: #94A3B8 transparent) {
+  .dashboard-tab-row { scrollbar-color: #94A3B8 transparent; }
+  .admin-user-table-scroll { scrollbar-color: #94A3B8 #F1F5F9; }
+}
 .admin-user-identity-copy { min-width: 0; }
 .admin-user-contact { display: grid; gap: 3px; min-width: 0; }
 .admin-user-contact > span { overflow-wrap: anywhere; }
@@ -1160,7 +1167,6 @@
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
     padding: 1px 1px 5px;
-    -webkit-overflow-scrolling: touch;
   }
 
   .dashboard-nav-btn {
