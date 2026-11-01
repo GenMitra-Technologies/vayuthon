@@ -1,4 +1,4 @@
-import { consentEvents, consentEvidence } from '../services/consent.ts';
+import { modalConsentEvents, consentEvidence } from '../services/consent.ts';
 import { allChoices } from '../../../shared/consent.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
@@ -325,7 +325,7 @@ squadRouter.post('/spot-register', async (c) => {
       participants: input.participants.map((participant) => ({ name: participant.name, email: participant.email, phone: participant.phone, college: participant.college, degree: participant.degree, graduation_year: participant.graduationYear, is_captain: participant.isCaptain })),
       fee, orderId: orderResult?.orderId || null, provider: requestedProvider, isSpotRegistration: true,
     });
-    await db.recordConsentEvents(consentEvents(captain.email!, input.editionSlug, allChoices(input.consents), 'self_web', evidence, user.id));
+    await db.recordConsentEvents(modalConsentEvents(captain.email!, input.editionSlug, input.consents, 'self_web', evidence, user.id));
     const memberLinks = await db.confirmations().initialize(result.team_id, captain.email!, evidence);
     c.header('Cache-Control', 'no-store');
     return c.json({ success: true, memberLinks, teamId: result.team_id, teamName: input.teamName, status: result.status, payment: { required: fee > 0, fee, feeUnit: 'per_team', currency: config.currency || 'INR', provider: requestedProvider, orderId: orderResult?.orderId, amountSubunits: orderResult?.amountSubunits, paymentSessionId: orderResult?.paymentSessionId, checkoutKeyId: orderResult?.checkoutKeyId, status: fee > 0 ? 'unpaid' : 'paid' } }, 201);
