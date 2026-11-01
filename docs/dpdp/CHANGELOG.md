@@ -454,10 +454,10 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 ## U4: Professional consent dialog copy
 
 - Files and functions: `frontend/src/components/privacy/ConsentModal.tsx`.
-- Before → after: Removed visible legal-review TODO labels and repeated placeholder paragraphs. Each section now explains its topic using the existing privacy notice and consent-purpose labels, with a link to the full notice.
+- Before → after: Removed visible legal-review placeholder labels and repeated placeholder paragraphs. Each section now explains its topic using the existing privacy notice and consent-purpose labels, with a link to the full notice.
 - Why: Make the dialog clear and ready for participants to read.
 - New migration: none.
-- How to verify: Run frontend tests, TypeScript and build. Open the dialog and confirm all eight sections contain relevant copy and no TODO labels appear.
+- How to verify: Run frontend tests, TypeScript and build. Open the dialog and confirm all eight sections contain relevant copy and no placeholder labels appear.
 - WHERE IT SHOWS UP: Registration Step 3, signup and member confirmation consent dialogs.
 - Rollback: Revert this copy-only change; consent choices, validation and ledger behavior are unchanged.
 
@@ -501,3 +501,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - WHERE IT SHOWS UP: Registration/signup/member dialogs, Profile > My Privacy, volunteer scanner consent status, and `/parent-form`; all artifacts are indexed in `docs/dpdp/ui-screens/README.md`.
 - Remaining differences: Member cancellation still reports an error without dismissing the modal because its caller behavior is outside this scope. Parent-form legal-review wording is retained. Browser tests use synthetic API/QR fixtures, not live persistence or camera hardware; Chrome only. The existing build chunk-size warning remains.
 - Rollback: Revert this verification/final-presentation commit. No server, ledger, validation, eligibility or submission payload changes were made. `.hintrc` is not required by build/tests and remains untracked under the explicit preserve rule. No push, merge, deploy or email performed.
+
+## U7: Remove remaining placeholder markers
+
+- Files and functions: `shared/consent.ts`: guardian notice copy/comment; `/parent-form`; documentation and refreshed visual evidence.
+- Before → after: Removed the remaining user-visible legal-review prefixes and placeholder markers in source/documentation. The internal legal-review reminder remains a plain comment.
+- Why: Keep participant-facing notices free of implementation placeholders.
+- New migration: none.
+- How to verify: Search tracked text for standalone placeholder task markers; run frontend tests, TypeScript, build and the browser verification script. Refreshed parent-form screenshots and A4 output show the clean notice.
+- WHERE IT SHOWS UP: `/parent-form` screen and print; shared guardian notice copy.
+- Rollback: Revert this wording-only commit. No consent choices, validation, server or ledger behavior changed.

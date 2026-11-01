@@ -19,7 +19,7 @@ Reference header/footer differences are intentional: authenticated dashboard scr
 
 ## Scope boundaries
 
-The owner subsequently directed English only. The final UI removes language switching, translated modal/parent-form text and language-specific font loading. Focus containment, focus restoration and scroll cues affect dialog presentation only; consent payloads, default-off optional sharing, existing read gate, validation and server code remain unchanged. No new operational UI is added. Parent-form legal-review wording is retained because this pass does not approve legal text.
+The owner subsequently directed English only. The final UI removes language switching, translated modal/parent-form text and language-specific font loading. Focus containment, focus restoration and scroll cues affect dialog presentation only; consent payloads, default-off optional sharing, existing read gate, validation and server code remain unchanged. No new operational UI is added. The owner subsequently requested removal of remaining visible placeholder prefixes; the parent form now displays its retention sentence directly.
 
 ## Verification
 
@@ -27,7 +27,7 @@ The owner subsequently directed English only. The final UI removes language swit
 - At 390, 768 and 1280 px: Playwright confirms optional default-off, disabled Agree before reading, enabled Agree and hidden cue after scrolling, Tab and Shift+Tab containment, visible focus, Escape dismissal for signup, focus restoration, English-only content and reduced-motion overrides. The shared modal uses the same implementation for registration and member callers.
 - Member Cancel/Escape **does not dismiss** because its existing callback only sets an error. This is preserved under the no-behavior-change rule. Member success, expired-link error and loading states have screenshots; My Privacy loading/error/save-success and disabled self-confirmation are also captured.
 - Axe WCAG A/AA checks report zero violations in the tested English modal, My Privacy and parent-form regions. Axe leaves modal color contrast incomplete due to native top-layer/overlap detection; this is not a blanket AA certification. Separate computed foreground/background checks cover every modal text style, including enabled orange actions: minimum ratio **4.57:1**. Visible focus rings and phone wrapping were inspected in screenshots.
-- Parent-form print checks confirm hidden header/footer/button and white background at every width. The generated A4 PDF contains one page. Legal-review wording in the existing paper form is retained; this styling pass does not approve or rewrite it.
+- Parent-form print checks confirm hidden header/footer/button and white background at every width. The generated A4 PDF contains one page. The parent-form placeholder prefix was subsequently removed at the owner's request; its substantive permission and retention text is unchanged.
 - Full `pnpm test`: frontend **57/57**, backend **172/172**, zero skips; backend typecheck, frontend TypeScript and 35-page production build passed. The existing large-chunk build warning remains.
 - No component-test framework exists: the existing frontend pattern is `node:test` source assertions. `scripts/dpdp-ui-verify.mjs` adds actual DOM/browser render verification without a new UI framework.
 - Screenshots demonstrate presentation with synthetic responses, not live authentication, persistence, eligibility, camera hardware or physical safe-area hardware. Browser console error logs are empty. Chrome is the browser tested; Safari/Firefox and a physical printer were not tested.
@@ -40,7 +40,7 @@ The owner subsequently directed English only. The final UI removes language swit
 | Member confirmation | Shared modal corrected; shell/loading/error/success presentation aligned. Existing non-dismissal on cancellation remains. |
 | My Privacy | Compact section, aligned type/control scale, project buttons, readable metadata and clear status panels completed. |
 | Scanner consent note | Pending consent now appears in a neutral operational panel; check-in and age handlers remain unchanged. |
-| Parent form | Project card/type/button presentation, responsive wrapping, font fallback and one-page A4 output completed. Paper legal-review text remains unchanged. |
+| Parent form | Project card/type/button presentation, responsive wrapping, font fallback and one-page A4 output completed. Paper placeholder prefix removed at the owner's request. |
 
 ## Review by eye
 
