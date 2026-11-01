@@ -11,6 +11,7 @@ export default defineConfig({
   output: 'static',
   integrations: [react()],
   vite: {
+    cacheDir: process.env.NODE_ENV === 'production' ? 'node_modules/.vite-build' : 'node_modules/.vite',
     plugins: [
       {
         name: 'dev-token-rewrite',
