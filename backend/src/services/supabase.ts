@@ -854,6 +854,8 @@ export const mockStorage = {
   } as Record<string, any>,
   leaderboardSnapshots: [] as Array<Record<string, unknown>>,
   leaderboardAuditLogs: [] as Array<Record<string, unknown>>,
+  minorGuardianCalls: [] as Array<Record<string, any>>,
+  phoneRevealAudit: [] as Array<Record<string, any>>,
 };
 
 export class DatabaseService {
@@ -3047,7 +3049,18 @@ export class DatabaseService {
       if (candidateError) throw new Error(`Database error validating check-in pass: ${candidateError.message}`);
       if (!candidate) return null;
       if (candidate.under13_flagged_at) return { participant: candidate, eligible: false, error: 'Under 13 - not eligible.' };
-      if (candidate.age_category === 'minor' && !candidate.guardian_verified_in_person_at) return { participant: candidate, eligible: false, error: 'Parent form verification pending - send to Onboarder desk' };
+      if (candidate.age_category === 'minor') {
+        const { data: latestCall } = await this.client
+          .from('minor_guardian_calls')
+          .select('outcome')
+          .eq('participant_id', candidate.id)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (!latestCall || latestCall.outcome !== 'agreed') {
+          return { participant: candidate, eligible: false, error: 'Do not admit - see Onboarder desk' };
+        }
+      }
       if (!isCheckinEligibleTeamStatus((candidate.teams as any)?.status)) {
         return { participant: candidate, eligible: false };
       }
@@ -3066,10 +3079,227 @@ export class DatabaseService {
     const team = mockStorage.teams.find((item: any) => item.id === participant.team_id) as any;
     const payload = { ...participant, teams: team ? { team_name: team.team_name, status: team.status } : null };
     if (participant.under13_flagged_at) return { participant: payload, eligible: false, error: 'Under 13 - not eligible.' };
-    if (participant.age_category === 'minor' && !participant.guardian_verified_in_person_at) return { participant: payload, eligible: false, error: 'Parent form verification pending - send to Onboarder desk' };
+    if (participant.age_category === 'minor') {
+      const calls = mockStorage.minorGuardianCalls
+        .filter((c: any) => c.participant_id === participant.id);
+      const latestCall = calls[calls.length - 1];
+      if (!latestCall || latestCall.outcome !== 'agreed') {
+        return { participant: payload, eligible: false, error: 'Do not admit - see Onboarder desk' };
+      }
+    }
     if (!isCheckinEligibleTeamStatus(team?.status)) return { participant: payload, eligible: false };
     participant.checked_in_at = new Date().toISOString();
     return { participant: { ...payload, checked_in_at: participant.checked_in_at }, eligible: true };
+  }
+
+  async checkInGuardianApproved(token: string) {
+    return this.checkInWithToken(token);
+  }
+
+  async recordMinorGuardianCall(
+    participantId: string,
+    editionSlug: string,
+    input: any,
+    actorId: string,
+    ipHash: string = '',
+    agentHash: string = ''
+  ) {
+    this.assertCanExecute();
+    const method = input?.method;
+    const outcome = input?.outcome;
+    let name = (input?.parentName || '').trim() || null;
+    let relationship = (input?.relationship || '').trim() || null;
+    if (method === 'paper') {
+      name = name || 'Parent/Guardian';
+      relationship = relationship || 'Guardian';
+    }
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.rpc('record_minor_guardian_call', {
+        p_participant_id: participantId,
+        p_edition: editionSlug,
+        p_input: {
+          ...input,
+          parentName: name,
+          relationship: relationship,
+        },
+        p_actor: actorId,
+        p_ip: ipHash,
+        p_agent: agentHash,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    }
+
+    const p = mockStorage.participants.find(
+      (item: any) => item.id === participantId && item.edition_slug === editionSlug
+    ) as any;
+    if (!p) throw new Error('Minor participant not found');
+    if (p.age_category !== 'minor' || p.under13_flagged_at) {
+      throw new Error('Minor participant not eligible for parent approval');
+    }
+    if (!['call', 'paper'].includes(method) || !['agreed', 'refused', 'no_answer'].includes(outcome) || (method === 'paper' && outcome !== 'agreed')) {
+      throw new Error('Invalid parent approval method or outcome');
+    }
+    if (method === 'call' && !/^\+?[0-9]{10,15}$/.test(input?.parentPhone || '')) {
+      throw new Error('Enter the parent phone number supplied by the participant');
+    }
+    if (outcome === 'agreed' && (!name || !relationship || (method === 'call' && input?.verifiedQuestions !== true))) {
+      throw new Error('Complete the required parent approval fields');
+    }
+    if ((name && name.length > 100) || (relationship && relationship.length > 80) || (input?.notes && input.notes.length > 500)) {
+      throw new Error('Parent approval field too long');
+    }
+    if (input?.notes && /[0-9]{8,}|https?:\/\/|data:image/.test(input.notes)) {
+      throw new Error('Do not store ID numbers or photos in notes');
+    }
+    if (method === 'paper' && !['signed-form', 'aadhaar-card', 'passport', 'driving-licence', 'voter-id'].includes(input?.idType || '')) {
+      throw new Error('Choose an ID type only');
+    }
+
+    let attempts = mockStorage.minorGuardianCalls.filter(
+      (c: any) => c.participant_id === p.id && c.outcome === 'no_answer'
+    ).length;
+    if (outcome === 'no_answer') attempts += 1;
+
+    const callRecord: any = {
+      id: crypto.randomUUID(),
+      participant_id: p.id,
+      method,
+      parent_name: name,
+      relationship,
+      parent_phone: method === 'call' ? input.parentPhone.trim() : null,
+      verified_questions: Boolean(input.verifiedQuestions),
+      witnessed: Boolean(input.witnessed),
+      onboarder_id: actorId,
+      outcome,
+      attempt_count: attempts,
+      notes: input?.notes?.trim() || null,
+      created_at: new Date().toISOString(),
+    };
+    mockStorage.minorGuardianCalls.push(callRecord);
+
+    if (outcome === 'agreed' || outcome === 'refused') {
+      const isAgreed = outcome === 'agreed';
+      const isMediaGranted = isAgreed && !Boolean(input.noPhotoSticker);
+      const events: ConsentEvent[] = [
+        {
+          subject_email: p.email ? p.email.toLowerCase().trim() : '',
+          participant_id: p.id,
+          edition_slug: p.edition_slug,
+          purpose: 'guardian_consent_participation',
+          granted: isAgreed,
+          notice_version: 'v1-2026-11',
+          language: 'en',
+          method: 'onboarder_desk',
+          recorded_by: actorId,
+          given_by: 'guardian',
+          given_by_name: name,
+          ip_hash: ipHash,
+          user_agent_hash: agentHash,
+        },
+        {
+          subject_email: p.email ? p.email.toLowerCase().trim() : '',
+          participant_id: p.id,
+          edition_slug: p.edition_slug,
+          purpose: 'event_media',
+          granted: isMediaGranted,
+          notice_version: 'v1-2026-11',
+          language: 'en',
+          method: 'onboarder_desk',
+          recorded_by: actorId,
+          given_by: 'guardian',
+          given_by_name: name,
+          ip_hash: ipHash,
+          user_agent_hash: agentHash,
+        },
+      ];
+      await this.recordConsentEvents(events);
+    }
+
+    p.guardian_verified_in_person_at = outcome === 'agreed' ? new Date().toISOString() : null;
+    p.guardian_verified_in_person_by = outcome === 'agreed' ? actorId : null;
+    p.guardian_id_type = method === 'paper' ? input.idType : null;
+
+    const { parent_phone, ...rest } = callRecord;
+    return { ...rest, has_phone: Boolean(parent_phone) };
+  }
+
+  async setMinorNoPhoto(
+    participantId: string,
+    editionSlug: string,
+    actorId: string,
+    ipHash: string = '',
+    agentHash: string = ''
+  ) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.rpc('set_minor_no_photo', {
+        p_participant_id: participantId,
+        p_edition: editionSlug,
+        p_actor: actorId,
+        p_ip: ipHash,
+        p_agent: agentHash,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const p = mockStorage.participants.find(
+      (item: any) => item.id === participantId && item.edition_slug === editionSlug
+    ) as any;
+    if (!p) throw new Error('Minor participant not found');
+    if (p.age_category !== 'minor' || p.under13_flagged_at) {
+      throw new Error('Parent approval required before recording sticker');
+    }
+    const calls = mockStorage.minorGuardianCalls
+      .filter((c: any) => c.participant_id === p.id);
+    const latestCall = calls[calls.length - 1];
+    if (!latestCall || latestCall.outcome !== 'agreed') {
+      throw new Error('Parent approval required before recording sticker');
+    }
+    const events: ConsentEvent[] = [
+      {
+        subject_email: p.email ? p.email.toLowerCase().trim() : '',
+        participant_id: p.id,
+        edition_slug: p.edition_slug,
+        purpose: 'event_media',
+        granted: false,
+        notice_version: 'v1-2026-11',
+        language: 'en',
+        method: 'onboarder_desk',
+        recorded_by: actorId,
+        given_by: 'guardian',
+        given_by_name: latestCall.parent_name || 'Parent/Guardian',
+        ip_hash: ipHash,
+        user_agent_hash: agentHash,
+      },
+    ];
+    await this.recordConsentEvents(events);
+  }
+
+  async revealGuardianPhone(callId: string, participantId: string, editionSlug: string, actorId: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.rpc('reveal_guardian_phone', {
+        p_call_id: callId,
+        p_participant_id: participantId,
+        p_edition: editionSlug,
+        p_actor: actorId,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const call = mockStorage.minorGuardianCalls.find(
+      (c: any) => c.id === callId && c.participant_id === participantId
+    );
+    if (!call || !call.parent_phone) throw new Error('Phone unavailable');
+    mockStorage.phoneRevealAudit.push({
+      id: crypto.randomUUID(),
+      call_id: callId,
+      revealed_by: actorId,
+      revealed_at: new Date().toISOString(),
+    });
+    return call.parent_phone;
   }
 
   async classifyEntranceAge(token: string, classification: 'adult' | 'minor' | 'under13', staffId: string) {

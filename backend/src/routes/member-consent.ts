@@ -159,13 +159,105 @@ memberConsentRouter.post(
     return c.json(result, result.success ? 200 : 400);
   },
 );
-memberConsentRouter.post("/desk/:id/guardian-verify", requireAuth(["onboarder", "coordinator", "admin"]), async c => {
-  const body:any = await c.req.json().catch(()=>null);
-  if (!body || !["aadhaar-card","passport","driving-licence","voter-id","signed-form"].includes(body.idType)) return c.json({error:"Choose an ID type; never enter its number."},400);
-  const db:any = new DatabaseService(c.env), p = await db.confirmations().participant(c.req.param("id"));
-  if (!p || p.age_category !== "minor") return c.json({error:"Minor participant not found"},404);
-  const update={guardian_verified_in_person_at:new Date().toISOString(),guardian_verified_in_person_by:c.get("user").id,guardian_id_type:body.idType};
-  if (db.isLive) await db.client.from("participants").update(update).eq("id",p.id); else Object.assign(p,update);
-  await db.recordConsentEvents(consentEvents(p.email,p.edition_slug,{guardian_consent_participation:true,event_media:body.noPhotoSticker!==true} as any,"onboarder_desk",await consentEvidence(c.req.raw.headers,c.env.CONSENT_HASH_SALT),undefined,c.get("user").id).map((event:any)=>({...event,participant_id:p.id,given_by:"guardian"})));
-  return c.json({success:true});
-});
+memberConsentRouter.post(
+  "/desk/:id/parent-approval",
+  requireAuth(["onboarder", "coordinator", "admin"]),
+  async (c) => {
+    const body: any = await c.req.json().catch(() => null);
+    if (!body) return c.json({ success: false, error: "Invalid payload" }, 400);
+    const db = new DatabaseService(c.env);
+    const edition = c.env.EDITION_SLUG || "2026";
+    const user = c.get("user");
+    const evidence = await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT);
+    try {
+      const result = await db.recordMinorGuardianCall(
+        c.req.param("id")!,
+        edition,
+        body,
+        user.id,
+        evidence.ip_hash,
+        evidence.user_agent_hash
+      );
+      return c.json({ success: true, result });
+    } catch (err: any) {
+      return c.json({ success: false, error: err.message }, 400);
+    }
+  }
+);
+
+memberConsentRouter.post(
+  "/desk/:id/guardian-verify",
+  requireAuth(["onboarder", "coordinator", "admin"]),
+  async (c) => {
+    const body: any = await c.req.json().catch(() => null);
+    if (!body || !["aadhaar-card", "passport", "driving-licence", "voter-id", "signed-form"].includes(body.idType)) {
+      return c.json({ success: false, error: "Choose an ID type; never enter its number." }, 400);
+    }
+    const db = new DatabaseService(c.env);
+    const edition = c.env.EDITION_SLUG || "2026";
+    const user = c.get("user");
+    const evidence = await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT);
+    try {
+      const result = await db.recordMinorGuardianCall(
+        c.req.param("id")!,
+        edition,
+        {
+          method: "paper",
+          outcome: "agreed",
+          idType: body.idType,
+          noPhotoSticker: body.noPhotoSticker === true,
+          parentName: body.parentName || "Parent/Guardian",
+          relationship: body.relationship || "Guardian",
+          notes: body.notes,
+        },
+        user.id,
+        evidence.ip_hash,
+        evidence.user_agent_hash
+      );
+      return c.json({ success: true, result });
+    } catch (err: any) {
+      return c.json({ success: false, error: err.message }, 400);
+    }
+  }
+);
+
+memberConsentRouter.post(
+  "/desk/:id/no-photo",
+  requireAuth(["onboarder", "coordinator", "admin"]),
+  async (c) => {
+    const db = new DatabaseService(c.env);
+    const edition = c.env.EDITION_SLUG || "2026";
+    const user = c.get("user");
+    const evidence = await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT);
+    try {
+      await db.setMinorNoPhoto(
+        c.req.param("id")!,
+        edition,
+        user.id,
+        evidence.ip_hash,
+        evidence.user_agent_hash
+      );
+      return c.json({ success: true, message: "No-photo sticker recorded." });
+    } catch (err: any) {
+      return c.json({ success: false, error: err.message }, 400);
+    }
+  }
+);
+
+memberConsentRouter.post(
+  "/desk/:id/reveal-phone",
+  requireAuth(["onboarder", "coordinator", "admin"]),
+  async (c) => {
+    const body: any = await c.req.json().catch(() => null);
+    if (!body?.callId) return c.json({ success: false, error: "callId is required" }, 400);
+    const db = new DatabaseService(c.env);
+    const edition = c.env.EDITION_SLUG || "2026";
+    const user = c.get("user");
+    try {
+      const phone = await db.revealGuardianPhone(body.callId, c.req.param("id")!, edition, user.id);
+      return c.json({ success: true, phone });
+    } catch (err: any) {
+      return c.json({ success: false, error: err.message }, 400);
+    }
+  }
+);
