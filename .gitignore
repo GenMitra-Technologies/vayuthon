@@ -13,6 +13,7 @@ dist/
 .astro/
 build/
 coverage/
+test-results/
 
 # Cloudflare & Wrangler & Supabase
 .wrangler/

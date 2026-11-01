@@ -52,3 +52,20 @@ export const CONSENT_MODAL_COPY = {
     sections: ["What we collect", "Why", "Photos and video at the event", "Sharing with your college", "Who else can see it", "How long we keep it", "How to withdraw", "Contact vayuthon@genmitra.com"],
   },
 } as const;
+
+/**
+ * Masks parent phone numbers for privacy, e.g. "98••••••21".
+ * Full phone numbers must never appear in unauthenticated views, URLs, or client logs.
+ */
+export function maskPhone(phone: string | null | undefined): string {
+  if (!phone) return "";
+  const cleaned = phone.trim();
+  const digits = cleaned.replace(/\D/g, "");
+  const tenDigits = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+  if (tenDigits.length < 4) return "••••";
+  const start = tenDigits.slice(0, 2);
+  const end = tenDigits.slice(-2);
+  const bullets = "•".repeat(Math.max(4, tenDigits.length - 4));
+  return `${start}${bullets}${end}`;
+}
+

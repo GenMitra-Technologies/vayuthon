@@ -129,7 +129,14 @@ memberConsentRouter.get(
         .confirmations()
         .list(c.req.query("teamId") || undefined)
     ).filter((m) => m.edition === (c.env.EDITION_SLUG || "2026"));
-    return c.json({ success: true, members });
+    const minorCounts = {
+      minorWaiting: members.filter(m => m.ageCategory === 'minor' && !m.under13FlaggedAt && m.guardianApproval?.outcome !== 'agreed').length,
+      approvedCall: members.filter(m => m.ageCategory === 'minor' && m.guardianApproval?.outcome === 'agreed' && m.guardianApproval?.method === 'call').length,
+      approvedPaper: members.filter(m => m.ageCategory === 'minor' && m.guardianApproval?.outcome === 'agreed' && m.guardianApproval?.method === 'paper').length,
+      refusedNoAnswer: members.filter(m => m.ageCategory === 'minor' && (m.guardianApproval?.outcome === 'refused' || m.guardianApproval?.outcome === 'no_answer')).length,
+      under13Flagged: members.filter(m => Boolean(m.under13FlaggedAt) || m.ageCategory === 'under_13').length,
+    };
+    return c.json({ success: true, members, minorCounts });
   },
 );
 memberConsentRouter.post(
