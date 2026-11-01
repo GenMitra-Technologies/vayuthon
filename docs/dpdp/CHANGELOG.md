@@ -574,3 +574,14 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Run `npm test --prefix backend` (182 passed), `npm test --prefix frontend` (62 passed), `./frontend/node_modules/.bin/tsc --noEmit --project frontend/tsconfig.json`, `npm run typecheck --prefix backend`, `npm run build --prefix frontend`. Run `node scripts/dpdp-desk-page-ui.mjs` to capture mobile (390px) and desktop (1280px) screenshots with 0 browser errors.
 - WHERE IT SHOWS UP: `/desk/consent` (dedicated page), `/dashboard#onboarder` (spot registration link banner), `/dashboard#volunteerScan` (scanner redirect action), and Dashboard sidebar navigation for Onboarder, Coordinator, and Admin roles.
 - Rollback: Revert this commit. Re-mounts inline consent in `OnboarderDesk.tsx` and restores the standard text error on the scanner without the preselected desk referral link.
+
+## F1: Isolate Vite build and dev dependency caches for React 19 JSX dev runtime
+
+- Files and functions: `frontend/astro.config.mjs`: `vite.cacheDir` dynamic configuration based on `process.env.NODE_ENV`.
+- Before → after: `astro build` and `astro dev` shared a single Vite dependency pre-bundle directory (`node_modules/.vite`). When `astro build` pre-bundled `react/jsx-dev-runtime` in production mode, `react-jsx-dev-runtime.production.js` emitted `exports.jsxDEV = void 0`. Subsequent or parallel `astro dev` sessions served this cached stub, causing React 19 client components to throw runtime exceptions (`Uncaught TypeError: _jsxDEV is not a function at AuthPortal`). Setting `cacheDir` to `node_modules/.vite-build` during production builds completely isolates build caches from the dev server cache (`node_modules/.vite`), where `exports.jsxDEV` remains the development function.
+- Why: Prevent production build dependency pre-bundling from corrupting local development server runtime execution of React 19 islands.
+- New migration: none.
+- How to verify: Run `npm run build --prefix frontend` followed by launching the dev server and loading `/login` and `/desk/consent` via Playwright. Confirm `PAGE ERRORS: []` and that `AuthPortal` renders without exceptions.
+- WHERE IT SHOWS UP: `/login`, `/desk/consent`, and all client-rendered React islands across the application during development.
+- Rollback: Revert changes in `frontend/astro.config.mjs`.
+
