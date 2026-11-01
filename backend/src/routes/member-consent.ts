@@ -158,3 +158,12 @@ memberConsentRouter.post(
     return c.json(result, result.success ? 200 : 400);
   },
 );
+memberConsentRouter.post("/desk/:id/guardian-verify", requireAuth(["onboarder", "coordinator", "admin"]), async c => {
+  const body:any = await c.req.json().catch(()=>null);
+  if (!body || !["aadhaar-card","passport","driving-licence","voter-id","signed-form"].includes(body.idType)) return c.json({error:"Choose an ID type; never enter its number."},400);
+  const db:any = new DatabaseService(c.env), p = await db.confirmations().participant(c.req.param("id"));
+  if (!p || p.age_category !== "minor") return c.json({error:"Minor participant not found"},404);
+  const update={guardian_verified_in_person_at:new Date().toISOString(),guardian_verified_in_person_by:c.get("user").id,guardian_id_type:body.idType};
+  if (db.isLive) await db.client.from("participants").update(update).eq("id",p.id); else Object.assign(p,update);
+  return c.json({success:true});
+});

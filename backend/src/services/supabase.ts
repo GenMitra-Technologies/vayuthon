@@ -3018,7 +3018,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('participants')
-        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,teams(team_name,status)')
+        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status)')
         .eq('email', cleanEmail)
         .maybeSingle();
       if (error) throw new Error(`Database error fetching check-in pass: ${error.message}`);
@@ -3038,11 +3038,12 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data: candidate, error: candidateError } = await this.client
         .from('participants')
-        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,teams(team_name,status)')
+        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status)')
         .eq('checkin_token', token)
         .maybeSingle();
       if (candidateError) throw new Error(`Database error validating check-in pass: ${candidateError.message}`);
       if (!candidate) return null;
+      if (candidate.age_category === 'minor' && (candidate.guardian_confirmation_status !== 'confirmed' || !candidate.guardian_verified_in_person_at)) return { participant: candidate, eligible: false, error: 'Guardian consent pending - send to Onboarder desk' };
       if (!isCheckinEligibleTeamStatus((candidate.teams as any)?.status)) {
         return { participant: candidate, eligible: false };
       }
@@ -3051,7 +3052,7 @@ export class DatabaseService {
         .from('participants')
         .update({ checked_in_at: new Date().toISOString() })
         .eq('checkin_token', token)
-        .select('id,name,email,checked_in_at,team_id,confirmation_status,teams(team_name,status)')
+        .select('id,name,email,checked_in_at,team_id,confirmation_status,age_category,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status)')
         .maybeSingle();
       if (error) throw new Error(`Database error checking in participant: ${error.message}`);
       return data ? { participant: data, eligible: true } : null;
@@ -3060,6 +3061,7 @@ export class DatabaseService {
     if (!participant) return null;
     const team = mockStorage.teams.find((item: any) => item.id === participant.team_id) as any;
     const payload = { ...participant, teams: team ? { team_name: team.team_name, status: team.status } : null };
+    if (participant.age_category === 'minor' && (participant.guardian_confirmation_status !== 'confirmed' || !participant.guardian_verified_in_person_at)) return { participant: payload, eligible: false, error: 'Guardian consent pending - send to Onboarder desk' };
     if (!isCheckinEligibleTeamStatus(team?.status)) return { participant: payload, eligible: false };
     participant.checked_in_at = new Date().toISOString();
     return { participant: { ...payload, checked_in_at: participant.checked_in_at }, eligible: true };

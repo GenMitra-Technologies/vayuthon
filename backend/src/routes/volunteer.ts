@@ -73,8 +73,8 @@ volunteerRouter.post('/checkin-token', async (c) => {
     if (!checkIn.eligible) {
       return c.json({
         success: false,
-        code: 'PAYMENT_PENDING',
-        error: 'Payment is pending. Please direct this squad to the onboarding payment desk.',
+        code: checkIn.error ? 'GUARDIAN_CONSENT_PENDING' : 'PAYMENT_PENDING',
+        error: checkIn.error || 'Payment is pending. Please direct this squad to the onboarding payment desk.',
       }, 409);
     }
     const participant = checkIn.participant;

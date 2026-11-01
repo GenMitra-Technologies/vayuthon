@@ -320,3 +320,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Seed a confirmed minor with optional consent rows; sponsor CSV, college aggregate and credential generation omit them. Attempting the adult confirmation route returns an invalid-link response.
 - WHERE IT SHOWS UP: Admin sponsor CSV, college/leaderboard data, credentials and `/confirm/<token>`.
 - Rollback: Disable these public/export flows rather than reintroducing minor personal disclosure.
+
+## M5: Guardian-gated minor check-in
+
+- Files and functions: `backend/src/services/supabase.ts`: `checkInWithToken`; `backend/src/routes/volunteer.ts`.
+- Before → after: Check-in considered payment/team eligibility only. A minor now requires both confirmed guardian consent and staff in-person guardian verification; otherwise the scanner receives the required Onboarder-desk message.
+- Why: Guardian online consent and identity verification are separate safeguards.
+- New migration: none.
+- How to verify: Scan a minor before guardian verification and receive `GUARDIAN_CONSENT_PENDING`; set confirmed plus in-person verification and rescan successfully.
+- WHERE IT SHOWS UP: Volunteer Scanner and Onboarder Desk handoff.
+- Rollback: Keep check-in blocked for minors until a replacement verification control exists.
