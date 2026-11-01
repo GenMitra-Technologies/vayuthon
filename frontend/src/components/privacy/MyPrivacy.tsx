@@ -87,16 +87,18 @@ export default function MyPrivacy({
     }
   }
   return (
-    <section aria-labelledby="my-privacy">
-      <h2 id="my-privacy">My Privacy</h2>
+    <section className="privacy-workspace" aria-labelledby="my-privacy">
+      <span className="privacy-kicker">// YOUR CHOICES</span>
+      <h2 className="privacy-title" id="my-privacy">My Privacy</h2>
       {participant && (
-        <p>
+        <p className="privacy-copy">
           Your team confirmation:{" "}
           <strong>{participant.confirmationStatus}</strong>
         </p>
       )}
       {participant?.confirmationStatus === "pending" && (
         <button
+          className="btn-builder-white privacy-button"
           type="button"
           disabled={
             loading || !choices.event_processing || !choices.age_18_declaration
@@ -106,14 +108,14 @@ export default function MyPrivacy({
           Confirm my own membership
         </button>
       )}
-      <p>
+      <p className="privacy-copy">
         You can withdraw any choice. Event processing is needed for
         participation beyond essential operations.
       </p>
-      {error && <p role="alert">{error}</p>}
-      {message && <p role="status">{message}</p>}
+      {error && <p className="privacy-status" role="alert">{error}</p>}
+      {message && <p className="privacy-status" role="status">{message}</p>}
       {loading ? (
-        <p>Loading privacy choices…</p>
+        <p className="privacy-copy">Loading privacy choices…</p>
       ) : (
         <>
           <ConsentFields
@@ -122,7 +124,7 @@ export default function MyPrivacy({
             required={false}
             dates={dates}
           />
-          <button type="button" onClick={save}>
+          <button className="btn-builder-orange privacy-button privacy-button--primary" type="button" onClick={save}>
             Save privacy choices
           </button>
         </>

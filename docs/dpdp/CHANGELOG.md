@@ -480,3 +480,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Start the frontend dev server and run `node scripts/dpdp-ui-capture.mjs before`; API responses and scanner decoding are browser-only synthetic fixtures.
 - WHERE IT SHOWS UP: Developer visual evidence for registration, signup, confirmation, My Privacy, volunteer scanner and parent form.
 - Rollback: Revert this evidence/tooling commit. `.hintrc` remains untracked: no Webhint project task requires it.
+
+## V2: Match consent surfaces to project styling
+
+- Files and functions: Shared privacy CSS/modal, My Privacy, member loading status, scanner feedback, parent form, font loading and UI style notes.
+- Before → after: Removed inherited page spacing from dialogs; use global tokens, project button classes and AA ink-on-orange actions. Added native top-layer modal presentation, keyboard containment/restoration, full-height safe-area phone layout, fixed action area, scroll fade/cue, English/Telugu display and Noto Sans Telugu fallback. Aligned privacy headings, controls and feedback; parent form now has token styling and A4 print rules.
+- Why: Resolve the concrete visual mismatches documented in `ui-diff.md`.
+- New migration: none.
+- How to verify: Frontend TypeScript and consent regression tests pass; compare before/after screenshots and run the V3 browser checks. Member Cancel/Escape retains its existing caller behavior.
+- WHERE IT SHOWS UP: Dashboard registration modal, login signup modal, member confirmation, Profile > My Privacy, scanner status and `/parent-form` screen/print.
+- Rollback: Revert this presentation commit. Existing consent defaults, read gate, payloads, server validation and ledger are unchanged.
