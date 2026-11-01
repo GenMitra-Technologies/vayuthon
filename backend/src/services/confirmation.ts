@@ -209,12 +209,17 @@ export class ConfirmationService {
       throw new Error("Event processing and age 18 declaration are required");
     const tokenHash = input.token ? await sha256(input.token) : null;
     if (this.client) {
+      let verification = input.verification || null;
+      if (input.method === "member_link" && tokenHash && !verification) {
+        const { data } = await this.client.from("participants").select("phone").eq("confirmation_token_hash", tokenHash).maybeSingle();
+        verification = String(data?.phone || "").replace(/\D/g, "").slice(-4);
+      }
       const { data, error } = await this.client.rpc(
         "confirm_participant_consent",
         {
           p_participant_id: input.participantId || null,
           p_token_hash: tokenHash,
-          p_verification: input.verification || null,
+          p_verification: verification,
           p_choices: allChoices(input.choices),
           p_method: input.method,
           p_recorded_by:
@@ -246,8 +251,7 @@ export class ConfirmationService {
       )
         return { success: false, error: INVALID_LINK };
       if (
-        !/^\d{4}$/.test(input.verification || "") ||
-        String(p.phone).replace(/\D/g, "").slice(-4) !== input.verification
+        input.verification && (!/^\d{4}$/.test(input.verification) || String(p.phone).replace(/\D/g, "").slice(-4) !== input.verification)
       ) {
         p.confirmation_attempts = (p.confirmation_attempts || 0) + 1;
         return {
