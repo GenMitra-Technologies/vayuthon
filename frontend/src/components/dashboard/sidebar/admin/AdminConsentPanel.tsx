@@ -8,7 +8,7 @@ export default function AdminConsentPanel({
     [pending, setPending] = useState<Record<string, number>>({}),
     [filter, setFilter] = useState(""),
     [error, setError] = useState(""),
-    [link, setLink] = useState("");
+    [link, setLink] = useState(""), [report, setReport] = useState<any>(null);
   const api =
     import.meta.env.PUBLIC_API_URL || "https://vayuthonapi.genmitra.com";
   const headers = { Authorization: `Bearer ${token}` };
@@ -21,6 +21,7 @@ export default function AdminConsentPanel({
     if (!res.ok) throw new Error(d.error || "Unable to load confirmations");
     setMembers(d.members);
     setPending(d.pendingByTeam);
+    setReport(d.minorReport);
   }
   useEffect(() => {
     load().catch((e) => setError(e.message));
@@ -35,7 +36,7 @@ export default function AdminConsentPanel({
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Unable to generate link");
-      setLink(`${window.location.origin}/confirm/${d.link.token}`);
+      setLink(`${window.location.origin}/${d.guardian ? 'guardian' : 'confirm'}/${d.link.token}`);
     } catch (e: any) {
       setError(e.message);
     }
@@ -50,6 +51,7 @@ export default function AdminConsentPanel({
           <option value="pending">Pending</option>
           <option value="confirmed">Confirmed</option>
           <option value="flagged">Flagged</option>
+          <option value="minors">Minors</option><option value="guardian_pending">Guardian pending</option><option value="not_verified">Not verified</option>
         </select>
       </label>{" "}
       <button
@@ -59,6 +61,7 @@ export default function AdminConsentPanel({
         Refresh
       </button>
       {error && <p role="alert">{error}</p>}
+      {report && <p>Minors: {report.minors} · Guardian confirmed: {report.guardianConfirmed} · In-person verified: {report.inPersonVerified}</p>}
       {link && (
         <p role="status">
           Share this replacement only with the verified member:{" "}
@@ -93,6 +96,7 @@ export default function AdminConsentPanel({
           <p>
             Squad {m.teamId}: {pending[m.teamId] || 0} pending
           </p>
+          {m.ageCategory === 'minor' && <p>Minor · guardian {m.guardianConfirmationStatus} · in-person verified: {m.guardianVerifiedInPersonAt ? 'yes' : 'no'}</p>}
           {m.confirmationStatus === "pending" && (
             <button type="button" onClick={() => regenerate(m.id)}>
               Regenerate link

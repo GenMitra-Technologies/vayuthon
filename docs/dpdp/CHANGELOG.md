@@ -330,3 +330,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Scan a minor before guardian verification and receive `GUARDIAN_CONSENT_PENDING`; set confirmed plus in-person verification and rescan successfully.
 - WHERE IT SHOWS UP: Volunteer Scanner and Onboarder Desk handoff.
 - Rollback: Keep check-in blocked for minors until a replacement verification control exists.
+
+## M6: Minor operations dashboard
+
+- Files and functions: `backend/src/routes/admin.ts`; `backend/src/services/confirmation.ts`; `frontend/src/components/dashboard/sidebar/admin/AdminConsentPanel.tsx`.
+- Before → after: Administrators only saw member confirmation. The panel now filters minor guardian states, reports minor/confirmed/verified totals, and returns guardian links for pending minors.
+- Why: Staff need a focused operational view without ID numbers or ID images.
+- New migration: none.
+- How to verify: Dashboard > Admin > squads filters minors, guardian pending and not verified; regenerate a pending minor and receive a `/guardian/` URL.
+- WHERE IT SHOWS UP: Dashboard > Admin > squads.
+- Rollback: Disable regeneration before hiding the panel; retain operational records.

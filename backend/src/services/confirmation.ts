@@ -44,7 +44,7 @@ export class ConfirmationService {
       let query = this.client
         .from("participants")
         .select(
-          "id,team_id,edition_slug,name,email,college,age_category,confirmation_status,confirmed_at,same_device_as_captain",
+          "id,team_id,edition_slug,name,email,college,age_category,guardian_confirmation_status,guardian_verified_in_person_at,confirmation_status,confirmed_at,same_device_as_captain",
         );
       if (teamId) query = query.eq("team_id", teamId);
       const { data, error } = await query;
@@ -62,6 +62,8 @@ export class ConfirmationService {
       email: p.email,
       college: p.college,
       ageCategory: p.age_category || "adult",
+      guardianConfirmationStatus: p.guardian_confirmation_status || "not_required",
+      guardianVerifiedInPersonAt: p.guardian_verified_in_person_at || null,
       confirmationStatus: p.confirmation_status || "pending",
       confirmedAt: p.confirmed_at || null,
       sameDeviceAsCaptain: Boolean(p.same_device_as_captain),

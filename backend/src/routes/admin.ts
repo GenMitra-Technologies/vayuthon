@@ -141,16 +141,16 @@ adminRouter.get('/consent/members', async c => {
   c.header('Cache-Control', 'no-store');
   const all = (await new DatabaseService(c.env).confirmations().list()).filter(m => m.edition === (c.env.EDITION_SLUG || '2026'));
   const filter = c.req.query('status');
-  if (filter && !['pending','confirmed','flagged'].includes(filter)) return c.json({error:'Invalid status filter'},400);
-  const members = all.filter(m => !filter || (filter === 'flagged' ? m.sameDeviceAsCaptain : m.confirmationStatus === filter));
+  if (filter && !['pending','confirmed','flagged','minors','guardian_pending','not_verified'].includes(filter)) return c.json({error:'Invalid status filter'},400);
+  const members = all.filter(m => !filter || (filter === 'flagged' ? m.sameDeviceAsCaptain : filter === 'minors' ? m.ageCategory === 'minor' : filter === 'guardian_pending' ? m.ageCategory === 'minor' && m.guardianConfirmationStatus !== 'confirmed' : filter === 'not_verified' ? m.ageCategory === 'minor' && !m.guardianVerifiedInPersonAt : m.confirmationStatus === filter));
   const pendingByTeam = Object.fromEntries([...new Set(all.map(m=>m.teamId))].map(id=>[id,all.filter(m=>m.teamId===id&&m.confirmationStatus==='pending').length]));
-  return c.json({success:true,members,pendingByTeam});
+  return c.json({success:true,members,pendingByTeam,minorReport:{minors:all.filter(m=>m.ageCategory==='minor').length,guardianConfirmed:all.filter(m=>m.ageCategory==='minor'&&m.guardianConfirmationStatus==='confirmed').length,inPersonVerified:all.filter(m=>m.ageCategory==='minor'&&m.guardianVerifiedInPersonAt).length}});
 });
 adminRouter.post('/consent/members/:id/link', async c => {
   c.header('Cache-Control', 'no-store');
   const db = new DatabaseService(c.env), p = await db.confirmations().participant(c.req.param('id'));
   if (!p || p.edition_slug !== (c.env.EDITION_SLUG || '2026')) return c.json({error:'Member not found'},404);
-  return c.json({success:true,link:await db.confirmations().createLink(p.id)});
+  return c.json({success:true,guardian:p.age_category === 'minor',link:p.age_category === 'minor' ? await db.confirmations().createGuardianLink(p.id) : await db.confirmations().createLink(p.id)});
 });
 
 adminRouter.route('/feedback', adminFeedbackRouter);
