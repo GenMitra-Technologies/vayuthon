@@ -30,3 +30,11 @@ export function allChoices(
     PURPOSES.map((p) => [p, choices[p] === true]),
   ) as Record<ConsentPurpose, boolean>;
 }
+
+/** TODO: legal review before production release. */
+export const GUARDIAN_NOTICE =
+  "TODO: legal review. GenMitra collects the minor's name, institution, date of birth and your name, relationship and phone only to run this on-site 24-hour event safely. Event staff and authorised organisers see this information. We retain minor identifying data until 30 days after the event, then purge it. You may withdraw media consent on this page; for participation withdrawal or erasure contact vayuthon@genmitra.com.";
+export const GUARDIAN_LABELS = {
+  guardian_consent_participation: "I am this participant's parent or legal guardian, am 18 or older, and consent to their participation.",
+  event_media: "I allow photos and video of this minor to be used in event broadcasts and publicity.",
+} as const;

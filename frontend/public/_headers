@@ -1,5 +1,9 @@
 /confirm/*
   Referrer-Policy: no-referrer
+
+/guardian/*
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
   Cache-Control: no-store
 /college-portal*
   Referrer-Policy: no-referrer

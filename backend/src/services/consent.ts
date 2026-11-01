@@ -19,7 +19,8 @@ export interface ConsentEvent {
     | "member_link"
     | "onboarder_desk"
     | "withdrawal_page"
-    | "legacy_import";
+    | "legacy_import"
+    | "guardian_link";
   recorded_by?: string | null;
   ip_hash?: string | null;
   user_agent_hash?: string | null;

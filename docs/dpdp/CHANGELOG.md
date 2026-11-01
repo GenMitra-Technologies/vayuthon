@@ -300,3 +300,13 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Add a minor in registration Step 2; their email/phone fields disappear and guardian fields are required. A minor captain, a solo minor, or an adult-marked-minor outside 13–17 fails server/database validation.
 - WHERE IT SHOWS UP: `/register` Step 2 roster and server registration validation.
 - Rollback: Disable minor toggle before reverting schema; do not require newly-created minors to supply email/phone retroactively.
+
+## M3: Guardian confirmation page and API
+
+- Files and functions: `shared/consent.ts`: guardian notice/labels; `backend/src/routes/guardian-consent.ts`; `backend/src/services/confirmation.ts`: guardian links; `frontend/src/pages/guardian/[token].astro`; `frontend/src/components/privacy/GuardianConfirmation.tsx`; Pages headers/redirects.
+- Before → after: Minors had no confirmation route. A captain-shared, one-time guardian link now reveals only first name and institution, checks guardian-phone suffix, records guardian participation/media choices, and clears the browser URL.
+- Why: Guardian, not minor, provides affirmative consent for a minor's event participation.
+- New migration: none; uses M1 model columns and consent-event extensions.
+- How to verify: Generate a minor guardian link, open `/guardian/<token>`, submit the matching guardian phone suffix and declaration, then retry the token. It is consumed; five wrong attempts lock it.
+- WHERE IT SHOWS UP: `/guardian/<token>` and captain-provided links.
+- Rollback: Stop issuing guardian links before hiding the page. Retain ledger evidence and use the grievance route for withdrawal/erasure.
