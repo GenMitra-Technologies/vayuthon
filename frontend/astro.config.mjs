@@ -11,6 +11,24 @@ export default defineConfig({
   output: 'static',
   integrations: [react()],
   vite: {
+    plugins: [
+      {
+        name: 'dev-token-rewrite',
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            if (req.url) {
+              const pathname = req.url.split('?')[0];
+              if (pathname.startsWith('/confirm/') && pathname !== '/confirm/member' && pathname !== '/confirm/member/') {
+                req.url = req.url.replace(/^\/confirm\/[^/?#]+/, '/confirm/member');
+              } else if (pathname.startsWith('/guardian/') && pathname !== '/guardian/member' && pathname !== '/guardian/member/') {
+                req.url = req.url.replace(/^\/guardian\/[^/?#]+/, '/guardian/member');
+              }
+            }
+            next();
+          });
+        },
+      },
+    ],
     optimizeDeps: {
       include: ['qrcode', 'react', 'react-dom'],
     },
