@@ -190,9 +190,9 @@ test('New Features: Full Lifecycle Suite', async (t) => {
     // Public verification by ID
     const verified = await db.getVerifiableCredentialById(cred.id);
     assert.ok(verified);
-    assert.equal(verified.verified, true);
+    assert.equal(verified.valid, true);
     assert.equal(verified.recipient_name, 'Rohan Sharma');
-    assert.ok(verified.verificationUrl.includes(cred.id));
+    assert.equal(verified.recipient_email, undefined);
   });
 
   // 5. GRAND FINALE JURY DELIBERATION

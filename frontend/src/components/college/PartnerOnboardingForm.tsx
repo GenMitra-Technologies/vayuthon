@@ -71,23 +71,24 @@ export default function PartnerOnboardingForm() {
 
     try {
       const payload: any = {
-        principal_name: principalName.trim(),
-        principal_designation: principalDesignation.trim(),
-        coordinator_name: coordinatorName.trim(),
-        coordinator_designation: coordinatorDesignation.trim(),
-        coordinator_email: coordinatorEmail.trim().toLowerCase(),
-        coordinator_phone: coordinatorPhone.trim(),
-        milestone_target: Number(milestoneTarget) || 25,
-        logo_consent: true,
-        logo_url: logoUrl.trim() || undefined,
+        principalName: principalName.trim(),
+        principalDesignation: principalDesignation.trim(),
+        coordinatorName: coordinatorName.trim(),
+        coordinatorDesignation: coordinatorDesignation.trim(),
+        coordinatorEmail: coordinatorEmail.trim().toLowerCase(),
+        coordinatorPhone: coordinatorPhone.trim(),
+        milestoneTarget: Number(milestoneTarget) || 25,
+        logoConsent: true,
+        logoUrl: logoUrl.trim() || undefined,
       };
 
       if (isNewCollege) {
-        payload.college_name = newCollegeName.trim();
+        payload.collegeName = newCollegeName.trim();
         payload.city = city.trim();
         payload.state = state.trim();
       } else {
-        payload.college_id = selectedCollege.id;
+        payload.collegeId = selectedCollege.id;
+        payload.collegeName = selectedCollege.name;
         payload.city = city.trim() || selectedCollege.city;
         payload.state = state.trim() || selectedCollege.state;
       }
@@ -182,41 +183,11 @@ export default function PartnerOnboardingForm() {
               Welcome to the Partner Programme!
             </h2>
             <p style={{ fontSize: '14.5px', color: '#059669', fontWeight: 700, margin: 0 }}>
-              {successData.college?.name} is successfully onboarded as an Official Partner Institution.
+              {successData.college?.name} has submitted a partnership application for review.
             </p>
           </div>
 
-          {/* Access Token & Link Box */}
-          <div style={{ background: '#F8FAFC', border: '1.5px solid #CBD5E1', borderRadius: '12px', padding: '20px', marginBottom: '24px' }}>
-            <h3 style={{ fontSize: '14px', fontWeight: 800, color: '#0B0F19', margin: '0 0 8px' }}>
-              🔑 Faculty Coordinator Private Magic Link
-            </h3>
-            <p style={{ fontSize: '12.5px', color: '#64748B', margin: '0 0 12px' }}>
-              Bookmark this link to access your private dashboard, track registrations, and manage circulars:
-            </p>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <input
-                type="text"
-                readOnly
-                value={`${typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com'}/college-portal?token=${successData.college?.coordinator_access_token}`}
-                style={{ flex: 1, minWidth: '260px', padding: '10px 12px', fontSize: '12px', fontFamily: "'JetBrains Mono', monospace", background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '6px' }}
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  copyToClipboard(
-                    `${typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com'}/college-portal?token=${successData.college?.coordinator_access_token}`,
-                    'portal_link'
-                  )
-                }
-                className="btn-builder-orange"
-                style={{ padding: '10px 16px', fontSize: '12.5px', cursor: 'pointer', whiteSpace: 'nowrap' }}
-              >
-                {copyStatus === 'portal_link' ? '✓ Link Copied' : '📋 Copy Link'}
-              </button>
-            </div>
-          </div>
-
+          <p role="status">Application submitted for review. Organizers will share the faculty portal link after approval.</p>
           {/* Circular Draft Box */}
           <div style={{ background: '#F8FAFC', border: '1.5px solid #CBD5E1', borderRadius: '12px', padding: '20px', marginBottom: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
@@ -240,14 +211,7 @@ export default function PartnerOnboardingForm() {
             />
           </div>
 
-          <div style={{ textAlign: 'center' }}>
-            <a
-              href={`/college-portal?token=${successData.college?.coordinator_access_token}`}
-              className="btn-builder-orange"
-              style={{ padding: '12px 24px', fontSize: '14px', textDecoration: 'none', display: 'inline-block' }}
-            >
-              Open Faculty Dashboard Now →
-            </a>
+<div>
           </div>
         </div>
       ) : (

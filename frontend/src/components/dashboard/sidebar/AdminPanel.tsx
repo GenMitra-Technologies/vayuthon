@@ -1,3 +1,4 @@
+import AdminCollegeRequests from './admin/AdminCollegeRequests';
 import AdminJuryWorkflow from './admin/AdminJuryWorkflow';
 import React, { useState } from 'react';
 import type { AdminSubView } from '../types';
@@ -413,6 +414,7 @@ export default function AdminPanel({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {activeSubView === 'leaderboard' && <AdminCollegeRequests token={token} />}
       {/* Unified Command & Operations Header Card (Single dynamic header, no duplicates) */}
       <div style={{
         background: '#FFFFFF',

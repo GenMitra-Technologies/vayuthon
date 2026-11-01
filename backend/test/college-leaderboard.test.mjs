@@ -70,7 +70,7 @@ test('Leaderboard & Colleges Suite', async (t) => {
     assert.equal(res.status, 201);
     const data = await res.json();
     assert.equal(data.success, true);
-    assert.equal(data.college.status, 'pending');
+    assert.equal(mockStorage.colleges.find(c => c.id === data.college.id).status, 'pending');
 
     // Pending college must NOT appear in public approved search
     const searchRes = await app.request('/api/colleges?q=Narasaraopeta', { method: 'GET' }, env);

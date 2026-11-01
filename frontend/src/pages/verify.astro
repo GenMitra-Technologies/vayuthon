@@ -191,22 +191,22 @@ import Layout from '../layouts/Layout.astro';
         .then(res => res.json())
         .then(data => {
           document.getElementById('credential-loading').style.display = 'none';
-          if (data.success && data.credential) {
+          if (data.success && data.credential?.valid) {
             const cred = data.credential;
             document.getElementById('credential-content').style.display = 'block';
-            document.getElementById('cert-id').textContent = cred.id;
+            document.getElementById('cert-id').textContent = certId;
             document.getElementById('recipient-name').textContent = cred.recipient_name;
-            document.getElementById('squad-name').textContent = cred.squad_name || 'Individual Contender';
+            document.getElementById('squad-name').textContent = cred.track || 'Open Innovation';
             document.getElementById('award-title').textContent = cred.award_title || 'Official Participant';
-            document.getElementById('cert-hash').textContent = cred.verification_hash;
+            document.getElementById('cert-hash').textContent = 'Verified';
             document.getElementById('issue-date').textContent = new Date(cred.issued_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
             document.getElementById('download-cert-btn').onclick = () => {
               const recipientName = escapeXml(cred.recipient_name);
-              const squadName = escapeXml(cred.squad_name || 'Contender');
+              const squadName = escapeXml(cred.track || 'Open Innovation');
               const track = escapeXml(cred.track || 'Open Innovation');
               const awardTitle = escapeXml(cred.award_title || 'Official Participant');
-              const credentialId = escapeXml(cred.id);
+              const credentialId = escapeXml(certId);
               const svgData = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
                 <rect width="800" height="500" fill="#0B0F19" rx="16"/>
                 <rect x="20" y="20" width="760" height="460" fill="#FAFAFC" rx="12" stroke="#FF5500" stroke-width="3"/>
@@ -224,7 +224,7 @@ import Layout from '../layouts/Layout.astro';
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
-              a.download = `VAYUTHON-Certificate-${String(cred.id).replace(/[^a-zA-Z0-9._-]/g, '_')}.svg`;
+              a.download = `VAYUTHON-Certificate-${String(certId).replace(/[^a-zA-Z0-9._-]/g, '_')}.svg`;
               a.click();
               setTimeout(() => URL.revokeObjectURL(url), 1000);
             };

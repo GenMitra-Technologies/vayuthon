@@ -223,7 +223,8 @@ describe('Partner College Recognition Programme & Awards Suite', () => {
     assert.equal(onboardData.success, true);
     assert.ok(onboardData.college.id);
     assert.equal(onboardData.college.partner_status, 'interested');
-    assert.ok(onboardData.college.coordinator_access_token);
+    assert.equal(onboardData.college.coordinator_access_token, undefined);
+    assert.equal(onboardData.submittedForReview, true);
 
     // Admin approves to 'partner'
     const approveRes = await app.request(
@@ -247,7 +248,7 @@ describe('Partner College Recognition Programme & Awards Suite', () => {
     const token = chalapathi.coordinator_access_token || 'coord-chalapathi-token';
     chalapathi.coordinator_access_token = token;
 
-    const portalRes = await app.request(`/api/colleges/portal/${token}`, { method: 'GET' }, env);
+    const portalRes = await app.request('/api/colleges/portal', { method: 'GET', headers: { 'X-College-Token': token } }, env);
     assert.equal(portalRes.status, 200);
     const portalData = await portalRes.json();
     assert.equal(portalData.success, true);

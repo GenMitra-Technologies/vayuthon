@@ -1,3 +1,4 @@
+import { isAuthenticatedAdmin } from '../middleware/auth.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 
@@ -24,8 +25,7 @@ leaderboardRouter.get('/', async (c) => {
   const scope = c.req.query('scope') || 'overall';
   const themeSlug = c.req.query('theme');
   const query = c.req.query('q') || '';
-  const authHeader = c.req.header('Authorization');
-  const isAdmin = Boolean(authHeader && authHeader.includes('Bearer ') && authHeader.length > 30);
+  const isAdmin = await isAuthenticatedAdmin(c);
 
   try {
     const db = new DatabaseService(c.env);
@@ -57,7 +57,8 @@ leaderboardRouter.get('/', async (c) => {
     cacheSnapshot.data[cacheKey] = result;
     cacheSnapshot.timestamp = now;
     c.header('X-Cache', 'MISS');
-    c.header('Cache-Control', 'public, max-age=120');
+    c.header('Cache-Control', 'private, no-store');
+    c.header('Vary', 'Authorization');
 
     return c.json(result);
   } catch (err: any) {
@@ -73,8 +74,7 @@ leaderboardRouter.get('/college/:id', async (c) => {
   const id = c.req.param('id');
   if (!id) return c.json({ success: false, error: 'College ID is required' }, 400);
 
-  const authHeader = c.req.header('Authorization');
-  const isAdmin = Boolean(authHeader && authHeader.includes('Bearer ') && authHeader.length > 30);
+  const isAdmin = await isAuthenticatedAdmin(c);
 
   try {
     const db = new DatabaseService(c.env);

@@ -1,3 +1,4 @@
+import { PUBLIC_COLLEGE_COLUMNS, publicCollege, publicCredential } from './public-data.ts';
 import { JuryRounds, type RoundKind } from './jury-rounds.ts';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { allFeedbackRatingCategories, feedbackRatingCategories, type EventFeedbackRecord, type FeedbackFilters } from '../types/event-feedback.ts';
@@ -43,6 +44,7 @@ const isUUID = (val: unknown): val is string =>
 
 // In-memory mock storage for local testing when Supabase keys are absent
 export const mockStorage = {
+  collegeContactRequests: [] as any[],
   eventFeedback: [] as EventFeedbackRecord[],
   config: {
     edition_slug: '2026',
@@ -5983,27 +5985,19 @@ export class DatabaseService {
   }
 
   async getVerifiableCredentialById(certId: string) {
+    this.assertCanExecute();
+    let credential: any;
     if (this.client) {
-      const { data, error } = await this.client
-        .from('verifiable_credentials')
-        .select('*')
-        .eq('id', certId)
-        .single();
-      if (error || !data) return null;
-      return {
-        ...data,
-        verified: true,
-        verificationUrl: `https://vayuthon.org/verify/${data.id}`,
-      };
+      const column = /^(?:0x[a-f0-9]{16}|[a-f0-9]{64})$/i.test(certId) ? 'verification_hash' : 'id';
+      const { data, error } = await this.client.from('verifiable_credentials')
+        .select('recipient_name,award_title,role,track,edition_slug,issued_at')
+        .eq(column, certId).maybeSingle();
+      if (error) throw new Error('Credential lookup failed');
+      credential = data;
+    } else {
+      credential = mockStorage.verifiableCredentials.find((c: any) => c.id === certId || c.verification_hash === certId);
     }
-
-    const cred = (mockStorage.verifiableCredentials as any[]).find((c) => c.id === certId);
-    if (!cred) return null;
-    return {
-      ...cred,
-      verified: true,
-      verificationUrl: `https://vayuthon.org/verify/${cred.id}`,
-    };
+    return credential ? publicCredential(credential) : null;
   }
 
   async getParticipantCredentials(email: string, editionSlug: string) {
@@ -6129,12 +6123,12 @@ export class DatabaseService {
     return this.juryAction(editionSlug, certifiedBy, 'lock', { deliberationId, reason, winners: podium.map(p => ({ teamId: p.squadId, rank: p.rank, prizeId: p.prizeId })) });
   }
 
-  async getColleges(query?: string, status: 'approved' | 'pending' | 'all' = 'approved') {
+  async getColleges(query?: string, status: 'approved' | 'pending' | 'all' = 'approved', publicOnly = false): Promise<CollegeRecord[]> {
     this.assertCanExecute();
     const cleanQ = (query || '').toLowerCase().trim();
 
     if (this.isLive && this.client) {
-      let req = this.client.from('colleges').select('*');
+      let req = this.client.from('colleges').select(publicOnly ? PUBLIC_COLLEGE_COLUMNS : '*');
       if (status !== 'all') {
         req = req.eq('status', status);
       }
@@ -6143,7 +6137,7 @@ export class DatabaseService {
       }
       const { data, error } = await req.order('name', { ascending: true }).limit(200);
       if (error) throw new Error(`Database error fetching colleges: ${error.message}`);
-      return data || [];
+      return data as unknown as CollegeRecord[] || [];
     }
 
     let list = (mockStorage.colleges as unknown as CollegeRecord[]);
@@ -6206,7 +6200,7 @@ export class DatabaseService {
       milestone_target: input.milestoneTarget || 50,
       circular_issued: false,
       kit_sent: false,
-      coordinator_access_token: `coord-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+      coordinator_access_token: crypto.randomUUID(),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -6566,7 +6560,7 @@ export class DatabaseService {
     const isAdmin = Boolean(params.isAdmin);
 
     const config = await this.getLeaderboardConfig();
-    const colleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
+    const colleges = (await this.getColleges('', 'approved', true)) as CollegeRecord[];
 
     // Load participants
     let participants: any[] = [];
@@ -6626,10 +6620,10 @@ export class DatabaseService {
           collegeName: found.name,
           city: found.city,
           state: found.state,
-          logoUrl: found.logo_url,
+          logoUrl: found.logo_consent ? found.logo_url : null,
           headline: config.spotlightHeadline || 'Spotlight Campus of the Week',
           text: config.spotlightText || 'Recognized for active innovation culture and student participation in VAYUTHON 2026.',
-          imageUrl: config.spotlightImageUrl || found.logo_url || '/banners/hero-venue-partner-v3.webp',
+          imageUrl: config.spotlightImageUrl || (found.logo_consent ? found.logo_url : null) || '/banners/hero-venue-partner-v3.webp',
         };
       }
     }
@@ -6656,11 +6650,13 @@ export class DatabaseService {
 
   async getLeaderboardCollegeDetail(collegeId: string, isAdmin: boolean = false): Promise<CollegeDetailResponse> {
     this.assertCanExecute();
-    const college = await this.getCollegeById(collegeId);
+    const college = this.client
+      ? (await this.client.from('colleges').select(PUBLIC_COLLEGE_COLUMNS).eq('id', collegeId).maybeSingle()).data as CollegeRecord | null
+      : (mockStorage.colleges as any[]).find(c => c.id === collegeId);
     if (!college) throw new Error(`College ${collegeId} not found`);
 
     const config = await this.getLeaderboardConfig();
-    const allColleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
+    const allColleges = (await this.getColleges('', 'approved', true)) as CollegeRecord[];
 
     let participants: any[] = [];
     if (this.isLive && this.client) {
@@ -6673,13 +6669,14 @@ export class DatabaseService {
       participants = mockStorage.participants as any[];
     }
 
-    return LeaderboardEngine.getCollegeDetails({
+    const details = LeaderboardEngine.getCollegeDetails({
       college,
       allColleges,
       participants,
       config,
       isAdmin,
     });
+    return { ...details, college: publicCollege(college) as CollegeRecord };
   }
 
   /**
@@ -6707,7 +6704,7 @@ export class DatabaseService {
       name: c.name,
       city: c.city || null,
       state: c.state || null,
-      logoUrl: c.logo_url || null,
+      logoUrl: c.logo_consent ? c.logo_url || null : null,
       partnerStatus: c.partner_status || 'partner',
     }));
   }
@@ -6715,6 +6712,30 @@ export class DatabaseService {
   /**
    * Onboards a partner college from the institutional partner form.
    */
+  async listCollegeContactRequests() {
+    this.assertCanExecute();
+    if (this.client) {
+      const { data, error } = await this.client.from('college_contact_change_requests').select('*').order('created_at', { ascending: false });
+      if (error) throw new Error('Unable to list change requests');
+      return data || [];
+    }
+    return mockStorage.collegeContactRequests;
+  }
+
+  async reviewCollegeContactRequest(id: string, status: 'approved' | 'rejected', actor: string) {
+    this.assertCanExecute();
+    if (this.client) {
+      const { data, error } = await this.client.rpc('review_college_contact_request', { p_id: id, p_status: status, p_actor: actor === 'system_admin' ? null : actor });
+      if (error) throw new Error('Unable to review request');
+      return data;
+    }
+    const row = mockStorage.collegeContactRequests.find(r => r.id === id);
+    if (!row || row.status !== 'pending') throw new Error('Pending request not found');
+    if (status === 'approved') await this.updateCollege(row.college_id, row.proposed_fields);
+    Object.assign(row, { status, reviewed_by: actor, reviewed_at: new Date().toISOString() });
+    return row;
+  }
+
   async onboardPartnerCollege(params: {
     collegeId?: string;
     collegeName: string;
@@ -6743,19 +6764,13 @@ export class DatabaseService {
     }
 
     if (targetCollege) {
-      // Update existing college with partner application details
-      return this.updateCollege(targetCollege.id, {
-        partnerStatus: 'interested',
-        principalName: params.principalName,
-        principalDesignation: params.principalDesignation,
-        coordinatorName: params.coordinatorName,
-        coordinatorEmail: params.coordinatorEmail,
-        coordinatorPhone: params.coordinatorPhone,
-        logoConsent: params.logoConsent,
-        logoUrl: params.logoUrl || targetCollege.logo_url,
-        city: params.city || targetCollege.city,
-        state: params.state || targetCollege.state,
-      });
+      const row = { id: crypto.randomUUID(), college_id: targetCollege.id,
+        proposed_fields: params, status: 'pending', created_at: new Date().toISOString(), reviewed_by: null, reviewed_at: null };
+      if (this.client) {
+        const { error } = await this.client.from('college_contact_change_requests').insert(row);
+        if (error) throw new Error('Unable to submit change request');
+      } else mockStorage.collegeContactRequests.push(row);
+      return { id: targetCollege.id, name: targetCollege.name, submittedForReview: true };
     }
 
     // Create new college record with 'interested' partner status
@@ -6764,7 +6779,7 @@ export class DatabaseService {
       city: params.city,
       state: params.state,
       logoUrl: params.logoUrl,
-      status: 'approved',
+      status: 'pending',
       partnerStatus: 'interested',
       principalName: params.principalName,
       principalDesignation: params.principalDesignation,
@@ -6832,7 +6847,7 @@ export class DatabaseService {
 
     // Calculate awards for this college only
     const config = await this.getLeaderboardConfig();
-    const allColleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
+    const allColleges = (await this.getColleges('', 'approved', true)) as CollegeRecord[];
     const autoAwards = LeaderboardEngine.calculateAutoAwards({
       colleges: allColleges,
       participants,
@@ -6995,7 +7010,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       let query = this.client
         .from('awards')
-        .select('*, colleges(name, city, state, logo_url), award_categories(name, description, rule_type)');
+        .select('*, colleges(name, city, state, logo_url, logo_consent), award_categories(name, description, rule_type)');
       if (publishedOnly) {
         query = query.eq('published', true);
       }
@@ -7009,7 +7024,7 @@ export class DatabaseService {
         collegeName: a.colleges?.name || a.college_id,
         city: a.colleges?.city,
         state: a.colleges?.state,
-        logoUrl: a.colleges?.logo_url,
+        logoUrl: a.colleges?.logo_consent ? a.colleges.logo_url : null,
         awardedAt: a.awarded_at,
         note: a.note,
         published: Boolean(a.published),
@@ -7033,7 +7048,7 @@ export class DatabaseService {
         collegeName: col?.name || a.college_id,
         city: col?.city,
         state: col?.state,
-        logoUrl: col?.logo_url,
+        logoUrl: col?.logo_consent ? col.logo_url : null,
         awardedAt: a.awarded_at,
         note: a.note,
         published: Boolean(a.published),
@@ -7129,7 +7144,7 @@ export class DatabaseService {
    */
   async calculateAutoAwards() {
     this.assertCanExecute();
-    const colleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
+    const colleges = (await this.getColleges('', 'approved', true)) as CollegeRecord[];
     let participants: any[] = [];
     if (this.isLive && this.client) {
       const { data } = await this.client
@@ -7154,7 +7169,7 @@ export class DatabaseService {
    */
   async getAwardsCoverage() {
     this.assertCanExecute();
-    const colleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
+    const colleges = (await this.getColleges('', 'approved', true)) as CollegeRecord[];
     const awards = await this.getAwards(false);
 
     let participants: any[] = [];
@@ -7281,7 +7296,7 @@ export class DatabaseService {
   async createLeaderboardSnapshot(snapshotType: 'daily' | 'weekly' | 'manual' = 'daily') {
     this.assertCanExecute();
     const config = await this.getLeaderboardConfig();
-    const colleges = (await this.getColleges('', 'approved')) as CollegeRecord[];
+    const colleges = (await this.getColleges('', 'approved', true)) as CollegeRecord[];
 
     let participants: any[] = [];
     if (this.isLive && this.client) {
@@ -7476,7 +7491,7 @@ export class DatabaseService {
 
   async backfillParticipantColleges() {
     this.assertCanExecute();
-    const colleges = await this.getColleges('', 'approved');
+    const colleges = await this.getColleges('', 'approved', true);
     let participants: any[] = [];
 
     if (this.isLive && this.client) {

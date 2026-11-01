@@ -1,3 +1,4 @@
+import { publicCollege } from '../services/public-data.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { CollegeInputSchema, PartnerOnboardInputSchema } from '../types/index.ts';
@@ -48,8 +49,9 @@ collegesRouter.post('/partner-onboard', async (c) => {
     return c.json(
       {
         success: true,
-        message: 'Partner college application received! Your institution is enrolled in the VAYUTHON Recognition Programme.',
-        college,
+        message: 'Application submitted for review. Organizers will share access after approval.',
+        submittedForReview: true,
+        college: publicCollege(college),
       },
       201
     );
@@ -62,8 +64,9 @@ collegesRouter.post('/partner-onboard', async (c) => {
  * GET /api/colleges/portal/:token
  * Private coordinator dashboard endpoint (zero peer comparison, strictly isolated)
  */
-collegesRouter.get('/portal/:token', async (c) => {
-  const token = c.req.param('token');
+collegesRouter.get('/portal', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const token = c.req.header('X-College-Token');
   if (!token) return c.json({ success: false, error: 'Token is required' }, 400);
 
   try {
@@ -79,8 +82,9 @@ collegesRouter.get('/portal/:token', async (c) => {
  * PATCH /api/colleges/portal/:token/status
  * Coordinator updates their institutional progress flags (circular issued, milestone target)
  */
-collegesRouter.patch('/portal/:token/status', async (c) => {
-  const token = c.req.param('token');
+collegesRouter.patch('/portal/status', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const token = c.req.header('X-College-Token');
   if (!token) return c.json({ success: false, error: 'Token is required' }, 400);
 
   try {
@@ -109,7 +113,7 @@ const handleCollegeSearch = async (c: any) => {
   const q = c.req.query('q') || '';
   try {
     const db = new DatabaseService(c.env);
-    const colleges = await db.getColleges(q, 'approved');
+    const colleges = await db.getColleges(q, 'approved', true);
     return c.json({
       success: true,
       colleges: colleges.map((col: any) => ({
@@ -117,7 +121,7 @@ const handleCollegeSearch = async (c: any) => {
         name: col.name,
         city: col.city,
         state: col.state,
-        logoUrl: col.logo_url,
+        logoUrl: col.logo_consent ? col.logo_url : null,
         aliases: col.aliases || [],
         sizeCategory: col.size_category,
       })),
@@ -166,7 +170,7 @@ collegesRouter.post('/', async (c) => {
       {
         success: true,
         message: 'College submitted for administrative review and approval.',
-        college: created,
+        college: publicCollege(created),
       },
       201
     );

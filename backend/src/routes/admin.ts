@@ -125,6 +125,18 @@ const sponsorPayload = (body: Record<string, unknown>, partial = false) => {
 
 // Strict Bearer Auth middleware for admin endpoints (supports Supabase admin JWT and ADMIN_API_TOKEN)
 adminRouter.use('*', requireAuth(['admin']));
+adminRouter.get('/college-contact-requests', async c => {
+  c.header('Cache-Control', 'no-store');
+  return c.json({ success: true, requests: await new DatabaseService(c.env).listCollegeContactRequests() });
+});
+adminRouter.patch('/college-contact-requests/:id', async c => {
+  const body = await c.req.json().catch(() => null);
+  if (!body || !['approved','rejected'].includes(body.status)) return c.json({ error: 'Invalid review status' }, 400);
+  const request = await new DatabaseService(c.env).reviewCollegeContactRequest(c.req.param('id'), body.status, c.get('user').id);
+  invalidateLeaderboardCache();
+  return c.json({ success: true, request });
+});
+
 adminRouter.route('/feedback', adminFeedbackRouter);
 adminRouter.route('/jury-workflow', juryWorkflowRouter);
 

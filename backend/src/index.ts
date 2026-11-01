@@ -1,6 +1,5 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { logger } from 'hono/logger';
 import { bodyLimit } from 'hono/body-limit';
 import { configRouter } from './routes/config.ts';
 import { registrationsRouter } from './routes/registrations.ts';
@@ -49,7 +48,11 @@ export interface Env {
 const app = new Hono<{ Bindings: Env }>();
 
 // 1. Logger
-app.use('*', logger());
+app.use('*', async (c, next) => {
+  await next();
+  // Only a route template is logged; never a raw path, query, header or body.
+  console.log(JSON.stringify({ method: c.req.method, route: c.req.routePath || 'unmatched', status: c.res.status }));
+});
 
 // 2. Request body size bounding (Max 100 KB)
 app.use(
@@ -102,7 +105,7 @@ app.use(
     // Admin content toggles and delete actions use PUT/DELETE. They must be
     // listed here so browser preflight succeeds before a protected mutation.
     allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization', 'x-webhook-signature', 'x-webhook-timestamp', 'x-razorpay-signature'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-College-Token', 'x-webhook-signature', 'x-webhook-timestamp', 'x-razorpay-signature'],
   })
 );
 

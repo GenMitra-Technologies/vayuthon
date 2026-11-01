@@ -17,7 +17,8 @@ export default function CollegePrivatePortal() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      const urlToken = params.get('token');
+      const urlToken = new URLSearchParams(window.location.hash.slice(1)).get('token') || params.get('token');
+      if (urlToken) window.history.replaceState(null, '', '/college-portal');
       if (urlToken) {
         setTokenInput(urlToken);
         loadPortal(urlToken);
@@ -30,7 +31,7 @@ export default function CollegePrivatePortal() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`${apiBase}/api/colleges/portal/${encodeURIComponent(token.trim())}`);
+      const res = await fetch(`${apiBase}/api/colleges/portal`, { headers: { 'X-College-Token': token.trim() } });
       const data = await res.json();
       if (res.ok && data.success) {
         setPortalData(data);
@@ -49,11 +50,11 @@ export default function CollegePrivatePortal() {
     if (!activeToken || !portalData) return;
     setUpdatingStatus(true);
     try {
-      const current = Boolean(portalData.college?.circular_issued);
-      const res = await fetch(`${apiBase}/api/colleges/portal/${encodeURIComponent(activeToken)}/status`, {
+      const current = Boolean(portalData.college?.circularIssued);
+      const res = await fetch(`${apiBase}/api/colleges/portal/status`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ circular_issued: !current }),
+        headers: { 'Content-Type': 'application/json', 'X-College-Token': activeToken },
+        body: JSON.stringify({ circularIssued: !current }),
       });
       const data = await res.json();
       if (res.ok && data.success) {

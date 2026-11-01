@@ -120,3 +120,11 @@ export function requireAuth(allowedRoles?: AppRole[]) {
     );
   };
 }
+
+/** Optional administrator access for public endpoints. Never infer privilege from token shape. */
+export async function isAuthenticatedAdmin(c: Context<{ Bindings: Record<string, string> }>): Promise<boolean> {
+  if (!c.req.header('Authorization')) return false;
+  let granted = false;
+  await requireAuth(['admin'])(c, async () => { granted = true; });
+  return granted;
+}

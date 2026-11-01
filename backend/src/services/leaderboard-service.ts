@@ -223,7 +223,7 @@ export class LeaderboardEngine {
         college_name: col.name,
         city: col.city || null,
         state: col.state || null,
-        logo_url: col.logo_url || null,
+        logo_url: col.logo_consent ? col.logo_url || null : null,
         student_strength: strength,
         size_category: sizeCategory,
         verified_participants: stats.verifiedParticipants,

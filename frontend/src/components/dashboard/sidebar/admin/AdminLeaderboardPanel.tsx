@@ -790,7 +790,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                           type="button"
                           onClick={() => {
                             const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
-                            navigator.clipboard.writeText(`${origin}/college-portal?token=${col.coordinatorAccessToken}`);
+                            navigator.clipboard.writeText(`${origin}/college-portal#token=${col.coordinatorAccessToken}`);
                             setStatusMsg({ type: 'success', text: `Copied magic portal link for ${col.name}!` });
                           }}
                           className="btn-builder-white"
