@@ -17,6 +17,9 @@ All data is synthetic. Chrome, 900px viewport height, reduced motion enabled. Be
 | my-privacy | [before 390](before-my-privacy-390.png) | [after 390](after-my-privacy-390.png) | [after 768](after-my-privacy-768.png) | [before 1280](before-my-privacy-1280.png) | [after 1280](after-my-privacy-1280.png) |
 | scanner | [before 390](before-scanner-390.png) | [after 390](after-scanner-390.png) | [after 768](after-scanner-768.png) | [before 1280](before-scanner-1280.png) | [after 1280](after-scanner-1280.png) |
 | parent-form | [before 390](before-parent-form-390.png) | [after 390](after-parent-form-390.png) | [after 768](after-parent-form-768.png) | [before 1280](before-parent-form-1280.png) | [after 1280](after-parent-form-1280.png) |
+| m1-parent-approval | [before 390](before-m1-parent-approval-390.png) | [after 390](after-m1-parent-approval-390.png) | — | [before 1280](before-m1-parent-approval-1280.png) | [after 1280](after-m1-parent-approval-1280.png) |
+| m1-paper-backup | [before 390](before-m1-paper-390.png) | [after 390](after-m1-paper-390.png) | — | [before 1280](before-m1-paper-1280.png) | [after 1280](after-m1-paper-1280.png) |
+| m1-scanner-minor | [before 390](before-m1-scanner-390.png) | [after 390](after-m1-scanner-390.png) | — | [before 1280](before-m1-scanner-1280.png) | [after 1280](after-m1-scanner-1280.png) |
 
 ## Additional states and full-page captures
 
@@ -109,6 +112,18 @@ All data is synthetic. Chrome, 900px viewport height, reduced motion enabled. Be
 - [after-signup-modal-1280.png](after-signup-modal-1280.png)
 - [after-signup-modal-390.png](after-signup-modal-390.png)
 - [after-signup-modal-768.png](after-signup-modal-768.png)
+- [after-m1-parent-approval-1280.png](after-m1-parent-approval-1280.png)
+- [after-m1-parent-approval-390.png](after-m1-parent-approval-390.png)
+- [after-m1-paper-1280.png](after-m1-paper-1280.png)
+- [after-m1-paper-390.png](after-m1-paper-390.png)
+- [after-m1-scanner-1280.png](after-m1-scanner-1280.png)
+- [after-m1-scanner-390.png](after-m1-scanner-390.png)
+- [before-m1-parent-approval-1280.png](before-m1-parent-approval-1280.png)
+- [before-m1-parent-approval-390.png](before-m1-parent-approval-390.png)
+- [before-m1-paper-1280.png](before-m1-paper-1280.png)
+- [before-m1-paper-390.png](before-m1-paper-390.png)
+- [before-m1-scanner-1280.png](before-m1-scanner-1280.png)
+- [before-m1-scanner-390.png](before-m1-scanner-390.png)
 - [before-dashboard-1280.png](before-dashboard-1280.png)
 - [before-dashboard-390.png](before-dashboard-390.png)
 - [before-home-1280.png](before-home-1280.png)

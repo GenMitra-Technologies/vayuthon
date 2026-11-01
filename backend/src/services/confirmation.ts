@@ -44,30 +44,86 @@ export class ConfirmationService {
       let query = this.client
         .from("participants")
         .select(
-          "id,team_id,edition_slug,name,email,college,age_category,under13_flagged_at,guardian_verified_in_person_at,confirmation_status,confirmed_at,same_device_as_captain",
+          "id,team_id,edition_slug,name,email,college,age_category,under13_flagged_at,guardian_verified_in_person_at,confirmation_status,confirmed_at,same_device_as_captain,teams(team_name)",
         );
       if (teamId) query = query.eq("team_id", teamId);
       const { data, error } = await query;
       if (error) throw new Error("Unable to load members");
       members = data || [];
-    } else
+      const minorIds = members.filter((m: any) => m.age_category === "minor").map((m: any) => m.id);
+      let latestCallByParticipant: Record<string, any> = {};
+      let noAnswerCountByParticipant: Record<string, number> = {};
+      if (minorIds.length > 0) {
+        const { data: calls } = await this.client
+          .from("minor_guardian_calls")
+          .select("id,participant_id,outcome,attempt_count,method,created_at")
+          .in("participant_id", minorIds)
+          .order("created_at", { ascending: false });
+        for (const call of (calls || [])) {
+          if (!latestCallByParticipant[call.participant_id]) {
+            latestCallByParticipant[call.participant_id] = call;
+          }
+          if (call.outcome === "no_answer") {
+            noAnswerCountByParticipant[call.participant_id] = (noAnswerCountByParticipant[call.participant_id] || 0) + 1;
+          }
+        }
+      }
+      return members.map((p) => {
+        const latest = latestCallByParticipant[p.id];
+        const attemptCount = noAnswerCountByParticipant[p.id] || 0;
+        return {
+          id: p.id,
+          teamId: p.team_id,
+          teamName: (p.teams as any)?.team_name || "Unassigned",
+          edition: p.edition_slug,
+          name: p.name,
+          email: p.email,
+          college: p.college,
+          ageCategory: p.age_category || "adult",
+          under13FlaggedAt: p.under13_flagged_at || null,
+          guardianVerifiedInPersonAt: p.guardian_verified_in_person_at || null,
+          confirmationStatus: p.confirmation_status || "pending",
+          confirmedAt: p.confirmed_at || null,
+          sameDeviceAsCaptain: Boolean(p.same_device_as_captain),
+          guardianApproval: p.age_category === "minor"
+            ? (latest
+                ? { outcome: latest.outcome, attemptCount: latest.attempt_count ?? attemptCount, method: latest.method }
+                : { outcome: null, attemptCount: 0 })
+            : null,
+        };
+      });
+    } else {
       members = this.storage.participants.filter(
         (p) => !teamId || p.team_id === teamId,
       );
-    return members.map((p) => ({
-      id: p.id,
-      teamId: p.team_id,
-      edition: p.edition_slug,
-      name: p.name,
-      email: p.email,
-      college: p.college,
-      ageCategory: p.age_category || "adult",
-      under13FlaggedAt: p.under13_flagged_at || null,
-      guardianVerifiedInPersonAt: p.guardian_verified_in_person_at || null,
-      confirmationStatus: p.confirmation_status || "pending",
-      confirmedAt: p.confirmed_at || null,
-      sameDeviceAsCaptain: Boolean(p.same_device_as_captain),
-    }));
+      return members.map((p) => {
+        const team = this.storage.teams.find((t) => t.id === p.team_id);
+        const calls = ((this.storage as any).minorGuardianCalls || [])
+          .filter((c: any) => c.participant_id === p.id);
+        const latest = calls[calls.length - 1];
+        const attempts = calls.filter((c: any) => c.outcome === "no_answer").length;
+        return {
+          id: p.id,
+          teamId: p.team_id,
+          teamName: team?.team_name || (p as any).teamName || (p as any).teams?.team_name || "Unassigned",
+          edition: p.edition_slug,
+          name: p.name,
+          email: p.email,
+          college: p.college,
+          ageCategory: p.age_category || "adult",
+          under13FlaggedAt: p.under13_flagged_at || null,
+          guardianVerifiedInPersonAt: p.guardian_verified_in_person_at || null,
+          confirmationStatus: p.confirmation_status || "pending",
+          confirmedAt: p.confirmed_at || null,
+          sameDeviceAsCaptain: Boolean(p.same_device_as_captain),
+          guardianApproval: p.age_category === "minor"
+            ? (latest
+                ? { outcome: latest.outcome, attemptCount: attempts, method: latest.method }
+                : { outcome: null, attemptCount: 0 })
+            : null,
+        };
+      });
+    }
   }
   async forEmail(email: string, edition: string) {
     if (!this.client)
