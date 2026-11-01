@@ -1,4 +1,5 @@
 import { ConfirmationService } from './confirmation.ts';
+import { maskPhone } from '../../../shared/consent.ts';
 import { ConsentService, type ConsentEvent, hasConsent, currentConsent, consentEvents } from './consent.ts';
 import { PUBLIC_COLLEGE_COLUMNS, publicCollege, publicCredential } from './public-data.ts';
 import { JuryRounds, type RoundKind } from './jury-rounds.ts';
@@ -3222,7 +3223,12 @@ export class DatabaseService {
     p.guardian_id_type = method === 'paper' ? input.idType : null;
 
     const { parent_phone, ...rest } = callRecord;
-    return { ...rest, has_phone: Boolean(parent_phone) };
+    return {
+      ...rest,
+      parent_phone: maskPhone(parent_phone),
+      masked_phone: maskPhone(parent_phone),
+      has_phone: Boolean(parent_phone),
+    };
   }
 
   async setMinorNoPhoto(
@@ -3305,8 +3311,9 @@ export class DatabaseService {
   async classifyEntranceAge(token: string, classification: 'adult' | 'minor' | 'under13', staffId: string) {
     this.assertCanExecute();
     const minor = classification === 'minor';
-    const updates: any = classification === 'under13'
-      ? { under13_flagged_at: new Date().toISOString() }
+    const under13 = classification === 'under13';
+    const updates: any = under13
+      ? { age_category: 'minor', under13_flagged_at: new Date().toISOString(), guardian_confirmation_status: 'not_required' }
       : { age_category: minor ? 'minor' : 'adult', guardian_confirmation_status: 'not_required' };
     let participant: any;
     if (this.isLive && this.client) {
@@ -3318,7 +3325,7 @@ export class DatabaseService {
       if (participant) Object.assign(participant, updates);
     }
     if (!participant) return null;
-    if (minor) {
+    if (minor || under13) {
       const events = consentEvents(participant.email, participant.edition_slug, { career_opportunities: false, study_abroad_partners: false } as any, 'onboarder_desk', { ip_hash: '', user_agent_hash: '' }, undefined, staffId).map((event: any) => ({ ...event, participant_id: participant.id, given_by: 'guardian' }));
       await this.recordConsentEvents(events);
     }

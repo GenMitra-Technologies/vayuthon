@@ -20,6 +20,9 @@ All data is synthetic. Chrome, 900px viewport height, reduced motion enabled. Be
 | m1-parent-approval | [before 390](before-m1-parent-approval-390.png) | [after 390](after-m1-parent-approval-390.png) | — | [before 1280](before-m1-parent-approval-1280.png) | [after 1280](after-m1-parent-approval-1280.png) |
 | m1-paper-backup | [before 390](before-m1-paper-390.png) | [after 390](after-m1-paper-390.png) | — | [before 1280](before-m1-paper-1280.png) | [after 1280](after-m1-paper-1280.png) |
 | m1-scanner-minor | [before 390](before-m1-scanner-390.png) | [after 390](after-m1-scanner-390.png) | — | [before 1280](before-m1-scanner-1280.png) | [after 1280](after-m1-scanner-1280.png) |
+| m2-desk-consent | [before 390](desk-consent-390.png) | [after 390](after-m2-desk-consent-390.png) | — | [before 1280](desk-consent-1280.png) | [after 1280](after-m2-desk-consent-1280.png) |
+| m2-desk-revealed | — | [after 390](after-m2-desk-revealed-390.png) | — | — | [after 1280](after-m2-desk-revealed-1280.png) |
+| m2-admin-consent | — | [after 390](after-m2-admin-consent-390.png) | — | — | [after 1280](after-m2-admin-consent-1280.png) |
 
 ## Additional states and full-page captures
 

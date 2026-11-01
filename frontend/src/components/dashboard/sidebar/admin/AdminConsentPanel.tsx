@@ -8,10 +8,14 @@ export default function AdminConsentPanel({
     [pending, setPending] = useState<Record<string, number>>({}),
     [filter, setFilter] = useState(""),
     [error, setError] = useState(""),
-    [link, setLink] = useState(""), [report, setReport] = useState<any>(null);
+    [link, setLink] = useState(""),
+    [report, setReport] = useState<any>(null),
+    [minorCounts, setMinorCounts] = useState<any>(null),
+    [revealedPhones, setRevealedPhones] = useState<Record<string, string>>({}),
+    [revealingCallId, setRevealingCallId] = useState<string | null>(null);
   const api =
     import.meta.env.PUBLIC_API_URL || "https://vayuthonapi.genmitra.com";
-  const headers = { Authorization: `Bearer ${token}` };
+  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   async function load() {
     const res = await fetch(
       `${api}/api/admin/consent/members?status=${filter}`,
@@ -22,6 +26,7 @@ export default function AdminConsentPanel({
     setMembers(d.members);
     setPending(d.pendingByTeam);
     setReport(d.minorReport);
+    if (d.minorCounts) setMinorCounts(d.minorCounts);
   }
   useEffect(() => {
     load().catch((e) => setError(e.message));
@@ -41,6 +46,26 @@ export default function AdminConsentPanel({
       setError(e.message);
     }
   }
+
+  async function revealPhone(participantId: string, callId: string) {
+    setError("");
+    setRevealingCallId(callId);
+    try {
+      const res = await fetch(`${api}/api/consent/desk/${participantId}/reveal-phone`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ callId }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.success) throw new Error(d.error || "Unable to reveal phone number");
+      setRevealedPhones((prev) => ({ ...prev, [callId]: d.phone }));
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setRevealingCallId(null);
+    }
+  }
+
   return (
     <section className="neo-card">
       <h3>Participant consent confirmations</h3>
@@ -51,7 +76,13 @@ export default function AdminConsentPanel({
           <option value="pending">Pending</option>
           <option value="confirmed">Confirmed</option>
           <option value="flagged">Flagged</option>
-          <option value="minors">Minors</option><option value="parent_form_pending">Parent form pending</option><option value="under13">Under 13 flagged</option>
+          <option value="minor_waiting">Minor waiting</option>
+          <option value="approved_call">Approved by call</option>
+          <option value="approved_paper">Approved by paper</option>
+          <option value="refused_no_answer">Refused / no answer</option>
+          <option value="under13_flagged">Under 13 flagged</option>
+          <option value="minors">All Minors</option>
+          <option value="parent_form_pending">Parent form pending</option>
         </select>
       </label>{" "}
       <button
@@ -62,6 +93,11 @@ export default function AdminConsentPanel({
       </button>
       {error && <p role="alert">{error}</p>}
       {report && <p>Minors: {report.minors} · Parent form verified: {report.parentFormVerified} · Under 13 flagged: {report.under13Flagged}</p>}
+      {minorCounts && (
+        <p style={{ fontSize: "13px", color: "#334155" }}>
+          <strong>Minor stats:</strong> Waiting: {minorCounts.minorWaiting} · Approved by Call: {minorCounts.approvedCall} · Approved by Paper: {minorCounts.approvedPaper} · Refused/No Answer: {minorCounts.refusedNoAnswer} · Under 13: {minorCounts.under13Flagged}
+        </p>
+      )}
       {link && (
         <p role="status">
           Share this replacement only with the verified member:{" "}
@@ -96,7 +132,49 @@ export default function AdminConsentPanel({
           <p>
             Squad {m.teamId}: {pending[m.teamId] || 0} pending
           </p>
-          {m.ageCategory === 'minor' && <p>Minor · parent form verified: {m.guardianVerifiedInPersonAt ? 'yes' : 'no'}</p>}
+          {m.ageCategory === 'minor' && (
+            <div>
+              <p>
+                Minor · parent form verified: {m.guardianVerifiedInPersonAt ? 'yes' : 'no'}
+                {m.guardianApproval?.outcome && (
+                  <span> · Approval: <strong>{m.guardianApproval.outcome}</strong> ({m.guardianApproval.method || 'call'})</span>
+                )}
+              </p>
+              {m.callHistory && m.callHistory.length > 0 && (
+                <div style={{ margin: "8px 0", padding: "8px 12px", background: "#f8fafc", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
+                  <div style={{ fontWeight: 700, fontSize: "11px", marginBottom: "4px" }}>
+                    Call History ({m.callHistory.length}):
+                  </div>
+                  {m.callHistory.map((c: any) => (
+                    <div key={c.id} style={{ fontSize: "11px", marginBottom: "4px" }}>
+                      <strong>Attempt #{c.attemptCount}</strong> ({c.method}): <span style={{ textTransform: "uppercase", fontWeight: 700 }}>{c.outcome}</span> by {c.onboarderName || 'Staff'} at {new Date(c.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                      {c.hasPhone && (
+                        <span>
+                          {" "}· Phone:{" "}
+                          {revealedPhones[c.id] ? (
+                            <strong>{revealedPhones[c.id]} (Revealed - audited)</strong>
+                          ) : (
+                            <>
+                              <span>{c.maskedPhone || "98••••••21"}</span>{" "}
+                              <button
+                                type="button"
+                                disabled={revealingCallId === c.id}
+                                onClick={() => revealPhone(m.id, c.id)}
+                                style={{ fontSize: "10px", padding: "1px 6px", cursor: "pointer" }}
+                              >
+                                {revealingCallId === c.id ? "Revealing…" : "Reveal"}
+                              </button>
+                            </>
+                          )}
+                        </span>
+                      )}
+                      {c.notes && <em> — {c.notes}</em>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           {m.confirmationStatus === "pending" && (
             <button type="button" onClick={() => regenerate(m.id)}>
               Regenerate link

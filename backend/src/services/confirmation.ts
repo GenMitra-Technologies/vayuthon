@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { type ConsentChoices } from "../../../shared/consent.ts";
+import { type ConsentChoices, maskPhone } from "../../../shared/consent.ts";
 import { modalConsentChoices, modalConsentEvents, sha256, type ConsentEvent } from "./consent.ts";
 type Evidence = { ip_hash: string; user_agent_hash: string };
 type Storage = {
@@ -51,15 +51,34 @@ export class ConfirmationService {
       if (error) throw new Error("Unable to load members");
       members = data || [];
       const minorIds = members.filter((m: any) => m.age_category === "minor").map((m: any) => m.id);
+      let callsByParticipant: Record<string, any[]> = {};
       let latestCallByParticipant: Record<string, any> = {};
       let noAnswerCountByParticipant: Record<string, number> = {};
       if (minorIds.length > 0) {
         const { data: calls } = await this.client
           .from("minor_guardian_calls")
-          .select("id,participant_id,outcome,attempt_count,method,created_at")
+          .select("id,participant_id,method,outcome,attempt_count,notes,parent_name,relationship,parent_phone,onboarder_id,created_at,profiles:onboarder_id(full_name)")
           .in("participant_id", minorIds)
           .order("created_at", { ascending: false });
         for (const call of (calls || [])) {
+          if (!callsByParticipant[call.participant_id]) {
+            callsByParticipant[call.participant_id] = [];
+          }
+          callsByParticipant[call.participant_id].push({
+            id: call.id,
+            participantId: call.participant_id,
+            method: call.method,
+            outcome: call.outcome,
+            attemptCount: call.attempt_count,
+            onboarderId: call.onboarder_id,
+            onboarderName: (call.profiles as any)?.full_name || "Staff",
+            createdAt: call.created_at,
+            maskedPhone: call.parent_phone ? maskPhone(call.parent_phone) : null,
+            hasPhone: Boolean(call.parent_phone),
+            parentName: call.parent_name || null,
+            relationship: call.relationship || null,
+            notes: call.notes || null,
+          });
           if (!latestCallByParticipant[call.participant_id]) {
             latestCallByParticipant[call.participant_id] = call;
           }
@@ -71,6 +90,7 @@ export class ConfirmationService {
       return members.map((p) => {
         const latest = latestCallByParticipant[p.id];
         const attemptCount = noAnswerCountByParticipant[p.id] || 0;
+        const callHistory = callsByParticipant[p.id] || [];
         return {
           id: p.id,
           teamId: p.team_id,
@@ -87,9 +107,17 @@ export class ConfirmationService {
           sameDeviceAsCaptain: Boolean(p.same_device_as_captain),
           guardianApproval: p.age_category === "minor"
             ? (latest
-                ? { outcome: latest.outcome, attemptCount: latest.attempt_count ?? attemptCount, method: latest.method }
-                : { outcome: null, attemptCount: 0 })
+                ? {
+                    outcome: latest.outcome,
+                    attemptCount: latest.attempt_count ?? attemptCount,
+                    method: latest.method,
+                    maskedPhone: latest.parent_phone ? maskPhone(latest.parent_phone) : null,
+                    hasPhone: Boolean(latest.parent_phone),
+                    callId: latest.id,
+                  }
+                : { outcome: null, attemptCount: 0, method: null, maskedPhone: null, hasPhone: false, callId: null })
             : null,
+          callHistory: p.age_category === "minor" ? callHistory : [],
         };
       });
     } else {
@@ -98,10 +126,28 @@ export class ConfirmationService {
       );
       return members.map((p) => {
         const team = this.storage.teams.find((t) => t.id === p.team_id);
-        const calls = ((this.storage as any).minorGuardianCalls || [])
+        const rawCalls = ((this.storage as any).minorGuardianCalls || [])
           .filter((c: any) => c.participant_id === p.id);
-        const latest = calls[calls.length - 1];
-        const attempts = calls.filter((c: any) => c.outcome === "no_answer").length;
+        const callsDesc = [...rawCalls].sort((a: any, b: any) =>
+          new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+        );
+        const latest = callsDesc[0];
+        const attempts = rawCalls.filter((c: any) => c.outcome === "no_answer").length;
+        const callHistory = callsDesc.map((c: any) => ({
+          id: c.id,
+          participantId: c.participant_id,
+          method: c.method,
+          outcome: c.outcome,
+          attemptCount: c.attempt_count,
+          onboarderId: c.onboarder_id,
+          onboarderName: ((this.storage as any).users?.find((u: any) => u.id === c.onboarder_id)?.fullName) || "Staff",
+          createdAt: c.created_at || new Date().toISOString(),
+          maskedPhone: c.parent_phone ? maskPhone(c.parent_phone) : null,
+          hasPhone: Boolean(c.parent_phone),
+          parentName: c.parent_name || null,
+          relationship: c.relationship || null,
+          notes: c.notes || null,
+        }));
         return {
           id: p.id,
           teamId: p.team_id,
@@ -118,9 +164,17 @@ export class ConfirmationService {
           sameDeviceAsCaptain: Boolean(p.same_device_as_captain),
           guardianApproval: p.age_category === "minor"
             ? (latest
-                ? { outcome: latest.outcome, attemptCount: attempts, method: latest.method }
-                : { outcome: null, attemptCount: 0 })
+                ? {
+                    outcome: latest.outcome,
+                    attemptCount: latest.attempt_count ?? attempts,
+                    method: latest.method,
+                    maskedPhone: latest.parent_phone ? maskPhone(latest.parent_phone) : null,
+                    hasPhone: Boolean(latest.parent_phone),
+                    callId: latest.id,
+                  }
+                : { outcome: null, attemptCount: 0, method: null, maskedPhone: null, hasPhone: false, callId: null })
             : null,
+          callHistory: p.age_category === "minor" ? callHistory : [],
         };
       });
     }
