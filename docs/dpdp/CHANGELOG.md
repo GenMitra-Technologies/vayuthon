@@ -2,17 +2,18 @@
 
 Repository-only implementation. No live migration, token rotation, deployment, push or email performed.
 
-## Conduct review fixes — pending owner approval
+## Conduct review fixes — owner-approved implementation pending final review
 
+- Owner-approved rubric correction implemented: six-category simple scoring, criterion-specific `rounds_expected` defaulting to one, and logged simple-Behaviour incidents that deduct exactly two points with unique incident references, reasons and observations. Added unapplied forward migration `20261102163600_conduct_item_rounds_and_incidents.sql` and mock/SQL parity tests.
 - Corrected the rubric register from the owner-supplied original allocation table: detailed 100, detailed bonus 5, individual recognition four × 5, and simple six × 10. The prior statement that allocations were unavailable was incorrect.
-- Recorded, without changing scoring behaviour, the source-versus-implementation conflicts: simple Fair play is currently required by validation, all items inherit every global round, and behavioural deductions accept arbitrary values rather than the approved two-point logged-issue increment. Scoring remains disabled pending owner approval for those changes.
-- Verification for this documentation/test-only correction: focused conduct engine/API/disposable-PostgreSQL suite passed 30/30. No live migration, deployment, push or merge occurred.
+- The prior documented conflicts are now resolved by owner approval. Production scoring remains disabled until the corrected rubric is reviewed, locked and separately enabled.
+- Verification for the owner-approved implementation: `pnpm test` passed (frontend 67, backend 210; zero failures/skips), backend/frontend TypeScript checks passed, frontend Astro build passed with 36 pages, and the focused conduct engine/API/disposable-PostgreSQL suite passed 20/20. No live migration, deployment, push or merge occurred.
 - Production/staging conduct scoring is fail-closed unless the server environment explicitly sets `CONDUCT_SCORING_ENABLED=true`; a configured, locked rubric remains separately required.
 - Added `20261102161140_conduct_controlled_unlock.sql` as an unapplied forward migration. A server allowlisted UUID super-admin can unlock only with a 10–2000 character reason; the trigger records the prior configuration/revision and reason in immutable conduct audit history. Recorded marks freeze criteria, rounds and reason codes.
 - Added review documents: `conduct-rubric-configuration.md`, `conduct-automatic-deadline-runbook.md`, `conduct-retention-legal-review.md` and `conduct-migration-reconciliation.md`.
 - The reconciliation report covers all eight local DPDP branches and the two SHA-256 variants of `20261101150206_dpdp_privacy_leaks.sql`; linked state remains unknown after the existing 403 and was not retried/bypassed.
 - Added affected engine, API and disposable-PostgreSQL assertions for the release gate, controlled unlock/audit, criterion freeze, deadline blocking and public/sponsor/college exclusion.
-- Verification: `pnpm test` passed (frontend 67, backend 219; zero failures/skips); backend typecheck and frontend `tsc --noEmit` passed; frontend Astro build passed with 36 pages. The existing Vite large-chunk warning remains. No deployment or migration application occurred.
+- Earlier review-fix verification passed with backend 219 tests; the owner-approved implementation supersedes that count above. The existing Vite large-chunk warning remains. No deployment or migration application occurred.
 
 ## Part 1 verification
 
@@ -616,9 +617,6 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - How to verify: Run `npm test --prefix backend` and `npm test --prefix frontend`; run `npm run build --prefix frontend`; run `node scripts/dpdp-m2-screenshots.mjs` to capture clean Squads screenshots (`after-admin-squads-clean-390.png` and `after-admin-squads-clean-1280.png`).
 - WHERE IT SHOWS UP: `/dashboard#admin/squads` (clean Teams & Participants workspace with header `Desk Consent ↗` shortcut).
 - Rollback: Revert this commit to re-mount `<AdminConsentPanel />` in `AdminPanel.tsx`.
-
-
-
 
 ## C0: Confidential conduct architecture audit
 

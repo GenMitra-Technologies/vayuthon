@@ -40,7 +40,8 @@ export default function AdminConductPanel({
   const [draft, setDraft] = useState<any>(null),
     [preview, setPreview] = useState<any>(null),
     [profile, setProfile] = useState("detailed"),
-    [scanning, setScanning] = useState(false);
+    [scanning, setScanning] = useState(false),
+    [incidentKey, setIncidentKey] = useState("");
   const [unlockReason, setUnlockReason] = useState("");
   const scanner = useRef<any>(null),
     working = useRef(false);
@@ -383,6 +384,9 @@ export default function AdminConductPanel({
                     item_id: item,
                     round_id: round,
                     points,
+                    ...(selectedItem?.incident_deduction === 2
+                      ? { incident_key: incidentKey }
+                      : {}),
                     ...(reason ? { reason_code: reason } : {}),
                     note,
                     source: "manual",
@@ -431,11 +435,19 @@ export default function AdminConductPanel({
                       disabled={Boolean(correction)}
                       onChange={(e) => setRound(e.target.value)}
                     >
-                      {config.rounds.map((r: any) => (
-                        <option key={r.id} value={r.id}>
-                          {r.label}
-                        </option>
-                      ))}
+                      {config.rounds
+                        .filter((r: any) =>
+                          (
+                            selectedItem?.rounds_expected || [
+                              config.rounds[0]?.id,
+                            ]
+                          ).includes(r.id),
+                        )
+                        .map((r: any) => (
+                          <option key={r.id} value={r.id}>
+                            {r.label}
+                          </option>
+                        ))}
                     </select>,
                   )}
                   {field(
@@ -446,8 +458,15 @@ export default function AdminConductPanel({
                       disabled={Boolean(correction)}
                       onChange={(e) => {
                         setItem(e.target.value);
-                        setPoints(0);
                         setParticipant("");
+                        setIncidentKey("");
+                        const next = config.items.find(
+                          (x: any) => x.id === e.target.value,
+                        );
+                        setPoints(next?.incident_deduction === 2 ? 2 : 0);
+                        setRound(
+                          (next?.rounds_expected || [config.rounds[0]?.id])[0],
+                        );
                       }}
                     >
                       <option value="">Choose criterion</option>
@@ -479,18 +498,34 @@ export default function AdminConductPanel({
                     )}
                   {field(
                     selectedItem?.mode === "deduct"
-                      ? "Points to deduct"
+                      ? selectedItem?.incident_deduction === 2
+                        ? "Deduction per logged issue"
+                        : "Points to deduct"
                       : "Points awarded",
                     <input
                       type="number"
                       required
                       min="0"
                       max={selectedItem?.max || 0}
-                      step="0.5"
+                      step={
+                        selectedItem?.incident_deduction === 2 ? "2" : "0.5"
+                      }
                       value={points}
+                      readOnly={selectedItem?.incident_deduction === 2}
                       onChange={(e) => setPoints(Number(e.target.value))}
                     />,
                   )}
+                  {selectedItem?.incident_deduction === 2 &&
+                    field(
+                      "Incident reference",
+                      <input
+                        required
+                        value={incidentKey}
+                        maxLength={120}
+                        placeholder="Unique incident ID"
+                        onChange={(e) => setIncidentKey(e.target.value)}
+                      />,
+                    )}
                   {field(
                     "Reason code",
                     <select
@@ -510,9 +545,12 @@ export default function AdminConductPanel({
                 {selectedItem && (
                   <p className="conduct-muted">
                     {selectedItem.mode === "deduct"
-                      ? `Each round starts at ${selectedItem.max}; enter deductions, including zero for no deduction.`
+                      ? selectedItem.incident_deduction === 2
+                        ? "Each logged behaviour issue deducts 2 from 10, to a minimum score of zero."
+                        : `Each round starts at ${selectedItem.max}; enter deductions, including zero for no deduction.`
                       : `Maximum ${selectedItem.max} points per round.`}{" "}
-                    Assess every expected round. Missing marks are incomplete.
+                    Assess only this criterion's expected rounds. Missing marks
+                    are incomplete.
                   </p>
                 )}
                 {field(
@@ -882,7 +920,20 @@ export default function AdminConductPanel({
               setDraft({
                 ...draft,
                 items: draft.items.map((x: any, n: number) =>
-                  n === index ? { ...x, [key]: value } : x,
+                  n === index
+                    ? (() => {
+                        const next = { ...x, [key]: value };
+                        const simpleBehaviour =
+                          next.profile === "simple" &&
+                          next.category === "Behaviour and respect";
+                        return {
+                          ...next,
+                          ...(simpleBehaviour
+                            ? { mode: "deduct", max: 10, incident_deduction: 2 }
+                            : { incident_deduction: undefined }),
+                        };
+                      })()
+                    : x,
                 ),
               });
             return (
@@ -969,6 +1020,46 @@ export default function AdminConductPanel({
                         onChange={(e) => update("triggerAt", e.target.value)}
                       />,
                     )}
+                  {field(
+                    "Expected rounds",
+                    <div>
+                      {draft.rounds.map((round: any) => (
+                        <label key={round.id} className="conduct-check">
+                          <input
+                            type="checkbox"
+                            checked={(
+                              i.rounds_expected || [draft.rounds[0]?.id]
+                            ).includes(round.id)}
+                            onChange={(e) =>
+                              update(
+                                "rounds_expected",
+                                e.target.checked
+                                  ? [
+                                      ...new Set([
+                                        ...(i.rounds_expected || [
+                                          draft.rounds[0]?.id,
+                                        ]),
+                                        round.id,
+                                      ]),
+                                    ]
+                                  : (
+                                      i.rounds_expected || [draft.rounds[0]?.id]
+                                    ).filter((id: string) => id !== round.id),
+                              )
+                            }
+                          />{" "}
+                          {round.label}
+                        </label>
+                      ))}
+                    </div>,
+                  )}
+                  {i.profile === "simple" &&
+                    i.category === "Behaviour and respect" && (
+                      <p className="conduct-muted">
+                        Behaviour is fixed at 10 and records one 2-point,
+                        reasoned incident at a time.
+                      </p>
+                    )}
                   {i.trigger !== "manual" &&
                     field(
                       "Automatic reason code",
@@ -1020,6 +1111,7 @@ export default function AdminConductPanel({
                     mode: "deduct",
                     max: 0,
                     trigger: "manual",
+                    rounds_expected: [draft.rounds[0]?.id],
                   },
                 ],
               })
@@ -1161,6 +1253,7 @@ export default function AdminConductPanel({
                   setItem(m.item_id);
                   setRound(m.round_id);
                   setPoints(m.points);
+                  setIncidentKey(m.incident_key || "");
                   setNote(m.note);
                   setReason(m.reason_code || "");
                   setCorrectionReason("");

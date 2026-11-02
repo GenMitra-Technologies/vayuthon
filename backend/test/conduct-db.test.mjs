@@ -36,6 +36,7 @@ test("conduct SQL: client denial, transactional corrections, immutable audit and
       "20261102155627_conduct_audit_retention_hardening.sql",
       "20261102160145_conduct_automatic_retry_guards.sql",
       "20261102161140_conduct_controlled_unlock.sql",
+      "20261102163600_conduct_item_rounds_and_incidents.sql",
     ])
       run(
         readFileSync(
@@ -47,6 +48,23 @@ test("conduct SQL: client denial, transactional corrections, immutable audit and
       `set role service_role;select write_conduct('2026','admin','${action}','${JSON.stringify(payload).replaceAll("'", "''")}'::jsonb,${revision});reset role;`;
     run(call("configure", fixture(), 0));
     run(call("lock", {}, 1));
+    assert.throws(() =>
+      run(
+        call(
+          "mark",
+          {
+            id: crypto.randomUUID(),
+            team_id: "11111111-1111-4111-8111-111111111111",
+            item_id: "detailed-1",
+            round_id: "midpoint",
+            points: 15,
+            note: "Wrong criterion round",
+            source: "manual",
+          },
+          2,
+        ),
+      ),
+    );
     const m = {
       id: crypto.randomUUID(),
       team_id: "11111111-1111-4111-8111-111111111111",
@@ -96,10 +114,38 @@ test("conduct SQL: client denial, transactional corrections, immutable audit and
       "1",
     );
     assert.equal(run("select count(*) from conduct_audit").trim(), "4");
-    assert.throws(() => run("set role service_role;select unlock_conduct('2026','44444444-4444-4444-8444-444444444444','short',2);reset role;"));
-    run("set role service_role;select unlock_conduct('2026','44444444-4444-4444-8444-444444444444','Correct a reviewed allocation',2);reset role;");
-    assert.equal(run("select locked::text from conduct_settings where edition_slug='2026'").trim(), "false");
-    assert.equal(run("select details->>'reason' from conduct_audit where action='unlock'").trim(), "Correct a reviewed allocation");
+    const incident = {
+      ...m,
+      id: crypto.randomUUID(),
+      item_id: "simple-2",
+      points: 2,
+      incident_key: "incident-db-1",
+      note: "Observed conduct incident",
+    };
+    run(call("mark", incident, 2));
+    assert.throws(() =>
+      run(call("mark", { ...incident, id: crypto.randomUUID() }, 2)),
+    );
+    assert.throws(() =>
+      run(
+        "set role service_role;select unlock_conduct('2026','44444444-4444-4444-8444-444444444444','short',2);reset role;",
+      ),
+    );
+    run(
+      "set role service_role;select unlock_conduct('2026','44444444-4444-4444-8444-444444444444','Correct a reviewed allocation',2);reset role;",
+    );
+    assert.equal(
+      run(
+        "select locked::text from conduct_settings where edition_slug='2026'",
+      ).trim(),
+      "false",
+    );
+    assert.equal(
+      run(
+        "select details->>'reason' from conduct_audit where action='unlock'",
+      ).trim(),
+      "Correct a reviewed allocation",
+    );
     const changed = fixture();
     changed.items[0].max++;
     changed.items[1].max--;

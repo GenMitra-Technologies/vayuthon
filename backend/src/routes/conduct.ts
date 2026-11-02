@@ -7,6 +7,7 @@ import {
   initialConfig,
   markSchema,
   CATEGORIES,
+  expectedRounds,
 } from "../services/conduct.ts";
 import type { ConductConfig, Mark } from "../services/conduct.ts";
 export const conductRouter = new Hono<{ Bindings: Record<string, string> }>();
@@ -40,38 +41,45 @@ function suggestions(config: ConductConfig, subjects: any) {
         Date.parse(i.triggerAt) <= Date.now(),
     )
     .flatMap((item) =>
-      subjects.teams.map((team: any) => {
-        const deadline = Date.parse(item.triggerAt!);
-        const onTime =
-          item.trigger === "submission_deadline"
-            ? subjects.submissions.some(
-                (s: any) =>
-                  s.team_id === team.id &&
-                  s.submitted_at &&
-                  Date.parse(s.submitted_at) <= deadline,
-              )
-            : subjects.participants.some(
-                (p: any) =>
-                  p.team_id === team.id &&
-                  p.checked_in_at &&
-                  Date.parse(p.checked_in_at) <= deadline,
-              );
-        return {
-          team_id: team.id,
-          teamName: team.team_name,
-          item_id: item.id,
-          round_id: config.rounds[0].id,
-          points: onTime ? 0 : item.max,
-          source: item.trigger,
-          note:
-            item.trigger === "opening_attendance"
-              ? "Check-in timestamp suggests attendance; organiser verification required."
-              : onTime
-                ? "Submission timestamp met the configured deadline."
-                : "No submission timestamp before the configured deadline.",
-          key: `${team.id}:${item.id}:${config.rounds[0].id}`,
-        };
-      }),
+      subjects.teams
+        .map((team: any) => {
+          const deadline = Date.parse(item.triggerAt!);
+          const onTime =
+            item.trigger === "submission_deadline"
+              ? subjects.submissions.some(
+                  (s: any) =>
+                    s.team_id === team.id &&
+                    s.submitted_at &&
+                    Date.parse(s.submitted_at) <= deadline,
+                )
+              : subjects.participants.some(
+                  (p: any) =>
+                    p.team_id === team.id &&
+                    p.checked_in_at &&
+                    Date.parse(p.checked_in_at) <= deadline,
+                );
+          if (item.incident_deduction === 2 && onTime) return null;
+          const round_id = expectedRounds(config, item)[0];
+          return {
+            team_id: team.id,
+            teamName: team.team_name,
+            item_id: item.id,
+            round_id,
+            points: item.incident_deduction === 2 ? 2 : onTime ? 0 : item.max,
+            ...(item.incident_deduction === 2
+              ? { incident_key: `automatic-${team.id}-${item.id}-${round_id}` }
+              : {}),
+            source: item.trigger,
+            note:
+              item.trigger === "opening_attendance"
+                ? "Check-in timestamp suggests attendance; organiser verification required."
+                : onTime
+                  ? "Submission timestamp met the configured deadline."
+                  : "No submission timestamp before the configured deadline.",
+            key: `${team.id}:${item.id}:${round_id}`,
+          };
+        })
+        .filter(Boolean),
     );
 }
 async function context(c: any) {
@@ -309,6 +317,7 @@ conductRouter.post("/automatic", async (c) => {
           item_id: row.item_id,
           round_id: row.round_id,
           points: row.points,
+          ...(row.incident_key ? { incident_key: row.incident_key } : {}),
           source: row.source,
           reason_code: config.items.find((i) => i.id === row.item_id)!
             .automaticReasonCode!,

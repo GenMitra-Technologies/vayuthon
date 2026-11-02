@@ -9,7 +9,21 @@ export const CATEGORIES = [
   "Safety and rules",
   "Fair play",
 ] as const;
+export const SIMPLE_CATEGORIES = [
+  "Punctuality",
+  "Dress and ID",
+  "Behaviour and respect",
+  "Cleanliness and property",
+  "Teamwork",
+  "Safety and rules",
+] as const;
+const APPROVED_MAXIMUMS = {
+  detailed: [15, 15, 25, 15, 15, 10, 5],
+  simple: [10, 10, 10, 10, 10, 10],
+  individual: [5, 5, 5, 5],
+} as const;
 const key = z.string().regex(/^[a-z0-9_-]{1,60}$/);
+const incidentKey = z.string().regex(/^[a-z0-9_-]{1,120}$/);
 export const configSchema = z
   .object({
     weight: z.number().min(0).max(1),
@@ -36,6 +50,8 @@ export const configSchema = z
             ]),
             triggerAt: z.string().datetime().optional(),
             automaticReasonCode: key.optional(),
+            rounds_expected: z.array(key).min(1).max(20).optional(),
+            incident_deduction: z.literal(2).optional(),
           })
           .strict(),
       )
@@ -68,15 +84,30 @@ export const configSchema = z
           code: "custom",
           message: `${profile} base allocations must total ${total}`,
         });
+      const expectedCategories =
+        profile === "detailed"
+          ? CATEGORIES
+          : profile === "simple"
+            ? SIMPLE_CATEGORIES
+            : [
+                "Punctuality",
+                "Dress and ID",
+                "Behaviour and respect",
+                "Teamwork",
+              ];
+      const expectedMaximums = APPROVED_MAXIMUMS[profile];
       if (
-        profile !== "individual" &&
-        CATEGORIES.some(
-          (category) => !items.some((i) => i.category === category),
+        items.length !== expectedCategories.length ||
+        expectedCategories.some(
+          (category, index) =>
+            items.filter((i) => i.category === category).length !== 1 ||
+            items.find((i) => i.category === category)?.max !==
+              expectedMaximums[index],
         )
       )
         ctx.addIssue({
           code: "custom",
-          message: `${profile} must cover all seven categories`,
+          message: `${profile} must use the approved categories and allocations`,
         });
     }
     if (
@@ -103,6 +134,27 @@ export const configSchema = z
           message:
             "Automatic suggestions require a team deduction, deadline and configured reason code",
         });
+    for (const item of c.items) {
+      const expected = item.rounds_expected || [c.rounds[0]?.id];
+      if (
+        expected.some(
+          (round) => !c.rounds.some((configured) => configured.id === round),
+        ) ||
+        new Set(expected).size !== expected.length
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: "Each item must use configured expected rounds",
+        });
+      const isSimpleBehaviour =
+        item.profile === "simple" && item.category === "Behaviour and respect";
+      if (isSimpleBehaviour !== (item.incident_deduction === 2))
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "Simple behaviour must deduct two points per logged incident",
+        });
+    }
   });
 export type ConductConfig = z.infer<typeof configSchema>;
 export const markSchema = z
@@ -120,6 +172,7 @@ export const markSchema = z
     source: z
       .enum(["manual", "submission_deadline", "opening_attendance"])
       .default("manual"),
+    incident_key: incidentKey.optional(),
   })
   .strict();
 export type MarkInput = z.infer<typeof markSchema>;
@@ -131,6 +184,7 @@ export type Mark = MarkInput & {
   voided_by?: string;
   void_reason?: string;
   automatic_key?: string;
+  incident_key?: string;
 };
 export type Settings = {
   edition_slug: string;
@@ -148,6 +202,12 @@ export const initialConfig = {
   items: [],
   reasons: [],
 };
+export function expectedRounds(
+  config: ConductConfig,
+  item: ConductConfig["items"][number],
+) {
+  return item.rounds_expected || [config.rounds[0].id];
+}
 export function calculate(
   config: ConductConfig,
   marks: Mark[],
@@ -160,17 +220,26 @@ export function calculate(
     bonus = 0,
     missing = 0;
   for (const item of items) {
-    const records = config.rounds.map((r) =>
-      active.find((m) => m.item_id === item.id && m.round_id === r.id),
+    const records = expectedRounds(config, item).map((round) =>
+      active.filter((m) => m.item_id === item.id && m.round_id === round),
     );
-    if (item.mode !== "bonus") missing += records.filter((r) => !r).length;
+    if (item.mode !== "bonus")
+      missing += records.filter((r) => !r.length).length;
     const value =
       records.reduce(
-        (n, m) =>
+        (n, roundMarks) =>
           n +
-          (m ? (item.mode === "deduct" ? item.max - m.points : m.points) : 0),
+          (roundMarks.length
+            ? item.mode === "deduct"
+              ? Math.max(
+                  0,
+                  item.max -
+                    roundMarks.reduce((sum, mark) => sum + mark.points, 0),
+                )
+              : roundMarks[0].points
+            : 0),
         0,
-      ) / config.rounds.length;
+      ) / records.length;
     if (item.mode === "bonus") bonus += value;
     else base += value;
     categories[item.category] = (categories[item.category] || 0) + value;
@@ -367,9 +436,21 @@ export class ConductService {
       if (!settings.locked || !settings.config)
         throw Error("Lock rubric before recording marks");
       const item = settings.config.items.find((i) => i.id === body.item_id);
-      if (!item || !settings.config.rounds.some((r) => r.id === body.round_id))
+      if (
+        !item ||
+        !expectedRounds(settings.config, item).includes(body.round_id)
+      )
         throw Error("Invalid item or round");
       if (body.points > item.max) throw Error("Points outside rubric");
+      const isIncident = item.incident_deduction === 2;
+      if (isIncident && (body.points !== 2 || !body.incident_key))
+        throw Error(
+          "Each behaviour incident requires a unique reference and a two-point deduction",
+        );
+      if (!isIncident && body.incident_key)
+        throw Error(
+          "Incident references are only allowed for simple behaviour deductions",
+        );
       if ((item.profile === "individual") !== Boolean(body.participant_id))
         throw Error("Wrong evaluation subject");
       if (
@@ -406,6 +487,7 @@ export class ConductService {
           (old.participant_id || null) !== (body.participant_id || null) ||
           old.item_id !== body.item_id ||
           old.round_id !== body.round_id ||
+          (old.incident_key || null) !== (body.incident_key || null) ||
           !body.correction_reason
         )
           throw Error(
@@ -428,7 +510,8 @@ export class ConductService {
             m.team_id === body.team_id &&
             (m.participant_id || null) === (body.participant_id || null) &&
             m.item_id === body.item_id &&
-            m.round_id === body.round_id,
+            m.round_id === body.round_id &&
+            (m.incident_key || null) === (body.incident_key || null),
         )
       )
         throw Error("Mark already exists; use internal correction");

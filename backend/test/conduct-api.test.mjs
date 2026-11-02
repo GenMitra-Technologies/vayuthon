@@ -65,44 +65,85 @@ test("only an allowlisted UUID super-admin can unlock a rubric with an audited r
   const superAdmin = "44444444-4444-4444-8444-444444444444";
   const unlockEnv = { ...env, CONDUCT_SUPER_ADMIN_IDS: superAdmin };
   mockStorage.conduct = {};
-  mockStorage.profiles.push({ id: superAdmin, email: "super@example.test", role: "admin" });
-  const db = new DatabaseService(unlockEnv), subjects = await db.getConductSubjects("2026");
-  await db.conduct().write("2026", "system_admin", "configure", fixture(), 0, subjects);
+  mockStorage.profiles.push({
+    id: superAdmin,
+    email: "super@example.test",
+    role: "admin",
+  });
+  const db = new DatabaseService(unlockEnv),
+    subjects = await db.getConductSubjects("2026");
+  await db
+    .conduct()
+    .write("2026", "system_admin", "configure", fixture(), 0, subjects);
   await db.conduct().write("2026", "system_admin", "lock", {}, 1, subjects);
-  const denied = await app.request("/api/admin/conduct/unlock", {
-    method: "POST", headers,
-    body: JSON.stringify({ revision: 2, reason: "Correct a reviewed allocation" }),
-  }, unlockEnv);
+  const denied = await app.request(
+    "/api/admin/conduct/unlock",
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        revision: 2,
+        reason: "Correct a reviewed allocation",
+      }),
+    },
+    unlockEnv,
+  );
   assert.equal(denied.status, 403);
-  const badReason = await app.request("/api/admin/conduct/unlock", {
-    method: "POST", headers: { ...headers, Authorization: `Bearer mock-jwt-${superAdmin}` },
-    body: JSON.stringify({ revision: 2, reason: "short" }),
-  }, unlockEnv);
+  const badReason = await app.request(
+    "/api/admin/conduct/unlock",
+    {
+      method: "POST",
+      headers: { ...headers, Authorization: `Bearer mock-jwt-${superAdmin}` },
+      body: JSON.stringify({ revision: 2, reason: "short" }),
+    },
+    unlockEnv,
+  );
   assert.equal(badReason.status, 400);
-  const allowed = await app.request("/api/admin/conduct/unlock", {
-    method: "POST", headers: { ...headers, Authorization: `Bearer mock-jwt-${superAdmin}` },
-    body: JSON.stringify({ revision: 2, reason: "Correct a reviewed allocation" }),
-  }, unlockEnv);
+  const allowed = await app.request(
+    "/api/admin/conduct/unlock",
+    {
+      method: "POST",
+      headers: { ...headers, Authorization: `Bearer mock-jwt-${superAdmin}` },
+      body: JSON.stringify({
+        revision: 2,
+        reason: "Correct a reviewed allocation",
+      }),
+    },
+    unlockEnv,
+  );
   assert.equal(allowed.status, 200);
   const state = await db.conduct().state("2026");
   assert.equal(state.settings.locked, false);
   assert.equal(state.audit.at(-1).action, "unlock");
-  assert.equal(state.audit.at(-1).details.reason, "Correct a reviewed allocation");
+  assert.equal(
+    state.audit.at(-1).details.reason,
+    "Correct a reviewed allocation",
+  );
 });
 test("explicitly disabled scoring blocks automatic deadline processing", async () => {
   const disabledEnv = { ...env, CONDUCT_SCORING_ENABLED: "false" };
   mockStorage.conduct = {};
   const { fixture } = await import("./helpers/conduct-fixture.mjs");
-  const db = new DatabaseService(disabledEnv), config = fixture();
-  config.items[0].trigger = "submission_deadline";
-  config.items[0].triggerAt = "2026-01-01T00:00:00Z";
-  config.items[0].automaticReasonCode = "observed";
+  const db = new DatabaseService(disabledEnv),
+    config = fixture();
+  const behaviour = config.items.find((item) => item.id === "simple-2");
+  behaviour.trigger = "submission_deadline";
+  behaviour.triggerAt = "2026-01-01T00:00:00Z";
+  behaviour.automaticReasonCode = "observed";
   const subjects = await db.getConductSubjects("2026");
-  await db.conduct().write("2026", "system_admin", "configure", config, 0, subjects);
+  await db
+    .conduct()
+    .write("2026", "system_admin", "configure", config, 0, subjects);
   await db.conduct().write("2026", "system_admin", "lock", {}, 1, subjects);
-  const response = await app.request("/api/admin/conduct/automatic", {
-    method: "POST", headers, body: "{}",
-  }, disabledEnv);
+  const response = await app.request(
+    "/api/admin/conduct/automatic",
+    {
+      method: "POST",
+      headers,
+      body: "{}",
+    },
+    disabledEnv,
+  );
   assert.equal(response.status, 403);
   assert.equal((await db.conduct().state("2026")).marks.length, 0);
 });
@@ -145,9 +186,10 @@ test("automatic submission deadline endpoint is organiser-only and idempotent", 
   mockStorage.conduct = {};
   const db = new DatabaseService(env),
     c = fixture();
-  c.items[0].trigger = "submission_deadline";
-  c.items[0].triggerAt = "2026-01-01T00:00:00Z";
-  c.items[0].automaticReasonCode = "observed";
+  const behaviour = c.items.find((item) => item.id === "simple-2");
+  behaviour.trigger = "submission_deadline";
+  behaviour.triggerAt = "2026-01-01T00:00:00Z";
+  behaviour.automaticReasonCode = "observed";
   const subjects = await db.getConductSubjects("2026");
   await db.conduct().write("2026", "system_admin", "configure", c, 0, subjects);
   await db.conduct().write("2026", "system_admin", "lock", {}, 1, subjects);
@@ -178,7 +220,8 @@ test("automatic submission deadline endpoint is organiser-only and idempotent", 
   );
   const state = await db.conduct().state("2026");
   assert.equal(state.marks.length, 1);
-  assert.equal(state.marks[0].points, 40);
+  assert.equal(state.marks[0].points, 2);
+  assert.match(state.marks[0].incident_key, /^automatic-/);
   assert.equal(state.marks[0].source, "submission_deadline");
 });
 test("participant workspace responses and external exports exclude internal evaluations", async () => {
@@ -223,9 +266,13 @@ test("participant workspace responses and external exports exclude internal eval
     await db.exportSponsorTalentDirectory("2026"),
     /PRIVATE_CONDUCT_MARKER|conductScore/,
   );
-  const collegePortal = await app.request("/api/colleges/portal", {
-    headers: { "X-College-Token": "col-chalapathi-univ" },
-  }, env);
+  const collegePortal = await app.request(
+    "/api/colleges/portal",
+    {
+      headers: { "X-College-Token": "col-chalapathi-univ" },
+    },
+    env,
+  );
   assert.equal(collegePortal.status, 200);
   assert.doesNotMatch(
     await collegePortal.text(),
@@ -254,9 +301,10 @@ test("opening attendance stays an organiser-reviewed suggestion", async () => {
   mockStorage.conduct = {};
   const db = new DatabaseService(env),
     config = fixture();
-  config.items[0].trigger = "opening_attendance";
-  config.items[0].triggerAt = "2026-01-01T00:00:00Z";
-  config.items[0].automaticReasonCode = "observed";
+  const behaviour = config.items.find((item) => item.id === "simple-2");
+  behaviour.trigger = "opening_attendance";
+  behaviour.triggerAt = "2026-01-01T00:00:00Z";
+  behaviour.automaticReasonCode = "observed";
   const subjects = await db.getConductSubjects("2026");
   await db
     .conduct()
