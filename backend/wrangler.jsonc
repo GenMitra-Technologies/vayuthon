@@ -3,7 +3,9 @@
   "name": "vayuthon-api-local",
   "main": "src/index.ts",
   "compatibility_date": "2025-02-24",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
@@ -64,6 +66,7 @@
         "EDITION_SLUG": "2026",
         "ENVIRONMENT": "staging",
         "ALLOW_SIMULATED_PAYMENTS": "false",
+        "CONDUCT_SCORING_ENABLED": "true",
         "ALLOWED_ORIGINS": "https://vayuthon-v2-staging.pages.dev",
         "CASHFREE_API_VERSION": "2023-08-01",
         "PUBLIC_SITE_URL": "https://vayuthon-v2-staging.pages.dev",
