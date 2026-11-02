@@ -614,3 +614,9 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - Confirmed this is a new implementation and existing admin authorisation is the organiser boundary.
 - Baseline: backend typecheck, frontend TypeScript, Astro build and complete test suites passed (190 backend tests).
 - No live database changes, deployment, push or merge.
+
+## C1: Private conduct schema
+
+- Added private settings, rubric items, reason codes, marks and audit tables with RLS and no client-role grants.
+- Service-only transaction serialises rubric changes and marks; corrections void the original and insert a replacement atomically. Duplicate active items and automatic keys are constrained.
+- Validation: migration reviewed against existing team/participant/config keys; no live migration executed. Local database runtime verification pending (Docker daemon unavailable).
