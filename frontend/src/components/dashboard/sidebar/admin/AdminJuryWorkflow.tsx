@@ -49,6 +49,7 @@ export default function AdminJuryWorkflow({
   apiBase: string;
   token: string;
 }) {
+  const [activeTab, setActiveTab] = useState("floor");
   const [data, setData] = useState<Workflow | null>(null);
   const [session, setSession] = useState<any>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -182,7 +183,6 @@ export default function AdminJuryWorkflow({
     <div className="jury-workflow">
       <div className="jury-intro">
         <div>
-          <h3>From first review to official winners</h3>
           <p>
             Floor marks select finalists. Fresh final-jury marks decide the
             winners. Audience voting remains separate.
@@ -231,47 +231,38 @@ export default function AdminJuryWorkflow({
           </li>
         ))}
       </ol>
-      <details className="jury-guide">
-        <summary>How to run judging</summary>
-        <ol>
-          <li>
-            Assign floor judges under Stages & Presentations → Table & Judge
-            Matrix. Open floor evaluation below; each team needs at least the
-            configured number of submitted reviews.
-          </li>
-          <li>
-            Close floor evaluation, choose the finalists, and record your
-            selection reason. Selecting fewer or different teams than the
-            suggested shortlist is an organizer decision.
-          </li>
-          <li>
-            Choose a shared panel for the final. Those judges see every finalist
-            with a fresh scorecard. Every selected panel judge must evaluate
-            every finalist.
-          </li>
-          <li>
-            Close final judging. Optionally start deliberation to discuss close
-            results and collect panel recommendations. Voting does not change
-            score averages.
-          </li>
-          <li>
-            Choose teams and prizes for ranks 1–3, explain your decision
-            (including any tie or departure from ranking), and confirm the
-            winners. If deliberation is active, the same action certifies it and
-            locks the podium together.
-          </li>
-          <li>
-            Publish results when ready for the public announcement. Judge
-            feedback still needs a separate release.
-          </li>
-        </ol>
-        <p>
-          Closed rounds reject new marks and edits. Reopening requires a reason;
-          reopening floor evaluation clears the shortlist. Floor cannot reopen
-          after final judging begins. Final cannot reopen once deliberation
-          starts or winners are locked.
-        </p>
-      </details>
+      <div className="dashboard-tab-row jury-tabs" role="tablist" aria-label="Jury workflow sections">
+        {[
+          ["floor", "Floor & finalists"],
+          ["final", "Final jury"],
+          ["winners", "Winners & publishing"],
+          ["history", "History & guide"],
+        ].map(([id, label], index, tabs) => (
+          <button
+            key={id}
+            id={`jury-tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === id}
+            aria-controls={`jury-panel-${id}`}
+            tabIndex={activeTab === id ? 0 : -1}
+            onClick={() => setActiveTab(id)}
+            onKeyDown={(event) => {
+              let next = index;
+              if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+              else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
+              else if (event.key === "Home") next = 0;
+              else if (event.key === "End") next = tabs.length - 1;
+              else return;
+              event.preventDefault();
+              setActiveTab(tabs[next][0]);
+              document.getElementById(`jury-tab-${tabs[next][0]}`)?.focus();
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {notice && (
         <p className="jury-success" role="status">
           {notice}
@@ -282,7 +273,7 @@ export default function AdminJuryWorkflow({
           {error}
         </p>
       )}
-      {!data.podiumLock?.is_published && (
+      {activeTab !== "history" && !data.podiumLock?.is_published && (
         <label className="jury-reason">
           Decision reason{" "}
           <textarea
@@ -298,7 +289,7 @@ export default function AdminJuryWorkflow({
           </small>
         </label>
       )}
-      <section className="jury-card">
+      <section className="jury-card" id="jury-panel-floor" role="tabpanel" aria-labelledby="jury-tab-floor" tabIndex={0} hidden={activeTab !== "floor"}>
         <header>
           <h3>1. Floor evaluation</h3>
           <span className={`jury-state ${floor.status}`}>{floor.status}</span>
@@ -433,7 +424,7 @@ export default function AdminJuryWorkflow({
           required for a three-place podium.
         </p>
       </section>
-      <section className="jury-card">
+      <section className="jury-card" id="jury-panel-final" role="tabpanel" aria-labelledby="jury-tab-final" tabIndex={0} hidden={activeTab !== "final"}>
         <header>
           <h3>2. Final jury</h3>
           <span className={`jury-state ${final.status}`}>{final.status}</span>
@@ -625,7 +616,7 @@ export default function AdminJuryWorkflow({
           </div>
         )}
       </section>
-      <section className="jury-card">
+      <section className="jury-card" id="jury-panel-winners" role="tabpanel" aria-labelledby="jury-tab-winners" tabIndex={0} hidden={activeTab !== "winners"}>
         <header>
           <h3>3. Confirm and announce winners</h3>
           <span className="jury-state">
@@ -780,6 +771,48 @@ export default function AdminJuryWorkflow({
           </>
         )}
       </section>
+      <div id="jury-panel-history" role="tabpanel" aria-labelledby="jury-tab-history" tabIndex={0} hidden={activeTab !== "history"} className="jury-history">
+      <details className="jury-guide">
+        <summary>How to run judging</summary>
+        <ol>
+          <li>
+            Assign floor judges under Stages & Presentations → Table & Judge
+            Matrix. Open floor evaluation below; each team needs at least the
+            configured number of submitted reviews.
+          </li>
+          <li>
+            Close floor evaluation, choose the finalists, and record your
+            selection reason. Selecting fewer or different teams than the
+            suggested shortlist is an organizer decision.
+          </li>
+          <li>
+            Choose a shared panel for the final. Those judges see every finalist
+            with a fresh scorecard. Every selected panel judge must evaluate
+            every finalist.
+          </li>
+          <li>
+            Close final judging. Optionally start deliberation to discuss close
+            results and collect panel recommendations. Voting does not change
+            score averages.
+          </li>
+          <li>
+            Choose teams and prizes for ranks 1–3, explain your decision
+            (including any tie or departure from ranking), and confirm the
+            winners. If deliberation is active, the same action certifies it and
+            locks the podium together.
+          </li>
+          <li>
+            Publish results when ready for the public announcement. Judge
+            feedback still needs a separate release.
+          </li>
+        </ol>
+        <p>
+          Closed rounds reject new marks and edits. Reopening requires a reason;
+          reopening floor evaluation clears the shortlist. Floor cannot reopen
+          after final judging begins. Final cannot reopen once deliberation
+          starts or winners are locked.
+        </p>
+      </details>
       <details className="jury-guide">
         <summary>Legacy scorecards · preserved separately</summary>
         <p>
@@ -813,6 +846,7 @@ export default function AdminJuryWorkflow({
         </ol>
         {!data.events.length && <p>No round decisions recorded yet.</p>}
       </details>
+      </div>
     </div>
   );
 }

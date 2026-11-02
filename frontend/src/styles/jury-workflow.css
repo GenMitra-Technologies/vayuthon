@@ -2,7 +2,7 @@
   display: grid;
   gap: 20px;
   min-width: 0;
-  color: #0b0f19;
+  color: var(--text-main);
 }
 .jury-workflow h3,
 .jury-workflow h4 {
@@ -24,8 +24,8 @@
 }
 .jury-card {
   padding: 22px;
-  background: #fff;
-  border: 1px solid #cbd5e1;
+  background: var(--bg-white);
+  border: 1px solid var(--border-dark);
   border-radius: 12px;
   min-width: 0;
 }
@@ -56,7 +56,7 @@
 .jury-guide {
   padding: 18px;
   background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-light);
   border-radius: 10px;
   font-size: 13px;
   line-height: 1.8;
@@ -77,7 +77,7 @@
   font-weight: 700;
   font-size: 13px;
   padding: 20px;
-  background: #eef2ff;
+  background: var(--brand-indigo-light);
   border-radius: 10px;
 }
 .jury-workflow textarea,
@@ -85,12 +85,12 @@
 .jury-workflow input[type="number"] {
   width: 100%;
   padding: 10px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-dark);
   border-radius: 8px;
   box-sizing: border-box;
   font: inherit;
   background: white;
-  color: #0b0f19;
+  color: var(--text-main);
 }
 .jury-workflow label {
   font-size: 12px;
@@ -98,7 +98,7 @@
 .jury-workflow small,
 .jury-muted {
   font-size: 12px;
-  color: #64748b;
+  color: var(--text-muted);
   font-weight: 400;
 }
 .jury-actions {
@@ -133,7 +133,7 @@
   overflow: auto;
   margin: 16px 0;
   max-height: 420px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-light);
   border-radius: 8px;
 }
 .jury-workflow table {
@@ -151,7 +151,7 @@
 .jury-workflow td,
 .jury-workflow th {
   padding: 12px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-light);
 }
 .jury-workflow thead {
   background: #f8fafc;
@@ -167,7 +167,7 @@
   gap: 8px;
   align-items: start;
   padding: 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-dark);
   border-radius: 8px;
 }
 .jury-panel-list small {
@@ -182,7 +182,7 @@
 .jury-workflow input[type="checkbox"] {
   width: 16px;
   height: 16px;
-  accent-color: #4f46e5;
+  accent-color: var(--brand-indigo);
   flex-shrink: 0;
 }
 .jury-winner {
@@ -219,7 +219,7 @@
 }
 .jury-deliberation {
   padding: 16px;
-  background: #eef2ff;
+  background: var(--brand-indigo-light);
   border-radius: 8px;
   margin-top: 16px;
   font-size: 13px;
@@ -234,7 +234,7 @@
   cursor: default;
 }
 .jury-workflow :is(button, select, textarea, input, summary):focus-visible {
-  outline: 3px solid #4f46e5;
+  outline: 3px solid var(--brand-indigo);
   outline-offset: 3px;
 }
 @media (max-width: 800px) {
@@ -287,4 +287,37 @@
   .jury-workflow td {
     padding: 10px 7px;
   }
+}
+
+/* Follow the adjacent admin presentation and leaderboard panels. */
+.jury-workflow { gap: 16px; font-family: var(--font-body); }
+.jury-workflow [hidden] { display: none !important; }
+.jury-workflow h3, .jury-workflow h4 { font-family: var(--font-display); }
+.jury-intro { gap: 12px; }
+.jury-intro > div { flex: 1; min-width: 200px; }
+.jury-intro p { color: var(--text-muted); font-size: 12px; margin: 0; }
+.jury-card { padding: 18px 20px; border: 1px solid var(--border-dark); border-radius: 12px; box-shadow: 3px 3px 0 var(--text-main); }
+.jury-card h3 { font-size: 16px; }
+.jury-card > p { color: var(--text-body); }
+.jury-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; border-bottom: 2px solid var(--border-light); }
+.jury-tabs button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 16px; border: 1px solid var(--border-dark); border-radius: 8px; background: var(--bg-white); color: var(--text-body); font: 800 13px var(--font-display); cursor: pointer; }
+.jury-tabs button[aria-selected="true"] { color: var(--bg-white); border-color: var(--text-main); background: var(--text-main); box-shadow: 2px 2px 0 var(--brand-orange); }
+.jury-progress { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 12px; border: 1px solid var(--border-light); border-radius: 8px; background: var(--bg-white); }
+.jury-progress li { padding: 0; background: transparent; border-radius: 0; font-size: 11px; color: var(--text-muted); gap: 6px; }
+.jury-progress li.complete { background: transparent; color: #047857; }
+.jury-progress li span { font-family: var(--font-mono); font-size: 10px; }
+.jury-history { display: grid; gap: 12px; }
+.jury-guide { background: var(--bg-white); border-color: var(--border-dark); border-radius: 12px; padding: 14px 16px; }
+.jury-reason { padding: 14px 16px; background: var(--bg-white); border: 1px solid var(--border-light); border-left: 3px solid var(--brand-orange); border-radius: 8px; font-size: 12px; }
+.jury-workflow textarea { resize: vertical; min-height: 72px; font-weight: 400; }
+.jury-workflow select, .jury-workflow input[type="number"], .jury-workflow textarea { font-size: 13px; }
+.jury-panel-list label:has(input:checked) { background: var(--brand-indigo-light); border-color: var(--brand-indigo); }
+.jury-winner { padding: 14px; border: 1px solid var(--border-light); border-radius: 8px; background: var(--bg-canvas); }
+.jury-workflow .btn-builder-orange, .jury-workflow .btn-builder-white { min-height: 40px; padding: 8px 14px; font-size: 12px; border-radius: 6px; }
+.jury-workflow button { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .jury-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jury-tabs button { padding: 8px; font-size: 12px; }
+  .jury-card { padding: 16px; }
+  .jury-panel-list { grid-template-columns: minmax(0, 1fr); }
 }
