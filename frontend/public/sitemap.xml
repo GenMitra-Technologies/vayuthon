@@ -2,6 +2,10 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://vayuthon.genmitra.com/</loc></url>
   <url><loc>https://vayuthon.genmitra.com/about/</loc></url>
+  <url><loc>https://vayuthon.genmitra.com/about-the-event/</loc></url>
+  <url><loc>https://vayuthon.genmitra.com/awards/</loc></url>
+  <url><loc>https://vayuthon.genmitra.com/coordinators/</loc></url>
+  <url><loc>https://vayuthon.genmitra.com/event-feedback/</loc></url>
   <url><loc>https://vayuthon.genmitra.com/tracks/</loc></url>
   <url><loc>https://vayuthon.genmitra.com/guidelines/</loc></url>
   <url><loc>https://vayuthon.genmitra.com/schedule/</loc></url>
@@ -10,6 +14,8 @@
   <url><loc>https://vayuthon.genmitra.com/sponsors/</loc></url>
   <url><loc>https://vayuthon.genmitra.com/showcase/</loc></url>
   <url><loc>https://vayuthon.genmitra.com/live/</loc></url>
+  <url><loc>https://vayuthon.genmitra.com/leaderboard/</loc></url>
+  <url><loc>https://vayuthon.genmitra.com/partner-colleges/</loc></url>
   <url><loc>https://vayuthon.genmitra.com/verify/</loc></url>
   <url><loc>https://vayuthon.genmitra.com/faq/</loc></url>
   <url><loc>https://vayuthon.genmitra.com/contact/</loc></url>

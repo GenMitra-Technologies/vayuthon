@@ -739,7 +739,16 @@ export default function DashboardSidebar({
               </div>
             </button>
 
-            <button type="button" onClick={() => handleAdminSubSelect('conduct')} className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'conduct' ? 'active' : ''}`}><div className="nav-btn-content"><span className="nav-icon" aria-hidden="true">◇</span><span>Conduct Evaluation</span></div></button>
+            <button type="button" onClick={() => handleAdminSubSelect('conduct')} className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'conduct' ? 'active' : ''}`}>
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 5h6" />
+                  <path d="M9 3h6a2 2 0 0 1 2 2v1h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2V5a2 2 0 0 1 2-2Z" />
+                  <path d="m8 14 2 2 5-5" />
+                </svg>
+                <span>Conduct Evaluation</span>
+              </div>
+            </button>
             {/* 10. Judging & Finale */}
             <div className="dash-nav-group-label">Judging & Finale</div>
             <button

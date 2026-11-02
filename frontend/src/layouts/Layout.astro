@@ -25,6 +25,7 @@ const siteUrl = configuredSiteUrl.replace(/\/+$/, '');
 const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 const socialImage = new URL(image, `${siteUrl}/`).toString();
 const robots = noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+const isHomePage = Astro.url.pathname === '/';
 const structuredData = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -47,30 +48,51 @@ const structuredData = {
       inLanguage: 'en-IN',
     },
     {
+      '@type': 'WebPage',
+      '@id': `${canonicalUrl}#webpage`,
+      url: canonicalUrl,
+      name: title,
+      description,
+      isPartOf: { '@id': `${siteUrl}/#website` },
+      publisher: { '@id': `${siteUrl}/#organization` },
+      primaryImageOfPage: {
+        '@type': 'ImageObject',
+        url: socialImage,
+      },
+      inLanguage: 'en-IN',
+    },
+    ...(isHomePage ? [{
       '@type': 'Event',
       '@id': `${siteUrl}/#event`,
       name: 'VAYUTHON 2026',
       description: 'A 24-hour open innovation hackathon for student builders to create software, hardware, and hybrid solutions.',
       url: `${siteUrl}/`,
       image: `${siteUrl}/banners/hero-venue-partner-v3.webp`,
-      startDate: '2026-12-19',
-      endDate: '2026-12-20',
+      startDate: eventData.dates.start,
+      endDate: eventData.dates.end,
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       eventStatus: 'https://schema.org/EventScheduled',
       location: {
         '@type': 'Place',
-        name: 'Chalapathi University',
+        name: eventData.venue.name,
         address: {
           '@type': 'PostalAddress',
-          streetAddress: 'Chalapathi University Campus, AR Nagar, Mothadaka',
-          addressLocality: 'Guntur',
-          addressRegion: 'Andhra Pradesh',
-          postalCode: '522016',
+          streetAddress: `${eventData.venue.name}, ${eventData.venue.campus}`,
+          addressLocality: eventData.venue.city,
+          addressRegion: eventData.venue.state,
+          postalCode: eventData.venue.pincode,
           addressCountry: 'IN',
         },
       },
+      offers: {
+        '@type': 'Offer',
+        name: `Squad registration (${eventData.squad.minSize}–${eventData.squad.maxSize} participants)`,
+        url: `${siteUrl}/dashboard?action=register`,
+        price: eventData.squad.fee,
+        priceCurrency: 'INR',
+      },
       organizer: { '@id': `${siteUrl}/#organization` },
-    },
+    }] : []),
   ],
 };
 ---
@@ -94,11 +116,14 @@ const structuredData = {
   <meta property="og:url" content={canonicalUrl} />
   <meta property="og:image" content={socialImage} />
   <meta property="og:image:alt" content="VAYUTHON 2026 open innovation hackathon" />
+  {image === '/banners/hero-venue-partner-v3.webp' && <meta property="og:image:width" content="1672" />}
+  {image === '/banners/hero-venue-partner-v3.webp' && <meta property="og:image:height" content="941" />}
+  {image === '/banners/hero-venue-partner-v3.webp' && <meta property="og:image:type" content="image/webp" />}
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content={title} />
   <meta name="twitter:description" content={description} />
   <meta name="twitter:image" content={socialImage} />
-  <script type="application/ld+json" set:html={JSON.stringify(structuredData)}></script>
+  {!noindex && <script type="application/ld+json" set:html={JSON.stringify(structuredData)}></script>}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
