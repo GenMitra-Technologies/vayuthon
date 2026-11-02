@@ -32,6 +32,16 @@ const input = (extra = {}) => ({
   note: "Arrived late",
   ...extra,
 });
+test("approved source allocation totals remain independently verifiable", () => {
+  const detailed = [15, 15, 25, 15, 15, 10, 5];
+  const simple = [10, 10, 10, 10, 10, 10];
+  const individual = [5, 5, 5, 5];
+  const bonus = [2, 3];
+  assert.equal(detailed.reduce((sum, points) => sum + points, 0), 100);
+  assert.equal(simple.reduce((sum, points) => sum + points, 0), 60);
+  assert.equal(individual.reduce((sum, points) => sum + points, 0), 20);
+  assert.equal(bonus.reduce((sum, points) => sum + points, 0), 5);
+});
 test("rubric enforces profile totals, categories, caps, unique rounds and reasons", () => {
   assert.equal(configSchema.safeParse(fixture()).success, true);
   for (const change of [

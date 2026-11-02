@@ -4,6 +4,9 @@ Repository-only implementation. No live migration, token rotation, deployment, p
 
 ## Conduct review fixes — pending owner approval
 
+- Corrected the rubric register from the owner-supplied original allocation table: detailed 100, detailed bonus 5, individual recognition four × 5, and simple six × 10. The prior statement that allocations were unavailable was incorrect.
+- Recorded, without changing scoring behaviour, the source-versus-implementation conflicts: simple Fair play is currently required by validation, all items inherit every global round, and behavioural deductions accept arbitrary values rather than the approved two-point logged-issue increment. Scoring remains disabled pending owner approval for those changes.
+- Verification for this documentation/test-only correction: focused conduct engine/API/disposable-PostgreSQL suite passed 30/30. No live migration, deployment, push or merge occurred.
 - Production/staging conduct scoring is fail-closed unless the server environment explicitly sets `CONDUCT_SCORING_ENABLED=true`; a configured, locked rubric remains separately required.
 - Added `20261102161140_conduct_controlled_unlock.sql` as an unapplied forward migration. A server allowlisted UUID super-admin can unlock only with a 10–2000 character reason; the trigger records the prior configuration/revision and reason in immutable conduct audit history. Recorded marks freeze criteria, rounds and reason codes.
 - Added review documents: `conduct-rubric-configuration.md`, `conduct-automatic-deadline-runbook.md`, `conduct-retention-legal-review.md` and `conduct-migration-reconciliation.md`.

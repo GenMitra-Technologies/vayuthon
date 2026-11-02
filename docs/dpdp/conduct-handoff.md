@@ -8,7 +8,7 @@ Implemented on `dpdp-conduct-scoring`, based on `dpdp-minors-final` (`a2cd308`).
 | --- | --- |
 | C0 | Architecture audit, integration boundaries and baseline in `conduct-status.md`. |
 | C1 | Private settings/rubric/reason/mark/audit schema, server-only mutation RPC and atomic correction. |
-| C2 | Configurable rubric validation, detailed/simple/individual scoring, expected-round averaging and storage/mock parity. |
+| C2 | Configurable rubric validation, detailed/simple/individual scoring, expected-round averaging and storage/mock parity. **Owner review correction:** its global-round and seven-category validation cannot yet represent the approved criterion-specific source rubric. |
 | C3 | Admin-only APIs, private CSV, automatic deadline rules, attendance suggestions and read-only combined preview. Live mock-token authentication bypass closed. |
 | C4 | Mobile organiser workspace, six keyboard-accessible tabs, search/QR, corrections and tab-local pending submissions. |
 | C5 | Notice version bump, consent modal/public privacy wording, matching SQL functions and retention anonymisation. |
@@ -16,7 +16,7 @@ Implemented on `dpdp-conduct-scoring`, based on `dpdp-minors-final` (`a2cd308`).
 
 ## Verification results
 
-After this review-fix pass: backend suite **219 passed, 0 failed, 0 skipped**; frontend suite **67 passed, 0 failed, 0 skipped**. Backend typecheck, frontend `tsc --noEmit`, 36-page Astro build and `git diff --check` passed. Build retains the existing large-chunk warning; no full Astro-specific typecheck is claimed.
+Before this source-correction pass: backend suite **219 passed, 0 failed, 0 skipped**; frontend suite **67 passed, 0 failed, 0 skipped**. For this documentation/test-only correction, the affected conduct engine/API/disposable-PostgreSQL suite passed **30/30**. Backend typecheck, frontend `tsc --noEmit`, 36-page Astro build and `git diff --check` passed in the preceding review-fix pass. Build retains the existing large-chunk warning; no full Astro-specific typecheck is claimed.
 
 New tests comprise 13 engine/storage tests, 10 API/security/report tests, 2 PostgreSQL tests 3 queue tests and 2 public-notice/confidentiality tests. Tests use explicit fixture allocations; those allocations are not installed as production defaults.
 
@@ -24,9 +24,9 @@ New tests comprise 13 engine/storage tests, 10 API/security/report tests, 2 Post
 | --- | --- |
 | Organiser-only scoring operations | PASS: GET state/preview/CSV and writes reject participant, captain, judge, mentor, volunteer, coordinator and onboarder roles. |
 | Unauthenticated access | PASS: 401; production mock tokens rejected. |
-| Team scoring | PASS: allocation totals, missing assessments, category results and expected-round averaging. |
-| Individual recognition | PASS: 20-point profile; never enters technical ranking. |
-| Detailed/simple totals | PASS: base totals 100/60; both team profiles require every category. |
+| Team scoring | PARTIAL: existing configurable totals, missing assessments and category results pass; the approved source allocation/criterion-round model is documented but not enterable until owner-approved correction. |
+| Individual recognition | PARTIAL: 20-point profile never enters technical ranking; the approved four-by-five allocation replaces the prior fixture-only Teamwork-20 example. |
+| Detailed/simple totals | PARTIAL: 100/60 arithmetic is independently verified; the validator incorrectly requires Fair play for simple and must be corrected before configuration. |
 | Bonus calculations/caps | PASS: detailed-only, maximum five configured bonus points. |
 | Deduction reasons | PASS: valid reason code and observation required. Automatic items require an explicit configured reason code. |
 | Deduction-from-start | PASS: allocated maximum minus recorded deduction, averaged across expected rounds. |
@@ -96,15 +96,15 @@ See `conduct-migration-inventory.md` for all 53 unique migration filenames acros
 - `purge-conduct-data.sql` is an owner-run dry-run/redaction script for expired minor/under-13-linked team and individual records. It preserves anonymous chronology and points, removes subject links/observations/actor details, and redacts original audit payloads. Run it before `purge-minor-data.sql`.
 - Adult and minor/under-13 retention requirements are separated in `conduct-retention-legal-review.md`. Adult duration, lawful-retention exceptions and final notice wording need owner/legal review. Purge is not scheduled or executed automatically. No age-based scoring or scoring visibility exists.
 - Pending submissions are tab-local session storage, scoped by organiser/event, with 12-hour expiry and removal on established logout paths. No auth token is persisted with a submission. Only use trusted organiser devices.
-- `conduct-rubric-configuration.md` distinguishes approved requirements from unapproved allocations and fixture-only examples. Production starts unconfigured and refuses marking until exact allocations are entered, approved, locked and the restricted scoring release gate is enabled.
-- Expected rounds are averaged equally, including missing marks as incomplete. Combined preview normalises simple scores to 100 and caps detailed results at 100 after scaling; bonus remains visible separately. These conventions are explicit for review.
+- `conduct-rubric-configuration.md` now records the owner-supplied original allocations: detailed 100, detailed-only bonus 5, individual 20 and simple 60. Production remains unconfigured and refuses marking until the source configuration can be entered, reviewed, locked and the restricted scoring release gate is enabled.
+- The current implementation incorrectly averages every item across one global minimum-three-round list and requires every team profile to contain all seven categories. The original source requires criterion-specific rounds and a six-category simple profile. No scoring behaviour was changed in this documentation/test correction; owner approval is required before that implementation change.
 - Submission rules are applied by the organiser's **Apply submission deadline rules** action; there is no unattended cron job. The documented process and idempotency controls are in `conduct-automatic-deadline-runbook.md`. Opening attendance is a check-in timestamp suggestion that requires organiser confirmation.
 - Rubric unlock is not available to ordinary admins. It requires an allowlisted super-admin account, mandatory reason and audit entry; recorded marks still freeze criteria, rounds and reason codes. Offline marks rejected because of configuration/conflict remain queued; organisers can inspect the record and correct through history rather than bypass server validation.
 - No real camera or production Supabase/browser session was tested. Local PostgreSQL full migration replay and SQL access/correction/notice tests passed.
 
 ## Owner-only release instructions — after review
 
-1. Review this branch, `conduct-rubric-configuration.md`, `conduct-retention-legal-review.md` and `conduct-migration-reconciliation.md`. Reconcile all DPDP prerequisites and the conflicting historical migration variant. Do not merge or deploy as part of this task.
+1. Review this branch, `conduct-rubric-configuration.md`, `conduct-retention-legal-review.md` and `conduct-migration-reconciliation.md`. Specifically approve or reject the documented implementation correction for six-category simple scoring, criterion-specific rounds and two-point behavioural deductions before any scoring-logic change. Reconcile all DPDP prerequisites and the conflicting historical migration variant. Do not merge or deploy as part of this task.
 2. With an authorised Supabase account, run `supabase migration list --linked` and compare its output with the timestamp inventory. Resolve missing/extra history before any application. Never share secrets in chat or command output.
 3. Back up the target database. Rehearse the complete ordered migration chain against a disposable staging database, including current consent, guardian approval, private-role denial and correction tests.
 4. After separately authorising release, manually apply only reviewed pending migrations in timestamp order. This task has not done so. Deploy the matching backend and frontend together because the notice bump changes both service and SQL version checks.
