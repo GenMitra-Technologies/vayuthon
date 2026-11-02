@@ -620,3 +620,10 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - Added private settings, rubric items, reason codes, marks and audit tables with RLS and no client-role grants.
 - Service-only transaction serialises rubric changes and marks; corrections void the original and insert a replacement atomically. Duplicate active items and automatic keys are constrained.
 - Validation: migration reviewed against existing team/participant/config keys; no live migration executed. Local database runtime verification pending (Docker daemon unavailable).
+
+## C2: Calculation engine and storage parity
+
+- Added strict rubric validation (100/60/20 base totals, detailed-only bonus up to 5), expected-round averaging, category breakdown and read-only weighted preview.
+- Unassessed scores remain null. Same engine applies to every participant, independent of age.
+- Added DatabaseService conduct entrypoint and minimal internal subjects projection with matching mock behaviour.
+- Validation: 12 calculation/storage tests passed; backend typecheck passed. Production rubric allocations intentionally require organiser configuration.

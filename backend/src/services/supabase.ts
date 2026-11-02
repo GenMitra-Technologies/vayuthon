@@ -1,3 +1,4 @@
+import { ConductService } from './conduct.ts';
 import { ConfirmationService } from './confirmation.ts';
 import { maskPhone } from '../../../shared/consent.ts';
 import { ConsentService, type ConsentEvent, hasConsent, currentConsent, consentEvents } from './consent.ts';
@@ -923,6 +924,22 @@ export class DatabaseService {
   async getCurrentConsent(email: string, edition: string) {
     this.assertCanExecute();
     return new ConsentService(this.client, mockStorage).getCurrentConsent(email, edition);
+  }
+
+  conduct() { this.assertCanExecute(); return new ConductService(this.client, mockStorage); }
+  async getConductSubjects(edition: string) {
+    this.assertCanExecute();
+    if (this.client) {
+      const teams = await this.client.from('teams').select('id,team_name,public_id,edition_slug').eq('edition_slug', edition);
+      if (teams.error) throw new Error('Could not load conduct teams');
+      const participants = await this.client.from('participants').select('id,team_id,name,checked_in_at').eq('edition_slug', edition);
+      if (participants.error) throw new Error('Could not load conduct participants');
+      const submissions = await this.client.from('submissions').select('team_id,submitted_at').in('team_id', (teams.data || []).map(t => t.id));
+      if (submissions.error) throw new Error('Could not load submission timestamps');
+      return { teams: teams.data || [], participants: participants.data || [], submissions: submissions.data || [] };
+    }
+    const teams = mockStorage.teams.filter((t: any) => t.edition_slug === edition).map((t: any) => ({id:t.id,team_name:t.team_name,public_id:t.public_id,edition_slug:t.edition_slug}));
+    return { teams, participants: mockStorage.participants.filter((p: any) => teams.some(t => t.id === p.team_id)).map((p: any) => ({id:p.id,team_id:p.team_id,name:p.name,checked_in_at:p.checked_in_at})), submissions: (mockStorage.submissions as any[]).filter(s => teams.some(t => t.id === s.team_id)).map(s => ({team_id:s.team_id,submitted_at:s.submitted_at})) };
   }
 
   juryWorkflow() { this.assertCanExecute(); return new JuryRounds(this.client, mockStorage); }
