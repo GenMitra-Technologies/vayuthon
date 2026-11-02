@@ -634,3 +634,10 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - Added timestamp-based submission suggestions and opening attendance suggestions requiring organiser verification, complete-assessment award recommendations, and CSV formula escaping.
 - Closed a pre-existing authentication weakness: live database sessions no longer accept development `mock-jwt-` tokens.
 - Validation: 18 new engine/API tests passed, including every ordinary staff role denied and production mock-token rejection; backend typecheck passed.
+
+## C4: Mobile organiser workspace
+
+- Added admin-only Conduct Evaluation navigation with Evaluate, Team standings, Recognition, Rubric & rounds, Mark history and Combined preview tabs.
+- Search/code lookup and camera scanning, configurable criteria/reason codes/custom rounds, rubric lock, category breakdowns, recommendations, CSV and void-and-replace correction are available.
+- Tab-local offline submissions use stable IDs, organiser/event scoping, 12-hour expiry, online/manual retry and clearing on existing logout paths. Only network/server failures queue; rejected records are retained for review.
+- Validation: frontend TypeScript, Astro build and frontend tests passed, including queue deduplication, failed retry retention, acknowledgment, expiry and logout. Integrated screenshots and end-to-end follow in C6.

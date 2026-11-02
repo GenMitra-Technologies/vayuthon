@@ -443,6 +443,7 @@ export default function DashboardApp() {
       }
     } catch (e) {
       localStorage.removeItem('vayuthon_token');
+      for (let queueIndex = sessionStorage.length - 1; queueIndex >= 0; queueIndex--) { const queueName = sessionStorage.key(queueIndex); if (queueName?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(queueName); }
       localStorage.removeItem('vayuthon_user');
       window.location.href = '/login';
     } finally {
@@ -626,6 +627,7 @@ export default function DashboardApp() {
 
   const handleLogout = () => {
     localStorage.removeItem('vayuthon_token');
+      for (let queueIndex = sessionStorage.length - 1; queueIndex >= 0; queueIndex--) { const queueName = sessionStorage.key(queueIndex); if (queueName?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(queueName); }
     localStorage.removeItem('vayuthon_user');
     window.location.href = '/login';
   };

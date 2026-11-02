@@ -169,6 +169,7 @@ export type AdminSubView =
   | 'rules'
   | 'announcements'
   | 'presentation'
+  | 'conduct'
   | 'deliberation'
   | 'redemptions'
   | 'credentials';

@@ -61,6 +61,15 @@ export class ConductService {
     return {settings:settings.data?{...settings.data,config:settings.data.config?.items?settings.data.config:null}:{edition_slug:edition,revision:0,locked:false,config:null},marks:marks.data||[],audit:audit.data||[]};
   }
   async write(edition:string,actor:string,action:'configure'|'lock'|'mark',payload:unknown,revision:number,subjects:{teams:any[];participants:any[]}){
+    if(this.client)return this.performWrite(edition,actor,action,payload,revision,subjects);
+    this.store.conductLocks??={};
+    const prior=this.store.conductLocks[edition]||Promise.resolve();
+    let release!:()=>void;
+    this.store.conductLocks[edition]=new Promise<void>(resolve=>{release=resolve;});
+    await prior;
+    try{return await this.performWrite(edition,actor,action,payload,revision,subjects);}finally{release();}
+  }
+  private async performWrite(edition:string,actor:string,action:'configure'|'lock'|'mark',payload:unknown,revision:number,subjects:{teams:any[];participants:any[]}){
     const current=await this.state(edition);const {settings}=current;
     let body:any=payload;
     if(action==='configure') {if(settings.locked) throw Error('Rubric is locked');body=configSchema.parse(payload);}
