@@ -2,6 +2,22 @@
 
 Repository-only implementation. No live migration, token rotation, deployment, push or email performed.
 
+## Conduct review fixes — owner-approved implementation pending final review
+
+- Final staging-validation regression audit: hardened the unapplied item-rounds/incidents migration for safe local replay (`IF NOT EXISTS` guards), restored direct tests for mark bounds/subject validation, stable-ID conflicts and concurrent automatic idempotency, and documented the 219-to-210 preliminary-count reconciliation. No historical migration was edited and no linked/live migration was applied.
+- Final verification is recorded in `conduct-handoff.md`: frontend 67/67, backend 211/211, focused conduct 21/21, backend typecheck and diff check passed. It covers migration ordering/RLS/grants/rollback considerations, detailed/simple/individual item-specific rounds, incident correction/void re-scoring, confidentiality boundaries and the two-part fail-closed release gate. No deployment, push or merge occurred.
+
+- Owner-approved rubric correction implemented: six-category simple scoring, criterion-specific `rounds_expected` defaulting to one, and logged simple-Behaviour incidents that deduct exactly two points with unique incident references, reasons and observations. Added unapplied forward migration `20261102163600_conduct_item_rounds_and_incidents.sql` and mock/SQL parity tests.
+- Corrected the rubric register from the owner-supplied original allocation table: detailed 100, detailed bonus 5, individual recognition four × 5, and simple six × 10. The prior statement that allocations were unavailable was incorrect.
+- The prior documented conflicts are now resolved by owner approval. Production scoring remains disabled until the corrected rubric is reviewed, locked and separately enabled.
+- Verification for the owner-approved implementation: `pnpm test` passed (frontend 67, backend 210; zero failures/skips), backend/frontend TypeScript checks passed, frontend Astro build passed with 36 pages, and the focused conduct engine/API/disposable-PostgreSQL suite passed 20/20. No live migration, deployment, push or merge occurred.
+- Production/staging conduct scoring is fail-closed unless the server environment explicitly sets `CONDUCT_SCORING_ENABLED=true`; a configured, locked rubric remains separately required.
+- Added `20261102161140_conduct_controlled_unlock.sql` as an unapplied forward migration. A server allowlisted UUID super-admin can unlock only with a 10–2000 character reason; the trigger records the prior configuration/revision and reason in immutable conduct audit history. Recorded marks freeze criteria, rounds and reason codes.
+- Added review documents: `conduct-rubric-configuration.md`, `conduct-automatic-deadline-runbook.md`, `conduct-retention-legal-review.md` and `conduct-migration-reconciliation.md`.
+- The reconciliation report covers all eight local DPDP branches and the two SHA-256 variants of `20261101150206_dpdp_privacy_leaks.sql`; linked state remains unknown after the existing 403 and was not retried/bypassed.
+- Added affected engine, API and disposable-PostgreSQL assertions for the release gate, controlled unlock/audit, criterion freeze, deadline blocking and public/sponsor/college exclusion.
+- Earlier review-fix verification passed with backend 219 tests; the owner-approved implementation supersedes that count above. The existing Vite large-chunk warning remains. No deployment or migration application occurred.
+
 ## Part 1 verification
 
 - Frontend direct Supabase scan: `rg -n 'createClient|supabase-js|ANON_KEY' frontend/src` found no client/API use. Supabase references in email-preview are dashboard links and template paths only.
@@ -605,5 +621,53 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - WHERE IT SHOWS UP: `/dashboard#admin/squads` (clean Teams & Participants workspace with header `Desk Consent ↗` shortcut).
 - Rollback: Revert this commit to re-mount `<AdminConsentPanel />` in `AdminPanel.tsx`.
 
+## C0: Confidential conduct architecture audit
 
+- Created `dpdp-conduct-scoring` from `dpdp-minors-final` and documented integration boundaries in `conduct-status.md`.
+- Confirmed this is a new implementation and existing admin authorisation is the organiser boundary.
+- Baseline: backend typecheck, frontend TypeScript, Astro build and complete test suites passed (190 backend tests).
+- No live database changes, deployment, push or merge.
 
+## C1: Private conduct schema
+
+- Added private settings, rubric items, reason codes, marks and audit tables with RLS and no client-role grants.
+- Service-only transaction serialises rubric changes and marks; corrections void the original and insert a replacement atomically. Duplicate active items and automatic keys are constrained.
+- Validation: migration reviewed against existing team/participant/config keys; no live migration executed. Local database runtime verification pending (Docker daemon unavailable).
+
+## C2: Calculation engine and storage parity
+
+- Added strict rubric validation (100/60/20 base totals, detailed-only bonus up to 5), expected-round averaging, category breakdown and read-only weighted preview.
+- Unassessed scores remain null. Same engine applies to every participant, independent of age.
+- Added DatabaseService conduct entrypoint and minimal internal subjects projection with matching mock behaviour.
+- Validation: 12 calculation/storage tests passed; backend typecheck passed. Production rubric allocations intentionally require organiser configuration.
+
+## C3: Organiser APIs and confidential reporting
+
+- Mounted conduct reads, writes, export and weighted preview under the existing admin-only middleware, with no-store responses.
+- Added timestamp-based submission suggestions and opening attendance suggestions requiring organiser verification, complete-assessment award recommendations, and CSV formula escaping.
+- Closed a pre-existing authentication weakness: live database sessions no longer accept development `mock-jwt-` tokens.
+- Validation: 18 new engine/API tests passed, including every ordinary staff role denied and production mock-token rejection; backend typecheck passed.
+
+## C4: Mobile organiser workspace
+
+- Added admin-only Conduct Evaluation navigation with Evaluate, Team standings, Recognition, Rubric & rounds, Mark history and Combined preview tabs.
+- Search/code lookup and camera scanning, configurable criteria/reason codes/custom rounds, rubric lock, category breakdowns, recommendations, CSV and void-and-replace correction are available.
+- Tab-local offline submissions use stable IDs, organiser/event scoping, 12-hour expiry, online/manual retry and clearing on existing logout paths. Only network/server failures queue; rejected records are retained for review.
+- Validation: frontend TypeScript, Astro build and frontend tests passed, including queue deduplication, failed retry retention, acknowledgment, expiry and logout. Integrated screenshots and end-to-end follow in C6.
+
+## C5: Privacy notice and retention
+
+- Added the requested conduct data-use sentence, bumped notice version to `v2-2026-11-conduct`, added the public privacy paragraph with `TODO: legal review`, and included the sentence in the active consent modal.
+- Replaced stale notice constants in guardian/privacy callers and added a new migration for matching consent SQL functions. Historical evidence is preserved; no grants are backfilled as new consent.
+- Internal allocation/formula copy now comes from the authenticated API rather than public frontend assets.
+- Added append-only mark/audit protections and owner-run anonymisation for expired minor/under-13-linked team and individual records, including original audit payloads. Adult retention duration remains a legal/owner decision before release.
+- Validation: isolated PostgreSQL test passed for client-role denial, idempotent insert, rollback on invalid correction, atomic replacement, immutable history and retention redaction. No live migration or purge was executed.
+
+## C6: Conduct verification and review handoff
+
+- Added real PostgreSQL access/correction/retention and full-migration notice tests; hardened automatic replay transaction guards and CSV exports.
+- Submission deadline rules are organiser-triggered and idempotent; opening attendance remains a confirmation-only suggestion. Automatic items require a configured reason code.
+- Browser checks at 390px and 1280px passed offline submission/reload/retry, database-service persistence and rendered admin totals, six-tab navigation and overflow checks. Before/after screenshots and result JSON are under `ui-screens/conduct-*`.
+- Final validation: backend typecheck, frontend TypeScript, Astro build (36 pages), 215 backend tests and 67 frontend tests passed with no skipped tests. See `conduct-handoff.md` for the coverage matrix and verification boundaries.
+- `supabase migration list --linked` failed with insufficient account privileges (403); no live migrations ran. Inventory covers 53 filenames across eight local DPDP branches and flags a historical content variant.
+- Review decisions: production rubric allocations must be configured; privacy/legal wording and adult retention remain owner decisions. No push, merge or deployment. Stop for owner review.

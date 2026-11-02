@@ -570,6 +570,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     // Sign out logic
     const performSignOut = () => {
       localStorage.removeItem('vayuthon_token');
+      for (let queueIndex = sessionStorage.length - 1; queueIndex >= 0; queueIndex--) { const queueName = sessionStorage.key(queueIndex); if (queueName?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(queueName); }
       localStorage.removeItem('vayuthon_user');
       window.location.href = '/login';
     };

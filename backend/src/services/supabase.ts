@@ -1,5 +1,6 @@
+import { ConductService } from './conduct.ts';
 import { ConfirmationService } from './confirmation.ts';
-import { maskPhone } from '../../../shared/consent.ts';
+import { NOTICE_VERSION, maskPhone } from '../../../shared/consent.ts';
 import { ConsentService, type ConsentEvent, hasConsent, currentConsent, consentEvents } from './consent.ts';
 import { PUBLIC_COLLEGE_COLUMNS, publicCollege, publicCredential } from './public-data.ts';
 import { JuryRounds, type RoundKind } from './jury-rounds.ts';
@@ -34,6 +35,7 @@ export interface SupabaseEnv {
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   SUPABASE_ANON_KEY?: string;
+  CONDUCT_SCORING_ENABLED?: string;
 }
 
 // A participant's token is only a credential, not proof of admission. The
@@ -862,6 +864,7 @@ export const mockStorage = {
 export class DatabaseService {
   private client: SupabaseClient | null = null;
   private isLive = false;
+  private conductScoringEnabled = false;
   private allowMock = false;
   private supabaseUrl: string = '';
   private supabaseAnonKey: string = '';
@@ -885,6 +888,10 @@ export class DatabaseService {
       this.isLive = true;
     }
     const envName = (env.ENVIRONMENT || 'development').toLowerCase();
+    // Production and staging stay fail-closed. Tests may opt in implicitly, but
+    // an explicit false is honoured so the release gate is covered by tests.
+    this.conductScoringEnabled = env.CONDUCT_SCORING_ENABLED === 'true' ||
+      (env.CONDUCT_SCORING_ENABLED === undefined && !this.isLive && envName === 'test');
     const isStagingOrProd = envName === 'production' || envName === 'staging';
     if (isStagingOrProd && env.ALLOW_MOCK_FOR_TESTS !== 'true') {
       this.allowMock = false;
@@ -923,6 +930,22 @@ export class DatabaseService {
   async getCurrentConsent(email: string, edition: string) {
     this.assertCanExecute();
     return new ConsentService(this.client, mockStorage).getCurrentConsent(email, edition);
+  }
+
+  conduct() { this.assertCanExecute(); return new ConductService(this.client, mockStorage, this.conductScoringEnabled); }
+  async getConductSubjects(edition: string) {
+    this.assertCanExecute();
+    if (this.client) {
+      const teams = await this.client.from('teams').select('id,team_name,public_id,edition_slug').eq('edition_slug', edition);
+      if (teams.error) throw new Error('Could not load conduct teams');
+      const participants = await this.client.from('participants').select('id,team_id,name,checked_in_at').eq('edition_slug', edition);
+      if (participants.error) throw new Error('Could not load conduct participants');
+      const submissions = await this.client.from('submissions').select('team_id,submitted_at').in('team_id', (teams.data || []).map(t => t.id));
+      if (submissions.error) throw new Error('Could not load submission timestamps');
+      return { teams: teams.data || [], participants: participants.data || [], submissions: submissions.data || [] };
+    }
+    const teams = mockStorage.teams.filter((t: any) => t.edition_slug === edition).map((t: any) => ({id:t.id,team_name:t.team_name,public_id:t.public_id,edition_slug:t.edition_slug}));
+    return { teams, participants: mockStorage.participants.filter((p: any) => teams.some(t => t.id === p.team_id)).map((p: any) => ({id:p.id,team_id:p.team_id,name:p.name,checked_in_at:p.checked_in_at})), submissions: (mockStorage.submissions as any[]).filter(s => teams.some(t => t.id === s.team_id)).map(s => ({team_id:s.team_id,submitted_at:s.submitted_at})) };
   }
 
   juryWorkflow() { this.assertCanExecute(); return new JuryRounds(this.client, mockStorage); }
@@ -2102,7 +2125,7 @@ export class DatabaseService {
     if (!token) return null;
 
     // 1. Mock token parser (for local/dev session tokens)
-    if (token.startsWith('mock-jwt-')) {
+    if (!this.isLive && this.allowMock && token.startsWith('mock-jwt-')) {
       const userId = token.replace('mock-jwt-', '');
       let profile = (mockStorage.profiles as any[])?.find((p: any) => p.id === userId);
       if (!profile && this.isLive && this.client) {
@@ -3190,7 +3213,7 @@ export class DatabaseService {
           edition_slug: p.edition_slug,
           purpose: 'guardian_consent_participation',
           granted: isAgreed,
-          notice_version: 'v1-2026-11',
+          notice_version: NOTICE_VERSION,
           language: 'en',
           method: 'onboarder_desk',
           recorded_by: actorId,
@@ -3205,7 +3228,7 @@ export class DatabaseService {
           edition_slug: p.edition_slug,
           purpose: 'event_media',
           granted: isMediaGranted,
-          notice_version: 'v1-2026-11',
+          notice_version: NOTICE_VERSION,
           language: 'en',
           method: 'onboarder_desk',
           recorded_by: actorId,
@@ -3270,7 +3293,7 @@ export class DatabaseService {
         edition_slug: p.edition_slug,
         purpose: 'event_media',
         granted: false,
-        notice_version: 'v1-2026-11',
+        notice_version: NOTICE_VERSION,
         language: 'en',
         method: 'onboarder_desk',
         recorded_by: actorId,

@@ -1,6 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { NOTICE_VERSION, LEGAL_SAFETY_NOTICE } from '../../../shared/consent';
+import { NOTICE_VERSION, CONDUCT_PRIVACY_NOTICE, LEGAL_SAFETY_NOTICE } from '../../../shared/consent';
 ---
 
 <Layout 
@@ -55,6 +55,8 @@ import { NOTICE_VERSION, LEGAL_SAFETY_NOTICE } from '../../../shared/consent';
             <p>
               We collect information strictly necessary to administer competition logistics, verify student status, and issue official certificates:
             </p>
+            <!-- TODO: legal review — conduct data use and retention wording. -->
+            <p>{CONDUCT_PRIVACY_NOTICE} These records are accessible only to authorised organisers and are not included in public results or sponsor and college reports. Organisers handle corrections internally. Where disciplinary action is considered, participants will have an appropriate opportunity to explain their side.</p>
             <ul>
               <li><strong>Contact & Identity Data:</strong> Full legal name, email address, mobile contact number, college/institution name, branch, and academic year.</li>
               <li><strong>Technical & Portfolio Links:</strong> GitHub handles, LinkedIn/portfolio links, and dietary or shirt preferences for on-site amenities.</li>

@@ -1,3 +1,4 @@
+import AdminConductPanel from './admin/AdminConductPanel';
 import AdminCollegeRequests from './admin/AdminCollegeRequests';
 import AdminJuryWorkflow from './admin/AdminJuryWorkflow';
 import React, { useState } from 'react';
@@ -390,6 +391,7 @@ export default function AdminPanel({
       subtitle: 'Manage presentation queues, live audience votes, and final presentation tracks.',
       showExport: false,
     },
+    conduct: { tag: 'CONFIDENTIAL · ORGANISER ONLY', title: 'Conduct Evaluation', subtitle: 'Internal conduct assessments and recognition. Technical judging remains separate.', showExport: false },
     deliberation: {
       tag: 'JURY ROUNDS & RESULTS',
       title: 'Jury Rounds & Winners',
@@ -441,7 +443,7 @@ export default function AdminPanel({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          {!['feedback', 'deliberation'].includes(activeSubView) && (
+          {!['feedback', 'deliberation', 'conduct'].includes(activeSubView) && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -1467,6 +1469,7 @@ export default function AdminPanel({
 
       {/* SUBVIEW 9: LIVE PRESENTATION & PEER RANKING */}
       {activeSubView === 'presentation' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="stages" viewMode="presentation" />}
+      {activeSubView === 'conduct' && <AdminConductPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'deliberation' && <AdminJuryWorkflow apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'redemptions' && <AdminRedemptionsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'credentials' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="podium" viewMode="credentials" />}
