@@ -1,3 +1,4 @@
+import { conductRouter } from './conduct.ts';
 import { juryWorkflowRouter } from './jury-workflow.ts';
 import { Hono } from 'hono';
 import { adminFeedbackRouter } from './event-feedback.ts';
@@ -187,6 +188,7 @@ adminRouter.post('/consent/members/:id/link', async c => {
 
 adminRouter.route('/feedback', adminFeedbackRouter);
 adminRouter.route('/jury-workflow', juryWorkflowRouter);
+adminRouter.route('/conduct', conductRouter);
 
 adminRouter.get('/visitors', async (c) => {
   try {

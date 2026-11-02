@@ -627,3 +627,10 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - Unassessed scores remain null. Same engine applies to every participant, independent of age.
 - Added DatabaseService conduct entrypoint and minimal internal subjects projection with matching mock behaviour.
 - Validation: 12 calculation/storage tests passed; backend typecheck passed. Production rubric allocations intentionally require organiser configuration.
+
+## C3: Organiser APIs and confidential reporting
+
+- Mounted conduct reads, writes, export and weighted preview under the existing admin-only middleware, with no-store responses.
+- Added timestamp-based submission suggestions and opening attendance suggestions requiring organiser verification, complete-assessment award recommendations, and CSV formula escaping.
+- Closed a pre-existing authentication weakness: live database sessions no longer accept development `mock-jwt-` tokens.
+- Validation: 18 new engine/API tests passed, including every ordinary staff role denied and production mock-token rejection; backend typecheck passed.

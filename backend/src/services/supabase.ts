@@ -2119,7 +2119,7 @@ export class DatabaseService {
     if (!token) return null;
 
     // 1. Mock token parser (for local/dev session tokens)
-    if (token.startsWith('mock-jwt-')) {
+    if (!this.isLive && this.allowMock && token.startsWith('mock-jwt-')) {
       const userId = token.replace('mock-jwt-', '');
       let profile = (mockStorage.profiles as any[])?.find((p: any) => p.id === userId);
       if (!profile && this.isLive && this.client) {
