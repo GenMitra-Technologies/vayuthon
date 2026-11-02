@@ -16,21 +16,10 @@ conductRouter.use("*", async (c, next) => {
   c.header("X-Content-Type-Options", "nosniff");
   await next();
 });
-// Capability is assigned outside the application to verified admin account IDs.
-// The shared break-glass admin credential (system_admin) can never unlock.
-export function canUnlockConduct(
-  user: { id: string; role: string },
-  env: Record<string, string>,
-) {
-  const id = z.string().uuid().safeParse(user.id);
-  return (
-    user.role === "admin" &&
-    id.success &&
-    (env.CONDUCT_SUPER_ADMIN_IDS || "")
-      .split(",")
-      .map((s) => s.trim().toLowerCase())
-      .includes(user.id.toLowerCase())
-  );
+// This project has one administrator tier. Every authenticated admin may use
+// the controlled unlock; the mandatory reason and immutable audit remain.
+export function canUnlockConduct(user: { id: string; role: string }) {
+  return user.role === "admin";
 }
 function suggestions(config: ConductConfig, subjects: any) {
   return config.items
@@ -126,7 +115,7 @@ conductRouter.get("/", async (c) => {
     success: true,
     ...state,
     actorId: c.get("user").id,
-    canUnlockRubric: canUnlockConduct(c.get("user"), c.env),
+    canUnlockRubric: canUnlockConduct(c.get("user")),
     scoringEnabled: service.scoringEnabled,
     edition,
     initialConfig,
@@ -240,11 +229,11 @@ conductRouter.post("/", async (c) => {
   }
 });
 conductRouter.post("/unlock", async (c) => {
-  if (!canUnlockConduct(c.get("user"), c.env))
+  if (!canUnlockConduct(c.get("user")))
     return c.json(
       {
         success: false,
-        error: "Unlock requires an explicitly authorised super-admin session",
+        error: "Unlock requires an authenticated admin session",
       },
       403,
     );

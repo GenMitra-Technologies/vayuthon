@@ -44,6 +44,8 @@ export default function AdminConductPanel({
     [scanning, setScanning] = useState(false),
     [incidentKey, setIncidentKey] = useState("");
   const [unlockReason, setUnlockReason] = useState("");
+  const [rubricSection, setRubricSection] = useState("overview");
+  const [rubricProfile, setRubricProfile] = useState("detailed");
   const scanner = useRef<any>(null),
     working = useRef(false);
   const headers = {
@@ -225,7 +227,7 @@ export default function AdminConductPanel({
         : control}
     </label>
   );
-  if (!data)
+  if (!data || !draft)
     return (
       <div className="conduct-workspace">
         <div className="conduct-card">
@@ -860,7 +862,7 @@ export default function AdminConductPanel({
         <h3>Rubric, weights & rounds</h3>
         <p>
           {data.settings.locked
-            ? "Locked. Existing marks keep their rubric and allocations. Super-admin reopening requires an audited reason."
+            ? "Locked. Existing marks keep their rubric and allocations. Admin reopening requires an audited reason."
             : data.uiCopy.rubric}
         </p>
         {data.settings.locked && data.canUnlockRubric && (
@@ -879,7 +881,6 @@ export default function AdminConductPanel({
                   reason: unlockReason,
                 });
                 setUnlockReason("");
-                setDraft(null);
                 await load();
                 setNotice(
                   "Rubric unlocked with audit history. Marking is paused until relocked.",
@@ -887,7 +888,7 @@ export default function AdminConductPanel({
               });
             }}
           >
-            <h4>Super-admin unlock</h4>
+            <h4>Admin unlock</h4>
             <p>
               Provide the reason for reopening configuration. Recorded marks
               freeze criteria, rounds and reason codes; only preview weight can
@@ -908,20 +909,58 @@ export default function AdminConductPanel({
             </button>
           </form>
         )}
+        <div
+          className="conduct-rubric-nav"
+          role="tablist"
+          aria-label="Rubric editor sections"
+        >
+            {[
+              ["overview", "Overview"],
+              ["rounds", `Rounds (${draft.rounds.length})`],
+              ["criteria", `Criteria (${draft.items.length})`],
+              ["reasons", `Reasons (${draft.reasons.length})`],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={rubricSection === id}
+                onClick={() => setRubricSection(id)}
+              >
+                {label}
+              </button>
+            ))}
+        </div>
         <fieldset disabled={busy || data.settings.locked}>
-          {field(
-            "Conduct weight for read-only preview (0–1)",
-            <input
-              type="number"
-              min="0"
-              max="1"
-              step="0.05"
-              value={draft.weight}
-              onChange={(e) =>
-                setDraft({ ...draft, weight: Number(e.target.value) })
-              }
-            />,
+          {rubricSection === "overview" && (
+            <div className="conduct-rubric-section">
+              <h4>Configuration overview</h4>
+              {field(
+                "Conduct weight for read-only preview (0–1)",
+                <input
+                  type="number"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={draft.weight}
+                  onChange={(e) =>
+                    setDraft({ ...draft, weight: Number(e.target.value) })
+                  }
+                />,
+              )}
+              <div className="conduct-rubric-summary">
+                <div><strong>{draft.rounds.length}</strong><span>Rounds</span></div>
+                <div><strong>{draft.items.length}</strong><span>Criteria</span></div>
+                <div><strong>{draft.reasons.length}</strong><span>Reason codes</span></div>
+              </div>
+              <p className="conduct-muted">
+                Use the sections above to edit one part at a time. Save after
+                reviewing all sections, then lock the rubric for evaluation.
+              </p>
+            </div>
           )}
+          {rubricSection === "rounds" && (
+            <div className="conduct-rubric-section">
           <h4>Expected rounds</h4>
           {draft.rounds.map((r: any, index: number) => (
             <div className="conduct-grid" key={index}>
@@ -973,8 +1012,29 @@ export default function AdminConductPanel({
           >
             Add custom round
           </button>
+            </div>
+          )}
+          {rubricSection === "criteria" && (
+            <div className="conduct-rubric-section">
           <h4>Criteria allocations</h4>
+          <div className="conduct-profile-switch" aria-label="Criterion profile">
+            {["detailed", "simple", "individual"].map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={rubricProfile === value}
+                onClick={() => setRubricProfile(value)}
+              >
+                {value[0].toUpperCase() + value.slice(1)} ({draft.items.filter((item: any) => item.profile === value).length})
+              </button>
+            ))}
+          </div>
+          <p className="conduct-muted">
+            Select a criterion to expand its allocation, rounds and automation
+            settings.
+          </p>
           {draft.items.map((i: any, index: number) => {
+            if (i.profile !== rubricProfile) return null;
             const update = (key: string, value: unknown) =>
               setDraft({
                 ...draft,
@@ -996,7 +1056,22 @@ export default function AdminConductPanel({
                 ),
               });
             return (
-              <div className="conduct-rubric-item" key={index}>
+              <details className="conduct-rubric-item" key={index}>
+                <summary>
+                  <span>
+                    <strong>{i.label || "Untitled criterion"}</strong>
+                    <small>
+                      {i.category} · {i.profile}
+                    </small>
+                  </span>
+                  <span className="conduct-rubric-meta">
+                    {i.max} pts ·{" "}
+                    {(i.rounds_expected || [draft.rounds[0]?.id]).length}{" "}
+                    {(i.rounds_expected || [draft.rounds[0]?.id]).length === 1
+                      ? "round"
+                      : "rounds"}
+                  </span>
+                </summary>
                 <div className="conduct-grid">
                   {field(
                     "Item ID",
@@ -1151,7 +1226,7 @@ export default function AdminConductPanel({
                 >
                   Remove item
                 </button>
-              </div>
+              </details>
             );
           })}
           <button
@@ -1166,8 +1241,8 @@ export default function AdminConductPanel({
                     id: `item-${draft.items.length + 1}`,
                     label: "",
                     category: categories[0],
-                    profile: "detailed",
-                    mode: "deduct",
+                    profile: rubricProfile,
+                    mode: "award",
                     max: 0,
                     trigger: "manual",
                     rounds_expected: [draft.rounds[0]?.id],
@@ -1178,6 +1253,10 @@ export default function AdminConductPanel({
           >
             Add criterion
           </button>
+            </div>
+          )}
+          {rubricSection === "reasons" && (
+            <div className="conduct-rubric-section">
           <h4>Deduction reason codes</h4>
           {draft.reasons.map((r: any, index: number) => (
             <div className="conduct-grid" key={index}>
@@ -1226,6 +1305,8 @@ export default function AdminConductPanel({
           >
             Add reason code
           </button>
+            </div>
+          )}
           <div className="conduct-actions">
             <button
               className="btn-builder-orange"
@@ -1250,7 +1331,7 @@ export default function AdminConductPanel({
                   void run(async () => {
                     if (
                       !window.confirm(
-                        "Lock the saved rubric? Only an authorised super-admin can reopen configuration with an audited reason. Recorded criteria remain immutable.",
+                        "Lock the saved rubric? An admin can reopen it only with an audited reason. Recorded criteria remain immutable.",
                       )
                     )
                       return;

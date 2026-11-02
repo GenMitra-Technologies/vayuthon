@@ -98,4 +98,4 @@ The rubric editor lets authorised organisers select expected rounds per item. It
 | Automatic rule, if any | Submission deadline only: UTC deadline, reason code, owner and manual processing approval |
 | Reviewer and date      | Owner approval and completed configuration review before lock and release-gate change     |
 
-After marks exist, criteria, rounds and reason codes remain frozen. A controlled super-admin unlock records the reason and prior configuration; it never permits silent retrospective changes.
+After marks exist, criteria, rounds and reason codes remain frozen. Because this project has no separate super-admin role, a controlled admin unlock records the reason and prior configuration; it never permits silent retrospective changes.

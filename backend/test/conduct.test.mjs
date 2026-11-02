@@ -85,7 +85,6 @@ test("approved detailed, simple, individual and separate bonus allocations valid
     assert.equal(configSchema.safeParse(changed).success, false);
   }
 });
-
 test("per-item expected rounds control averaging and completion without silent full marks", () => {
   const c = fixture();
   const punctuality = c.items.find((i) => i.id === "detailed-0");

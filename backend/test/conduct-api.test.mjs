@@ -60,17 +60,10 @@ test("all conduct writes reject ordinary roles", async () => {
     assert.equal(res.status, 403);
   }
 });
-test("only an allowlisted UUID super-admin can unlock a rubric with an audited reason", async () => {
+test("any admin can unlock a rubric only with an audited reason", async () => {
   const { fixture } = await import("./helpers/conduct-fixture.mjs");
-  const superAdmin = "44444444-4444-4444-8444-444444444444";
-  const unlockEnv = { ...env, CONDUCT_SUPER_ADMIN_IDS: superAdmin };
   mockStorage.conduct = {};
-  mockStorage.profiles.push({
-    id: superAdmin,
-    email: "super@example.test",
-    role: "admin",
-  });
-  const db = new DatabaseService(unlockEnv),
+  const db = new DatabaseService(env),
     subjects = await db.getConductSubjects("2026");
   await db
     .conduct()
@@ -80,36 +73,39 @@ test("only an allowlisted UUID super-admin can unlock a rubric with an audited r
     "/api/admin/conduct/unlock",
     {
       method: "POST",
-      headers,
+      headers: {
+        ...headers,
+        Authorization: "Bearer mock-jwt-conduct-participant",
+      },
       body: JSON.stringify({
         revision: 2,
         reason: "Correct a reviewed allocation",
       }),
     },
-    unlockEnv,
+    env,
   );
   assert.equal(denied.status, 403);
   const badReason = await app.request(
     "/api/admin/conduct/unlock",
     {
       method: "POST",
-      headers: { ...headers, Authorization: `Bearer mock-jwt-${superAdmin}` },
+      headers,
       body: JSON.stringify({ revision: 2, reason: "short" }),
     },
-    unlockEnv,
+    env,
   );
   assert.equal(badReason.status, 400);
   const allowed = await app.request(
     "/api/admin/conduct/unlock",
     {
       method: "POST",
-      headers: { ...headers, Authorization: `Bearer mock-jwt-${superAdmin}` },
+      headers,
       body: JSON.stringify({
         revision: 2,
         reason: "Correct a reviewed allocation",
       }),
     },
-    unlockEnv,
+    env,
   );
   assert.equal(allowed.status, 200);
   const state = await db.conduct().state("2026");
