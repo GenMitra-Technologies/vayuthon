@@ -607,3 +607,10 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 
 
 
+
+## C0: Confidential conduct architecture audit
+
+- Created `dpdp-conduct-scoring` from `dpdp-minors-final` and documented integration boundaries in `conduct-status.md`.
+- Confirmed this is a new implementation and existing admin authorisation is the organiser boundary.
+- Baseline: backend typecheck, frontend TypeScript, Astro build and complete test suites passed (190 backend tests).
+- No live database changes, deployment, push or merge.
