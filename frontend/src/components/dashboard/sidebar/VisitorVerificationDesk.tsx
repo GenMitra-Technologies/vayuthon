@@ -53,31 +53,33 @@ export default function VisitorVerificationDesk({ apiBase, token }: { apiBase: s
 
       <form onSubmit={verify} style={{ maxWidth: '640px' }}>
         <div className="form-label" style={{ marginBottom: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <span>Visitor ID</span>
-            <span style={{ color: '#94A3B8', fontWeight: 500, fontSize: '11px' }}>Prefix: VAYU26-VS-</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px' }}>
+              <span>Visitor ID</span>
+              <span style={{ color: '#94A3B8', fontWeight: 500, fontSize: '11px' }}>Prefix: VAYU26-VS-</span>
+            </div>
+            <div className="dash-input-prefix-group">
+              <div className="dash-input-prefix-control">
+                <span className="dash-input-prefix-addon">VAYU26-VS-</span>
+                <input
+                  id="visitor-id-input"
+                  className="dash-input-prefix-field"
+                  inputMode="numeric"
+                  maxLength={8}
+                  placeholder="0001"
+                  value={visitorNumber}
+                  onChange={(event) => setVisitorNumber(event.target.value.replace(/^VAYU\d{2}-VS-/i, '').replace(/\D/g, ''))}
+                  autoComplete="off"
+                />
+              </div>
+              <button
+                className="dash-input-prefix-btn"
+                type="submit"
+                disabled={submitting || !visitorNumber.trim()}
+              >
+                {submitting ? 'Verifying…' : 'Verify visitor'}
+              </button>
+            </div>
           </div>
-          <div className="dash-input-prefix-group">
-            <span className="dash-input-prefix-addon">VAYU26-VS-</span>
-            <input
-              id="visitor-id-input"
-              className="dash-input-prefix-field"
-              inputMode="numeric"
-              maxLength={8}
-              placeholder="0001"
-              value={visitorNumber}
-              onChange={(event) => setVisitorNumber(event.target.value.replace(/^VAYU\d{2}-VS-/i, '').replace(/\D/g, ''))}
-              autoComplete="off"
-            />
-            <button
-              className="dash-input-prefix-btn"
-              type="submit"
-              disabled={submitting || !visitorNumber.trim()}
-            >
-              {submitting ? 'Verifying…' : 'Verify visitor'}
-            </button>
-          </div>
-        </div>
       </form>
 
       {message && (

@@ -101,8 +101,13 @@ memberConsentRouter.post("/self", requireAuth(), async (c) => {
   const parsed = RequiredConsentSchema.safeParse(
     (await c.req.json().catch(() => null))?.consents,
   );
-  if (!parsed.success)
-    return c.json({ error: "Required consent choices missing" }, 400);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const errorMsg = (issue && issue.message && issue.message !== "Required")
+      ? issue.message
+      : "Required consent choices missing";
+    return c.json({ error: errorMsg }, 400);
+  }
   const db = new DatabaseService(c.env),
     user = c.get("user");
   const member = await db
@@ -146,8 +151,13 @@ memberConsentRouter.post(
     const parsed = RequiredConsentSchema.safeParse(
       (await c.req.json().catch(() => null))?.consents,
     );
-    if (!parsed.success)
-      return c.json({ error: "Required consent choices missing" }, 400);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const errorMsg = (issue && issue.message && issue.message !== "Required")
+        ? issue.message
+        : "Required consent choices missing";
+      return c.json({ error: errorMsg }, 400);
+    }
     const db = new DatabaseService(c.env),
       member = await db.confirmations().participant(c.req.param("id")!);
     if (!member || member.edition_slug !== (c.env.EDITION_SLUG || "2026"))

@@ -14,16 +14,19 @@
 }
 
 .auth-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
   background: #F1F5F9;
   padding: 4px;
   border-radius: 10px;
   margin-bottom: 24px;
   border: 1px solid #E2E8F0;
+  box-sizing: border-box;
 }
 
 .auth-tab-btn {
-  flex: 1;
+  width: 100%;
   padding: 10px 16px;
   border-radius: 8px;
   border: none;
@@ -34,6 +37,11 @@
   transition: all 0.15s ease;
   background: transparent;
   color: #64748B;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-sizing: border-box;
 }
 
 .auth-tab-btn.active {
@@ -108,6 +116,5 @@
 @media (max-width: 420px) {
   .auth-card { padding: 24px 18px; }
   .auth-grid-2 { grid-template-columns: minmax(0, 1fr); }
-  .auth-tabs { overflow-x: auto; overscroll-behavior-x: contain; }
-  .auth-tab-btn { min-width: 132px; flex: 0 0 auto; }
+  .auth-tab-btn { padding: 10px 8px; font-size: 12.5px; }
 }

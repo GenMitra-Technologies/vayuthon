@@ -12,6 +12,7 @@ import {
   RequiredConsentSchema,
   PrivacyConsentInputSchema,
 } from "../src/types/index.ts";
+import { allChoices } from "../../shared/consent.ts";
 const db = new DatabaseService({
   ENVIRONMENT: "test",
   USE_MOCK_STORAGE: "true",
@@ -44,6 +45,16 @@ test("required purposes reject missing, false and unknown client fields", () => 
       notice_version: "forged",
     }).success,
     false,
+  );
+  assert.equal(
+    RequiredConsentSchema.safeParse(
+      allChoices({
+        event_processing: true,
+        age_18_declaration: true,
+        college_sharing: true,
+      })
+    ).success,
+    true,
   );
 });
 test("modal event batches record only affirmative purposes for each variant", () => {

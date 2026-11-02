@@ -1,6 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { NOTICE_VERSION, CONDUCT_PRIVACY_NOTICE, CONSENT_NOTICE, CONSENT_LABELS, PURPOSES, LEGAL_SAFETY_NOTICE } from '../../../shared/consent';
+import { NOTICE_VERSION, CONDUCT_PRIVACY_NOTICE, LEGAL_SAFETY_NOTICE } from '../../../shared/consent';
 ---
 
 <Layout 
@@ -28,45 +28,36 @@ import { NOTICE_VERSION, CONDUCT_PRIVACY_NOTICE, CONSENT_NOTICE, CONSENT_LABELS,
   </section>
 
   <!-- Main Content -->
-  <section style="padding: 48px 0 80px;">
+  <section class="policy-content">
     <div class="container">
-      <div class="policy-page-layout">
+      <div class="policy-page-layout policy-document">
         
         <!-- Left: Policy Sections -->
-        <div style="display: flex; flex-direction: column; gap: 28px;">
+        <div class="policy-sections">
           
-          <div class="neo-card" id="your-choices">
-            <h2>Your choices — notice {NOTICE_VERSION}</h2>
-            <p>{CONSENT_NOTICE}</p>
-            <ul>{PURPOSES.map(purpose => <li>{CONSENT_LABELS[purpose]}</li>)}</ul>
-            <p>Event processing and an 18-or-older declaration are required to confirm participation. Optional choices start unchecked. Each teammate chooses independently; a captain cannot agree on their behalf.</p>
-            <p>To change or withdraw choices, create an account or sign in with your registered email, then open Dashboard → Profile → Manage privacy choices. Save your revised choices. Withdrawal removes future eligibility for the relevant exports and college metrics; previously downloaded copies require organizer follow-up.</p>
-            <p>At the event, an authorized onboarder can show you this notice and record the choices you make yourself. Privacy access, correction and deletion requests can also be sent to the grievance contact below.</p>
-          </div>
-
           <!-- 1. Scope & Commitment -->
-          <div class="neo-card">
-            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+          <div class="neo-card" id="scope">
+            <div class="policy-section-heading">
               <span class="badge-tag badge-tag-indigo">SECTION 01</span>
-              <h2 style="font-family: var(--font-display); font-size: 19px; font-weight: 800; margin: 0;">Scope & Data Fiduciary Details</h2>
+              <h2>Scope & Data Fiduciary Details</h2>
             </div>
-            <p style="font-size: 14px; line-height: 1.7; color: var(--text-body); margin: 0;">
+            <p>
               This Privacy Policy explains how <strong>GenMitra Innovations LLP</strong> (&quot;GenMitra&quot;, &quot;we&quot;, &quot;our&quot;) collects, processes, and protects your personal data when you visit our website (vayuthon.genmitra.com) or register for <strong>VAYUTHON 2026</strong>. We act as the Data Fiduciary responsible for ensuring lawful and transparent handling of your information.
             </p>
           </div>
 
           <!-- 2. Information We Collect -->
-          <div class="neo-card">
-            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+          <div class="neo-card" id="collection">
+            <div class="policy-section-heading">
               <span class="badge-tag badge-tag-indigo">SECTION 02</span>
-              <h2 style="font-family: var(--font-display); font-size: 19px; font-weight: 800; margin: 0;">Information We Collect</h2>
+              <h2>Information We Collect</h2>
             </div>
-            <p style="font-size: 14px; line-height: 1.7; color: var(--text-body); margin-bottom: 10px;">
+            <p>
               We collect information strictly necessary to administer competition logistics, verify student status, and issue official certificates:
             </p>
             <!-- TODO: legal review — conduct data use and retention wording. -->
-            <p style="font-size: 14px; line-height: 1.7; color: var(--text-body);">{CONDUCT_PRIVACY_NOTICE} These records are accessible only to authorised organisers and are not included in public results or sponsor and college reports. Organisers handle corrections internally. Where disciplinary action is considered, participants will have an appropriate opportunity to explain their side.</p>
-            <ul style="list-style: disc; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.6; color: var(--text-body); margin: 0;">
+            <p>{CONDUCT_PRIVACY_NOTICE} These records are accessible only to authorised organisers and are not included in public results or sponsor and college reports. Organisers handle corrections internally. Where disciplinary action is considered, participants will have an appropriate opportunity to explain their side.</p>
+            <ul>
               <li><strong>Contact & Identity Data:</strong> Full legal name, email address, mobile contact number, college/institution name, branch, and academic year.</li>
               <li><strong>Technical & Portfolio Links:</strong> GitHub handles, LinkedIn/portfolio links, and dietary or shirt preferences for on-site amenities.</li>
               <li><strong>Squad & Project Submissions:</strong> Team squad name, team member roster, selected innovation spark/track, code repositories, and project abstracts.</li>
@@ -76,26 +67,26 @@ import { NOTICE_VERSION, CONDUCT_PRIVACY_NOTICE, CONSENT_NOTICE, CONSENT_LABELS,
           </div>
 
           <!-- 3. Zero Card Data -->
-          <div class="neo-card neo-card-accent-orange">
-            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+          <div class="neo-card neo-card-accent-orange" id="payments">
+            <div class="policy-section-heading">
               <span class="badge-tag badge-tag-orange">SECTION 03</span>
-              <h2 style="font-family: var(--font-display); font-size: 19px; font-weight: 800; margin: 0;">Zero Cardholder Data Storage & Payment Security</h2>
+              <h2>Zero Cardholder Data Storage & Payment Security</h2>
             </div>
-            <p style="font-size: 14px; line-height: 1.7; color: var(--text-body); margin-bottom: 10px;">
+            <p>
               <strong>GenMitra Innovations LLP never stores, handles, or views your sensitive financial data.</strong> We do not store credit/debit card numbers, CVVs, expiry dates, bank passwords, or UPI MPINs on our servers.
             </p>
-            <div style="padding: 14px; background: rgba(0,0,0,0.02); border: 1.5px solid var(--border-light); border-radius: 8px; font-size: 13px; line-height: 1.6; color: var(--text-body);">
+            <div class="policy-callout">
               All financial transactions are conducted directly through <strong>RBI-licensed payment aggregators (Razorpay / Cashfree)</strong> using end-to-end 256-bit TLS encryption in compliance with <strong>PCI-DSS (Payment Card Industry Data Security Standard) Level 1</strong> certification.
             </div>
           </div>
 
           <!-- 4. Purpose of Processing -->
-          <div class="neo-card">
-            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+          <div class="neo-card" id="usage">
+            <div class="policy-section-heading">
               <span class="badge-tag badge-tag-indigo">SECTION 04</span>
-              <h2 style="font-family: var(--font-display); font-size: 19px; font-weight: 800; margin: 0;">How We Use Your Personal Data</h2>
+              <h2>How We Use Your Personal Data</h2>
             </div>
-            <ul style="list-style: disc; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.6; color: var(--text-body); margin: 0;">
+            <ul>
               <li>Enrolling your squad and issuing team management credentials.</li>
               <li>Generating digital access tokens and on-site check-in badges.</li>
               <li>Transmitting essential schedule alerts, reporting times, sprint checkpoints, and judging queues.</li>
@@ -105,68 +96,93 @@ import { NOTICE_VERSION, CONDUCT_PRIVACY_NOTICE, CONSENT_NOTICE, CONSENT_LABELS,
           </div>
 
           <!-- 5. Data Sharing -->
-          <div class="neo-card">
-            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+          <div class="neo-card" id="sharing">
+            <div class="policy-section-heading">
               <span class="badge-tag badge-tag-indigo">SECTION 05</span>
-              <h2 style="font-family: var(--font-display); font-size: 19px; font-weight: 800; margin: 0;">Data Sharing & Non-Disclosure</h2>
+              <h2>Data Sharing & Non-Disclosure</h2>
             </div>
-            <p style="font-size: 14px; line-height: 1.7; color: var(--text-body); margin: 0;">
+            <p>
               <strong>We do not sell, rent, or trade your personal data to third-party marketers or advertisers.</strong> For routine event operations, data is shared with operational partners required for event execution: (a) Campus security at Chalapathi University for entry gate clearance, (b) Designate jury members for evaluating your project submissions, and (c) Cloud infrastructure providers hosting the portal under strict enterprise data protection contracts. If you opt in, we may share your profile with partner companies, hiring organizations, educational institutions, and overseas consultancies for job, internship, and higher study opportunities.
             </p>
-            <p style="font-size: 14px; line-height: 1.7; color: var(--text-body); margin: 16px 0 0;">
+            <p>
               <strong>Legal obligations and safety.</strong> {LEGAL_SAFETY_NOTICE}
             </p>
           </div>
 
-          <!-- 6. User Rights -->
-          <div class="neo-card">
-            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-              <span class="badge-tag badge-tag-indigo">SECTION 06</span>
-              <h2 style="font-family: var(--font-display); font-size: 19px; font-weight: 800; margin: 0;">Your Rights & Data Retention</h2>
+          <div class="neo-card" id="your-choices">
+            <div class="policy-section-heading">
+              <span class="badge-tag badge-tag-indigo">YOUR CHOICES</span>
+              <h2>Consent & withdrawal</h2>
             </div>
-            <p style="font-size: 14px; line-height: 1.7; color: var(--text-body); margin: 0;">
-              Under Indian data protection laws, participants have the right to request access to their personal data, request correction of inaccurate records, or request deletion of data following the conclusion of the event and certificate issuance. Basic transaction records are retained in compliance with statutory Indian financial record-keeping obligations.
+            <p>We use your details to register you, manage entry and issue certificates. Optional sharing is your choice; optional choices start unchecked. Each teammate chooses independently, and a captain cannot agree on their behalf.</p>
+            <p>College sharing, career opportunities, study abroad opportunities and event publicity have separate choices. Participants aged 13–17 require guardian approval at the event; participants under 13 cannot join. See the <a href="/parent-form">parent permission form</a> for guardian instructions.</p>
+            <p>To change or withdraw choices, sign in with your registered email, then open Dashboard → Profile → Manage privacy choices and save your changes. An authorized onboarder can also show you the notice and record your own choices at the event.</p>
+            <p>Withdrawing event processing stops participation beyond essential operations. Withdrawing optional sharing removes future eligibility for the relevant exports and college metrics; previously downloaded copies require organizer follow-up.</p>
+            <p class="policy-meta">Consent notice: {NOTICE_VERSION}</p>
+          </div>
+
+          <!-- 6. User Rights -->
+          <div class="neo-card" id="rights">
+            <div class="policy-section-heading">
+              <span class="badge-tag badge-tag-indigo">SECTION 06</span>
+              <h2>Your Rights & Data Retention</h2>
+            </div>
+            <p>
+              Under Indian data protection laws, participants have the right to request access to their personal data, request correction of inaccurate records, or request deletion of data. Send access, correction or deletion requests to the grievance contact on this page. Basic transaction records are retained in compliance with statutory Indian financial record-keeping obligations.
             </p>
           </div>
 
         </div>
 
         <!-- Right: Policy Summary & Helpdesk Sidebar -->
-        <div style="position: sticky; top: 100px; display: flex; flex-direction: column; gap: 24px;">
+        <aside class="policy-sidebar" aria-label="Policy navigation and contact">
+          <nav class="neo-card" aria-label="On this page">
+            <span class="badge-tag badge-tag-indigo">ON THIS PAGE</span>
+            <ul class="policy-links">
+              <li><a href="#scope">Scope & organization</a></li>
+              <li><a href="#collection">Information we collect</a></li>
+              <li><a href="#payments">Payment security</a></li>
+              <li><a href="#usage">How we use data</a></li>
+              <li><a href="#sharing">Data sharing</a></li>
+              <li><a href="#your-choices">Consent & withdrawal</a></li>
+              <li><a href="#rights">Rights & retention</a></li>
+            </ul>
+          </nav>
+
           
           <div class="neo-card neo-card-accent-orange">
-            <span class="badge-tag badge-tag-orange" style="margin-bottom: 10px;">POLICY DIRECTORY</span>
-            <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 12px;">Mandatory Policies</h3>
-            <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px;">
-              <li><a href="/terms" style="color: var(--text-body); text-decoration: none;">&bull; Terms & Conditions</a></li>
-              <li><a href="/privacy" style="color: var(--brand-orange); font-weight: 700; text-decoration: none;">&rarr; Privacy Policy</a></li>
-              <li><a href="/refunds" style="color: var(--text-body); text-decoration: none;">&bull; Refunds & Cancellations</a></li>
-              <li><a href="/shipping" style="color: var(--text-body); text-decoration: none;">&bull; Shipping & Delivery Policy</a></li>
-              <li><a href="/contact" style="color: var(--text-body); text-decoration: none;">&bull; Contact Us & Helpdesk</a></li>
+            <span class="badge-tag badge-tag-orange">POLICY DIRECTORY</span>
+            <h3>Mandatory Policies</h3>
+            <ul class="policy-links">
+              <li><a href="/terms">&bull; Terms & Conditions</a></li>
+              <li><a href="/privacy" aria-current="page">&rarr; Privacy Policy</a></li>
+              <li><a href="/refunds">&bull; Refunds & Cancellations</a></li>
+              <li><a href="/shipping">&bull; Shipping & Delivery Policy</a></li>
+              <li><a href="/contact">&bull; Contact Us & Helpdesk</a></li>
             </ul>
           </div>
 
           <div class="neo-card">
-            <span class="badge-tag badge-tag-indigo" style="margin-bottom: 10px;">DATA GRIEVANCE</span>
-            <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 8px;">Grievance Officer</h3>
-            <p style="font-size: 12.5px; color: var(--text-body); line-height: 1.5; margin-bottom: 12px;">
+            <span class="badge-tag badge-tag-indigo">DATA GRIEVANCE</span>
+            <h3>Grievance Officer</h3>
+            <p>
               For privacy inquiries, data correction requests, or grievances:
             </p>
-            <div style="font-family: var(--font-mono); font-size: 12px; display: flex; flex-direction: column; gap: 6px;">
-              <a href="mailto:vayuthon@genmitra.com" style="color: var(--text-main); font-weight: 700; text-decoration: none;">
+            <div class="policy-contact">
+              <a href="mailto:vayuthon@genmitra.com">
                 vayuthon@genmitra.com
               </a>
-              <a href="tel:+917399994699" style="color: var(--brand-orange); font-weight: 700; text-decoration: none;">
+              <a href="tel:+917399994699">
                 +91 7399994699
               </a>
             </div>
-            <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-light); font-size: 11px; color: var(--text-muted);">
+            <div class="policy-contact-address">
               GenMitra Innovations LLP<br/>
               Andhra Pradesh, India
             </div>
           </div>
 
-        </div>
+        </aside>
 
       </div>
     </div>

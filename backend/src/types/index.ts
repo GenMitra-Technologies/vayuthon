@@ -4,6 +4,7 @@ export const ConsentChoicesSchema = z.object({
   event_processing: z.boolean().optional(), college_sharing: z.boolean().optional(),
   career_opportunities: z.boolean().optional(), study_abroad_partners: z.boolean().optional(),
   event_media: z.boolean().optional(), age_18_declaration: z.boolean().optional(),
+  guardian_consent_participation: z.boolean().optional(),
 }).strict();
 export const RequiredConsentSchema = ConsentChoicesSchema.extend({ event_processing: z.literal(true), age_18_declaration: z.literal(true) });
 // The member-link modal does not ask a member to make the captain's adult declaration.

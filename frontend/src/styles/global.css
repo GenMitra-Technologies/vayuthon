@@ -2512,3 +2512,34 @@ code {
     flex-wrap: wrap;
   }
 }
+
+/* Shared policy document typography and navigation. */
+.policy-content { padding: 32px 0 56px; }
+.policy-sections, .policy-sidebar { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.policy-sidebar { position: sticky; top: 100px; }
+.policy-document .neo-card { padding: 22px; scroll-margin-top: 100px; }
+.policy-section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.policy-document h2 { font-family: var(--font-display); font-size: 19px; font-weight: 800; line-height: 1.35; margin: 0; }
+.policy-document h3 { font-size: 15px; font-weight: 800; margin: 12px 0; }
+.policy-document p, .policy-document ul, .policy-callout { font-size: 14px; line-height: 1.7; color: var(--text-body); }
+.policy-document p { margin: 0 0 12px; }
+.policy-document p:last-child { margin-bottom: 0; }
+.policy-document ul { list-style: disc; padding-left: 20px; margin: 0; }
+.policy-document li + li { margin-top: 8px; }
+.policy-document a { color: var(--brand-indigo); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.policy-document a:hover, .policy-document a[aria-current="page"] { color: var(--brand-orange); }
+.policy-document a[aria-current="page"] { font-weight: 700; }
+.policy-document a:focus-visible { outline: 2px solid var(--brand-indigo); outline-offset: 4px; border-radius: 2px; }
+.policy-callout { padding: 14px; background: var(--bg-canvas); border: 1px solid var(--border-light); border-radius: 8px; }
+.policy-document .policy-links { list-style: none; padding: 0; margin-top: 12px; font-size: 13px; }
+.policy-contact { display: flex; flex-direction: column; gap: 8px; font-family: var(--font-mono); font-size: 12px; }
+.policy-contact-address { border-top: 1px solid var(--border-light); margin-top: 14px; padding-top: 12px; }
+.policy-document .policy-meta, .policy-contact-address { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+@media (max-width: 900px) {
+  .policy-sidebar { position: static; }
+}
+@media (max-width: 640px) {
+  .policy-content { padding: 24px 0 40px; }
+  .policy-document .neo-card { padding: 18px; }
+  .policy-document h2 { font-size: 17px; }
+}
