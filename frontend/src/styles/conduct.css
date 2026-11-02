@@ -88,6 +88,32 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+.conduct-profile-switch {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 8px;
+  padding: 4px;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  background: var(--bg-canvas);
+}
+.conduct-profile-switch button {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-body);
+  font: 700 12px var(--font-body);
+  cursor: pointer;
+}
+.conduct-profile-switch button[aria-pressed="true"] {
+  border-color: var(--border-dark);
+  background: var(--bg-white);
+  color: var(--text-main);
+  box-shadow: 2px 2px 0 var(--brand-orange);
+}
 .conduct-field {
   display: grid;
   gap: 6px;
@@ -112,6 +138,26 @@
 }
 .conduct-workspace textarea {
   resize: vertical;
+}
+.conduct-score-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--border-dark);
+  border-radius: 8px;
+  background: var(--bg-white);
+}
+.conduct-score-input input {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.conduct-score-input strong {
+  padding: 0 12px;
+  color: var(--text-muted);
+  font: 700 12px var(--font-body);
+  white-space: nowrap;
 }
 .conduct-workspace .btn-builder-white,
 .conduct-workspace .btn-builder-orange {
@@ -202,6 +248,10 @@
   }
   .conduct-actions > button {
     flex: 1;
+  }
+  .conduct-profile-switch button {
+    padding-inline: 4px;
+    font-size: 11px;
   }
   .conduct-workspace input,
   .conduct-workspace select,

@@ -119,14 +119,13 @@ try {
     await page.getByLabel("Team", { exact: true }).selectOption(team);
     await page
       .getByLabel("Evaluation item", { exact: true })
-      .selectOption("detailed-0");
-    await page
-      .getByLabel("Round", { exact: true })
-      .selectOption(width === 390 ? "opening" : "midpoint");
-    await page.getByLabel("Points to deduct").fill("2");
-    await page
-      .getByLabel("Reason code", { exact: true })
-      .selectOption("observed");
+      .selectOption(width === 390 ? "detailed-0" : "detailed-1");
+    await page.getByLabel("Round", { exact: true }).selectOption("opening");
+    const points = page.getByLabel("Points", { exact: true });
+    await points.fill("999");
+    if ((await points.inputValue()) !== "15")
+      throw Error("Points input did not clamp to the criterion maximum");
+    await points.fill("2");
     await page
       .getByLabel("Observation", { exact: true })
       .fill("Arrived after the announced opening time.");
@@ -160,11 +159,10 @@ try {
       !(await page
         .getByRole("row")
         .filter({ hasText: "Conduct Demo Builders" })
-        .getByText("12.67", { exact: false })
-        .count()) &&
-      width === 390
+        .getByText(width === 390 ? "2.00" : "4.00", { exact: true })
+        .count())
     )
-      throw Error("Admin total did not reflect deduction");
+      throw Error("Admin total did not reflect the clamped evaluation");
     await page.addStyleTag({
       content: "astro-dev-toolbar { display: none !important; }",
     });

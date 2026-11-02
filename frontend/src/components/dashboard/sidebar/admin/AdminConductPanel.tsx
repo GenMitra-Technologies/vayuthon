@@ -40,6 +40,7 @@ export default function AdminConductPanel({
   const [draft, setDraft] = useState<any>(null),
     [preview, setPreview] = useState<any>(null),
     [profile, setProfile] = useState("detailed"),
+    [evaluationProfile, setEvaluationProfile] = useState("detailed"),
     [scanning, setScanning] = useState(false),
     [incidentKey, setIncidentKey] = useState("");
   const [unlockReason, setUnlockReason] = useState("");
@@ -212,6 +213,8 @@ export default function AdminConductPanel({
   const config = data?.settings.config,
     selectedItem = config?.items.find((i: any) => i.id === item),
     selectedTeam = data?.teams.find((t: any) => t.id === team);
+  const clampPoints = (value: number, maximum = selectedItem?.max || 0) =>
+    Math.min(maximum, Math.max(0, Number.isFinite(value) ? value : 0));
   const field = (label: string, control: React.ReactNode) => (
     <label className="conduct-field">
       <span>{label}</span>
@@ -374,6 +377,12 @@ export default function AdminConductPanel({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                if (!selectedItem) {
+                  setError("Choose an evaluation criterion.");
+                  return;
+                }
+                const safePoints = clampPoints(points, selectedItem.max);
+                if (safePoints !== points) setPoints(safePoints);
                 void run(() =>
                   send({
                     id: crypto.randomUUID(),
@@ -383,7 +392,7 @@ export default function AdminConductPanel({
                       : {}),
                     item_id: item,
                     round_id: round,
-                    points,
+                    points: safePoints,
                     ...(selectedItem?.incident_deduction === 2
                       ? { incident_key: incidentKey }
                       : {}),
@@ -401,6 +410,34 @@ export default function AdminConductPanel({
               }}
             >
               <fieldset disabled={busy || !data.scoringEnabled}>
+                <div
+                  className="conduct-profile-switch"
+                  role="group"
+                  aria-label="Evaluation profile"
+                >
+                  {[
+                    ["detailed", "Detailed team"],
+                    ["simple", "Quick team"],
+                    ["individual", "Individual"],
+                  ].map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={evaluationProfile === id}
+                      disabled={Boolean(correction)}
+                      onClick={() => {
+                        setEvaluationProfile(id);
+                        setItem("");
+                        setParticipant("");
+                        setIncidentKey("");
+                        setReason("");
+                        setPoints(0);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 <div className="conduct-grid">
                   {field(
                     "Team",
@@ -470,11 +507,13 @@ export default function AdminConductPanel({
                       }}
                     >
                       <option value="">Choose criterion</option>
-                      {config.items.map((i: any) => (
-                        <option key={i.id} value={i.id}>
-                          {i.profile} · {i.label}
-                        </option>
-                      ))}
+                      {config.items
+                        .filter((i: any) => i.profile === evaluationProfile)
+                        .map((i: any) => (
+                          <option key={i.id} value={i.id}>
+                            {i.label} · max {i.max}
+                          </option>
+                        ))}
                     </select>,
                   )}
                   {selectedItem?.profile === "individual" &&
@@ -496,25 +535,44 @@ export default function AdminConductPanel({
                           ))}
                       </select>,
                     )}
-                  {field(
-                    selectedItem?.mode === "deduct"
-                      ? selectedItem?.incident_deduction === 2
-                        ? "Deduction per logged issue"
-                        : "Points to deduct"
-                      : "Points awarded",
-                    <input
-                      type="number"
-                      required
-                      min="0"
-                      max={selectedItem?.max || 0}
-                      step={
-                        selectedItem?.incident_deduction === 2 ? "2" : "0.5"
-                      }
-                      value={points}
-                      readOnly={selectedItem?.incident_deduction === 2}
-                      onChange={(e) => setPoints(Number(e.target.value))}
-                    />,
-                  )}
+                  <label className="conduct-field">
+                    <span>
+                      {selectedItem?.mode === "deduct"
+                        ? selectedItem?.incident_deduction === 2
+                          ? "Deduction per issue"
+                          : "Points to deduct"
+                        : "Points awarded"}
+                    </span>
+                    <span className="conduct-score-input">
+                      <input
+                        aria-label="Points"
+                        type="number"
+                        required
+                        inputMode="decimal"
+                        disabled={!selectedItem}
+                        min="0"
+                        max={selectedItem?.max || 0}
+                        step={
+                          selectedItem?.incident_deduction === 2 ? "2" : "0.5"
+                        }
+                        value={points}
+                        readOnly={selectedItem?.incident_deduction === 2}
+                        onChange={(e) =>
+                          setPoints(
+                            clampPoints(
+                              Number(e.target.value),
+                              selectedItem?.max || 0,
+                            ),
+                          )
+                        }
+                      />
+                      <strong>
+                        {selectedItem
+                          ? `of ${selectedItem.max}`
+                          : "select criterion"}
+                      </strong>
+                    </span>
+                  </label>
                   {selectedItem?.incident_deduction === 2 &&
                     field(
                       "Incident reference",
@@ -526,21 +584,22 @@ export default function AdminConductPanel({
                         onChange={(e) => setIncidentKey(e.target.value)}
                       />,
                     )}
-                  {field(
-                    "Reason code",
-                    <select
-                      required={selectedItem?.mode === "deduct"}
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                    >
-                      <option value="">Choose reason</option>
-                      {config.reasons.map((r: any) => (
-                        <option key={r.id} value={r.id}>
-                          {r.label}
-                        </option>
-                      ))}
-                    </select>,
-                  )}
+                  {selectedItem?.mode === "deduct" &&
+                    field(
+                      "Reason code",
+                      <select
+                        required
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                      >
+                        <option value="">Choose reason</option>
+                        {config.reasons.map((r: any) => (
+                          <option key={r.id} value={r.id}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>,
+                    )}
                 </div>
                 {selectedItem && (
                   <p className="conduct-muted">
@@ -1251,6 +1310,10 @@ export default function AdminConductPanel({
                   setTeam(m.team_id);
                   setParticipant(m.participant_id || "");
                   setItem(m.item_id);
+                  setEvaluationProfile(
+                    config?.items.find((i: any) => i.id === m.item_id)
+                      ?.profile || "detailed",
+                  );
                   setRound(m.round_id);
                   setPoints(m.points);
                   setIncidentKey(m.incident_key || "");
