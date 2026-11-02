@@ -212,7 +212,13 @@ export function combined(
 export class ConductService {
   private client: SupabaseClient | null;
   private store: any;
-  constructor(client: SupabaseClient | null, store: any) {
+  readonly scoringEnabled: boolean;
+  constructor(
+    client: SupabaseClient | null,
+    store: any,
+    scoringEnabled = true,
+  ) {
+    this.scoringEnabled = scoringEnabled;
     this.client = client;
     this.store = store;
   }
@@ -266,7 +272,7 @@ export class ConductService {
   async write(
     edition: string,
     actor: string,
-    action: "configure" | "lock" | "mark",
+    action: "configure" | "lock" | "mark" | "unlock",
     payload: unknown,
     revision: number,
     subjects: { teams: any[]; participants: any[] },
@@ -303,7 +309,7 @@ export class ConductService {
   private async performWrite(
     edition: string,
     actor: string,
-    action: "configure" | "lock" | "mark",
+    action: "configure" | "lock" | "mark" | "unlock",
     payload: unknown,
     revision: number,
     subjects: { teams: any[]; participants: any[] },
@@ -314,6 +320,25 @@ export class ConductService {
     if (action === "configure") {
       if (settings.locked) throw Error("Rubric is locked");
       body = configSchema.parse(payload);
+      if (
+        current.marks.length &&
+        settings.config &&
+        ["items", "rounds", "reasons"].some(
+          (key) =>
+            JSON.stringify(body[key]) !==
+            JSON.stringify((settings.config as any)[key]),
+        )
+      )
+        throw Error(
+          "Recorded marks freeze criteria, rounds and reason codes; a new rubric version is required",
+        );
+    }
+    if (action === "unlock") {
+      body = z
+        .object({ reason: z.string().trim().min(10).max(2000) })
+        .strict()
+        .parse(payload);
+      if (!settings.locked) throw Error("Rubric is already unlocked");
     }
     if (action === "lock") {
       if (!settings.config) throw Error("Configure rubric first");
@@ -321,6 +346,10 @@ export class ConductService {
       body = {};
     }
     if (action === "mark") {
+      if (!this.scoringEnabled)
+        throw Error(
+          "Conduct scoring is disabled pending release and rubric approval",
+        );
       body = markSchema.parse(payload);
       const existing = current.marks.find((m) => m.id === body.id);
       if (existing) {
@@ -406,6 +435,16 @@ export class ConductService {
     }
     if (settings.revision !== revision)
       throw Error("Rubric changed; reload before saving");
+    if (this.client && action === "unlock") {
+      const result = await this.client.rpc("unlock_conduct", {
+        p_edition: edition,
+        p_actor: actor,
+        p_reason: body.reason,
+        p_revision: revision,
+      });
+      if (result.error) throw Error(result.error.message);
+      return result.data;
+    }
     if (this.client) {
       const result = await this.client.rpc("write_conduct", {
         p_edition: edition,
@@ -420,6 +459,14 @@ export class ConductService {
     const memory = this.memory(edition);
     if (action === "configure") memory.settings.config = structuredClone(body);
     if (action === "lock") memory.settings.locked = true;
+    if (action === "unlock") {
+      body = {
+        ...body,
+        previousRevision: settings.revision,
+        previousConfig: structuredClone(settings.config),
+      };
+      memory.settings.locked = false;
+    }
     if (action !== "mark") memory.settings.revision++;
     else {
       const now = new Date().toISOString();

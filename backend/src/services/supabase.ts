@@ -35,6 +35,7 @@ export interface SupabaseEnv {
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   SUPABASE_ANON_KEY?: string;
+  CONDUCT_SCORING_ENABLED?: string;
 }
 
 // A participant's token is only a credential, not proof of admission. The
@@ -863,6 +864,7 @@ export const mockStorage = {
 export class DatabaseService {
   private client: SupabaseClient | null = null;
   private isLive = false;
+  private conductScoringEnabled = false;
   private allowMock = false;
   private supabaseUrl: string = '';
   private supabaseAnonKey: string = '';
@@ -886,6 +888,10 @@ export class DatabaseService {
       this.isLive = true;
     }
     const envName = (env.ENVIRONMENT || 'development').toLowerCase();
+    // Production and staging stay fail-closed. Tests may opt in implicitly, but
+    // an explicit false is honoured so the release gate is covered by tests.
+    this.conductScoringEnabled = env.CONDUCT_SCORING_ENABLED === 'true' ||
+      (env.CONDUCT_SCORING_ENABLED === undefined && !this.isLive && envName === 'test');
     const isStagingOrProd = envName === 'production' || envName === 'staging';
     if (isStagingOrProd && env.ALLOW_MOCK_FOR_TESTS !== 'true') {
       this.allowMock = false;
@@ -926,7 +932,7 @@ export class DatabaseService {
     return new ConsentService(this.client, mockStorage).getCurrentConsent(email, edition);
   }
 
-  conduct() { this.assertCanExecute(); return new ConductService(this.client, mockStorage); }
+  conduct() { this.assertCanExecute(); return new ConductService(this.client, mockStorage, this.conductScoringEnabled); }
   async getConductSubjects(edition: string) {
     this.assertCanExecute();
     if (this.client) {

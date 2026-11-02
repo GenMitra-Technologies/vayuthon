@@ -41,6 +41,7 @@ export default function AdminConductPanel({
     [preview, setPreview] = useState<any>(null),
     [profile, setProfile] = useState("detailed"),
     [scanning, setScanning] = useState(false);
+  const [unlockReason, setUnlockReason] = useState("");
   const scanner = useRef<any>(null),
     working = useRef(false);
   const headers = {
@@ -297,6 +298,12 @@ export default function AdminConductPanel({
           {notice}
         </p>
       )}
+      {!data.scoringEnabled && (
+        <p className="conduct-pending" role="status">
+          Scoring is disabled pending release and approved rubric allocations.
+          Configuration and review remain available.
+        </p>
+      )}
       {pending > 0 && (
         <div className="conduct-pending">
           <strong>{pending} pending evaluation(s)</strong>
@@ -389,7 +396,7 @@ export default function AdminConductPanel({
                 );
               }}
             >
-              <fieldset disabled={busy}>
+              <fieldset disabled={busy || !data.scoringEnabled}>
                 <div className="conduct-grid">
                   {field(
                     "Team",
@@ -561,7 +568,7 @@ export default function AdminConductPanel({
             <div className="conduct-actions">
               <button
                 className="btn-builder-white"
-                disabled={busy}
+                disabled={busy || !data.scoringEnabled}
                 onClick={() =>
                   void run(async () => {
                     await request("/automatic", {});
@@ -595,7 +602,7 @@ export default function AdminConductPanel({
                   </p>
                   <button
                     className="btn-builder-white"
-                    disabled={busy || !reason}
+                    disabled={busy || !reason || !data.scoringEnabled}
                     onClick={() =>
                       void run(() =>
                         send({
@@ -756,9 +763,54 @@ export default function AdminConductPanel({
         <h3>Rubric, weights & rounds</h3>
         <p>
           {data.settings.locked
-            ? "Locked. Existing marks keep their rubric and allocations."
+            ? "Locked. Existing marks keep their rubric and allocations. Super-admin reopening requires an audited reason."
             : data.uiCopy.rubric}
         </p>
+        {data.settings.locked && data.canUnlockRubric && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => {
+                if (
+                  !window.confirm(
+                    "Unlock this rubric and pause marking? The reason and current configuration will be audited.",
+                  )
+                )
+                  return;
+                await request("/unlock", {
+                  revision: data.settings.revision,
+                  reason: unlockReason,
+                });
+                setUnlockReason("");
+                setDraft(null);
+                await load();
+                setNotice(
+                  "Rubric unlocked with audit history. Marking is paused until relocked.",
+                );
+              });
+            }}
+          >
+            <h4>Super-admin unlock</h4>
+            <p>
+              Provide the reason for reopening configuration. Recorded marks
+              freeze criteria, rounds and reason codes; only preview weight can
+              change after marking starts.
+            </p>
+            {field(
+              "Unlock reason",
+              <textarea
+                required
+                minLength={10}
+                maxLength={2000}
+                value={unlockReason}
+                onChange={(e) => setUnlockReason(e.target.value)}
+              />,
+            )}
+            <button type="submit" className="btn-builder-white" disabled={busy}>
+              Unlock rubric and pause marking
+            </button>
+          </form>
+        )}
         <fieldset disabled={busy || data.settings.locked}>
           {field(
             "Conduct weight for read-only preview (0–1)",
@@ -1047,7 +1099,7 @@ export default function AdminConductPanel({
                   void run(async () => {
                     if (
                       !window.confirm(
-                        "Lock the saved rubric? Allocations and rounds cannot be edited afterwards.",
+                        "Lock the saved rubric? Only an authorised super-admin can reopen configuration with an audited reason. Recorded criteria remain immutable.",
                       )
                     )
                       return;

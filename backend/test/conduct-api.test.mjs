@@ -60,6 +60,52 @@ test("all conduct writes reject ordinary roles", async () => {
     assert.equal(res.status, 403);
   }
 });
+test("only an allowlisted UUID super-admin can unlock a rubric with an audited reason", async () => {
+  const { fixture } = await import("./helpers/conduct-fixture.mjs");
+  const superAdmin = "44444444-4444-4444-8444-444444444444";
+  const unlockEnv = { ...env, CONDUCT_SUPER_ADMIN_IDS: superAdmin };
+  mockStorage.conduct = {};
+  mockStorage.profiles.push({ id: superAdmin, email: "super@example.test", role: "admin" });
+  const db = new DatabaseService(unlockEnv), subjects = await db.getConductSubjects("2026");
+  await db.conduct().write("2026", "system_admin", "configure", fixture(), 0, subjects);
+  await db.conduct().write("2026", "system_admin", "lock", {}, 1, subjects);
+  const denied = await app.request("/api/admin/conduct/unlock", {
+    method: "POST", headers,
+    body: JSON.stringify({ revision: 2, reason: "Correct a reviewed allocation" }),
+  }, unlockEnv);
+  assert.equal(denied.status, 403);
+  const badReason = await app.request("/api/admin/conduct/unlock", {
+    method: "POST", headers: { ...headers, Authorization: `Bearer mock-jwt-${superAdmin}` },
+    body: JSON.stringify({ revision: 2, reason: "short" }),
+  }, unlockEnv);
+  assert.equal(badReason.status, 400);
+  const allowed = await app.request("/api/admin/conduct/unlock", {
+    method: "POST", headers: { ...headers, Authorization: `Bearer mock-jwt-${superAdmin}` },
+    body: JSON.stringify({ revision: 2, reason: "Correct a reviewed allocation" }),
+  }, unlockEnv);
+  assert.equal(allowed.status, 200);
+  const state = await db.conduct().state("2026");
+  assert.equal(state.settings.locked, false);
+  assert.equal(state.audit.at(-1).action, "unlock");
+  assert.equal(state.audit.at(-1).details.reason, "Correct a reviewed allocation");
+});
+test("explicitly disabled scoring blocks automatic deadline processing", async () => {
+  const disabledEnv = { ...env, CONDUCT_SCORING_ENABLED: "false" };
+  mockStorage.conduct = {};
+  const { fixture } = await import("./helpers/conduct-fixture.mjs");
+  const db = new DatabaseService(disabledEnv), config = fixture();
+  config.items[0].trigger = "submission_deadline";
+  config.items[0].triggerAt = "2026-01-01T00:00:00Z";
+  config.items[0].automaticReasonCode = "observed";
+  const subjects = await db.getConductSubjects("2026");
+  await db.conduct().write("2026", "system_admin", "configure", config, 0, subjects);
+  await db.conduct().write("2026", "system_admin", "lock", {}, 1, subjects);
+  const response = await app.request("/api/admin/conduct/automatic", {
+    method: "POST", headers, body: "{}",
+  }, disabledEnv);
+  assert.equal(response.status, 403);
+  assert.equal((await db.conduct().state("2026")).marks.length, 0);
+});
 test("public and external read APIs never include conduct tables or scores", async () => {
   mockStorage.conduct = {
     2026: {
@@ -160,6 +206,7 @@ test("participant workspace responses and external exports exclude internal eval
     "/api/squad/team",
     "/api/squad/my-team",
     "/api/squad/presentation/results",
+    "/api/colleges/partner-wall",
   ]) {
     const response = await app.request(
       path,
@@ -175,6 +222,14 @@ test("participant workspace responses and external exports exclude internal eval
   assert.doesNotMatch(
     await db.exportSponsorTalentDirectory("2026"),
     /PRIVATE_CONDUCT_MARKER|conductScore/,
+  );
+  const collegePortal = await app.request("/api/colleges/portal", {
+    headers: { "X-College-Token": "col-chalapathi-univ" },
+  }, env);
+  assert.equal(collegePortal.status, 200);
+  assert.doesNotMatch(
+    await collegePortal.text(),
+    /PRIVATE_CONDUCT_MARKER|conduct_marks|conduct_settings|conductScore/,
   );
 });
 test("confidential CSV quotes multiline observations and neutralises formulas after whitespace", async () => {

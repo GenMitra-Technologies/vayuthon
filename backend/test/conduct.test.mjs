@@ -102,6 +102,44 @@ test("rubric lock prevents edit and stale revision rejects marks", async () => {
     /changed/,
   );
 });
+test("scoring remains disabled until the restricted release flag is enabled", async () => {
+  const store = {}, service = new ConductService(null, store, false);
+  await service.write("2026", "admin", "configure", fixture(), 0, subjects);
+  await service.write("2026", "admin", "lock", {}, 1, subjects);
+  await assert.rejects(
+    service.write("2026", "admin", "mark", input(), 2, subjects),
+    /disabled pending release and rubric approval/,
+  );
+});
+test("unlock requires a reason, preserves marked criteria and creates an audit record", async () => {
+  const { service } = await setup();
+  const mark = input();
+  await service.write("2026", "admin", "mark", mark, 2, subjects);
+  await assert.rejects(
+    service.write("2026", "admin", "unlock", { reason: "short" }, 2, subjects),
+    /at least 10/,
+  );
+  await service.write(
+    "2026",
+    "approved-super-admin",
+    "unlock",
+    { reason: "Correct a reviewed preview weight" },
+    2,
+    subjects,
+  );
+  const afterUnlock = await service.state("2026");
+  assert.equal(afterUnlock.settings.locked, false);
+  assert.equal(afterUnlock.settings.revision, 3);
+  assert.equal(afterUnlock.audit.at(-1).action, "unlock");
+  assert.equal(afterUnlock.audit.at(-1).details.previousRevision, 2);
+  const changed = fixture();
+  changed.items[0].max++;
+  changed.items[1].max--;
+  await assert.rejects(
+    service.write("2026", "approved-super-admin", "configure", changed, 3, subjects),
+    /freeze criteria/,
+  );
+});
 test("deductions require code and observation, reject bounds and wrong subjects", async () => {
   const { service } = await setup();
   for (const payload of [

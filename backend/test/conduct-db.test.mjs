@@ -29,12 +29,13 @@ test("conduct SQL: client denial, transactional corrections, immutable audit and
       return;
     }
     run(
-      `create table event_config(edition_slug text primary key);create table teams(id uuid primary key,edition_slug text);create table participants(id uuid primary key,team_id uuid,age_category text,under13_flagged_at timestamptz,minor_data_delete_after date);insert into event_config values('2026');insert into teams values('11111111-1111-4111-8111-111111111111','2026');insert into participants values('22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111','minor',null,current_date-1);grant usage on schema public to service_role;grant select on teams,participants,event_config to service_role;`,
+      `create table event_config(edition_slug text primary key);create table teams(id uuid primary key,edition_slug text);create table participants(id uuid primary key,team_id uuid,age_category text,under13_flagged_at timestamptz,minor_data_delete_after date);create table profiles(id uuid primary key,role text);insert into event_config values('2026');insert into teams values('11111111-1111-4111-8111-111111111111','2026');insert into participants values('22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111','minor',null,current_date-1);insert into profiles values('44444444-4444-4444-8444-444444444444','admin');grant usage on schema public to service_role;grant select on teams,participants,event_config,profiles to service_role;`,
     );
     for (const file of [
       "20261102154953_confidential_conduct.sql",
       "20261102155627_conduct_audit_retention_hardening.sql",
       "20261102160145_conduct_automatic_retry_guards.sql",
+      "20261102161140_conduct_controlled_unlock.sql",
     ])
       run(
         readFileSync(
@@ -95,6 +96,14 @@ test("conduct SQL: client denial, transactional corrections, immutable audit and
       "1",
     );
     assert.equal(run("select count(*) from conduct_audit").trim(), "4");
+    assert.throws(() => run("set role service_role;select unlock_conduct('2026','44444444-4444-4444-8444-444444444444','short',2);reset role;"));
+    run("set role service_role;select unlock_conduct('2026','44444444-4444-4444-8444-444444444444','Correct a reviewed allocation',2);reset role;");
+    assert.equal(run("select locked::text from conduct_settings where edition_slug='2026'").trim(), "false");
+    assert.equal(run("select details->>'reason' from conduct_audit where action='unlock'").trim(), "Correct a reviewed allocation");
+    const changed = fixture();
+    changed.items[0].max++;
+    changed.items[1].max--;
+    assert.throws(() => run(call("configure", changed, 3)));
     run(
       readFileSync(
         new URL("../../docs/dpdp/purge-conduct-data.sql", import.meta.url),

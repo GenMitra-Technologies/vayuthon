@@ -2,6 +2,15 @@
 
 Repository-only implementation. No live migration, token rotation, deployment, push or email performed.
 
+## Conduct review fixes — pending owner approval
+
+- Production/staging conduct scoring is fail-closed unless the server environment explicitly sets `CONDUCT_SCORING_ENABLED=true`; a configured, locked rubric remains separately required.
+- Added `20261102161140_conduct_controlled_unlock.sql` as an unapplied forward migration. A server allowlisted UUID super-admin can unlock only with a 10–2000 character reason; the trigger records the prior configuration/revision and reason in immutable conduct audit history. Recorded marks freeze criteria, rounds and reason codes.
+- Added review documents: `conduct-rubric-configuration.md`, `conduct-automatic-deadline-runbook.md`, `conduct-retention-legal-review.md` and `conduct-migration-reconciliation.md`.
+- The reconciliation report covers all eight local DPDP branches and the two SHA-256 variants of `20261101150206_dpdp_privacy_leaks.sql`; linked state remains unknown after the existing 403 and was not retried/bypassed.
+- Added affected engine, API and disposable-PostgreSQL assertions for the release gate, controlled unlock/audit, criterion freeze, deadline blocking and public/sponsor/college exclusion.
+- Verification: `pnpm test` passed (frontend 67, backend 219; zero failures/skips); backend typecheck and frontend `tsc --noEmit` passed; frontend Astro build passed with 36 pages. The existing Vite large-chunk warning remains. No deployment or migration application occurred.
+
 ## Part 1 verification
 
 - Frontend direct Supabase scan: `rg -n 'createClient|supabase-js|ANON_KEY' frontend/src` found no client/API use. Supabase references in email-preview are dashboard links and template paths only.

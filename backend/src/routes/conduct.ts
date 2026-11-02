@@ -15,6 +15,22 @@ conductRouter.use("*", async (c, next) => {
   c.header("X-Content-Type-Options", "nosniff");
   await next();
 });
+// Capability is assigned outside the application to verified admin account IDs.
+// The shared break-glass admin credential (system_admin) can never unlock.
+export function canUnlockConduct(
+  user: { id: string; role: string },
+  env: Record<string, string>,
+) {
+  const id = z.string().uuid().safeParse(user.id);
+  return (
+    user.role === "admin" &&
+    id.success &&
+    (env.CONDUCT_SUPER_ADMIN_IDS || "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .includes(user.id.toLowerCase())
+  );
+}
 function suggestions(config: ConductConfig, subjects: any) {
   return config.items
     .filter(
@@ -102,6 +118,8 @@ conductRouter.get("/", async (c) => {
     success: true,
     ...state,
     actorId: c.get("user").id,
+    canUnlockRubric: canUnlockConduct(c.get("user"), c.env),
+    scoringEnabled: service.scoringEnabled,
     edition,
     initialConfig,
     categories: CATEGORIES,
@@ -213,10 +231,66 @@ conductRouter.post("/", async (c) => {
     );
   }
 });
+conductRouter.post("/unlock", async (c) => {
+  if (!canUnlockConduct(c.get("user"), c.env))
+    return c.json(
+      {
+        success: false,
+        error: "Unlock requires an explicitly authorised super-admin session",
+      },
+      403,
+    );
+  const parsed = z
+    .object({
+      revision: z.number().int().nonnegative(),
+      reason: z.string().trim().min(10).max(2000),
+    })
+    .strict()
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success)
+    return c.json(
+      {
+        success: false,
+        error:
+          "Provide a correction reason of 10–2000 characters and the current revision",
+      },
+      400,
+    );
+  try {
+    const { db, edition, service } = await context(c);
+    await service.write(
+      edition,
+      c.get("user").id,
+      "unlock",
+      { reason: parsed.data.reason },
+      parsed.data.revision,
+      await db.getConductSubjects(edition),
+    );
+    return c.json({ success: true });
+  } catch (error) {
+    return c.json(
+      {
+        success: false,
+        error:
+          error instanceof Error ? error.message : "Could not unlock rubric",
+      },
+      409,
+    );
+  }
+});
 conductRouter.post("/automatic", async (c) => {
   try {
     const { db, edition, service } = await context(c);
     const state = await service.state(edition);
+    if (!service.scoringEnabled)
+      return c.json(
+        {
+          success: false,
+          error:
+            "Conduct scoring is disabled pending release and rubric approval",
+        },
+        403,
+      );
     if (!state.settings.locked || !state.settings.config)
       return c.json({ success: false, error: "Lock rubric first" }, 400);
     const config = state.settings.config,
