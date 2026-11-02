@@ -641,3 +641,11 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - Search/code lookup and camera scanning, configurable criteria/reason codes/custom rounds, rubric lock, category breakdowns, recommendations, CSV and void-and-replace correction are available.
 - Tab-local offline submissions use stable IDs, organiser/event scoping, 12-hour expiry, online/manual retry and clearing on existing logout paths. Only network/server failures queue; rejected records are retained for review.
 - Validation: frontend TypeScript, Astro build and frontend tests passed, including queue deduplication, failed retry retention, acknowledgment, expiry and logout. Integrated screenshots and end-to-end follow in C6.
+
+## C5: Privacy notice and retention
+
+- Added the requested conduct data-use sentence, bumped notice version to `v2-2026-11-conduct`, added the public privacy paragraph with `TODO: legal review`, and included the sentence in the active consent modal.
+- Replaced stale notice constants in guardian/privacy callers and added a new migration for matching consent SQL functions. Historical evidence is preserved; no grants are backfilled as new consent.
+- Internal allocation/formula copy now comes from the authenticated API rather than public frontend assets.
+- Added append-only mark/audit protections and owner-run anonymisation for expired minor/under-13-linked team and individual records, including original audit payloads. Adult retention duration remains a legal/owner decision before release.
+- Validation: isolated PostgreSQL test passed for client-role denial, idempotent insert, rollback on invalid correction, atomic replacement, immutable history and retention redaction. No live migration or purge was executed.

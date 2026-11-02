@@ -160,5 +160,5 @@ test("latest consent, atomic compatibility flags, withdrawal and legacy exclusio
     await db.exportSponsorTalentDirectory("2026"),
     /Ledger Builder/,
   );
-  assert.equal(NOTICE_VERSION, "v1-2026-11");
+  assert.equal(NOTICE_VERSION, "v2-2026-11-conduct");
 });

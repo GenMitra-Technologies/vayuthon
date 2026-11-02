@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { CONSENT_MODAL_COPY, LEGAL_SAFETY_NOTICE, NOTICE_VERSION } from "../../../../shared/consent";
+import { CONDUCT_PRIVACY_NOTICE, CONSENT_MODAL_COPY, LEGAL_SAFETY_NOTICE, NOTICE_VERSION } from "../../../../shared/consent";
 import { createPortal } from "react-dom";
 import "./privacy.css";
 
@@ -61,6 +61,7 @@ export default function ConsentModal({ variant, onAgree, onCancel }: {
           aria-label="Privacy notice details"
           onScroll={e=>{const el=e.currentTarget;if(el.scrollTop+el.clientHeight>=el.scrollHeight-4)setRead(true)}}>
           {sections.map(([heading, detail]) => <section className="privacy-modal__section" key={heading}><h3>{heading}</h3><p>{detail}</p></section>)}
+          <p className="privacy-copy">{CONDUCT_PRIVACY_NOTICE}</p>
           <p className="privacy-copy">Read the full <a href="/privacy" target="_blank" rel="noreferrer">Privacy Notice</a> for more information.</p>
           <p className="privacy-modal__age">{copy[variant].age}</p>
         </div>

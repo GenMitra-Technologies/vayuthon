@@ -1,3 +1,4 @@
+import { NOTICE_VERSION } from '../../../shared/consent.ts';
 export const requiredConsents = {
   event_processing: true,
   age_18_declaration: true,
@@ -18,7 +19,7 @@ export function grantFixtureConsent(storage) {
         edition_slug: p.edition_slug || "2026",
         purpose,
         granted: true,
-        notice_version: "v1-2026-11",
+        notice_version: NOTICE_VERSION,
         language: "en",
         method: "self_web",
         created_at: new Date().toISOString(),

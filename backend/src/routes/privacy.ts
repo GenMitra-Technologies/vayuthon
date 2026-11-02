@@ -1,3 +1,4 @@
+import { NOTICE_VERSION } from '../../../shared/consent.ts';
 import { invalidateLeaderboardCache } from './leaderboard.ts';
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.ts";
@@ -25,7 +26,7 @@ privacyRouter.get("/consent", async (c) => {
         purpose,
         {
           granted:
-            row?.notice_version === "v1-2026-11" &&
+            row?.notice_version === NOTICE_VERSION &&
             row.method !== "legacy_import" &&
             row.granted === true,
           changedAt: row?.created_at,

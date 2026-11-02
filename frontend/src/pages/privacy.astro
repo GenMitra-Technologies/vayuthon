@@ -1,6 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { CONSENT_NOTICE, CONSENT_LABELS, PURPOSES, LEGAL_SAFETY_NOTICE } from '../../../shared/consent';
+import { NOTICE_VERSION, CONDUCT_PRIVACY_NOTICE, CONSENT_NOTICE, CONSENT_LABELS, PURPOSES, LEGAL_SAFETY_NOTICE } from '../../../shared/consent';
 ---
 
 <Layout 
@@ -36,7 +36,7 @@ import { CONSENT_NOTICE, CONSENT_LABELS, PURPOSES, LEGAL_SAFETY_NOTICE } from '.
         <div style="display: flex; flex-direction: column; gap: 28px;">
           
           <div class="neo-card" id="your-choices">
-            <h2>Your choices — notice v1-2026-11</h2>
+            <h2>Your choices — notice {NOTICE_VERSION}</h2>
             <p>{CONSENT_NOTICE}</p>
             <ul>{PURPOSES.map(purpose => <li>{CONSENT_LABELS[purpose]}</li>)}</ul>
             <p>Event processing and an 18-or-older declaration are required to confirm participation. Optional choices start unchecked. Each teammate chooses independently; a captain cannot agree on their behalf.</p>
@@ -64,6 +64,8 @@ import { CONSENT_NOTICE, CONSENT_LABELS, PURPOSES, LEGAL_SAFETY_NOTICE } from '.
             <p style="font-size: 14px; line-height: 1.7; color: var(--text-body); margin-bottom: 10px;">
               We collect information strictly necessary to administer competition logistics, verify student status, and issue official certificates:
             </p>
+            <!-- TODO: legal review — conduct data use and retention wording. -->
+            <p style="font-size: 14px; line-height: 1.7; color: var(--text-body);">{CONDUCT_PRIVACY_NOTICE} These records are accessible only to authorised organisers and are not included in public results or sponsor and college reports. Organisers handle corrections internally. Where disciplinary action is considered, participants will have an appropriate opportunity to explain their side.</p>
             <ul style="list-style: disc; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.6; color: var(--text-body); margin: 0;">
               <li><strong>Contact & Identity Data:</strong> Full legal name, email address, mobile contact number, college/institution name, branch, and academic year.</li>
               <li><strong>Technical & Portfolio Links:</strong> GitHub handles, LinkedIn/portfolio links, and dietary or shirt preferences for on-site amenities.</li>

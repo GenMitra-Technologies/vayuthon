@@ -1,6 +1,6 @@
 import { ConductService } from './conduct.ts';
 import { ConfirmationService } from './confirmation.ts';
-import { maskPhone } from '../../../shared/consent.ts';
+import { NOTICE_VERSION, maskPhone } from '../../../shared/consent.ts';
 import { ConsentService, type ConsentEvent, hasConsent, currentConsent, consentEvents } from './consent.ts';
 import { PUBLIC_COLLEGE_COLUMNS, publicCollege, publicCredential } from './public-data.ts';
 import { JuryRounds, type RoundKind } from './jury-rounds.ts';
@@ -3207,7 +3207,7 @@ export class DatabaseService {
           edition_slug: p.edition_slug,
           purpose: 'guardian_consent_participation',
           granted: isAgreed,
-          notice_version: 'v1-2026-11',
+          notice_version: NOTICE_VERSION,
           language: 'en',
           method: 'onboarder_desk',
           recorded_by: actorId,
@@ -3222,7 +3222,7 @@ export class DatabaseService {
           edition_slug: p.edition_slug,
           purpose: 'event_media',
           granted: isMediaGranted,
-          notice_version: 'v1-2026-11',
+          notice_version: NOTICE_VERSION,
           language: 'en',
           method: 'onboarder_desk',
           recorded_by: actorId,
@@ -3287,7 +3287,7 @@ export class DatabaseService {
         edition_slug: p.edition_slug,
         purpose: 'event_media',
         granted: false,
-        notice_version: 'v1-2026-11',
+        notice_version: NOTICE_VERSION,
         language: 'en',
         method: 'onboarder_desk',
         recorded_by: actorId,

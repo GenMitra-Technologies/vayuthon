@@ -1,3 +1,4 @@
+-- First run approved docs/dpdp/purge-conduct-data.sql to redact linked conduct records.
 -- OWNER-RUN ONLY. Do not run until the event retention decision is approved.
 -- Schedule: minor_data_delete_after = event end + 30 days.
 -- Keeps the participant row and aggregate count while removing minor/guardian identifiers,

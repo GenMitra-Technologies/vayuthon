@@ -1,3 +1,4 @@
+import { NOTICE_VERSION } from '../../shared/consent.ts';
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -175,7 +176,7 @@ test("Marking a minor revokes earlier opt-ins and excludes from sponsor exports,
       edition_slug: "2026",
       purpose: "career_opportunities",
       granted: true,
-      notice_version: "v1-2026-11",
+      notice_version: NOTICE_VERSION,
       method: "self_web",
       language: "en",
     },
@@ -185,7 +186,7 @@ test("Marking a minor revokes earlier opt-ins and excludes from sponsor exports,
       edition_slug: "2026",
       purpose: "study_abroad_partners",
       granted: true,
-      notice_version: "v1-2026-11",
+      notice_version: NOTICE_VERSION,
       method: "self_web",
       language: "en",
     },
