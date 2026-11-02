@@ -1,8 +1,11 @@
 -- REVIEW DRAFT ONLY: generated locally; not applied by this task.
 -- Preserve private-table/RLS posture while making expected rounds and incident
 -- identities enforceable inside the existing serialized service RPC.
-alter table public.conduct_marks add column incident_key text;
-drop index public.conduct_active_item;
+-- The migration runner records this as one transaction, but these guards also
+-- make an interrupted/local replay safe to retry.  No historical migration is
+-- changed and the index is rebuilt with the intended active-incident identity.
+alter table public.conduct_marks add column if not exists incident_key text;
+drop index if exists public.conduct_active_item;
 create unique index conduct_active_item on public.conduct_marks(
   edition_slug,team_id,coalesce(participant_id,'00000000-0000-0000-0000-000000000000'::uuid),item_id,round_id,coalesce(incident_key,'')
 ) where voided_at is null;

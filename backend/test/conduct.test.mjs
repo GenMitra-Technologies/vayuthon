@@ -89,7 +89,11 @@ test("approved detailed, simple, individual and separate bonus allocations valid
 test("per-item expected rounds control averaging and completion without silent full marks", () => {
   const c = fixture();
   const punctuality = c.items.find((i) => i.id === "detailed-0");
+  const simplePunctuality = c.items.find((i) => i.id === "simple-0");
+  const individualPunctuality = c.items.find((i) => i.id === "individual-0");
   punctuality.rounds_expected = ["opening", "midpoint", "closing"];
+  simplePunctuality.rounds_expected = ["opening", "midpoint", "closing"];
+  individualPunctuality.rounds_expected = ["opening", "midpoint", "closing"];
   assert.deepEqual(punctuality.rounds_expected, [
     "opening",
     "midpoint",
@@ -99,6 +103,26 @@ test("per-item expected rounds control averaging and completion without silent f
   assert.equal(oneRound.categories.Punctuality, 5);
   assert.equal(oneRound.missing, 8);
   assert.equal(oneRound.complete, false);
+  const oneSimpleRound = calculate(
+    c,
+    [input({ item_id: "simple-0", points: 10 })],
+    "simple",
+  );
+  assert.equal(oneSimpleRound.categories.Punctuality, 10 / 3);
+  assert.equal(oneSimpleRound.complete, false);
+  const oneIndividualRound = calculate(
+    c,
+    [
+      input({
+        item_id: "individual-0",
+        participant_id: person,
+        points: 5,
+      }),
+    ],
+    "individual",
+  );
+  assert.equal(oneIndividualRound.categories.Punctuality, 5 / 3);
+  assert.equal(oneIndividualRound.complete, false);
   const allExpected = c.items
     .filter((i) => i.profile === "detailed" && i.mode !== "bonus")
     .flatMap((i) =>
@@ -193,6 +217,56 @@ test("behaviour incidents deduct two each, floor at zero, need evidence and reje
   assert.equal(score.categories["Behaviour and respect"], 0);
 });
 
+test("mark validation retains subject, bounds, retry and automatic-idempotency safeguards", async () => {
+  const { service } = await setup();
+  for (const bad of [
+    input({ points: 16 }),
+    input({ participant_id: person }),
+    input({ team_id: person }),
+  ])
+    await assert.rejects(
+      service.write("2026", "admin", "mark", bad, 2, subjects),
+    );
+
+  const mark = input();
+  await service.write("2026", "admin", "mark", mark, 2, subjects);
+  await service.write("2026", "admin", "mark", mark, 2, subjects);
+  assert.equal((await service.state("2026")).marks.length, 1);
+  await assert.rejects(
+    service.write("2026", "admin", "mark", { ...mark, points: 3 }, 2, subjects),
+    /conflict/,
+  );
+
+  const automaticStore = {};
+  const automatic = new ConductService(null, automaticStore);
+  const config = fixture();
+  const automaticItem = config.items.find((item) => item.id === "simple-2");
+  automaticItem.trigger = "submission_deadline";
+  automaticItem.triggerAt = "2026-01-01T00:00:00.000Z";
+  automaticItem.automaticReasonCode = "observed";
+  await automatic.write("2026", "admin", "configure", config, 0, subjects);
+  await automatic.write("2026", "admin", "lock", {}, 1, subjects);
+  await Promise.all([
+    automatic.write(
+      "2026",
+      "admin",
+      "mark",
+      incident({ source: "submission_deadline", incident_key: "deadline-1" }),
+      2,
+      subjects,
+    ),
+    automatic.write(
+      "2026",
+      "admin",
+      "mark",
+      incident({ source: "submission_deadline", incident_key: "deadline-2" }),
+      2,
+      subjects,
+    ),
+  ]);
+  assert.equal((await automatic.state("2026")).marks.length, 1);
+});
+
 test("void-and-replace preserves incident identity, recalculates score and audits correction", async () => {
   const { service } = await setup();
   const original = incident({ incident_key: "incident-correction" });
@@ -227,6 +301,10 @@ test("rubric locking, release gate and equal-age recognition remain protected", 
   await assert.rejects(
     service.write("2026", "admin", "configure", fixture(), 2, subjects),
     /locked/,
+  );
+  await assert.rejects(
+    service.write("2026", "admin", "mark", input(), 1, subjects),
+    /Rubric changed/,
   );
   const disabled = new ConductService(null, {}, false);
   await disabled.write("2026", "admin", "configure", fixture(), 0, subjects);

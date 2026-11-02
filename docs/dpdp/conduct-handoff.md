@@ -16,9 +16,9 @@ Implemented on `dpdp-conduct-scoring`, based on `dpdp-minors-final` (`a2cd308`).
 
 ## Verification results
 
-After the owner-approved rubric implementation: backend suite **210 passed, 0 failed, 0 skipped**; frontend suite **67 passed, 0 failed, 0 skipped**. The focused conduct engine/API/disposable-PostgreSQL suite passed **20/20**. Backend typecheck, frontend `tsc --noEmit`, 36-page Astro build and `git diff --check` passed. Build retains the existing large-chunk warning; no full Astro-specific typecheck is claimed.
+Final regression audit is recorded below. Backend **211 passed, 0 failed, 0 skipped** and frontend **67 passed, 0 failed, 0 skipped**. The focused conduct engine/API/disposable-PostgreSQL suite passed **21/21**; backend typecheck and `git diff --check` passed. The earlier frontend TypeScript check and 36-page Astro build remain the implementation evidence; they were not rerun because this audit changed no frontend source. Build retains the existing large-chunk warning; no full Astro-specific typecheck is claimed.
 
-New tests comprise 13 engine/storage tests, 10 API/security/report tests, 2 PostgreSQL tests 3 queue tests and 2 public-notice/confidentiality tests. Tests use explicit fixture allocations; those allocations are not installed as production defaults.
+The focused conduct suite contains 7 engine/storage tests, 12 API/security/report tests and 2 disposable-PostgreSQL tests. Tests use explicit fixture allocations; those allocations are not installed as production defaults.
 
 | Required coverage                 | Result / evidence                                                                                                                                                                                                                                                                       |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -54,10 +54,10 @@ Run `pnpm test`, `pnpm --filter vayuthon-v2-backend typecheck`, `pnpm --filter v
 ## Organiser workflow
 
 1. Sign in with the existing `admin` role. Open **Conduct Evaluation**.
-2. In **Rubric & rounds**, enter the approved criteria allocations for all profiles, reason codes, preview weight and at least three expected rounds. Custom rounds are supported. Automatic deduction items need a UTC deadline and configured reason code; they apply to the first configured round.
+2. In **Rubric & rounds**, enter the approved criteria allocations for all profiles, reason codes and preview weight. Configure only the rounds expected for each criterion; an item defaults to one round, while an explicitly required multi-round item retains its own expected-round list. Custom rounds are supported. Automatic deduction items need a UTC deadline and configured reason code; they apply to that item's first expected round.
 3. Save, review and lock the saved rubric. Marking remains disabled in staging/production until the release owner explicitly enables it. Unlocking is restricted to an allowlisted UUID super-admin, requires a 10–2000 character reason and is recorded in audit history.
 4. In **Evaluate**, search by team name/ID/public code, scan a QR code, or paste a team UUID/public code. Choose the team, round, criterion and individual if required. Enter points and an observation; confirm.
-5. For deductions, zero means no deduction and is still a recorded assessment. A missing mark stays incomplete. One active mark per subject/item/round prevents accidental double counting; use correction for cumulative changes.
+5. For simple Behaviour deductions, log each observed issue as a separate, uniquely referenced two-point incident with a reason and observation. No incident does not silently receive marks: a missing required assessment remains incomplete. Only one active record per subject/item/round/incident reference is allowed; use correction to void-and-replace an incident.
 6. With poor connectivity, the UI queues network/server failures locally. Retry manually or reconnect; the same submission ID is reused. Rejected submissions remain pending for review. Sync before closing the browser tab or signing out.
 7. Use **Mark history → Correct mark** to void-and-replace with a required explanation. No delete action exists.
 
@@ -110,5 +110,44 @@ See `conduct-migration-inventory.md` for all 53 unique migration filenames acros
 4. After separately authorising release, manually apply only reviewed pending migrations in timestamp order. This task has not done so. Deploy the matching backend and frontend together because the notice bump changes both service and SQL version checks.
 5. Configure the reviewed rubric using an actual organiser account; verify rejection with participant and other staff accounts, then review and lock it. Verify API persistence and rendered admin totals on a real mobile device. Test camera scanning with the event's actual QR payload format.
 6. Plan updated consent communication and owner-approved retention schedules. Review dry-run counts before running either purge script. Keep internal exports on authorised organiser devices.
+
+## Final regression audit — staging-validation handoff
+
+Status: **PASS, pending owner review.** This audit used only the repository and disposable local PostgreSQL databases. It did not apply a linked/live migration, deploy, push or merge.
+
+### Test-count reconciliation
+
+The 219-to-210 change is fully explained by the focused conduct suite. A detached read-only run at pre-refactor commit `9f84dc8` discovered **29** focused tests: 15 engine/storage, 12 API/security/report and 2 PostgreSQL. The owner-approved refactor retained the 12 API and 2 PostgreSQL tests but consolidated the 15 engine tests into 6, producing **20** focused tests and the exact nine-test reduction in the complete backend suite. No test file outside this conduct scope was removed. This audit adds one restored engine regression, so the final counts are 21 focused and 211 complete backend tests.
+
+This audit found three direct assertions that had become only indirect (mark bounds/subject validation, stable-ID conflict handling and concurrent automatic idempotency). It added one focused regression test, restoring those explicit checks. The final engine mapping is:
+
+| Previous engine test(s) | Current audit coverage |
+| --- | --- |
+| `rubric enforces profile totals, categories, caps, unique rounds and reasons` | Replaced by `approved detailed, simple, individual and separate bonus allocations validate` with the approved exact profiles and per-item round validation. |
+| `unassessed never counts as zero or full score`; detailed/simple/individual total-and-expected-round tests | Consolidated into `per-item expected rounds control averaging and completion without silent full marks` and `simple, individual, bonus and combined preview retain approved caps`. |
+| `bonus capped at five...`; `combined preview formula...` | Consolidated into `simple, individual, bonus and combined preview retain approved caps`; separate-base and cap assertions remain. |
+| `rubric lock prevents edit and stale revision...`; `scoring remains disabled...`; `age does not enter...` | Consolidated into `rubric locking, release gate and equal-age recognition remain protected`; explicit stale-revision assertion retained. |
+| `unlock requires a reason...` | Replaced by the API allowlisted-super-admin test and disposable-PostgreSQL immutable-audit test, which also exercise authorisation and persistence. |
+| `deductions require code and observation, reject bounds and wrong subjects` | Replaced by `behaviour incidents deduct two each...` plus `mark validation retains subject, bounds...`; all direct validations remain. |
+| `idempotent retry, conflicting identifier, duplicate active item` | Replaced by `mark validation retains...` plus the duplicate incident-reference assertion. |
+| `void-and-replace retains original...` | Replaced by `void-and-replace preserves incident identity...` plus transactional PostgreSQL correction/audit coverage. |
+| `automatic scoring is idempotent across repeated and concurrent submissions` | Replaced by the concurrent portion of `mark validation retains...` plus the organiser-only API idempotency test. |
+
+No existing requirement-level coverage was removed: the 15 previous engine tests were replaced or consolidated as mapped above, and the added seventh engine test restores validations that had become indirect. The final complete-suite count and command output are recorded in the changelog.
+
+### Migration review — `20261102163600_conduct_item_rounds_and_incidents.sql`
+
+- **Ordering and compatibility:** forward-only timestamp after the private-table, audit/retention, automatic-retry and controlled-unlock migrations. It depends on their `conduct_marks`, settings/rubric tables, lock/audit triggers and `write_conduct` RPC, then replaces that RPC while retaining its revision, lock, correction and privilege controls. Disposable full migration replay passed.
+- **Idempotency:** `ADD COLUMN IF NOT EXISTS` and `DROP INDEX IF EXISTS` make a local/interrupted re-run safe before rebuilding the active-record uniqueness index. RPC replacement is repeatable. The normal Supabase runner remains the authority for applying the migration once; it must not be manually replayed against a linked database.
+- **RLS and grants:** it adds no client grant or policy. `conduct_marks` retains prior RLS and revoked anon/authenticated access. The replacement RPC is explicitly revoked from `public`, `anon` and `authenticated`, and granted only to `service_role`; the SQL access test confirms client denial.
+- **Incident integrity:** the active partial unique index includes the incident reference. A correction locks and voids the old matching incident before inserting its replacement. Thus the active calculation sees only one current record for that incident; separately identified incidents remain allowed.
+- **Rollback:** no destructive rollback was run or is included. If staging rejects this migration, use a reviewed forward migration to restore the former function/index behaviour. Dropping the incident column or index after data exists requires a separate data-impact review; do not edit historical migration files.
+
+### Functional and confidentiality verification
+
+- Per-item expected rounds are used in calculation, completion and averaging for detailed, simple and individual recognition. The test makes one criterion in each profile three-round while other items remain one-round, proving that unrecorded expected rounds yield incomplete/zero contribution rather than a silent full score. Simple, detailed and individual approved totals (60, 100 plus separate 5-point bonus, and 20) are independently asserted.
+- Behaviour begins at 10 per expected round, deducts two points for each active uniquely keyed issue and floors at zero. Corrections require the identical incident identity and void the old record; both memory and disposable-PostgreSQL tests verify re-scoring/audit history without double counting.
+- Confidentiality regression tests verify that participant/team APIs, public configuration/content/leaderboard paths, sponsor output, college portal/partner-wall responses and college metrics do not expose conduct records. Organiser routes reject unauthenticated/ordinary roles, private CSV is no-store and formula-safe, and SQL client roles cannot read/write private conduct tables.
+- Production/staging scoring remains fail-closed: `CONDUCT_SCORING_ENABLED` must equal the literal `true`, then every mark requires a configured, schema-valid locked rubric. The disabled automatic-processing and release-gate tests cover both gates; an unlocked or absent rubric cannot be marked.
 
 Work stops here for owner review.

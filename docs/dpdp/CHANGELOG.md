@@ -4,6 +4,9 @@ Repository-only implementation. No live migration, token rotation, deployment, p
 
 ## Conduct review fixes — owner-approved implementation pending final review
 
+- Final staging-validation regression audit: hardened the unapplied item-rounds/incidents migration for safe local replay (`IF NOT EXISTS` guards), restored direct tests for mark bounds/subject validation, stable-ID conflicts and concurrent automatic idempotency, and documented the 219-to-210 preliminary-count reconciliation. No historical migration was edited and no linked/live migration was applied.
+- Final verification is recorded in `conduct-handoff.md`: frontend 67/67, backend 211/211, focused conduct 21/21, backend typecheck and diff check passed. It covers migration ordering/RLS/grants/rollback considerations, detailed/simple/individual item-specific rounds, incident correction/void re-scoring, confidentiality boundaries and the two-part fail-closed release gate. No deployment, push or merge occurred.
+
 - Owner-approved rubric correction implemented: six-category simple scoring, criterion-specific `rounds_expected` defaulting to one, and logged simple-Behaviour incidents that deduct exactly two points with unique incident references, reasons and observations. Added unapplied forward migration `20261102163600_conduct_item_rounds_and_incidents.sql` and mock/SQL parity tests.
 - Corrected the rubric register from the owner-supplied original allocation table: detailed 100, detailed bonus 5, individual recognition four × 5, and simple six × 10. The prior statement that allocations were unavailable was incorrect.
 - The prior documented conflicts are now resolved by owner approval. Production scoring remains disabled until the corrected rubric is reviewed, locked and separately enabled.
