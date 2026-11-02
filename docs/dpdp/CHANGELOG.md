@@ -649,3 +649,12 @@ PostgreSQL CHECK constraints cannot query `event_config`. The migration uses a l
 - Internal allocation/formula copy now comes from the authenticated API rather than public frontend assets.
 - Added append-only mark/audit protections and owner-run anonymisation for expired minor/under-13-linked team and individual records, including original audit payloads. Adult retention duration remains a legal/owner decision before release.
 - Validation: isolated PostgreSQL test passed for client-role denial, idempotent insert, rollback on invalid correction, atomic replacement, immutable history and retention redaction. No live migration or purge was executed.
+
+## C6: Conduct verification and review handoff
+
+- Added real PostgreSQL access/correction/retention and full-migration notice tests; hardened automatic replay transaction guards and CSV exports.
+- Submission deadline rules are organiser-triggered and idempotent; opening attendance remains a confirmation-only suggestion. Automatic items require a configured reason code.
+- Browser checks at 390px and 1280px passed offline submission/reload/retry, database-service persistence and rendered admin totals, six-tab navigation and overflow checks. Before/after screenshots and result JSON are under `ui-screens/conduct-*`.
+- Final validation: backend typecheck, frontend TypeScript, Astro build (36 pages), 215 backend tests and 67 frontend tests passed with no skipped tests. See `conduct-handoff.md` for the coverage matrix and verification boundaries.
+- `supabase migration list --linked` failed with insufficient account privileges (403); no live migrations ran. Inventory covers 53 filenames across eight local DPDP branches and flags a historical content variant.
+- Review decisions: production rubric allocations must be configured; privacy/legal wording and adult retention remain owner decisions. No push, merge or deployment. Stop for owner review.
