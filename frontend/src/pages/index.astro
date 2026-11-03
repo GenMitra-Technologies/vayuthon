@@ -16,51 +16,33 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
   <section class="hero-banner-section">
     <div class="container">
       <div class="hero-refresh-grid">
-      <!-- 1. Full Image Scrolling Billboard (No Text Overlays, Click to Redirect) -->
-      <div class="hero-scroll-banner" id="heroScrollBanner" tabindex="0" aria-label="Featured Hackathon Banners">
+      <!-- Branded editorial carousel; text and logos remain crisp at every size. -->
+      <div class="hero-scroll-banner" id="heroScrollBanner" tabindex="0" role="region" aria-roledescription="carousel" aria-label="VAYUTHON highlights">
         <div class="banner-track" id="bannerTrack">
-          <!-- Slide 1: Official Venue Partner — Chalapathi University -->
           <div class="banner-slide active" data-index="0">
-            <a href="/venue" class="banner-slide-link" aria-label="Explore the venue: Chalapathi University, Mothadaka, Guntur — 19–20 December 2026">
-              <img
-                src="/banners/hero-venue-partner-v3.webp"
-                alt="VAYUTHON 2026. Official Venue Partner. Chalapathi University. Mothadaka, Guntur. 19–20 December 2026. Explore the venue."
-                class="banner-full-img"
-                width="1672"
-                height="941"
-                loading="eager"
-                fetchpriority="high"
-              />
+            <a href="/venue" class="banner-slide-link campaign campaign-venue" aria-label="Explore Chalapathi University, our official venue partner">
+              <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>19–20 DEC 2026</span></div>
+              <div class="campaign-copy"><span class="campaign-eyebrow">THE PLACE TO BUILD</span><h2>Big ideas.<br />One campus.</h2><img class="campaign-university" src="/chalapathi-university-logo.png" alt="Chalapathi University" width="200" height="90" /><p>Official venue partner · Mothadaka, Guntur</p><span class="campaign-cta">Explore the venue <span aria-hidden="true">↗</span></span></div>
             </a>
           </div>
-
-          <!-- Slide 2: Winner rewards — Individual cheques, certificates and internship opportunities -->
-          <div class="banner-slide" data-index="1">
-            <a href="/prizes" class="banner-slide-link" aria-label="Explore winner rewards: cheques at the venue for each winning team member, winner certificates and paid internship opportunities">
-              <img
-                src="/banners/hero-on-spot-prizes-v3.webp"
-                alt="VAYUTHON 2026. Winner rewards. Cheques at the venue. One per winning team member. Winner certificates. Paid internship opportunities. Explore prizes."
-                class="banner-full-img"
-                width="1672"
-                height="941"
-                loading="lazy"
-              />
+          <div class="banner-slide" data-index="1" aria-hidden="true" inert>
+            <a href="/prizes" class="banner-slide-link campaign campaign-prizes" aria-label="Explore spot cheques, winner certificates and paid internship opportunities">
+              <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>BUILD. DEMO. SHINE.</span></div>
+              <div class="campaign-copy"><span class="campaign-eyebrow">MAKE YOUR WORK COUNT</span><h2>Build something<br />worth celebrating.</h2><p>Spot cheques. Winner certificates.<br />Paid internship opportunities.</p><span class="campaign-cta">Discover the rewards <span aria-hidden="true">↗</span></span></div>
+              <div class="campaign-award" aria-hidden="true"><span>V</span><small>IDEAS INTO IMPACT</small></div>
             </a>
           </div>
-
-          <!-- Slide 3: Registrations Now Open — Closes 15 December 2026 -->
-          <div class="banner-slide" data-index="2">
-            <a href="/dashboard?action=register" class="banner-slide-link" aria-label="Register your squad: registrations now open, closes 15 December 2026 — ₹999 per squad of 1–5 members">
-              <img
-                src="/banners/hero-registrations-open.webp"
-                alt="VAYUTHON 2026. Registrations now open. Closes 15 December 2026. ₹999 per squad · 1–5 members. Register your squad."
-                class="banner-full-img"
-                width="1672"
-                height="941"
-                loading="lazy"
-              />
+          <div class="banner-slide" data-index="2" aria-hidden="true" inert>
+            <a href="/register" class="banner-slide-link campaign campaign-build" aria-label="Explore VAYUTHON registration: 999 rupees per squad, 1 to 5 builders">
+              <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>24 HOURS. YOUR IDEAS.</span></div>
+              <div class="campaign-copy"><span class="campaign-eyebrow">OPEN INNOVATION / 2026</span><h2>Your problem.<br />Your next big thing.</h2><p>Software, hardware, or both.<br />1–5 builders · ₹999 per squad</p><span class="campaign-cta">Explore registration <span aria-hidden="true">↗</span></span></div>
             </a>
           </div>
+        </div>
+        <div class="campaign-controls" aria-label="Choose a banner">
+          <button type="button" data-banner-index="0" aria-label="Venue banner" aria-pressed="true"></button>
+          <button type="button" data-banner-index="1" aria-label="Rewards banner" aria-pressed="false"></button>
+          <button type="button" data-banner-index="2" aria-label="Registration banner" aria-pressed="false"></button>
         </div>
       </div>
 
@@ -68,7 +50,10 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
       <div class="hero-enrollment-card">
         <div class="enroll-col-info">
           <span data-cfg="wb-status" style="display: none;"></span>
-          <h1 class="enroll-heading">VAYUTHON 2026 Open Innovation Hackathon</h1>
+          <h1 class="enroll-heading">
+            <span class="enroll-heading-event">VAYUTHON 2026</span>
+            <span class="enroll-heading-description">Open Innovation Hackathon</span>
+          </h1>
           <p class="enroll-subtext">
             Form squads of 1–5 builders, select your problem statement, and upload your architecture brief.
           </p>
@@ -1086,6 +1071,50 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
     overflow: hidden;
   }
 
+  .campaign { position: relative; padding: 5%; box-sizing: border-box; color: #101827; background: #f5f2eb; isolation: isolate; }
+  .campaign::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('/banners/innovation-workbench-v4.webp') center / cover; }
+  .campaign-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .campaign-top img { width: 20%; height: auto; }
+  .campaign-top > span { font: 700 clamp(7px, .7vw, 10px) var(--font-mono); letter-spacing: .08em; }
+  .campaign-copy { position: relative; margin-top: 5%; max-width: 70%; }
+  .campaign-eyebrow { font: 800 clamp(7px, .75vw, 11px) var(--font-mono); color: #b73a00; letter-spacing: .12em; }
+  .campaign h2 { margin: 10px 0 12px; font: 800 clamp(22px, 3.05vw, 44px)/1.03 var(--font-display); letter-spacing: -.045em; }
+  .campaign p { font-size: clamp(9px, 1vw, 14px); line-height: 1.55; margin: 8px 0 14px; }
+  .campaign-university { display: block; width: 43%; height: auto; mix-blend-mode: multiply; }
+  .campaign-cta { display: inline-flex; gap: 16px; align-items: center; padding: 9px 13px; background: #101827; color: white; border-radius: 5px; font-size: clamp(9px, .9vw, 13px); font-weight: 700; }
+  .campaign-cta > span { color: #ff7b35; }
+  .campaign-edition { position: absolute; bottom: 5%; font: 700 clamp(7px, .65vw, 10px) var(--font-mono); letter-spacing: .1em; color: #5c6470; }
+  .campaign-prizes { background: #111c32; color: #fff; }
+  .campaign-prizes::before { opacity: .12; filter: grayscale(1); }
+  .campaign-prizes .campaign-top img { background: #fff; border-radius: 4px; padding: 3px; }
+  .campaign-prizes .campaign-eyebrow, .campaign-prizes .campaign-edition { color: #ffae7d; }
+  .campaign-prizes .campaign-cta { background: #ff5500; }
+  .campaign-prizes .campaign-cta > span { color: white; }
+  .campaign-award { position: absolute; right: 6%; top: 34%; width: 23%; aspect-ratio: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 1px solid #ffb16c; border-radius: 50%; background: linear-gradient(135deg, #ffce93, #e6641b); color: #20283b; box-shadow: 0 15px 50px #0004; transform: rotate(-10deg); }
+  .campaign-award > span { font: 900 clamp(32px, 5vw, 72px) var(--font-display); }
+  .campaign-award small { font: 800 clamp(5px, .5vw, 8px) var(--font-mono); }
+  .campaign-build::before { transform: scaleX(-1); opacity: .22; }
+  .campaign-build { background: #fff0df; }
+  .campaign-build .campaign-copy { max-width: 90%; }
+  .campaign-controls { position: absolute; z-index: 3; right: 5%; bottom: 5%; display: flex; gap: 5px; }
+  .campaign-controls button { cursor: pointer; border: 0; background: #9098a8; width: 24px; height: 20px; border-radius: 4px; padding: 0; background-clip: content-box; padding-block: 8px; }
+  .campaign-controls button[aria-pressed='true'] { background-color: #ff5500; }
+  .campaign-controls button:focus-visible { outline: 2px solid #ff5500; outline-offset: 2px; }
+  @media (max-width: 767px) { .campaign h2 { font-size: clamp(22px, 6vw, 38px); margin: 7px 0; } .campaign-copy { margin-top: 4%; } .campaign p { margin: 5px 0 9px; } .campaign-cta { padding: 6px 9px; } .campaign-university { width: 45%; } }
+
+  @media (max-width: 767px) {
+    .hero-scroll-banner { aspect-ratio: 1.5; }
+    .campaign { padding: 4% 5%; }
+    .campaign-top img { width: 18%; }
+    .campaign-copy { margin-top: 2%; }
+    .campaign h2 { font-size: clamp(20px, 5.5vw, 34px); margin: 5px 0; }
+    .campaign-university { width: 34%; }
+    .campaign p { font-size: 8px; margin: 3px 0 6px; }
+    .campaign-cta { padding: 5px 8px; font-size: 8px; }
+    .campaign-edition { bottom: 4%; font-size: 6px; }
+    .campaign-venue::before { background-image: linear-gradient(90deg, #f5f2ebcc, transparent 75%), url('/banners/innovation-workbench-v4.webp'); }
+  }
+
   .banner-full-img {
     width: 100%;
     height: 100%;
@@ -1137,12 +1166,20 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
   }
 
   .enroll-heading {
+    text-align: center;
     font-family: var(--font-display);
     font-size: 20px;
     font-weight: 800;
     color: var(--text-main);
     margin-bottom: 6px;
     line-height: 1.25;
+  }
+  .enroll-heading-event,
+  .enroll-heading-description {
+    display: block;
+  }
+  .enroll-heading-event {
+    margin-bottom: 4px;
   }
   .enroll-subtext {
     font-size: 13px;
@@ -1832,9 +1869,12 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
 
   function showSlide(index: number) {
     if (!slides.length) return;
-    slides.forEach((s) => s.classList.remove('active'));
+    slides.forEach((s) => { s.classList.remove('active'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('inert', ''); });
     currentSlide = (index + slides.length) % slides.length;
     slides[currentSlide]?.classList.add('active');
+    slides[currentSlide]?.removeAttribute('inert');
+    slides[currentSlide]?.removeAttribute('aria-hidden');
+    document.querySelectorAll('[data-banner-index]').forEach((button, i) => button.setAttribute('aria-pressed', String(i === currentSlide)));
   }
 
   function nextSlide() {
@@ -1843,7 +1883,7 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
 
   function startAutoPlay() {
     stopAutoPlay();
-    if (slides.length > 1) {
+    if (slides.length > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       bannerTimer = setInterval(nextSlide, 5000);
     }
   }
@@ -1855,7 +1895,15 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
   const bannerEl = document.getElementById('heroScrollBanner');
   bannerEl?.addEventListener('mouseenter', stopAutoPlay);
   bannerEl?.addEventListener('mouseleave', startAutoPlay);
-  startAutoPlay();
+  bannerEl?.addEventListener('focusin', stopAutoPlay);
+  bannerEl?.addEventListener('focusout', startAutoPlay);
+  bannerEl?.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault(); stopAutoPlay(); showSlide(currentSlide + (event.key === 'ArrowRight' ? 1 : -1));
+    }
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-banner-index]').forEach(button => button.addEventListener('click', () => { stopAutoPlay(); showSlide(Number(button.dataset.bannerIndex)); }));
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) startAutoPlay();
 
   let registrationCountdownTimer: ReturnType<typeof setInterval> | null = null;
 
