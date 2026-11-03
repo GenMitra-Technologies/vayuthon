@@ -1,6 +1,6 @@
 # VAYUTHON brand assets
 
-`source/` preserves the four supplied Logo v2 exports unchanged. The PNG includes a tagline; the SVG, WebP, and JPEG are wordmark variants.
+`source/` preserves the supplied Logo v2 and Logo v3 exports unchanged. Logo v3 is the active version; v2 is retained for reference. The active web assets are derived from the v3 SVG.
 
 Website assets live in `frontend/public/brand/`:
 
