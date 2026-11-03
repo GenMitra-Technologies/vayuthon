@@ -592,7 +592,10 @@ footer.site-footer {
   height: 32px;
   width: auto;
   object-fit: contain;
-  filter: brightness(0) invert(1);
+  background: #fff;
+  border-radius: 4px;
+  padding: 4px 6px;
+  box-sizing: content-box;
 }
 
 .footer-brand-tag {
