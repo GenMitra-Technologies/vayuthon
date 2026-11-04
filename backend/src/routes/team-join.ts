@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAuth } from "../middleware/auth.ts";
 import { rateLimiter } from "../middleware/rate-limiter.ts";
 import { DatabaseService } from "../services/supabase.ts";
-import { AddParticipantInputSchema } from "../types/index.ts";
+import { AddParticipantFieldsSchema, validateParticipantAffiliation } from "../types/index.ts";
 
 export const teamJoinRouter = new Hono<{ Bindings: Record<string, string> }>();
 teamJoinRouter.use("*", requireAuth(["captain", "participant"]));
@@ -81,7 +81,7 @@ const input = z.discriminatedUnion("action", [
     .object({
       action: z.literal("request"),
       code,
-      details: AddParticipantInputSchema.omit({ email: true, isCaptain: true }),
+      details: AddParticipantFieldsSchema.omit({ email: true, isCaptain: true }).superRefine(validateParticipantAffiliation),
     })
     .strict(),
   ...(["overview", "code", "rotate", "disable"] as const).map((action) =>

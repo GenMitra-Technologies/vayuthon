@@ -1,3 +1,4 @@
+import { affiliationSummary } from '../../../../shared/participant-affiliation';
 import ConsentModal from '../privacy/ConsentModal';
 import type { ConsentChoices } from '../../../../shared/consent';
 import React from 'react';
@@ -114,7 +115,7 @@ export default function Step3Review({
                   <strong style={{ fontSize: '13px', color: '#0B0F19' }}>{p.name}</strong>
                 </div>
                 <div style={{ fontSize: '12px', color: '#64748B' }}>
-                  {p.college} • {p.degree} ({p.graduationYear})
+                  {affiliationSummary(p)}
                 </div>
               </div>
             ))}

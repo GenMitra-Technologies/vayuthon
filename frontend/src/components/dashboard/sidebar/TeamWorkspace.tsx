@@ -1,3 +1,5 @@
+import AffiliationFields from '../../registration/AffiliationFields';
+import { affiliationError, normalizeAffiliation, affiliationSummary, type ParticipantStatus } from '../../../../../shared/participant-affiliation';
 import MemberActions from './MemberActions';
 import TeamManagement from './TeamManagement';
 import TeamJoin from './TeamJoin';
@@ -42,6 +44,10 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editCollege, setEditCollege] = useState('');
+  const [editStatus, setEditStatus] = useState<ParticipantStatus>('student');
+  const [editOrganization, setEditOrganization] = useState('');
+  const [editJobRole, setEditJobRole] = useState('');
+  const [editCollegeId, setEditCollegeId] = useState<string | undefined>();
   const [editDegree, setEditDegree] = useState('');
   const [editGradYear, setEditGradYear] = useState<number>(2026);
 
@@ -50,6 +56,10 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
   const [addEmail, setAddEmail] = useState('');
   const [addPhone, setAddPhone] = useState('');
   const [addCollege, setAddCollege] = useState('');
+  const [addStatus, setAddStatus] = useState<ParticipantStatus>('student');
+  const [addOrganization, setAddOrganization] = useState('');
+  const [addJobRole, setAddJobRole] = useState('');
+  const [addCollegeId, setAddCollegeId] = useState<string | undefined>();
   const [addDegree, setAddDegree] = useState('');
   const [addGradYear, setAddGradYear] = useState<number>(2026);
 
@@ -110,6 +120,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
     setEditingMember(member);
     setEditName(member.name);
     setEditPhone(member.phone);
+    setEditStatus(member.participantStatus || 'student'); setEditOrganization(member.organization || ''); setEditJobRole(member.jobRole || ''); setEditCollegeId(member.collegeId || undefined);
     setEditCollege(member.college);
     setEditDegree(member.degree);
     setEditGradYear(member.graduationYear || 2026);
@@ -142,31 +153,9 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
       }
     }
 
-    const cleanCollege = editCollege.trim();
-    if (!cleanCollege || cleanCollege.length < 2) {
-      setErrorMsg('College name must be at least 2 characters.');
-      return;
-    }
-    if (cleanCollege.length > 200) {
-      setErrorMsg('College name cannot exceed 200 characters.');
-      return;
-    }
-
-    const cleanDegree = editDegree.trim();
-    if (!cleanDegree || cleanDegree.length < 2) {
-      setErrorMsg('Degree program must be at least 2 characters.');
-      return;
-    }
-    if (cleanDegree.length > 100) {
-      setErrorMsg('Degree program cannot exceed 100 characters.');
-      return;
-    }
-
-    const gradRes = validateGraduationYear(editGradYear, 'Graduation Year');
-    if (!gradRes.valid) {
-      setErrorMsg(gradRes.error || 'Invalid graduation year');
-      return;
-    }
+    const affiliation = { participantStatus: editStatus, college: editCollege, collegeId: editCollegeId, degree: editDegree, graduationYear: editGradYear, organization: editOrganization, jobRole: editJobRole };
+    const affiliationIssue = affiliationError(affiliation);
+    if (affiliationIssue) { setErrorMsg(affiliationIssue); return; }
 
     setSaving(true);
 
@@ -181,9 +170,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
         body: JSON.stringify({
           name: editName.trim(),
           phone: editPhone.trim() || undefined,
-          college: cleanCollege,
-          degree: cleanDegree,
-          graduationYear: Number(editGradYear),
+          ...normalizeAffiliation(affiliation),
         }),
       });
 
@@ -237,31 +224,9 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
       return;
     }
 
-    const cleanCollege = addCollege.trim();
-    if (!cleanCollege || cleanCollege.length < 2) {
-      setErrorMsg('College name must be at least 2 characters.');
-      return;
-    }
-    if (cleanCollege.length > 200) {
-      setErrorMsg('College name cannot exceed 200 characters.');
-      return;
-    }
-
-    const cleanDegree = addDegree.trim();
-    if (!cleanDegree || cleanDegree.length < 2) {
-      setErrorMsg('Degree program must be at least 2 characters.');
-      return;
-    }
-    if (cleanDegree.length > 100) {
-      setErrorMsg('Degree program cannot exceed 100 characters.');
-      return;
-    }
-
-    const gradRes = validateGraduationYear(addGradYear, 'Graduation Year');
-    if (!gradRes.valid) {
-      setErrorMsg(gradRes.error || 'Invalid graduation year');
-      return;
-    }
+    const affiliation = { participantStatus: addStatus, college: addCollege, collegeId: addCollegeId, degree: addDegree, graduationYear: addGradYear, organization: addOrganization, jobRole: addJobRole };
+    const affiliationIssue = affiliationError(affiliation);
+    if (affiliationIssue) { setErrorMsg(affiliationIssue); return; }
 
     setSaving(true);
 
@@ -277,9 +242,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
           name: addName.trim(),
           email: cleanEmail,
           phone: cleanPhone,
-          college: cleanCollege,
-          degree: cleanDegree,
-          graduationYear: Number(addGradYear),
+          ...normalizeAffiliation(affiliation),
         }),
       });
 
@@ -294,6 +257,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
       setAddName('');
       setAddEmail('');
       setAddPhone('');
+      setAddStatus('student'); setAddOrganization(''); setAddJobRole(''); setAddCollegeId(undefined);
       setAddCollege('');
       setAddDegree('');
       if (onTeamUpdated) onTeamUpdated();
@@ -432,9 +396,8 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
 
               {/* Column 2: College & Degree */}
               <div style={{ minWidth: '200px', flex: '1 1 180px' }}>
-                <strong style={{ fontSize: '13px', color: '#0B0F19' }}>{member.college || '—'}</strong>
+                <strong style={{ fontSize: '13px', color: '#0B0F19' }}>{affiliationSummary(member)}</strong>
                 <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px', textTransform: 'none', fontFamily: "'Inter', sans-serif" }}>
-                  {member.degree || 'Degree'}{member.graduationYear ? ` (${member.graduationYear})` : ''}
                 </div>
               </div>
 
@@ -549,7 +512,6 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Full Name *</label>
                 <input
-                  maxLength={100} minLength={2}
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
@@ -574,47 +536,15 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
                 />
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>College / University *</label>
-                <input
-                  maxLength={200} minLength={2}
-                  type="text"
-                  value={editCollege}
-                  onChange={(e) => setEditCollege(e.target.value)}
-                  required
-                  minLength={2}
-                  maxLength={200}
-                  style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '8px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Degree / Branch *</label>
-                  <input
-                    maxLength={100} minLength={2}
-                    type="text"
-                    value={editDegree}
-                    onChange={(e) => setEditDegree(e.target.value)}
-                    placeholder="B.Tech CSE"
-                    required
-                    minLength={2}
-                    maxLength={100}
-                    style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Grad Year *</label>
-                  <input
-                    type="number"
-                    value={editGradYear}
-                    onChange={(e) => setEditGradYear(Number(e.target.value))}
-                    min={2024}
-                    max={2032}
-                    style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
-                  />
-                </div>
-              </div>
+              <AffiliationFields value={{ participantStatus: editStatus, college: editCollege, collegeId: editCollegeId, degree: editDegree, graduationYear: editGradYear, organization: editOrganization, jobRole: editJobRole }} onChange={changes => {
+                if (changes.participantStatus !== undefined) setEditStatus(changes.participantStatus);
+                if (changes.college !== undefined) setEditCollege(changes.college || '');
+                if ('collegeId' in changes) setEditCollegeId(changes.collegeId || undefined);
+                if (changes.degree !== undefined) setEditDegree(changes.degree || '');
+                if (changes.graduationYear !== undefined) setEditGradYear(Number(changes.graduationYear));
+                if (changes.organization !== undefined) setEditOrganization(changes.organization || '');
+                if (changes.jobRole !== undefined) setEditJobRole(changes.jobRole || '');
+              }} />
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '12px' }}>
                 <button
@@ -672,7 +602,6 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Full Name *</label>
                 <input
-                  maxLength={100} minLength={2}
                   type="text"
                   value={addName}
                   onChange={(e) => setAddName(e.target.value)}
@@ -687,13 +616,11 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Email Address *</label>
                 <input
-                  maxLength={150}
                   type="email"
                   value={addEmail}
                   onChange={(e) => setAddEmail(e.target.value)}
                   placeholder="rahul@college.edu"
                   required
-                  maxLength={150}
                   style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
               </div>
@@ -713,48 +640,15 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
                 />
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>College / University *</label>
-                <input
-                  maxLength={200} minLength={2}
-                  type="text"
-                  value={addCollege}
-                  onChange={(e) => setAddCollege(e.target.value)}
-                  placeholder="e.g. Chalapathi University"
-                  required
-                  minLength={2}
-                  maxLength={200}
-                  style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '8px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Degree / Branch *</label>
-                  <input
-                    maxLength={100} minLength={2}
-                    type="text"
-                    value={addDegree}
-                    onChange={(e) => setAddDegree(e.target.value)}
-                    placeholder="B.Tech ECE"
-                    required
-                    minLength={2}
-                    maxLength={100}
-                    style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Grad Year *</label>
-                  <input
-                    type="number"
-                    value={addGradYear}
-                    onChange={(e) => setAddGradYear(Number(e.target.value))}
-                    min={2024}
-                    max={2032}
-                    style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
-                  />
-                </div>
-              </div>
+              <AffiliationFields value={{ participantStatus: addStatus, college: addCollege, collegeId: addCollegeId, degree: addDegree, graduationYear: addGradYear, organization: addOrganization, jobRole: addJobRole }} onChange={changes => {
+                if (changes.participantStatus !== undefined) setAddStatus(changes.participantStatus);
+                if (changes.college !== undefined) setAddCollege(changes.college || '');
+                if ('collegeId' in changes) setAddCollegeId(changes.collegeId || undefined);
+                if (changes.degree !== undefined) setAddDegree(changes.degree || '');
+                if (changes.graduationYear !== undefined) setAddGradYear(Number(changes.graduationYear));
+                if (changes.organization !== undefined) setAddOrganization(changes.organization || '');
+                if (changes.jobRole !== undefined) setAddJobRole(changes.jobRole || '');
+              }} />
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '12px' }}>
                 <button

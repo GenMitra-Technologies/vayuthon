@@ -176,9 +176,7 @@ export default function RegistrationForm({
   };
 
   const updateParticipant = (index: number, field: keyof Participant, value: any) => {
-    const updated = [...participants];
-    updated[index] = { ...updated[index], [field]: value };
-    setParticipants(updated);
+    setParticipants(previous => previous.map((participant, i) => i === index ? { ...participant, [field]: value } : participant));
   };
 
   const validateStep1 = () => {

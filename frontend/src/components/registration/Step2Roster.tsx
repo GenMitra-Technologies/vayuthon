@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Participant } from './types';
 import { sanitizePhone } from '../../utils/validations';
-import CollegeTypeahead from './CollegeTypeahead';
+import AffiliationFields from './AffiliationFields';
 
 interface Step2RosterProps {
   participants: Participant[];
@@ -142,62 +142,7 @@ export default function Step2Roster({
                 </span>
               </div>
 
-              <div className="roster-field">
-                <label className="roster-field-label">
-                  College / Institution *
-                </label>
-                <CollegeTypeahead
-                  value={p.college}
-                  collegeId={p.collegeId}
-                  onChange={(name, id) => {
-                    updateParticipant(idx, 'college', name);
-                    updateParticipant(idx, 'collegeId', id);
-                  }}
-                  placeholder="e.g. Chalapathi, IIT, VIT..."
-                />
-                <span className="roster-field-hint" style={{ color: '#0369A1' }}>
-                  📊 College participation counts appear on the live leaderboard
-                </span>
-              </div>
-
-              <div className="roster-field">
-                <label className="roster-field-label">
-                  Degree Program *
-                </label>
-                <input
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={100}
-                  placeholder="e.g. B.Tech Computer Science"
-                  value={p.degree}
-                  onChange={(e) => updateParticipant(idx, 'degree', e.target.value)}
-                  className="form-input"
-                  style={{ padding: '9px 12px', fontSize: '13px' }}
-                />
-              </div>
-
-              <div className="roster-field">
-                <label className="roster-field-label">
-                  Graduation Year *
-                </label>
-                <select
-                  value={p.graduationYear}
-                  onChange={(e) => updateParticipant(idx, 'graduationYear', parseInt(e.target.value))}
-                  className="form-input"
-                  style={{ padding: '9px 12px', fontSize: '13px', background: '#FFFFFF' }}
-                >
-                  <option value={2024}>2024</option>
-                  <option value={2025}>2025</option>
-                  <option value={2026}>2026</option>
-                  <option value={2027}>2027</option>
-                  <option value={2028}>2028</option>
-                  <option value={2029}>2029</option>
-                  <option value={2030}>2030</option>
-                  <option value={2031}>2031</option>
-                  <option value={2032}>2032</option>
-                </select>
-              </div>
+              <AffiliationFields value={p} onChange={changes => Object.entries(changes).forEach(([key, value]) => updateParticipant(idx, key as keyof Participant, value))} />
             </div>
           </div>
         ))}

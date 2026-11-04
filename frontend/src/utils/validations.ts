@@ -1,3 +1,4 @@
+import { affiliationError, type ParticipantAffiliation } from '../../../shared/participant-affiliation.ts';
 /**
  * Reusable Form & Input Validations for VAYUTHON
  * Centralizes regex patterns, input sanitizers, and validation helpers
@@ -202,13 +203,13 @@ export function validateProjectSubmission(
   return { valid: true };
 }
 
-export interface SquadParticipantItem {
+export interface SquadParticipantItem extends ParticipantAffiliation {
   name: string;
   email: string;
   phone: string;
   college: string;
   degree: string;
-  graduationYear?: number | string;
+  graduationYear?: number | string | null;
   isCaptain?: boolean;
 }
 
@@ -263,27 +264,8 @@ export function validateSquadRoster(participants: SquadParticipantItem[]): Valid
     }
     seenPhones[normalizedPhone] = role;
 
-    // 4. College validation
-    const cleanCollege = (p.college || '').trim();
-    if (!cleanCollege || cleanCollege.length < 2) {
-      return { valid: false, error: `Please enter College / Institution (at least 2 characters) for ${role}.` };
-    }
-    if (cleanCollege.length > 200) {
-      return { valid: false, error: `College / Institution for ${role} cannot exceed 200 characters.` };
-    }
-
-    // 5. Degree Program validation
-    const cleanDegree = (p.degree || '').trim();
-    if (!cleanDegree || cleanDegree.length < 2) {
-      return { valid: false, error: `Please enter Degree Program for ${role}.` };
-    }
-    if (cleanDegree.length > 100) {
-      return { valid: false, error: `Degree Program for ${role} cannot exceed 100 characters.` };
-    }
-
-    // 6. Graduation Year validation (2024 - 2032)
-    const gradRes = validateGraduationYear(p.graduationYear, `Graduation Year for ${role}`);
-    if (!gradRes.valid) return gradRes;
+    const error = affiliationError(p);
+    if (error) return { valid: false, error: `${role}: ${error}` };
   }
 
   return { valid: true };

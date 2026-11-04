@@ -1,3 +1,5 @@
+import AffiliationFields from '../../registration/AffiliationFields';
+import type { ParticipantStatus } from '../../../../../shared/participant-affiliation';
 import React, { useEffect, useState } from "react";
 import type { AuthUser } from "../types";
 
@@ -32,6 +34,7 @@ export default function TeamJoin({
   const [details, setDetails] = useState({
     name: user?.fullName || "",
     phone: user?.phone || "",
+    participantStatus: "student" as ParticipantStatus, organization: "", jobRole: "", collegeId: undefined as string | undefined,
     college: user?.organization || "",
     degree: "",
     graduationYear: 2026,
@@ -422,9 +425,6 @@ export default function TeamJoin({
                   [
                     "name",
                     "phone",
-                    "college",
-                    "degree",
-                    "graduationYear",
                   ] as const
                 ).map((key) => (
                   <label
@@ -443,38 +443,23 @@ export default function TeamJoin({
                     <input
                       required
                       value={details[key]}
-                      type={
-                        key === "graduationYear"
-                          ? "number"
-                          : key === "phone"
-                            ? "tel"
-                            : "text"
-                      }
-                      min={key === "graduationYear" ? 2024 : undefined}
-                      max={key === "graduationYear" ? 2032 : undefined}
-                      minLength={
-                        key === "phone"
-                          ? 10
-                          : key === "graduationYear"
-                            ? undefined
-                            : 2
-                      }
+                      type={key === "phone" ? "tel" : "text"}
+                      minLength={key === "phone" ? 10 : 2}
                       maxLength={
-                        key === "phone" ? 15 : key === "college" ? 200 : 100
+                        key === "phone" ? 15 : 100
                       }
                       style={fieldStyle}
                       onChange={(e) =>
                         setDetails((d) => ({
                           ...d,
                           [key]:
-                            key === "graduationYear"
-                              ? Number(e.target.value)
-                              : e.target.value,
+                            e.target.value,
                         }))
                       }
                     />
                   </label>
                 ))}
+                <AffiliationFields value={details} onChange={changes => setDetails(previous => ({ ...previous, ...changes, college: changes.college ?? previous.college, collegeId: changes.collegeId === null ? undefined : ('collegeId' in changes ? changes.collegeId : previous.collegeId), degree: changes.degree ?? previous.degree, organization: changes.organization ?? previous.organization, jobRole: changes.jobRole ?? previous.jobRole, graduationYear: changes.graduationYear === undefined ? previous.graduationYear : Number(changes.graduationYear) }))} />
               </div>
               <button
                 type="submit"

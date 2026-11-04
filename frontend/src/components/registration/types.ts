@@ -1,11 +1,12 @@
-export interface Participant {
+import type { ParticipantAffiliation } from '../../../../shared/participant-affiliation';
+export interface Participant extends ParticipantAffiliation {
   name: string;
   email: string;
   phone: string;
   college: string;
   collegeId?: string;
   degree: string;
-  graduationYear: number;
+  graduationYear: number | string | null;
   isCaptain: boolean;
   theme?: string;
   referralCode?: string;

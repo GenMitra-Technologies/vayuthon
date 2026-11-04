@@ -20,7 +20,7 @@ squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'judge', 'm
 
 const teamSelects = {
   overview: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, created_at',
-  team: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, participants(id, name, email, phone, college, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
+  team: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
   payment: 'id, public_id, team_name, status, table_number, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
   submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, submissions(*)',
 } as const;
@@ -62,6 +62,7 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
       phone: p.phone,
       college: p.college,
       degree: p.degree,
+      participantStatus: p.participant_status || 'student', organization: p.organization || '', jobRole: p.job_role || '', collegeId: p.college_id || undefined,
       graduationYear: p.graduation_year,
       isCaptain: p.is_captain,
       checkedInAt: p.checked_in_at,
@@ -322,7 +323,7 @@ squadRouter.post('/spot-register', async (c) => {
     const result = await db.createTeamAtomic({
       editionSlug: input.editionSlug, teamName: input.teamName, problemStatement: input.problemStatementTitle, solutionMedium: input.solutionMedium,
       captainName: captain.name, captainEmail: captain.email!, captainPhone: captain.phone!, captainConsent: input.captainConsent,
-      participants: input.participants.map((participant) => ({ name: participant.name, email: participant.email, phone: participant.phone, college: participant.college, degree: participant.degree, graduation_year: participant.graduationYear, is_captain: participant.isCaptain })),
+      participants: input.participants.map((participant) => ({ name: participant.name, email: participant.email, phone: participant.phone, participant_status: participant.participantStatus, organization: participant.organization, job_role: participant.jobRole, college_id: participant.collegeId || undefined, college: participant.college, degree: participant.degree, graduation_year: participant.graduationYear, is_captain: participant.isCaptain })),
       fee, orderId: orderResult?.orderId || null, provider: requestedProvider, isSpotRegistration: true,
     });
     await db.recordConsentEvents(modalConsentEvents(captain.email!, input.editionSlug, input.consents, 'self_web', evidence, user.id));
@@ -410,7 +411,8 @@ squadRouter.get('/my-team', async (c) => {
         phone: p.phone,
         college: p.college,
         degree: p.degree,
-        graduationYear: p.graduation_year,
+        participantStatus: p.participant_status || 'student', organization: p.organization || '', jobRole: p.job_role || '', collegeId: p.college_id || undefined,
+      graduationYear: p.graduation_year,
         isCaptain: p.is_captain,
         checkedInAt: p.checked_in_at,
       confirmationStatus: p.confirmation_status || 'pending',
@@ -710,7 +712,7 @@ squadRouter.patch('/participants/:id', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
-    const team = await db.getTeamForUser(user.id, user.email, 'id, captain_name, captain_email, captain_user_id, status, participants(id, name, email, is_captain)');
+    const team = await db.getTeamForUser(user.id, user.email, 'id, captain_name, captain_email, captain_user_id, status, participants(*)');
     if (!team) {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
@@ -740,7 +742,15 @@ squadRouter.patch('/participants/:id', async (c) => {
       return c.json({ success: false, error: 'Invalid input', details: parsed.error.flatten() }, 400);
     }
 
-    const updated = await db.updateParticipant(participantId, parsed.data);
+    const merged = AddParticipantInputSchema.safeParse({
+      name: targetParticipant.name, email: targetParticipant.email, phone: targetParticipant.phone,
+      participantStatus: targetParticipant.participant_status || 'student', college: targetParticipant.college,
+      collegeId: targetParticipant.college_id || undefined, degree: targetParticipant.degree,
+      graduationYear: targetParticipant.graduation_year, organization: targetParticipant.organization || '',
+      jobRole: targetParticipant.job_role || '', ...parsed.data,
+    });
+    if (!merged.success) return c.json({ success: false, error: 'Invalid participant affiliation', details: merged.error.flatten() }, 400);
+    const updated = await db.updateParticipant(participantId, merged.data);
     return c.json({ success: true, participant: updated });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);

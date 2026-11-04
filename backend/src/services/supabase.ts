@@ -1,3 +1,4 @@
+import { affiliationError, normalizeAffiliation, isInstitutionParticipant } from '../../../shared/participant-affiliation.ts';
 import { buildCollegeCircularKit } from './college-circular.ts';
 import { ConductService } from './conduct.ts';
 import { ConfirmationService } from './confirmation.ts';
@@ -933,7 +934,7 @@ export class DatabaseService {
     } else events = mockStorage.consentEvents;
     return participants.filter(p => {
       const current = currentConsent(events, p.email || '', edition);
-      return p.age_category !== 'minor' && p.edition_slug === edition && p.confirmation_status === 'confirmed' && hasConsent(current, 'event_processing') && hasConsent(current, 'college_sharing');
+      return isInstitutionParticipant(p.participant_status) && p.age_category !== 'minor' && p.edition_slug === edition && p.confirmation_status === 'confirmed' && hasConsent(current, 'event_processing') && hasConsent(current, 'college_sharing');
     });
   }
 
@@ -2353,12 +2354,24 @@ export class DatabaseService {
 
   async updateParticipant(participantId: string, updates: Record<string, unknown>) {
     this.assertCanExecute();
-    const cleanUpdates: Record<string, unknown> = {};
+    let existing: any;
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('participants').select('*').eq('id', participantId).single();
+      if (error) throw new Error('Unable to load participant');
+      existing = data;
+    } else existing = mockStorage.participants.find((p: any) => p.id === participantId);
+    if (!existing) throw new Error('Participant not found.');
+    const affiliation = { participantStatus: existing.participant_status || 'student', college: existing.college,
+      collegeId: existing.college_id, degree: existing.degree, graduationYear: existing.graduation_year,
+      organization: existing.organization, jobRole: existing.job_role, ...updates };
+    const invalid = affiliationError(affiliation);
+    if (invalid) throw new Error(invalid);
+    const normalized = normalizeAffiliation(affiliation);
+    const cleanUpdates: Record<string, unknown> = { participant_status: normalized.participantStatus,
+      college: normalized.college, college_id: normalized.collegeId || null, degree: normalized.degree,
+      graduation_year: normalized.graduationYear, organization: normalized.organization, job_role: normalized.jobRole };
     if (updates.name !== undefined) cleanUpdates.name = String(updates.name).trim();
     if (updates.phone !== undefined) cleanUpdates.phone = String(updates.phone).trim();
-    if (updates.college !== undefined) cleanUpdates.college = String(updates.college).trim();
-    if (updates.degree !== undefined) cleanUpdates.degree = String(updates.degree).trim();
-    if (updates.graduationYear !== undefined) cleanUpdates.graduation_year = Number(updates.graduationYear);
 
     if (this.isLive && this.client) {
       const { data, error } = await this.client
@@ -2373,7 +2386,6 @@ export class DatabaseService {
 
     const idx = mockStorage.participants.findIndex((p: any) => p.id === participantId);
     if (idx === -1) throw new Error('Participant not found.');
-    const existing = mockStorage.participants[idx];
     mockStorage.participants[idx] = {
       ...existing,
       ...cleanUpdates,
@@ -2417,9 +2429,10 @@ export class DatabaseService {
         name: String(participantData.name || '').trim(),
         email,
         phone: String(participantData.phone || '').trim(),
-        college: String(participantData.college || '').trim(),
+        participant_status: participantData.participantStatus || 'student', organization: participantData.organization || '', job_role: participantData.jobRole || '', college_id: participantData.collegeId || null,
+      college: String(participantData.college || '').trim(),
         degree: String(participantData.degree || '').trim(),
-        graduation_year: Number(participantData.graduationYear || 2026),
+        graduation_year: participantData.graduationYear == null ? null : Number(participantData.graduationYear),
         is_captain: false,
         checkin_token: crypto.randomUUID(),
       };
@@ -2460,9 +2473,10 @@ export class DatabaseService {
       name: String(participantData.name || '').trim(),
       email,
       phone: String(participantData.phone || '').trim(),
+      participant_status: participantData.participantStatus || 'student', organization: participantData.organization || '', job_role: participantData.jobRole || '', college_id: participantData.collegeId || null,
       college: String(participantData.college || '').trim(),
       degree: String(participantData.degree || '').trim(),
-      graduation_year: Number(participantData.graduationYear || 2026),
+      graduation_year: participantData.graduationYear == null ? null : Number(participantData.graduationYear),
       is_captain: false,
       confirmation_status: 'pending',
       confirmation_attempts: 0,
@@ -6956,7 +6970,7 @@ export class DatabaseService {
       for (let offset = 0; ; offset += 500) {
         const { data, error } = await this.client
           .from('participants')
-          .select('id,name,email,degree,graduation_year,age_category,edition_slug,confirmation_status,college_id,verification_status,theme,idea_submitted,attendance_confirmed,team_id')
+          .select('id,name,email,degree,graduation_year,participant_status,age_category,edition_slug,confirmation_status,college_id,verification_status,theme,idea_submitted,attendance_confirmed,team_id')
           .eq('college_id', college.id)
           .eq('edition_slug', '2026')
           .order('id')

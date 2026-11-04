@@ -1,3 +1,4 @@
+import { PARTICIPANT_STATUSES, affiliationError, normalizeAffiliation } from '../../../shared/participant-affiliation.ts';
 import { z } from 'zod';
 
 export const ConsentChoicesSchema = z.object({
@@ -45,15 +46,22 @@ export type HackathonTheme = (typeof HACKATHON_THEMES)[number];
 
 const ParticipantBaseSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(100),
-  college: z.string().min(2, 'College name required').max(200),
+  participantStatus: z.enum(PARTICIPANT_STATUSES).default('student'),
+  organization: z.string().trim().max(200).optional(),
+  jobRole: z.string().trim().max(100).optional(),
+  college: z.string().trim().max(200).default(''),
   collegeId: z.string().min(1).optional().or(z.literal('')),
-  degree: z.string().min(2, 'Degree required').max(100),
-  graduationYear: z.number().int().min(2024).max(2032),
+  degree: z.string().trim().max(100).default(''),
+  graduationYear: z.number().int().min(1950).max(2032).nullable().optional(),
   isCaptain: z.boolean().default(false),
   theme: z.string().optional(),
   referralCode: z.string().max(50).optional(),
 });
-export const ParticipantInputSchema = ParticipantBaseSchema.extend({ email: z.string().email('Invalid email address').toLowerCase().trim(), phone: z.string().min(10).max(15) });
+export function validateParticipantAffiliation(value: any, ctx: z.RefinementCtx) {
+  const message = affiliationError(value);
+  if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: ['participantStatus'] });
+}
+export const ParticipantInputSchema = ParticipantBaseSchema.extend({ email: z.string().email('Invalid email address').toLowerCase().trim(), phone: z.string().min(10).max(15) }).superRefine(validateParticipantAffiliation).transform(normalizeAffiliation);
 
 export const RegisterTeamInputSchema = z.object({
   editionSlug: z.string().default('2026'),
@@ -88,14 +96,18 @@ export type ParticipantInput = z.infer<typeof ParticipantInputSchema>;
 export type RegisterTeamInput = z.infer<typeof RegisterTeamInputSchema>;
 
 export const UpdateParticipantInputSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters').max(100).optional(),
-  phone: z.string().min(10, 'Phone must be at least 10 digits').max(15).optional(),
-  college: z.string().min(2, 'College name required').max(200).optional(),
-  degree: z.string().min(2, 'Degree required').max(100).optional(),
-  graduationYear: z.number().int().min(2024).max(2032).optional(),
+  name: z.string().trim().min(2).max(100).optional(),
+  phone: z.string().min(10).max(15).optional(),
+  participantStatus: z.enum(PARTICIPANT_STATUSES).optional(),
+  organization: z.string().trim().max(200).optional(),
+  jobRole: z.string().trim().max(100).optional(),
+  college: z.string().trim().max(200).optional(),
+  collegeId: z.string().min(1).nullable().optional().or(z.literal('')),
+  degree: z.string().trim().max(100).optional(),
+  graduationYear: z.number().int().min(1950).max(2032).nullable().optional(),
 });
-
-export const AddParticipantInputSchema = ParticipantBaseSchema.omit({ isCaptain: true, theme: true, referralCode: true }).extend({ email: z.string().email().toLowerCase().trim(), phone: z.string().min(10).max(15), isCaptain: z.literal(false).optional() });
+export const AddParticipantFieldsSchema = ParticipantBaseSchema.omit({ isCaptain: true, theme: true, referralCode: true }).extend({ email: z.string().email().toLowerCase().trim(), phone: z.string().min(10).max(15), isCaptain: z.literal(false).optional() });
+export const AddParticipantInputSchema = AddParticipantFieldsSchema.superRefine(validateParticipantAffiliation).transform(normalizeAffiliation);
 
 export type UpdateParticipantInput = z.infer<typeof UpdateParticipantInputSchema>;
 export type AddParticipantInput = z.infer<typeof AddParticipantInputSchema>;

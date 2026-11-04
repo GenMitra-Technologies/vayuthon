@@ -1,3 +1,4 @@
+import type { ParticipantAffiliation } from '../../../../shared/participant-affiliation';
 export interface AuthUser {
   id: string;
   email: string;
@@ -17,7 +18,7 @@ export interface AuthUser {
   resumeUrl?: string;
 }
 
-export interface TeamParticipant {
+export interface TeamParticipant extends ParticipantAffiliation {
   confirmationStatus?: 'pending' | 'confirmed';
   confirmedAt?: string | null;
   id: string;
@@ -26,7 +27,7 @@ export interface TeamParticipant {
   phone: string;
   college: string;
   degree: string;
-  graduationYear: number;
+  graduationYear: number | null;
   isCaptain: boolean;
   checkedInAt?: string | null;
 }
@@ -107,7 +108,7 @@ export interface VolunteerParticipant {
   phone: string;
   college: string;
   degree: string;
-  graduationYear: number;
+  graduationYear: number | null;
   isCaptain: boolean;
   checkedInAt?: string | null;
   teamId: string;

@@ -574,12 +574,10 @@ export default function SquadPresentationView({
                   Constructive Notes (Optional & Anonymous)
                 </label>
                 <textarea
-                  maxLength={1000}
                   value={feedback}
                   onChange={(e) => setFeedback(e.target.value)}
                   placeholder="What worked well, or what technical area could they improve?"
                   rows={3}
-                  maxLength={1000}
                   style={{
                     width: '100%',
                     padding: '10px 12px',

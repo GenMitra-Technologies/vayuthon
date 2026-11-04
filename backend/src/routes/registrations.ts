@@ -167,6 +167,7 @@ registrationsRouter.post('/', async (c) => {
         name: p.name,
         email: p.email,
         phone: p.phone,
+        participant_status: p.participantStatus, organization: p.organization, job_role: p.jobRole,
         college: p.college,
         college_id: p.collegeId || undefined,
         degree: p.degree,
