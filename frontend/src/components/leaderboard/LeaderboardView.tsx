@@ -154,8 +154,8 @@ function LeaderboardViewContent() {
       setRows(data.rankings);
       setPartnerWall(Array.isArray(data.partnerWall) ? data.partnerWall : []);
       setSpotlightCollege(data.spotlightCollege || null);
-      setDisplayMode(data.displayMode || 'recognition');
-      setDisplayLabel(data.displayLabel || 'Campus Spotlight');
+      setDisplayMode(data.publicDisplayMode || data.displayMode || 'recognition');
+      setDisplayLabel(data.publicDisplayLabel || data.displayLabel || 'Campus Spotlight');
       setShowRankNumbersInTop10(data.showRankNumbersInTop10 !== false);
       setIsFrozen(Boolean(data.isFrozen));
       setFrozenAt(data.frozenAt || null);
@@ -270,7 +270,7 @@ function LeaderboardViewContent() {
     const q = partnerWallFilter.toLowerCase();
     return partnerWall.filter(
       (c) =>
-        c.name.toLowerCase().includes(q) ||
+        (c.name || '').toLowerCase().includes(q) ||
         (c.city && c.city.toLowerCase().includes(q)) ||
         (c.state && c.state.toLowerCase().includes(q))
     );
@@ -307,7 +307,7 @@ function LeaderboardViewContent() {
     if (row.rank === 1) return <span style={{ color: '#D97706', fontWeight: 800 }}>🥇 #1</span>;
     if (row.rank === 2) return <span style={{ color: '#475569', fontWeight: 800 }}>🥈 #2</span>;
     if (row.rank === 3) return <span style={{ color: '#B45309', fontWeight: 800 }}>🥉 #3</span>;
-    return <span style={{ color: '#0B0F19', fontWeight: 800 }}>#{row.rank}</span>;
+    return <span style={{ color: '#0B0F19', fontWeight: 800 }}>#{row.rank || '—'}</span>;
   };
 
   const renderRankChange = (delta?: number | 'new' | null) => {
@@ -607,10 +607,10 @@ function LeaderboardViewContent() {
                   // PARTNER CAMPUS PROFILE
                 </span>
                 <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: '4px 0 2px' }}>
-                  {activeCollegeDetail.college.name}
+                  {activeCollegeDetail.college?.name || 'Partner College'}
                 </h2>
                 <div style={{ fontSize: '12.5px', color: '#64748B' }}>
-                  {[activeCollegeDetail.college.city, activeCollegeDetail.college.state].filter(Boolean).join(', ')}
+                  {[activeCollegeDetail.college?.city, activeCollegeDetail.college?.state].filter(Boolean).join(', ') || 'Andhra Pradesh'}
                 </div>
               </div>
               <button
@@ -626,7 +626,7 @@ function LeaderboardViewContent() {
             <div style={{ background: '#FFF7ED', border: '1.5px solid #FFEDD5', borderRadius: '8px', padding: '10px 14px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '18px' }}>🤝</span>
               <span style={{ fontSize: '13px', fontWeight: 700, color: '#9A3412' }}>
-                {activeCollegeDetail.ranks.overall && activeCollegeDetail.ranks.overall <= 10
+                {activeCollegeDetail.ranks?.overall && activeCollegeDetail.ranks.overall <= 10
                   ? `Top 10 Campus in VAYUTHON 2026 (${activeCollegeDetail.ranks.overall <= 3 ? `Rank #${activeCollegeDetail.ranks.overall}` : 'Spotlight Campus'})`
                   : 'Official Partner College of VAYUTHON 2026'}
               </span>
@@ -637,13 +637,13 @@ function LeaderboardViewContent() {
               <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, color: '#059669' }}>VERIFIED BUILDERS</div>
                 <div style={{ fontSize: '24px', fontWeight: 800, color: '#0B0F19' }}>
-                  {activeCollegeDetail.stats.verifiedParticipants}
+                  {activeCollegeDetail.stats?.verifiedParticipants ?? 0}
                 </div>
               </div>
               <div style={{ background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, color: '#4F46E5' }}>CAMPUS SCORE</div>
                 <div style={{ fontSize: '24px', fontWeight: 800, color: '#0B0F19' }}>
-                  {activeCollegeDetail.stats.score}
+                  {activeCollegeDetail.stats?.score ?? 0}
                 </div>
               </div>
             </div>
@@ -666,7 +666,7 @@ function LeaderboardViewContent() {
             {/* Action Buttons */}
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <a
-                href={`/register?college=${activeCollegeDetail.college.id}&name=${encodeURIComponent(activeCollegeDetail.college.name)}`}
+                href={`/register?college=${activeCollegeDetail.college?.id || ''}&name=${encodeURIComponent(activeCollegeDetail.college?.name || '')}`}
                 className="btn-builder-orange"
                 style={{ flex: 1, textAlign: 'center', padding: '10px 16px', fontSize: '13px', textDecoration: 'none' }}
               >
@@ -674,17 +674,21 @@ function LeaderboardViewContent() {
               </a>
               <button
                 type="button"
-                onClick={() =>
-                  handleShare({
-                    collegeId: activeCollegeDetail.college.id,
-                    collegeName: activeCollegeDetail.college.name,
-                    rank: activeCollegeDetail.ranks.overall || undefined,
-                  })
-                }
+                onClick={() => {
+                  const cId = activeCollegeDetail.college?.id;
+                  const cName = activeCollegeDetail.college?.name || 'Partner College';
+                  if (cId) {
+                    handleShare({
+                      collegeId: cId,
+                      collegeName: cName,
+                      rank: activeCollegeDetail.ranks?.overall || undefined,
+                    });
+                  }
+                }}
                 className="btn-builder-white"
                 style={{ padding: '10px 16px', fontSize: '13px', cursor: 'pointer' }}
               >
-                {copiedCollegeId === activeCollegeDetail.college.id ? '✓ Copied!' : '🔗 Share Recognition'}
+                {activeCollegeDetail.college?.id && copiedCollegeId === activeCollegeDetail.college.id ? '✓ Copied!' : '🔗 Share Recognition'}
               </button>
             </div>
           </div>
@@ -1052,7 +1056,7 @@ function LeaderboardViewContent() {
                         flexShrink: 0,
                       }}
                     >
-                      {col.name.charAt(0).toUpperCase()}
+                      {(col.name || '?').charAt(0).toUpperCase()}
                     </div>
                   )}
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -1066,9 +1070,9 @@ function LeaderboardViewContent() {
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                       }}
-                      title={col.name}
+                      title={col.name || ''}
                     >
-                      {col.name}
+                      {col.name || 'Partner College'}
                     </h3>
                     <div style={{ fontSize: '11px', color: '#64748B' }}>
                       {[col.city, col.state].filter(Boolean).join(', ') || 'Andhra Pradesh'}
@@ -1091,7 +1095,7 @@ function LeaderboardViewContent() {
                     PARTNER CAMPUS
                   </span>
                   <a
-                    href={`/register?college=${col.id}&name=${encodeURIComponent(col.name)}`}
+                    href={`/register?college=${col.id}&name=${encodeURIComponent(col.name || '')}`}
                     style={{
                       fontSize: '11.5px',
                       fontWeight: 700,
@@ -1162,6 +1166,7 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
   errorMessage: string;
+  errorStack?: string;
 }
 
 class LeaderboardErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -1171,7 +1176,11 @@ class LeaderboardErrorBoundary extends Component<ErrorBoundaryProps, ErrorBounda
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { hasError: true, errorMessage: error?.message || 'Unexpected display error' };
+    return {
+      hasError: true,
+      errorMessage: error?.message || String(error),
+      errorStack: error?.stack,
+    };
   }
 
   componentDidCatch(error: Error, info: any) {
@@ -1186,17 +1195,32 @@ class LeaderboardErrorBoundary extends Component<ErrorBoundaryProps, ErrorBounda
           <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: '0 0 8px' }}>
             Campus Spotlight Wall is temporarily unavailable
           </h2>
-          <p style={{ color: '#64748B', fontSize: '14px', marginBottom: '20px' }}>
-            We encountered a problem loading campus spotlight data. Please refresh the page to reload.
+          <p style={{ color: '#DC2626', fontSize: '14px', marginBottom: '12px', fontWeight: 700 }}>
+            {this.state.errorMessage}
           </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="btn-builder-orange"
-            style={{ padding: '10px 20px', fontSize: '13px', cursor: 'pointer' }}
-          >
-            ↻ Reload Page
-          </button>
+          {this.state.errorStack && (
+            <pre style={{ textAlign: 'left', background: '#F8FAFC', border: '1px solid #CBD5E1', padding: '12px', borderRadius: '8px', fontSize: '11px', color: '#B91C1C', overflowX: 'auto', maxHeight: '160px', marginBottom: '20px' }}>
+              {this.state.errorStack}
+            </pre>
+          )}
+          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '16px' }}>
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false, errorMessage: '', errorStack: undefined })}
+              className="btn-builder-orange"
+              style={{ padding: '10px 20px', fontSize: '13px', cursor: 'pointer' }}
+            >
+              ↻ Try Again
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="btn-builder-white"
+              style={{ padding: '10px 20px', fontSize: '13px', cursor: 'pointer' }}
+            >
+              Reload Page
+            </button>
+          </div>
         </div>
       );
     }
