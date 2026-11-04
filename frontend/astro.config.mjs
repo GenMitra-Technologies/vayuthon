@@ -34,6 +34,12 @@ export default defineConfig({
       include: ['qrcode', 'react', 'react-dom'],
     },
     server: {
+      proxy: {
+        '/api': {
+          target: process.env.PUBLIC_API_URL || 'http://localhost:8787',
+          changeOrigin: true,
+        },
+      },
       fs: {
         // pnpm hoists the React integration into the workspace store.
         // Permit that real path while retaining the app directory itself.

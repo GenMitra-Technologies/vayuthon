@@ -786,10 +786,10 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
           return;
         }
 
-        const apiBase = ((window as any).PUBLIC_API_URL) || '';
+        const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
         const token = localStorage.getItem('vayuthon_token');
         const [announcementResult, requestResult] = await Promise.all([
-          fetch(`${apiBase}/api/content/announcements`).catch(() => fetch('/api/content/announcements')),
+          fetch(`${apiBase}/api/content/announcements`),
           token ? fetch(`${apiBase}/api/team-join`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
