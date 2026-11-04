@@ -1111,7 +1111,7 @@ export class DatabaseService {
       }
     }
 
-    const teamId = `team_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const teamId = crypto.randomUUID();
     const team = {
       id: teamId,
       public_id: `VAYU26-SQ-${String(mockStorage.teams.length + 1).padStart(4, '0')}`,
