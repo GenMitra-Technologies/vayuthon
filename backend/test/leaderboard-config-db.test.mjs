@@ -136,3 +136,4 @@ test('leaderboard_config: upsert on conflict (edition_slug) updates existing con
     execFileSync('dropdb', ['-h', '/tmp', database], { stdio: 'pipe' });
   }
 });
+

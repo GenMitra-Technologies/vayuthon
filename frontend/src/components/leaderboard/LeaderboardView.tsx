@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Component, type ReactNode } from 'react';
 
 export interface LeaderboardRow {
   rank: number;
@@ -26,13 +26,18 @@ export interface PartnerWallCollege {
 }
 
 export interface SpotlightCollege {
-  college: {
+  college?: {
     id: string;
     name: string;
     city?: string;
     state?: string;
     logoUrl?: string;
   };
+  collegeId?: string;
+  collegeName?: string;
+  city?: string;
+  state?: string;
+  logoUrl?: string;
   headline: string;
   text: string;
   imageUrl?: string;
@@ -77,7 +82,7 @@ const HACKATHON_THEMES = [
   'Self Innovation',
 ];
 
-export default function LeaderboardView() {
+function LeaderboardViewContent() {
   const [scope, setScope] = useState<'overall' | 'large' | 'small' | 'per_capita' | 'rising' | 'theme'>('overall');
   const [selectedTheme, setSelectedTheme] = useState('Open Innovation');
   const [search, setSearch] = useState('');
@@ -477,89 +482,97 @@ export default function LeaderboardView() {
       )}
 
       {/* College of the Week Spotlight Banner (Admin-Selected) */}
-      {spotlightCollege && (
-        <div
-          style={{
-            background: 'linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%)',
-            border: '2.5px solid #0B0F19',
-            borderRadius: '16px',
-            padding: '24px 28px',
-            marginBottom: '32px',
-            boxShadow: '6px 6px 0 #0B0F19',
-            display: 'flex',
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: '24px',
-            flexWrap: 'wrap',
-          }}
-        >
-          {spotlightCollege.imageUrl || spotlightCollege.college?.logoUrl ? (
-            <img
-              src={spotlightCollege.imageUrl || spotlightCollege.college?.logoUrl}
-              alt={spotlightCollege.college?.name}
-              style={{
-                width: '84px',
-                height: '84px',
-                objectFit: 'contain',
-                background: '#FFFFFF',
-                borderRadius: '12px',
-                border: '2px solid #0B0F19',
-                padding: '6px',
-                boxShadow: '3px 3px 0 #0B0F19',
-              }}
-            />
-          ) : (
-            <div
-              style={{
-                width: '84px',
-                height: '84px',
-                borderRadius: '12px',
-                background: '#FF5500',
-                color: '#FFFFFF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '36px',
-                fontWeight: 900,
-                border: '2px solid #0B0F19',
-              }}
-            >
-              🏛️
-            </div>
-          )}
-          <div style={{ flex: 1, minWidth: '260px' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#FDE68A', border: '1px solid #D97706', padding: '3px 10px', borderRadius: '4px', marginBottom: '8px' }}>
-              <span style={{ fontSize: '13px' }}>🌟</span>
-              <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#B45309', textTransform: 'uppercase' }}>
-                Featured Campus Spotlight
-              </span>
-            </div>
-            <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>
-              {spotlightCollege.headline || spotlightCollege.college?.name}
-            </h2>
-            <p style={{ margin: '0 0 12px', fontSize: '14px', color: '#451A03', lineHeight: 1.5 }}>
-              {spotlightCollege.text}
-            </p>
-            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => loadCollegeDetail(spotlightCollege.college.id)}
-                className="btn-builder-orange"
-                style={{ fontSize: '12px', padding: '6px 14px', cursor: 'pointer' }}
+      {spotlightCollege && (() => {
+        const spotlightId = spotlightCollege.collegeId || spotlightCollege.college?.id || '';
+        const spotlightName = spotlightCollege.collegeName || spotlightCollege.college?.name || 'Spotlight Campus';
+        const spotlightLogo = spotlightCollege.imageUrl || spotlightCollege.logoUrl || spotlightCollege.college?.logoUrl;
+        const spotlightHeadline = spotlightCollege.headline || spotlightName;
+        return (
+          <div
+            style={{
+              background: 'linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%)',
+              border: '2.5px solid #0B0F19',
+              borderRadius: '16px',
+              padding: '24px 28px',
+              marginBottom: '32px',
+              boxShadow: '6px 6px 0 #0B0F19',
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: '24px',
+              flexWrap: 'wrap',
+            }}
+          >
+            {spotlightLogo ? (
+              <img
+                src={spotlightLogo}
+                alt={spotlightName}
+                style={{
+                  width: '84px',
+                  height: '84px',
+                  objectFit: 'contain',
+                  background: '#FFFFFF',
+                  borderRadius: '12px',
+                  border: '2px solid #0B0F19',
+                  padding: '6px',
+                  boxShadow: '3px 3px 0 #0B0F19',
+                }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: '84px',
+                  height: '84px',
+                  borderRadius: '12px',
+                  background: '#FF5500',
+                  color: '#FFFFFF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '36px',
+                  fontWeight: 900,
+                  border: '2px solid #0B0F19',
+                }}
               >
-                View Campus Details →
-              </button>
-              <a
-                href={`/register?college=${spotlightCollege.college.id}&name=${encodeURIComponent(spotlightCollege.college.name)}`}
-                className="btn-builder-white"
-                style={{ fontSize: '12px', padding: '6px 14px', textDecoration: 'none' }}
-              >
-                Join Squad Under This Campus
-              </a>
+                🏛️
+              </div>
+            )}
+            <div style={{ flex: 1, minWidth: '260px' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#FDE68A', border: '1px solid #D97706', padding: '3px 10px', borderRadius: '4px', marginBottom: '8px' }}>
+                <span style={{ fontSize: '13px' }}>🌟</span>
+                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#B45309', textTransform: 'uppercase' }}>
+                  Featured Campus Spotlight
+                </span>
+              </div>
+              <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>
+                {spotlightHeadline}
+              </h2>
+              <p style={{ margin: '0 0 12px', fontSize: '14px', color: '#451A03', lineHeight: 1.5 }}>
+                {spotlightCollege.text}
+              </p>
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                {spotlightId && (
+                  <button
+                    type="button"
+                    onClick={() => loadCollegeDetail(spotlightId)}
+                    className="btn-builder-orange"
+                    style={{ fontSize: '12px', padding: '6px 14px', cursor: 'pointer' }}
+                  >
+                    View Campus Details →
+                  </button>
+                )}
+                <a
+                  href={`/register?college=${spotlightId}&name=${encodeURIComponent(spotlightName)}`}
+                  className="btn-builder-white"
+                  style={{ fontSize: '12px', padding: '6px 14px', textDecoration: 'none' }}
+                >
+                  Join Squad Under This Campus
+                </a>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* College Detail Modal (Single College Isolated Profile) */}
       {activeCollegeDetail && (
@@ -1139,5 +1152,62 @@ export default function LeaderboardView() {
         </div>
       </div>
     </div>
+  );
+}
+
+interface ErrorBoundaryProps {
+  children: ReactNode;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  errorMessage: string;
+}
+
+class LeaderboardErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  constructor(props: ErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, errorMessage: error?.message || 'Unexpected display error' };
+  }
+
+  componentDidCatch(error: Error, info: any) {
+    console.error('Campus Spotlight Wall caught error:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ maxWidth: '800px', margin: '40px auto', padding: '32px 24px', background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '16px', boxShadow: '6px 6px 0 #0B0F19', textAlign: 'center' }}>
+          <div style={{ fontSize: '32px', marginBottom: '12px' }}>🏛️</div>
+          <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: '0 0 8px' }}>
+            Campus Spotlight Wall is temporarily unavailable
+          </h2>
+          <p style={{ color: '#64748B', fontSize: '14px', marginBottom: '20px' }}>
+            We encountered a problem loading campus spotlight data. Please refresh the page to reload.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="btn-builder-orange"
+            style={{ padding: '10px 20px', fontSize: '13px', cursor: 'pointer' }}
+          >
+            ↻ Reload Page
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export default function LeaderboardView() {
+  return (
+    <LeaderboardErrorBoundary>
+      <LeaderboardViewContent />
+    </LeaderboardErrorBoundary>
   );
 }

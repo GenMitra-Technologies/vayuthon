@@ -6766,7 +6766,15 @@ export class DatabaseService {
     if (config.spotlightCollegeId) {
       const found = colleges.find((c) => c.id === config.spotlightCollegeId);
       if (found) {
+        const collegeObj = {
+          id: found.id,
+          name: found.name,
+          city: found.city,
+          state: found.state,
+          logoUrl: found.logo_consent ? found.logo_url : null,
+        };
         spotlightCollege = {
+          college: collegeObj,
           collegeId: found.id,
           collegeName: found.name,
           city: found.city,
