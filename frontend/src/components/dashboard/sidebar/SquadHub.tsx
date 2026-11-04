@@ -1,3 +1,4 @@
+import TeamJoin from './TeamJoin';
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { TeamData, AuthUser, DashboardTab } from '../types';
@@ -13,6 +14,8 @@ interface SquadHubProps {
   onGoToDeliverables?: () => void;
   feedbackEnabled?: boolean;
   apiBase: string;
+  token?: string | null;
+  onTeamUpdated?: () => void;
 }
 
 export default function SquadHub({
@@ -24,6 +27,8 @@ export default function SquadHub({
   onGoToDeliverables,
   feedbackEnabled = false,
   apiBase,
+  token,
+  onTeamUpdated,
 }: SquadHubProps) {
   const [feedbackQr, setFeedbackQr] = useState('');
   const feedbackUrl = team?.feedbackToken && typeof window !== 'undefined' ? `${window.location.origin}/feedback?team=${team.feedbackToken}` : '';
@@ -133,10 +138,11 @@ export default function SquadHub({
             <div style={{ marginTop: '12px', fontSize: '11.5px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span>💡</span>
               <span>
-                Joining a friend's squad? Ask your captain to add your email (<strong style={{ color: '#0B0F19' }}>{user?.email}</strong>) under Team details.
+                Joining a friend's squad? Enter their team code below, or ask the captain to add your email (<strong style={{ color: '#0B0F19' }}>{user?.email}</strong>) under Team details.
               </span>
             </div>
           </div>
+          <TeamJoin apiBase={apiBase} token={token} user={user} onUpdated={onTeamUpdated} />
         </div>
       </SponsorZone>
     );

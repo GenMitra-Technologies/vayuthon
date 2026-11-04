@@ -127,7 +127,7 @@ export default function ProfileWorkspace({
   };
 
   return (
-    <section className="dash-card" style={{ maxWidth: '960px' }}>
+    <section className="dash-card">
       {/* Header */}
       <div style={{ marginBottom: '16px' }}>
         <p className="dash-eyebrow" style={{ margin: 0 }}>// BUILDER PROFILE</p>

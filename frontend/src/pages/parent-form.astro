@@ -1,26 +1,85 @@
 ---
 import Layout from '../layouts/Layout.astro';
+const fields = [
+  { title: 'Participant details', number: '01', labels: ['Child name', 'Team name'] },
+  { title: 'Parent / guardian details', number: '02', labels: ['Parent/guardian name', 'Relationship', 'Phone', 'Emergency contact'] },
+];
 ---
-<Layout title="Parent form | VAYUTHON" description="Printable parent or guardian permission form for confirmed VAYUTHON participants." noindex={true}><main class="parent-form neo-card"><button class="btn-builder-orange" onclick="window.print()">Print / Save as PDF</button><h1>VAYUTHON parent / guardian permission form</h1><p class="parent-form__section">This paper form is destroyed within 30 days after the event.</p><div class="parent-form__section parent-form__fields"><p>Child name<span class="parent-form__line" aria-hidden="true"></span></p><p>Team name<span class="parent-form__line" aria-hidden="true"></span></p></div><div class="parent-form__section parent-form__fields"><p>Parent/guardian name<span class="parent-form__line" aria-hidden="true"></span></p><p>Relationship<span class="parent-form__line" aria-hidden="true"></span></p></div><div class="parent-form__section parent-form__fields"><p>Phone<span class="parent-form__line" aria-hidden="true"></span></p><p>Emergency contact<span class="parent-form__line" aria-hidden="true"></span></p></div><p class="parent-form__section">I permit my child to attend the full on-site event including overnight stay, agree to the <a href="/privacy">Privacy Notice</a>, and confirm I am 18 or older. Event photos/video may be taken; request a no-photo sticker at the entrance to opt out.</p><div class="parent-form__section parent-form__fields"><p>Signature<span class="parent-form__line" aria-hidden="true"></span></p><p>Date<span class="parent-form__line" aria-hidden="true"></span></p></div></main></Layout>
+<Layout title="Parent form | VAYUTHON" description="Printable parent or guardian permission form for confirmed VAYUTHON participants." noindex={true}>
+  <section class="parent-page">
+    <div class="parent-toolbar">
+      <a href="/privacy">← Privacy notice</a>
+      <button type="button" class="btn-builder-orange" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+    <article class="parent-form" aria-labelledby="parent-title">
+      <header class="parent-heading">
+        <span class="parent-eyebrow">VAYUTHON · PARENT PERMISSION</span>
+        <h1 id="parent-title">Parent / guardian<br />permission form</h1>
+        <p>For participants under 18. Print this form, complete it, and bring the signed copy to the event.</p>
+      </header>
+      <div class="parent-note">This paper form is destroyed within 30 days after the event.</div>
+      {fields.map(group => (
+        <section class="parent-section" aria-labelledby={`section-${group.number}`}>
+          <h2 id={`section-${group.number}`}><span>{group.number}</span>{group.title}</h2>
+          <div class="parent-fields">
+            {group.labels.map(label => <div class="parent-field"><p>{label}</p><span class="parent-line" aria-hidden="true"></span></div>)}
+          </div>
+        </section>
+      ))}
+      <section class="parent-section parent-agreement" aria-labelledby="parent-agreement">
+        <h2 id="parent-agreement"><span>03</span>Permission &amp; signature</h2>
+        <p>I permit my child to attend the full on-site event including overnight stay, agree to the <a href="/privacy">Privacy Notice</a>, and confirm I am 18 or older. Event photos/video may be taken; request a no-photo sticker at the entrance to opt out.</p>
+        <div class="parent-fields">
+          {['Signature', 'Date'].map(label => <div class="parent-field"><p>{label}</p><span class="parent-line" aria-hidden="true"></span></div>)}
+        </div>
+      </section>
+      <footer class="parent-footer">VAYUTHON · GenMitra Innovations LLP</footer>
+    </article>
+  </section>
+</Layout>
 <style>
-.parent-form { position: relative; z-index: 1; max-width: 800px; margin: 32px auto; padding: 32px; color: var(--text-main); background: var(--bg-white); font: 14px/1.8 var(--font-body); overflow-wrap: anywhere; }
-.parent-form h1 { font: 700 clamp(1.5rem, 3vw, 2rem)/1.3 var(--font-display); margin: 24px 0 16px; }
-.parent-form__section { margin: 0 0 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border-light); font-family: var(--font-body); }
-.parent-form__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-.parent-form__line { display: block; min-height: 32px; border-bottom: 1px solid currentColor; }
-.parent-form a { color: var(--brand-indigo); }
-.parent-form > button { color: var(--text-main); }
-@media (max-width: 840px) { .parent-form { margin: 24px 16px; padding: 20px; } }
-@media (max-width: 560px) { .parent-form__fields { grid-template-columns: 1fr; } }
+.parent-page { position: relative; z-index: 1; width: min(100% - 32px, 900px); margin: 32px auto 64px; color: var(--text-main); font-family: var(--font-body); }
+.parent-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.parent-toolbar a { color: var(--text-main); font-size: 13px; font-weight: 600; text-decoration: none; }
+.parent-toolbar button { padding: 12px 18px; font-size: 13px; }
+.parent-form { padding: 40px; background: #fff; border: 1px solid #0B0F19; border-radius: 16px; box-shadow: 5px 5px 0 #0B0F19; overflow-wrap: anywhere; }
+.parent-heading { padding-bottom: 24px; border-bottom: 2px solid #0B0F19; }
+.parent-eyebrow { color: #C2410C; font: 700 11px/1.5 var(--font-mono); letter-spacing: .06em; }
+.parent-heading h1 { font: 700 clamp(28px, 4vw, 40px)/1.12 var(--font-display); letter-spacing: -.035em; margin: 12px 0; }
+.parent-heading p { margin: 0; max-width: 620px; color: #475569; font-size: 14px; line-height: 1.7; }
+.parent-note { margin: 20px 0 4px; padding: 12px 16px; color: #9A3412; background: #FFF7ED; border: 1px solid #FED7AA; border-radius: 8px; font-size: 12px; line-height: 1.6; }
+.parent-section { padding: 24px 0; border-bottom: 1px solid #CBD5E1; }
+.parent-section h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; font: 700 17px/1.4 var(--font-display); }
+.parent-section h2 span { color: #C2410C; font: 700 11px var(--font-mono); }
+.parent-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; row-gap: 20px; }
+.parent-field p { margin: 0; font-size: 12px; font-weight: 600; color: #475569; }
+.parent-line { display: block; min-height: 40px; border-bottom: 1px solid #64748B; }
+.parent-agreement > p { margin: 0 0 24px; font-size: 14px; line-height: 1.8; }
+.parent-agreement a { color: var(--brand-indigo); text-decoration: underline; }
+.parent-footer { padding-top: 20px; font: 500 10px/1.5 var(--font-mono); color: #64748B; }
+@media (max-width: 560px) {
+  .parent-page { margin-top: 20px; }
+  .parent-form { padding: 24px 20px; border-radius: 12px; box-shadow: 3px 3px 0 #0B0F19; }
+  .parent-fields { grid-template-columns: 1fr; }
+  .parent-toolbar button { padding: 10px 12px; font-size: 12px; }
+}
 @media print {
   @page { size: A4; margin: 16mm; }
   :global(html), :global(body) { background: white !important; color: black !important; overflow: visible !important; }
   :global(body > *:not(main)), :global(body > header), :global(body > footer), :global(.dot-pattern), :global(astro-dev-toolbar) { display: none !important; }
-  .parent-form { display: block !important; width: auto; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none !important; transform: none !important; transition: none !important; animation: none !important; background: white; color: black; font-size: 11pt; }
-  .parent-form > button { display: none; }
-  .parent-form h1 { font-size: 19pt; break-after: avoid; }
-  .parent-form__section { break-inside: avoid; color: black; border-color: black; margin-bottom: 12pt; padding-bottom: 8pt; }
-  .parent-form__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .parent-form a { color: black; text-decoration: underline; }
+  :global(#main-content) { padding: 0 !important; margin: 0 !important; }
+  .parent-toolbar { display: none; }
+  .parent-page { width: auto; margin: 0; }
+  .parent-form { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: white; color: black; }
+  .parent-heading { padding-bottom: 12pt; }
+  .parent-heading h1 { font-size: 24pt; }
+  .parent-heading p, .parent-agreement > p { font-size: 10pt; }
+  .parent-note { background: white; color: black; border-color: #64748B; margin-top: 12pt; }
+  .parent-section { break-inside: avoid; padding: 14pt 0; }
+  .parent-section h2 { font-size: 13pt; margin-bottom: 10pt; }
+  .parent-section h2 span, .parent-eyebrow { color: black; }
+  .parent-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12pt; }
+  .parent-line { min-height: 26pt; }
+  .parent-footer { padding-top: 12pt; }
 }
 </style>

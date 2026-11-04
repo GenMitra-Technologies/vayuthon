@@ -839,6 +839,8 @@ export default function DashboardApp() {
             <SquadHub
               user={user}
               team={team}
+              token={token}
+              onTeamUpdated={() => token ? fetchMyTeam(token, 'overview') : undefined}
               feedbackEnabled={projectFeedbackEnabled}
               apiBase={apiBase}
               onGoToRegister={() => setActiveTab('register')}
@@ -856,6 +858,7 @@ export default function DashboardApp() {
               user={user}
               onTeamUpdated={() => {
                 if (token) {
+                  fetchMe(token);
                   fetchMyTeam(token, 'team');
                   fetchMyTeam(token, 'overview');
                 }

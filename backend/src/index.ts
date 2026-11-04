@@ -1,3 +1,4 @@
+import { teamJoinRouter } from './routes/team-join.ts';
 import { memberConsentRouter } from './routes/member-consent.ts';
 import { privacyRouter } from './routes/privacy.ts';
 import { Hono } from 'hono';
@@ -145,6 +146,7 @@ app.route('/api/auth', authRouter);
 app.route('/api/privacy', privacyRouter);
 app.route('/api/consent', memberConsentRouter);
 app.route('/api/squad', squadRouter);
+app.route('/api/team-join', teamJoinRouter);
 app.route('/api/judge', judgeRouter);
 app.route('/api/mentor', mentorRouter);
 app.route('/api/volunteer', volunteerRouter);

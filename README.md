@@ -209,3 +209,23 @@ The `/event-feedback` page supports anonymous feedback and optional contact shar
 ## Jury Rounds & Winners
 
 Judging now uses separate floor and final rounds. Floor scores choose finalists; a shared final panel receives fresh scorecards, and only final scores determine the winner ranking. Administrators close rounds, confirm finalists, record decisions, lock winners, and publish results through **Jury Rounds & Winners**. Existing scorecards are preserved in a read-only legacy round. See the [organizer guide and migration notes](docs/jury-workflow.md).
+
+### Joining a squad with a team code
+
+- Captains open **Team Details → Team invitations** to generate, regenerate, or disable a code and approve/reject requests. Regeneration invalidates the old code; disabling stops new requests. Pending requests remain available for review.
+- Existing teammates can copy the current code in Team Details, but cannot change it or review applicants.
+- A signed-in builder without a team opens **Squad → Have a team code?**, previews the team, provides their participant details, and requests to join. They can refresh or cancel their request. Only one pending request is allowed per event.
+- Approval adds the participant atomically, subject to the event registration window and roster limit. Personal consent remains pending; the member confirms through My Privacy or receives a consent link from the captain.
+- Joining by code never moves an existing member, creates a payment, or adjusts a fee. Existing members use the captain-managed transfer flow described below. Paid per-participant fee adjustments require event staff. Existing per-team payment status remains in effect.
+
+Release prerequisite: apply `supabase/migrations/20261104032042_team_join_codes.sql` before deploying the updated API and frontend. The join API requires the configured Supabase database; it fails closed in mock-only mode. Database verification uses a disposable local PostgreSQL database (`node --test backend/test/team-join-db.test.mjs`) and never linked production credentials.
+
+### Captain team management
+
+Team Details includes a collapsible **Manage team** panel. Captains can update the team name, registered challenge and track; remove a teammate; propose captaincy handover; or request a member move using the destination team's join code.
+
+A handover completes only when the proposed adult captain accepts with confirmed personal consent and an adult declaration in My Privacy. The previous captain remains a regular team member; the old join code is disabled. A member transfer keeps the person on the source roster until they accept and the destination captain approves. The existing participant ID, consent and guardian history are retained; entry/confirmation links are rotated or invalidated. Source minimum size and destination capacity are checked again when approving.
+
+Changes close with registration and require staff assistance after attendance or competition records exist. Track changes with assigned staff, removal of minors with guardian records, and paid per-participant roster changes also require staff. Removing a member preserves their login and consent ledger and issues no refund. Team payments remain attached to their original teams. Management actions are recorded in a server-only audit table.
+
+Release prerequisite: apply `supabase/migrations/20261104033405_captain_team_management.sql` after the team-join migration, before deploying the updated API/frontend. Tests replay the full migration history locally; no production migration is applied by these tests.

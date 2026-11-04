@@ -1,5 +1,7 @@
-import MemberLinks from '../../privacy/MemberLinks';
-import React, { useState } from 'react';
+import MemberActions from './MemberActions';
+import TeamManagement from './TeamManagement';
+import TeamJoin from './TeamJoin';
+import React, { useEffect, useState } from 'react';
 import type { TeamData, AuthUser, TeamParticipant } from '../types';
 import {
   validateFullName,
@@ -18,7 +20,18 @@ interface TeamWorkspaceProps {
 }
 
 export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamUpdated }: TeamWorkspaceProps) {
-  const [createdLinks, setCreatedLinks] = useState<any[]>([]);
+  const [memberLinks, setMemberLinks] = useState<Record<string, string>>({});
+  const [generatingLink, setGeneratingLink] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMemberLinks({});
+  }, [team?.id]);
+
+  useEffect(() => {
+    const refresh = () => onTeamUpdated?.();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [onTeamUpdated]);
   const [editingMember, setEditingMember] = useState<TeamParticipant | null>(null);
   const [isAddingMember, setIsAddingMember] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -62,6 +75,35 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
   const isMemberSelf = (m: TeamParticipant | null) => {
     if (!m || !cleanUserEmail || !m.email) return false;
     return cleanUserEmail === m.email.trim().toLowerCase();
+  };
+
+  const shareConsentLink = async (member: TeamParticipant) => {
+    setErrorMsg('');
+    setSuccessMsg('');
+    setGeneratingLink(member.id);
+    try {
+      let linkToken = memberLinks[member.id];
+      if (!linkToken) {
+        const authToken = token || localStorage.getItem('vayuthon_token');
+        const res = await fetch(`${apiBase}/api/consent/members/${member.id}/link`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${authToken}` },
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success || !data.link?.token) {
+          onTeamUpdated?.();
+          throw new Error(data.error || 'Unable to generate consent link.');
+        }
+        linkToken = data.link.token;
+        setMemberLinks(links => ({ ...links, [member.id]: linkToken }));
+      }
+      await navigator.clipboard.writeText(`${window.location.origin}/confirm/${linkToken}`);
+      setSuccessMsg(`Consent link copied for ${member.name}. Ask them to confirm for themselves.`);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Unable to copy consent link. Please try again.');
+    } finally {
+      setGeneratingLink(null);
+    }
   };
 
   const startEdit = (member: TeamParticipant) => {
@@ -246,7 +288,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
         throw new Error(data.error || 'Failed to add teammate to squad.');
       }
 
-      if (data.memberLink) setCreatedLinks(v => [...v, data.memberLink]);
+      if (data.memberLink?.token) setMemberLinks(links => ({ ...links, [data.memberLink.participantId]: data.memberLink.token }));
       setSuccessMsg(`Added ${addName} to the squad roster!`);
       setIsAddingMember(false);
       setAddName('');
@@ -264,8 +306,6 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
 
   return (
     <section className="dash-card">
-      {isCaptain && <MemberLinks key={createdLinks.length} teamId={team.id} apiBase={apiBase} token={token} initialLinks={createdLinks} />}
-      <p><a href="/parent-form" target="_blank" rel="noreferrer">Parent form (for players under 18)</a></p>
 
       {/* Squad Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
@@ -274,8 +314,8 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
           <h2 className="dash-panel-title">{team.teamName}</h2>
           <p className="dash-subtitle">
             {isCaptain
-              ? 'Manage your squad roster, correct participant profiles, and assign team responsibilities.'
-              : 'View your squad roster. You can update your own personal profile below. Teammate profiles can be updated by your squad captain.'}
+              ? 'Your teammates, consent status, and team settings in one place.'
+              : 'View your teammates and update your own details. Your captain manages the team.'}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -338,6 +378,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
         {participants.map((member) => {
           const isSelf = isMemberSelf(member);
           const canEditThisMember = isCaptain || isSelf;
+          const consentPending = member.confirmationStatus !== 'confirmed';
 
           return (
             <div
@@ -407,18 +448,35 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
                   fontWeight: 700,
                   padding: '3px 8px',
                   borderRadius: '5px',
-                  background: member.checkedInAt ? '#DCFCE7' : '#F1F5F9',
-                  color: member.checkedInAt ? '#15803D' : '#64748B',
-                  border: `1px solid ${member.checkedInAt ? '#86EFAC' : '#CBD5E1'}`,
+                  background: consentPending ? '#FFF7ED' : member.checkedInAt ? '#DCFCE7' : '#F1F5F9',
+                  color: consentPending ? '#C2410C' : member.checkedInAt ? '#15803D' : '#64748B',
+                  border: `1px solid ${consentPending ? '#FED7AA' : member.checkedInAt ? '#86EFAC' : '#CBD5E1'}`,
                   textTransform: 'none',
                 }}>
-                  {member.checkedInAt ? '✓ Checked In' : 'Pending Arrival'}
+                  {consentPending ? 'Consent pending' : member.checkedInAt ? '✓ Checked In' : 'Pending Arrival'}
                 </span>
               </div>
 
               {/* Column 4: Edit Details Action */}
-              <div style={{ minWidth: '110px', textAlign: 'right' }}>
-                {canEditThisMember ? (
+              <div className="team-member-row-actions" style={{ minWidth: '110px', textAlign: 'right' }}>
+                {consentPending ? (
+                  isSelf ? (
+                    <a href="#privacy" className="btn-builder-white" style={{ padding: '5px 12px', fontSize: '11.5px', fontWeight: 700, borderRadius: '6px' }}>
+                      Confirm consent
+                    </a>
+                  ) : isCaptain ? (
+                    <button
+                      type="button"
+                      className="btn-builder-white"
+                      style={{ padding: '5px 12px', fontSize: '11.5px', fontWeight: 700, borderRadius: '6px' }}
+                      disabled={generatingLink !== null}
+                      onClick={() => shareConsentLink(member)}
+                      aria-label={`Copy consent link for ${member.name}`}
+                    >
+                      {generatingLink === member.id ? 'Copying…' : 'Copy link'}
+                    </button>
+                  ) : <span style={{ fontSize: '11px', color: '#64748B' }}>Ask captain for link</span>
+                ) : canEditThisMember ? (
                   <button
                     type="button"
                     onClick={() => startEdit(member)}
@@ -438,10 +496,22 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
                     Captain only
                   </span>
                 )}
+                {isCaptain && !member.isCaptain && member.email.trim().toLowerCase() !== cleanCaptainEmail && (
+                  <MemberActions team={team} member={member} apiBase={apiBase} token={token} onUpdated={onTeamUpdated} onMessage={setSuccessMsg} />
+                )}
               </div>
             </div>
           );
         })}
+      </div>
+
+      <div className="team-workspace-tools">
+        <TeamJoin apiBase={apiBase} token={token} user={user} teamId={team.id} canManage={isCaptain} onUpdated={onTeamUpdated} />
+        <TeamManagement team={team} user={user} token={token} apiBase={apiBase} onUpdated={onTeamUpdated} />
+      </div>
+      <div className="team-parent-note">
+        <div><strong>Participants under 18</strong><p>Bring a signed parent or guardian permission form.</p></div>
+        <a href="/parent-form" target="_blank" rel="noreferrer">Open parent form ↗</a>
       </div>
 
       {/* Edit Member Modal */}
