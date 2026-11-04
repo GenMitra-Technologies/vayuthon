@@ -8,6 +8,7 @@ interface Props {
   noindex?: boolean;
   privatePage?: boolean;
   image?: string;
+  extraStructuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
 }
 
 const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
@@ -18,6 +19,7 @@ const {
   noindex = false,
   privatePage = false,
   image = '/banners/hero-venue-partner-v3.webp',
+  extraStructuredData,
 } = Astro.props;
 
 const configuredSiteUrl = import.meta.env.PUBLIC_SITE_URL || 'https://vayuthon.genmitra.com';
@@ -61,6 +63,24 @@ const structuredData = {
       },
       inLanguage: 'en-IN',
     },
+    ...(!isHomePage && !noindex ? [{
+      '@type': 'BreadcrumbList',
+      '@id': `${canonicalUrl}#breadcrumb`,
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Home',
+          item: `${siteUrl}/`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: title.split('—')[0].split('|')[0].trim(),
+          item: canonicalUrl,
+        },
+      ],
+    }] : []),
     ...(isHomePage ? [{
       '@type': 'Event',
       '@id': `${siteUrl}/#event`,
@@ -93,6 +113,7 @@ const structuredData = {
       },
       organizer: { '@id': `${siteUrl}/#organization` },
     }] : []),
+    ...(extraStructuredData ? (Array.isArray(extraStructuredData) ? extraStructuredData : [extraStructuredData]) : []),
   ],
 };
 ---
@@ -103,7 +124,12 @@ const structuredData = {
   <meta charset="UTF-8" />
   {privatePage && <meta name="referrer" content="no-referrer" />}
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B0F19" />
+  <meta name="color-scheme" content="light" />
+  <meta name="author" content="GenMitra Innovations LLP" />
   <link rel="icon" type="image/png" href="/brand/favicon.png" />
+  <link rel="icon" type="image/svg+xml" href="/brand/vayuthon-logo.svg" />
+  <link rel="apple-touch-icon" href="/brand/favicon.png" />
   <title>{title}</title>
   <meta name="description" content={description} />
   <meta name="robots" content={robots} />
@@ -116,13 +142,14 @@ const structuredData = {
   <meta property="og:url" content={canonicalUrl} />
   <meta property="og:image" content={socialImage} />
   <meta property="og:image:alt" content="VAYUTHON 2026 open innovation hackathon" />
-  {image === '/banners/hero-venue-partner-v3.webp' && <meta property="og:image:width" content="1672" />}
-  {image === '/banners/hero-venue-partner-v3.webp' && <meta property="og:image:height" content="941" />}
-  {image === '/banners/hero-venue-partner-v3.webp' && <meta property="og:image:type" content="image/webp" />}
+  <meta property="og:image:width" content="1672" />
+  <meta property="og:image:height" content="941" />
+  <meta property="og:image:type" content="image/webp" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content={title} />
   <meta name="twitter:description" content={description} />
   <meta name="twitter:image" content={socialImage} />
+  <meta name="twitter:image:alt" content="VAYUTHON 2026 open innovation hackathon" />
   {!noindex && <script type="application/ld+json" set:html={JSON.stringify(structuredData)}></script>}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

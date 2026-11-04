@@ -4,11 +4,27 @@ import { eventData } from '../data/event';
 
 const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
 const sparksLabel = eventData.innovation?.sparksLabel || 'Inspiration Sparks';
+
+const aboutStructuredData = {
+  '@type': 'AboutPage',
+  'name': 'About VAYUTHON 2026 — The Open Innovation Movement',
+  'description': 'Learn about VAYUTHON 2026, organized by GenMitra Innovations LLP and hosted at Chalapathi University, Mothadaka, Guntur, AP.',
+  'mainEntity': {
+    '@type': 'Event',
+    'name': 'VAYUTHON 2026',
+    'organizer': {
+      '@type': 'Organization',
+      'name': 'GenMitra Innovations LLP',
+      'url': 'https://vayuthon.genmitra.com'
+    }
+  }
+};
 ---
 
 <Layout 
   title="About VAYUTHON 2026 — The Open Innovation Movement"
   description="Learn about VAYUTHON 2026, organized by GenMitra Innovations LLP and hosted at Chalapathi University, Mothadaka, Guntur, AP."
+  extraStructuredData={aboutStructuredData}
 >
   <!-- Page Hero -->
   <section class="page-hero">

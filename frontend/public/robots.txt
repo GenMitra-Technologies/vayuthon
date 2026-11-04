@@ -1,4 +1,22 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /dashboard
+Disallow: /dashboard/
+Disallow: /desk/
+Disallow: /login
+Disallow: /login/
+Disallow: /register
+Disallow: /register/
+Disallow: /email-preview
+Disallow: /email-preview/
+Disallow: /confirm/
+Disallow: /feedback
+Disallow: /feedback/
+Disallow: /college-portal
+Disallow: /college-portal/
+Disallow: /parent-form
+Disallow: /parent-form/
 
 Sitemap: https://vayuthon.genmitra.com/sitemap.xml

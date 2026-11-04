@@ -1,10 +1,24 @@
 ---
 import Layout from '../layouts/Layout.astro';
+
+const contactStructuredData = {
+  '@type': 'ContactPage',
+  'name': 'Contact & Helpdesk — VAYUTHON 2026',
+  'description': 'Contact student coordinators, campus helpdesk, and technical support for VAYUTHON 2026 at Chalapathi University, Mothadaka, Guntur, AP.',
+  'mainEntity': {
+    '@type': 'Organization',
+    'name': 'VAYUTHON 2026 Organizing Committee',
+    'email': 'vayuthon@genmitra.com',
+    'telephone': '+91-7399994699',
+    'url': 'https://vayuthon.genmitra.com/contact'
+  }
+};
 ---
 
 <Layout 
   title="Contact & Helpdesk — VAYUTHON 2026"
   description="Contact student coordinators, campus helpdesk, and technical support for VAYUTHON 2026 at Chalapathi University, Mothadaka, Guntur, AP."
+  extraStructuredData={contactStructuredData}
 >
   <!-- Page Hero -->
   <section class="page-hero">

@@ -21,7 +21,11 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B0F19" />
+  <meta name="color-scheme" content="light" />
   <link rel="icon" type="image/png" href="/brand/favicon.png" />
+  <link rel="icon" type="image/svg+xml" href="/brand/vayuthon-logo.svg" />
+  <link rel="apple-touch-icon" href="/brand/favicon.png" />
   <title>{title}</title>
   <meta name="description" content={description} />
   <meta name="robots" content="noindex, nofollow, noarchive" />

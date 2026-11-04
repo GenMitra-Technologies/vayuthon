@@ -1,10 +1,26 @@
 ---
 import Layout from '../layouts/Layout.astro';
+
+const venueStructuredData = {
+  '@type': 'Place',
+  'name': 'Chalapathi University',
+  'description': 'Host venue for VAYUTHON 2026, offering campus hackathon space, stage auditorium, and student builder facilities.',
+  'address': {
+    '@type': 'PostalAddress',
+    'streetAddress': 'Chalapathi University Campus, AR Nagar',
+    'addressLocality': 'Mothadaka, Guntur',
+    'addressRegion': 'Andhra Pradesh',
+    'postalCode': '522016',
+    'addressCountry': 'IN'
+  },
+  'hasMap': 'https://maps.google.com/?q=Chalapathi+University+Mothadaka+Guntur'
+};
 ---
 
 <Layout 
   title="Venue & Travel Guide — VAYUTHON 2026"
   description="Campus directions, transit instructions from Guntur and Vijayawada, and venue details for Chalapathi University at Mothadaka, Guntur, AP."
+  extraStructuredData={venueStructuredData}
 >
   <!-- Page Hero -->
   <section class="page-hero">
