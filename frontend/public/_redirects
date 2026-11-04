@@ -24,4 +24,18 @@
 /shipping       /shipping/                   301
 /parent-form    /parent-form/                301
 
+# Additional canonical public and guide routes
+/tracks                      /tracks/  301
+/coordinators                /coordinators/  301
+/about-the-event             /about-the-event/  301
+/sponsors                    /sponsors/  301
+/showcase                    /showcase/  301
+/live                        /live/  301
+/verify                      /verify/  301
+/event-feedback              /event-feedback/  301
+/hackathon-in-guntur         /hackathon-in-guntur/  301
+/hardware-hackathon-india    /hardware-hackathon-india/  301
+/how-to-register             /how-to-register/  301
+/what-to-bring               /what-to-bring/  301
+
 /confirm/*      /confirm/member/index.html  200

@@ -24,6 +24,7 @@ const tracksStructuredData = hasTracks ? {
 <Layout 
   title={pageTitle}
   description={pageDescription}
+  noindex={!hasTracks}
   robots={hasTracks ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' : 'noindex, follow'}
   extraStructuredData={tracksStructuredData}
 >

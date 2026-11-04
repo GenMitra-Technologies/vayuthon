@@ -13,6 +13,8 @@
  * - No unsafe innerHTML injection.
  */
 
+import { eventData } from '../data/event.ts';
+
 import {
   formatCalendarDate,
   formatCalendarDateShort,
@@ -225,7 +227,8 @@ export function getRegistrationCountdownState(
  */
 export function formatEventDateDisplay(eventDate = '2026-12-19', eventDateDisplay?: string) {
   const full = eventDateDisplay || formatCalendarDate(eventDate);
-  const short = formatCalendarDateShort(eventDate);
+  // Preserve an explicitly configured range instead of collapsing it to the start day.
+  const short = eventDateDisplay || formatCalendarDateShort(eventDate);
   return {
     full,
     short,
@@ -341,7 +344,13 @@ export function applyConfigToDOM(
   }
 
   // 2. Dates & Duration
-  const dateInfo = formatEventDateDisplay(cfg.eventDate, cfg.eventDateDisplay);
+  // The API can send a single-day label even for the published two-day event.
+  const publishedStartDay = eventData.dates.start.slice(0, 10);
+  const singleDayLabel = cfg.eventDate ? formatCalendarDate(cfg.eventDate) : '';
+  const dateLabel = (!cfg.eventDate || cfg.eventDate === publishedStartDay) &&
+    (!cfg.eventDateDisplay || cfg.eventDateDisplay === singleDayLabel)
+    ? eventData.dates.display : cfg.eventDateDisplay;
+  const dateInfo = formatEventDateDisplay(cfg.eventDate, dateLabel);
   const durInfo = formatDurationDisplay(cfg.durationHours);
 
   setText('[data-cfg="pill-date-duration"]', `${dateInfo.short} ${durInfo.pill}`);

@@ -1,12 +1,11 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { formatCalendarDate, formatCalendarDateShort } from '../utils/timezone';
 import { eventData } from '../data/event';
 
-const eventDateDisplay = formatCalendarDate('2026-12-19');
-const eventDateShort = formatCalendarDateShort('2026-12-19');
+const eventDateDisplay = eventData.dates.display;
+const eventDateShort = eventData.dates.display;
 
-const closesAt = new Date('2026-12-15T23:59:00+05:30');
+const closesAt = new Date(eventData.registration.closesAt);
 const now = new Date();
 const diffMs = Math.max(0, closesAt.getTime() - now.getTime());
 const initialDays = String(Math.floor(diffMs / (1000 * 60 * 60 * 24))).padStart(2, '0');
@@ -16,7 +15,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
 ---
 
 <Layout
-  title="VAYUTHON 2026 | 24-Hour Open Hackathon in Guntur"
+  title="VAYUTHON 2026 | Hackathon in Guntur, 19–20 December"
   description="24-hour hackathon at Chalapathi University, Guntur, 19–20 Dec 2026. ₹999 per squad. Hardware and software innovation. Registration open, closes 15 Dec."
   image="/brand/og-home.png"
   imageAlt="VAYUTHON 2026: 24-Hour Open Innovation Hackathon at Chalapathi University, Guntur"
@@ -96,7 +95,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
             </div>
           </div>
           <span class="countdown-schedule" id="registrationCountdownSchedule">Registration open, closes 15 Dec 2026</span>
-          <span class="countdown-sub" style="font-size: 11px; opacity: 0.8; display: block; margin-top: 3px;">Event starts 8 AM, 19 Dec</span>
+          <span class="countdown-sub" style="font-size: 11px; opacity: 0.8; display: block; margin-top: 3px;">Event starts 9 AM, 19 Dec</span>
         </div>
 
         <div class="enroll-col-actions">
@@ -331,7 +330,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
           <span class="how-num">02</span>
           <div class="how-body">
             <strong>24-Hour Build</strong>
-            <span>8 AM on 19 Dec to 9 AM on 20 Dec</span>
+            <span>9 AM on 19 Dec to 9 AM on 20 Dec</span>
           </div>
         </div>
         <div class="how-divider" aria-hidden="true">&rarr;</div>
@@ -387,7 +386,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
         <div class="journey-step">
           <span class="journey-step-num">STEP 03</span>
           <h4>24-Hour Rapid Sprint</h4>
-          <p>Build without interruption (8 AM on 19 Dec to 9 AM on 20 Dec), followed by finale and awards. Access on-site technical mentors for hardware debugging, architecture, and code reviews.</p>
+          <p>Build without interruption (9 AM on 19 Dec to 9 AM on 20 Dec), followed by finale and awards. Access on-site technical mentors for hardware debugging, architecture, and code reviews.</p>
         </div>
 
         <div class="journey-step">

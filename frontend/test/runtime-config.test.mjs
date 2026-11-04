@@ -214,6 +214,12 @@ describe('VAYUTHON Runtime Database-Driven Frontend', () => {
       assert.equal(dateInfo.workbench, '19 DECEMBER 2026');
     });
 
+    it('preserves configured multi-day date ranges', () => {
+      const dateInfo = formatEventDateDisplay('2026-12-19', '19–20 December 2026');
+      assert.equal(dateInfo.short, '19–20 December 2026');
+      assert.equal(dateInfo.full, '19–20 December 2026');
+    });
+
     it('shows exact start/end times as To be announced while timeStatus is tba', () => {
       const timeInfo = formatTimeAnnouncement('tba', null, null, null);
       assert.equal(timeInfo.pill, 'Time: To be announced');
@@ -335,14 +341,14 @@ describe('VAYUTHON Runtime Database-Driven Frontend', () => {
 
       // Verify fields
       assert.equal(mockDoc.querySelector('[data-cfg="hero-tagline"]').textContent, 'Innovation at the speed of wind.');
-      assert.equal(mockDoc.querySelector('[data-cfg="pill-date-duration"]').textContent, '19 Dec 2026 (24 Hours)');
+      assert.equal(mockDoc.querySelector('[data-cfg="pill-date-duration"]').textContent, '19–20 December 2026 (24 Hours)');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-time"]').textContent, 'Time: To be announced');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-venue"]').textContent, 'Chalapathi University, AP');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-fee"]').textContent, '₹999 / Team');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Closed');
       assert.equal(mockDoc.querySelector('[data-cfg="reg-cta-text"]').textContent, 'Registration Closed');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-status"]').textContent, 'REGISTRATION_CLOSED');
-      assert.equal(mockDoc.querySelector('[data-cfg="wb-event-date"]').textContent, '19 DECEMBER 2026');
+      assert.equal(mockDoc.querySelector('[data-cfg="wb-event-date"]').textContent, '19–20 DECEMBER 2026');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-timezone"]').textContent, 'ASIA/KOLKATA (IST, UTC+05:30)');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-duration"]').textContent, '24 HOURS NON-STOP');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-fee"]').textContent, '₹999 (TEAM OR SOLO)');

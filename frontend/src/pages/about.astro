@@ -1,20 +1,12 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { eventData } from '../data/event';
+import { siteUrl } from '../data/site';
 
 const aboutStructuredData = {
   '@type': 'AboutPage',
   'name': 'About the Hackathon | VAYUTHON 2026',
   'description': 'About VAYUTHON 2026: 24-hour open innovation hackathon organized by GenMitra Innovations LLP at Chalapathi University, Mothadaka, Guntur, AP.',
-  'mainEntity': {
-    '@type': 'Event',
-    'name': 'VAYUTHON 2026',
-    'organizer': {
-      '@type': 'Organization',
-      'name': 'GenMitra Innovations LLP',
-      'url': 'https://vayuthon.genmitra.com'
-    }
-  }
+  'mainEntity': { '@id': `${siteUrl}/#event` },
 };
 ---
 

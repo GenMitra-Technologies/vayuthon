@@ -84,7 +84,7 @@ export const eventData: EventData = {
   name: 'VAYUTHON 2026',
   tagline: '24-Hour Open Innovation Hackathon',
   dates: {
-    start: '2026-12-19T08:00:00+05:30',
+    start: '2026-12-19T09:00:00+05:30',
     end: '2026-12-20T09:00:00+05:30',
     display: '19–20 December 2026',
     year: 2026,

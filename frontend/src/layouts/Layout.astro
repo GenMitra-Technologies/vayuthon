@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { siteUrl } from '../data/site';
 import { eventData, hasTracks } from '../data/event';
 
 interface Props {
@@ -32,11 +33,11 @@ const {
   extraStructuredData,
 } = Astro.props;
 
-const configuredSiteUrl = import.meta.env.PUBLIC_SITE_URL || 'https://vayuthon.genmitra.com';
-const siteUrl = configuredSiteUrl.replace(/\/+$/, '');
-const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
+const canonicalPath = Astro.url.pathname === '/' ? '/' : `${Astro.url.pathname.replace(/\/+$/, '')}/`;
+const canonicalUrl = new URL(canonicalPath, `${siteUrl}/`).toString();
 const socialImage = new URL(image, `${siteUrl}/`).toString();
 const robots = robotsProp || (noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
+const isIndexable = !noindex && !/(?:^|[,\s])(?:noindex|none)(?:$|[,\s])/i.test(robots);
 const isHomePage = Astro.url.pathname === '/';
 const pageTitleClean = title.split('—')[0].split('|')[0].trim();
 const structuredData = {
@@ -48,12 +49,12 @@ const structuredData = {
       name: 'GenMitra Innovations LLP',
       url: siteUrl,
       logo: `${siteUrl}/brand/vayuthon-logo.svg`,
-      email: 'vayuthon@genmitra.com',
-      telephone: '+91 7399994699',
+      email: eventData.contacts.helpdeskEmail,
+      telephone: eventData.contacts.helpdeskPhone,
       contactPoint: [{
         '@type': 'ContactPoint',
-        telephone: '+91 7399994699',
-        email: 'vayuthon@genmitra.com',
+        telephone: eventData.contacts.helpdeskPhone,
+        email: eventData.contacts.helpdeskEmail,
         contactType: 'customer support',
         areaServed: 'IN',
       }],
@@ -81,7 +82,7 @@ const structuredData = {
       },
       inLanguage: 'en-IN',
     },
-    ...(!isHomePage && !noindex ? [{
+    ...(!isHomePage && isIndexable ? [{
       '@type': 'BreadcrumbList',
       '@id': `${canonicalUrl}#breadcrumb`,
       itemListElement: [
@@ -103,7 +104,7 @@ const structuredData = {
       '@type': 'Event',
       '@id': `${siteUrl}/#event`,
       name: 'VAYUTHON 2026',
-      description: '24-hour open innovation hackathon at Chalapathi University, Guntur, 19–20 Dec 2026. Build hardware & software. ₹999 per squad.',
+      description: `${eventData.tagline} at ${eventData.venue.name}, ${eventData.venue.city}, ${eventData.dates.display}. Build hardware & software. ${eventData.squad.feeDisplay} per squad.`,
       url: `${siteUrl}/`,
       image: `${siteUrl}/brand/og-home.png`,
       startDate: eventData.dates.start,
@@ -115,7 +116,7 @@ const structuredData = {
         name: eventData.venue.name,
         address: {
           '@type': 'PostalAddress',
-          streetAddress: eventData.venue.fullAddress,
+          streetAddress: eventData.venue.campus,
           addressLocality: eventData.venue.city,
           addressRegion: eventData.venue.state,
           postalCode: eventData.venue.pincode,
@@ -125,11 +126,12 @@ const structuredData = {
       offers: {
         '@type': 'Offer',
         name: `Squad registration (${eventData.squad.minSize}–${eventData.squad.maxSize} participants)`,
-        url: `${siteUrl}/dashboard?action=register`,
+        url: `${siteUrl}/dashboard/?action=register`,
         price: eventData.squad.fee,
         priceCurrency: 'INR',
-        availability: 'https://schema.org/InStock',
-        validThrough: '2026-12-15T23:59:00+05:30',
+        availability: eventData.registration.status === 'REGISTRATION_OPEN' && Date.now() < Date.parse(eventData.registration.closesAt)
+          ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+        validThrough: eventData.registration.closesAt,
       },
       organizer: { '@id': `${siteUrl}/#organization` },
     }] : []),
@@ -172,7 +174,7 @@ const structuredData = {
   <meta name="twitter:image" content={socialImage} />
   <meta name="twitter:image:alt" content={imageAlt} />
   {preloadImage && <link rel="preload" as="image" href={preloadImage} type="image/webp" fetchpriority="high" />}
-  {!noindex && <script type="application/ld+json" set:html={JSON.stringify(structuredData)}></script>}
+  {isIndexable && <script type="application/ld+json" set:html={JSON.stringify(structuredData)}></script>}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -267,7 +269,7 @@ const structuredData = {
           <li id="headerNavLiveItem">
             <a href="/live/" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--text-main);">
               <span id="headerNavLiveDot" style="display: none; width: 7px; height: 7px; border-radius: 50%; background: #DC2626; box-shadow: 0 0 8px rgba(220, 38, 38, 0.8); animation: footerDotPulse 1.8s infinite ease-in-out;"></span>
-              <span id="headerNavLiveText">Live Stream (starts 19 Dec, 8 AM)</span>
+              <span id="headerNavLiveText">Live Stream (starts 19 Dec, 9 AM)</span>
             </a>
           </li>
           <li class="nav-dropdown-item">
@@ -423,7 +425,7 @@ const structuredData = {
         <li><a href="/guidelines/">Guidelines</a></li>
         <li id="mobileDrawerLiveItem">
           <a href="/live/" style="display: flex; align-items: center; justify-content: space-between;">
-            <span id="mobileDrawerLiveText">Live Stream (starts 19 Dec, 8 AM)</span>
+            <span id="mobileDrawerLiveText">Live Stream (starts 19 Dec, 9 AM)</span>
             <span id="mobileDrawerLiveBadge" style="display: none; font-size: 10px; font-weight: 800; color: #DC2626; background: #FEE2E2; padding: 2px 8px; border-radius: 9999px; align-items: center; gap: 4px;">
               <span style="width: 6px; height: 6px; border-radius: 50%; background: #DC2626; display: inline-block;"></span>
               LIVE
@@ -541,7 +543,7 @@ const structuredData = {
           </div>
           
           <p class="footer-brand-desc">
-            India's premier 24-hour open-architecture hackathon. Software, hardware, and robotics innovation without restrictions.
+            A 24-hour open innovation hackathon in Guntur. Software, hardware, and robotics innovation without restrictions.
           </p>
 
           <div class="footer-live-badge">
@@ -581,7 +583,7 @@ const structuredData = {
               <li><a href="/schedule/">Schedule</a></li>
               <li><a href="/guidelines/">Guidelines</a></li>
               <li><a href="/showcase/">Showcase & Expo</a></li>
-              <li><a href="/live/">Live Stream (starts 19 Dec, 8 AM)</a></li>
+              <li><a href="/live/">Live Stream (starts 19 Dec, 9 AM)</a></li>
               <li><a href="/verify/">Verify Credentials</a></li>
             </ul>
           </div>
