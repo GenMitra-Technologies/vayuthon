@@ -6638,25 +6638,28 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { error } = await this.client
         .from('leaderboard_config')
-        .upsert({
-          edition_slug: updated.editionSlug,
-          size_threshold: updated.sizeThreshold,
-          points_per_verified_participant: updated.pointsPerVerifiedParticipant,
-          points_per_idea_submission: updated.pointsPerIdeaSubmission,
-          points_per_attendance_confirmation: updated.pointsPerAttendanceConfirmation,
-          min_verified_to_appear: updated.minVerifiedToAppear,
-          target_registrations: updated.targetRegistrations,
-          frozen: updated.frozen,
-          frozen_at: updated.frozen ? new Date().toISOString() : null,
-          public_display_mode: updated.publicDisplayMode,
-          public_display_label: updated.publicDisplayLabel,
-          show_rank_numbers_in_top10: updated.showRankNumbersInTop10,
-          spotlight_college_id: updated.spotlightCollegeId,
-          spotlight_headline: updated.spotlightHeadline,
-          spotlight_text: updated.spotlightText,
-          spotlight_image_url: updated.spotlightImageUrl,
-          updated_at: new Date().toISOString(),
-        });
+        .upsert(
+          {
+            edition_slug: updated.editionSlug,
+            size_threshold: updated.sizeThreshold,
+            points_per_verified_participant: updated.pointsPerVerifiedParticipant,
+            points_per_idea_submission: updated.pointsPerIdeaSubmission,
+            points_per_attendance_confirmation: updated.pointsPerAttendanceConfirmation,
+            min_verified_to_appear: updated.minVerifiedToAppear,
+            target_registrations: updated.targetRegistrations,
+            frozen: updated.frozen,
+            frozen_at: updated.frozen ? new Date().toISOString() : null,
+            public_display_mode: updated.publicDisplayMode,
+            public_display_label: updated.publicDisplayLabel,
+            show_rank_numbers_in_top10: updated.showRankNumbersInTop10,
+            spotlight_college_id: updated.spotlightCollegeId,
+            spotlight_headline: updated.spotlightHeadline,
+            spotlight_text: updated.spotlightText,
+            spotlight_image_url: updated.spotlightImageUrl,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'edition_slug' }
+        );
       if (error) throw new Error(`Failed to update config: ${error.message}`);
     } else {
       Object.assign(mockStorage.leaderboardConfig, {
@@ -7501,14 +7504,17 @@ export class DatabaseService {
       if (this.isLive && this.client) {
         await this.client
           .from('leaderboard_snapshots')
-          .upsert({
-            edition_slug: '2026',
-            snapshot_date: today,
-            snapshot_type: snapshotType,
-            scope: sc,
-            ranked_rows: ranked,
-            created_at: new Date().toISOString(),
-          });
+          .upsert(
+            {
+              edition_slug: '2026',
+              snapshot_date: today,
+              snapshot_type: snapshotType,
+              scope: sc,
+              ranked_rows: ranked,
+              created_at: new Date().toISOString(),
+            },
+            { onConflict: 'edition_slug,snapshot_date,scope' }
+          );
       } else {
         const existingIdx = (mockStorage.leaderboardSnapshots as any[]).findIndex(
           (s) => s.snapshot_date === today && s.scope === sc
