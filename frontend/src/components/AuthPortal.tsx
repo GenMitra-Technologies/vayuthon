@@ -14,7 +14,10 @@ interface AuthPortalProps {
 }
 
 export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(() => {
+    const requested = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('mode') : null;
+    return requested === 'login' || requested === 'register' || requested === 'forgot' ? requested : initialMode;
+  });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -367,6 +370,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
               <div>
                 <label className="auth-label">EMAIL ADDRESS</label>
                 <input
+                  maxLength={150}
                   type="email"
                   required
                   value={email}

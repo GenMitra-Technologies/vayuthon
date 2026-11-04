@@ -565,11 +565,11 @@ export const PartnerOnboardInputSchema = z.object({
   state: z.string().max(100).optional().or(z.literal('')),
   principalName: z.string().min(2, 'Principal / Director / HOD name required').max(100).trim(),
   principalDesignation: z.string().min(2, 'Designation required').max(100).trim(),
-  coordinatorName: z.string().min(2, 'Nodal faculty coordinator name required').max(100).trim(),
-  coordinatorEmail: z.string().email('Valid coordinator email required').max(150).trim(),
+  coordinatorName: z.string().min(2, 'Institution SPOC name required').max(100).trim(),
+  coordinatorEmail: z.string().email('Valid SPOC email required').max(150).trim(),
   coordinatorPhone: z.string().min(10, 'Valid 10-digit phone number required').max(15).trim(),
   logoUrl: z.string().url().max(500).optional().or(z.literal('')),
-  logoConsent: z.boolean().refine((val) => val === true, 'Institutional consent is required to display your college name and logo'),
+  logoConsent: z.boolean().default(false),
 });
 export type PartnerOnboardInput = z.infer<typeof PartnerOnboardInputSchema>;
 

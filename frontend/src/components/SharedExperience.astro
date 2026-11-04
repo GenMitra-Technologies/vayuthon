@@ -6,6 +6,8 @@ import '../styles/experience.css';
 <div class="navigation-progress" aria-hidden="true"></div>
 
 <script>
+  import { installFormValidation } from '../utils/form-validation-browser';
+  installFormValidation();
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const running = new Map<Element, Animation>();
   const pending = new Set<HTMLElement>();

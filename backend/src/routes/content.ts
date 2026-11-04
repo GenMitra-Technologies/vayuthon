@@ -371,8 +371,8 @@ All undergraduate and postgraduate engineering squads (1 to 5 members, software/
 
 On-Duty (OD) sanction is granted for verified participants during travel and hackathon days.
 
-For squad registration and partner college guidelines, contact our Nodal Faculty Coordinator:
-Coordinator: {{coordinator_name}} ({{coordinator_email}} / {{coordinator_phone}})
+For squad registration and partner college guidelines, contact our Institution SPOC:
+SPOC: {{coordinator_name}} ({{coordinator_email}} / {{coordinator_phone}})
 
 Approved:
 {{principal_name}}, {{principal_designation}}
@@ -390,9 +390,9 @@ Problem Title: [PROJECT TITLE]
 Dates: 19th & 20th December 2026
 
 Forwarded & Verified:
-{{coordinator_name}}, Nodal Faculty Coordinator`,
+{{coordinator_name}}, Institution SPOC`,
     messagePack: {
-      whatsAppText: `🚀 *Exciting Opportunity for Student Builders of {{college_name}}!* 🚀\n\nOur college is an official Partner College for *VAYUTHON 2026* — India’s 24-hour Open Innovation Hackathon on 19–20 December 2026 at Chalapathi University!\n\n💡 10 Themes (MedTech, Robotics & Drones, AI, Green Energy, Autonomous Systems & more)\n🏆 Spot Cheques, Paid Internships & Grand Trophies\n📜 OD Attendance sanctioned for all participants!\n\n👉 Register under {{college_name}} today:\nhttps://vayuthon.genmitra.com/register\n\nFaculty Coordinator: {{coordinator_name}}`,
+      whatsAppText: `🚀 *Exciting Opportunity for Student Builders of {{college_name}}!* 🚀\n\nOur college is an official Partner College for *VAYUTHON 2026* — India’s 24-hour Open Innovation Hackathon on 19–20 December 2026 at Chalapathi University!\n\n💡 10 Themes (MedTech, Robotics & Drones, AI, Green Energy, Autonomous Systems & more)\n🏆 Spot Cheques, Paid Internships & Grand Trophies\n📜 OD Attendance sanctioned for all participants!\n\n👉 Register under {{college_name}} today:\nhttps://vayuthon.genmitra.com/register\n\nInstitution SPOC: {{coordinator_name}}`,
       noticeBoardText: `INSTITUTIONAL NOTICE BOARD // VAYUTHON 2026 HACKATHON\nAll student developers, engineers, and roboticists are invited to represent {{college_name}} at VAYUTHON 2026 on 19-20 Dec at Chalapathi University. Cash rewards, spot cheques, and state recognition. Contact: {{coordinator_name}} / {{coordinator_phone}}.`,
     },
   });

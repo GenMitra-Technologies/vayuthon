@@ -318,7 +318,7 @@ export default function LeaderboardView() {
             className="btn-builder-white"
             style={{ fontSize: '12.5px', padding: '8px 16px', textDecoration: 'none' }}
           >
-            🔐 Faculty Coordinator Portal
+            🔐 Institution SPOC Portal
           </a>
           <a
             href="/awards"
@@ -429,7 +429,7 @@ export default function LeaderboardView() {
             </div>
             <div style={{ background: '#F8FAFC', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
               <strong style={{ color: '#0B0F19', display: 'block', marginBottom: '4px' }}>Private Faculty Insights:</strong>
-              Nodal faculty coordinators receive private portal access to monitor their own students' progress without public comparison.
+              Institution SPOCs receive private portal access to monitor their own students' progress without public comparison.
             </div>
             <div style={{ background: '#F8FAFC', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
               <strong style={{ color: '#0B0F19', display: 'block', marginBottom: '4px' }}>Builder Points Formula:</strong>
@@ -1081,7 +1081,7 @@ export default function LeaderboardView() {
             Want your college recognized as an Official Partner?
           </h3>
           <p style={{ margin: 0, color: '#94A3B8', fontSize: '14px', maxWidth: '600px', lineHeight: 1.5 }}>
-            Principals and HODs can onboard their campus to receive an official On-Duty (OD) circular pack, customized posters, and private faculty coordinator monitoring.
+            Principals and HODs can onboard their campus to receive an official On-Duty (OD) circular pack, customized posters, and private Institution SPOC monitoring.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>

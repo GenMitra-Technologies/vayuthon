@@ -203,6 +203,7 @@ export default function ParticipantHelpDeskView({ apiBase, team, user }: Partici
                   Your Table / Location #
                 </label>
                 <input
+                  maxLength={50}
                   type="text"
                   required
                   placeholder="e.g. Table 12 or Lab 2"
@@ -218,6 +219,7 @@ export default function ParticipantHelpDeskView({ apiBase, team, user }: Partici
                 Short Summary of the Issue
               </label>
               <input
+                maxLength={150} minLength={3}
                 type="text"
                 required
                 placeholder="e.g. Sensor not communicating with ESP32 board"
@@ -232,6 +234,7 @@ export default function ParticipantHelpDeskView({ apiBase, team, user }: Partici
                 Details & What You Have Tried
               </label>
               <textarea
+                maxLength={1000} minLength={10}
                 required
                 rows={3}
                 placeholder="Share any error messages or steps you have already tried so the mentor can help you faster."

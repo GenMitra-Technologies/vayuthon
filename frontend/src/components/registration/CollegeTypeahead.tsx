@@ -29,6 +29,9 @@ export default function CollegeTypeahead({
   const [searchTerm, setSearchTerm] = useState(value);
   const [results, setResults] = useState<CollegeOption[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchComplete, setSearchComplete] = useState(false);
+  const [retrySearch, setRetrySearch] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
   const [showUnlistedModal, setShowUnlistedModal] = useState(false);
 
@@ -44,6 +47,7 @@ export default function CollegeTypeahead({
   const baseUrl =
     apiBase ||
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
+    import.meta.env.PUBLIC_API_URL ||
     'https://vayuthonapi.genmitra.com';
 
   // Synchronize input when value changes externally (e.g. from captain pre-fill)
@@ -62,32 +66,36 @@ export default function CollegeTypeahead({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch matching colleges as user types
+  // Abort superseded requests so older queries cannot replace newer matches.
   useEffect(() => {
-    if (!isOpen || searchTerm.trim().length === 0) {
-      setResults([]);
+    setResults([]);
+    setSearchError(null);
+    setSearchComplete(false);
+    if (!isOpen || !searchTerm.trim()) {
+      setLoading(false);
       return;
     }
-
+    const controller = new AbortController();
+    setLoading(true);
     const timer = setTimeout(async () => {
-      setLoading(true);
       try {
-        const res = await fetch(`${baseUrl}/api/colleges?q=${encodeURIComponent(searchTerm.trim())}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && Array.isArray(data.colleges)) {
-            setResults(data.colleges);
-          }
+        const response = await fetch(`${baseUrl}/api/colleges?q=${encodeURIComponent(searchTerm.trim())}`, { signal: controller.signal });
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.colleges)) {
+          throw new Error('Unable to search institutions. Please try again.');
         }
-      } catch (err) {
-        console.error('Failed to search colleges', err);
+        if (!controller.signal.aborted) {
+          setResults(data.colleges);
+          setSearchComplete(true);
+        }
+      } catch {
+        if (!controller.signal.aborted) setSearchError('Institution search is unavailable. Please retry or contact the organizing team.');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 200);
-
-    return () => clearTimeout(timer);
-  }, [searchTerm, isOpen, baseUrl]);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [searchTerm, isOpen, baseUrl, retrySearch]);
 
   const handleSelectCollege = (col: CollegeOption) => {
     setSearchTerm(col.name);
@@ -273,9 +281,15 @@ export default function CollegeTypeahead({
             </div>
           )}
 
-          {!loading && results.length === 0 && searchTerm.trim().length > 0 && (
+          {searchError && (
+            <div role="alert" style={{ padding: '12px 14px', fontSize: '12.5px', color: '#b91c1c' }}>
+              {searchError}{' '}
+              <button type="button" onClick={() => setRetrySearch(value => value + 1)}>Retry search</button>
+            </div>
+          )}
+          {!loading && !searchError && searchComplete && results.length === 0 && searchTerm.trim().length > 0 && (
             <div style={{ padding: '12px 14px', fontSize: '12.5px', color: '#64748B' }}>
-              No verified college found matching <strong>"{searchTerm}"</strong>.
+              No approved institution found matching <strong>"{searchTerm}"</strong>. Try the full institution name or city. Newly submitted institutions appear after admin approval.
             </div>
           )}
 
@@ -373,6 +387,7 @@ export default function CollegeTypeahead({
                   COLLEGE / INSTITUTION NAME *
                 </label>
                 <input
+                  maxLength={200} minLength={2}
                   type="text"
                   required
                   value={unlistedName}
@@ -389,6 +404,7 @@ export default function CollegeTypeahead({
                     CITY
                   </label>
                   <input
+                    maxLength={100}
                     type="text"
                     value={unlistedCity}
                     onChange={(e) => setUnlistedCity(e.target.value)}
@@ -402,6 +418,7 @@ export default function CollegeTypeahead({
                     STATE
                   </label>
                   <input
+                    maxLength={100}
                     type="text"
                     value={unlistedState}
                     onChange={(e) => setUnlistedState(e.target.value)}

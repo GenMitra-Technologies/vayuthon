@@ -52,11 +52,6 @@ export default function PartnerOnboardingForm() {
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!logoConsent) {
-      setErrorMsg('Please confirm consent for your college logo to be displayed on the Partner Colleges Wall.');
-      return;
-    }
-
     if (!isNewCollege && !selectedCollege) {
       setErrorMsg('Please select an existing college or choose "My college is not listed".');
       return;
@@ -78,7 +73,7 @@ export default function PartnerOnboardingForm() {
         coordinatorEmail: coordinatorEmail.trim().toLowerCase(),
         coordinatorPhone: coordinatorPhone.trim(),
         milestoneTarget: Number(milestoneTarget) || 25,
-        logoConsent: true,
+        logoConsent,
         logoUrl: logoUrl.trim() || undefined,
       };
 
@@ -154,7 +149,7 @@ export default function PartnerOnboardingForm() {
           <div style={{ fontSize: '24px', marginBottom: '8px' }}>📜</div>
           <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>Ready-to-Print OD Kit</h3>
           <p style={{ margin: 0, fontSize: '13px', color: '#475569', lineHeight: 1.5 }}>
-            Receive pre-drafted On-Duty (OD) approval circulars, student notice board circulars, and custom campus posters.
+            Pre-drafted On-Duty (OD) approval circulars, student notice board circulars, and custom campus posters are available on request.
           </p>
         </div>
         <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', padding: '18px', boxShadow: '4px 4px 0 #0B0F19' }}>
@@ -187,13 +182,19 @@ export default function PartnerOnboardingForm() {
             </p>
           </div>
 
-          <p role="status">Application submitted for review. Organizers will share the faculty portal link after approval.</p>
+          <p role="status">Application submitted for review. After approval, an administrator will create your Institution SPOC account and share sign-in instructions.</p>
           {/* Circular Draft Box */}
           <div style={{ background: '#F8FAFC', border: '1.5px solid #CBD5E1', borderRadius: '12px', padding: '20px', marginBottom: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
               <h3 style={{ fontSize: '14px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
-                📜 Download / Copy Official OD Circular Draft
+                📜 OD Circular Draft — Review Before Issuing
               </h3>
+              <a
+                href={`data:text/plain;charset=utf-8,${encodeURIComponent(successData.circularKit?.circular_draft || '')}`}
+                download="vayuthon-od-circular-draft.txt"
+                className="btn-builder-white"
+                style={{ padding: '6px 12px', fontSize: '11.5px' }}
+              >Download draft</a>
               <button
                 type="button"
                 onClick={() => copyToClipboard(successData.circularKit?.circular_draft || '', 'circular')}
@@ -211,8 +212,6 @@ export default function PartnerOnboardingForm() {
             />
           </div>
 
-<div>
-          </div>
         </div>
       ) : (
         /* Onboarding Form */
@@ -307,6 +306,7 @@ export default function PartnerOnboardingForm() {
                     Full Institution Name *
                   </label>
                   <input
+                    maxLength={200} minLength={2}
                     type="text"
                     placeholder="e.g. Chalapathi Institute of Technology"
                     value={newCollegeName}
@@ -334,6 +334,7 @@ export default function PartnerOnboardingForm() {
                   City / Campus Location *
                 </label>
                 <input
+                  maxLength={100}
                   type="text"
                   placeholder="e.g. Guntur / Vijayawada"
                   value={city}
@@ -348,6 +349,7 @@ export default function PartnerOnboardingForm() {
                   State *
                 </label>
                 <input
+                  maxLength={100}
                   type="text"
                   value={state}
                   onChange={(e) => setState(e.target.value)}
@@ -359,10 +361,10 @@ export default function PartnerOnboardingForm() {
             </div>
           </div>
 
-          {/* Section 2: Leadership & Nodal Coordinator */}
+          {/* Section 2: Leadership & SPOC */}
           <div style={{ marginBottom: '24px' }}>
             <h3 style={{ fontSize: '14px', fontWeight: 800, color: '#0B0F19', margin: '0 0 12px', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>
-              2. Institutional Leadership & Coordinator
+              2. Institutional Leadership & SPOC
             </h3>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '14px' }}>
@@ -371,6 +373,7 @@ export default function PartnerOnboardingForm() {
                   Principal / Director Name *
                 </label>
                 <input
+                  maxLength={100} minLength={2}
                   type="text"
                   placeholder="Dr. K. ..."
                   value={principalName}
@@ -382,12 +385,14 @@ export default function PartnerOnboardingForm() {
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
-                  Principal Designation
+                  Principal Designation *
                 </label>
                 <input
+                  maxLength={100} minLength={2}
                   type="text"
                   placeholder="Principal"
                   value={principalDesignation}
+                  required
                   onChange={(e) => setPrincipalDesignation(e.target.value)}
                   className="form-input"
                   style={{ width: '100%', padding: '10px 14px', fontSize: '13px' }}
@@ -398,9 +403,10 @@ export default function PartnerOnboardingForm() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '14px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
-                  Faculty Coordinator Name *
+                  Institution SPOC Name *
                 </label>
                 <input
+                  maxLength={100} minLength={2}
                   type="text"
                   placeholder="Prof. / Dr. ..."
                   value={coordinatorName}
@@ -412,9 +418,10 @@ export default function PartnerOnboardingForm() {
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
-                  Coordinator Designation
+                  SPOC Designation
                 </label>
                 <input
+                  maxLength={100}
                   type="text"
                   placeholder="Associate Professor, CSE"
                   value={coordinatorDesignation}
@@ -427,24 +434,32 @@ export default function PartnerOnboardingForm() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
-                  Coordinator Email (Official) *
+                <label htmlFor="partner-coordinator-email" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
+                  SPOC Email (Required) *
                 </label>
                 <input
+                  maxLength={150}
+                  id="partner-coordinator-email"
+                  aria-describedby="partner-coordinator-email-help"
+                  autoComplete="email"
                   type="email"
-                  placeholder="coordinator@college.ac.in"
+                  placeholder="spoc@college.ac.in"
                   value={coordinatorEmail}
                   onChange={(e) => setCoordinatorEmail(e.target.value)}
                   className="form-input"
                   style={{ width: '100%', padding: '10px 14px', fontSize: '13px' }}
                   required
                 />
+                <p id="partner-coordinator-email-help" style={{ fontSize: '11px', color: '#64748B', margin: '6px 0 0' }}>
+                  Required. An administrator will use this email to create your Institution SPOC account after approval.
+                </p>
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
-                  Coordinator Phone / WhatsApp *
+                  SPOC Phone / WhatsApp *
                 </label>
                 <input
+                  inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} minLength={10}
                   type="tel"
                   placeholder="10-digit mobile number"
                   value={coordinatorPhone}
@@ -484,6 +499,7 @@ export default function PartnerOnboardingForm() {
                   College Logo Image URL (Optional)
                 </label>
                 <input
+                  maxLength={500}
                   type="url"
                   placeholder="https://college.edu/logo.png"
                   value={logoUrl}
@@ -503,10 +519,9 @@ export default function PartnerOnboardingForm() {
                   checked={logoConsent}
                   onChange={(e) => setLogoConsent(e.target.checked)}
                   style={{ marginTop: '3px', cursor: 'pointer' }}
-                  required
                 />
                 <span style={{ fontSize: '12.5px', color: '#78350F', lineHeight: 1.45 }}>
-                  <strong>Mandatory Logo & Partnership Consent:</strong> I confirm on behalf of our institution that our college logo and name may be displayed on the official VAYUTHON 2026 Partner Colleges Wall, banners, and promotional circular materials.
+                  <strong>Optional Logo Permission:</strong> I confirm on behalf of our institution that our college logo and name may be displayed on the official VAYUTHON 2026 Partner Colleges Wall, banners, and promotional circular materials.
                 </span>
               </label>
             </div>

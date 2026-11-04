@@ -1,0 +1,50 @@
+.spoc-signin {
+  display: grid;
+  padding: 0;
+  grid-template-columns: 1fr 1fr;
+  max-width: 920px;
+  margin: 0 auto 32px;
+  background: #fff;
+  border: 2px solid #0b0f19;
+  border-radius: 16px;
+  box-shadow: 6px 6px 0 #0b0f19;
+  overflow: hidden;
+  color: #0b0f19;
+}
+.spoc-signin-intro, .spoc-signin-card { padding: 32px; min-width: 0; }
+.spoc-signin-intro { background: #fff5ed; border-right: 2px solid #0b0f19; }
+.spoc-signin-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; letter-spacing: .05em; color: #9a3412; }
+.spoc-signin h2 { font-family: 'Space Grotesk', sans-serif; font-size: 26px; line-height: 1.15; letter-spacing: -.025em; margin: 12px 0; font-weight: 800; }
+.spoc-signin p { font-size: 13px; line-height: 1.6; color: #475569; margin: 0; }
+.spoc-signin-benefits { list-style: none; margin: 26px 0; padding: 0; display: grid; gap: 18px; }
+.spoc-signin-benefits li { display: flex; align-items: flex-start; gap: 12px; }
+.spoc-signin-benefits li > span { flex-shrink: 0; background: #fff; border: 1px solid #fdba74; border-radius: 6px; padding: 5px 7px; color: #9a3412; font: 700 11px 'JetBrains Mono', monospace; }
+.spoc-signin-benefits strong { font-size: 13px; }
+.spoc-signin-benefits p { font-size: 12px; margin-top: 3px; }
+.spoc-signin p.spoc-signin-approval { font-size: 12px; border-top: 1px solid #fed7aa; padding-top: 16px; }
+.spoc-signin form { display: grid; gap: 18px; margin-top: 24px; }
+.spoc-signin-field { min-width: 0; }
+.spoc-signin-field label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 7px; }
+.spoc-signin-field label span { color: #c2410c; }
+.spoc-signin-field input { box-sizing: border-box; width: 100%; min-width: 0; padding: 11px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0b0f19; font: 14px 'Inter', sans-serif; }
+.spoc-signin input:focus-visible { outline: 3px solid #fed7aa; border-color: #c2410c; outline-offset: 2px; }
+.spoc-signin a { color: #9a3412; font-weight: 700; text-underline-offset: 3px; }
+.spoc-signin a:focus-visible, .spoc-signin button:focus-visible { outline: 3px solid #c2410c; outline-offset: 3px; }
+.spoc-signin-field-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.spoc-signin-field-heading a { font-size: 11px; }
+.spoc-password-control { position: relative; }
+.spoc-password-control input { padding-right: 64px; }
+.spoc-password-control > button { position: absolute; top: 3px; right: 3px; min-height: 36px; padding: 0 11px; border: 0; background: transparent; color: #475569; font-size: 11px; font-weight: 700; cursor: pointer; }
+.spoc-signin-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.5; }
+.spoc-signin-submit { width: 100%; justify-content: center; min-height: 44px; padding: 12px; font-size: 13px; cursor: pointer; }
+.spoc-signin-submit:disabled { opacity: .65; cursor: wait; }
+.spoc-signin p.spoc-signin-account { font-size: 12px; margin-top: 18px; }
+.spoc-signin-footer { border-top: 1px solid #e2e8f0; margin-top: 22px; padding-top: 16px; display: grid; gap: 5px; font-size: 12px; color: #64748b; }
+@media (max-width: 700px) {
+  .spoc-signin { grid-template-columns: 1fr; box-shadow: 4px 4px 0 #0b0f19; }
+  .spoc-signin-intro, .spoc-signin-card { padding: 24px; }
+  .spoc-signin-intro { order: 2; border-right: 0; border-top: 2px solid #0b0f19; }
+  .spoc-signin-card { order: 1; }
+  .spoc-signin-benefits { margin: 20px 0; gap: 12px; }
+  .spoc-signin h2 { font-size: 24px; }
+}

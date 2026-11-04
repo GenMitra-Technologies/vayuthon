@@ -2001,7 +2001,7 @@ adminRouter.get('/leaderboard/pipeline', async (c) => {
         milestoneTarget: c.milestone_target || 50,
         circularIssued: Boolean(c.circular_issued),
         kitSent: Boolean(c.kit_sent),
-        coordinatorAccessToken: c.coordinator_access_token,
+
       })),
     });
   } catch (err: any) {
@@ -2168,20 +2168,20 @@ adminRouter.get('/leaderboard/coordinator-summaries', async (c) => {
     const summaries: any[] = [];
 
     for (const col of colleges) {
-      if (col.coordinator_access_token) {
+      if (col.coordinator_email) {
         try {
-          const dash = await db.getCollegePrivateDashboard(col.coordinator_access_token);
+          const dash = await db.getCollegePrivateDashboard(col.coordinator_email);
           summaries.push({
             collegeId: col.id,
             collegeName: col.name,
-            coordinatorName: col.coordinator_name || 'Faculty Coordinator',
+            coordinatorName: col.coordinator_name || 'Institution SPOC',
             coordinatorEmail: col.coordinator_email || null,
             verifiedParticipants: dash.metrics.verifiedParticipants,
             registeredTeams: dash.metrics.registeredTeams,
             milestoneTarget: dash.metrics.milestoneTarget,
             milestoneProgressPercent: dash.metrics.milestoneProgressPercent,
             leadingAwardsCount: dash.leadingAwards.length,
-            dashboardUrl: `/college-portal?token=${col.coordinator_access_token}`,
+            dashboardUrl: '/college-portal',
           });
         } catch (e) {}
       }

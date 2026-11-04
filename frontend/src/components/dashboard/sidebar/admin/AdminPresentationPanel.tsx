@@ -620,6 +620,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
                   STAGE NAME
                 </label>
                 <input
+                  maxLength={100} minLength={2}
                   type="text"
                   placeholder="e.g. Stage Alpha"
                   value={newStageName}
@@ -632,6 +633,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
                   VENUE / ROOM
                 </label>
                 <input
+                  maxLength={100} minLength={2}
                   type="text"
                   placeholder="e.g. Main Auditorium"
                   value={newVenueName}
@@ -644,6 +646,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
                   TRACK / THEME (OPTIONAL)
                 </label>
                 <input
+                  maxLength={100}
                   type="text"
                   placeholder="e.g. Aero & Autonomous Systems"
                   value={newTrackTheme}

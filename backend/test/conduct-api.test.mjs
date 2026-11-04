@@ -262,10 +262,12 @@ test("participant workspace responses and external exports exclude internal eval
     await db.exportSponsorTalentDirectory("2026"),
     /PRIVATE_CONDUCT_MARKER|conductScore/,
   );
+  mockStorage.colleges.find(c => c.id === 'col-chalapathi-univ').coordinator_email = 'conduct-faculty@example.com';
+  mockStorage.profiles.push({ id: 'conduct-faculty', email: 'conduct-faculty@example.com', role: 'participant' });
   const collegePortal = await app.request(
     "/api/colleges/portal",
     {
-      headers: { "X-College-Token": "col-chalapathi-univ" },
+      headers: { Authorization: "Bearer mock-jwt-conduct-faculty" },
     },
     env,
   );

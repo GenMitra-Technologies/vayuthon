@@ -1,3 +1,4 @@
+import { buildCollegeCircularKit } from './college-circular.ts';
 import { ConductService } from './conduct.ts';
 import { ConfirmationService } from './confirmation.ts';
 import { NOTICE_VERSION, maskPhone } from '../../../shared/consent.ts';
@@ -781,7 +782,7 @@ export const mockStorage = {
     },
     {
       id: 'best-faculty-coordinator',
-      name: 'Best Faculty Coordinator',
+      name: 'Best Institution SPOC',
       description: 'Exemplary leadership, student mentorship, and academic mobilization.',
       rule_type: 'manual',
       rule_config: {},
@@ -825,7 +826,7 @@ export const mockStorage = {
       signatory: 'GenMitra Innovations LLP & Chalapathi University Host Committee',
     },
     safety_summary: {
-      womens_safety_arrangements: 'Dedicated secure residential zones, 24/7 internal female security wardens, verified faculty coordinator desk, emergency helpline.',
+      womens_safety_arrangements: 'Dedicated secure residential zones, 24/7 internal female security wardens, verified Institution SPOC desk, emergency helpline.',
       medical_assistance: 'On-site medical emergency desk, ambulance on stand-by, partnership with Chalapathi Institute of Medical Sciences (CIMS).',
       travel_logistics: 'Shuttle pickup points from Guntur Junction and Vijayawada Railway Station for participating squads.',
     },
@@ -6886,7 +6887,6 @@ export class DatabaseService {
     this.assertCanExecute();
     const cleanName = params.collegeName.trim();
     const norm = cleanName.toLowerCase().replace(/[.,/#!$%^&*;:{}=\-_`~()'"]/g, '').replace(/\s+/g, ' ').trim();
-    const coordinatorToken = `coord-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
     let targetCollege: any = null;
     if (params.collegeId) {
@@ -6926,37 +6926,45 @@ export class DatabaseService {
   }
 
   /**
-   * Retrieves isolated coordinator dashboard metrics by private magic token.
+   * Retrieves isolated coordinator dashboard metrics for an authenticated coordinator email.
    * Completely isolated: never exposes relative ranks, peer metrics, or comparisons.
    */
-  async getCollegePrivateDashboard(token: string): Promise<any> {
+  async getCollegePrivateDashboard(coordinatorEmail: string): Promise<any> {
     this.assertCanExecute();
     let college: any = null;
     if (this.isLive && this.client) {
       const { data } = await this.client
         .from('colleges')
         .select('*')
-        .eq('coordinator_access_token', token)
+        .eq('coordinator_email', coordinatorEmail.trim().toLowerCase())
+        .eq('status', 'approved')
         .maybeSingle();
       college = data;
     } else {
       college = (mockStorage.colleges as any[]).find(
-        (c) => c.coordinator_access_token === token || c.id === token
+        (c) => c.coordinator_email?.toLowerCase() === coordinatorEmail.trim().toLowerCase() && c.status === 'approved'
       );
     }
 
     if (!college) {
-      throw new Error('Invalid or expired coordinator access link');
+      throw new Error('No approved college is assigned to this SPOC email');
     }
 
     // Load participants
     let participants: any[] = [];
     if (this.isLive && this.client) {
-      const { data } = await this.client
-        .from('participants')
-        .select('id,email,confirmation_status,college_id,verification_status,theme,idea_submitted,attendance_confirmed,team_id')
-        .eq('edition_slug', '2026');
-      participants = data || [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await this.client
+          .from('participants')
+          .select('id,name,email,degree,graduation_year,age_category,edition_slug,confirmation_status,college_id,verification_status,theme,idea_submitted,attendance_confirmed,team_id')
+          .eq('college_id', college.id)
+          .eq('edition_slug', '2026')
+          .order('id')
+          .range(offset, offset + 499);
+        if (error) throw new Error('Unable to load student roster');
+        participants.push(...(data || []));
+        if (!data || data.length < 500) break;
+      }
     } else {
       participants = mockStorage.participants as any[];
     }
@@ -7044,6 +7052,13 @@ export class DatabaseService {
         circularIssued: Boolean(college.circular_issued),
         kitSent: Boolean(college.kit_sent),
       },
+      circularKit: buildCollegeCircularKit({
+        name: college.name,
+        coordinatorName: college.coordinator_name,
+        coordinatorEmail: college.coordinator_email,
+        principalName: college.principal_name,
+        principalDesignation: college.principal_designation,
+      }),
       metrics: {
         verifiedParticipants,
         registeredTeams: teamIds.size,
@@ -7053,6 +7068,11 @@ export class DatabaseService {
         milestoneProgressPercent,
         nextMilestoneRemaining,
       },
+      roster: collegeParticipants.map(p => ({
+        name: p.name || '', degree: p.degree || '', graduationYear: p.graduation_year || '',
+        teamId: p.team_id || '', verificationStatus: p.verification_status || 'unverified',
+        attendanceConfirmed: Boolean(p.attendance_confirmed),
+      })),
       themeBreakdown,
       leadingAwards,
       publishedAwards,

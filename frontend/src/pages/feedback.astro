@@ -31,11 +31,11 @@ import '../styles/global.css';
             <div class="project-feedback-form-grid">
               <label class="project-feedback-field">
                 <span>Your name <small>Optional</small></span>
-                <input name="name" autocomplete="name" placeholder="Name" />
+                <input name="name" maxlength="100" autocomplete="name" placeholder="Name" />
               </label>
               <label class="project-feedback-field">
                 <span>Email <small>Optional</small></span>
-                <input name="email" type="email" autocomplete="email" placeholder="you@example.com" />
+                <input name="email" maxlength="254" type="email" autocomplete="email" placeholder="you@example.com" />
               </label>
             </div>
 
@@ -52,7 +52,7 @@ import '../styles/global.css';
 
             <label class="project-feedback-field">
               <span>Your feedback</span>
-              <textarea required minlength="3" name="feedback" rows="5" placeholder="What stood out? What could the team improve?"></textarea>
+              <textarea required minlength="3" maxlength="1500" name="feedback" rows="5" placeholder="What stood out? What could the team improve?"></textarea>
             </label>
 
             <div class="project-feedback-submit-row">

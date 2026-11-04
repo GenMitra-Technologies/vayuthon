@@ -711,7 +711,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
             <div>
               <h3 style={{ margin: '0 0 4px', fontSize: '16px', fontWeight: 800 }}>Institutional Partner Pipeline</h3>
               <div style={{ fontSize: '12px', color: '#64748B' }}>
-                Track onboarding status, faculty coordinators, OD circular releases, and kit dispatches.
+                Track onboarding status, Institution SPOCs, OD circular releases, and kit dispatches.
               </div>
             </div>
             <a
@@ -731,7 +731,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
                   <th style={{ padding: '10px 14px' }}>COLLEGE</th>
                   <th style={{ padding: '10px 14px' }}>PARTNER STATUS</th>
-                  <th style={{ padding: '10px 14px' }}>COORDINATOR & PRINCIPAL</th>
+                  <th style={{ padding: '10px 14px' }}>SPOC & PRINCIPAL</th>
                   <th style={{ padding: '10px 14px', textAlign: 'center' }}>CIRCULAR</th>
                   <th style={{ padding: '10px 14px', textAlign: 'center' }}>KIT SENT</th>
                   <th style={{ padding: '10px 14px', textAlign: 'right' }}>ACTIONS</th>
@@ -785,13 +785,13 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                       </button>
                     </td>
                     <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                      {col.coordinatorAccessToken ? (
+                      {col.coordinatorEmail ? (
                         <button
                           type="button"
                           onClick={() => {
                             const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
-                            navigator.clipboard.writeText(`${origin}/college-portal#token=${col.coordinatorAccessToken}`);
-                            setStatusMsg({ type: 'success', text: `Copied magic portal link for ${col.name}!` });
+                            navigator.clipboard.writeText(`${origin}/college-portal`);
+                            setStatusMsg({ type: 'success', text: `Copied portal sign-in link for ${col.name}!` });
                           }}
                           className="btn-builder-white"
                           style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
@@ -799,7 +799,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                           📋 Copy Portal Link
                         </button>
                       ) : (
-                        <span style={{ fontSize: '11px', color: '#94A3B8' }}>No token</span>
+                        <span style={{ fontSize: '11px', color: '#94A3B8' }}>No SPOC email</span>
                       )}
                     </td>
                   </tr>
@@ -956,6 +956,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>Citation / Commendation Note</label>
                     <input
+                      maxLength={500}
                       type="text"
                       placeholder="e.g. Recognized for outstanding grassroots student builder engagement"
                       value={awardNote}
@@ -1310,6 +1311,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                     HOST DESK EMAIL
                   </label>
                   <input
+                    maxLength={150}
                     type="email"
                     value={helpdeskConfig.host_email || ''}
                     onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, host_email: e.target.value })}
@@ -1336,6 +1338,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                     GENMITRA HELPLINE EMAIL
                   </label>
                   <input
+                    maxLength={150}
                     type="email"
                     value={helpdeskConfig.organizer_email || 'vayuthon@genmitra.com'}
                     onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, organizer_email: e.target.value })}

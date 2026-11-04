@@ -96,3 +96,18 @@ main :where(h1, h2, h3, [id]) { scroll-margin-top: 12px; }
   .scroll-reveal-pending { opacity: 0; translate: 0 24px; }
   .scroll-reveal-pending:focus-within { opacity: 1; translate: none; }
 }
+
+/* Shared form feedback for public pages and dynamically mounted dashboard forms. */
+.field-validation-error {
+  display: block;
+  flex-basis: 100%;
+  margin-top: 5px;
+  color: #b91c1c;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="true"] {
+  border-color: #b91c1c;
+  outline-color: #b91c1c;
+}

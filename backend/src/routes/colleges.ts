@@ -1,3 +1,5 @@
+import { buildCollegeCircularKit } from '../services/college-circular.ts';
+import { requireAuth } from '../middleware/auth.ts';
 import { publicCollege } from '../services/public-data.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
@@ -52,6 +54,13 @@ collegesRouter.post('/partner-onboard', async (c) => {
         message: 'Application submitted for review. Organizers will share access after approval.',
         submittedForReview: true,
         college: publicCollege(college),
+        circularKit: buildCollegeCircularKit({
+          name: college.name,
+          coordinatorName: parseResult.data.coordinatorName,
+          coordinatorEmail: parseResult.data.coordinatorEmail,
+          principalName: parseResult.data.principalName,
+          principalDesignation: parseResult.data.principalDesignation,
+        }),
       },
       201
     );
@@ -64,17 +73,16 @@ collegesRouter.post('/partner-onboard', async (c) => {
  * GET /api/colleges/portal/:token
  * Private coordinator dashboard endpoint (zero peer comparison, strictly isolated)
  */
-collegesRouter.get('/portal', async (c) => {
+collegesRouter.get('/portal', requireAuth(), async (c) => {
   c.header('Cache-Control', 'no-store');
-  const token = c.req.header('X-College-Token');
-  if (!token) return c.json({ success: false, error: 'Token is required' }, 400);
+  const email = c.get('user').email;
 
   try {
     const db = new DatabaseService(c.env);
-    const dashboard = await db.getCollegePrivateDashboard(token);
+    const dashboard = await db.getCollegePrivateDashboard(email);
     return c.json({ success: true, ...dashboard });
   } catch (err: any) {
-    return c.json({ success: false, error: err.message || 'Coordinator portal access denied' }, 403);
+    return c.json({ success: false, error: err.message || 'SPOC portal access denied' }, 403);
   }
 });
 
@@ -82,15 +90,14 @@ collegesRouter.get('/portal', async (c) => {
  * PATCH /api/colleges/portal/:token/status
  * Coordinator updates their institutional progress flags (circular issued, milestone target)
  */
-collegesRouter.patch('/portal/status', async (c) => {
+collegesRouter.patch('/portal/status', requireAuth(), async (c) => {
   c.header('Cache-Control', 'no-store');
-  const token = c.req.header('X-College-Token');
-  if (!token) return c.json({ success: false, error: 'Token is required' }, 400);
+  const email = c.get('user').email;
 
   try {
     const body = (await c.req.json().catch(() => ({}))) as any;
     const db = new DatabaseService(c.env);
-    const dashboard = await db.getCollegePrivateDashboard(token);
+    const dashboard = await db.getCollegePrivateDashboard(email);
     const collegeId = dashboard.college.id;
 
     const updates: any = {};
@@ -99,9 +106,9 @@ collegesRouter.patch('/portal/status', async (c) => {
     if (typeof body.milestoneTarget === 'number' && body.milestoneTarget > 0) updates.milestoneTarget = body.milestoneTarget;
 
     const updated = await db.updateCollege(collegeId, updates);
-    return c.json({ success: true, college: updated });
+    return c.json({ success: true, college: publicCollege(updated) });
   } catch (err: any) {
-    return c.json({ success: false, error: err.message || 'Failed to update coordinator status' }, 500);
+    return c.json({ success: false, error: err.message || 'Failed to update SPOC status' }, 500);
   }
 });
 

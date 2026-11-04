@@ -246,13 +246,11 @@ describe('Partner College Recognition Programme & Awards Suite', () => {
   });
 
   test('6. Private coordinator dashboard: isolated numbers, zero peer comparison', async () => {
-    // Get coordinator token for Chalapathi University
-    const chalapathi = mockStorage.colleges.find((c) => c.id === 'col-chalapathi-univ');
-    assert.ok(chalapathi);
-    const token = chalapathi.coordinator_access_token || 'coord-chalapathi-token';
-    chalapathi.coordinator_access_token = token;
-
-    const portalRes = await app.request('/api/colleges/portal', { method: 'GET', headers: { 'X-College-Token': token } }, env);
+    const chalapathi = mockStorage.colleges.find(c => c.id === 'col-chalapathi-univ');
+    chalapathi.coordinator_email = 'faculty@example.com';
+    chalapathi.status = 'approved';
+    mockStorage.profiles.push({ id: 'faculty-test', email: 'faculty@example.com', role: 'participant' });
+    const portalRes = await app.request('/api/colleges/portal', { headers: { Authorization: 'Bearer mock-jwt-faculty-test' } }, env);
     assert.equal(portalRes.status, 200);
     const portalData = await portalRes.json();
     assert.equal(portalData.success, true);

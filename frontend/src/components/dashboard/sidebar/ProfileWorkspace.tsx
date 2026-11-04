@@ -196,6 +196,7 @@ export default function ProfileWorkspace({
                 FULL NAME *
               </label>
               <input
+                maxLength={100} minLength={2}
                 type="text"
                 required
                 value={fullName}
@@ -222,6 +223,7 @@ export default function ProfileWorkspace({
                 PHONE NUMBER
               </label>
               <input
+                maxLength={15}
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -235,6 +237,7 @@ export default function ProfileWorkspace({
                 COLLEGE / INSTITUTION
               </label>
               <input
+                maxLength={150}
                 type="text"
                 value={organization}
                 onChange={(e) => setOrganization(e.target.value)}
@@ -392,6 +395,7 @@ export default function ProfileWorkspace({
                 LINKEDIN PROFILE URL
               </label>
               <input
+                maxLength={300}
                 type="url"
                 value={linkedinUrl}
                 onChange={(e) => setLinkedinUrl(e.target.value)}
@@ -405,6 +409,7 @@ export default function ProfileWorkspace({
                 GITHUB PROFILE URL
               </label>
               <input
+                maxLength={300}
                 type="url"
                 value={githubUrl}
                 onChange={(e) => setGithubUrl(e.target.value)}
@@ -418,6 +423,7 @@ export default function ProfileWorkspace({
                 RESUME LINK (GOOGLE DRIVE / NOTION / PUBLIC LINK)
               </label>
               <input
+                maxLength={500}
                 type="url"
                 value={resumeUrl}
                 onChange={(e) => setResumeUrl(e.target.value)}

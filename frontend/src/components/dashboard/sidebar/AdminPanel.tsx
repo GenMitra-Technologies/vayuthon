@@ -1194,7 +1194,7 @@ export default function AdminPanel({
                                 </div>
                                 <form onSubmit={(event) => handleStaffAssignment(event, team.id)} style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                                   <strong style={{ fontSize: '11px' }}>Assign staff</strong>
-                                  <input required type="email" value={assignmentEmail} onChange={(e) => setAssignmentEmail(e.target.value)} placeholder="Mentor or judge email" style={{ flex: '1 1 190px', padding: '7px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '11px' }} />
+                                  <input maxLength={150} required type="email" value={assignmentEmail} onChange={(e) => setAssignmentEmail(e.target.value)} placeholder="Mentor or judge email" style={{ flex: '1 1 190px', padding: '7px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '11px' }} />
                                   <select value={assignmentType} onChange={(e) => setAssignmentType(e.target.value as 'mentor' | 'jury')} style={{ padding: '7px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '11px' }}>
                                     <option value="mentor">Mentor</option><option value="jury">Jury</option>
                                   </select>
@@ -1225,9 +1225,9 @@ export default function AdminPanel({
           {addStaffOpen && (
             <form onSubmit={handleAddStaff} style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: '10px', padding: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'end' }}>
               <div style={{ width: '100%', fontSize: '12px', fontWeight: 800, color: '#9A3412' }}>Create a staff account</div>
-              <input required value={staffName} onChange={(e) => setStaffName(e.target.value)} placeholder="Full name" style={{ flex: '1 1 150px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
-              <input required type="email" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} placeholder="Email" style={{ flex: '1 1 190px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
-              <input required minLength={8} type="password" value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} placeholder="Temporary password" style={{ flex: '1 1 160px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
+              <input maxLength={100} minLength={2} required value={staffName} onChange={(e) => setStaffName(e.target.value)} placeholder="Full name" style={{ flex: '1 1 150px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
+              <input maxLength={150} required type="email" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} placeholder="Email" style={{ flex: '1 1 190px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
+              <input maxLength={100} required minLength={8} type="password" value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} placeholder="Temporary password" style={{ flex: '1 1 160px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
               <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as typeof staffRole)} style={{ padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }}>
                 <option value="mentor">Mentor</option><option value="judge">Judge</option><option value="volunteer">Volunteer</option><option value="onboarder">Onboarder</option><option value="coordinator">Coordinator</option>
               </select>

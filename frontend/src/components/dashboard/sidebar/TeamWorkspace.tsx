@@ -549,6 +549,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Full Name *</label>
                 <input
+                  maxLength={100} minLength={2}
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
@@ -576,6 +577,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>College / University *</label>
                 <input
+                  maxLength={200} minLength={2}
                   type="text"
                   value={editCollege}
                   onChange={(e) => setEditCollege(e.target.value)}
@@ -590,6 +592,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Degree / Branch *</label>
                   <input
+                    maxLength={100} minLength={2}
                     type="text"
                     value={editDegree}
                     onChange={(e) => setEditDegree(e.target.value)}
@@ -669,6 +672,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Full Name *</label>
                 <input
+                  maxLength={100} minLength={2}
                   type="text"
                   value={addName}
                   onChange={(e) => setAddName(e.target.value)}
@@ -683,6 +687,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Email Address *</label>
                 <input
+                  maxLength={150}
                   type="email"
                   value={addEmail}
                   onChange={(e) => setAddEmail(e.target.value)}
@@ -711,6 +716,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>College / University *</label>
                 <input
+                  maxLength={200} minLength={2}
                   type="text"
                   value={addCollege}
                   onChange={(e) => setAddCollege(e.target.value)}
@@ -726,6 +732,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Degree / Branch *</label>
                   <input
+                    maxLength={100} minLength={2}
                     type="text"
                     value={addDegree}
                     onChange={(e) => setAddDegree(e.target.value)}

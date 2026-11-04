@@ -394,6 +394,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                   Unique Slug Key
                 </label>
                 <input
+                  pattern="[a-zA-Z0-9_-]+" maxLength={50} minLength={2}
                   type="text"
                   required
                   placeholder="e.g. midnight_pizza or coffee_pass"
@@ -408,6 +409,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                   Display Label
                 </label>
                 <input
+                  maxLength={100} minLength={2}
                   type="text"
                   required
                   placeholder="e.g. 🍕 Midnight Pizza Session"
