@@ -5,11 +5,13 @@ import { fileURLToPath } from 'node:url';
 const frontendRoot = fileURLToPath(new URL('.', import.meta.url));
 const workspaceRoot = fileURLToPath(new URL('..', import.meta.url));
 
+const isDev = process.argv.includes('dev') || process.env.NODE_ENV !== 'production';
+
 // https://astro.build/config
 export default defineConfig({
   site: 'https://vayuthon.genmitra.com',
   output: 'static',
-  trailingSlash: 'always',
+  trailingSlash: isDev ? 'ignore' : 'always',
   integrations: [react()],
   vite: {
     cacheDir: process.env.NODE_ENV === 'production' ? 'node_modules/.vite-build' : 'node_modules/.vite',
@@ -20,6 +22,11 @@ export default defineConfig({
           server.middlewares.use((req, res, next) => {
             if (req.url) {
               const pathname = req.url.split('?')[0];
+              if (pathname === '/register' || pathname === '/register/') {
+                res.writeHead(302, { Location: '/dashboard?action=register' });
+                res.end();
+                return;
+              }
               if (pathname.startsWith('/confirm/') && pathname !== '/confirm/member' && pathname !== '/confirm/member/') {
                 req.url = req.url.replace(/^\/confirm\/[^/?#]+/, '/confirm/member');
               } else if (pathname.startsWith('/guardian/') && pathname !== '/guardian/member' && pathname !== '/guardian/member/') {

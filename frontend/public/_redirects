@@ -1,7 +1,27 @@
-/register       /dashboard?action=register  301
-/register/      /dashboard?action=register  301
-/connectivity   /dashboard#network          302
-/connectivity/  /dashboard#network          302
-/network        /dashboard#network          302
-/network/       /dashboard#network          302
+/register       /dashboard/?action=register  301
+/register/      /dashboard/?action=register  301
+/connectivity   /dashboard/#network          302
+/connectivity/  /dashboard/#network          302
+/network        /dashboard/#network          302
+/network/       /dashboard/#network          302
+
+# Canonical trailing-slash redirects for production
+/dashboard      /dashboard/                  301
+/login          /login/                      301
+/schedule       /schedule/                   301
+/faq            /faq/                        301
+/prizes         /prizes/                     301
+/venue          /venue/                      301
+/guidelines     /guidelines/                 301
+/about          /about/                      301
+/contact        /contact/                    301
+/awards         /awards/                     301
+/leaderboard    /leaderboard/                301
+/partner-colleges /partner-colleges/         301
+/terms          /terms/                      301
+/privacy        /privacy/                    301
+/refunds        /refunds/                    301
+/shipping       /shipping/                   301
+/parent-form    /parent-form/                301
+
 /confirm/*      /confirm/member/index.html  200

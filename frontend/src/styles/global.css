@@ -541,15 +541,15 @@ section {
 }
 
 /* ==========================================================================
-   Accessible Site Breadcrumbs Navigation
+   Accessible Site Breadcrumbs Navigation (Light Theme / Design Tokens)
    ========================================================================== */
 .site-breadcrumbs {
-  background: #0B0F19;
-  border-bottom: 1px solid #1E293B;
-  padding: 10px 0;
-  font-family: var(--font-mono, monospace);
+  background: var(--bg-canvas, #FAFAFC);
+  border-bottom: 1px solid var(--border-light, #E2E8F0);
+  padding: 8px 0;
+  font-family: var(--font-body, 'Inter', -apple-system, sans-serif);
   font-size: 11.5px;
-  letter-spacing: 0.04em;
+  line-height: 1.4;
 }
 .breadcrumbs-container {
   max-width: 1200px;
@@ -560,7 +560,7 @@ section {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -570,20 +570,24 @@ section {
   align-items: center;
 }
 .breadcrumb-link {
-  color: #94A3B8;
+  color: var(--text-muted, #64748B);
   text-decoration: none;
+  font-weight: 500;
   transition: color 0.15s ease;
 }
 .breadcrumb-link:hover {
-  color: #00FF88;
+  color: var(--brand-orange, #FF5500);
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .breadcrumb-separator {
-  color: #475569;
+  color: var(--border-dark, #CBD5E1);
+  font-size: 11px;
+  margin: 0 2px;
   user-select: none;
 }
 .breadcrumb-current {
-  color: #F8FAFC;
+  color: var(--text-main, #0B0F19);
   font-weight: 600;
 }
 
