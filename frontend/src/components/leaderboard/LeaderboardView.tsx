@@ -425,7 +425,7 @@ export default function LeaderboardView() {
             </div>
             <div style={{ background: '#F8FAFC', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
               <strong style={{ color: '#0B0F19', display: 'block', marginBottom: '4px' }}>Institutional Awards:</strong>
-              Awards recognize diverse strengths (Best Small College, Per Capita, Theme Champions, Hardware Ingenuity) so every active campus earns distinction.
+              Awards recognize diverse strengths (Best Small College, Per Capita, Innovation Champions, Hardware Ingenuity) so every active campus earns distinction.
             </div>
             <div style={{ background: '#F8FAFC', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
               <strong style={{ color: '#0B0F19', display: 'block', marginBottom: '4px' }}>Private Faculty Insights:</strong>

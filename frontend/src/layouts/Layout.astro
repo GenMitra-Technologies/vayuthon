@@ -119,7 +119,7 @@ const structuredData = {
 ---
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
   <meta charset="UTF-8" />
   {privatePage && <meta name="referrer" content="no-referrer" />}
@@ -134,6 +134,7 @@ const structuredData = {
   <meta name="description" content={description} />
   <meta name="robots" content={robots} />
   <link rel="canonical" href={canonicalUrl} />
+  <link rel="alternate" hreflang="en-IN" href={canonicalUrl} />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="en_IN" />
   <meta property="og:site_name" content="VAYUTHON 2026" />
@@ -174,7 +175,7 @@ const structuredData = {
           <span>BUILD ANY SOFTWARE &bull; SOLDER ANY HARDWARE &bull; DEFINE YOUR OWN CHALLENGE</span>
         </div>
         <div class="builder-strip-part">
-          <span data-cfg="strip-event-info">CHALAPATHI UNIVERSITY &bull; 19 DEC 2026 &bull; 24-HOUR HACKATHON</span>
+          <span data-cfg="strip-event-info">CHALAPATHI UNIVERSITY &bull; 19–20 DEC 2026 &bull; 24-HOUR HACKATHON</span>
         </div>
       </div>
       <div class="container builder-strip-inner builder-strip-clone" aria-hidden="true">
@@ -183,7 +184,7 @@ const structuredData = {
           <span>BUILD ANY SOFTWARE &bull; SOLDER ANY HARDWARE &bull; DEFINE YOUR OWN CHALLENGE</span>
         </div>
         <div class="builder-strip-part">
-          <span data-cfg="strip-event-info">CHALAPATHI UNIVERSITY &bull; 19 DEC 2026 &bull; 24-HOUR HACKATHON</span>
+          <span data-cfg="strip-event-info">CHALAPATHI UNIVERSITY &bull; 19–20 DEC 2026 &bull; 24-HOUR HACKATHON</span>
         </div>
       </div>
     </div>
@@ -199,9 +200,9 @@ const structuredData = {
       </div>
       <nav aria-label="Main Navigation">
         <ul class="nav-menu">
-          {hasSparks && <li><a href="/tracks">Tracks</a></li>}
-          <li><a href="/prizes">Prizes</a></li>
-          <li><a href="/schedule">Schedule</a></li>
+          <li><a href="/sparks/">Inspiration Sparks</a></li>
+          <li><a href="/prizes/">Prizes</a></li>
+          <li><a href="/schedule/">Schedule</a></li>
           <li class="nav-dropdown-item">
             <button type="button" class="nav-dropdown-trigger" id="campusesDropdownTrigger" aria-expanded="false" aria-haspopup="true">
               <span>Campuses</span>
@@ -209,30 +210,30 @@ const structuredData = {
             </button>
             <div class="nav-dropdown-menu campuses-dropdown-menu" id="campusesDropdownMenu" role="menu" style="left: -20px; right: auto; width: 310px;">
               <div class="nav-dropdown-header">// CAMPUS RECOGNITION</div>
-              <a href="/leaderboard" class="dropdown-link" role="menuitem">
+              <a href="/leaderboard/" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">🌟</div>
                 <div>
                   <div class="dropdown-link-title">Campus Spotlight</div>
                   <div class="dropdown-link-desc">Top 10 spotlight & Partner Colleges Wall</div>
                 </div>
               </a>
-              <a href="/partner-colleges" class="dropdown-link" role="menuitem">
+              <a href="/partner-colleges/" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">🤝</div>
                 <div>
                   <div class="dropdown-link-title">Partner College Programme</div>
                   <div class="dropdown-link-desc">Institutional onboarding, OD circular kit & plaques</div>
                 </div>
               </a>
-              <a href="/awards" class="dropdown-link" role="menuitem">
+              <a href="/awards/" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">🏆</div>
                 <div>
                   <div class="dropdown-link-title">Institutional Awards</div>
-                  <div class="dropdown-link-desc">Theme champions, special honours & citations</div>
+                  <div class="dropdown-link-desc">Institutional honours, special recognition & citations</div>
                 </div>
               </a>
               <div class="nav-dropdown-divider"></div>
               <div class="nav-dropdown-header">// FACULTY COORDINATORS</div>
-              <a href="/college-portal" class="dropdown-link" role="menuitem">
+              <a href="/college-portal/" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">🔐</div>
                 <div>
                   <div class="dropdown-link-title">Faculty Coordinator Portal</div>
@@ -241,11 +242,11 @@ const structuredData = {
               </a>
             </div>
           </li>
-          <li><a href="/guidelines">Guidelines</a></li>
-          <li id="headerNavLiveItem" style="display: none;">
-            <a href="/live" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #DC2626;">
-              <span style="width: 7px; height: 7px; border-radius: 50%; background: #DC2626; display: inline-block; box-shadow: 0 0 8px rgba(220, 38, 38, 0.8); animation: footerDotPulse 1.8s infinite ease-in-out;"></span>
-              <span>Live</span>
+          <li><a href="/guidelines/">Guidelines</a></li>
+          <li id="headerNavLiveItem">
+            <a href="/live/" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--text-main);">
+              <span id="headerNavLiveDot" style="display: none; width: 7px; height: 7px; border-radius: 50%; background: #DC2626; box-shadow: 0 0 8px rgba(220, 38, 38, 0.8); animation: footerDotPulse 1.8s infinite ease-in-out;"></span>
+              <span id="headerNavLiveText">Live Stream (starts 19 Dec)</span>
             </a>
           </li>
           <li class="nav-dropdown-item">
@@ -255,38 +256,38 @@ const structuredData = {
             </button>
             <div class="nav-dropdown-menu" id="moreDropdownMenu" role="menu">
               <div class="nav-dropdown-header">// EVENT INFORMATION</div>
-              <a href="/about-the-event" class="dropdown-link" role="menuitem">
+              <a href="/about-the-event/" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">🛡️</div>
                 <div>
                   <div class="dropdown-link-title">Why Trust Us</div>
                   <div class="dropdown-link-desc">Host credentials, student safety & invitation letter</div>
                 </div>
               </a>
-              <a href="/live" class="dropdown-link" id="headerDropdownLiveLink" role="menuitem" style="display: none;">
-                <div class="dropdown-icon-box" style="color: #DC2626;">🔴</div>
+              <a href="/live/" class="dropdown-link" id="headerDropdownLiveLink" role="menuitem">
+                <div class="dropdown-icon-box" id="headerDropdownLiveIcon" style="color: #64748B;">📹</div>
                 <div>
                   <div class="dropdown-link-title" style="display: flex; align-items: center; gap: 6px;">
-                    <span>Live Stream Broadcast</span>
-                    <span style="font-size: 9px; padding: 1px 5px; border-radius: 4px; background: #FEE2E2; color: #DC2626; font-weight: 800;">LIVE</span>
+                    <span id="headerDropdownLiveTitle">Live Stream (starts 19 Dec)</span>
+                    <span id="headerDropdownLiveBadge" style="display: none; font-size: 9px; padding: 1px 5px; border-radius: 4px; background: #FEE2E2; color: #DC2626; font-weight: 800;">LIVE</span>
                   </div>
                   <div class="dropdown-link-desc">Real-time main stage stream, ceremony & chat feed</div>
                 </div>
               </a>
-              <a href="/venue" class="dropdown-link" role="menuitem">
+              <a href="/venue/" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">📍</div>
                 <div>
                   <div class="dropdown-link-title">Venue & Travel</div>
                   <div class="dropdown-link-desc">Campus location, travel routes & meals</div>
                 </div>
               </a>
-              <a href="/sponsors" class="dropdown-link" role="menuitem">
+              <a href="/sponsors/" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">🤝</div>
                 <div>
                   <div class="dropdown-link-title">Sponsors & Partners</div>
                   <div class="dropdown-link-desc">Partner network, grant sponsors & industry allies</div>
                 </div>
               </a>
-              <a href="/faq" class="dropdown-link" role="menuitem">
+              <a href="/faq/" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">❓</div>
                 <div>
                   <div class="dropdown-link-title">FAQ Knowledgebase</div>
@@ -294,21 +295,21 @@ const structuredData = {
                 </div>
               </a>
               <div class="nav-dropdown-divider"></div>
-              <a href="/about" class="dropdown-link" role="menuitem">
+              <a href="/about/" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">⚡</div>
                 <div>
                   <div class="dropdown-link-title">About VAYUTHON</div>
                   <div class="dropdown-link-desc">24-hour open innovation at Chalapathi University</div>
                 </div>
               </a>
-              <a href="/coordinators" class="dropdown-link" role="menuitem">
+              <a href="/coordinators/" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">👥</div>
                 <div>
                   <div class="dropdown-link-title">Coordinators & Teams</div>
                   <div class="dropdown-link-desc">Reach student leads, technical, logistics & faculty desks</div>
                 </div>
               </a>
-              <a href="/contact" class="dropdown-link" role="menuitem">
+              <a href="/contact/" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">📞</div>
                 <div>
                   <div class="dropdown-link-title">Helpdesk & Contact</div>
@@ -358,7 +359,7 @@ const structuredData = {
     <div class="mobile-drawer-body">
       <ul class="mobile-drawer-links">
         <li><a href="/">Home</a></li>
-        {hasSparks && <li><a href="/tracks">Innovation Tracks</a></li>}
+        <li><a href="/sparks/">Inspiration Sparks</a></li>
         <!-- Mobile Expandable Campuses Dropdown -->
         <li class="mobile-drawer-accordion-item">
           <button type="button" id="mobileCampusesAccordionBtn" class="mobile-drawer-accordion-btn" aria-expanded="false" aria-controls="mobileCampusesAccordionPanel">
@@ -370,25 +371,25 @@ const structuredData = {
           <div id="mobileCampusesAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileCampusesAccordionBtn">
             <ul class="mobile-drawer-sublinks">
               <li>
-                <a href="/leaderboard">
+                <a href="/leaderboard/">
                   <span class="sublink-icon">🌟</span>
                   <span>Campus Spotlight & Wall</span>
                 </a>
               </li>
               <li>
-                <a href="/partner-colleges">
+                <a href="/partner-colleges/">
                   <span class="sublink-icon">🤝</span>
                   <span>Partner College Programme</span>
                 </a>
               </li>
               <li>
-                <a href="/awards">
+                <a href="/awards/">
                   <span class="sublink-icon">🏆</span>
                   <span>Institutional Awards</span>
                 </a>
               </li>
               <li>
-                <a href="/college-portal">
+                <a href="/college-portal/">
                   <span class="sublink-icon">🔐</span>
                   <span>Faculty Coordinator Portal</span>
                 </a>
@@ -396,13 +397,13 @@ const structuredData = {
             </ul>
           </div>
         </li>
-        <li><a href="/prizes">Prize Pool & Bounties</a></li>
-        <li><a href="/schedule">24H Timeline</a></li>
-        <li><a href="/guidelines">Rules & Eligibility</a></li>
-        <li id="mobileDrawerLiveItem" style="display: none;">
-          <a href="/live" style="display: flex; align-items: center; justify-content: space-between;">
-            <span>Live Stream</span>
-            <span style="font-size: 10px; font-weight: 800; color: #DC2626; background: #FEE2E2; padding: 2px 8px; border-radius: 9999px; display: inline-flex; align-items: center; gap: 4px;">
+        <li><a href="/prizes/">Prizes</a></li>
+        <li><a href="/schedule/">Schedule</a></li>
+        <li><a href="/guidelines/">Guidelines</a></li>
+        <li id="mobileDrawerLiveItem">
+          <a href="/live/" style="display: flex; align-items: center; justify-content: space-between;">
+            <span id="mobileDrawerLiveText">Live Stream (starts 19 Dec)</span>
+            <span id="mobileDrawerLiveBadge" style="display: none; font-size: 10px; font-weight: 800; color: #DC2626; background: #FEE2E2; padding: 2px 8px; border-radius: 9999px; align-items: center; gap: 4px;">
               <span style="width: 6px; height: 6px; border-radius: 50%; background: #DC2626; display: inline-block;"></span>
               LIVE
             </span>
@@ -420,43 +421,43 @@ const structuredData = {
           <div id="mobileMoreAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileMoreAccordionBtn">
             <ul class="mobile-drawer-sublinks">
               <li>
-                <a href="/about-the-event">
+                <a href="/about-the-event/">
                   <span class="sublink-icon">🛡️</span>
                   <span>Why Trust Us & Safety</span>
                 </a>
               </li>
               <li>
-                <a href="/venue">
+                <a href="/venue/">
                   <span class="sublink-icon">📍</span>
                   <span>Venue & Travel</span>
                 </a>
               </li>
               <li>
-                <a href="/sponsors">
+                <a href="/sponsors/">
                   <span class="sublink-icon">🤝</span>
                   <span>Sponsors & Partners</span>
                 </a>
               </li>
               <li>
-                <a href="/faq">
+                <a href="/faq/">
                   <span class="sublink-icon">❓</span>
                   <span>FAQ Knowledgebase</span>
                 </a>
               </li>
               <li>
-                <a href="/about">
+                <a href="/about/">
                   <span class="sublink-icon">⚡</span>
                   <span>About VAYUTHON</span>
                 </a>
               </li>
               <li>
-                <a href="/coordinators">
+                <a href="/coordinators/">
                   <span class="sublink-icon">👥</span>
                   <span>Coordinators & Teams</span>
                 </a>
               </li>
               <li>
-                <a href="/contact">
+                <a href="/contact/">
                   <span class="sublink-icon">📞</span>
                   <span>Helpdesk & Contact</span>
                 </a>
@@ -536,16 +537,16 @@ const structuredData = {
           </button>
           <div class="footer-accordion-body" id="footerColEvent">
             <ul class="footer-col-links">
-              {hasSparks && <li><a href="/tracks">Tracks</a></li>}
-              <li><a href="/leaderboard">Campus Spotlight</a></li>
-              <li><a href="/partner-colleges">Partner Colleges</a></li>
-              <li><a href="/awards">Institutional Awards</a></li>
-              <li><a href="/prizes">Prizes</a></li>
-              <li><a href="/schedule">Schedule</a></li>
-              <li><a href="/guidelines">Guidelines</a></li>
-              <li><a href="/showcase">Showcase & Expo</a></li>
-              <li><a href="/live">Live Stream</a></li>
-              <li><a href="/verify">Verify Credentials</a></li>
+              <li><a href="/sparks/">Inspiration Sparks</a></li>
+              <li><a href="/leaderboard/">Campus Spotlight</a></li>
+              <li><a href="/partner-colleges/">Partner Colleges</a></li>
+              <li><a href="/awards/">Institutional Awards</a></li>
+              <li><a href="/prizes/">Prizes</a></li>
+              <li><a href="/schedule/">Schedule</a></li>
+              <li><a href="/guidelines/">Guidelines</a></li>
+              <li><a href="/showcase/">Showcase & Expo</a></li>
+              <li><a href="/live/">Live Stream (starts 19 Dec)</a></li>
+              <li><a href="/verify/">Verify Credentials</a></li>
             </ul>
           </div>
         </div>
@@ -561,14 +562,14 @@ const structuredData = {
           </button>
           <div class="footer-accordion-body" id="footerColInfo">
             <ul class="footer-col-links">
-              <li><a href="/about-the-event">Why Trust Us</a></li>
-              <li><a href="/venue">Venue & Travel</a></li>
-              <li><a href="/sponsors">Sponsors & Partners</a></li>
-              <li><a href="/faq">FAQ</a></li>
-              <li><a href="/about">About VAYUTHON</a></li>
-              <li><a href="/coordinators">Coordinators & Teams</a></li>
-              <li><a href="/contact">Contact Us</a></li>
-              <li><a href="/event-feedback">Share Feedback</a></li>
+              <li><a href="/about-the-event/">Why Trust Us</a></li>
+              <li><a href="/venue/">Venue & Travel</a></li>
+              <li><a href="/sponsors/">Sponsors & Partners</a></li>
+              <li><a href="/faq/">FAQ</a></li>
+              <li><a href="/about/">About VAYUTHON</a></li>
+              <li><a href="/coordinators/">Coordinators & Teams</a></li>
+              <li><a href="/contact/">Contact Us</a></li>
+              <li><a href="/event-feedback/">Share Feedback</a></li>
             </ul>
           </div>
         </div>
@@ -584,10 +585,10 @@ const structuredData = {
           </button>
           <div class="footer-accordion-body" id="footerColPolicies">
             <ul class="footer-col-links">
-              <li><a href="/terms">Terms & Conditions</a></li>
-              <li><a href="/privacy">Privacy Policy</a></li>
-              <li><a href="/refunds">Refunds & Cancellations</a></li>
-              <li><a href="/shipping">Shipping Policy</a></li>
+              <li><a href="/terms/">Terms & Conditions</a></li>
+              <li><a href="/privacy/">Privacy Policy</a></li>
+              <li><a href="/refunds/">Refunds & Cancellations</a></li>
+              <li><a href="/shipping/">Shipping Policy</a></li>
             </ul>
           </div>
         </div>
@@ -1301,39 +1302,48 @@ const structuredData = {
       syncLayoutTicker();
     }).catch(() => {});
 
-    // 10. Live Stream Header Visibility: Only show Live link in header when stream is actively started ('live' status with valid URL)
+    // 10. Live Stream Header Visibility: Show 'LIVE' badge and emphasis only when actively streaming; otherwise 'Live Stream (starts 19 Dec)'
     try {
       const navLiveItem = document.getElementById('headerNavLiveItem');
-      const dropdownLiveLink = document.getElementById('headerDropdownLiveLink');
-      const drawerLiveItem = document.getElementById('mobileDrawerLiveItem');
+      const navLiveDot = document.getElementById('headerNavLiveDot');
+      const navLiveText = document.getElementById('headerNavLiveText');
+      const dropdownLiveBadge = document.getElementById('headerDropdownLiveBadge');
+      const dropdownLiveTitle = document.getElementById('headerDropdownLiveTitle');
+      const dropdownLiveIcon = document.getElementById('headerDropdownLiveIcon');
+      const drawerLiveBadge = document.getElementById('mobileDrawerLiveBadge');
+      const drawerLiveText = document.getElementById('mobileDrawerLiveText');
 
       function updateLiveVisibility(isLive: boolean) {
-        if (navLiveItem) {
-          if (isLive) {
+        if (isLive) {
+          if (navLiveItem) {
             navLiveItem.classList.add('is-live');
-            navLiveItem.style.setProperty('display', 'inline-flex', 'important');
-          } else {
+            const link = navLiveItem.querySelector('a');
+            if (link) link.style.color = '#DC2626';
+          }
+          if (navLiveDot) navLiveDot.style.display = 'inline-block';
+          if (navLiveText) navLiveText.textContent = 'Live';
+
+          if (dropdownLiveBadge) dropdownLiveBadge.style.display = 'inline-block';
+          if (dropdownLiveTitle) dropdownLiveTitle.textContent = 'Live Stream Broadcast';
+          if (dropdownLiveIcon) dropdownLiveIcon.style.color = '#DC2626';
+
+          if (drawerLiveBadge) drawerLiveBadge.style.display = 'inline-flex';
+          if (drawerLiveText) drawerLiveText.textContent = 'Live Stream';
+        } else {
+          if (navLiveItem) {
             navLiveItem.classList.remove('is-live');
-            navLiveItem.style.setProperty('display', 'none', 'important');
+            const link = navLiveItem.querySelector('a');
+            if (link) link.style.color = 'var(--text-main)';
           }
-        }
-        if (dropdownLiveLink) {
-          if (isLive) {
-            dropdownLiveLink.classList.add('is-live');
-            dropdownLiveLink.style.setProperty('display', 'flex', 'important');
-          } else {
-            dropdownLiveLink.classList.remove('is-live');
-            dropdownLiveLink.style.setProperty('display', 'none', 'important');
-          }
-        }
-        if (drawerLiveItem) {
-          if (isLive) {
-            drawerLiveItem.classList.add('is-live');
-            drawerLiveItem.style.setProperty('display', 'block', 'important');
-          } else {
-            drawerLiveItem.classList.remove('is-live');
-            drawerLiveItem.style.setProperty('display', 'none', 'important');
-          }
+          if (navLiveDot) navLiveDot.style.display = 'none';
+          if (navLiveText) navLiveText.textContent = 'Live Stream (starts 19 Dec)';
+
+          if (dropdownLiveBadge) dropdownLiveBadge.style.display = 'none';
+          if (dropdownLiveTitle) dropdownLiveTitle.textContent = 'Live Stream (starts 19 Dec)';
+          if (dropdownLiveIcon) dropdownLiveIcon.style.color = '#64748B';
+
+          if (drawerLiveBadge) drawerLiveBadge.style.display = 'none';
+          if (drawerLiveText) drawerLiveText.textContent = 'Live Stream (starts 19 Dec)';
         }
       }
 
@@ -1360,7 +1370,7 @@ const structuredData = {
       syncLiveHeaderVisibility();
       setInterval(syncLiveHeaderVisibility, 20000);
     } catch (e) {
-      // safe fallback: stays hidden
+      // safe fallback
     }
   </script>
 </body>

@@ -333,7 +333,7 @@ describe('VAYUTHON Runtime Database-Driven Frontend', () => {
           currency: 'INR',
           venue: {
             name: 'Chalapathi University',
-            address: 'AR Nagar, Mothdaka, AP',
+            address: 'AR Nagar, Mothadaka, AP',
           },
           prizeStatus: 'tba',
           totalPrizePool: 'To Be Announced',

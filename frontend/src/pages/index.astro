@@ -9,8 +9,8 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
 ---
 
 <Layout
-  title="VAYUTHON 2026 | 24-Hour Open Innovation Hackathon in Guntur"
-  description="Join VAYUTHON 2026, a 24-hour open innovation hackathon in Guntur, Andhra Pradesh. Student squads of 1–5 can build software, hardware, or hybrid solutions for any meaningful problem."
+  title="VAYUTHON 2026 | 24H Hackathon in Guntur"
+  description="VAYUTHON 2026: 24-hour hackathon at Chalapathi University, Guntur on 19–20 Dec 2026. Build hardware & software. ₹999 per squad."
 >
   <!-- Hero Section: Clean Scrolling Banner + Action Enrollment Bar -->
   <section class="hero-banner-section">
@@ -20,22 +20,22 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
       <div class="hero-scroll-banner" id="heroScrollBanner" tabindex="0" role="region" aria-roledescription="carousel" aria-label="VAYUTHON highlights">
         <div class="banner-track" id="bannerTrack">
           <div class="banner-slide active" data-index="0">
-            <a href="/venue" class="banner-slide-link campaign campaign-venue" aria-label="Explore Chalapathi University, our official venue partner">
+            <a href="/venue/" class="banner-slide-link campaign campaign-venue" aria-label="Venue and travel">
               <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>19–20 DEC 2026</span></div>
-              <div class="campaign-copy"><span class="campaign-eyebrow">THE PLACE TO BUILD</span><h2>Big ideas.<br />One campus.</h2><img class="campaign-university" src="/chalapathi-university-logo.png" alt="Chalapathi University" width="200" height="90" /><p>Official venue partner · Mothadaka, Guntur</p><span class="campaign-cta">Explore the venue <span aria-hidden="true">↗</span></span></div>
+              <div class="campaign-copy"><span class="campaign-eyebrow">THE PLACE TO BUILD</span><h2>Big ideas.<br />One campus.</h2><img class="campaign-university" src="/chalapathi-university-logo.png" alt="Chalapathi University" width="200" height="90" /><p>Official venue partner · Mothadaka, Guntur</p><span class="campaign-cta">Venue and travel <span aria-hidden="true">↗</span></span></div>
             </a>
           </div>
           <div class="banner-slide" data-index="1" aria-hidden="true" inert>
-            <a href="/prizes" class="banner-slide-link campaign campaign-prizes" aria-label="Explore spot cheques, winner certificates and paid internship opportunities">
+            <a href="/prizes/" class="banner-slide-link campaign campaign-prizes" aria-label="View prizes">
               <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>BUILD. DEMO. SHINE.</span></div>
-              <div class="campaign-copy"><span class="campaign-eyebrow">MAKE YOUR WORK COUNT</span><h2>Build something<br />worth celebrating.</h2><p>Spot cheques. Winner certificates.<br />Paid internship opportunities.</p><span class="campaign-cta">Discover the rewards <span aria-hidden="true">↗</span></span></div>
+              <div class="campaign-copy"><span class="campaign-eyebrow">MAKE YOUR WORK COUNT</span><h2>Build something<br />worth celebrating.</h2><p>Spot cheques. Winner certificates.<br />Paid internship opportunities.</p><span class="campaign-cta">View prizes <span aria-hidden="true">↗</span></span></div>
               <div class="campaign-award" aria-hidden="true"><span>V</span><small>IDEAS INTO IMPACT</small></div>
             </a>
           </div>
           <div class="banner-slide" data-index="2" aria-hidden="true" inert>
-            <a href="/register" class="banner-slide-link campaign campaign-build" aria-label="Explore VAYUTHON registration: 999 rupees per squad, 1 to 5 builders">
+            <a href="/dashboard?action=register" class="banner-slide-link campaign campaign-build" aria-label="Register your squad">
               <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>24 HOURS. YOUR IDEAS.</span></div>
-              <div class="campaign-copy"><span class="campaign-eyebrow">OPEN INNOVATION / 2026</span><h2>Your problem.<br />Your next big thing.</h2><p>Software, hardware, or both.<br />1–5 builders · ₹999 per squad</p><span class="campaign-cta">Explore registration <span aria-hidden="true">↗</span></span></div>
+              <div class="campaign-copy"><span class="campaign-eyebrow">OPEN INNOVATION / 2026</span><h2>Your problem.<br />Your next big thing.</h2><p>Software, hardware, or both.<br />1–5 builders · ₹999 per squad</p><span class="campaign-cta">Register your squad <span aria-hidden="true">↗</span></span></div>
             </a>
           </div>
         </div>
@@ -55,7 +55,7 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
             <span class="enroll-heading-description">Open Innovation Hackathon</span>
           </h1>
           <p class="enroll-subtext">
-            Form squads of 1–5 builders, select your problem statement, and upload your architecture brief.
+            Form squads of 1–5 builders, define your own problem, and upload your architecture brief. Explore our <a href="/sparks/" style="color: var(--brand-orange); font-weight: 700; text-decoration: underline;">10 Inspiration Sparks</a> for optional challenge prompts.
           </p>
         </div>
 
@@ -85,13 +85,13 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
               <span class="cd-unit">SECONDS</span>
             </div>
           </div>
-          <span class="countdown-schedule" id="registrationCountdownSchedule">Registration opens soon</span>
+          <span class="countdown-schedule" id="registrationCountdownSchedule">Registration starts soon</span>
         </div>
 
         <div class="enroll-col-actions">
           <a href="/dashboard?action=register" class="btn-builder" data-cfg="reg-cta" style="padding: 13px 22px; font-size: 13.5px;" aria-disabled="true">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            <span data-cfg="reg-cta-text">Register Team Now</span>
+            <span data-cfg="reg-cta-text">Registration Starts Soon</span>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
           </a>
           <a href="#open-mandate" class="btn-builder-white" style="padding: 13px 20px; font-size: 13.5px;">
@@ -631,8 +631,8 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
 
         <div class="journey-step">
           <span class="journey-step-num">STEP 03</span>
-          <h4>24H Rapid Sprint</h4>
-          <p>Build without interruption. Access on-site technical mentors for hardware debugging, architecture, and code reviews.</p>
+          <h4>24-Hour Rapid Sprint</h4>
+          <p>Build without interruption (Saturday morning to Sunday morning), followed by finale and awards. Access on-site technical mentors for hardware debugging, architecture, and code reviews.</p>
         </div>
 
         <div class="journey-step">
@@ -667,7 +667,7 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
           </div>
           <div class="rule-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            <span><strong>Students Nationwide:</strong> Open to undergraduate, postgraduate, and diploma students from recognized universities across India.</span>
+            <span><strong>Students & Fresh Graduates:</strong> Open to undergraduate, postgraduate, and diploma students across India. Fresh graduates (Batch of 2024 onwards) are also eligible.</span>
           </div>
           <div class="rule-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -686,11 +686,11 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
           </h4>
           <div class="rule-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            <span data-cfg="rules-venue"><strong>Hardware Lab Space:</strong> <span data-cfg="rules-venue-text">Dedicated workbenches, soldering zones, and 24/7 power sockets at Chalapathi University.</span></span>
+            <span data-cfg="rules-venue"><strong>Hardware Workspace:</strong> <span data-cfg="rules-venue-text">Power outlets at squad tables (bring your own extension strip), campus Wi-Fi only, and workspace seating at Chalapathi University.</span></span>
           </div>
           <div class="rule-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            <span><strong>Safety Clearance:</strong> Drone propellers and high-voltage modules must be test-fired in designated flight cages.</span>
+            <span><strong>Campus Connectivity:</strong> Campus Wi-Fi is provided for all squads. Note that no wired LAN cables are supplied.</span>
           </div>
           <div class="rule-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -890,7 +890,7 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
             </div>
             <div class="sponsor-info">
               <span class="sponsor-name">Hacker Fuel & F&B</span>
-              <span class="sponsor-tier">24h Meals & Energy</span>
+              <span class="sponsor-tier">Saturday Lunch & Dinner</span>
             </div>
           </div>
 
@@ -941,7 +941,7 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
             </div>
             <div class="sponsor-info">
               <span class="sponsor-name">Hacker Fuel & F&B</span>
-              <span class="sponsor-tier">24h Meals & Energy</span>
+              <span class="sponsor-tier">Saturday Lunch & Dinner</span>
             </div>
           </div>
 
@@ -1944,7 +1944,7 @@ const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
       } else {
         const deadlinePassed = state.display === 'Registration deadline has passed';
         if (label && !deadlinePassed) label.textContent = 'REGISTRATION STATUS';
-        if (schedule) schedule.textContent = deadlinePassed ? state.display : 'Registration opens soon';
+        if (schedule) schedule.textContent = deadlinePassed ? state.display : 'Registration starts soon';
       }
       return;
     }
