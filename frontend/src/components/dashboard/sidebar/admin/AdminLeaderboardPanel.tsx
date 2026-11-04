@@ -844,7 +844,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                   </div>
                   <div style={{ fontSize: '12.5px', color: '#64748B' }}>
                     {is100Percent
-                      ? '100% Guaranteed Coverage: Every approved partner college has at least one award recognition!'
+                      ? '100% Verified Coverage: Every approved partner college has at least one award recognition!'
                       : `${uncoveredCount} partner colleges currently have 0 awards. Use manual assignment to ensure every college wins something.`}
                   </div>
                 </div>

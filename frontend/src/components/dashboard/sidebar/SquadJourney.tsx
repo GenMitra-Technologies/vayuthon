@@ -39,7 +39,7 @@ export default function SquadJourney({ team, onNavigateTab }: SquadJourneyProps)
       title: 'Submission',
       circleState: isSubmissionComplete ? ('completed' as const) : ('upcoming' as const),
       badge: {
-        text: isSubmissionComplete ? 'Submitted' : 'Opens Soon',
+        text: isSubmissionComplete ? 'Submitted' : 'Not Started',
         variant: isSubmissionComplete ? ('success' as const) : ('muted' as const),
       },
       tab: 'deliverables' as DashboardTab,

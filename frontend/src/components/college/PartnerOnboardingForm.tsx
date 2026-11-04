@@ -145,7 +145,7 @@ export default function PartnerOnboardingForm() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '36px' }}>
         <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', padding: '18px', boxShadow: '4px 4px 0 #0B0F19' }}>
           <div style={{ fontSize: '24px', marginBottom: '8px' }}>🏆</div>
-          <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>Guaranteed Recognition</h3>
+          <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>Official Recognition</h3>
           <p style={{ margin: 0, fontSize: '13px', color: '#475569', lineHeight: 1.5 }}>
             Every partner college is honored on our public Partner Wall and eligible for specialized institutional awards & trophies.
           </p>

@@ -34,7 +34,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
   const [isSpotCheque, setIsSpotCheque] = useState(true);
   const [hasInternship, setHasInternship] = useState(false);
   const [sponsorPartner, setSponsorPartner] = useState('');
-  const [perksText, setPerksText] = useState('Guaranteed Spot Cheque on Stage\nWinner Trophy\nMerit Certificate');
+  const [perksText, setPerksText] = useState('Spot Cheque on Stage\nWinner Trophy\nMerit Certificate');
   const [displayOrder, setDisplayOrder] = useState(1);
 
   const authToken = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);

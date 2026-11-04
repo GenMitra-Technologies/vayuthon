@@ -28,7 +28,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
 
   // Form state
   const [dayNumber, setDayNumber] = useState(1);
-  const [dayLabel, setDayLabel] = useState('DAY 01 // SATURDAY MORNING TO NIGHT');
+  const [dayLabel, setDayLabel] = useState('DAY 01 // 19 DEC // CHECK-IN & KICKOFF');
   const [timeSlot, setTimeSlot] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -238,12 +238,12 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
                 onChange={(e) => {
                   const num = Number(e.target.value);
                   setDayNumber(num);
-                  setDayLabel(num === 1 ? 'DAY 01 // SATURDAY MORNING TO NIGHT' : 'DAY 02 // SUNDAY MORNING TO VALEDICTORY');
+                  setDayLabel(num === 1 ? 'DAY 01 // 19 DEC // CHECK-IN & KICKOFF' : 'DAY 02 // 20 DEC // FINAL REVIEW & AWARDS');
                 }}
                 style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1' }}
               >
-                <option value={1}>Day 01 (Saturday)</option>
-                <option value={2}>Day 02 (Sunday)</option>
+                <option value={1}>Day 01 (19 Dec)</option>
+                <option value={2}>Day 02 (20 Dec)</option>
               </select>
             </div>
 

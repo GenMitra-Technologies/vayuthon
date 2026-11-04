@@ -1,8 +1,8 @@
-export interface SparkItem {
-  number: number;
-  title: string;
+export interface EventTrack {
+  id: string;
+  name: string;
+  description: string;
   category?: string;
-  summary: string;
   prompts?: string[];
 }
 
@@ -39,19 +39,21 @@ export interface EventData {
   };
   logistics: {
     accommodation: boolean;
+    accommodationNotice: string;
     shuttles: boolean;
   };
+  facilities: string;
   registration: {
-    opensAt: string | null; // ISO string e.g. "2026-11-15T09:00:00+05:30" or null
+    status: 'REGISTRATION_OPEN' | 'REGISTRATION_CLOSED';
+    opensAt: string | null;
+    closesAt: string; // ISO timestamp
   };
   innovation: {
     mode: 'open_innovation';
-    hasOptionalSparks: boolean; // false = pure Open Innovation (hides sparks section & tracks links). true = shows optional challenge spaces / inspiration sparks
-    sparksLabel: string; // "Inspiration Sparks" / "Optional Challenge Spaces"
-    sparks?: SparkItem[]; // Optional challenge spaces list if added
   };
+  tracks?: EventTrack[];
   invitationLetter: {
-    issued: boolean; // false = blurs preview and shows "in issuance", true = reveals letter & enables download
+    issued: boolean;
     pdfUrl?: string;
   };
   prizes?: {
@@ -68,6 +70,7 @@ export interface EventData {
   contacts: {
     helpdeskEmail: string;
     helpdeskPhone: string;
+    socialHandle: string;
     facultyConvener?: {
       name: string;
       title: string;
@@ -79,10 +82,10 @@ export interface EventData {
 
 export const eventData: EventData = {
   name: 'VAYUTHON 2026',
-  tagline: 'Nationwide 24-Hour Hardware & Software Hackathon',
+  tagline: '24-Hour Open Innovation Hackathon',
   dates: {
     start: '2026-12-19T08:00:00+05:30',
-    end: '2026-12-20T10:00:00+05:30',
+    end: '2026-12-20T09:00:00+05:30',
     display: '19–20 December 2026',
     year: 2026,
   },
@@ -94,7 +97,7 @@ export const eventData: EventData = {
     city: 'Guntur',
     state: 'Andhra Pradesh',
     pincode: '522016',
-    fullAddress: 'Chalapathi University, AR Nagar, Mothadaka, Guntur, Andhra Pradesh 522016',
+    fullAddress: 'Chalapathi University, AR Nagar, Mothadaka, Guntur 522016, Andhra Pradesh',
     mapQuery: 'Chalapathi+University+Mothadaka+Guntur',
   },
   squad: {
@@ -105,33 +108,37 @@ export const eventData: EventData = {
   },
   meals: {
     included: true,
-    description: 'Saturday lunch and Saturday dinner only are included in the squad registration fee. The event concludes Sunday morning.',
-    schedule: 'Saturday Lunch & Saturday Dinner',
+    description: 'Lunch and dinner on 19 Dec are provided.',
+    schedule: 'Lunch and Dinner on 19 Dec',
   },
   logistics: {
-    accommodation: false,
+    accommodation: true,
+    accommodationNotice: 'Available only for outstation participants; contact the helpdesk to request it.',
     shuttles: false,
   },
+  facilities: '24/7 power sockets, workbenches, campus Wi-Fi (no LAN cables), lunch and dinner on 19 Dec. Bring your own extension strip.',
   registration: {
-    opensAt: null, // Owner will supply the date when confirmed
+    status: 'REGISTRATION_OPEN',
+    opensAt: '2026-11-01T00:00:00+05:30',
+    closesAt: '2026-12-15T23:59:00+05:30',
   },
   innovation: {
     mode: 'open_innovation',
-    hasOptionalSparks: false, // Default false: pure Open Innovation. When false, the sparks section and tracks links in header/navigation are hidden.
-    sparksLabel: 'Inspiration Sparks', // Optional Challenge Spaces
-    sparks: [], // When sparks/challenge spaces are added, populate here and set hasOptionalSparks: true
   },
+  tracks: [], // Empty by default for pure Open Innovation; populate to dynamically activate tracks
   invitationLetter: {
-    issued: false, // Default false: blurred until officially issued by Chalapathi University
+    issued: false,
     pdfUrl: '/documents/VAYUTHON_2026_Official_Invitation_Letter.pdf',
   },
-  // Optional prize amounts and paid internship fields; rendered only when set
   prizes: undefined,
   contacts: {
     helpdeskEmail: 'vayuthon@genmitra.com',
     helpdeskPhone: '+91 7399994699',
-    facultyConvener: null, // Rendered only when set
+    socialHandle: '@vayuthon',
+    facultyConvener: null,
   },
 };
+
+export const hasTracks = Boolean(eventData.tracks && eventData.tracks.length > 0);
 
 export default eventData;

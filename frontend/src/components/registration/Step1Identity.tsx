@@ -123,7 +123,7 @@ export default function Step1Identity({
             className="form-input"
           />
           <p style={{ margin: '6px 0 0', fontSize: '12px', color: '#64748B' }}>
-            Define your original challenge. You may pick any problem worth solving across all 10 sparks.
+            Define your original challenge. VAYUTHON 2026 is open innovation—bring any problem worth solving.
           </p>
         </div>
 

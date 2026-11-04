@@ -538,7 +538,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
 
               <div>
                 <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                  Total Prize Pool Display Text
+                  Total Prize Display Text
                 </label>
                 <input
                   type="text"

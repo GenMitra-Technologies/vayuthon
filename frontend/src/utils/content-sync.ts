@@ -38,8 +38,8 @@ function updateScheduleSummary(items: any[]): void {
     return text.includes('morning') || /\b(?:0?[5-9]|1[01]):[0-5]\d\s*am\b/i.test(item.time_slot || '');
   };
 
-  const hasSaturdayMorning = items.some((item: any) => item.day_number === 1 && isMorningItem(item));
-  const hasSundayMorning = items.some((item: any) => item.day_number === 2 && isMorningItem(item));
+  const hasDayOneMorning = items.some((item: any) => item.day_number === 1 && isMorningItem(item));
+  const hasDayTwoMorning = items.some((item: any) => item.day_number === 2 && isMorningItem(item));
   const hasNightActivity = items.some((item: any) => {
     if (item.day_number !== 1) return false;
     const text = itemText(item);
@@ -47,7 +47,7 @@ function updateScheduleSummary(items: any[]): void {
   });
   const hasFirecamp = items.some((item: any) => /\bfire\s*-?\s*camp\b|\bfirecamp\b/.test(itemText(item)));
 
-  if (weekendSpan) weekendSpan.hidden = !(hasSaturdayMorning && hasSundayMorning);
+  if (weekendSpan) weekendSpan.hidden = !(hasDayOneMorning && hasDayTwoMorning);
   if (nightFirecamp) nightFirecamp.hidden = !(hasNightActivity && hasFirecamp);
 }
 
@@ -118,8 +118,8 @@ export async function syncScheduleTimeline(containerId: string = 'schedule-timel
       if (dayItems.length === 0) return '';
 
       const fallbackLabel = dayNumber === 1
-        ? 'DAY 01 // SATURDAY // MAIN PROGRAMME & OVERNIGHT SPRINT'
-        : 'DAY 02 // SUNDAY MORNING // FINALE & AWARDS';
+        ? 'DAY 01 // 19 DEC // CHECK-IN & KICKOFF'
+        : 'DAY 02 // 20 DEC // FINAL REVIEW & AWARDS';
       const dayLabel = dayItems.find((item: any) => item.day_label)?.day_label || fallbackLabel;
       const dayClass = dayNumber === 1 ? 'schedule-day--one' : 'schedule-day--two';
 
@@ -138,7 +138,7 @@ export async function syncScheduleTimeline(containerId: string = 'schedule-timel
         return `
           <div class="neo-card schedule-event${modifier}">
             <div class="schedule-event-meta">
-              <span class="badge-tag ${badgeModifier}">${escapeHtml(String(item.time_slot || (dayNumber === 1 ? 'SATURDAY' : 'SUNDAY MORNING')))}</span>
+              <span class="badge-tag ${badgeModifier}">${escapeHtml(String(item.time_slot || (dayNumber === 1 ? '19 DEC' : '20 DEC MORNING')))}</span>
               <span class="schedule-event-label${isCodeFreeze ? ' schedule-event-label--critical' : ''}">${escapeHtml(badgeText)}</span>
             </div>
             <h3>${escapeHtml(title)}</h3>

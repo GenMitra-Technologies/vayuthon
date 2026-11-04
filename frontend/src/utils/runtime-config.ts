@@ -136,10 +136,10 @@ export function formatRegistrationStatus(status?: string, minTeam = 1, maxTeam =
 
   return {
     isOpen: false,
-    pill: 'Registration: Starts soon',
-    workbench: 'Start soon',
-    ctaText: 'Registration Starts Soon',
-    statusColor: '#F59E0B',
+    pill: 'Registration: Closed',
+    workbench: 'REGISTRATION_CLOSED',
+    ctaText: 'Registration Closed',
+    statusColor: '#EF4444',
   };
 }
 
@@ -280,7 +280,7 @@ export function formatTimezoneDisplay(tz = 'Asia/Kolkata') {
 }
 
 /**
- * Format prize pool status
+ * Format prize status
  */
 export function formatPrizeStatus(prizeStatus?: string, totalPrizePool?: string) {
   const isAnnounced =
@@ -292,14 +292,14 @@ export function formatPrizeStatus(prizeStatus?: string, totalPrizePool?: string)
     return {
       isAnnounced: true,
       tag: 'Status: Announced',
-      fact: `OFFICIAL FACT: TOTAL PRIZE POOL ${totalPrizePool?.trim().toUpperCase()}`,
+      fact: `OFFICIAL FACT: PRIZES ${totalPrizePool?.trim().toUpperCase()}`,
     };
   }
 
   return {
     isAnnounced: false,
     tag: 'Status: Confirmation Pending',
-    fact: 'OFFICIAL FACT: TOTAL PRIZE POOL TO BE ANNOUNCED',
+    fact: 'OFFICIAL FACT: SPOT CHEQUES & PAID INTERNSHIP',
   };
 }
 
@@ -379,7 +379,7 @@ export function applyConfigToDOM(
   }
 
   // Update CTA button labels
-  const ctaText = registrationAvailable ? regStatus.ctaText : 'Registration Starts Soon';
+  const ctaText = registrationAvailable ? regStatus.ctaText : 'Registration Closed';
   setText('[data-cfg="reg-cta-text"]', ctaText);
   setText('[data-cfg="final-reg-cta-text"]', ctaText);
 
@@ -399,11 +399,11 @@ export function applyConfigToDOM(
   setText('[data-cfg="wb-venue"]', `${venueName.toUpperCase()}, AP`);
   setText(
     '[data-cfg="sprint-venue"]',
-    `Arrive at ${venueName}, Mothadaka (AP). Grab your workbench, power strip, and high-speed Wi-Fi.`
+    `Arrive at ${venueName}, Mothadaka (AP). Grab your workbench, bring your extension strip, and connect to campus Wi-Fi.`
   );
   setText(
     '[data-cfg="rules-venue-text"]',
-    `Dedicated workbenches, soldering zones, and 24/7 power sockets at ${venueName}.`
+    `Power outlets at squad tables (bring your own extension strip), campus Wi-Fi only, and workspace seating at ${venueName}.`
   );
   setText(
     '[data-cfg="footer-venue"]',
@@ -444,24 +444,6 @@ export function applyConfigToDOM(
   const prizeInfo = formatPrizeStatus(cfg.prizeStatus, cfg.totalPrizePool);
   setText('[data-cfg="prize-tag"]', prizeInfo.tag);
   setText('[data-cfg="prize-fact"]', prizeInfo.fact);
-
-  // 9. Inspiration Areas
-  if (Array.isArray(parsed.inspirationAreas) && parsed.inspirationAreas.length > 0) {
-    parsed.inspirationAreas.forEach((spark) => {
-      const tiles = targetDoc.querySelectorAll(`[data-spark-num="${spark.sparkNumber}"]`);
-      tiles.forEach((tile) => {
-        const noEl = tile.querySelector('.spark-no');
-        const titleEl = tile.querySelector('.spark-title');
-        const descEl = tile.querySelector('.spark-desc');
-        const chipEl = tile.querySelector('.spark-chip');
-
-        if (noEl) noEl.textContent = `SPARK // ${String(spark.sparkNumber).padStart(2, '0')}`;
-        if (titleEl) titleEl.textContent = spark.name;
-        if (descEl) descEl.textContent = spark.description;
-        if (chipEl) chipEl.textContent = spark.sparkNumber === 10 ? 'Wildcard Area' : 'Optional Area';
-      });
-    });
-  }
 
   return true;
 }
