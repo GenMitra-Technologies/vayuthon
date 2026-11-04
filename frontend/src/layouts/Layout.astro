@@ -8,6 +8,11 @@ interface Props {
   noindex?: boolean;
   privatePage?: boolean;
   image?: string;
+  imageAlt?: string;
+  imageWidth?: number | string;
+  imageHeight?: number | string;
+  imageType?: string;
+  preloadImage?: string;
   extraStructuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
 }
 
@@ -18,7 +23,12 @@ const {
   description = 'India’s 24-hour Open Innovation Hackathon organized by GenMitra Innovations LLP at Chalapathi University. Build software, hardware, or hybrid innovations. Bring any problem worth solving.',
   noindex = false,
   privatePage = false,
-  image = '/banners/hero-venue-partner-v3.webp',
+  image = '/brand/og-home.png',
+  imageAlt = 'VAYUTHON 2026: 24-Hour Open Innovation Hackathon at Chalapathi University, Guntur',
+  imageWidth = 1200,
+  imageHeight = 630,
+  imageType = 'image/png',
+  preloadImage,
   extraStructuredData,
 } = Astro.props;
 
@@ -28,6 +38,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 const socialImage = new URL(image, `${siteUrl}/`).toString();
 const robots = noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
 const isHomePage = Astro.url.pathname === '/';
+const pageTitleClean = title.split('—')[0].split('|')[0].trim();
 const structuredData = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -39,6 +50,14 @@ const structuredData = {
       logo: `${siteUrl}/brand/vayuthon-logo.svg`,
       email: 'vayuthon@genmitra.com',
       telephone: '+91 7399994699',
+      contactPoint: [{
+        '@type': 'ContactPoint',
+        telephone: '+91 7399994699',
+        email: 'vayuthon@genmitra.com',
+        contactType: 'customer support',
+        areaServed: 'IN',
+        availableLanguage: ['en', 'te', 'hi'],
+      }],
     },
     {
       '@type': 'WebSite',
@@ -87,7 +106,7 @@ const structuredData = {
       name: 'VAYUTHON 2026',
       description: 'A 24-hour open innovation hackathon for student builders to create software, hardware, and hybrid solutions.',
       url: `${siteUrl}/`,
-      image: `${siteUrl}/banners/hero-venue-partner-v3.webp`,
+      image: `${siteUrl}/brand/og-home.png`,
       startDate: eventData.dates.start,
       endDate: eventData.dates.end,
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
@@ -110,6 +129,8 @@ const structuredData = {
         url: `${siteUrl}/dashboard?action=register`,
         price: eventData.squad.fee,
         priceCurrency: 'INR',
+        availability: 'https://schema.org/PreOrder',
+        validFrom: eventData.registration.opensAt || '2026-11-15',
       },
       organizer: { '@id': `${siteUrl}/#organization` },
     }] : []),
@@ -142,15 +163,16 @@ const structuredData = {
   <meta property="og:description" content={description} />
   <meta property="og:url" content={canonicalUrl} />
   <meta property="og:image" content={socialImage} />
-  <meta property="og:image:alt" content="VAYUTHON 2026 open innovation hackathon" />
-  <meta property="og:image:width" content="1672" />
-  <meta property="og:image:height" content="941" />
-  <meta property="og:image:type" content="image/webp" />
+  <meta property="og:image:alt" content={imageAlt} />
+  <meta property="og:image:width" content={String(imageWidth)} />
+  <meta property="og:image:height" content={String(imageHeight)} />
+  <meta property="og:image:type" content={imageType} />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content={title} />
   <meta name="twitter:description" content={description} />
   <meta name="twitter:image" content={socialImage} />
-  <meta name="twitter:image:alt" content="VAYUTHON 2026 open innovation hackathon" />
+  <meta name="twitter:image:alt" content={imageAlt} />
+  {preloadImage && <link rel="preload" as="image" href={preloadImage} type="image/webp" fetchpriority="high" />}
   {!noindex && <script type="application/ld+json" set:html={JSON.stringify(structuredData)}></script>}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -486,6 +508,21 @@ const structuredData = {
   </aside>
 
   <main id="main-content">
+    {!isHomePage && !privatePage && !noindex && (
+      <nav class="site-breadcrumbs" aria-label="Breadcrumb">
+        <div class="breadcrumbs-container">
+          <ol class="breadcrumb-list">
+            <li class="breadcrumb-item">
+              <a href="/" class="breadcrumb-link">Home</a>
+            </li>
+            <li class="breadcrumb-separator" aria-hidden="true">/</li>
+            <li class="breadcrumb-item breadcrumb-current" aria-current="page">
+              {pageTitleClean}
+            </li>
+          </ol>
+        </div>
+      </nav>
+    )}
     <slot />
   </main>
 
@@ -570,6 +607,10 @@ const structuredData = {
               <li><a href="/coordinators/">Coordinators & Teams</a></li>
               <li><a href="/contact/">Contact Us</a></li>
               <li><a href="/event-feedback/">Share Feedback</a></li>
+              <li><a href="/hackathon-in-guntur/">Hackathon in Guntur</a></li>
+              <li><a href="/hardware-hackathon-india/">Hardware & Robotics Hackathon</a></li>
+              <li><a href="/how-to-register/">How to Register Guide</a></li>
+              <li><a href="/what-to-bring/">What to Bring Checklist</a></li>
             </ul>
           </div>
         </div>

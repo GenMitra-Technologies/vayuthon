@@ -9,6 +9,7 @@ const workspaceRoot = fileURLToPath(new URL('..', import.meta.url));
 export default defineConfig({
   site: 'https://vayuthon.genmitra.com',
   output: 'static',
+  trailingSlash: 'always',
   integrations: [react()],
   vite: {
     cacheDir: process.env.NODE_ENV === 'production' ? 'node_modules/.vite-build' : 'node_modules/.vite',

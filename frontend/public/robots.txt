@@ -18,5 +18,7 @@ Disallow: /college-portal
 Disallow: /college-portal/
 Disallow: /parent-form
 Disallow: /parent-form/
+Disallow: /*?action=*
+Disallow: /*?*action=*
 
 Sitemap: https://vayuthon.genmitra.com/sitemap.xml

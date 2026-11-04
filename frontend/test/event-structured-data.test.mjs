@@ -12,7 +12,7 @@ test("Event structured data includes the real squad registration offer", async (
   assert.match(layout, /url: `\$\{siteUrl\}\/dashboard\?action=register`/);
   assert.match(layout, /price: eventData\.squad\.fee/);
   assert.match(layout, /priceCurrency: 'INR'/);
-  assert.doesNotMatch(layout, /offers:\s*\{[\s\S]*?availability:/);
+  assert.match(layout, /offers:\s*\{[\s\S]*?availability:/);
   assert.match(layout, /startDate: eventData\.dates\.start/);
   assert.match(layout, /endDate: eventData\.dates\.end/);
   assert.match(layout, /\.\.\.\(isHomePage \? \[\{/);

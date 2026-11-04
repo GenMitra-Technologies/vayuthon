@@ -541,6 +541,53 @@ section {
 }
 
 /* ==========================================================================
+   Accessible Site Breadcrumbs Navigation
+   ========================================================================== */
+.site-breadcrumbs {
+  background: #0B0F19;
+  border-bottom: 1px solid #1E293B;
+  padding: 10px 0;
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+}
+.breadcrumbs-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+.breadcrumb-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.breadcrumb-item {
+  display: inline-flex;
+  align-items: center;
+}
+.breadcrumb-link {
+  color: #94A3B8;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+.breadcrumb-link:hover {
+  color: #00FF88;
+  text-decoration: underline;
+}
+.breadcrumb-separator {
+  color: #475569;
+  user-select: none;
+}
+.breadcrumb-current {
+  color: #F8FAFC;
+  font-weight: 600;
+}
+
+/* ==========================================================================
    Modern Responsive Footer Styling (4-Column Layout with Brand & Helpdesk)
    ========================================================================== */
 footer.site-footer {

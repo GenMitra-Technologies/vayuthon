@@ -1,0 +1,108 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const landingStructuredData = {
+  '@type': 'WebPage',
+  'name': 'Hardware & Robotics Hackathon India | VAYUTHON 2026',
+  'description': 'VAYUTHON 2026: India\'s premier hardware, IoT, and robotics hackathon. Build embedded systems and physical prototypes with 100% IP ownership.',
+  'url': 'https://vayuthon.genmitra.com/hardware-hackathon-india/',
+};
+---
+
+<Layout
+  title="Hardware & Robotics Hackathon India | VAYUTHON 2026"
+  description="VAYUTHON 2026: India's premier hardware, IoT, and robotics hackathon. Build embedded systems and physical prototypes with 100% IP ownership."
+  extraStructuredData={landingStructuredData}
+>
+  <section class="page-hero">
+    <div class="container">
+      <div class="page-hero-eyebrow">
+        <span>// PHYSICAL COMPUTING & EMBEDDED SYSTEMS</span>
+      </div>
+      <h1 class="page-hero-title">
+        India's Dedicated Hardware & Robotics Hackathon
+      </h1>
+      <p class="page-hero-desc">
+        Most hackathons in India focus strictly on web apps and slide decks. VAYUTHON 2026 celebrates the hardware hackers, embedded engineers, and roboticists building real physical devices, sensor networks, and cyber-physical prototypes.
+      </p>
+      <div class="page-quick-stats">
+        <div class="stat-pill">⚙️ Embedded Systems & IoT</div>
+        <div class="stat-pill">🤖 Robotics, Drones & RoVers</div>
+        <div class="stat-pill">🔌 Power Outlets at Every Squad Table</div>
+        <div class="stat-pill">🛡️ 100% Participant IP Ownership</div>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding: 48px 0 80px;">
+    <div class="container" style="max-width: 880px;">
+      
+      <!-- Section 1 -->
+      <article class="neo-card" style="margin-bottom: 32px;">
+        <h2 style="font-family: var(--font-display); font-size: 22px; font-weight: 800; margin: 0 0 14px; color: var(--text-main);">
+          Bridging the Physical and Digital Worlds
+        </h2>
+        <p style="font-size: 15px; line-height: 1.7; color: var(--text-body); margin-bottom: 14px;">
+          Software is powerful, but when software interfaces with the physical world through microcontrollers, telemetry sensors, motor drivers, and telemetry arrays, it transforms into tangible engineering. Across India, thousands of engineering students specialize in Electronics (ECE), Electrical (EEE), Mechatronics, and Mechanical engineering, yet standard collegiate hackathons often relegate them to building web frontends.
+        </p>
+        <p style="font-size: 15px; line-height: 1.7; color: var(--text-body); margin: 0;">
+          VAYUTHON was created with an explicit mandate: <strong>hardware builders are first-class citizens</strong>. Whether you are assembling a LoRa emergency beacon, writing bare-metal firmware for an STM32, configuring an autonomous rover with ROS2, or training a tiny vision model on a Raspberry Pi, VAYUTHON provides the platform and power infrastructure to turn your breadboard prototype into a working demo.
+        </p>
+      </article>
+
+      <!-- Section 2 -->
+      <article class="neo-card neo-card-accent-indigo" style="margin-bottom: 32px;">
+        <h2 style="font-family: var(--font-display); font-size: 22px; font-weight: 800; margin: 0 0 14px; color: var(--text-main);">
+          Hardware Prototyping Guidelines & What to Bring
+        </h2>
+        <p style="font-size: 15px; line-height: 1.7; color: var(--text-body); margin-bottom: 14px;">
+          Because hardware squads have distinct requirements compared to pure software teams, here is how VAYUTHON supports your sprint:
+        </p>
+        <div style="background: #F8FAFC; border: 1.5px solid var(--border-light); border-radius: 10px; padding: 18px; margin-bottom: 16px;">
+          <h3 style="font-size: 16px; font-weight: 800; margin: 0 0 10px; color: var(--text-main);">Hardware Checklist for Squads:</h3>
+          <ul style="list-style: disc; padding-left: 20px; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--text-body);">
+            <li><strong>Development Boards:</strong> Bring your own target devboards (ESP32, ESP8266, Arduino Nano/Uno, Raspberry Pi 4/5, STM32 BluePill, Teensy, BeagleBone, or RISC-V).</li>
+            <li><strong>Sensors & Actuators:</strong> Pack all ultrasonic, LiDAR, IMU, gas, temperature, and biometric sensors alongside servos, stepper motors, and relay modules.</li>
+            <li><strong>Prototyping Tools:</strong> Bring breadboards, jumper wires, digital multimeters, wire strippers, and portable soldering equipment if required.</li>
+            <li><strong>Power Extension Strip:</strong> Power sockets are available at squad tables, but every hardware squad is strongly urged to bring a multi-socket surge protector extension strip.</li>
+          </ul>
+        </div>
+        <p style="font-size: 14px; line-height: 1.6; color: var(--text-muted); margin: 0;">
+          Read our comprehensive checklist on <a href="/what-to-bring/" style="color: var(--brand-indigo); font-weight: 700; text-decoration: underline;">What to Bring to a 24-Hour Hackathon</a>.
+        </p>
+      </article>
+
+      <!-- Section 3 -->
+      <article class="neo-card" style="margin-bottom: 32px;">
+        <h2 style="font-family: var(--font-display); font-size: 22px; font-weight: 800; margin: 0 0 14px; color: var(--text-main);">
+          Rigorous Evaluation & 100% IP Ownership
+        </h2>
+        <p style="font-size: 15px; line-height: 1.7; color: var(--text-body); margin-bottom: 14px;">
+          Our evaluation panel features experienced embedded systems architects and industry hardware veterans. Working hardware prototypes are judged on technical feasibility, circuit wiring elegance, robustness under live demonstrations, and real-world practical utility.
+        </p>
+        <p style="font-size: 15px; line-height: 1.7; color: var(--text-body); margin: 0;">
+          Crucially, <strong>participants retain 100% intellectual property (IP) ownership</strong> over everything they build. Neither the organizers nor Chalapathi University claim any rights, equity, or patent claims over your prototypes. What you build is yours to commercialize, patent, or publish open source.
+        </p>
+      </article>
+
+      <!-- CTA -->
+      <div class="neo-card" style="background: #0B0F19; color: #FFFFFF; text-align: center; padding: 36px 24px;">
+        <h3 style="font-family: var(--font-display); font-size: 22px; font-weight: 800; margin: 0 0 10px; color: #FFFFFF;">
+          Ready to Wire Your Next Breakthrough?
+        </h3>
+        <p style="font-size: 14px; color: #94A3B8; max-width: 600px; margin: 0 auto 24px; line-height: 1.6;">
+          Register your hardware squad for ₹999 total (1 to 5 members). Join us at Chalapathi University, Mothadaka, Guntur on 19–20 December 2026.
+        </p>
+        <div style="display: flex; gap: 14px; justify-content: center; flex-wrap: wrap;">
+          <a href="/dashboard?action=register" class="btn-builder-orange" style="padding: 12px 26px; font-size: 14px;">
+            Register Hardware Squad
+          </a>
+          <a href="/sparks/" class="btn-builder-white" style="padding: 12px 22px; font-size: 14px;">
+            View Robotics & IoT Sparks →
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</Layout>

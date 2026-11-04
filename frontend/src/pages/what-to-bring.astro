@@ -1,0 +1,126 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const landingStructuredData = {
+  '@type': 'WebPage',
+  'name': 'What to Bring to a 24-Hour Hackathon | VAYUTHON 2026',
+  'description': 'Essential checklist for VAYUTHON 2026: laptops, devboards, power strips, valid college IDs, comfortable attire, and prototyping gear.',
+  'url': 'https://vayuthon.genmitra.com/what-to-bring/',
+};
+---
+
+<Layout
+  title="What to Bring to a 24H Hackathon | VAYUTHON 2026"
+  description="Essential checklist for VAYUTHON 2026: laptops, devboards, power strips, valid college IDs, comfortable attire, and prototyping gear."
+  extraStructuredData={landingStructuredData}
+>
+  <section class="page-hero">
+    <div class="container">
+      <div class="page-hero-eyebrow">
+        <span>// BUILDER READINESS CHECKLIST</span>
+      </div>
+      <h1 class="page-hero-title">
+        What to Bring to a 24-Hour Hackathon
+      </h1>
+      <p class="page-hero-desc">
+        A comprehensive packing list for software engineers, hardware creators, and student inventors attending VAYUTHON 2026 at Chalapathi University, Mothadaka, Guntur.
+      </p>
+      <div class="page-quick-stats">
+        <div class="stat-pill">💻 Hardware & Software Gear</div>
+        <div class="stat-pill">🔌 Power Strip is Mandatory</div>
+        <div class="stat-pill">🪪 College & Govt ID Required</div>
+        <div class="stat-pill">🍽️ Sat Lunch & Dinner Provided</div>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding: 48px 0 80px;">
+    <div class="container" style="max-width: 880px;">
+      
+      <!-- Section 1: Computing & Software -->
+      <article class="neo-card" style="margin-bottom: 28px;">
+        <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 800; margin: 0 0 14px; color: var(--text-main);">
+          1. Laptops, Power & Core Computing
+        </h2>
+        <ul style="list-style: disc; padding-left: 20px; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; line-height: 1.6; color: var(--text-body);">
+          <li><strong>Development Laptops & Chargers:</strong> Ensure your laptop power brick is packed. Test your battery health beforehand.</li>
+          <li><strong>Functional Wi-Fi Adapters:</strong> Campus Wi-Fi is provided throughout the workspace. <em>No wired LAN cables are supplied</em>, so ensure your laptop's wireless card is working properly.</li>
+          <li><strong>Multi-Socket Power Extension Strip:</strong> Power outlets are provisioned at squad tables, but teams must bring their own surge-protected multi-socket power strip to charge multiple devices simultaneously.</li>
+          <li><strong>Pre-installed Software & Toolchains:</strong> Save bandwidth at the venue by installing your IDEs (VS Code, Cursor, Arduino IDE), compilers, Docker, Node.js, Python environments, and required npm/pip packages before arrival.</li>
+        </ul>
+      </article>
+
+      <!-- Section 2: Hardware & Electronics Prototyping -->
+      <article class="neo-card neo-card-accent-orange" style="margin-bottom: 28px;">
+        <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 800; margin: 0 0 14px; color: var(--text-main);">
+          2. Hardware Kits, Microcontrollers & Tools
+        </h2>
+        <p style="font-size: 14.5px; line-height: 1.65; color: var(--text-body); margin-bottom: 12px;">
+          If your squad is building a hardware or hybrid cyber-physical project, bring all physical components:
+        </p>
+        <ul style="list-style: disc; padding-left: 20px; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; line-height: 1.6; color: var(--text-body);">
+          <li><strong>Microcontrollers & Boards:</strong> ESP32, ESP8266, Arduino Uno/Nano, Raspberry Pi 4/5, STM32, or custom development boards.</li>
+          <li><strong>Sensors & Telemetry:</strong> Ultrasonic, IMU/gyroscope, gas sensors, pulse oximeters, cameras, GPS modules, or RFID readers.</li>
+          <li><strong>Actuators & Mechanics:</strong> Servo motors, stepper drivers, relay modules, micro-pumps, and mechanical fasteners.</li>
+          <li><strong>Prototyping Kit:</strong> Solderless breadboards, male-to-male and male-to-female jumper wires, digital multimeter, wire strippers, and insulated electrical tape.</li>
+        </ul>
+      </article>
+
+      <!-- Section 3: Identity & Entry Passes -->
+      <article class="neo-card" style="margin-bottom: 28px;">
+        <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 800; margin: 0 0 14px; color: var(--text-main);">
+          3. Identification & Entry Verification
+        </h2>
+        <ul style="list-style: disc; padding-left: 20px; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; line-height: 1.6; color: var(--text-body);">
+          <li><strong>Official College ID Card:</strong> Every student participant must present their valid college or university identity card at the desk.</li>
+          <li><strong>Government Photo ID:</strong> Aadhaar, Voter ID, Passport, or Driving License for campus gate verification.</li>
+          <li><strong>VAYUTHON Digital Team Pass:</strong> Available on your dashboard after completing the ₹999 squad registration. Keep a digital screenshot handy on your mobile device.</li>
+        </ul>
+      </article>
+
+      <!-- Section 4: Personal Comfort & Meals -->
+      <article class="neo-card" style="margin-bottom: 28px;">
+        <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 800; margin: 0 0 14px; color: var(--text-main);">
+          4. Personal Comfort & Overnight Essentials
+        </h2>
+        <ul style="list-style: disc; padding-left: 20px; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; line-height: 1.6; color: var(--text-body);">
+          <li><strong>Comfortable Attire & Light Jacket:</strong> December nights in Guntur can get breezy. Pack a light hoodie or jacket for the overnight sprint.</li>
+          <li><strong>Personal Care & Medications:</strong> Hand sanitizer, basic personal hygiene items, and any personal prescription medications.</li>
+          <li><strong>Refillable Water Bottle:</strong> Filtered drinking water stations are available across the campus venue.</li>
+          <li><strong>Meals Policy Reminder:</strong> Saturday Lunch and Saturday Dinner are included in your squad registration. The event wraps up Sunday morning with final presentations and awards. Squads are welcome to carry light snacks for late-night hacking.</li>
+        </ul>
+      </article>
+
+      <!-- Section 5: What NOT to Bring -->
+      <article class="neo-card" style="margin-bottom: 32px; background: #FFFDF9; border-color: #DC2626;">
+        <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 800; margin: 0 0 10px; color: #DC2626;">
+          What NOT to Bring
+        </h2>
+        <ul style="list-style: disc; padding-left: 20px; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--text-body);">
+          <li>Hazardous chemicals, uninsulated mains-voltage components, or exposed flammable substances.</li>
+          <li>Loud external speakers (please bring headphones so you do not disturb neighbouring squads).</li>
+          <li>Unapproved drone flight hardware without propeller guards.</li>
+        </ul>
+      </article>
+
+      <!-- CTA -->
+      <div class="neo-card" style="background: #0B0F19; color: #FFFFFF; text-align: center; padding: 36px 24px;">
+        <h3 style="font-family: var(--font-display); font-size: 22px; font-weight: 800; margin: 0 0 10px; color: #FFFFFF;">
+          Packed and Ready to Build?
+        </h3>
+        <p style="font-size: 14px; color: #94A3B8; max-width: 580px; margin: 0 auto 24px; line-height: 1.6;">
+          Register your squad of 1–5 builders for ₹999 total. Join us at Chalapathi University, Mothadaka, Guntur on 19–20 December 2026.
+        </p>
+        <div style="display: flex; gap: 14px; justify-content: center; flex-wrap: wrap;">
+          <a href="/dashboard?action=register" class="btn-builder-orange" style="padding: 12px 26px; font-size: 14px;">
+            Register Squad Now
+          </a>
+          <a href="/venue/" class="btn-builder-white" style="padding: 12px 22px; font-size: 14px;">
+            View Campus Venue & Travel Guide →
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</Layout>
