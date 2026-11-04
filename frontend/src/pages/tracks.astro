@@ -1,4 +1,93 @@
 ---
-// 301 Permanent Redirect to /sparks/
-return Astro.redirect('/sparks/', 301);
+import Layout from '../layouts/Layout.astro';
+import { eventData, hasTracks } from '../data/event';
+
+const tracks = eventData.tracks || [];
+
+const pageTitle = hasTracks ? 'Innovation Tracks | VAYUTHON 2026' : 'Open Innovation Mandate | VAYUTHON 2026';
+const pageDescription = hasTracks 
+  ? 'Explore the official innovation tracks for VAYUTHON 2026 at Chalapathi University, Guntur.' 
+  : 'VAYUTHON 2026 operates under open innovation. Define your own problem across software and hardware.';
+
+const tracksStructuredData = hasTracks ? {
+  '@type': 'ItemList',
+  'name': 'VAYUTHON 2026 Innovation Tracks',
+  'itemListElement': tracks.map((track, idx) => ({
+    '@type': 'ListItem',
+    'position': idx + 1,
+    'name': track.name,
+    'description': track.description,
+  })),
+} : undefined;
 ---
+
+<Layout 
+  title={pageTitle}
+  description={pageDescription}
+  robots={hasTracks ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' : 'noindex, follow'}
+  extraStructuredData={tracksStructuredData}
+>
+  <!-- Page Hero -->
+  <section class="page-hero">
+    <div class="container">
+      <div class="page-hero-eyebrow">
+        <span>// {hasTracks ? 'INNOVATION TRACKS' : 'OPEN INNOVATION MANDATE'}</span>
+      </div>
+      <h1 class="page-hero-title">
+        {hasTracks ? 'Innovation Tracks' : 'Open Innovation: Zero Locked Tracks'}
+      </h1>
+      <p class="page-hero-desc">
+        {hasTracks ? (
+          'Explore designated innovation tracks for VAYUTHON 2026. Choose a track or build across multiple domains.'
+        ) : (
+          'VAYUTHON 2026 is open innovation. Define your own problem and build working software, hardware, or hybrid prototypes.'
+        )}
+      </p>
+
+      <div class="page-quick-stats">
+        <div class="stat-pill">
+          <span style="color: var(--brand-orange);">✨ 100%</span> Open Innovation
+        </div>
+        <div class="stat-pill">
+          <span style="color: var(--brand-indigo);">🔓 Zero</span> Locked Track Restrictions
+        </div>
+        <div class="stat-pill">
+          <span style="color: #059669;">💻 ⚙️</span> Software, Hardware & Hybrids
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Content Section -->
+  <section style="padding: 48px 0 80px;">
+    <div class="container" style="max-width: 880px;">
+      {hasTracks ? (
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px;">
+          {tracks.map((track) => (
+            <article class="neo-card">
+              <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 800; color: var(--text-main); margin: 0 0 10px;">
+                {track.name}
+              </h2>
+              <p style="font-size: 13.5px; color: var(--text-body); line-height: 1.6; margin: 0 0 12px;">
+                {track.description}
+              </p>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div class="neo-card" style="text-align: center; padding: 48px 24px;">
+          <h2 style="font-family: var(--font-display); font-size: 24px; font-weight: 800; color: #0B0F19; margin: 0 0 12px;">
+            VAYUTHON 2026 is open innovation. Define your own problem.
+          </h2>
+          <p style="font-size: 14px; color: #475569; max-width: 600px; margin: 0 auto 24px; line-height: 1.6;">
+            There are zero locked tracks or mandatory themes. Every squad has the creative freedom to identify a real-world challenge and engineer a working solution.
+          </p>
+          <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
+            <a href="/" class="btn-builder-white">Back to Home</a>
+            <a href="/dashboard?action=register" class="btn-builder-orange">Register Squad</a>
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+</Layout>

@@ -1,1 +1,7 @@
-/confirm/* /confirm/member/index.html 200
+/register       /dashboard?action=register  301
+/register/      /dashboard?action=register  301
+/connectivity   /dashboard#network          302
+/connectivity/  /dashboard#network          302
+/network        /dashboard#network          302
+/network/       /dashboard#network          302
+/confirm/*      /confirm/member/index.html  200

@@ -1,11 +1,12 @@
 ---
 import '../styles/global.css';
-import { eventData } from '../data/event';
+import { eventData, hasTracks } from '../data/event';
 
 interface Props {
   title?: string;
   description?: string;
   noindex?: boolean;
+  robots?: string;
   privatePage?: boolean;
   image?: string;
   imageAlt?: string;
@@ -16,12 +17,11 @@ interface Props {
   extraStructuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
 }
 
-const hasSparks = Boolean(eventData.innovation?.hasOptionalSparks);
-
 const {
-  title = 'VAYUTHON 2026 — Open Innovation Hackathon',
-  description = 'India’s 24-hour Open Innovation Hackathon organized by GenMitra Innovations LLP at Chalapathi University. Build software, hardware, or hybrid innovations. Bring any problem worth solving.',
+  title = 'VAYUTHON 2026 | Open Innovation Hackathon',
+  description = '24-hour hackathon at Chalapathi University, Guntur, 19–20 Dec 2026. Build hardware & software. ₹999 per squad. Registration open, closes 15 Dec.',
   noindex = false,
+  robots: robotsProp,
   privatePage = false,
   image = '/brand/og-home.png',
   imageAlt = 'VAYUTHON 2026: 24-Hour Open Innovation Hackathon at Chalapathi University, Guntur',
@@ -36,7 +36,7 @@ const configuredSiteUrl = import.meta.env.PUBLIC_SITE_URL || 'https://vayuthon.g
 const siteUrl = configuredSiteUrl.replace(/\/+$/, '');
 const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 const socialImage = new URL(image, `${siteUrl}/`).toString();
-const robots = noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+const robots = robotsProp || (noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
 const isHomePage = Astro.url.pathname === '/';
 const pageTitleClean = title.split('—')[0].split('|')[0].trim();
 const structuredData = {
@@ -56,7 +56,6 @@ const structuredData = {
         email: 'vayuthon@genmitra.com',
         contactType: 'customer support',
         areaServed: 'IN',
-        availableLanguage: ['en', 'te', 'hi'],
       }],
     },
     {
@@ -95,7 +94,7 @@ const structuredData = {
         {
           '@type': 'ListItem',
           position: 2,
-          name: title.split('—')[0].split('|')[0].trim(),
+          name: pageTitleClean,
           item: canonicalUrl,
         },
       ],
@@ -104,7 +103,7 @@ const structuredData = {
       '@type': 'Event',
       '@id': `${siteUrl}/#event`,
       name: 'VAYUTHON 2026',
-      description: 'A 24-hour open innovation hackathon for student builders to create software, hardware, and hybrid solutions.',
+      description: '24-hour open innovation hackathon at Chalapathi University, Guntur, 19–20 Dec 2026. Build hardware & software. ₹999 per squad.',
       url: `${siteUrl}/`,
       image: `${siteUrl}/brand/og-home.png`,
       startDate: eventData.dates.start,
@@ -116,7 +115,7 @@ const structuredData = {
         name: eventData.venue.name,
         address: {
           '@type': 'PostalAddress',
-          streetAddress: `${eventData.venue.name}, ${eventData.venue.campus}`,
+          streetAddress: eventData.venue.fullAddress,
           addressLocality: eventData.venue.city,
           addressRegion: eventData.venue.state,
           postalCode: eventData.venue.pincode,
@@ -129,8 +128,8 @@ const structuredData = {
         url: `${siteUrl}/dashboard?action=register`,
         price: eventData.squad.fee,
         priceCurrency: 'INR',
-        availability: 'https://schema.org/PreOrder',
-        validFrom: eventData.registration.opensAt || '2026-11-15',
+        availability: 'https://schema.org/InStock',
+        validThrough: '2026-12-15T23:59:00+05:30',
       },
       organizer: { '@id': `${siteUrl}/#organization` },
     }] : []),
@@ -222,7 +221,7 @@ const structuredData = {
       </div>
       <nav aria-label="Main Navigation">
         <ul class="nav-menu">
-          <li><a href="/sparks/">Inspiration Sparks</a></li>
+          {hasTracks && <li><a href="/tracks/">Tracks</a></li>}
           <li><a href="/prizes/">Prizes</a></li>
           <li><a href="/schedule/">Schedule</a></li>
           <li class="nav-dropdown-item">
@@ -268,7 +267,7 @@ const structuredData = {
           <li id="headerNavLiveItem">
             <a href="/live/" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--text-main);">
               <span id="headerNavLiveDot" style="display: none; width: 7px; height: 7px; border-radius: 50%; background: #DC2626; box-shadow: 0 0 8px rgba(220, 38, 38, 0.8); animation: footerDotPulse 1.8s infinite ease-in-out;"></span>
-              <span id="headerNavLiveText">Live Stream (starts 19 Dec)</span>
+              <span id="headerNavLiveText">Live Stream (starts 19 Dec, 8 AM)</span>
             </a>
           </li>
           <li class="nav-dropdown-item">
@@ -381,7 +380,7 @@ const structuredData = {
     <div class="mobile-drawer-body">
       <ul class="mobile-drawer-links">
         <li><a href="/">Home</a></li>
-        <li><a href="/sparks/">Inspiration Sparks</a></li>
+        {hasTracks && <li><a href="/tracks/">Tracks</a></li>}
         <!-- Mobile Expandable Campuses Dropdown -->
         <li class="mobile-drawer-accordion-item">
           <button type="button" id="mobileCampusesAccordionBtn" class="mobile-drawer-accordion-btn" aria-expanded="false" aria-controls="mobileCampusesAccordionPanel">
@@ -424,7 +423,7 @@ const structuredData = {
         <li><a href="/guidelines/">Guidelines</a></li>
         <li id="mobileDrawerLiveItem">
           <a href="/live/" style="display: flex; align-items: center; justify-content: space-between;">
-            <span id="mobileDrawerLiveText">Live Stream (starts 19 Dec)</span>
+            <span id="mobileDrawerLiveText">Live Stream (starts 19 Dec, 8 AM)</span>
             <span id="mobileDrawerLiveBadge" style="display: none; font-size: 10px; font-weight: 800; color: #DC2626; background: #FEE2E2; padding: 2px 8px; border-radius: 9999px; align-items: center; gap: 4px;">
               <span style="width: 6px; height: 6px; border-radius: 50%; background: #DC2626; display: inline-block;"></span>
               LIVE
@@ -574,7 +573,7 @@ const structuredData = {
           </button>
           <div class="footer-accordion-body" id="footerColEvent">
             <ul class="footer-col-links">
-              <li><a href="/sparks/">Inspiration Sparks</a></li>
+              {hasTracks && <li><a href="/tracks/">Tracks</a></li>}
               <li><a href="/leaderboard/">Campus Spotlight</a></li>
               <li><a href="/partner-colleges/">Partner Colleges</a></li>
               <li><a href="/awards/">Institutional Awards</a></li>
@@ -582,7 +581,7 @@ const structuredData = {
               <li><a href="/schedule/">Schedule</a></li>
               <li><a href="/guidelines/">Guidelines</a></li>
               <li><a href="/showcase/">Showcase & Expo</a></li>
-              <li><a href="/live/">Live Stream (starts 19 Dec)</a></li>
+              <li><a href="/live/">Live Stream (starts 19 Dec, 8 AM)</a></li>
               <li><a href="/verify/">Verify Credentials</a></li>
             </ul>
           </div>
@@ -690,326 +689,15 @@ const structuredData = {
   </button>
 
   <script>
-    // 1. Supabase Auth Hash & Email Verification Handler
+    // 1. Supabase Auth Hash & Notice Handler (loaded dynamically on auth callbacks)
     try {
-      const rawHash = window.location.hash.startsWith('#') ? window.location.hash.substring(1) : window.location.hash;
-      const hashParams = new URLSearchParams(rawHash);
-      const searchParams = new URLSearchParams(window.location.search);
-
-      const accessToken = hashParams.get('access_token');
-      const refreshToken = hashParams.get('refresh_token');
-      const errorCode = hashParams.get('error') || hashParams.get('error_code') || searchParams.get('error') || searchParams.get('error_code');
-      const errorDesc = hashParams.get('error_description') || searchParams.get('error_description');
-      const authType = hashParams.get('type') || searchParams.get('type') || '';
-
-      // Ordinary page visits contain no verification dialog, even hidden markup.
-      // Supabase implicit callbacks provide a session token or an auth error.
-      if (errorCode || accessToken) {
-        const modal = document.createElement('div');
-        modal.id = 'authNoticeBackdrop';
-        modal.className = 'auth-notice-backdrop';
-        modal.setAttribute('role', 'dialog');
-        modal.setAttribute('aria-modal', 'true');
-        modal.setAttribute('aria-labelledby', 'authNoticeTitle');
-        modal.style.display = 'none';
-        document.body.appendChild(modal);
-        modal.innerHTML = `
-          <div class="auth-notice-card" id="authNoticeCard">
-            <div class="auth-notice-icon-box" id="authNoticeIcon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            </div>
-            <div style="flex: 1;">
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
-                <h3 id="authNoticeTitle" style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0; color: #0B0F19;"></h3>
-                <span id="authNoticePill" style="font-size: 10px; font-family: var(--font-mono); font-weight: 700; padding: 2px 8px; border-radius: 4px;"></span>
-              </div>
-              <p id="authNoticeBody" style="font-size: 13px; color: #475569; margin: 0 0 12px; line-height: 1.5;"></p>
-
-              <!-- Recovery Password Reset Form Box -->
-              <div id="authRecoveryForm" style="display: none; margin: 12px 0 16px;">
-                <div style="margin-bottom: 10px;">
-                  <label style="display: block; font-size: 11px; font-weight: 700; color: #0B0F19; font-family: 'JetBrains Mono', monospace; margin-bottom: 4px;">NEW PASSWORD</label>
-                  <input type="password" id="authRecoveryNewPass" placeholder="Min 8 characters" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; font-family: 'Inter', sans-serif; box-sizing: border-box;" />
-                </div>
-                <div style="margin-bottom: 10px;">
-                  <label style="display: block; font-size: 11px; font-weight: 700; color: #0B0F19; font-family: 'JetBrains Mono', monospace; margin-bottom: 4px;">CONFIRM NEW PASSWORD</label>
-                  <input type="password" id="authRecoveryConfirmPass" placeholder="Repeat new password" style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; font-family: 'Inter', sans-serif; box-sizing: border-box;" />
-                </div>
-                <div id="authRecoveryMsg" style="display: none; font-size: 12px; margin-bottom: 10px; padding: 6px 10px; border-radius: 4px;"></div>
-                <button type="button" id="authRecoverySubmitBtn" class="btn-builder-orange" style="width: 100%; justify-content: center; padding: 9px 16px; font-size: 13px; font-weight: 700; cursor: pointer; border: none; border-radius: 6px;">
-                  Update Password & Continue →
-                </button>
-              </div>
-
-              <div id="authNoticeActions" style="display: flex; align-items: center; gap: 12px;">
-                <a href="/dashboard" id="authNoticeBtn" class="btn-builder-orange" style="padding: 8px 18px; font-size: 12px; text-decoration: none; border-radius: 6px; font-weight: 700;">
-                  Go to Dashboard Now →
-                </a>
-                <span id="authNoticeCountdown" style="font-size: 12px; color: #64748B; font-family: var(--font-mono);">Redirecting in 3s...</span>
-              </div>
-            </div>
-            <button id="authNoticeClose" type="button" aria-label="Close notification" style="background: transparent; border: none; cursor: pointer; color: #94A3B8; padding: 4px; line-height: 1;">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-            </button>
-          </div>
-        `;
-
-        const titleEl = document.getElementById('authNoticeTitle');
-        const bodyEl = document.getElementById('authNoticeBody');
-        const pillEl = document.getElementById('authNoticePill');
-        const iconEl = document.getElementById('authNoticeIcon');
-        const btnEl = document.getElementById('authNoticeBtn');
-        const countdownEl = document.getElementById('authNoticeCountdown');
-        const closeEl = document.getElementById('authNoticeClose');
-
-        closeEl?.addEventListener('click', () => {
-          if (modal) modal.style.display = 'none';
-        });
-
-        if (errorCode && titleEl && bodyEl && pillEl && iconEl && btnEl) {
-        modal.style.display = 'flex';
-        pillEl.textContent = 'LINK ERROR';
-        pillEl.style.background = 'rgba(239, 68, 68, 0.15)';
-        pillEl.style.color = '#DC2626';
-        pillEl.style.borderColor = 'rgba(239, 68, 68, 0.3)';
-        iconEl.style.background = '#FEE2E2';
-        iconEl.style.color = '#DC2626';
-        iconEl.style.borderColor = '#DC2626';
-        iconEl.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
-        titleEl.textContent = 'Verification Link Expired or Invalid';
-        bodyEl.textContent = decodeURIComponent(errorDesc || 'The email confirmation link has expired or has already been used. Please log in or request a new verification link.');
-        btnEl.textContent = 'Go to Sign In →';
-        btnEl.setAttribute('href', '/login');
-        if (countdownEl) countdownEl.style.display = 'none';
-
-        window.history.replaceState(null, '', window.location.pathname);
-      } else if (accessToken && modal && titleEl && bodyEl && pillEl && btnEl) {
-        // 1. Store session tokens
-        localStorage.setItem('vayuthon_token', accessToken);
-        if (refreshToken) {
-          localStorage.setItem('vayuthon_refresh_token', refreshToken);
-        }
-
-        // 2. Display verification toast/modal tailored to the Supabase auth event
-        modal.style.display = 'flex';
-        if (authType === 'recovery') {
-          titleEl.textContent = '🔑 Reset Your Password';
-          pillEl.textContent = 'RECOVERY';
-          pillEl.style.background = '#FFF1EB';
-          pillEl.style.color = '#FF5500';
-          pillEl.style.borderColor = '#FFD6C4';
-          bodyEl.textContent = 'Your password recovery link is verified. Enter your new password below:';
-        } else if (authType === 'invite') {
-          titleEl.textContent = '🎉 Invitation Confirmed!';
-          pillEl.textContent = 'INVITE ACTIVE';
-          pillEl.style.background = '#FFF1EB';
-          pillEl.style.color = '#FF5500';
-          pillEl.style.borderColor = '#FFD6C4';
-          bodyEl.textContent = 'Your invitation has been accepted and your builder account is active. Connecting your profile...';
-        } else if (authType === 'magiclink') {
-          titleEl.textContent = '⚡ Signed In via Magic Link!';
-          pillEl.textContent = 'MAGIC ACCESS';
-          pillEl.style.background = '#EEF2FF';
-          pillEl.style.color = '#4F46E5';
-          pillEl.style.borderColor = '#C7D2FE';
-          bodyEl.textContent = 'Your passwordless sign-in is verified. Connecting to your dashboard...';
-        } else if (authType === 'email_change') {
-          titleEl.textContent = '📧 Email Change Confirmed!';
-          pillEl.textContent = 'EMAIL UPDATED';
-          pillEl.style.background = '#ECFDF5';
-          pillEl.style.color = '#059669';
-          pillEl.style.borderColor = '#A7F3D0';
-          bodyEl.textContent = 'Your new email address has been verified and bound to your account. Connecting your profile...';
-        } else if (authType === 'signup') {
-          titleEl.textContent = '🎉 Email Verified Successfully!';
-          pillEl.textContent = 'ACTIVE';
-          pillEl.style.background = 'rgba(16, 185, 129, 0.15)';
-          pillEl.style.color = '#059669';
-          pillEl.style.borderColor = 'rgba(16, 185, 129, 0.3)';
-          bodyEl.textContent = 'Your email address has been confirmed and your builder account is active. Connecting your profile...';
-        } else {
-          titleEl.textContent = 'Signed In Successfully';
-          pillEl.textContent = 'SIGNED IN';
-          pillEl.style.background = '#ECFDF5';
-          pillEl.style.color = '#059669';
-          bodyEl.textContent = 'Your sign-in session is ready. Connecting to your dashboard...';
-        }
-        
-        // Clean hash from URL for safety & clean look
-        window.history.replaceState(null, '', window.location.pathname);
-
-        // 3. Fetch profile and update UI
-        const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
-        fetch(`${apiBase}/api/auth/me`, {
-          headers: { Authorization: `Bearer ${accessToken}` }
-        })
-        .then(res => res.json())
-        .then(data => {
-          if (data.success && data.user) {
-            localStorage.setItem('vayuthon_user', JSON.stringify(data.user));
-            const roleUpper = (data.user.role || 'BUILDER').toUpperCase();
-            if (authType !== 'recovery') {
-              bodyEl.textContent = `Welcome, ${data.user.fullName}! Your ${roleUpper} account is active. Redirecting to your dashboard...`;
-            }
-            
-            // Update navigation immediately with role-specific details
-            const roleConfig: Record<string, { label: string; url: string; badge: string; bg: string; color: string; border: string }> = {
-              admin: { label: 'Admin Panel', url: '/dashboard#admin', badge: 'ADMIN', bg: '#FEE2E2', color: '#DC2626', border: '#FCA5A5' },
-              judge: { label: 'Judge Suite', url: '/dashboard#judge', badge: 'JUDGE', bg: '#EEF2FF', color: '#4F46E5', border: '#C7D2FE' },
-              mentor: { label: 'Mentor Hub', url: '/dashboard#mentor', badge: 'MENTOR', bg: '#FEF3C7', color: '#D97706', border: '#FDE68A' },
-              volunteer: { label: 'Volunteer Desk', url: '/dashboard#volunteer', badge: 'VOLUNTEER', bg: '#F3E8FF', color: '#9333EA', border: '#D8B4FE' },
-              onboarder: { label: 'Onboarder Desk', url: '/dashboard#onboarderOverview', badge: 'ONBOARDER', bg: '#DCFCE7', color: '#15803D', border: '#86EFAC' },
-              coordinator: { label: 'Operations Desk', url: '/dashboard#coordinator', badge: 'COORDINATOR', bg: '#E0F2FE', color: '#0369A1', border: '#7DD3FC' },
-              captain: { label: 'Squad Hub', url: '/dashboard#squad', badge: 'CAPTAIN', bg: '#FFF1EB', color: '#FF5500', border: '#FFD9CC' },
-              participant: { label: 'Builder Hub', url: '/dashboard#squad', badge: 'BUILDER', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
-            };
-            const currentCfg = roleConfig[data.user.role || 'participant'] || roleConfig.participant;
-            const isStaff = ['admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator'].includes(data.user.role);
-
-            const dashLink = document.getElementById('nav-dash-link');
-            const dashText = document.getElementById('nav-dash-text');
-            const navBadge = document.getElementById('nav-user-badge');
-            const rolePill = document.getElementById('nav-role-pill');
-            const regBtn = document.querySelector('.nav-action-register');
-            const drawerDashLink = document.getElementById('mobileDrawerDashLink');
-            const drawerDashText = document.getElementById('mobileDrawerDashText');
-            if (dashLink && dashText) {
-              dashText.textContent = currentCfg.label;
-              dashLink.setAttribute('href', currentCfg.url);
-              dashLink.classList.remove('btn-builder-white');
-              dashLink.classList.add('btn-builder');
-            }
-            if (navBadge && rolePill) {
-              navBadge.style.display = 'inline-flex';
-              rolePill.textContent = currentCfg.badge;
-              rolePill.style.background = currentCfg.bg;
-              rolePill.style.color = currentCfg.color;
-              rolePill.style.border = `1px solid ${currentCfg.border}`;
-            }
-            document.documentElement.classList.add('user-logged-in');
-            if (regBtn) {
-              (regBtn as HTMLElement).style.setProperty('display', 'none', 'important');
-            }
-            const mobileDrawerRegBtn = document.getElementById('mobileDrawerRegBtn');
-            if (mobileDrawerRegBtn) {
-              (mobileDrawerRegBtn as HTMLElement).style.setProperty('display', 'none', 'important');
-            }
-            if (drawerDashLink && drawerDashText) {
-              drawerDashText.textContent = currentCfg.label;
-              drawerDashLink.setAttribute('href', currentCfg.url);
-            }
-          }
-        })
-        .catch(() => {});
-
-        // 4. Handle recovery password submission vs standard redirect countdown
-        const recoveryForm = document.getElementById('authRecoveryForm');
-        const recoveryActions = document.getElementById('authNoticeActions');
-        const recoveryNewPass = document.getElementById('authRecoveryNewPass') as HTMLInputElement | null;
-        const recoveryConfirmPass = document.getElementById('authRecoveryConfirmPass') as HTMLInputElement | null;
-        const recoveryMsg = document.getElementById('authRecoveryMsg');
-        const recoverySubmitBtn = document.getElementById('authRecoverySubmitBtn') as HTMLButtonElement | null;
-
-        if (authType === 'recovery' && recoveryForm && recoveryActions && recoverySubmitBtn) {
-          recoveryForm.style.display = 'block';
-          recoveryActions.style.display = 'none';
-
-          recoverySubmitBtn.addEventListener('click', async () => {
-            const newPassword = (recoveryNewPass?.value || '').trim();
-            const confirmPassword = (recoveryConfirmPass?.value || '').trim();
-
-            if (recoveryMsg) {
-              recoveryMsg.style.display = 'none';
-              recoveryMsg.style.background = '#FEE2E2';
-              recoveryMsg.style.color = '#DC2626';
-              recoveryMsg.style.border = '1px solid #FCA5A5';
-            }
-
-            if (newPassword.length < 8) {
-              if (recoveryMsg) {
-                recoveryMsg.textContent = 'Password must be at least 8 characters long.';
-                recoveryMsg.style.display = 'block';
-              }
-              return;
-            }
-
-            if (newPassword !== confirmPassword) {
-              if (recoveryMsg) {
-                recoveryMsg.textContent = 'Passwords do not match.';
-                recoveryMsg.style.display = 'block';
-              }
-              return;
-            }
-
-            recoverySubmitBtn.textContent = 'Updating Password...';
-            recoverySubmitBtn.disabled = true;
-
-            try {
-              const res = await fetch(`${apiBase}/api/auth/reset-password`, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${accessToken}`,
-                },
-                body: JSON.stringify({ password: newPassword }),
-              });
-
-              const resData = await res.json();
-              if (!res.ok || !resData.success) {
-                throw new Error(resData.error || 'Failed to update password');
-              }
-
-              if (recoveryMsg) {
-                recoveryMsg.textContent = '✓ Password updated successfully! Redirecting...';
-                recoveryMsg.style.background = '#DCFCE7';
-                recoveryMsg.style.color = '#15803D';
-                recoveryMsg.style.border = '1px solid #86EFAC';
-                recoveryMsg.style.display = 'block';
-              }
-
-              setTimeout(() => {
-                window.location.href = '/dashboard#squad';
-              }, 1200);
-            } catch (err: any) {
-              if (recoveryMsg) {
-                recoveryMsg.textContent = err.message || 'Error updating password';
-                recoveryMsg.style.display = 'block';
-              }
-              recoverySubmitBtn.textContent = 'Update Password & Continue →';
-              recoverySubmitBtn.disabled = false;
-            }
-          });
-        } else {
-          // 4. Countdown to redirect for standard verification flows
-          let secondsLeft = 3;
-          const timer = setInterval(() => {
-            secondsLeft -= 1;
-            if (countdownEl) {
-              countdownEl.textContent = `Redirecting in ${secondsLeft}s...`;
-            }
-            if (secondsLeft <= 0) {
-              clearInterval(timer);
-              const storedUser = localStorage.getItem('vayuthon_user');
-              const userRole = storedUser ? JSON.parse(storedUser)?.role : 'participant';
-              const roleDestinations: Record<string, string> = {
-                admin: '/dashboard#admin',
-                judge: '/dashboard#judge',
-                mentor: '/dashboard#mentor',
-                volunteer: '/dashboard#volunteer',
-                onboarder: '/dashboard#onboarderOverview',
-                coordinator: '/dashboard#coordinator',
-                captain: '/dashboard#squad',
-                participant: '/dashboard#squad',
-              };
-              window.location.href = roleDestinations[userRole] || '/dashboard#squad';
-            }
-          }, 1000);
-        }
+      if (window.location.hash.includes("access_token") || window.location.hash.includes("error") || window.location.search.includes("error")) {
+        const s = document.createElement("script");
+        s.src = "/scripts/auth-notice.js";
+        s.defer = true;
+        document.head.appendChild(s);
       }
-    }
-  } catch (err) {
-      console.warn('[VAYUTHON Auth Callback]', err);
-    }
+    } catch (_) {}
 
     // 2. Dynamic navigation state: update navigation according to authenticated user and role
     try {

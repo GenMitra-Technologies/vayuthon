@@ -50,19 +50,24 @@ let errors = [];
 let warnings = [];
 
 // 1. Check for forbidden strings in public pages
+const FORBIDDEN = [
+  'Spark', 'sparks', 'Saturday', 'Sunday', 'Sat ', 'Sun ',
+  'opens soon', 'Starts Soon', 'undergraduate', 'diploma', 'fresh graduate',
+  'soldering', 'flight cage', 'oscilloscope', '3D print', 'free accommodation',
+  'Venue & Stay', 'Prize Pool', 'guaranteed', 'Mothdaka', 'Telugu', 'Email Verified'
+];
+
 for (const f of publicFiles) {
   const rel = path.relative(distDir, f);
   const html = fs.readFileSync(f, 'utf8');
 
-  if (html.includes('Mothdaka')) {
-    errors.push(`[${rel}] Contains forbidden typo "Mothdaka"`);
+  for (const word of FORBIDDEN) {
+    const pattern = new RegExp('\\b' + word.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+    if (pattern.test(html)) {
+      errors.push(`[${rel}] Contains forbidden term "${word}"`);
+    }
   }
-  if (html.toLowerCase().includes('free accommodation')) {
-    errors.push(`[${rel}] Contains forbidden claim "free accommodation"`);
-  }
-  if (html.includes('Email Verified Successfully! Redirecting')) {
-    errors.push(`[${rel}] Contains hidden overlay "Email Verified Successfully!"`);
-  }
+
   // Check for nav link to /tracks
   if (/<a[^>]+href=["']\/tracks\/?["']/i.test(html)) {
     errors.push(`[${rel}] Contains link to deprecated /tracks`);

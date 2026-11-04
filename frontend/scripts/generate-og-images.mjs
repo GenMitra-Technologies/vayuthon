@@ -12,7 +12,7 @@ const pages = [
     badgeColor: '#00FF88',
     title: 'VAYUTHON 2026',
     subtitle: '24-Hour Open Innovation Hackathon',
-    desc: 'Chalapathi University, Mothadaka · ₹999 per squad (1–5 builders) · Hardware, Software & Hybrid',
+    desc: 'Chalapathi University, Mothadaka · ₹999 per squad (1–5 builders) · Hardware & Software',
     tagline: 'BUILD WITHOUT BOUNDARIES',
     iconColor: '#00FF88',
   },
@@ -31,8 +31,8 @@ const pages = [
     badge: '24-HOUR SPRINT TIMELINE',
     badgeColor: '#00C2FF',
     title: 'Hackathon Schedule',
-    subtitle: 'Saturday 19 Dec to Sunday 20 Dec 2026',
-    desc: 'Reporting & Check-in · 24-Hour Non-stop Sprint · Mentor Checkpoints · Demos & Grand Finale',
+    subtitle: '19 Dec 8 AM to 20 Dec 9 AM (IST)',
+    desc: 'Check-in & kickoff · 24-Hour Sprint · Mentor Checkpoints · Demos & Grand Finale',
     tagline: 'FROM BRIEF TO PROTOTYPE IN 24 HOURS',
     iconColor: '#00C2FF',
   },
@@ -55,16 +55,6 @@ const pages = [
     desc: 'All your questions answered: registration fee ₹999/squad, eligibility, food, Wi-Fi & submissions.',
     tagline: 'EVERYTHING YOU NEED TO KNOW',
     iconColor: '#FF6B00',
-  },
-  {
-    filename: 'og-sparks.png',
-    badge: 'OPEN INNOVATION PROMPTS',
-    badgeColor: '#00C2FF',
-    title: '10 Inspiration Sparks',
-    subtitle: 'Autonomous Systems, AgriTech, AI & More',
-    desc: 'Need ideas? Explore 10 high-impact problem domains with suggested tech stacks and project ideas.',
-    tagline: 'CHOOSE A SPARK OR BRING YOUR OWN',
-    iconColor: '#00C2FF',
   },
 ];
 
@@ -138,13 +128,13 @@ function generateSvg({ badge, badgeColor, title, subtitle, desc, tagline, iconCo
   <!-- Footer Information Strip -->
   <g transform="translate(64, 545)">
     <!-- Key Fact 1 -->
-    <text x="0" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="15" fill="#E2E8F0">Saturday 19 – Sunday 20 Dec 2026</text>
-    <text x="310" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="500" font-size="15" fill="#475569">|</text>
+    <text x="0" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="15" fill="#E2E8F0">19–20 December 2026</text>
+    <text x="210" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="500" font-size="15" fill="#475569">|</text>
     <!-- Key Fact 2 -->
-    <text x="330" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="15" fill="#E2E8F0">Chalapathi University, Mothadaka, Guntur</text>
-    <text x="735" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="500" font-size="15" fill="#475569">|</text>
+    <text x="230" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="15" fill="#E2E8F0">Chalapathi University, Mothadaka, Guntur</text>
+    <text x="635" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="500" font-size="15" fill="#475569">|</text>
     <!-- Key Fact 3 -->
-    <text x="755" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="15" fill="#00FF88">vayuthon.genmitra.com</text>
+    <text x="655" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="15" fill="#00FF88">vayuthon.genmitra.com</text>
   </g>
 </svg>`;
 }

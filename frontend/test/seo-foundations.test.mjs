@@ -3,10 +3,17 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 test("sitemap lists important canonical public pages once", async () => {
-  const sitemap = await readFile(
-    new URL("../public/sitemap.xml", import.meta.url),
-    "utf8",
-  );
+  let sitemap;
+  try {
+    const mod = await import("../src/pages/sitemap.xml.ts");
+    const res = await mod.GET({});
+    sitemap = await res.text();
+  } catch (_) {
+    sitemap = await readFile(
+      new URL("../public/sitemap.xml", import.meta.url),
+      "utf8",
+    );
+  }
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
     (match) => match[1],
   );
