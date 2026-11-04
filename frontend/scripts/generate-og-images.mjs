@@ -1,151 +1,78 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { chromium } from '@playwright/test';
+import { eventData } from '../src/data/event.ts';
 
-const outDir = path.resolve('frontend/public/brand');
-fs.mkdirSync(outDir, { recursive: true });
-
+// Render the supplied brand artwork exactly. No AI-redrawn or typeset logo substitutes.
+const publicDir = new URL('../public/', import.meta.url);
+const sourceDir = new URL('../../assets/brand/og/', import.meta.url);
+await mkdir(sourceDir, { recursive: true });
+const logo = async (path) => `data:image/png;base64,${(await readFile(new URL(path, publicDir))).toString('base64')}`;
+const vayuthon = await logo('brand/vayuthon-logo.png');
+const genmitra = await logo('genmitra-logo.png');
+const university = await logo('chalapathi-university-logo.png');
+const site = 'vayuthon.genmitra.com';
 const pages = [
-  {
-    filename: 'og-home.png',
-    badge: '19–20 DEC 2026 · GUNTUR, AP',
-    badgeColor: '#00FF88',
-    title: 'VAYUTHON 2026',
-    subtitle: '24-Hour Open Innovation Hackathon',
-    desc: 'Chalapathi University, Mothadaka · ₹999 per squad (1–5 builders) · Hardware & Software',
-    tagline: 'BUILD WITHOUT BOUNDARIES',
-    iconColor: '#00FF88',
-  },
-  {
-    filename: 'og-prizes.png',
-    badge: 'AWARDS & RECOGNITION',
-    badgeColor: '#FF6B00',
-    title: 'Prizes & Recognition',
-    subtitle: 'Champion Trophies, Bounties & Certificates',
-    desc: 'Every registered builder who attends and submits receives an official Certificate of Participation.',
-    tagline: 'HONORING STUDENT INNOVATORS',
-    iconColor: '#FF6B00',
-  },
-  {
-    filename: 'og-schedule.png',
-    badge: '24-HOUR SPRINT TIMELINE',
-    badgeColor: '#00C2FF',
-    title: 'Hackathon Schedule',
-    subtitle: '19 Dec 8 AM to 20 Dec 9 AM (IST)',
-    desc: 'Check-in & kickoff · 24-Hour Sprint · Mentor Checkpoints · Demos & Grand Finale',
-    tagline: 'FROM BRIEF TO PROTOTYPE IN 24 HOURS',
-    iconColor: '#00C2FF',
-  },
-  {
-    filename: 'og-venue.png',
-    badge: 'LOCATION & LOGISTICS',
-    badgeColor: '#00FF88',
-    title: 'Venue & Travel Guide',
-    subtitle: 'Chalapathi University, Mothadaka, Guntur',
-    desc: 'Campus Wi-Fi only · Power outlets at tables (bring extension strip) · Transit routes & map',
-    tagline: 'HOW TO GET TO VAYUTHON 2026',
-    iconColor: '#00FF88',
-  },
-  {
-    filename: 'og-faq.png',
-    badge: 'BUILDER ESSENTIALS & FAQ',
-    badgeColor: '#FF6B00',
-    title: 'Frequently Asked Questions',
-    subtitle: 'Squads, Eligibility, Rules & Hardware',
-    desc: 'All your questions answered: registration fee ₹999/squad, eligibility, food, Wi-Fi & submissions.',
-    tagline: 'EVERYTHING YOU NEED TO KNOW',
-    iconColor: '#FF6B00',
-  },
+  { key: 'home', badge: '19–20 DECEMBER 2026 · GUNTUR', title: ['24-hour', 'open innovation.'], subtitle: 'Software. Hardware. Your ideas.', detail: `${eventData.squad.feeDisplay} per squad · ${eventData.squad.minSize}–${eventData.squad.maxSize} builders`, accent: '#ff8a4c', motif: 'BUILD' },
+  { key: 'prizes', badge: 'PRIZES & RECOGNITION', title: ['Build it.', 'Make it count.'], subtitle: 'Spot cheques for 1st, 2nd & 3rd place.', detail: 'Paid internship for 1st place · Participation certificates for eligible builders', accent: '#ffb660', motif: 'WIN' },
+  { key: 'schedule', badge: 'THE 24-HOUR BUILD WINDOW', title: ['One sprint.', 'Endless ideas.'], subtitle: '19 Dec, 9 AM → 20 Dec, 9 AM IST', detail: 'Build · Mentor checkpoints · Project submissions', accent: '#9dacf9', motif: '24H' },
+  { key: 'venue', badge: 'VENUE & TRAVEL', title: ['Your next build', 'starts here.'], subtitle: eventData.venue.name, detail: `${eventData.venue.campus}, ${eventData.venue.city} · Andhra Pradesh`, accent: '#87d6b5', motif: 'GO' },
+  { key: 'faq', badge: 'BUILDER ESSENTIALS', title: ['Questions?', 'Start here.'], subtitle: 'Registration. Eligibility. Meals. What to bring.', detail: `${eventData.squad.feeDisplay} per squad · ${eventData.squad.minSize}–${eventData.squad.maxSize} builders · Open innovation`, accent: '#d4b7ff', motif: 'FAQ' },
+  { key: 'campus', badge: 'COLLEGES & COMMUNITY', title: ['Connect your', 'campus builders.'], subtitle: 'Partner college programme & campus recognition.', detail: `${eventData.venue.name} · ${eventData.venue.city}`, accent: '#a9c4ff', motif: 'JOIN' },
 ];
-
-function escapeXml(str) {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function generateSvg({ badge, badgeColor, title, subtitle, desc, tagline, iconColor }) {
-  const safeBadge = escapeXml(badge);
-  const safeTitle = escapeXml(title);
-  const safeSubtitle = escapeXml(subtitle);
-  const safeDesc = escapeXml(desc);
-  const safeTagline = escapeXml(tagline);
-
+const escape = (text) => text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
+function svg(page) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#070A10" />
-      <stop offset="50%" stop-color="#0B0F19" />
-      <stop offset="100%" stop-color="#0F172A" />
-    </linearGradient>
-    <radialGradient id="glow" cx="950" cy="180" r="450" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="${iconColor}" stop-opacity="0.18" />
-      <stop offset="100%" stop-color="${iconColor}" stop-opacity="0" />
-    </radialGradient>
-    <radialGradient id="glow2" cx="150" cy="500" r="380" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF6B00" stop-opacity="0.12" />
-      <stop offset="100%" stop-color="#FF6B00" stop-opacity="0" />
-    </radialGradient>
+    <linearGradient id="background" x2="1" y2="1"><stop stop-color="#0c101b"/><stop offset="1" stop-color="#19223a"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="${page.accent}" stop-opacity=".17"/><stop offset="1" stop-color="${page.accent}" stop-opacity="0"/></radialGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#fff" opacity=".06"/></pattern>
   </defs>
-
-  <!-- Background -->
-  <rect width="1200" height="630" fill="url(#bg)" />
-  <rect width="1200" height="630" fill="url(#glow)" />
-  <rect width="1200" height="630" fill="url(#glow2)" />
-
-  <!-- Outer Border Frame -->
-  <rect x="24" y="24" width="1152" height="582" rx="20" fill="none" stroke="#1E293B" stroke-width="2" />
-  
-  <!-- Subtle Grid Lines -->
-  <line x1="24" y1="120" x2="1176" y2="120" stroke="#1E293B" stroke-width="1" stroke-dasharray="4 4" />
-  <line x1="24" y1="510" x2="1176" y2="510" stroke="#1E293B" stroke-width="1" stroke-dasharray="4 4" />
-
-  <!-- Header: VAYUTHON Brand + Top Tagline -->
-  <g transform="translate(64, 56)">
-    <!-- Brand Name -->
-    <text x="0" y="32" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="28" fill="#FFFFFF" letter-spacing="1">VAYUTHON<tspan fill="#FF6B00">·</tspan>2026</text>
-    <!-- Organizer -->
-    <text x="250" y="30" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="600" font-size="14" fill="#64748B" letter-spacing="0.5">by GenMitra Innovations LLP</text>
-    <!-- Tagline on the right -->
-    <text x="1072" y="30" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="13" fill="${badgeColor}" letter-spacing="1.5">${safeTagline}</text>
-  </g>
-
-  <!-- Main Card Body -->
-  <g transform="translate(64, 170)">
-    <!-- Badge Pill -->
-    <rect x="0" y="0" width="340" height="34" rx="17" fill="#131D2E" stroke="${badgeColor}" stroke-width="1.5" />
-    <circle cx="18" cy="17" r="5" fill="${badgeColor}" />
-    <text x="32" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="800" font-size="12" fill="${badgeColor}" letter-spacing="1.2">${safeBadge}</text>
-
-    <!-- Main Title -->
-    <text x="0" y="95" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="54" fill="#FFFFFF" letter-spacing="-1">${safeTitle}</text>
-
-    <!-- Subtitle -->
-    <text x="0" y="152" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="28" fill="#E2E8F0">${safeSubtitle}</text>
-
-    <!-- Description -->
-    <text x="0" y="210" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="500" font-size="20" fill="#94A3B8">${safeDesc}</text>
-  </g>
-
-  <!-- Footer Information Strip -->
-  <g transform="translate(64, 545)">
-    <!-- Key Fact 1 -->
-    <text x="0" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="15" fill="#E2E8F0">19–20 December 2026</text>
-    <text x="210" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="500" font-size="15" fill="#475569">|</text>
-    <!-- Key Fact 2 -->
-    <text x="230" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="15" fill="#E2E8F0">Chalapathi University, Mothadaka, Guntur</text>
-    <text x="635" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="500" font-size="15" fill="#475569">|</text>
-    <!-- Key Fact 3 -->
-    <text x="655" y="22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="15" fill="#00FF88">vayuthon.genmitra.com</text>
+  <rect width="1200" height="630" fill="url(#background)"/>
+  <rect width="1200" height="630" fill="url(#dots)"/>
+  <ellipse cx="1030" cy="380" rx="380" ry="330" fill="url(#glow)"/>
+  <path d="M0 0H1200" stroke="${page.accent}" stroke-width="12"/>
+  <rect x="36" y="30" width="1128" height="570" rx="22" fill="none" stroke="#ffffff" stroke-opacity=".13"/>
+  <!-- Actual logos on white, keeping original colors and proportions. -->
+  <rect x="64" y="54" width="310" height="104" rx="12" fill="#fff"/>
+  <image href="${vayuthon}" x="84" y="65" width="270" height="82" preserveAspectRatio="xMidYMid meet"/>
+  <text x="436" y="46" fill="#b5c1d6" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="2">EVENT VENUE</text>
+  <rect x="430" y="54" width="370" height="104" rx="12" fill="#fff"/>
+  <svg x="446" y="62" width="338" height="88" viewBox="80 24 680 280" preserveAspectRatio="xMidYMid meet">
+    <image href="${university}" width="800" height="359" preserveAspectRatio="xMidYMid meet"/>
+  </svg>
+  <text x="870" y="67" fill="#b5c1d6" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="2">ORGANIZED BY</text>
+  <rect x="868" y="80" width="268" height="78" rx="10" fill="#fff"/>
+  <image href="${genmitra}" x="888" y="87" width="228" height="64" preserveAspectRatio="xMidYMid meet"/>
+  <g font-family="Arial,sans-serif">
+    <text x="66" y="215" fill="${page.accent}" font-weight="700" font-size="15" letter-spacing="2">${escape(page.badge)}</text>
+    <text x="62" y="298" fill="#fff" font-weight="800" font-size="67" letter-spacing="-2">${escape(page.title[0])}</text>
+    <text x="62" y="374" fill="#fff" font-weight="800" font-size="67" letter-spacing="-2">${escape(page.title[1])}</text>
+    <text x="66" y="428" fill="#e4eaf5" font-size="25" font-weight="600">${escape(page.subtitle)}</text>
+    <text x="66" y="468" fill="#b5c1d6" font-size="19">${escape(page.detail)}</text>
+    <circle cx="1012" cy="322" r="99" fill="none" stroke="${page.accent}" stroke-opacity=".2"/>
+    <circle cx="1012" cy="322" r="78" fill="none" stroke="${page.accent}" stroke-opacity=".4"/>
+    <text x="1012" y="339" text-anchor="middle" fill="${page.accent}" font-size="38" font-weight="800" letter-spacing="-1">${escape(page.motif)}</text>
+    <path d="M64 510H1136" stroke="#fff" stroke-opacity=".14"/>
+    <text x="66" y="557" fill="#e4eaf5" font-size="16" font-weight="700">19–20 DEC 2026 · ${escape(eventData.venue.city.toUpperCase())}, INDIA</text>
+    <text x="1134" y="557" text-anchor="end" fill="${page.accent}" font-size="18" font-weight="700">${site}</text>
   </g>
 </svg>`;
 }
-
-for (const p of pages) {
-  const svg = generateSvg(p);
-  const tempSvgPath = `/tmp/${p.filename}.svg`;
-  const outPngPath = path.join(outDir, p.filename);
-
-  fs.writeFileSync(tempSvgPath, svg, 'utf8');
-  execSync(`sips -s format png -z 630 1200 "${tempSvgPath}" --out "${outPngPath}"`);
-  fs.unlinkSync(tempSvgPath);
-  console.log(`Generated: ${outPngPath}`);
-}
+const browser = await chromium.launch({ headless: true });
+try {
+  const tab = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
+  for (const page of pages) {
+    const source = svg(page);
+    await writeFile(new URL(`og-${page.key}-v2.svg`, sourceDir), source);
+    await tab.setContent(`<html><body style="margin:0">${source}</body></html>`);
+    await tab.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all([...document.querySelectorAll('image')].map((element) => new Promise((resolve, reject) => {
+        const img = new Image(); img.onload = resolve; img.onerror = reject; img.src = element.getAttribute('href');
+      })));
+    });
+    const path = new URL(`brand/og-${page.key}-v2.png`, publicDir);
+    await tab.screenshot({ path: path.pathname, type: 'png' });
+    console.log(`Generated ${path.pathname} (1200 × 630)`);
+  }
+} finally { await browser.close(); }

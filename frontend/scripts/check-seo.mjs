@@ -25,6 +25,13 @@ for (const url of urls) {
   titles.add(title);
   assert.match(html, /<meta\b[^>]*name="description"[^>]*content="[^"]+"/, url);
   assert.doesNotMatch(html, /8 AM|T08:00:00\+05:30/, `obsolete start time: ${url}`);
+  const imageUrl = html.match(/<meta\b[^>]*property="og:image"[^>]*content="([^"]+)"/)?.[1];
+  assert.ok(imageUrl, `missing OG image: ${url}`);
+  const image = await readFile(new URL(`.${new URL(imageUrl).pathname}`, dist));
+  assert.equal(image.subarray(1, 4).toString(), 'PNG', `OG format: ${url}`);
+  assert.equal(image.readUInt32BE(16), 1200, `OG width: ${url}`);
+  assert.equal(image.readUInt32BE(20), 630, `OG height: ${url}`);
+
   const schemas = [...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
     .map((match) => JSON.parse(match[1]));
   const nodes = schemas.flatMap((schema) => schema['@graph'] || [schema]);
