@@ -67,6 +67,8 @@ test("join API validates payloads and uses the authenticated actor, never client
     assert.deepEqual(calls, [
       [actor, "2026", "preview", { code: "ABCDEF0123456789" }, false],
     ]);
+    assert.equal((await send({ action: "notifications" })).status, 200);
+    assert.deepEqual(calls.at(-1), [actor, "2026", "notifications", {}, true]);
     assert.equal((await send({ action: "overview", teamId })).status, 200);
     assert.equal(
       (

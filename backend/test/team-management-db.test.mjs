@@ -97,6 +97,13 @@ test("captain management: ownership, handover acceptance, transfers, history, pa
       participantId: ids[m2],
       code,
     }).requestId;
+    const memberNotifications = JSON.parse(
+      run(
+        `SET ROLE service_role;SELECT team_pending_notifications('${m2}','2026')`,
+      ),
+    ).notifications;
+    assert.equal(memberNotifications[0].kind, "transfer_request");
+    assert.match(memberNotifications[0].message, /wants to move you/);
     assert.throws(() => call(c2, "approve_transfer", { requestId: req }));
     assert.throws(() => call(m1, "accept_change", { requestId: req }));
     assert.equal(
@@ -105,6 +112,12 @@ test("captain management: ownership, handover acceptance, transfers, history, pa
     );
     call(m2, "accept_change", { requestId: req });
     assert.equal(call(c2, "changes").requests[0].canApprove, true);
+    const destinationNotifications = JSON.parse(
+      run(
+        `SET ROLE service_role;SELECT team_pending_notifications('${c2}','2026')`,
+      ),
+    ).notifications;
+    assert.equal(destinationNotifications[0].kind, "transfer_approval");
     call(c2, "approve_transfer", { requestId: req });
     assert.equal(
       run(`SELECT team_id FROM participants WHERE id='${ids[m2]}'`),
@@ -137,6 +150,14 @@ test("captain management: ownership, handover acceptance, transfers, history, pa
       teamId: source,
       participantId: ids[m1],
     }).requestId;
+    assert.equal(
+      JSON.parse(
+        run(
+          `SET ROLE service_role;SELECT team_pending_notifications('${m1}','2026')`,
+        ),
+      ).notifications[0].kind,
+      "captaincy_handover",
+    );
     assert.equal(
       run(`SELECT captain_user_id FROM teams WHERE id='${source}'`),
       c1,

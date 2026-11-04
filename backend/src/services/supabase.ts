@@ -909,6 +909,11 @@ export class DatabaseService {
   async teamJoinCommand(actor: string, edition: string, action: string, payload: Record<string, unknown>, management = false) {
     this.assertCanExecute();
     if (!this.client) throw new Error('Team joining requires a configured database.');
+    if (action === 'notifications') {
+      const { data, error } = await this.client.rpc('team_pending_notifications', { p_actor: actor, p_edition: edition });
+      if (error) throw new Error(error.message);
+      return data as Record<string, unknown>;
+    }
     const { data, error } = await this.client.rpc(management ? 'team_manage_command' : 'team_join_command', { p_actor: actor, p_edition: edition, p_action: action, p_payload: payload });
     if (error) throw new Error(error.message);
     return data as Record<string, unknown>;

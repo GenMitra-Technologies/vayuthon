@@ -1863,6 +1863,9 @@ body[data-role="admin"] #appHeaderNotifDropdown {
   color: #94A3B8;
   margin-top: 4px;
 }
+.app-notif-action { width: 100%; cursor: pointer; text-align: left; font: inherit; }
+.app-notif-action:hover, .app-notif-action:focus-visible { border-color: #4F46E5; background: #EEF2FF; outline: 2px solid #4F46E5; outline-offset: 2px; }
+.app-notif-action-label { color: #4338CA; background: #E0E7FF; padding: 2px 5px; border-radius: 4px; font: 700 9px var(--font-mono); white-space: nowrap; }
 .app-utility-link {
   color: var(--text-muted);
   text-decoration: none;

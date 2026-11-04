@@ -18,6 +18,7 @@ const code = z
   .toUpperCase()
   .regex(/^[A-F0-9]{16}$/, "Enter the 16-character team code");
 const managementActions = new Set([
+  "notifications",
   "changes",
   "edit_team",
   "remove_member",
@@ -29,6 +30,7 @@ const managementActions = new Set([
   "cancel_change",
 ]);
 const input = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("notifications") }).strict(),
   z.object({ action: z.literal("changes") }).strict(),
   z
     .object({

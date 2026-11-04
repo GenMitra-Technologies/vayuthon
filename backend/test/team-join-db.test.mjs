@@ -89,6 +89,12 @@ test("team codes: real migration replay, access control, approval, consent, paym
         ),
         "f",
       );
+      assert.equal(
+        run(
+          `SELECT has_function_privilege('${role}','team_pending_notifications(uuid,text)','EXECUTE')`,
+        ),
+        "f",
+      );
     }
     assert.throws(() => call(a, "rotate", { teamId: team }));
     assert.throws(() => call(a, "code", { teamId: team }));
@@ -100,6 +106,22 @@ test("team codes: real migration replay, access control, approval, consent, paym
     assert.throws(() => call(other, "preview", { code }));
     assert.equal(call(a, "preview", { code }).teamName, "Join 0");
     const request = call(a, "request", { code, details }).requestId;
+    const notifications = JSON.parse(
+      run(
+        `SET ROLE service_role;SELECT team_pending_notifications('${captain}','2026')`,
+      ),
+    ).notifications;
+    assert.equal(notifications.length, 1);
+    assert.equal(notifications[0].kind, "join_request");
+    assert.match(notifications[0].message, /New Member wants to join Join 0/);
+    assert.deepEqual(
+      JSON.parse(
+        run(
+          `SET ROLE service_role;SELECT team_pending_notifications('${a}','2026')`,
+        ),
+      ).notifications,
+      [],
+    );
     assert.throws(() => call(a, "request", { code, details }));
     assert.equal(call(a, "mine").request.status, "pending");
     assert.throws(() => call(other, "approve", { requestId: request }));
