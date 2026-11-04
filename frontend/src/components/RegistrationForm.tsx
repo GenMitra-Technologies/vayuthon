@@ -49,7 +49,7 @@ export default function RegistrationForm({
     propGateways || ['razorpay', 'cashfree']
   );
 
-  const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || 'https://vayuthonapi.genmitra.com';
+  const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
 
   useEffect(() => {
     if (propGateways && propGateways.length > 0) {

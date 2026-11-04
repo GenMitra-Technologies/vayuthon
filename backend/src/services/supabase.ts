@@ -934,7 +934,8 @@ export class DatabaseService {
     } else events = mockStorage.consentEvents;
     return participants.filter(p => {
       const current = currentConsent(events, p.email || '', edition);
-      return isInstitutionParticipant(p.participant_status) && p.age_category !== 'minor' && p.edition_slug === edition && p.confirmation_status === 'confirmed' && hasConsent(current, 'event_processing') && hasConsent(current, 'college_sharing');
+      const editionMatches = !p.edition_slug || p.edition_slug === edition;
+      return isInstitutionParticipant(p.participant_status) && p.age_category !== 'minor' && editionMatches && p.confirmation_status === 'confirmed' && hasConsent(current, 'event_processing') && hasConsent(current, 'college_sharing');
     });
   }
 
@@ -6712,7 +6713,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('participants')
-        .select('id,email,confirmation_status,college_id,college,verification_status,verified_at,created_at,theme,referral_code,idea_submitted,idea_submitted_at,attendance_confirmed')
+        .select('id,email,confirmation_status,college_id,college,verification_status,verified_at,created_at,theme,referral_code,idea_submitted,idea_submitted_at,attendance_confirmed,participant_status,age_category,edition_slug')
         .eq('edition_slug', '2026');
       if (error) throw new Error(`Failed to load participants: ${error.message}`);
       participants = data || [];
@@ -6809,7 +6810,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data } = await this.client
         .from('participants')
-        .select('id,email,confirmation_status,college_id,college,verification_status,verified_at,created_at,theme,referral_code,idea_submitted,idea_submitted_at,attendance_confirmed')
+        .select('id,email,confirmation_status,college_id,college,verification_status,verified_at,created_at,theme,referral_code,idea_submitted,idea_submitted_at,attendance_confirmed,participant_status,age_category,edition_slug')
         .eq('edition_slug', '2026');
       participants = data || [];
     } else {
@@ -7319,7 +7320,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data } = await this.client
         .from('participants')
-        .select('id,email,confirmation_status,college_id,verification_status,theme,solution_medium')
+        .select('id,email,confirmation_status,college_id,verification_status,theme,solution_medium,participant_status,age_category,edition_slug')
         .eq('edition_slug', '2026');
       participants = data || [];
     } else {
@@ -7348,7 +7349,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data } = await this.client
         .from('participants')
-        .select('id,email,confirmation_status,college_id,verification_status,theme,solution_medium')
+        .select('id,email,confirmation_status,college_id,verification_status,theme,solution_medium,participant_status,age_category,edition_slug')
         .eq('edition_slug', '2026');
       participants = data || [];
     } else {

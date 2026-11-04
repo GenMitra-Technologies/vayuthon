@@ -99,9 +99,11 @@ export default function LeaderboardView() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [partnerWallFilter, setPartnerWallFilter] = useState('');
 
-  const apiBase =
+  const apiBase = (
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    'https://vayuthonapi.genmitra.com';
+    import.meta.env.PUBLIC_API_URL ||
+    ''
+  ).replace(/\/+$/, '');
 
   const fetchRankings = async () => {
     rankingsRequest.current?.abort();
@@ -111,15 +113,35 @@ export default function LeaderboardView() {
     setLoading(true);
     setLoadError('');
     try {
-      let url = `${apiBase}/api/leaderboard?scope=${scope}`;
+      let queryPath = `/api/leaderboard?scope=${scope}`;
       if (scope === 'theme') {
-        url += `&theme=${encodeURIComponent(selectedTheme)}`;
+        queryPath += `&theme=${encodeURIComponent(selectedTheme)}`;
       }
       if (search.trim()) {
-        url += `&q=${encodeURIComponent(search.trim())}`;
+        queryPath += `&q=${encodeURIComponent(search.trim())}`;
       }
 
-      const res = await fetch(url, { signal: controller.signal, cache: 'no-cache' });
+      let res: Response;
+      const primaryUrl = apiBase ? `${apiBase}${queryPath}` : queryPath;
+      try {
+        res = await fetch(primaryUrl, { signal: controller.signal, cache: 'no-cache' });
+      } catch (err: any) {
+        if (controller.signal.aborted) throw err;
+        // If primary call failed (e.g. CORS block from localhost or network failure), fallback to same-origin path
+        if (apiBase) {
+          res = await fetch(queryPath, { signal: controller.signal, cache: 'no-cache' });
+        } else {
+          throw err;
+        }
+      }
+
+      if (!res.ok && apiBase) {
+        const fallbackRes = await fetch(queryPath, { signal: controller.signal, cache: 'no-cache' }).catch(() => null);
+        if (fallbackRes && fallbackRes.ok) {
+          res = fallbackRes;
+        }
+      }
+
       if (!res.ok) throw new Error('Could not load campus spotlight.');
       const data = await res.json();
       if (!data.success || !Array.isArray(data.rankings)) throw new Error('Could not load campus spotlight.');
@@ -169,7 +191,22 @@ export default function LeaderboardView() {
   const loadCollegeDetail = async (collegeId: string) => {
     setDetailLoading(true);
     try {
-      const res = await fetch(`${apiBase}/api/leaderboard/college/${collegeId}`);
+      const detailPath = `/api/leaderboard/college/${collegeId}`;
+      const primaryUrl = apiBase ? `${apiBase}${detailPath}` : detailPath;
+      let res: Response;
+      try {
+        res = await fetch(primaryUrl, { cache: 'no-cache' });
+      } catch (err) {
+        if (apiBase) {
+          res = await fetch(detailPath, { cache: 'no-cache' });
+        } else {
+          throw err;
+        }
+      }
+      if (!res.ok && apiBase) {
+        const fallbackRes = await fetch(detailPath, { cache: 'no-cache' }).catch(() => null);
+        if (fallbackRes && fallbackRes.ok) res = fallbackRes;
+      }
       if (res.ok) {
         const data = await res.json();
         if (data.success && data.detail) {
