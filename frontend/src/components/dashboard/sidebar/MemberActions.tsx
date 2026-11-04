@@ -76,15 +76,25 @@ export default function MemberActions({
   }
   return (
     <>
-      <details className="team-member-menu" ref={menu} onKeyDown={e=>{if(e.key==='Escape'){closeMenu();menu.current?.querySelector('summary')?.focus();}}}>
-        <summary aria-label={`Manage ${member.name}`}>Manage</summary>
+      <details className="team-member-menu" ref={menu} onKeyDown={e => { if (e.key === 'Escape') { closeMenu(); menu.current?.querySelector('summary')?.focus(); } }}>
+        <summary aria-label={`Manage ${member.name}`} title={`Manage ${member.name}`}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="5" r="2" />
+              <circle cx="12" cy="12" r="2" />
+              <circle cx="12" cy="19" r="2" />
+            </svg>
+        </summary>
         <div
           className="team-member-menu-options"
-          role="group"
+          role="menu"
           aria-label={`Actions for ${member.name}`}
         >
+          <div className="team-member-menu-heading">
+            Manage {member.name}
+          </div>
           <button
             type="button"
+            role="menuitem"
             disabled={busy}
             onClick={() => {
               closeMenu();
@@ -93,10 +103,12 @@ export default function MemberActions({
               setTransferOpen(true);
             }}
           >
-            Move to another team
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3h4v4" /><path d="M21 3l-6 6" /><path d="M7 21H3v-4" /><path d="M3 21l6-6" /><path d="M14 5H9a4 4 0 0 0-4 4v1" /><path d="M10 19h5a4 4 0 0 0 4-4v-1" /></svg>
+            <span>Move team</span>
           </button>
           <button
             type="button"
+            role="menuitem"
             disabled={busy}
             onClick={() => {
               closeMenu();
@@ -112,11 +124,13 @@ export default function MemberActions({
                 );
             }}
           >
-            Make team captain
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3 2.1 4.3 4.7.7-3.4 3.4.8 4.8-4.2-2.2-4.2 2.2.8-4.8L5.2 8l4.7-.7L12 3Z" /><path d="M5 21h14" /></svg>
+            <span>Make captain</span>
           </button>
           <button
             type="button"
             className="team-member-remove"
+            role="menuitem"
             disabled={busy}
             onClick={() => {
               closeMenu();
@@ -132,7 +146,8 @@ export default function MemberActions({
                 );
             }}
           >
-            Remove from team
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 15H6L5 6" /><path d="M10 11v5M14 11v5" /></svg>
+            <span>Remove from team</span>
           </button>
         </div>
       </details>
