@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import SharedExperience from '../components/SharedExperience.astro';
 import { siteUrl } from '../data/site';
 import { eventData, hasTracks } from '../data/event';
 
@@ -187,6 +188,7 @@ const structuredData = {
   </script>
 </head>
 <body>
+  <SharedExperience />
   <div class="dot-pattern"></div>
 
   <!-- Top Announcement Strip -->
@@ -369,7 +371,7 @@ const structuredData = {
 
   <!-- Mobile Drawer Menu -->
   <div id="mobileDrawerOverlay" class="mobile-drawer-overlay"></div>
-  <aside id="mobileDrawer" class="mobile-drawer" aria-label="Mobile Navigation" aria-hidden="true">
+  <aside id="mobileDrawer" class="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile Navigation" aria-hidden="true">
     <div class="mobile-drawer-header">
       <div style="display: flex; align-items: center; gap: 10px;">
         <img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" style="height: 28px; width: auto;" />
@@ -508,7 +510,7 @@ const structuredData = {
     </div>
   </aside>
 
-  <main id="main-content">
+  <main tabindex="-1" id="main-content">
     {!isHomePage && !privatePage && !noindex && (
       <nav class="site-breadcrumbs" aria-label="Breadcrumb">
         <div class="breadcrumbs-container">
@@ -1013,7 +1015,7 @@ const structuredData = {
     updateScrollProgress();
 
     backToTopBtn?.addEventListener('click', () => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
 
     // 8. Footer Accordions for Small & Medium Screens (<= 1024px)

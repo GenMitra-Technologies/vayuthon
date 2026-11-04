@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import SharedExperience from '../components/SharedExperience.astro';
 
 interface Props {
   title?: string;
@@ -48,6 +49,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
   </script>
 </head>
 <body class="dashboard-body">
+  <SharedExperience />
   <div class="dot-pattern"></div>
 
   <!-- Dedicated Application Workspace Header -->
@@ -374,7 +376,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     </div>
   </header>
 
-  <main id="main-content" class="dashboard-main">
+  <main tabindex="-1" id="main-content" class="dashboard-main">
     <slot />
   </main>
 

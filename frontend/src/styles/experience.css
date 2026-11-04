@@ -1,0 +1,98 @@
+/* Shared interaction polish for public pages and the application workspace. */
+:root {
+  --motion-fast: 140ms;
+  --motion-normal: 220ms;
+  --motion-ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+.skip-to-content {
+  position: fixed;
+  inset: 12px auto auto 12px;
+  z-index: 100000;
+  padding: 12px 18px;
+  background: #0b0f19;
+  color: #fff;
+  border-radius: 8px;
+  font-weight: 700;
+  translate: 0 -160%;
+}
+.skip-to-content:focus { translate: 0 0; }
+
+.navigation-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 100001;
+  background: linear-gradient(90deg, #ff5500, #ffb16c, #4f46e5);
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+.is-navigating .navigation-progress {
+  opacity: 1;
+  animation: navigation-progress 10s var(--motion-ease) forwards;
+}
+@keyframes navigation-progress {
+  from { transform: scaleX(.12); }
+  30% { transform: scaleX(.65); }
+  to { transform: scaleX(.9); }
+}
+
+:where(button, .btn-builder, .btn-builder-white, .btn-builder-orange) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+:where(button, .btn-builder, .btn-builder-white, .btn-builder-orange):not(:disabled):not([aria-disabled="true"]):active {
+  translate: 0 1px;
+}
+:where(button:disabled, [aria-disabled="true"]) { cursor: not-allowed; }
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--brand-indigo, #4f46e5);
+  outline-offset: 3px;
+}
+summary { cursor: pointer; }
+input, select, textarea { accent-color: var(--brand-indigo, #4f46e5); }
+:where(input, textarea, select):user-invalid { outline-color: #dc2626; }
+main :where(h1, h2, h3, [id]) { scroll-margin-top: 12px; }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(.btn-builder, .btn-builder-white, .btn-builder-orange, .night-highlight, .dropdown-link, .app-header-dropdown button) {
+    transition: translate var(--motion-fast) var(--motion-ease), background-color var(--motion-fast), border-color var(--motion-fast), box-shadow var(--motion-fast);
+  }
+  .night-highlight:hover { translate: 0 -3px; }
+}
+
+@media (pointer: coarse) {
+  :where(.mobile-nav-toggle, .mobile-drawer-close, .app-header-hamburger, .mobile-drawer-accordion-btn) { min-width: 44px; min-height: 44px; }
+}
+
+/* Also cover page-specific and inline animations, not just the marquee. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .is-navigating .navigation-progress { animation: none !important; transform: scaleX(.65); }
+}
+
+.workspace-loading { display: grid; gap: 14px; max-width: 760px; padding: 24px; border: 1px solid var(--border-light); border-radius: 12px; background: #fff; }
+.workspace-loading-label { color: var(--text-body); font-size: 14px; font-weight: 600; }
+.workspace-loading-line { display: block; height: 14px; border-radius: 5px; background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; }
+.workspace-loading-line-short { width: 65%; }
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-loading-line { animation: workspace-loading 1.6s ease-in-out infinite; }
+  .dashboard-main { animation: workspace-arrive 220ms ease-out; }
+}
+@keyframes workspace-loading { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes workspace-arrive { from { opacity: .7; } to { opacity: 1; } }
+
+/* Applied by JS only below the initial viewport; removed permanently on reveal.
+   Reduced motion and keyboard focus always leave content immediately readable. */
+@media (prefers-reduced-motion: no-preference) {
+  .scroll-reveal-pending { opacity: 0; translate: 0 24px; }
+  .scroll-reveal-pending:focus-within { opacity: 1; translate: none; }
+}
