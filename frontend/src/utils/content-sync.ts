@@ -4,12 +4,12 @@
  * Preserves static offline fallbacks if the API is unreachable.
  */
 
-function getApiBase(customBase?: string): string {
-  if (customBase) return customBase;
+export function getApiBase(customBase?: string): string {
+  if (customBase) return customBase.replace(/\/+$/, '');
   if (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) {
-    return (window as any).PUBLIC_API_URL;
+    return String((window as any).PUBLIC_API_URL).replace(/\/+$/, '');
   }
-  return import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+  return (import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com').replace(/\/+$/, '');
 }
 
 /**

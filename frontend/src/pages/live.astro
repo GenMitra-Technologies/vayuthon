@@ -32,10 +32,10 @@ import Layout from '../layouts/Layout.astro';
   <!-- Live Player Section -->
   <section style="padding: 32px 0 64px;">
     <div class="container">
-      
+
       <!-- Video Player Frame -->
-      <div 
-        id="videoPlayerContainer" 
+      <div
+        id="videoPlayerContainer"
         style="
           position: relative;
           width: 100%;
@@ -53,7 +53,6 @@ import Layout from '../layouts/Layout.astro';
         <!-- Embedded Video Iframe -->
         <iframe
           id="liveStreamIframe"
-          src=""
           title="VAYUTHON Official Live Stream"
           style="width: 100%; height: 100%; border: none; display: none;"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -61,8 +60,8 @@ import Layout from '../layouts/Layout.astro';
         ></iframe>
 
         <!-- Standby / Offline Overlay -->
-        <div 
-          id="streamStandbyOverlay" 
+        <div
+          id="streamStandbyOverlay"
           style="
             display: flex;
             position: absolute;
@@ -87,16 +86,16 @@ import Layout from '../layouts/Layout.astro';
             // BROADCAST STANDBY
           </span>
           <h2 id="standbyHeading" style="font-family: var(--font-display); font-size: 26px; font-weight: 900; margin: 0 0 10px; color: #FFFFFF;">
-            Live Stream Will Resume Shortly
+            Live Stream on Standby
           </h2>
           <p id="standbyMessage" style="font-size: 14px; color: #94A3B8; max-width: 520px; line-height: 1.5; margin: 0 0 20px;">
-            The production crew is currently resetting cameras for the upcoming stage segment. Stay tuned or check the presentation queue.
+            The broadcast will appear here when it is available. Check the event schedule for programme details.
           </p>
           <div style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
             <button id="retryStreamBtn" type="button" class="btn-builder-orange" style="padding: 8px 18px; font-size: 13px;">
               🔄 Refresh Status
             </button>
-            <a href="/schedule" class="btn-builder-white" style="padding: 8px 18px; font-size: 13px; text-decoration: none;">
+            <a href="/schedule/" class="btn-builder-white" style="padding: 8px 18px; font-size: 13px; text-decoration: none;">
               Event Schedule ↗
             </a>
           </div>
@@ -104,8 +103,8 @@ import Layout from '../layouts/Layout.astro';
       </div>
 
       <!-- Stream Control & Telemetry Bar -->
-      <div 
-        class="neo-card" 
+      <div
+        class="neo-card"
         style="
           display: flex;
           justify-content: space-between;
@@ -136,26 +135,26 @@ import Layout from '../layouts/Layout.astro';
 
         <!-- Action Buttons -->
         <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-          <button 
-            id="theaterModeBtn" 
-            type="button" 
-            class="btn-builder-white" 
+          <button
+            id="theaterModeBtn"
+            type="button"
+            class="btn-builder-white"
             style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: 6px;"
           >
             📺 Theater Mode
           </button>
-          <button 
-            id="fullscreenBtn" 
-            type="button" 
-            class="btn-builder-white" 
+          <button
+            id="fullscreenBtn"
+            type="button"
+            class="btn-builder-white"
             style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: 6px;"
           >
             ⛶ Fullscreen
           </button>
-          <button 
-            id="shareStreamBtn" 
-            type="button" 
-            class="btn-builder-orange" 
+          <button
+            id="shareStreamBtn"
+            type="button"
+            class="btn-builder-orange"
             style="padding: 6px 16px; font-size: 12px; font-weight: 800; border-radius: 6px; border: none;"
           >
             🔗 Copy Share Link
@@ -165,7 +164,7 @@ import Layout from '../layouts/Layout.astro';
 
       <!-- Interactive 3-Column Companion Grid -->
       <div class="live-companion-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px;">
-        
+
         <!-- Column 1: Live Broadcast Itinerary from Real Schedule -->
         <div class="neo-card" style="display: flex; flex-direction: column; justify-content: space-between;">
           <div>
@@ -178,7 +177,7 @@ import Layout from '../layouts/Layout.astro';
             <h3 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0 0 14px; color: #0B0F19;">
               Event Milestones
             </h3>
-            
+
             <div id="liveScheduleFeed" style="display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto;">
               <div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">
                 Loading event schedule…
@@ -187,7 +186,7 @@ import Layout from '../layouts/Layout.astro';
           </div>
 
           <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #E2E8F0;">
-            <a href="/schedule" style="font-size: 12px; font-weight: 700; color: #FF5500; text-decoration: none;">
+            <a href="/schedule/" style="font-size: 12px; font-weight: 700; color: #FF5500; text-decoration: none;">
               View Full 24H Event Timeline &rarr;
             </a>
           </div>
@@ -235,8 +234,8 @@ import Layout from '../layouts/Layout.astro';
 
             <div style="display: flex; flex-direction: column; gap: 12px;">
               <!-- Audience Voting Banner -->
-              <a 
-                href="/showcase" 
+              <a
+                href="/showcase/"
                 style="
                   display: block;
                   text-decoration: none;
@@ -259,8 +258,8 @@ import Layout from '../layouts/Layout.astro';
               </a>
 
               <!-- Event Schedule Link -->
-              <a 
-                href="/schedule" 
+              <a
+                href="/schedule/"
                 style="
                   display: block;
                   text-decoration: none;
@@ -283,8 +282,8 @@ import Layout from '../layouts/Layout.astro';
               </a>
 
               <!-- Participant Squad Hub -->
-              <a 
-                href="/dashboard" 
+              <a
+                href="/dashboard/"
                 style="
                   display: block;
                   text-decoration: none;
@@ -310,7 +309,7 @@ import Layout from '../layouts/Layout.astro';
 
           <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #E2E8F0;">
             <span style="font-size: 11.5px; color: #64748B;">
-              Technical issues with the stream? Contact <a href="/contact" style="color: #FF5500; font-weight: 700;">Broadcast Support</a>.
+              Technical issues with the stream? Contact <a href="/contact/" style="color: #FF5500; font-weight: 700;">Broadcast Support</a>.
             </span>
           </div>
         </div>
@@ -322,6 +321,20 @@ import Layout from '../layouts/Layout.astro';
 
   <!-- Client-side Stream Controller Script -->
   <script>
+    import { getApiBase } from '../utils/content-sync';
+
+    const pending = new Set<string>();
+    async function fetchPublicData(path: string) {
+      const res = await fetch(`${getApiBase()}${path}`, {
+        cache: 'no-cache',
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) throw new Error(`Public content request failed: ${res.status}`);
+      const data = await res.json();
+      if (data.success !== true) throw new Error('Invalid public content response');
+      return data;
+    }
+
     const playerContainer = document.getElementById('videoPlayerContainer') as HTMLElement | null;
     const iframe = document.getElementById('liveStreamIframe') as HTMLIFrameElement | null;
     const standbyOverlay = document.getElementById('streamStandbyOverlay') as HTMLElement | null;
@@ -345,6 +358,8 @@ import Layout from '../layouts/Layout.astro';
     const retryBtn = document.getElementById('retryStreamBtn');
     const announcementsFeed = document.getElementById('liveAnnouncementsFeed');
     const scheduleFeed = document.getElementById('liveScheduleFeed');
+    const announcementBadge = document.getElementById('announcementRefreshBadge');
+    let hasAnnouncements = false;
 
     /**
      * Converts any YouTube video link, short link, live link, or embed into a privacy-enhanced embed URL
@@ -389,9 +404,8 @@ import Layout from '../layouts/Layout.astro';
     // Fetch dynamic event config to configure stream URL and status
     async function initLiveStreamConfig() {
       try {
-        const res = await fetch('/api/content/config');
-        if (!res.ok) throw new Error('Failed to load event config');
-        const data = await res.json();
+        const data = await fetchPublicData('/api/config');
+        if (!data.config || typeof data.config !== 'object') throw new Error('Missing event config');
         const cfg = data.config || {};
 
         const rawUrl = cfg.live_stream_url || cfg.liveStreamUrl || '';
@@ -442,7 +456,7 @@ import Layout from '../layouts/Layout.astro';
           }
           if (iframe) {
             iframe.style.display = 'none';
-            iframe.src = '';
+            iframe.removeAttribute('src');
           }
           if (standbyOverlay) {
             standbyOverlay.style.display = 'flex';
@@ -464,18 +478,33 @@ import Layout from '../layouts/Layout.astro';
           }
           if (iframe) {
             iframe.style.display = 'none';
-            iframe.src = '';
+            iframe.removeAttribute('src');
           }
           if (standbyOverlay) {
             standbyOverlay.style.display = 'flex';
             if (standbyEyebrow) standbyEyebrow.textContent = '// BROADCAST STANDBY';
-            if (standbyHeading) standbyHeading.textContent = 'Live Stream Will Resume Shortly';
-            if (standbyMessage) standbyMessage.textContent = 'The production crew is currently in standby or preparing cameras for the upcoming stage segment. Stay tuned.';
+            if (standbyHeading) standbyHeading.textContent = 'Live Stream on Standby';
+            if (standbyMessage) standbyMessage.textContent = 'The broadcast will appear here when it is available. Check the event schedule for programme details.';
             if (standbyIconBox) standbyIconBox.textContent = '📡';
           }
         }
       } catch (e) {
-        if (liveStatusText) liveStatusText.textContent = 'STANDBY';
+        if (liveStatusText) liveStatusText.textContent = 'STATUS UNAVAILABLE';
+        if (liveStatusPill) {
+          liveStatusPill.style.background = '#F1F5F9';
+          liveStatusPill.style.color = '#475569';
+          liveStatusPill.style.borderColor = '#CBD5E1';
+        }
+        if (liveStatusDot) {
+          liveStatusDot.style.background = '#64748B';
+          liveStatusDot.style.boxShadow = 'none';
+          liveStatusDot.style.animation = 'none';
+        }
+        if (standbyOverlay) standbyOverlay.style.display = 'flex';
+        if (iframe) { iframe.style.display = 'none'; iframe.removeAttribute('src'); }
+        if (standbyEyebrow) standbyEyebrow.textContent = '// CONNECTION UNAVAILABLE';
+        if (standbyHeading) standbyHeading.textContent = 'Unable to Check Broadcast Status';
+        if (standbyMessage) standbyMessage.textContent = 'Please refresh the status or try again shortly. You can still view the event schedule.';
       }
     }
 
@@ -483,10 +512,9 @@ import Layout from '../layouts/Layout.astro';
     async function loadScheduleFeed() {
       if (!scheduleFeed) return;
       try {
-        const res = await fetch('/api/content/schedule');
-        if (!res.ok) throw new Error('Schedule API failed');
-        const data = await res.json();
-        const items = data.schedule || [];
+        const data = await fetchPublicData('/api/content/schedule');
+        if (!Array.isArray(data.schedule)) throw new Error('Invalid schedule');
+        const items = data.schedule;
 
         if (items.length === 0) {
           scheduleFeed.innerHTML = '<div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">No schedule items published yet.</div>';
@@ -522,7 +550,7 @@ import Layout from '../layouts/Layout.astro';
           `;
         }).join('');
       } catch (e) {
-        scheduleFeed.innerHTML = '<div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">View the complete 24H schedule on the <a href="/schedule" style="color: #FF5500; font-weight: 700;">Schedule Page</a>.</div>';
+        scheduleFeed.innerHTML = '<div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">View the complete 24H schedule on the <a href="/schedule/" style="color: #FF5500; font-weight: 700;">Schedule Page</a>.</div>';
       }
     }
 
@@ -530,17 +558,18 @@ import Layout from '../layouts/Layout.astro';
     async function loadLiveAnnouncements() {
       if (!announcementsFeed) return;
       try {
-        const res = await fetch('/api/content/announcements');
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await fetchPublicData('/api/content/announcements');
+        if (!Array.isArray(data.announcements)) throw new Error('Invalid announcements');
+        if (announcementBadge) announcementBadge.textContent = '● UPDATED';
         if (data.success && Array.isArray(data.announcements)) {
+          hasAnnouncements = true;
           if (data.announcements.length === 0) {
             announcementsFeed.innerHTML = '<div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">No active announcements at this moment.</div>';
             return;
           }
           announcementsFeed.innerHTML = data.announcements.map((a: any) => {
             const isUrgent = a.priority === 'urgent' || a.priority === 'high';
-            const timeStr = a.published_at ? new Date(a.published_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Broadcast';
+            const timeStr = a.published_at ? new Date(a.published_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : 'Broadcast';
             return `
               <div style="padding: 10px 12px; border-radius: 8px; background: ${isUrgent ? '#FFF1EB' : '#F8FAFC'}; border: 1px solid ${isUrgent ? '#FED7AA' : '#E2E8F0'}; font-size: 12px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
@@ -552,7 +581,10 @@ import Layout from '../layouts/Layout.astro';
             `;
           }).join('');
         }
-      } catch (e) {}
+      } catch (e) {
+        if (announcementBadge) announcementBadge.textContent = hasAnnouncements ? '● SAVED UPDATES' : '● UNAVAILABLE';
+        if (!hasAnnouncements) announcementsFeed.innerHTML = '<div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">Announcements are temporarily unavailable. We will retry automatically. <a href="/contact/" style="color: #FF5500; font-weight: 700;">Contact the helpdesk</a> for urgent updates.</div>';
+      }
     }
 
     function escapeHtml(str: string) {
@@ -598,18 +630,28 @@ import Layout from '../layouts/Layout.astro';
 
     // Retry / Refresh Stream Button
     retryBtn?.addEventListener('click', () => {
-      initLiveStreamConfig();
+      refresh('config', initLiveStreamConfig);
+      refresh('announcements', loadLiveAnnouncements);
+      refresh('schedule', loadScheduleFeed);
     });
 
     // Initial load and recurring sync
-    initLiveStreamConfig();
-    loadScheduleFeed();
-    loadLiveAnnouncements();
-    setInterval(initLiveStreamConfig, 20000);
-    setInterval(loadLiveAnnouncements, 30000);
+    async function refresh(key: string, load: () => Promise<void>) {
+      if (pending.has(key) || document.hidden) return;
+      pending.add(key);
+      try { await load(); } finally { pending.delete(key); }
+    }
+    refresh('config', initLiveStreamConfig);
+    refresh('schedule', loadScheduleFeed);
+    refresh('announcements', loadLiveAnnouncements);
+    setInterval(() => refresh('config', initLiveStreamConfig), 20000);
+    setInterval(() => refresh('announcements', loadLiveAnnouncements), 30000);
   </script>
 
   <style>
+    @media (max-width: 600px) {
+      #videoPlayerContainer { min-height: 340px; }
+    }
     @keyframes liveBlink {
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.35; transform: scale(1.2); }
