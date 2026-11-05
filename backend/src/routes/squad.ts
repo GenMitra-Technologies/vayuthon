@@ -166,7 +166,7 @@ squadRouter.post('/payment/retry', async (c) => {
 
   const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
   if ((await db.getRegistrationCapacity(team.edition_slug || c.env.EDITION_SLUG || '2026', config)).full) {
-    return c.json({ success: false, error: CAPACITY_FULL_MESSAGE }, 409);
+    return c.json({ success: false, error: CAPACITY_FULL_MESSAGE, full: true }, 409);
   }
   const enabledGateways = Array.isArray(config.enabled_payment_gateways) ? config.enabled_payment_gateways : [];
   if (config.public_checkout_enabled !== true || !enabledGateways.includes(targetProvider)) {

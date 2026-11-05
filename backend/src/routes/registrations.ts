@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { RegisterTeamInputSchema } from '../types/index.ts';
 import { DatabaseService } from '../services/supabase.ts';
 import { PaymentService } from '../services/payment-service.ts';
+import { ReminderService } from '../services/reminder-service.ts';
 import { formatDateTimeIST } from '../utils/timezone.ts';
 
 export const registrationsRouter = new Hono<{ Bindings: Record<string, string> }>();
@@ -41,7 +42,7 @@ registrationsRouter.post('/', async (c) => {
   const config = await db.getEventConfig(input.editionSlug);
 
   if ((await db.getRegistrationCapacity(input.editionSlug, config)).full) {
-    return c.json({ success: false, error: CAPACITY_FULL_MESSAGE }, 409);
+    return c.json({ success: false, error: CAPACITY_FULL_MESSAGE, full: true }, 409);
   }
 
   // 2. Enforce registration status and temporal window
@@ -224,4 +225,167 @@ registrationsRouter.post('/', async (c) => {
       400
     );
   }
+});
+
+registrationsRouter.post('/waitlist', async (c) => {
+  let body: any;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const phone = typeof body?.phone === 'string' ? body.phone.trim() : '';
+  const editionSlug = body?.editionSlug || c.env.EDITION_SLUG || '2026';
+
+  if (!name || name.length < 2) {
+    return c.json({ success: false, error: 'Name must contain at least 2 characters.' }, 400);
+  }
+  if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+    return c.json({ success: false, error: 'A valid email address is required.' }, 400);
+  }
+  if (!phone || phone.replace(/\D/g, '').length < 10) {
+    return c.json({ success: false, error: 'A valid 10-digit phone number is required.' }, 400);
+  }
+
+  const db = new DatabaseService(c.env);
+  try {
+    const entry = await db.joinWaitlist({
+      editionSlug,
+      name,
+      email,
+      phone,
+      squadDetails: body.squadDetails || {
+        teamName: body.teamName || null,
+        problemStatement: body.problemStatement || null,
+        size: body.size || null,
+      },
+    });
+
+    return c.json({
+      success: true,
+      message: "You've been added to the waitlist! We will notify you if spots open up.",
+      waitlist: entry,
+    }, 201);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Unable to join waitlist' }, 500);
+  }
+});
+
+registrationsRouter.get('/unsubscribe', async (c) => {
+  const teamId = c.req.query('teamId');
+  const token = c.req.query('token');
+
+  if (!teamId) {
+    return c.html('<h3>Invalid unsubscribe link</h3>', 400);
+  }
+
+  const reminderService = new ReminderService(c.env);
+  if (token) {
+    const valid = await reminderService.verifyToken(teamId, token);
+    if (!valid && c.env.ENVIRONMENT === 'production') {
+      return c.html('<h3>Invalid or expired unsubscribe token</h3>', 403);
+    }
+  }
+
+  const db = new DatabaseService(c.env);
+  await db.unsubscribeFromReminders(teamId);
+
+  return c.html(`
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Unsubscribed from Reminders</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; text-align: center; padding: 48px; background: #F8FAFC; color: #0B0F19; }
+    .box { max-width: 460px; margin: 0 auto; background: #fff; padding: 32px; border-radius: 12px; border: 1px solid #CBD5E1; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Unsubscribed</h2>
+    <p>You have unsubscribed from squad reminder emails for VAYUTHON 2026.</p>
+  </div>
+</body>
+</html>
+  `);
+});
+
+registrationsRouter.post('/unsubscribe', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const teamId = body?.teamId;
+  if (!teamId) return c.json({ success: false, error: 'teamId is required' }, 400);
+
+  const db = new DatabaseService(c.env);
+  await db.unsubscribeFromReminders(teamId);
+  return c.json({ success: true, message: 'Unsubscribed from reminder emails.' });
+});
+
+registrationsRouter.get('/feedback', async (c) => {
+  const teamId = c.req.query('teamId');
+  const reason = c.req.query('reason') || 'other';
+  const token = c.req.query('token');
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  if (!teamId) {
+    return c.html('<h3>Invalid feedback link</h3>', 400);
+  }
+
+  const reminderService = new ReminderService(c.env);
+  if (token) {
+    const valid = await reminderService.verifyToken(teamId, token);
+    if (!valid && c.env.ENVIRONMENT === 'production') {
+      return c.html('<h3>Invalid feedback token</h3>', 403);
+    }
+  }
+
+  const db = new DatabaseService(c.env);
+  await db.recordAbandonmentFeedback({
+    editionSlug,
+    teamId,
+    reason,
+  });
+
+  return c.html(`
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Feedback Recorded</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; text-align: center; padding: 48px; background: #F8FAFC; color: #0B0F19; }
+    .box { max-width: 460px; margin: 0 auto; background: #fff; padding: 32px; border-radius: 12px; border: 1px solid #CBD5E1; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Thank You for Your Feedback!</h2>
+    <p>Your response (${reason}) helps our organizing team improve VAYUTHON.</p>
+  </div>
+</body>
+</html>
+  `);
+});
+
+registrationsRouter.post('/feedback', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const teamId = body?.teamId;
+  const reason = body?.reason || 'other';
+  const notes = body?.notes;
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+
+  if (!teamId) return c.json({ success: false, error: 'teamId is required' }, 400);
+
+  const db = new DatabaseService(c.env);
+  const feedback = await db.recordAbandonmentFeedback({
+    editionSlug,
+    teamId,
+    reason,
+    notes,
+  });
+
+  return c.json({ success: true, message: 'Feedback recorded successfully.', feedback });
 });

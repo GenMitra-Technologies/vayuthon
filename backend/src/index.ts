@@ -22,6 +22,7 @@ import { leaderboardRouter } from './routes/leaderboard.ts';
 import { collegesRouter } from './routes/colleges.ts';
 import { rateLimiter } from './middleware/rate-limiter.ts';
 import { DatabaseService } from './services/supabase.ts';
+import { ReminderService } from './services/reminder-service.ts';
 
 export interface Env {
   EDITION_SLUG?: string;
@@ -115,6 +116,9 @@ app.use(
 
 // 4. Rate Limiting on sensitive mutation endpoints (30 req / min)
 app.use('/api/registrations', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/registrations/waitlist', rateLimiter({ limit: 15, windowSeconds: 60 }));
+app.use('/api/registrations/feedback', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/registrations/unsubscribe', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/onboarder/captains', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/onboarder/cash-payments/*', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/squad/spot-register', rateLimiter({ limit: 30, windowSeconds: 60 }));
@@ -181,13 +185,26 @@ app.onError((err, c) => {
 
 export default Object.assign(app, {
   async scheduled(event: any, env: any, ctx: any) {
+    const cron = event?.cron;
+    // Daily snapshot at 18:30 UTC or weekly at 03:30 UTC Monday
+    if (!cron || cron === '30 18 * * *' || cron === '30 3 * * 1') {
+      try {
+        const db = new DatabaseService(env);
+        const snapshotDate = new Date().toISOString().split('T')[0];
+        await db.createLeaderboardSnapshot(cron === '30 3 * * 1' ? 'weekly' : 'daily');
+        console.log(`[CRON] Scheduled leaderboard snapshot created for ${snapshotDate}`);
+      } catch (err) {
+        console.error('[CRON] Failed to create scheduled leaderboard snapshot:', err);
+      }
+    }
+
+    // Process abandoned reminders on scheduled runs
     try {
-      const db = new DatabaseService(env);
-      const snapshotDate = new Date().toISOString().split('T')[0];
-      await db.createLeaderboardSnapshot('daily');
-      console.log(`[CRON] Scheduled leaderboard snapshot created for ${snapshotDate}`);
+      const reminderService = new ReminderService(env);
+      const result = await reminderService.processAbandonedReminders();
+      console.log(`[CRON] Abandoned reminders processed: ${result.sent} sent, ${result.skipped} skipped`);
     } catch (err) {
-      console.error('[CRON] Failed to create scheduled leaderboard snapshot:', err);
+      console.error('[CRON] Failed to process abandoned reminders:', err);
     }
   },
 });

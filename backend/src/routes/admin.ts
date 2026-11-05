@@ -1,9 +1,10 @@
-import { registrationLimitError } from '../../../shared/registration-capacity.ts';
+import { registrationLimitError, capacityPercentFilled } from '../../../shared/registration-capacity.ts';
 import { conductRouter } from './conduct.ts';
 import { juryWorkflowRouter } from './jury-workflow.ts';
 import { Hono } from 'hono';
 import { adminFeedbackRouter } from './event-feedback.ts';
 import { DatabaseService } from '../services/supabase.ts';
+import { ReminderService } from '../services/reminder-service.ts';
 import { parseToTimestamptz } from '../utils/timezone.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import {
@@ -323,6 +324,10 @@ const handleUpdateEventConfig = async (c: any) => {
     'visitor_payment_mode',
     'fee_unit',
     'squad_registration_limit',
+    'abandoned_reminders_enabled',
+    'abandoned_reminders_enabled_at',
+    'abandoned_reminders_config',
+    'completing_payment_signal_enabled',
     'min_team_size',
     'max_team_size',
     'total_prize_pool',
@@ -352,6 +357,7 @@ const handleUpdateEventConfig = async (c: any) => {
     'registration_open_at',
     'registration_close_at',
     'submission_deadline',
+    'abandoned_reminders_enabled_at',
   ]);
 
   const filteredUpdates: Record<string, unknown> = {};
@@ -487,7 +493,26 @@ const handleUpdateEventConfig = async (c: any) => {
   }
 
   try {
+    const prevLimit = currentConfig.squad_registration_limit ?? null;
+    const newLimit = filteredUpdates.squad_registration_limit !== undefined
+      ? filteredUpdates.squad_registration_limit
+      : prevLimit;
+
+    if (filteredUpdates.abandoned_reminders_enabled === true && currentConfig.abandoned_reminders_enabled !== true && !filteredUpdates.abandoned_reminders_enabled_at) {
+      filteredUpdates.abandoned_reminders_enabled_at = new Date().toISOString();
+    }
+
     const updated = await db.updateConfig(editionSlug, filteredUpdates);
+
+    // If the limit was raised or opened, notify waitlisted builders
+    if (newLimit !== null && (prevLimit === null || Number(newLimit) > Number(prevLimit))) {
+      try {
+        const reminderService = new ReminderService(c.env);
+        await reminderService.notifyWaitlistedUsers(editionSlug);
+      } catch (notifyErr: any) {
+        console.warn('[AdminRoute] Failed to notify waitlist upon limit raise:', notifyErr.message);
+      }
+    }
 
     return c.json({
       success: true,
@@ -503,6 +528,110 @@ const handleUpdateEventConfig = async (c: any) => {
 adminRouter.patch('/config', handleUpdateEventConfig);
 adminRouter.put('/config', handleUpdateEventConfig);
 adminRouter.post('/config', handleUpdateEventConfig);
+
+/**
+ * GET /api/admin/unpaid-registrations
+ * Read unpaid registrations, abandonment feedback summary, and waitlist counts
+ */
+adminRouter.get('/unpaid-registrations', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  const [capacity, unpaid, waitlist, feedbackSummary] = await Promise.all([
+    db.getRegistrationCapacity(editionSlug),
+    db.getUnpaidRegistrations(editionSlug),
+    db.getWaitlist(editionSlug),
+    db.getAbandonmentFeedbackSummary(editionSlug),
+  ]);
+
+  const unpaidItems = unpaid.map((t: any) => ({
+    id: t.id,
+    teamName: t.team_name,
+    captainName: t.captain_name,
+    captainEmail: t.captain_email,
+    captainPhone: t.captain_phone,
+    status: t.status,
+    registeredAt: t.created_at,
+    checkoutStartedAt: t.checkout_started_at || t.created_at,
+    remindersSentCount: Number(t.reminders_sent_count || 0),
+    lastReminderSentAt: t.last_reminder_sent_at || null,
+    unsubscribed: Boolean(t.unsubscribed_from_reminders),
+  }));
+
+  const waitingCount = waitlist.filter((w: any) => w.status === 'waiting').length;
+
+  return c.json({
+    success: true,
+    counts: {
+      confirmed: capacity.confirmed,
+      unpaid: unpaidItems.length,
+      waitlisted: waitingCount,
+      limit: capacity.limit,
+      remaining: capacity.remaining,
+      percentFilled: capacityPercentFilled(capacity),
+    },
+    unpaid: unpaidItems,
+    waitlist: waitlist.map((w: any) => ({
+      id: w.id,
+      name: w.name,
+      email: w.email,
+      phone: w.phone,
+      squadDetails: w.squad_details,
+      status: w.status,
+      notifiedAt: w.notified_at,
+      createdAt: w.created_at,
+    })),
+    feedbackSummary,
+  });
+});
+
+/**
+ * POST /api/admin/unpaid-registrations/:id/remind
+ * Trigger immediate reminder email for an unpaid squad
+ */
+adminRouter.post('/unpaid-registrations/:id/remind', async (c) => {
+  const teamId = c.req.param('id');
+  const reminderService = new ReminderService(c.env);
+
+  try {
+    const result = await reminderService.sendManualReminder(teamId);
+    return c.json(result);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to send reminder' }, 400);
+  }
+});
+
+/**
+ * POST /api/admin/waitlist/notify
+ * Manually trigger waitlist opening notifications
+ */
+adminRouter.post('/waitlist/notify', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const reminderService = new ReminderService(c.env);
+
+  try {
+    const result = await reminderService.notifyWaitlistedUsers(editionSlug);
+    return c.json({ success: true, notifiedCount: result.count });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to notify waitlist' }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/reminders/process
+ * Manually trigger batch processing of abandoned reminders
+ */
+adminRouter.post('/reminders/process', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const reminderService = new ReminderService(c.env);
+
+  try {
+    const result = await reminderService.processAbandonedReminders(editionSlug);
+    return c.json({ success: true, ...result });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to process reminders' }, 500);
+  }
+});
 
 /**
  * Export participant directory as CSV

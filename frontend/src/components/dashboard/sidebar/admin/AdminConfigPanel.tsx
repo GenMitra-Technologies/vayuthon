@@ -1,4 +1,4 @@
-import { registrationLimitError, capacityMessage, type RegistrationCapacity } from '../../../../../../shared/registration-capacity';
+import { registrationLimitError, capacityMessage, capacityPercentFilled, type RegistrationCapacity } from '../../../../../../shared/registration-capacity';
 import React, { useState, useEffect } from 'react';
 
 interface AdminConfigPanelProps {
@@ -29,6 +29,22 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [capacityLoaded, setCapacityLoaded] = useState(false);
   const [squadLimit, setSquadLimit] = useState('');
   const [capacity, setCapacity] = useState<RegistrationCapacity | null>(null);
+
+  // Abandoned registrations, waitlist & urgency signals
+  const [abandonedRemindersEnabled, setAbandonedRemindersEnabled] = useState(true);
+  const [reminderInterval1Hours, setReminderInterval1Hours] = useState(1);
+  const [reminderInterval2Hours, setReminderInterval2Hours] = useState(24);
+  const [reminderInterval3Hours, setReminderInterval3Hours] = useState(72);
+  const [lowCapacityThreshold, setLowCapacityThreshold] = useState(10);
+  const [completingPaymentSignalEnabled, setCompletingPaymentSignalEnabled] = useState(false);
+
+  // Unpaid registrations, waitlist & feedback
+  const [unpaidList, setUnpaidList] = useState<any[]>([]);
+  const [waitlistList, setWaitlistList] = useState<any[]>([]);
+  const [feedbackSummary, setFeedbackSummary] = useState<any>(null);
+  const [counts, setCounts] = useState<{ confirmed: number; unpaid: number; waitlisted: number; percentFilled?: number } | null>(null);
+  const [sendingReminderId, setSendingReminderId] = useState<string | null>(null);
+
   const [status, setStatus] = useState('REGISTRATION_OPEN');
   const [eventDate, setEventDate] = useState('2026-12-19');
   const [durationHours, setDurationHours] = useState(24);
@@ -54,7 +70,48 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
 
   useEffect(() => {
     fetchConfig();
+    fetchUnpaidRegistrations();
   }, []);
+
+  const fetchUnpaidRegistrations = async () => {
+    const activeToken = getAuthToken();
+    if (!activeToken) return;
+    try {
+      const res = await fetch(`${apiBase}/api/admin/unpaid-registrations`, {
+        headers: { Authorization: `Bearer ${activeToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setUnpaidList(data.unpaid || []);
+        setWaitlistList(data.waitlist || []);
+        setFeedbackSummary(data.feedbackSummary || null);
+        setCounts(data.counts || null);
+      }
+    } catch {}
+  };
+
+  const handleSendReminder = async (teamId: string) => {
+    const activeToken = getAuthToken();
+    if (!activeToken) return;
+    setSendingReminderId(teamId);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/unpaid-registrations/${teamId}/remind`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${activeToken}` },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMsg({ type: 'success', text: 'Reminder email sent successfully.' });
+        await fetchUnpaidRegistrations();
+      } else {
+        setMsg({ type: 'error', text: data.error || 'Failed to send reminder.' });
+      }
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || 'Network error sending reminder.' });
+    } finally {
+      setSendingReminderId(null);
+    }
+  };
 
   const fetchConfig = async () => {
     setLoading(true);
@@ -90,6 +147,15 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         else if (cfg.live_stream_status !== undefined) setLiveStreamStatus(cfg.live_stream_status);
         if (cfg.liveStreamDescription !== undefined) setLiveStreamDescription(cfg.liveStreamDescription);
         else if (cfg.live_stream_description !== undefined) setLiveStreamDescription(cfg.live_stream_description);
+        if (cfg.abandonedRemindersEnabled !== undefined) setAbandonedRemindersEnabled(Boolean(cfg.abandonedRemindersEnabled));
+        if (cfg.abandoned_reminders_enabled !== undefined) setAbandonedRemindersEnabled(Boolean(cfg.abandoned_reminders_enabled));
+        const remCfg = cfg.abandonedRemindersConfig || cfg.abandoned_reminders_config;
+        if (remCfg?.intervals_hours?.[0] !== undefined) setReminderInterval1Hours(remCfg.intervals_hours[0]);
+        if (remCfg?.intervals_hours?.[1] !== undefined) setReminderInterval2Hours(remCfg.intervals_hours[1]);
+        if (remCfg?.intervals_hours?.[2] !== undefined) setReminderInterval3Hours(remCfg.intervals_hours[2]);
+        if (remCfg?.low_capacity_threshold !== undefined) setLowCapacityThreshold(remCfg.low_capacity_threshold);
+        if (cfg.completingPaymentSignalEnabled !== undefined) setCompletingPaymentSignalEnabled(Boolean(cfg.completingPaymentSignalEnabled));
+        else if (cfg.completing_payment_signal_enabled !== undefined) setCompletingPaymentSignalEnabled(Boolean(cfg.completing_payment_signal_enabled));
       }
     } catch (e: any) {
       setMsg({ type: 'error', text: 'Failed to load configuration: ' + e.message });
@@ -129,6 +195,12 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         },
         body: JSON.stringify({
           squad_registration_limit: squadLimit.trim() === '' ? null : Number(squadLimit),
+          abandoned_reminders_enabled: abandonedRemindersEnabled,
+          abandoned_reminders_config: {
+            intervals_hours: [Number(reminderInterval1Hours), Number(reminderInterval2Hours), Number(reminderInterval3Hours)],
+            low_capacity_threshold: Number(lowCapacityThreshold),
+          },
+          completing_payment_signal_enabled: completingPaymentSignalEnabled,
           status,
           current_phase: status,
           event_date: eventDate,
@@ -156,6 +228,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
       const data = await res.json();
       if (res.ok && data.success) {
         await fetchConfig();
+        await fetchUnpaidRegistrations();
         setMsg({ type: 'success', text: 'Event configuration updated successfully.' });
       } else if (res.status === 401) {
         setMsg({ type: 'error', text: 'Your admin session has expired. Please sign in again.' });
@@ -345,7 +418,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         </div>
 
         <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-          <h3 style={{ fontSize: '13px', margin: '0 0 6px', color: '#0B0F19' }}>Squad registration limit</h3>
+          <h3 style={{ fontSize: '13px', margin: '0 0 6px', color: '#0B0F19' }}>Squad registration limit & Milestones</h3>
           <p style={{ fontSize: '11.5px', color: '#64748B', lineHeight: 1.5, margin: '0 0 12px' }}>
             Registration closes when this many squads are confirmed. Pending payments do not count. Payments already in progress remain valid and may take the final count above the limit. Lowering the limit does not remove existing squads. Leave blank for no limit.
           </p>
@@ -355,7 +428,232 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
               onChange={event => setSquadLimit(event.target.value)}
               style={{ display: 'block', width: '100%', maxWidth: '280px', marginTop: '5px', padding: '9px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', boxSizing: 'border-box' }} />
           </label>
-          {capacity?.limit != null && <p style={{ fontSize: '12px', margin: '10px 0 0', color: capacity.full ? '#991B1B' : '#475569' }}>{capacityMessage(capacity)}</p>}
+          {capacity?.limit != null && (
+            <div style={{ marginTop: '14px', padding: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
+              <p style={{ fontSize: '12px', margin: '0 0 8px', fontWeight: 700, color: capacity.full ? '#991B1B' : '#0B0F19' }}>{capacityMessage(capacity)}</p>
+              
+              {/* Milestone support */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
+                  MILESTONE PROGRESS:
+                </span>
+                <span style={{ fontSize: '12px', fontWeight: 800, color: '#4338CA', background: '#EEF2FF', padding: '2px 8px', borderRadius: '4px' }}>
+                  {capacityPercentFilled(capacity) ?? 0}% FILLED ({capacity.confirmed} / {capacity.limit} squads)
+                </span>
+                <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: capacity.confirmed >= capacity.limit * 0.5 ? '#ECFDF5' : '#F1F5F9', color: capacity.confirmed >= capacity.limit * 0.5 ? '#065F46' : '#64748B', fontWeight: 700 }}>
+                  50% {capacity.confirmed >= capacity.limit * 0.5 ? '✓' : 'Pending'}
+                </span>
+                <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: capacity.confirmed >= capacity.limit * 0.8 ? '#ECFDF5' : '#F1F5F9', color: capacity.confirmed >= capacity.limit * 0.8 ? '#065F46' : '#64748B', fontWeight: 700 }}>
+                  80% {capacity.confirmed >= capacity.limit * 0.8 ? '✓' : 'Pending'}
+                </span>
+                <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: capacity.full ? '#FEE2E2' : '#F1F5F9', color: capacity.full ? '#DC2626' : '#64748B', fontWeight: 700 }}>
+                  100% {capacity.full ? 'FULL ✓' : 'Pending'}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Urgency Signals & Abandoned Registration Follow-up */}
+        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
+            ⚡ Urgency Signals & Abandoned Registration Follow-up
+          </div>
+          <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 14px', lineHeight: 1.5 }}>
+            Configure live checkout urgency signals and automated email sequences for unpaid registrations. Reminders stop immediately once payment is confirmed. Max 4 emails per user.
+          </p>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={completingPaymentSignalEnabled}
+                onChange={(e) => setCompletingPaymentSignalEnabled(e.target.checked)}
+                style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}
+              />
+              Show “N squads completing payment right now” signal (checkouts started in last 15 min, display-only)
+            </label>
+
+            <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={abandonedRemindersEnabled}
+                onChange={(e) => setAbandonedRemindersEnabled(e.target.checked)}
+                style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}
+              />
+              Enable automated abandoned registration reminder email sequence (max 4 emails per user)
+            </label>
+
+            {abandonedRemindersEnabled && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px', padding: '12px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Email 1 Delay (Hours)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="48"
+                    value={reminderInterval1Hours}
+                    onChange={(e) => setReminderInterval1Hours(Number(e.target.value))}
+                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                  />
+                  <span style={{ fontSize: '10px', color: '#64748B' }}>Default: 1h</span>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Email 2 Delay (Hours)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="96"
+                    value={reminderInterval2Hours}
+                    onChange={(e) => setReminderInterval2Hours(Number(e.target.value))}
+                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                  />
+                  <span style={{ fontSize: '10px', color: '#64748B' }}>Default: 24h</span>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Email 3 Delay (Hours)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="168"
+                    value={reminderInterval3Hours}
+                    onChange={(e) => setReminderInterval3Hours(Number(e.target.value))}
+                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                  />
+                  <span style={{ fontSize: '10px', color: '#64748B' }}>Default: 72h (3d)</span>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Low Capacity Threshold
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    value={lowCapacityThreshold}
+                    onChange={(e) => setLowCapacityThreshold(Number(e.target.value))}
+                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                  />
+                  <span style={{ fontSize: '10px', color: '#64748B' }}>Places left trigger</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Live Registration & Funnel Metrics Overview */}
+        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
+            📊 Registration Funnel & Counts
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
+            <div style={{ padding: '12px', background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '8px', textAlign: 'center' }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: '#065F46' }}>CONFIRMED</div>
+              <div style={{ fontSize: '24px', fontWeight: 800, color: '#065F46' }}>{counts?.confirmed ?? capacity?.confirmed ?? 0}</div>
+            </div>
+            <div style={{ padding: '12px', background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: '8px', textAlign: 'center' }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: '#9A3412' }}>UNPAID / PENDING</div>
+              <div style={{ fontSize: '24px', fontWeight: 800, color: '#9A3412' }}>{counts?.unpaid ?? unpaidList.length}</div>
+            </div>
+            <div style={{ padding: '12px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '8px', textAlign: 'center' }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: '#1E40AF' }}>WAITLISTED</div>
+              <div style={{ fontSize: '24px', fontWeight: 800, color: '#1E40AF' }}>{counts?.waitlisted ?? waitlistList.length}</div>
+            </div>
+          </div>
+
+          {/* Abandonment Feedback Summary */}
+          {feedbackSummary && feedbackSummary.total > 0 && (
+            <div style={{ marginTop: '16px', padding: '12px', background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '8px' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#334155', marginBottom: '8px', fontFamily: "'JetBrains Mono', monospace" }}>
+                ABANDONMENT FEEDBACK SUMMARY ({feedbackSummary.total} responses)
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
+                  💰 Price: <strong>{feedbackSummary.price}</strong>
+                </span>
+                <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
+                  👥 Teammates: <strong>{feedbackSummary.teammates}</strong>
+                </span>
+                <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
+                  📅 Dates: <strong>{feedbackSummary.dates}</strong>
+                </span>
+                <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
+                  ❓ Other: <strong>{feedbackSummary.other}</strong>
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Unpaid Registrations List */}
+          <div style={{ marginTop: '16px' }}>
+            <div style={{ fontSize: '12px', fontWeight: 800, color: '#0B0F19', marginBottom: '8px' }}>
+              Unpaid Registrations ({unpaidList.length})
+            </div>
+            {unpaidList.length === 0 ? (
+              <p style={{ fontSize: '11.5px', color: '#64748B', margin: 0 }}>No unpaid registrations pending checkout.</p>
+            ) : (
+              <div style={{ maxHeight: '280px', overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
+                <table style={{ width: '100%', fontSize: '11.5px', borderCollapse: 'collapse', textAlign: 'left' }}>
+                  <thead style={{ background: '#F1F5F9', position: 'sticky', top: 0 }}>
+                    <tr>
+                      <th style={{ padding: '8px 10px' }}>Squad / Captain</th>
+                      <th style={{ padding: '8px 10px' }}>Email</th>
+                      <th style={{ padding: '8px 10px' }}>Registered</th>
+                      <th style={{ padding: '8px 10px' }}>Reminders</th>
+                      <th style={{ padding: '8px 10px', textAlign: 'right' }}>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {unpaidList.map((team) => (
+                      <tr key={team.id} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                        <td style={{ padding: '8px 10px' }}>
+                          <div style={{ fontWeight: 700 }}>{team.teamName}</div>
+                          <div style={{ color: '#64748B', fontSize: '10.5px' }}>{team.captainName}</div>
+                        </td>
+                        <td style={{ padding: '8px 10px', color: '#475569' }}>{team.captainEmail}</td>
+                        <td style={{ padding: '8px 10px', color: '#64748B' }}>
+                          {team.registeredAt ? new Date(team.registeredAt).toLocaleDateString('en-IN') : '—'}
+                        </td>
+                        <td style={{ padding: '8px 10px' }}>
+                          {team.unsubscribed ? (
+                            <span style={{ color: '#DC2626', fontWeight: 700 }}>Unsubscribed</span>
+                          ) : (
+                            <span>{team.remindersSentCount} / 4 sent</span>
+                          )}
+                        </td>
+                        <td style={{ padding: '8px 10px', textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleSendReminder(team.id)}
+                            disabled={team.unsubscribed || team.remindersSentCount >= 4 || sendingReminderId === team.id}
+                            style={{
+                              padding: '4px 10px',
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              borderRadius: '4px',
+                              cursor: team.unsubscribed || team.remindersSentCount >= 4 ? 'not-allowed' : 'pointer',
+                              background: '#0B0F19',
+                              color: '#FFFFFF',
+                              border: 'none',
+                              opacity: team.unsubscribed || team.remindersSentCount >= 4 ? 0.4 : 1,
+                            }}
+                          >
+                            {sendingReminderId === team.id ? 'Sending…' : 'Send Reminder Now'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Live Broadcast & Stream Settings */}

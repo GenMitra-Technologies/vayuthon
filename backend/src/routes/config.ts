@@ -19,6 +19,10 @@ configRouter.get('/', async (c) => {
   ]);
 
   const registrationCapacity = await db.getRegistrationCapacity(editionSlug, config);
+  const completingPaymentCount = config.completing_payment_signal_enabled
+    ? await db.getCompletingPaymentCount(editionSlug, 15)
+    : null;
+  const waitlistCount = await db.getWaitlistCount(editionSlug);
 
   return c.json({
     success: true,
@@ -43,6 +47,11 @@ configRouter.get('/', async (c) => {
       submissionDeadline: config.submission_deadline || null,
       submissionDeadlineDisplay: formatDateTimeIST(config.submission_deadline),
       registrationCapacity,
+      completingPaymentSignalEnabled: Boolean(config.completing_payment_signal_enabled),
+      completingPaymentCount,
+      waitlistCount,
+      abandonedRemindersEnabled: config.abandoned_reminders_enabled !== false,
+      abandonedRemindersConfig: config.abandoned_reminders_config || null,
       minTeamSize: config.min_team_size,
       maxTeamSize: config.max_team_size,
       allowSolo: config.allow_solo,

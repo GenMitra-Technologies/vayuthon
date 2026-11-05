@@ -55,6 +55,9 @@ export const mockStorage = {
   collegeContactRequests: [] as any[],
   consentEvents: [] as ConsentEvent[],
   eventFeedback: [] as EventFeedbackRecord[],
+  waitlist: [] as Array<Record<string, unknown>>,
+  abandonedFeedback: [] as Array<Record<string, unknown>>,
+  sentEmails: [] as Array<Record<string, unknown>>,
   config: {
     edition_slug: '2026',
     year: 2026,
@@ -72,6 +75,14 @@ export const mockStorage = {
     registration_close_at: null,
     submission_deadline: null,
     squad_registration_limit: null,
+    abandoned_reminders_enabled: true,
+    abandoned_reminders_enabled_at: '2026-01-01T00:00:00.000Z',
+    abandoned_reminders_config: {
+      intervals_hours: [1, 24, 72],
+      low_capacity_threshold: 10,
+      final_reminder_hours_before_close: 24,
+    },
+    completing_payment_signal_enabled: false,
     min_team_size: 1,
     max_team_size: 5,
     allow_solo: true,
@@ -1049,6 +1060,284 @@ export class DatabaseService {
     return capacityFromCount(limit, confirmed);
   }
 
+  async getUnpaidRegistrations(editionSlug: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('teams')
+        .select('id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, created_at, checkout_started_at, last_reminder_sent_at, reminders_sent_count, unsubscribed_from_reminders, payments(order_id, provider, amount, status, created_at)')
+        .eq('edition_slug', editionSlug)
+        .not('status', 'in', '("confirmed","checked_in")')
+        .order('created_at', { ascending: false });
+      if (error) throw new Error(`Unable to load unpaid registrations: ${error.message}`);
+      return data || [];
+    }
+    return mockStorage.teams
+      .filter((t: any) => t.edition_slug === editionSlug && !['confirmed', 'checked_in'].includes(t.status))
+      .map((t: any) => {
+        const payments = mockStorage.payments.filter((p: any) => p.team_id === t.id);
+        return {
+          id: t.id,
+          edition_slug: t.edition_slug,
+          team_name: t.team_name,
+          captain_name: t.captain_name,
+          captain_email: t.captain_email,
+          captain_phone: t.captain_phone,
+          status: t.status,
+          created_at: t.created_at,
+          checkout_started_at: t.checkout_started_at || null,
+          last_reminder_sent_at: t.last_reminder_sent_at || null,
+          reminders_sent_count: Number(t.reminders_sent_count || 0),
+          unsubscribed_from_reminders: Boolean(t.unsubscribed_from_reminders),
+          payments,
+        };
+      })
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  async updateTeamReminder(teamId: string, updates: {
+    reminders_sent_count?: number;
+    last_reminder_sent_at?: string;
+    unsubscribed_from_reminders?: boolean;
+    checkout_started_at?: string;
+  }) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { error } = await this.client
+        .from('teams')
+        .update(updates)
+        .eq('id', teamId);
+      if (error) throw new Error(`Unable to update team reminder status: ${error.message}`);
+      return;
+    }
+    const team = mockStorage.teams.find((t: any) => t.id === teamId);
+    if (team) {
+      Object.assign(team, updates);
+    }
+  }
+
+  async unsubscribeFromReminders(teamId: string) {
+    return this.updateTeamReminder(teamId, { unsubscribed_from_reminders: true });
+  }
+
+  async getCompletingPaymentCount(editionSlug: string, windowMinutes = 15): Promise<number> {
+    this.assertCanExecute();
+    const cutoff = new Date(Date.now() - windowMinutes * 60 * 1000).toISOString();
+    if (this.isLive && this.client) {
+      const { count, error } = await this.client
+        .from('teams')
+        .select('id', { count: 'exact', head: true })
+        .eq('edition_slug', editionSlug)
+        .not('status', 'in', '("confirmed","checked_in")')
+        .gte('checkout_started_at', cutoff);
+      if (error) {
+        console.warn('[DatabaseService] Failed to get completing payment count:', error.message);
+        return 0;
+      }
+      return count || 0;
+    }
+    const cutoffMs = Date.now() - windowMinutes * 60 * 1000;
+    return mockStorage.teams.filter((t: any) =>
+      t.edition_slug === editionSlug &&
+      !['confirmed', 'checked_in'].includes(t.status) &&
+      (
+        (t.checkout_started_at && new Date(t.checkout_started_at).getTime() >= cutoffMs) ||
+        mockStorage.payments.some((p: any) => p.team_id === t.id && p.status !== 'success' && p.status !== 'paid' && new Date(p.created_at).getTime() >= cutoffMs)
+      )
+    ).length;
+  }
+
+  async joinWaitlist(entry: {
+    editionSlug: string;
+    name: string;
+    email: string;
+    phone: string;
+    squadDetails?: Record<string, unknown>;
+  }) {
+    this.assertCanExecute();
+    const record = {
+      edition_slug: entry.editionSlug,
+      name: entry.name.trim(),
+      email: entry.email.trim().toLowerCase(),
+      phone: entry.phone.trim(),
+      squad_details: entry.squadDetails || {},
+      status: 'waiting',
+      created_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('registration_waitlist')
+        .insert(record)
+        .select('*')
+        .single();
+      if (error) throw new Error(`Unable to join waitlist: ${error.message}`);
+      return data;
+    }
+
+    const row = {
+      id: crypto.randomUUID(),
+      ...record,
+      notified_at: null,
+    };
+    mockStorage.waitlist.push(row);
+    return row;
+  }
+
+  async getWaitlist(editionSlug: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('registration_waitlist')
+        .select('*')
+        .eq('edition_slug', editionSlug)
+        .order('created_at', { ascending: true });
+      if (error) throw new Error(`Unable to load waitlist: ${error.message}`);
+      return data || [];
+    }
+    return mockStorage.waitlist
+      .filter((w: any) => w.edition_slug === editionSlug)
+      .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  }
+
+  async getWaitlistCount(editionSlug: string): Promise<number> {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { count, error } = await this.client
+        .from('registration_waitlist')
+        .select('id', { count: 'exact', head: true })
+        .eq('edition_slug', editionSlug)
+        .eq('status', 'waiting');
+      if (error) {
+        console.warn('[DatabaseService] Failed to get waitlist count:', error.message);
+        return 0;
+      }
+      return count || 0;
+    }
+    return mockStorage.waitlist.filter((w: any) => w.edition_slug === editionSlug && w.status === 'waiting').length;
+  }
+
+  async markWaitlistNotified(id: string) {
+    this.assertCanExecute();
+    const nowIso = new Date().toISOString();
+    if (this.isLive && this.client) {
+      await this.client
+        .from('registration_waitlist')
+        .update({ status: 'notified', notified_at: nowIso })
+        .eq('id', id);
+      return;
+    }
+    const item = mockStorage.waitlist.find((w: any) => w.id === id);
+    if (item) {
+      (item as any).status = 'notified';
+      (item as any).notified_at = nowIso;
+    }
+  }
+
+  async recordAbandonmentFeedback(params: {
+    editionSlug: string;
+    teamId: string;
+    reason: string;
+    notes?: string;
+  }) {
+    this.assertCanExecute();
+    const cleanReason = params.reason.trim().toLowerCase();
+    const valid = ['price', 'teammates', 'dates', 'other'];
+    const normalizedReason = valid.includes(cleanReason) ? cleanReason : 'other';
+
+    const record = {
+      edition_slug: params.editionSlug,
+      team_id: params.teamId,
+      reason: normalizedReason,
+      notes: params.notes ? params.notes.trim() : null,
+      created_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('abandoned_registration_feedback')
+        .insert(record)
+        .select('*')
+        .single();
+      if (error) throw new Error(`Unable to record feedback: ${error.message}`);
+      return data;
+    }
+
+    const row = {
+      id: crypto.randomUUID(),
+      ...record,
+    };
+    mockStorage.abandonedFeedback.push(row);
+    return row;
+  }
+
+  async getAbandonmentFeedbackSummary(editionSlug: string) {
+    this.assertCanExecute();
+    let rows: any[] = [];
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('abandoned_registration_feedback')
+        .select('*')
+        .eq('edition_slug', editionSlug);
+      if (error) throw new Error(`Unable to load feedback: ${error.message}`);
+      rows = data || [];
+    } else {
+      rows = mockStorage.abandonedFeedback.filter((f: any) => f.edition_slug === editionSlug);
+    }
+
+    const summary = {
+      price: 0,
+      teammates: 0,
+      dates: 0,
+      other: 0,
+      total: rows.length,
+    };
+
+    for (const row of rows) {
+      const r = (row.reason || '').toLowerCase();
+      if (r === 'price') summary.price++;
+      else if (r === 'teammates') summary.teammates++;
+      else if (r === 'dates') summary.dates++;
+      else summary.other++;
+    }
+
+    return summary;
+  }
+
+  async logSentEmail(entry: {
+    editionSlug: string;
+    recipientEmail: string;
+    templateType: string;
+    teamId?: string;
+    subject: string;
+    metadata?: Record<string, unknown>;
+  }) {
+    this.assertCanExecute();
+    const record = {
+      edition_slug: entry.editionSlug,
+      recipient_email: entry.recipientEmail.trim().toLowerCase(),
+      template_type: entry.templateType,
+      team_id: entry.teamId || null,
+      subject: entry.subject,
+      metadata: entry.metadata || {},
+      created_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      try {
+        await this.client.from('email_logs').insert(record);
+      } catch (err) {
+        console.warn('[DatabaseService] Failed to insert email_log:', err);
+      }
+      return;
+    }
+
+    mockStorage.sentEmails.push({
+      id: crypto.randomUUID(),
+      ...record,
+    });
+  }
+
   async createTeamAtomic(params: {
     editionSlug: string;
     teamName: string;
@@ -1149,6 +1438,10 @@ export class DatabaseService {
       status: params.fee <= 0 ? 'confirmed' : 'pending_payment',
       feedback_token: `feedback_${Math.random().toString(36).slice(2, 16)}`,
       created_at: new Date().toISOString(),
+      checkout_started_at: params.orderId ? new Date().toISOString() : null,
+      last_reminder_sent_at: null,
+      reminders_sent_count: 0,
+      unsubscribed_from_reminders: false,
     };
     mockStorage.teams.push(team);
 
@@ -1340,7 +1633,9 @@ export class DatabaseService {
       receipt: params.receipt,
     };
 
+    const nowIso = new Date().toISOString();
     if (this.isLive && this.client) {
+      await this.client.from('teams').update({ checkout_started_at: nowIso }).eq('id', params.teamId);
       const { data, error } = await this.client
         .from('payments')
         .insert(record)
@@ -1348,6 +1643,11 @@ export class DatabaseService {
         .single();
       if (error) throw new Error(`Database error recording payment attempt: ${error.message}`);
       return data;
+    }
+
+    const matchedTeam = mockStorage.teams.find((t: any) => t.id === params.teamId);
+    if (matchedTeam) {
+      (matchedTeam as any).checkout_started_at = nowIso;
     }
 
     const payment = {

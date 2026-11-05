@@ -67,6 +67,9 @@ export interface EventConfigData {
   prizeStatus?: string;
   contact?: EventConfigContact;
   enabledPaymentGateways?: string[];
+  completingPaymentSignalEnabled?: boolean;
+  completingPaymentCount?: number | null;
+  waitlistCount?: number;
 }
 
 export interface InspirationAreaItem {
@@ -408,6 +411,15 @@ export function applyConfigToDOM(
   targetDoc.querySelectorAll('[data-registration-capacity]').forEach(el => {
     el.textContent = capacityText;
     if (capacityText) el.removeAttribute('hidden');
+    else el.setAttribute('hidden', '');
+  });
+
+  const completingText = cfg.completingPaymentCount && cfg.completingPaymentCount > 0
+    ? `⚡ ${cfg.completingPaymentCount} squad${cfg.completingPaymentCount === 1 ? '' : 's'} completing payment right now`
+    : '';
+  targetDoc.querySelectorAll('[data-completing-payment]').forEach(el => {
+    el.textContent = completingText;
+    if (completingText) el.removeAttribute('hidden');
     else el.setAttribute('hidden', '');
   });
 

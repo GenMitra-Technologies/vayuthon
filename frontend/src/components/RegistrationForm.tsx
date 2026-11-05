@@ -37,6 +37,14 @@ export default function RegistrationForm({
   enabledGateways: propGateways,
 }: RegistrationFormProps = {}) {
   const [registrationCapacity, setRegistrationCapacity] = useState<RegistrationCapacity | null>(null);
+  const [completingPaymentCount, setCompletingPaymentCount] = useState<number | null>(null);
+  const [blockedAtCheckout, setBlockedAtCheckout] = useState(false);
+  const [waitlistSubmitted, setWaitlistSubmitted] = useState(false);
+  const [waitlistLoading, setWaitlistLoading] = useState(false);
+  const [waitlistMsg, setWaitlistMsg] = useState<string | null>(null);
+  const [waitlistName, setWaitlistName] = useState(initialCaptain?.name || '');
+  const [waitlistEmail, setWaitlistEmail] = useState(initialCaptain?.email || '');
+  const [waitlistPhone, setWaitlistPhone] = useState(initialCaptain?.phone || '');
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [teamName, setTeamName] = useState('');
   const [problemTitle, setProblemTitle] = useState('');
@@ -63,6 +71,9 @@ export default function RegistrationForm({
         if (res.ok) {
           const data = await res.json();
           setRegistrationCapacity(data.config?.registrationCapacity || null);
+          if (data.config?.completingPaymentCount !== undefined) {
+            setCompletingPaymentCount(data.config.completingPaymentCount);
+          }
           if (!propGateways?.length && Array.isArray(data.config?.enabledPaymentGateways)) {
             const valid = data.config.enabledPaymentGateways.filter(
               (g: string) => g === 'razorpay' || g === 'cashfree'
@@ -288,6 +299,11 @@ export default function RegistrationForm({
       const data = await res.json();
 
       if (!res.ok || !data.success) {
+        if (data.full || (data.error && (data.error.includes('full') || data.error.includes('capacity') || data.error.includes('limit')))) {
+          setBlockedAtCheckout(true);
+          setRegistrationCapacity(prev => prev ? { ...prev, full: true } : { limit: null, confirmed: 0, remaining: 0, full: true });
+          throw new Error('Registration full. Join the waitlist');
+        }
         throw new Error(data.error || 'Failed to submit squad registration.');
       }
 
@@ -379,6 +395,11 @@ export default function RegistrationForm({
 
       const verifyData = await verifyRes.json();
       if (!verifyRes.ok || !verifyData.success) {
+        if (verifyData.full || (verifyData.error && (verifyData.error.includes('full') || verifyData.error.includes('capacity') || verifyData.error.includes('limit')))) {
+          setBlockedAtCheckout(true);
+          setRegistrationCapacity(prev => prev ? { ...prev, full: true } : { limit: null, confirmed: 0, remaining: 0, full: true });
+          throw new Error('Registration full. Join the waitlist');
+        }
         throw new Error(verifyData.error || 'Payment verification failed.');
       }
 
@@ -399,7 +420,38 @@ export default function RegistrationForm({
     }
   };
 
-  if (successData) {
+  const handleJoinWaitlist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWaitlistLoading(true);
+    setWaitlistMsg(null);
+    try {
+      const res = await fetch(`${apiBase}/api/registrations/waitlist`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: waitlistName || participants[0]?.name || 'Builder',
+          email: waitlistEmail || participants[0]?.email,
+          phone: waitlistPhone || participants[0]?.phone,
+          squadDetails: {
+            teamName: teamName || undefined,
+            problemTitle: problemTitle || undefined,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setWaitlistSubmitted(true);
+      } else {
+        setWaitlistMsg(data.error || 'Failed to join waitlist. Please try again.');
+      }
+    } catch (err: any) {
+      setWaitlistMsg(err.message || 'Network error joining waitlist.');
+    } finally {
+      setWaitlistLoading(false);
+    }
+  };
+
+  if (successData && !blockedAtCheckout) {
     return (
       <RegistrationSuccess
         successData={successData}
@@ -408,17 +460,58 @@ export default function RegistrationForm({
         verifyingPayment={verifyingPayment}
         onLaunchPayment={handleLaunchPayment}
         onSuccess={onSuccess}
+        blockedAtCheckout={blockedAtCheckout}
+        onJoinWaitlist={() => setBlockedAtCheckout(true)}
       />
     );
   }
 
-  if (registrationCapacity?.full) {
-    return <div className="reg-card" role="status">
-      <h2>Squad registration is full</h2>
-      <p>{capacityMessage(registrationCapacity)}</p>
-      <p>Payments already in progress remain valid.</p>
-      {onCancel && <button type="button" className="btn-builder-white" onClick={onCancel}>Back to dashboard</button>}
-    </div>;
+  if (registrationCapacity?.full || blockedAtCheckout) {
+    return (
+      <div className="reg-card" role="status">
+        <h2>Registration full. Join the waitlist</h2>
+        <p style={{ color: '#9A3412', fontWeight: 700, margin: '8px 0 16px' }}>
+          {registrationCapacity ? capacityMessage(registrationCapacity) : 'The confirmed-squad limit has been reached.'}
+        </p>
+        <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '20px', lineHeight: 1.5 }}>
+          Your place is confirmed only after payment. Because all squad places are currently confirmed, you can join the priority waitlist below. If additional places open up, you will receive an immediate registration link by email.
+        </p>
+
+        {waitlistSubmitted ? (
+          <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46', padding: '16px', borderRadius: '8px', fontWeight: 700, textAlign: 'center' }}>
+            ✓ You have been added to the waitlist! We will email you immediately if registration places open up.
+          </div>
+        ) : (
+          <form onSubmit={handleJoinWaitlist} style={{ display: 'flex', flexDirection: 'column', gap: '12px', background: '#F8FAFC', padding: '20px', borderRadius: '12px', border: '1px solid #CBD5E1', textAlign: 'left' }}>
+            <h3 style={{ margin: '0 0 4px', fontSize: '16px', color: '#0B0F19' }}>Priority Waitlist Application</h3>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: '#475569' }}>Full Name *</label>
+              <input type="text" required value={waitlistName || participants[0]?.name || ''} onChange={e => setWaitlistName(e.target.value)} placeholder="Full Name" style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: '#475569' }}>Email Address *</label>
+              <input type="email" required value={waitlistEmail || participants[0]?.email || ''} onChange={e => setWaitlistEmail(e.target.value)} placeholder="name@domain.com" style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: '#475569' }}>Phone Number *</label>
+              <input type="tel" required value={waitlistPhone || participants[0]?.phone || ''} onChange={e => setWaitlistPhone(e.target.value)} placeholder="10-digit mobile number" style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: '#475569' }}>Squad Name</label>
+              <input type="text" value={teamName} onChange={e => setTeamName(e.target.value)} placeholder="Proposed Squad Name" style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }} />
+            </div>
+            {waitlistMsg && <div style={{ color: '#DC2626', fontSize: '12px', fontWeight: 700 }}>{waitlistMsg}</div>}
+            <button type="submit" disabled={waitlistLoading} className="btn-builder-orange" style={{ padding: '10px 20px', cursor: 'pointer', marginTop: '8px' }}>
+              {waitlistLoading ? 'Submitting…' : 'Join Priority Waitlist →'}
+            </button>
+          </form>
+        )}
+
+        <div style={{ marginTop: '20px', display: 'flex', gap: '12px', justifyContent: 'center' }}>
+          {onCancel && <button type="button" className="btn-builder-white" onClick={onCancel}>Back to dashboard</button>}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -451,7 +544,17 @@ export default function RegistrationForm({
         )}
       </div>
 
-      {registrationCapacity?.limit != null && <p role="status" style={{ padding: '12px 14px', background: '#FFF7ED', color: '#9A3412', borderRadius: '8px', fontSize: '13px', fontWeight: 700 }}>{capacityMessage(registrationCapacity)}</p>}
+      {completingPaymentCount !== null && completingPaymentCount > 0 && (
+        <p role="status" style={{ padding: '10px 14px', background: '#FEF3C7', color: '#92400E', borderRadius: '8px', fontSize: '12.5px', fontWeight: 700, margin: '0 0 10px' }}>
+          ⚡ {completingPaymentCount} {completingPaymentCount === 1 ? 'squad is' : 'squads are'} completing payment right now. Places are confirmed only after payment.
+        </p>
+      )}
+
+      {registrationCapacity?.limit != null && <p role="status" style={{ padding: '12px 14px', background: '#FFF7ED', color: '#9A3412', borderRadius: '8px', fontSize: '13px', fontWeight: 700, margin: '0 0 10px' }}>{capacityMessage(registrationCapacity)}</p>}
+
+      <p style={{ padding: '8px 12px', background: '#F8FAFC', border: '1px solid #E2E8F0', color: '#475569', borderRadius: '6px', fontSize: '12px', fontWeight: 600, margin: '0 0 14px' }}>
+        ⚠️ Your place is confirmed only after payment.
+      </p>
 
       {/* Reusable Step Tracker */}
       <StepTracker
