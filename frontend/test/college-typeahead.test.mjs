@@ -44,3 +44,4 @@ test("CollegeTypeahead supports dropdown browsing, debounced search and accessib
   assert.match(code, /handleSubmitUnlisted/);
   assert.match(code, /showUnlistedModal/);
 });
+

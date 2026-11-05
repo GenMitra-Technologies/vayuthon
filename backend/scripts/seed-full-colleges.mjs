@@ -313,12 +313,117 @@ export const PREMIER_INSTITUTIONS = [
   { name: 'Heritage Institute of Technology', aliases: ['HIT Kolkata'], city: 'Kolkata', state: 'West Bengal', student_strength: 4500 },
 ];
 
-function cleanAisheName(raw) {
+export function isGenericHead(head) {
+  const norm = head.toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const words = norm.split(' ');
+  const genericWords = new Set([
+    'university', 'college', 'colleges', 'institute', 'institutes', 'institution', 'institutions',
+    'of', 'and', 'for', 'in', 'the', 'to', 'at',
+    'government', 'govt', 'state', 'central', 'national',
+    'engineering', 'technology', 'tech', 'engg', 'science', 'sciences',
+    'arts', 'commerce', 'management', 'studies', 'education',
+    'pharmacy', 'nursing', 'medical', 'applied', 'polytechnic', 'degree',
+    'law', 'general', 'advanced', 'research'
+  ]);
+  return words.length > 0 && words.every((w) => genericWords.has(w));
+}
+
+export function cleanInstituteBaseName(name) {
+  if (!name) return '';
+  let s = name.trim();
+  s = s.replace(/^\d{2,}\s+/g, '');
+
+  if (s.includes(',')) {
+    const parts = s.split(',');
+    const head = parts[0].trim();
+    if (isGenericHead(head) || /^(?:indian institute of technology|national institute of technology|indian institute of information technology|iit|nit|iiit|iiser|aiims|iim|central university of)$/i.test(head)) {
+      s = head + ' ' + (parts[1] || '').trim();
+    } else if (head.length >= 6) {
+      s = head;
+    }
+  }
+
+  s = s.replace(/\s*\([^)]*\)/g, ' ');
+  s = s.replace(/\s*\[[^\]]*\]/g, ' ');
+  s = s.toLowerCase();
+  s = s.replace(/&/g, ' and ');
+  s = s.replace(/\bengg\b/g, 'engineering');
+  s = s.replace(/\btech\b/g, 'technology');
+  s = s.replace(/\binst\b/g, 'institute');
+  s = s.replace(/\buniv\b/g, 'university');
+  s = s.replace(/\bcoll\b/g, 'college');
+  s = s.replace(/\bwomens\b/g, 'women');
+  s = s.replace(/\bwomen's\b/g, 'women');
+  s = s.replace(/[.,/#!$%^*;:{}=\-_`~'"]/g, ' ');
+  s = s.replace(/\s+/g, ' ').trim();
+  return s;
+}
+
+export function extractCampusBranch(name) {
+  const s = name.toLowerCase();
+  const campusMatch = s.match(/\b(hyderabad|goa|bengaluru|bangalore|amaravati|coimbatore|delhi|mumbai|pune|kolkata|jaipur|lucknow|patna)\s+campus\b/);
+  if (campusMatch) return campusMatch[1];
+
+  const parenMatch = s.match(/\((?:vit|srm|amrita|bits|iit|nit|iiit)\s+([a-z]+)\)/);
+  if (parenMatch) return parenMatch[1];
+
+  if (s.includes('vellore institute of technology')) {
+    if (s.includes('chennai')) return 'chennai';
+    if (s.includes('amaravati') || s.includes('vit-ap') || /\bap\b/.test(s)) return 'amaravati';
+    if (s.includes('bhopal')) return 'bhopal';
+    if (s.includes('vit vellore') || s.includes(', vellore')) return 'vellore';
+  }
+
+  const head = s.split(',')[0];
+  for (const branch of [
+    'rajampet',
+    'tirupati',
+    'pulivendula',
+    'vizianagaram',
+    'narasaraopet',
+    'kakinada',
+    'surampalem',
+    'bhimavaram',
+  ]) {
+    if (new RegExp(`\\b${branch}\\b`).test(head)) {
+      return branch;
+    }
+  }
+  return '';
+}
+
+export function cleanAisheName(raw) {
   if (!raw) return '';
-  return raw
+  let s = raw
+    .replace(/^\d{2,}\s+/, '')
     .replace(/\s*\(Id:\s*[A-Z0-9-]+\)\s*$/i, '')
+    .replace(/\s*\((?:cc-[a-z0-9]+|day|evening)\)/gi, '')
     .replace(/["']/g, '')
     .trim();
+
+  if (s.includes(',')) {
+    const parts = s.split(',');
+    const head = parts[0].trim();
+    if (!isGenericHead(head) && head.length >= 6) {
+      s = head;
+    }
+  }
+
+  const letters = s.replace(/[^a-zA-Z]/g, '');
+  const isAllUpper = letters.length > 5 && letters === letters.toUpperCase();
+  if (isAllUpper) {
+    s = s
+      .toLowerCase()
+      .split(' ')
+      .map(word => {
+        if (/^(and|of|for|in|at|the|on|to|deemed|be)$/i.test(word)) return word.toLowerCase();
+        if (/^(iit|nit|iiit|bits|iisc|aiims|vit|srm|cbit|vnr|rvr|jc|kits|vvit|cit|ciet|clpt|alc|aliet|anits|gvp|gvpce|bec|pvpsit|vrsec|diet|mic|lbrce|cr|kmit|ngit|kmec|bvrit|mjcet|snist|cmr|cvr|mgit|iare|mlrit|gnits|gnit|jbiet|biet|coep|vjti|spit|pict|rvce|bmsce|msrit|pes|psg|ssn|tce|dtu|nsut|igdtuw)$/i.test(word)) return word.toUpperCase();
+        return word.charAt(0).toUpperCase() + word.slice(1);
+      })
+      .join(' ');
+  }
+
+  return s;
 }
 
 async function fetchAisheColleges() {
@@ -337,11 +442,22 @@ async function fetchAisheColleges() {
 
 export async function buildCompleteCollegeCatalog() {
   const catalog = new Map(); // normalized_name -> CollegeObject
+  const dedupeSet = new Set(); // state::cleanBaseName::campus
+
+  const getDedupeKey = (name, state) => {
+    const stateKey = (state || '').toLowerCase().trim();
+    const baseKey = cleanInstituteBaseName(name);
+    const branch = extractCampusBranch(name);
+    return `${stateKey}::${baseKey}${branch ? '::' + branch : ''}`;
+  };
 
   // 1. Add curated premier institutions first (highest quality metadata)
   for (const item of PREMIER_INSTITUTIONS) {
     const norm = normalizeCollegeName(item.name);
     if (!norm) continue;
+    const dedupeKey = getDedupeKey(item.name, item.state);
+    dedupeSet.add(dedupeKey);
+
     catalog.set(norm, {
       name: item.name.trim(),
       normalized_name: norm,
@@ -367,7 +483,10 @@ export async function buildCompleteCollegeCatalog() {
     if (item.university) {
       const univName = cleanAisheName(item.university);
       const univNorm = normalizeCollegeName(univName);
-      if (univName.length >= 4 && !catalog.has(univNorm)) {
+      const univDedupe = getDedupeKey(univName, item.state);
+
+      if (univName.length >= 4 && !catalog.has(univNorm) && !dedupeSet.has(univDedupe)) {
+        dedupeSet.add(univDedupe);
         catalog.set(univNorm, {
           name: univName,
           normalized_name: univNorm,
@@ -389,12 +508,15 @@ export async function buildCompleteCollegeCatalog() {
     if (item.college) {
       const colName = cleanAisheName(item.college);
       const colNorm = normalizeCollegeName(colName);
-      if (colName.length >= 4 && !catalog.has(colNorm)) {
+      const colDedupe = getDedupeKey(colName, item.state);
+
+      if (colName.length >= 4 && !catalog.has(colNorm) && !dedupeSet.has(colDedupe)) {
         // We prioritize all AP & Telangana colleges, plus technical/engineering/science colleges from other states
         const isApOrTs = item.state === 'Andhra Pradesh' || item.state === 'Telangana';
         const isTechnicalOrDegree = /engineering|technology|science|institute|polytechnic|degree|university|management/i.test(colName);
 
         if (isApOrTs || isTechnicalOrDegree) {
+          dedupeSet.add(colDedupe);
           catalog.set(colNorm, {
             name: colName,
             normalized_name: colNorm,
