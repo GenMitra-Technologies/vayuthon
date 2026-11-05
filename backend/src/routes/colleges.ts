@@ -118,9 +118,11 @@ collegesRouter.patch('/portal/status', requireAuth(), async (c) => {
  */
 const handleCollegeSearch = async (c: any) => {
   const q = c.req.query('q') || '';
+  const limitParam = parseInt(c.req.query('limit') || '200', 10);
+  const limit = Math.min(Math.max(1, isNaN(limitParam) ? 200 : limitParam), 500);
   try {
     const db = new DatabaseService(c.env);
-    const colleges = await db.getColleges(q, 'approved', true);
+    const colleges = await db.getColleges(q, 'approved', true, limit);
     return c.json({
       success: true,
       colleges: colleges.map((col: any) => ({
@@ -131,6 +133,8 @@ const handleCollegeSearch = async (c: any) => {
         logoUrl: col.logo_consent ? col.logo_url : null,
         aliases: col.aliases || [],
         sizeCategory: col.size_category,
+        partnerStatus: col.partner_status || 'interested',
+        isPartner: col.partner_status === 'partner',
       })),
     });
   } catch (err: any) {

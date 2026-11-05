@@ -6284,7 +6284,7 @@ export class DatabaseService {
     return this.juryAction(editionSlug, certifiedBy, 'lock', { deliberationId, reason, winners: podium.map(p => ({ teamId: p.squadId, rank: p.rank, prizeId: p.prizeId })) });
   }
 
-  async getColleges(query?: string, status: 'approved' | 'pending' | 'all' = 'approved', publicOnly = false): Promise<CollegeRecord[]> {
+  async getColleges(query?: string, status: 'approved' | 'pending' | 'all' = 'approved', publicOnly = false, limit = 200): Promise<CollegeRecord[]> {
     this.assertCanExecute();
     const cleanQ = (query || '').toLowerCase().trim();
 
@@ -6295,8 +6295,11 @@ export class DatabaseService {
       }
       if (cleanQ) {
         req = req.or(`name.ilike.%${cleanQ}%,normalized_name.ilike.%${cleanQ}%,city.ilike.%${cleanQ}%`);
+        req = req.order('name', { ascending: true });
+      } else {
+        req = req.order('student_strength', { ascending: false, nullsFirst: false }).order('name', { ascending: true });
       }
-      const { data, error } = await req.order('name', { ascending: true }).limit(200);
+      const { data, error } = await req.limit(limit);
       if (error) throw new Error(`Database error fetching colleges: ${error.message}`);
       return data as unknown as CollegeRecord[] || [];
     }
@@ -6314,7 +6317,7 @@ export class DatabaseService {
         return nameMatch || normMatch || cityMatch || aliasMatch;
       });
     }
-    return list.slice(0, 200);
+    return list.slice(0, limit);
   }
 
   async getCollegeById(id: string): Promise<CollegeRecord | null> {
@@ -6867,11 +6870,12 @@ export class DatabaseService {
         .from('colleges')
         .select('id, name, city, state, logo_url, partner_status, logo_consent')
         .eq('status', 'approved')
+        .eq('partner_status', 'partner')
         .order('name', { ascending: true });
       colleges = data || [];
     } else {
       colleges = (mockStorage.colleges as any[])
-        .filter((c) => c.status === 'approved')
+        .filter((c) => c.status === 'approved' && c.partner_status === 'partner')
         .sort((a, b) => a.name.localeCompare(b.name));
     }
 

@@ -23,7 +23,7 @@ export default function CollegeTypeahead({
   collegeId,
   onChange,
   required = true,
-  placeholder = 'Type to search college (e.g. Chalapathi, IIT, VIT)...',
+  placeholder = 'Type or select college (e.g. Chalapathi, IIT, NIT, BITS)...',
   apiBase,
 }: CollegeTypeaheadProps) {
   const [searchTerm, setSearchTerm] = useState(value);
@@ -33,7 +33,11 @@ export default function CollegeTypeahead({
   const [searchComplete, setSearchComplete] = useState(false);
   const [retrySearch, setRetrySearch] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [showUnlistedModal, setShowUnlistedModal] = useState(false);
+
+  // Cache for default / initial colleges list
+  const defaultCollegesRef = useRef<CollegeOption[] | null>(null);
 
   // Unlisted college submission state
   const [unlistedName, setUnlistedName] = useState('');
@@ -66,20 +70,59 @@ export default function CollegeTypeahead({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Abort superseded requests so older queries cannot replace newer matches.
+  // Fetch colleges: loads initial list on open when empty, or debounces search when query is typed.
   useEffect(() => {
-    setResults([]);
     setSearchError(null);
-    setSearchComplete(false);
-    if (!isOpen || !searchTerm.trim()) {
+    setHighlightedIndex(-1);
+    if (!isOpen) {
       setLoading(false);
       return;
     }
+
+    const query = searchTerm.trim();
     const controller = new AbortController();
+
+    // When dropdown is opened without query, show initial catalog of approved institutions
+    if (!query) {
+      if (defaultCollegesRef.current && defaultCollegesRef.current.length > 0) {
+        setResults(defaultCollegesRef.current);
+        setSearchComplete(true);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      fetch(`${baseUrl}/api/colleges`, { signal: controller.signal })
+        .then((res) => res.json())
+        .then((data) => {
+          if (!controller.signal.aborted) {
+            if (data.success && Array.isArray(data.colleges)) {
+              defaultCollegesRef.current = data.colleges;
+              setResults(data.colleges);
+              setSearchComplete(true);
+            } else {
+              throw new Error('Failed to load institutions');
+            }
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setSearchError('Institution list is unavailable. Please retry or contact the organizing team.');
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false);
+        });
+
+      return () => controller.abort();
+    }
+
+    // Debounced search when query is typed
     setLoading(true);
+    setSearchComplete(false);
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`${baseUrl}/api/colleges?q=${encodeURIComponent(searchTerm.trim())}`, { signal: controller.signal });
+        const response = await fetch(`${baseUrl}/api/colleges?q=${encodeURIComponent(query)}`, { signal: controller.signal });
         const data = await response.json();
         if (!response.ok || !data.success || !Array.isArray(data.colleges)) {
           throw new Error('Unable to search institutions. Please try again.');
@@ -89,18 +132,25 @@ export default function CollegeTypeahead({
           setSearchComplete(true);
         }
       } catch {
-        if (!controller.signal.aborted) setSearchError('Institution search is unavailable. Please retry or contact the organizing team.');
+        if (!controller.signal.aborted) {
+          setSearchError('Institution search is unavailable. Please retry or contact the organizing team.');
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
     }, 200);
-    return () => { clearTimeout(timer); controller.abort(); };
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchTerm, isOpen, baseUrl, retrySearch]);
 
   const handleSelectCollege = (col: CollegeOption) => {
     setSearchTerm(col.name);
     onChange(col.name, col.id);
     setIsOpen(false);
+    setHighlightedIndex(-1);
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -109,6 +159,31 @@ export default function CollegeTypeahead({
     // User is altering the text, clear collegeId until selected or keep typed name
     onChange(nextVal, undefined);
     setIsOpen(true);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!isOpen) {
+      if (e.key === 'ArrowDown' || e.key === 'Enter') {
+        setIsOpen(true);
+        e.preventDefault();
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightedIndex((prev) => (prev < results.length - 1 ? prev + 1 : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : results.length - 1));
+    } else if (e.key === 'Enter') {
+      if (highlightedIndex >= 0 && highlightedIndex < results.length) {
+        e.preventDefault();
+        handleSelectCollege(results[highlightedIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      setIsOpen(false);
+    }
   };
 
   const handleOpenUnlisted = () => {
@@ -162,6 +237,10 @@ export default function CollegeTypeahead({
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         <input
           type="text"
+          role="combobox"
+          aria-expanded={isOpen}
+          aria-autocomplete="list"
+          aria-controls="college-listbox"
           required={required}
           minLength={2}
           maxLength={200}
@@ -169,10 +248,11 @@ export default function CollegeTypeahead({
           value={searchTerm}
           onChange={handleInputChange}
           onFocus={() => setIsOpen(true)}
+          onKeyDown={handleKeyDown}
           className="form-input"
           style={{
             padding: '9px 12px',
-            paddingRight: collegeId ? '90px' : '32px',
+            paddingRight: collegeId ? '110px' : '40px',
             fontSize: '13px',
             width: '100%',
           }}
@@ -183,7 +263,7 @@ export default function CollegeTypeahead({
           <span
             style={{
               position: 'absolute',
-              right: '10px',
+              right: '34px',
               fontSize: '10px',
               fontFamily: "'JetBrains Mono', monospace",
               fontWeight: 700,
@@ -198,6 +278,42 @@ export default function CollegeTypeahead({
             ✓ Linked
           </span>
         ) : null}
+
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          tabIndex={-1}
+          aria-label={isOpen ? 'Close institutions dropdown' : 'Open institutions dropdown'}
+          style={{
+            position: 'absolute',
+            right: '8px',
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            padding: '4px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#64748B',
+          }}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            style={{
+              transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+              transition: 'transform 0.15s ease',
+            }}
+          >
+            <path
+              fillRule="evenodd"
+              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+              clipRule="evenodd"
+            />
+          </svg>
+        </button>
       </div>
 
       {/* Autocomplete Dropdown */}
@@ -213,71 +329,94 @@ export default function CollegeTypeahead({
             border: '2px solid #0B0F19',
             borderRadius: '8px',
             boxShadow: '4px 4px 0 #0B0F19',
-            maxHeight: '260px',
+            maxHeight: '280px',
             overflowY: 'auto',
           }}
         >
           {loading && (
             <div style={{ padding: '10px 14px', fontSize: '12px', color: '#64748B' }}>
-              Searching colleges...
+              Loading institutions...
             </div>
           )}
 
           {!loading && results.length > 0 && (
             <div>
-              {results.map((col) => (
-                <button
-                  key={col.id}
-                  type="button"
-                  onClick={() => handleSelectCollege(col)}
-                  style={{
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '9px 12px',
-                    border: 'none',
-                    borderBottom: '1px solid #F1F5F9',
-                    background: collegeId === col.id ? '#F8FAFC' : '#FFFFFF',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '10px',
-                    transition: 'background 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = '#F8FAFC')}
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = collegeId === col.id ? '#F8FAFC' : '#FFFFFF')
-                  }
-                >
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '13px', color: '#0B0F19' }}>
-                      {col.name}
-                    </div>
-                    {(col.city || col.state) && (
-                      <div style={{ fontSize: '11px', color: '#64748B' }}>
-                        {[col.city, col.state].filter(Boolean).join(', ')}
-                      </div>
-                    )}
-                  </div>
-                  {col.sizeCategory && (
-                    <span
+              <div
+                style={{
+                  padding: '6px 12px',
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  color: '#64748B',
+                  background: '#F8FAFC',
+                  borderBottom: '1px solid #E2E8F0',
+                  letterSpacing: '0.04em',
+                  textTransform: 'uppercase',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <span>{searchTerm.trim() ? 'Matching Institutions' : 'Select Institution'}</span>
+                <span>{results.length} available</span>
+              </div>
+              <div role="listbox" id="college-listbox">
+                {results.map((col, idx) => {
+                  const isSelected = collegeId === col.id;
+                  const isHighlighted = highlightedIndex === idx;
+                  return (
+                    <button
+                      key={col.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => handleSelectCollege(col)}
                       style={{
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontSize: '9.5px',
-                        textTransform: 'uppercase',
-                        padding: '2px 6px',
-                        borderRadius: '3px',
-                        background: col.sizeCategory === 'large' ? '#EEF2FF' : '#F1F5F9',
-                        color: col.sizeCategory === 'large' ? '#4F46E5' : '#475569',
-                        border: `1px solid ${col.sizeCategory === 'large' ? '#C7D2FE' : '#E2E8F0'}`,
-                        whiteSpace: 'nowrap',
+                        width: '100%',
+                        textAlign: 'left',
+                        padding: '9px 12px',
+                        border: 'none',
+                        borderBottom: '1px solid #F1F5F9',
+                        background: isHighlighted ? '#EEF2FF' : isSelected ? '#F8FAFC' : '#FFFFFF',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        transition: 'background 0.1s ease',
                       }}
+                      onMouseEnter={() => setHighlightedIndex(idx)}
                     >
-                      {col.sizeCategory}
-                    </span>
-                  )}
-                </button>
-              ))}
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: '13px', color: '#0B0F19' }}>
+                          {col.name}
+                        </div>
+                        {(col.city || col.state) && (
+                          <div style={{ fontSize: '11px', color: '#64748B' }}>
+                            {[col.city, col.state].filter(Boolean).join(', ')}
+                          </div>
+                        )}
+                      </div>
+                      {col.sizeCategory && (
+                        <span
+                          style={{
+                            fontFamily: "'JetBrains Mono', monospace",
+                            fontSize: '9.5px',
+                            textTransform: 'uppercase',
+                            padding: '2px 6px',
+                            borderRadius: '3px',
+                            background: col.sizeCategory === 'large' ? '#EEF2FF' : '#F1F5F9',
+                            color: col.sizeCategory === 'large' ? '#4F46E5' : '#475569',
+                            border: `1px solid ${col.sizeCategory === 'large' ? '#C7D2FE' : '#E2E8F0'}`,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {col.sizeCategory}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
