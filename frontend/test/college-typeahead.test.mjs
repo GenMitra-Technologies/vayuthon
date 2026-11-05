@@ -93,5 +93,24 @@ test("Admin College Requests UI, Directory Pagination and Non-Public OD Circular
   assert.match(adminPanelCode, /paginatedColleges/);
   assert.match(adminPanelCode, /renderPagination/);
   assert.match(adminPanelCode, /setCollegePage/);
+  assert.match(adminPanelCode, /College Contact & SPOC Change Requests/);
+  assert.match(adminPanelCode, /<AdminCollegeRequests/);
+
+  // 5. AdminPanel: AdminCollegeRequests is not awkwardly dumped at the bottom of the page
+  const mainAdminPanelCode = await readFile(
+    new URL("../src/components/dashboard/sidebar/AdminPanel.tsx", import.meta.url),
+    "utf8"
+  );
+  assert.doesNotMatch(
+    mainAdminPanelCode,
+    /<AdminCollegeRequests/i,
+    "AdminPanel must not render AdminCollegeRequests outside the tab system"
+  );
+
+  // 6. AdminCollegeRequests: supports search, filter and pagination
+  assert.match(requestsCode, /PAGE_SIZE = 10/);
+  assert.match(requestsCode, /paginatedRows/);
+  assert.match(requestsCode, /setFilter/);
+  assert.match(requestsCode, /setSearch/);
 });
 

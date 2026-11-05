@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import AdminCollegeRequests from './AdminCollegeRequests';
 
 interface College {
   id: string;
@@ -57,7 +58,10 @@ interface AdminLeaderboardPanelProps {
 }
 
 export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboardPanelProps) {
-  const [activeTab, setActiveTab] = useState<'colleges' | 'pipeline' | 'awards' | 'internal_rankings' | 'registrations' | 'config' | 'audit'>('colleges');
+  const [activeTab, setActiveTab] = useState<
+    'colleges' | 'pipeline' | 'requests' | 'awards' | 'internal_rankings' | 'registrations' | 'config' | 'audit'
+  >('colleges');
+  const [contactRequestsCount, setContactRequestsCount] = useState<number>(0);
   const [colleges, setColleges] = useState<College[]>([]);
   const [collegeFilter, setCollegeFilter] = useState<'all' | 'approved' | 'pending'>('all');
   const [collegeSearch, setCollegeSearch] = useState('');
@@ -254,8 +258,28 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
     }
   };
 
+  const fetchContactRequestsCount = async () => {
+    try {
+      const res = await fetch(`${apiBase}/api/admin/college-contact-requests`, { headers: authHeaders });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.requests)) {
+          const pending = data.requests.filter((r: any) => r.status === 'pending').length;
+          setContactRequestsCount(pending);
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  useEffect(() => {
+    fetchContactRequestsCount();
+  }, []);
+
   useEffect(() => {
     if (activeTab === 'colleges' || activeTab === 'pipeline') fetchColleges();
+    if (activeTab === 'requests') fetchContactRequestsCount();
     if (activeTab === 'awards') fetchAwardsData();
     if (activeTab === 'internal_rankings') fetchInternalRankings();
     if (activeTab === 'config') {
@@ -656,6 +680,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
         {[
           { id: 'colleges', label: '🏛️ Colleges Directory', count: colleges.length },
           { id: 'pipeline', label: '🤝 Partner Pipeline' },
+          { id: 'requests', label: '📬 College Contact & SPOC Change Requests', count: contactRequestsCount },
           { id: 'awards', label: '🏆 Awards & 100% Coverage', count: awardsList.length },
           { id: 'internal_rankings', label: '🔒 Internal Analytics' },
           { id: 'registrations', label: '🛡️ Anti-Fraud & Registrations', count: participants.length },
@@ -926,6 +951,15 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
           </div>
           {renderPagination(currentPipelinePage, totalPipelinePages, colleges.length, 'pipeline colleges', setPipelinePage)}
         </div>
+      )}
+
+      {/* Tab: College Contact & SPOC Change Requests */}
+      {activeTab === 'requests' && (
+        <AdminCollegeRequests
+          token={token}
+          apiBase={apiBase}
+          onPendingCountChange={(count) => setContactRequestsCount(count)}
+        />
       )}
 
       {/* Tab 3: Awards Manager & Coverage Matrix */}

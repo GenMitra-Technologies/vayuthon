@@ -2,15 +2,28 @@ import React, { useEffect, useState } from "react";
 
 export default function AdminCollegeRequests({
   token,
+  apiBase,
+  onPendingCountChange,
 }: {
   token?: string | null;
+  apiBase?: string;
+  onPendingCountChange?: (count: number) => void;
 }) {
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const api =
-    import.meta.env.PUBLIC_API_URL || "https://vayuthonapi.genmitra.com";
+  const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
+
+  const api = (
+    apiBase ||
+    (window as any).PUBLIC_API_URL ||
+    import.meta.env.PUBLIC_API_URL ||
+    "https://vayuthonapi.genmitra.com"
+  ).replace(/\/+$/, "");
 
   async function load() {
     setLoading(true);
@@ -23,7 +36,10 @@ export default function AdminCollegeRequests({
       const data = await response.json();
       if (!response.ok)
         throw new Error(data.error || "Unable to load requests");
-      setRows(data.requests || []);
+      const list = Array.isArray(data.requests) ? data.requests : [];
+      setRows(list);
+      const pending = list.filter((r: any) => r.status === "pending").length;
+      onPendingCountChange?.(pending);
     } catch (e: any) {
       setError(e.message || "Failed to load college contact change requests");
     } finally {
@@ -33,7 +49,7 @@ export default function AdminCollegeRequests({
 
   useEffect(() => {
     if (token) void load();
-  }, [token]);
+  }, [token, api]);
 
   async function review(id: string, status: string) {
     setReviewingId(id);
@@ -65,8 +81,36 @@ export default function AdminCollegeRequests({
 
   const pendingCount = rows.filter((r) => r.status === "pending").length;
 
+  const filteredRows = rows.filter((r) => {
+    const matchesFilter = filter === "all" || r.status === filter;
+    const q = search.toLowerCase().trim();
+    if (!q) return matchesFilter;
+    const fields = r.proposed_fields || {};
+    const textToMatch = [
+      fields.collegeName,
+      fields.coordinatorName,
+      fields.coordinatorEmail,
+      fields.coordinatorPhone,
+      fields.principalName,
+      fields.principalDesignation,
+      fields.city,
+      fields.state,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return matchesFilter && textToMatch.includes(q);
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedRows = filteredRows.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+
   return (
-    <div style={{ marginTop: "32px", marginBottom: "32px" }}>
+    <div>
       <section
         style={{
           background: "#FFFFFF",
@@ -147,6 +191,58 @@ export default function AdminCollegeRequests({
           </div>
         </div>
 
+        {/* Filter and Search Bar */}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: "16px",
+            flexWrap: "wrap",
+            gap: "10px",
+          }}
+        >
+          <div style={{ display: "flex", gap: "8px" }}>
+            {(["all", "pending", "approved", "rejected"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => {
+                  setFilter(f);
+                  setPage(1);
+                }}
+                style={{
+                  padding: "6px 12px",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  borderRadius: "6px",
+                  border: "1px solid #CBD5E1",
+                  background: filter === f ? "#0B0F19" : "#FFFFFF",
+                  color: filter === f ? "#FFFFFF" : "#0B0F19",
+                  cursor: "pointer",
+                  textTransform: "capitalize",
+                }}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ minWidth: "240px" }}>
+            <input
+              type="text"
+              placeholder="Search by college, coordinator, principal..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              className="form-input"
+              style={{ width: "100%", padding: "6px 10px", fontSize: "13px" }}
+            />
+          </div>
+        </div>
+
         {error && (
           <div
             style={{
@@ -164,7 +260,7 @@ export default function AdminCollegeRequests({
           </div>
         )}
 
-        {rows.length === 0 ? (
+        {filteredRows.length === 0 ? (
           <div
             style={{
               padding: "36px 16px",
@@ -179,15 +275,19 @@ export default function AdminCollegeRequests({
               ✓
             </span>
             <strong style={{ color: "#0B0F19", fontSize: "14px" }}>
-              No contact change requests in queue.
+              {filter === "all"
+                ? "No contact change requests found."
+                : `No ${filter} contact change requests found.`}
             </strong>
             <p style={{ margin: "4px 0 0", fontSize: "12.5px" }}>
-              All institutional leadership and coordinator updates have been reviewed.
+              {search
+                ? "Try adjusting your search criteria."
+                : "All institutional leadership and coordinator updates have been reviewed."}
             </p>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            {rows.map((r) => {
+            {paginatedRows.map((r) => {
               const fields = r.proposed_fields || {};
               const isPending = r.status === "pending";
               const isReviewing = reviewingId === r.id;
@@ -427,6 +527,59 @@ export default function AdminCollegeRequests({
                 </article>
               );
             })}
+          </div>
+        )}
+
+        {/* 10-per-page Pagination */}
+        {filteredRows.length > 0 && (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginTop: "16px",
+              flexWrap: "wrap",
+              gap: "10px",
+            }}
+          >
+            <div style={{ fontSize: "12.5px", color: "#64748B", fontWeight: 600 }}>
+              Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filteredRows.length)} of {filteredRows.length} requests
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setPage(Math.max(1, currentPage - 1))}
+                className="btn-builder-white"
+                style={{
+                  padding: "6px 12px",
+                  fontSize: "12px",
+                  cursor: currentPage <= 1 ? "not-allowed" : "pointer",
+                  opacity: currentPage <= 1 ? 0.5 : 1,
+                  fontWeight: 700,
+                }}
+              >
+                ← Previous
+              </button>
+              <span style={{ fontSize: "12px", fontWeight: 700, padding: "0 6px", color: "#0B0F19" }}>
+                Page {currentPage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
+                className="btn-builder-white"
+                style={{
+                  padding: "6px 12px",
+                  fontSize: "12px",
+                  cursor: currentPage >= totalPages ? "not-allowed" : "pointer",
+                  opacity: currentPage >= totalPages ? 0.5 : 1,
+                  fontWeight: 700,
+                }}
+              >
+                Next →
+              </button>
+            </div>
           </div>
         )}
       </section>

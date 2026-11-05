@@ -1,5 +1,4 @@
 import AdminConductPanel from './admin/AdminConductPanel';
-import AdminCollegeRequests from './admin/AdminCollegeRequests';
 import AdminJuryWorkflow from './admin/AdminJuryWorkflow';
 import React, { useState } from 'react';
 import type { AdminSubView } from '../types';
@@ -1444,7 +1443,6 @@ export default function AdminPanel({
       {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}
       {activeSubView === 'feedback' && <AdminFeedbackPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'leaderboard' && <AdminLeaderboardPanel apiBase={apiBase} token={token || ''} />}
-      {activeSubView === 'leaderboard' && <AdminCollegeRequests token={token} />}
       {activeSubView === 'collections' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="collections" />}
 
       {/* SUBVIEW 3: EVENT CONFIG */}
