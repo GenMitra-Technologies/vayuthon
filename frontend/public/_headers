@@ -5,3 +5,6 @@
 /college-portal*
   Referrer-Policy: no-referrer
   Cache-Control: no-store
+
+/verify*
+  X-Robots-Tag: noindex, nofollow

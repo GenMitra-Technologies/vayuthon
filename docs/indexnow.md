@@ -41,3 +41,13 @@ Temporary HTTP errors retry at most twice. Longer Retry-After delays stop the co
 No browser code, backend endpoint or database migration is needed. When a production deployment pipeline is added, invoke this command with the changed URLs after the deployment succeeds.
 
 Protocol: https://www.indexnow.org/documentation
+
+## Check all pages before and after release
+
+```sh
+pnpm build:frontend
+pnpm --filter vayuthon-frontend check:seo
+pnpm --filter vayuthon-frontend check:seo:live
+```
+
+The build check inventories every generated HTML route. The live check checks the production responses for all public and excluded routes, including redirects and a nonexistent URL. Run it after deployment to catch differences between the local indexing policy and production. The credential verification tool is intentionally noindex and excluded from IndexNow submissions.

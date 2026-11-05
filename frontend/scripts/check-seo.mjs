@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { eventData, hasTracks } from '../src/data/event.ts';
 
@@ -22,8 +22,13 @@ for (const url of urls) {
   assert.doesNotMatch(html, /<meta\b[^>]*name="robots"[^>]*content="[^"]*\b(?:noindex|none)\b/i, url);
   const title = html.match(/<title>(.*?)<\/title>/s)?.[1];
   assert.ok(title && !titles.has(title), `missing or duplicate title: ${url}`);
+  assert.ok(title.length < 70, `title must stay below Bing's 70-character warning threshold: ${url}`);
   titles.add(title);
   assert.match(html, /<meta\b[^>]*name="description"[^>]*content="[^"]+"/, url);
+  assert.equal([...html.matchAll(/<h1\b/gi)].length, 1, `expected one main heading: ${url}`);
+  assert.equal([...html.matchAll(/<main\b/gi)].length, 1, `expected one main landmark: ${url}`);
+  const headings = [...html.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)];
+  for (const heading of headings) assert.ok(heading[2].replace(/<[^>]*>/g, '').trim(), `empty heading: ${url}`);
   assert.doesNotMatch(html, /8 AM|T08:00:00\+05:30/, `obsolete start time: ${url}`);
   const imageUrl = html.match(/<meta\b[^>]*property="og:image"[^>]*content="([^"]+)"/)?.[1];
   assert.ok(imageUrl, `missing OG image: ${url}`);
@@ -48,11 +53,25 @@ for (const url of urls) {
   }
 }
 assert.equal(eventCount, 1, 'expected one main Event definition');
-const noindexRoutes = ['event-feedback', 'parent-form', 'login', 'dashboard', 'admin', ...(!hasTracks ? ['tracks'] : [])];
+const noindexRoutes = ['event-feedback', 'parent-form', 'login', 'dashboard', 'admin', 'college-portal', 'email-preview', 'feedback', 'verify', 'confirm/member', 'desk/consent', 'register', 'network', 'connectivity', ...(!hasTracks ? ['tracks'] : [])];
 for (const path of noindexRoutes) {
   const html = await readFile(new URL(`${path}/index.html`, dist), 'utf8');
   assert.match(html, /<meta\b[^>]*name="robots"[^>]*content="[^"]*\bnoindex\b/i, path);
   assert.doesNotMatch(html, /type="application\/ld\+json"/, path);
   assert.ok(!urls.some((url) => new URL(url).pathname === `/${path}/`), path);
+}
+// Every generated HTML route must have an explicit indexing policy. An indexable
+// route missing from the sitemap is a release error, including future new pages.
+const generatedPages = (await readdir(dist, { recursive: true })).filter(path => path.endsWith('.html'));
+for (const path of generatedPages) {
+  const html = await readFile(new URL(path, dist), 'utf8');
+  assert.match(html, /<meta\b[^>]*name="robots"[^>]*content="[^"]+"/i, `missing indexing policy: ${path}`);
+  const pageTitle = html.match(/<title>(.*?)<\/title>/s)?.[1];
+  assert.ok(pageTitle && pageTitle.length < 70, `missing title or title reaches Bing's 70-character warning threshold: ${path}`);
+  const excluded = /<meta\b[^>]*name="robots"[^>]*content="[^"]*\b(?:noindex|none)\b/i.test(html);
+  if (!excluded) {
+    const route = path === 'index.html' ? '/' : `/${path.replace(/index\.html$/, '')}`;
+    assert.ok(urls.some(url => new URL(url).pathname === route), `indexable route missing from sitemap: ${path}`);
+  }
 }
 console.log(`SEO checks passed: ${urls.length} sitemap pages, one Event, ${noindexRoutes.length} noindex routes (${fileURLToPath(dist)}).`);

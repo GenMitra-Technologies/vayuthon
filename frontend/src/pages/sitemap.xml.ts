@@ -21,7 +21,6 @@ export const GET: APIRoute = async () => {
     { loc: `${siteUrl}/leaderboard/`, priority: '0.8', changefreq: 'weekly' },
     { loc: `${siteUrl}/live/`, priority: '0.8', changefreq: 'weekly' },
     { loc: `${siteUrl}/contact/`, priority: '0.8', changefreq: 'weekly' },
-    { loc: `${siteUrl}/verify/`, priority: '0.8', changefreq: 'weekly' },
     { loc: `${siteUrl}/guidelines/`, priority: '0.7', changefreq: 'monthly' },
     { loc: `${siteUrl}/hackathon-in-guntur/`, priority: '0.8', changefreq: 'weekly' },
     { loc: `${siteUrl}/hardware-hackathon-india/`, priority: '0.8', changefreq: 'weekly' },

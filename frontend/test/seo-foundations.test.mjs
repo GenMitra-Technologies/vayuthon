@@ -18,6 +18,7 @@ test("sitemap lists important canonical public pages once", async () => {
     "/coordinators/",
     "/leaderboard/",
     "/partner-colleges/",
+    "/colleges/",
   ]) {
     assert.ok(
       urls.includes(`https://vayuthon.genmitra.com${path}`),
@@ -31,6 +32,14 @@ test("sitemap lists important canonical public pages once", async () => {
     "/parent-form/",
     "/register/",
     "/event-feedback/",
+    "/verify/",
+    "/college-portal/",
+    "/email-preview/",
+    "/feedback/",
+    "/confirm/member/",
+    "/desk/consent/",
+    "/network/",
+    "/connectivity/",
     ...(!hasTracks ? ["/tracks/"] : []),
   ]) {
     assert.ok(!urls.includes(`https://vayuthon.genmitra.com${path}`));
