@@ -34,23 +34,16 @@ export class ReminderService {
     return token.toLowerCase() === expected.toLowerCase();
   }
 
-  async sendEmail(payload: EmailPayload): Promise<{ success: boolean; id?: string }> {
+  async sendEmail(payload: EmailPayload): Promise<{ success: boolean; id?: string; error?: string }> {
     const editionSlug = this.env.EDITION_SLUG || '2026';
+    let result: { success: boolean; id?: string; error?: string } = { success: false, error: 'No provider configured' };
 
-    // 1. Record log into Database / mockStorage
-    await this.db.logSentEmail({
-      editionSlug,
-      recipientEmail: payload.to.toLowerCase(),
-      templateType: payload.templateType,
-      teamId: payload.teamId,
-      subject: payload.subject,
-      metadata: payload.metadata || {},
-    });
+    const isProduction = (this.env.ENVIRONMENT || '').toLowerCase() === 'production';
 
-    // 2. Dispatch via configured provider if live credentials present
+    // 1. Dispatch via configured provider if live credentials present
     if (this.env.SENDGRID_API_KEY) {
       try {
-        await fetch('https://api.sendgrid.com/v3/mail/send', {
+        const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -66,12 +59,20 @@ export class ReminderService {
             ],
           }),
         });
-      } catch (err) {
-        console.warn('[ReminderService] SendGrid delivery failed:', err);
+        if (response.ok) {
+          result = { success: true };
+        } else {
+          const errText = await response.text();
+          console.error(`[ReminderService] SendGrid delivery failed (HTTP ${response.status}): ${errText}`);
+          result = { success: false, error: `SendGrid HTTP ${response.status}` };
+        }
+      } catch (err: any) {
+        console.error('[ReminderService] SendGrid delivery exception:', err);
+        result = { success: false, error: err.message };
       }
     } else if (this.env.RESEND_API_KEY) {
       try {
-        await fetch('https://api.resend.com/emails', {
+        const response = await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -85,14 +86,41 @@ export class ReminderService {
             html: payload.html,
           }),
         });
-      } catch (err) {
-        console.warn('[ReminderService] Resend delivery failed:', err);
+        if (response.ok) {
+          const data: any = await response.json();
+          result = { success: true, id: data?.id };
+        } else {
+          const errText = await response.text();
+          console.error(`[ReminderService] Resend delivery failed (HTTP ${response.status}): ${errText}`);
+          result = { success: false, error: `Resend HTTP ${response.status}` };
+        }
+      } catch (err: any) {
+        console.error('[ReminderService] Resend delivery exception:', err);
+        result = { success: false, error: err.message };
       }
+    } else if (this.env.ALLOW_SIMULATED_EMAILS === 'true' && !isProduction) {
+      console.log(`[ReminderService] Dispatched (simulated) ${payload.templateType} to ${payload.to}: ${payload.subject}`);
+      result = { success: true, id: 'simulated-id' };
     } else {
-      console.log(`[ReminderService] Dispatched ${payload.templateType} to ${payload.to}: ${payload.subject}`);
+      console.warn(`[ReminderService] Email delivery skipped: No email API key (RESEND_API_KEY or SENDGRID_API_KEY) configured${isProduction ? ' (simulated emails disallowed in production)' : ''}.`);
+      result = { success: false, error: 'No email API key configured.' };
     }
 
-    return { success: true };
+    // 2. Record audit log into Database / mockStorage with delivery result
+    await this.db.logSentEmail({
+      editionSlug,
+      recipientEmail: payload.to.toLowerCase(),
+      templateType: payload.templateType,
+      teamId: payload.teamId,
+      subject: payload.subject,
+      metadata: {
+        ...(payload.metadata || {}),
+        success: result.success,
+        error: result.error || null,
+      },
+    });
+
+    return result;
   }
 
   async buildReminderContent(params: {
@@ -230,6 +258,7 @@ export class ReminderService {
     processed: number;
     sent: number;
     skipped: number;
+    dailyCapReached?: boolean;
   }> {
     const slug = editionSlug || this.env.EDITION_SLUG || '2026';
     const config = await this.db.getEventConfig(slug);
@@ -247,6 +276,18 @@ export class ReminderService {
     const intervals = config.abandoned_reminders_config?.intervals_hours || [1, 24, 72];
     const lowCapThreshold = config.abandoned_reminders_config?.low_capacity_threshold ?? 10;
     const finalCloseHours = config.abandoned_reminders_config?.final_reminder_hours_before_close ?? 24;
+    const dailyCap = Number(config.abandoned_reminders_config?.daily_cap ?? 100);
+    const PER_RUN_CAP = 20;
+
+    // Check daily cap
+    const dailySent = await this.db.getDailySentReminderCount(slug);
+    if (dailySent >= dailyCap) {
+      console.log(`[ReminderService] Daily reminder cap reached (${dailySent}/${dailyCap}). Skipping execution.`);
+      return { processed: unpaid.length, sent: 0, skipped: unpaid.length, dailyCapReached: true };
+    }
+
+    const remainingDailyQuota = Math.max(0, dailyCap - dailySent);
+    const maxAllowedThisRun = Math.min(PER_RUN_CAP, remainingDailyQuota);
 
     const enabledAtStr = config.abandoned_reminders_enabled_at;
     const enabledAt = enabledAtStr ? new Date(enabledAtStr).getTime() : 0;
@@ -256,6 +297,12 @@ export class ReminderService {
     const sentEmailsThisRun = new Set<string>();
 
     for (const team of unpaid) {
+      // Enforce per-run cap (20 emails) and daily quota
+      if (sent >= maxAllowedThisRun) {
+        skipped++;
+        continue;
+      }
+
       // 0. Only apply to registrations created after the feature was enabled
       const createdAtStr = team.created_at;
       const createdAt = createdAtStr ? new Date(createdAtStr).getTime() : 0;
@@ -269,6 +316,16 @@ export class ReminderService {
       if (sentSquadIdsThisRun.has(team.id) || (captainEmail && sentEmailsThisRun.has(captainEmail))) {
         skipped++;
         continue;
+      }
+
+      // Enforce minimum gap of at least 24 hours between any two reminders to the same squad
+      if (team.last_reminder_sent_at) {
+        const lastSentMs = new Date(team.last_reminder_sent_at).getTime();
+        const hoursSinceLastReminder = (referenceNow.getTime() - lastSentMs) / (1000 * 60 * 60);
+        if (hoursSinceLastReminder < 24) {
+          skipped++;
+          continue;
+        }
       }
 
       // 1. Invariants: Confirmed or checked_in squads must NEVER receive reminders
@@ -343,7 +400,7 @@ export class ReminderService {
         capacityLimit: liveCapacity.limit,
       });
 
-      await this.sendEmail({
+      const sendResult = await this.sendEmail({
         to: team.captain_email,
         subject: content.subject,
         text: content.text,
@@ -356,6 +413,12 @@ export class ReminderService {
           sentCount: sentCount + 1,
         },
       });
+
+      if (!sendResult.success) {
+        console.warn(`[ReminderService] Skipping reminder counter increment for squad ${team.id} (${team.captain_email}): delivery failed (${sendResult.error})`);
+        skipped++;
+        continue;
+      }
 
       await this.db.updateTeamReminder(team.id, {
         reminders_sent_count: sentCount + 1,
@@ -401,7 +464,7 @@ export class ReminderService {
       capacityLimit: liveCapacity.limit,
     });
 
-    await this.sendEmail({
+    const sendResult = await this.sendEmail({
       to: team.captain_email,
       subject: content.subject,
       text: content.text,
@@ -411,9 +474,14 @@ export class ReminderService {
       metadata: {
         stage: nextStage,
         placesLeft: liveCapacity.remaining,
+        sentCount: currentCount + 1,
         manual: true,
       },
     });
+
+    if (!sendResult.success) {
+      throw new Error(`Failed to deliver reminder email: ${sendResult.error}`);
+    }
 
     await this.db.updateTeamReminder(team.id, {
       reminders_sent_count: currentCount + 1,
@@ -462,7 +530,7 @@ export class ReminderService {
 </html>
       `;
 
-      await this.sendEmail({
+      const sendResult = await this.sendEmail({
         to: entry.email,
         subject,
         text,
@@ -471,8 +539,12 @@ export class ReminderService {
         metadata: { waitlistId: entry.id },
       });
 
-      await this.db.markWaitlistNotified(entry.id);
-      notifiedCount++;
+      if (sendResult.success) {
+        await this.db.markWaitlistNotified(entry.id);
+        notifiedCount++;
+      } else {
+        console.warn(`[ReminderService] Failed to deliver waitlist notification to ${entry.email}: ${sendResult.error}`);
+      }
     }
 
     return { count: notifiedCount };

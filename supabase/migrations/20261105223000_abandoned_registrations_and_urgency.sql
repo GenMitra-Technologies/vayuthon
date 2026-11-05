@@ -13,9 +13,9 @@ CREATE INDEX IF NOT EXISTS idx_teams_unpaid_reminders ON public.teams (edition_s
 
 -- 2. Event config toggles and intervals for abandoned reminders and urgency signals
 ALTER TABLE public.event_config
-  ADD COLUMN IF NOT EXISTS abandoned_reminders_enabled BOOLEAN NOT NULL DEFAULT true,
-  ADD COLUMN IF NOT EXISTS abandoned_reminders_enabled_at TIMESTAMPTZ DEFAULT now(),
-  ADD COLUMN IF NOT EXISTS abandoned_reminders_config JSONB NOT NULL DEFAULT '{"intervals_hours": [1, 24, 72], "low_capacity_threshold": 10, "final_reminder_hours_before_close": 24}'::jsonb,
+  ADD COLUMN IF NOT EXISTS abandoned_reminders_enabled BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS abandoned_reminders_enabled_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS abandoned_reminders_config JSONB NOT NULL DEFAULT '{"intervals_hours": [1, 24, 72], "low_capacity_threshold": 10, "final_reminder_hours_before_close": 24, "daily_cap": 100}'::jsonb,
   ADD COLUMN IF NOT EXISTS completing_payment_signal_enabled BOOLEAN NOT NULL DEFAULT false;
 
 -- 3. Registration waitlist when confirmed-squad capacity cutoff is reached

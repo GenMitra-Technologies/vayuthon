@@ -75,12 +75,13 @@ export const mockStorage = {
     registration_close_at: null,
     submission_deadline: null,
     squad_registration_limit: null,
-    abandoned_reminders_enabled: true,
-    abandoned_reminders_enabled_at: '2026-01-01T00:00:00.000Z',
+    abandoned_reminders_enabled: false,
+    abandoned_reminders_enabled_at: null,
     abandoned_reminders_config: {
       intervals_hours: [1, 24, 72],
       low_capacity_threshold: 10,
       final_reminder_hours_before_close: 24,
+      daily_cap: 100,
     },
     completing_payment_signal_enabled: false,
     min_team_size: 1,
@@ -1118,6 +1119,32 @@ export class DatabaseService {
 
   async unsubscribeFromReminders(teamId: string) {
     return this.updateTeamReminder(teamId, { unsubscribed_from_reminders: true });
+  }
+
+  async getDailySentReminderCount(editionSlug: string): Promise<number> {
+    this.assertCanExecute();
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    if (this.isLive && this.client) {
+      const { count, error } = await this.client
+        .from('email_logs')
+        .select('id', { count: 'exact', head: true })
+        .eq('edition_slug', editionSlug)
+        .like('template_type', 'reminder_%')
+        .gte('created_at', since);
+      if (error) {
+        console.warn('[SupabaseService] getDailySentReminderCount error:', error.message);
+        return 0;
+      }
+      return count || 0;
+    }
+    const sinceMs = Date.now() - 24 * 3600 * 1000;
+    return mockStorage.sentEmails.filter(
+      (e: any) =>
+        e.edition_slug === editionSlug &&
+        e.template_type?.startsWith('reminder_') &&
+        new Date(e.created_at || Date.now()).getTime() >= sinceMs &&
+        e.metadata?.success !== false
+    ).length;
   }
 
   async getCompletingPaymentCount(editionSlug: string, windowMinutes = 15): Promise<number> {

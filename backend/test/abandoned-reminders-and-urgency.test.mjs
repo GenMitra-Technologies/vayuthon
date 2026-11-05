@@ -14,6 +14,7 @@ const env = {
   ENVIRONMENT: 'test',
   USE_MOCK_STORAGE: 'true',
   ALLOW_MOCK_FOR_TESTS: 'true',
+  ALLOW_SIMULATED_EMAILS: 'true',
   CONSENT_HASH_SALT: consentTestSalt,
   ADMIN_API_TOKEN: 'capacity-test-administrator-token-long-enough',
   PUBLIC_SITE_URL: 'http://localhost:4321',
@@ -69,10 +70,13 @@ test('Reminder sequence: timing, live count in emails, payment stops reminders, 
   mockStorage.sentEmails = [];
 
   try {
+    const baseTime = Date.now();
+
     // 1. Set capacity limit to 50 squads
     await patchConfig({
       squad_registration_limit: 50,
       abandoned_reminders_enabled: true,
+      abandoned_reminders_enabled_at: new Date(baseTime - 3600 * 1000).toISOString(),
       abandoned_reminders_config: {
         intervals_hours: [1, 24, 72],
         low_capacity_threshold: 10,
@@ -83,7 +87,6 @@ test('Reminder sequence: timing, live count in emails, payment stops reminders, 
     // Create Squad A (unpaid) with registration 30 minutes ago
     const teamA = await db.createTeamAtomic(teamParams('Squad-A'));
     const tA = mockStorage.teams.find((t) => t.id === teamA.team_id);
-    const baseTime = Date.now();
     tA.created_at = new Date(baseTime - 30 * 60 * 1000).toISOString();
     tA.checkout_started_at = new Date(baseTime - 30 * 60 * 1000).toISOString();
 
@@ -123,9 +126,9 @@ test('Reminder sequence: timing, live count in emails, payment stops reminders, 
     assert.equal(cap2.confirmed, 10);
     assert.equal(cap2.remaining, 40);
 
-    // Fast-forward to 25 hours: Reminder 2 should fire!
-    const timeAt25h = new Date(baseTime + 25 * 3600 * 1000);
-    res = await reminderService.processAbandonedReminders('2026', timeAt25h);
+    // Fast-forward to 26 hours (24.5 hours after Reminder 1): Reminder 2 should fire!
+    const timeAt26h = new Date(baseTime + 26 * 3600 * 1000);
+    res = await reminderService.processAbandonedReminders('2026', timeAt26h);
     assert.ok(res.sent >= 1);
     assert.equal(tA.reminders_sent_count, 2);
 
@@ -156,8 +159,8 @@ test('Reminder sequence: timing, live count in emails, payment stops reminders, 
     assert.equal(cap3.confirmed, 42);
     assert.equal(cap3.remaining, 8);
 
-    // Fast-forward: Final reminder (stage 4) should fire because places run low!
-    const timeFinal = new Date(baseTime + 80 * 3600 * 1000);
+    // Fast-forward: Final reminder (stage 4) should fire because places run low (after 24h gap from reminder 3)!
+    const timeFinal = new Date(baseTime + 100 * 3600 * 1000);
     res = await reminderService.processAbandonedReminders('2026', timeFinal);
     assert.ok(res.sent >= 1);
     assert.equal(tA.reminders_sent_count, 4);
@@ -168,7 +171,7 @@ test('Reminder sequence: timing, live count in emails, payment stops reminders, 
     assert.match(email4.subject, /Final reminder/i);
 
     // INVARIANT: Max 4 emails! Running again should NEVER send a 5th email!
-    const timeLater = new Date(baseTime + 100 * 3600 * 1000);
+    const timeLater = new Date(baseTime + 130 * 3600 * 1000);
     res = await reminderService.processAbandonedReminders('2026', timeLater);
     const emailsSquadA = mockStorage.sentEmails.filter((e) => e.recipient_email === 'squad-a@example.test');
     assert.equal(emailsSquadA.length, 4);
@@ -449,4 +452,241 @@ test('Rate limiting is enforced on public waitlist and feedback endpoints', asyn
     }
   }
   assert.ok(hit429, 'Waitlist endpoint must throttle excess requests with 429');
+});
+
+test('If no email API key is configured, reminders_sent_count must NOT be incremented, and failures are logged', async () => {
+  const envNoKey = {
+    ...env,
+    ALLOW_SIMULATED_EMAILS: 'false',
+    SENDGRID_API_KEY: undefined,
+    RESEND_API_KEY: undefined,
+  };
+  const db = new DatabaseService(envNoKey);
+  const oldConfig = { ...(await db.getEventConfig('2026')) };
+  const reminderService = new ReminderService(envNoKey);
+  mockStorage.sentEmails = [];
+
+  try {
+    const now = Date.now();
+    await db.updateConfig('2026', {
+      abandoned_reminders_enabled: true,
+      abandoned_reminders_enabled_at: new Date(now - 10 * 3600 * 1000).toISOString(),
+    });
+
+    const team = await db.createTeamAtomic(teamParams('NoKey-Squad'));
+    const t = mockStorage.teams.find((item) => item.id === team.team_id);
+    t.created_at = new Date(now - 3 * 3600 * 1000).toISOString();
+    t.checkout_started_at = new Date(now - 3 * 3600 * 1000).toISOString();
+    t.reminders_sent_count = 0;
+
+    // Running reminders without email provider configured
+    const res = await reminderService.processAbandonedReminders('2026', new Date(now));
+
+    // Must NOT increment reminders_sent_count!
+    assert.equal(t.reminders_sent_count, 0, 'reminders_sent_count must remain 0 when sending fails');
+    assert.equal(res.sent, 0, 'Sent count must be 0');
+    assert.ok(res.skipped >= 1, 'Squad must be skipped');
+
+    // Verify failure is logged to audit trail
+    const failureLog = mockStorage.sentEmails.find((e) => e.recipient_email === 'nokey-squad@example.test');
+    assert.ok(failureLog, 'Attempt must be logged');
+    assert.equal(failureLog.metadata.success, false);
+    assert.match(failureLog.metadata.error, /No email API key configured/i);
+
+    // Manual reminder must also throw
+    await assert.rejects(
+      async () => reminderService.sendManualReminder(t.id),
+      /Failed to deliver reminder email: No email API key configured/
+    );
+    assert.equal(t.reminders_sent_count, 0);
+  } finally {
+    await db.updateConfig('2026', oldConfig);
+  }
+});
+
+test('Toggling reminders on in Admin sets abandoned_reminders_enabled_at to that moment, and one-time action includes existing unpaid', async () => {
+  const db = new DatabaseService(env);
+  const oldConfig = { ...(await db.getEventConfig('2026')) };
+
+  try {
+    // 1. Toggle OFF -> enabled_at is null
+    const resOff = await patchConfig({ abandoned_reminders_enabled: false });
+    assert.equal(resOff.status, 200);
+    const dataOff = (await resOff.json()).config;
+    assert.equal(dataOff.abandoned_reminders_enabled, false);
+    assert.equal(dataOff.abandoned_reminders_enabled_at, null);
+
+    // 2. Toggle ON -> enabled_at is set to current moment
+    const beforeOn = Date.now();
+    const resOn = await patchConfig({ abandoned_reminders_enabled: true });
+    assert.equal(resOn.status, 200);
+    const dataOn = (await resOn.json()).config;
+    assert.equal(dataOn.abandoned_reminders_enabled, true);
+    assert.ok(dataOn.abandoned_reminders_enabled_at, 'enabled_at must be populated');
+    const enabledTime = new Date(dataOn.abandoned_reminders_enabled_at).getTime();
+    assert.ok(enabledTime >= beforeOn - 1000 && enabledTime <= Date.now() + 1000);
+
+    // 3. One-time action to include pre-existing unpaid registrations
+    const includeRes = await app.request('/api/admin/reminders/include-existing', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.ADMIN_API_TOKEN}` },
+    }, env);
+    assert.equal(includeRes.status, 200);
+    const includeData = await includeRes.json();
+    assert.equal(includeData.success, true);
+    assert.ok(typeof includeData.includedSquadsCount === 'number');
+    assert.equal(includeData.config.abandoned_reminders_enabled, true);
+    assert.equal(includeData.config.abandoned_reminders_enabled_at, '1970-01-01T00:00:00.000Z');
+  } finally {
+    await db.updateConfig('2026', oldConfig);
+  }
+});
+
+test('Scheduled cron router: daily and weekly leaderboard crons fire, while 15-minute cron runs only reminders', async () => {
+  let createdSnapshots = [];
+  const db = new DatabaseService(env);
+  const originalSnapshot = db.createLeaderboardSnapshot;
+
+  // Intercept DatabaseService.createLeaderboardSnapshot
+  DatabaseService.prototype.createLeaderboardSnapshot = async function (type) {
+    createdSnapshots.push(type);
+    return [];
+  };
+
+  try {
+    // 1. Daily cron trigger at 18:30 UTC
+    createdSnapshots = [];
+    await mainApp.scheduled({ cron: '30 18 * * *' }, env, {});
+    assert.deepEqual(createdSnapshots, ['daily']);
+
+    // 2. Weekly cron trigger at 03:30 UTC Monday
+    createdSnapshots = [];
+    await mainApp.scheduled({ cron: '30 3 * * 1' }, env, {});
+    assert.deepEqual(createdSnapshots, ['weekly']);
+
+    // 3. 15-minute cron trigger (abandoned reminders only)
+    createdSnapshots = [];
+    await mainApp.scheduled({ cron: '*/15 * * * *' }, env, {});
+    assert.deepEqual(createdSnapshots, [], '15-minute cron must NOT trigger leaderboard snapshots');
+  } finally {
+    DatabaseService.prototype.createLeaderboardSnapshot = originalSnapshot;
+  }
+});
+
+test('Enforces a minimum gap of at least 24 hours between any two reminders to the same squad, even for included existing unpaid', async () => {
+  const db = new DatabaseService(env);
+  const oldConfig = { ...(await db.getEventConfig('2026')) };
+  const reminderService = new ReminderService(env);
+  mockStorage.sentEmails = [];
+
+  try {
+    const baseTime = Date.now();
+    // Enable reminders for all squads including existing unpaid (epoch 1970)
+    await patchConfig({
+      squad_registration_limit: 100,
+      abandoned_reminders_enabled: true,
+      abandoned_reminders_enabled_at: '1970-01-01T00:00:00.000Z',
+    });
+
+    // Create a squad registered 5 days ago (120 hours ago)
+    const team = await db.createTeamAtomic(teamParams('GapSquad'));
+    const t = mockStorage.teams.find((item) => item.id === team.team_id);
+    t.created_at = new Date(baseTime - 120 * 3600 * 1000).toISOString();
+    t.checkout_started_at = new Date(baseTime - 120 * 3600 * 1000).toISOString();
+    t.reminders_sent_count = 0;
+
+    // Cron run 1 at baseTime: squad receives reminder 1
+    const res1 = await reminderService.processAbandonedReminders('2026', new Date(baseTime));
+    assert.ok(res1.sent >= 1);
+    assert.equal(t.reminders_sent_count, 1);
+    assert.ok(t.last_reminder_sent_at);
+
+    // Cron run 2 just 1 hour later: must be skipped due to < 24h gap
+    const res2 = await reminderService.processAbandonedReminders('2026', new Date(baseTime + 1 * 3600 * 1000));
+    assert.equal(t.reminders_sent_count, 1, 'Squad must not receive reminder 2 with only 1 hour gap');
+
+    // Cron run 3 at 12 hours later: still must be skipped due to < 24h gap
+    const res3 = await reminderService.processAbandonedReminders('2026', new Date(baseTime + 12 * 3600 * 1000));
+    assert.equal(t.reminders_sent_count, 1, 'Squad must not receive reminder 2 with only 12 hours gap');
+
+    // Cron run 4 at 25 hours later: gap >= 24h -> reminder 2 is sent!
+    const res4 = await reminderService.processAbandonedReminders('2026', new Date(baseTime + 25 * 3600 * 1000));
+    assert.equal(t.reminders_sent_count, 2, 'Squad receives reminder 2 after 24 hours have passed');
+  } finally {
+    await db.updateConfig('2026', oldConfig);
+  }
+});
+
+test('Enforces per-run cap of 20 emails and configurable daily cap', async () => {
+  const db = new DatabaseService(env);
+  const oldConfig = { ...(await db.getEventConfig('2026')) };
+  const reminderService = new ReminderService(env);
+  mockStorage.sentEmails = [];
+
+  try {
+    const baseTime = Date.now();
+    await patchConfig({
+      squad_registration_limit: 200,
+      abandoned_reminders_enabled: true,
+      abandoned_reminders_enabled_at: '1970-01-01T00:00:00.000Z',
+      abandoned_reminders_config: {
+        intervals_hours: [1, 24, 72],
+        low_capacity_threshold: 10,
+        final_reminder_hours_before_close: 24,
+        daily_cap: 100,
+      },
+    });
+
+    // Create 25 eligible squads
+    for (let i = 1; i <= 25; i++) {
+      const team = await db.createTeamAtomic(teamParams(`CapBatch-${i}`));
+      const t = mockStorage.teams.find((item) => item.id === team.team_id);
+      t.created_at = new Date(baseTime - 3 * 3600 * 1000).toISOString();
+      t.checkout_started_at = new Date(baseTime - 3 * 3600 * 1000).toISOString();
+      t.reminders_sent_count = 0;
+    }
+
+    // 1. Per-run cap must restrict sends to at most 20 in a single run
+    const resRun = await reminderService.processAbandonedReminders('2026', new Date(baseTime));
+    assert.equal(resRun.sent, 20, 'Exactly 20 emails sent due to per-run cap');
+
+    // 2. Configurable daily cap: set daily_cap to 22 (20 already sent + 2 remaining)
+    await patchConfig({
+      abandoned_reminders_config: {
+        intervals_hours: [1, 24, 72],
+        daily_cap: 22,
+      },
+    });
+
+    const resRun2 = await reminderService.processAbandonedReminders('2026', new Date(baseTime + 1000));
+    assert.equal(resRun2.sent, 2, 'Only 2 emails sent before daily cap of 22 is reached');
+
+    // Running again: daily cap is reached, 0 sent
+    const resRun3 = await reminderService.processAbandonedReminders('2026', new Date(baseTime + 2000));
+    assert.equal(resRun3.sent, 0, '0 sent when daily cap is reached');
+  } finally {
+    await db.updateConfig('2026', oldConfig);
+  }
+});
+
+test('ALLOW_SIMULATED_EMAILS is strictly ignored when environment is production', async () => {
+  const envProd = {
+    ...env,
+    ENVIRONMENT: 'production',
+    ALLOW_SIMULATED_EMAILS: 'true',
+    SENDGRID_API_KEY: undefined,
+    RESEND_API_KEY: undefined,
+  };
+  const reminderService = new ReminderService(envProd);
+
+  const res = await reminderService.sendEmail({
+    to: 'hacker@example.test',
+    subject: 'Production test',
+    text: 'Test',
+    html: '<p>Test</p>',
+    templateType: 'reminder_1',
+  });
+
+  assert.equal(res.success, false, 'Simulated emails must be rejected in production environment');
+  assert.match(res.error, /No email API key configured/i);
 });

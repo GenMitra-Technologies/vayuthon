@@ -500,6 +500,8 @@ const handleUpdateEventConfig = async (c: any) => {
 
     if (filteredUpdates.abandoned_reminders_enabled === true && currentConfig.abandoned_reminders_enabled !== true && !filteredUpdates.abandoned_reminders_enabled_at) {
       filteredUpdates.abandoned_reminders_enabled_at = new Date().toISOString();
+    } else if (filteredUpdates.abandoned_reminders_enabled === false) {
+      filteredUpdates.abandoned_reminders_enabled_at = null;
     }
 
     const updated = await db.updateConfig(editionSlug, filteredUpdates);
@@ -630,6 +632,33 @@ adminRouter.post('/reminders/process', async (c) => {
     return c.json({ success: true, ...result });
   } catch (err: any) {
     return c.json({ success: false, error: err.message || 'Failed to process reminders' }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/reminders/include-existing
+ * One-time action to include pre-existing unpaid registrations into the reminder sequence
+ */
+adminRouter.post('/reminders/include-existing', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    // Setting abandoned_reminders_enabled_at to epoch 0 includes all existing unpaid registrations
+    const updated = await db.updateConfig(editionSlug, {
+      abandoned_reminders_enabled: true,
+      abandoned_reminders_enabled_at: '1970-01-01T00:00:00.000Z',
+    });
+
+    const unpaid = await db.getUnpaidRegistrations(editionSlug);
+    return c.json({
+      success: true,
+      message: 'Existing unpaid registrations are now included in the reminder sequence.',
+      includedSquadsCount: unpaid.length,
+      config: updated,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to include existing registrations' }, 500);
   }
 });
 

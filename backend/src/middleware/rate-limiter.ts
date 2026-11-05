@@ -24,8 +24,16 @@ function cleanupExpiredBuckets(now: number) {
 
 /**
  * Supported Rate Limiter Middleware:
- * Uses Cloudflare distributed binding `c.env.RATE_LIMITER` when deployed at edge.
- * Falls back to deterministic sliding window in local test/dev environments.
+ *
+ * Cloudflare Edge Binding Behavior:
+ * Uses Cloudflare's native `RATE_LIMITER` binding (declared under `ratelimits` in wrangler.jsonc).
+ * Note: Cloudflare Rate Limiting bindings track and count requests per Cloudflare edge data center
+ * location (PoP), not as a single atomic global counter across all data centers worldwide.
+ * Under normal anycast routing, client requests from a given geographic area consistently route to the
+ * same regional edge location, providing effective DDoS and endpoint abuse protection.
+ *
+ * In staging and production, the middleware fails closed (HTTP 500) if the edge binding is missing.
+ * In local development and unit tests, it falls back to a deterministic in-memory sliding window counter.
  */
 export function rateLimiter(options: RateLimiterOptions = { limit: 30, windowSeconds: 60 }): MiddlewareHandler {
   return async (c, next) => {

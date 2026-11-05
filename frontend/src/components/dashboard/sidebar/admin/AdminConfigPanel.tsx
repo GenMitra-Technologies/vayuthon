@@ -36,6 +36,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [reminderInterval2Hours, setReminderInterval2Hours] = useState(24);
   const [reminderInterval3Hours, setReminderInterval3Hours] = useState(72);
   const [lowCapacityThreshold, setLowCapacityThreshold] = useState(10);
+  const [dailyCap, setDailyCap] = useState(100);
   const [completingPaymentSignalEnabled, setCompletingPaymentSignalEnabled] = useState(false);
 
   // Unpaid registrations, waitlist & feedback
@@ -44,6 +45,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [feedbackSummary, setFeedbackSummary] = useState<any>(null);
   const [counts, setCounts] = useState<{ confirmed: number; unpaid: number; waitlisted: number; percentFilled?: number } | null>(null);
   const [sendingReminderId, setSendingReminderId] = useState<string | null>(null);
+  const [includingExisting, setIncludingExisting] = useState(false);
 
   const [status, setStatus] = useState('REGISTRATION_OPEN');
   const [eventDate, setEventDate] = useState('2026-12-19');
@@ -113,6 +115,31 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
     }
   };
 
+  const handleIncludeExistingUnpaid = async () => {
+    if (!confirm('Include all existing unpaid squads in the automated reminder sequence?')) return;
+    const activeToken = getAuthToken();
+    if (!activeToken) return;
+    setIncludingExisting(true);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/reminders/include-existing`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${activeToken}` },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMsg({ type: 'success', text: `Success: ${data.message} (${data.includedSquadsCount} squads eligible)` });
+        await fetchUnpaidRegistrations();
+        await fetchConfig();
+      } else {
+        setMsg({ type: 'error', text: data.error || 'Failed to include existing squads.' });
+      }
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || 'Error including existing squads.' });
+    } finally {
+      setIncludingExisting(false);
+    }
+  };
+
   const fetchConfig = async () => {
     setLoading(true);
     try {
@@ -154,6 +181,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         if (remCfg?.intervals_hours?.[1] !== undefined) setReminderInterval2Hours(remCfg.intervals_hours[1]);
         if (remCfg?.intervals_hours?.[2] !== undefined) setReminderInterval3Hours(remCfg.intervals_hours[2]);
         if (remCfg?.low_capacity_threshold !== undefined) setLowCapacityThreshold(remCfg.low_capacity_threshold);
+        if (remCfg?.daily_cap !== undefined) setDailyCap(remCfg.daily_cap);
         if (cfg.completingPaymentSignalEnabled !== undefined) setCompletingPaymentSignalEnabled(Boolean(cfg.completingPaymentSignalEnabled));
         else if (cfg.completing_payment_signal_enabled !== undefined) setCompletingPaymentSignalEnabled(Boolean(cfg.completing_payment_signal_enabled));
       }
@@ -199,6 +227,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           abandoned_reminders_config: {
             intervals_hours: [Number(reminderInterval1Hours), Number(reminderInterval2Hours), Number(reminderInterval3Hours)],
             low_capacity_threshold: Number(lowCapacityThreshold),
+            daily_cap: Number(dailyCap),
           },
           completing_payment_signal_enabled: completingPaymentSignalEnabled,
           status,
@@ -541,6 +570,42 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
                     style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
                   />
                   <span style={{ fontSize: '10px', color: '#64748B' }}>Places left trigger</span>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Daily Reminder Cap
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="1000"
+                    value={dailyCap}
+                    onChange={(e) => setDailyCap(Number(e.target.value))}
+                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                  />
+                  <span style={{ fontSize: '10px', color: '#64748B' }}>Max emails/day</span>
+                </div>
+                <div style={{ gridColumn: '1 / -1', marginTop: '6px', paddingTop: '10px', borderTop: '1px dashed #CBD5E1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <span style={{ fontSize: '11px', color: '#64748B' }}>
+                    Include squads that registered before reminders were enabled:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleIncludeExistingUnpaid}
+                    disabled={includingExisting}
+                    style={{
+                      padding: '6px 12px',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      background: '#0B0F19',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      borderRadius: '6px',
+                      cursor: includingExisting ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    {includingExisting ? 'Including...' : 'Include Existing Unpaid Squads'}
+                  </button>
                 </div>
               </div>
             )}
