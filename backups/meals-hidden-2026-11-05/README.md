@@ -1,0 +1,3 @@
+Original public meal copy and assets, saved before hiding on 5 November 2026. This folder is outside frontend/public and is not published by Astro. Meal-only Astro blocks remain in source behind false conditions. To restore, copy the required original files back to their matching paths; review newer edits before restoring whole files. Dashboard meal operations remain unchanged. The invitation PDF and old FAQ images were withdrawn from public output and preserved here.
+
+Scope clarified: hide only participant meal provision/inclusion claims. General meal references, schedule titles, shipping wristbands, FAQ topic labels, social-image meal topics, and sponsorship content remain visible. The invitation PDF remains unpublished because it promises participant meals.

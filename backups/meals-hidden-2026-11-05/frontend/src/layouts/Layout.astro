@@ -1,0 +1,1117 @@
+---
+import '../styles/global.css';
+import SharedExperience from '../components/SharedExperience.astro';
+import { siteUrl } from '../data/site';
+import { eventData, hasTracks } from '../data/event';
+
+interface Props {
+  title?: string;
+  description?: string;
+  noindex?: boolean;
+  robots?: string;
+  privatePage?: boolean;
+  image?: string;
+  imageAlt?: string;
+  imageWidth?: number | string;
+  imageHeight?: number | string;
+  imageType?: string;
+  preloadImage?: string;
+  extraStructuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
+}
+
+const {
+  title = 'VAYUTHON 2026 | Open Innovation Hackathon',
+  description = '24-hour hackathon at Chalapathi University, Guntur, 19–20 Dec 2026. Build hardware & software. ₹999 per squad. Registration open, closes 15 Dec.',
+  noindex = false,
+  robots: robotsProp,
+  privatePage = false,
+  image = '/brand/og-home-v2.png',
+  imageAlt = 'VAYUTHON 2026: 24-Hour Open Innovation Hackathon at Chalapathi University, Guntur',
+  imageWidth = 1200,
+  imageHeight = 630,
+  imageType = 'image/png',
+  preloadImage,
+  extraStructuredData,
+} = Astro.props;
+
+const canonicalPath = Astro.url.pathname === '/' ? '/' : `${Astro.url.pathname.replace(/\/+$/, '')}/`;
+const canonicalUrl = new URL(canonicalPath, `${siteUrl}/`).toString();
+const socialImage = new URL(image, `${siteUrl}/`).toString();
+const robots = robotsProp || (noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
+const isIndexable = !noindex && !/(?:^|[,\s])(?:noindex|none)(?:$|[,\s])/i.test(robots);
+const isHomePage = Astro.url.pathname === '/';
+const pageTitleClean = title.split('—')[0].split('|')[0].trim();
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${siteUrl}/#organization`,
+      name: 'GenMitra Innovations LLP',
+      url: siteUrl,
+      logo: `${siteUrl}/brand/vayuthon-logo.svg`,
+      email: eventData.contacts.helpdeskEmail,
+      telephone: eventData.contacts.helpdeskPhone,
+      contactPoint: [{
+        '@type': 'ContactPoint',
+        telephone: eventData.contacts.helpdeskPhone,
+        email: eventData.contacts.helpdeskEmail,
+        contactType: 'customer support',
+        areaServed: 'IN',
+      }],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${siteUrl}/#website`,
+      url: siteUrl,
+      name: 'VAYUTHON 2026',
+      description: 'VAYUTHON 2026 is a 24-hour open innovation hackathon for student builders in India.',
+      publisher: { '@id': `${siteUrl}/#organization` },
+      inLanguage: 'en-IN',
+    },
+    {
+      '@type': 'WebPage',
+      '@id': `${canonicalUrl}#webpage`,
+      url: canonicalUrl,
+      name: title,
+      description,
+      isPartOf: { '@id': `${siteUrl}/#website` },
+      publisher: { '@id': `${siteUrl}/#organization` },
+      primaryImageOfPage: {
+        '@type': 'ImageObject',
+        url: socialImage,
+      },
+      inLanguage: 'en-IN',
+    },
+    ...(!isHomePage && isIndexable ? [{
+      '@type': 'BreadcrumbList',
+      '@id': `${canonicalUrl}#breadcrumb`,
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Home',
+          item: `${siteUrl}/`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: pageTitleClean,
+          item: canonicalUrl,
+        },
+      ],
+    }] : []),
+    ...(isHomePage ? [{
+      '@type': 'Event',
+      '@id': `${siteUrl}/#event`,
+      name: 'VAYUTHON 2026',
+      description: `${eventData.tagline} at ${eventData.venue.name}, ${eventData.venue.city}, ${eventData.dates.display}. Build hardware & software. ${eventData.squad.feeDisplay} per squad.`,
+      url: `${siteUrl}/`,
+      image: `${siteUrl}/brand/og-home-v2.png`,
+      startDate: eventData.dates.start,
+      endDate: eventData.dates.end,
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      eventStatus: 'https://schema.org/EventScheduled',
+      location: {
+        '@type': 'Place',
+        name: eventData.venue.name,
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: eventData.venue.campus,
+          addressLocality: eventData.venue.city,
+          addressRegion: eventData.venue.state,
+          postalCode: eventData.venue.pincode,
+          addressCountry: 'IN',
+        },
+      },
+      offers: {
+        '@type': 'Offer',
+        name: `Squad registration (${eventData.squad.minSize}–${eventData.squad.maxSize} participants)`,
+        url: `${siteUrl}/dashboard/?action=register`,
+        price: eventData.squad.fee,
+        priceCurrency: 'INR',
+        availability: eventData.registration.status === 'REGISTRATION_OPEN' && Date.now() < Date.parse(eventData.registration.closesAt)
+          ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+        validThrough: eventData.registration.closesAt,
+      },
+      organizer: { '@id': `${siteUrl}/#organization` },
+    }] : []),
+    ...(extraStructuredData ? (Array.isArray(extraStructuredData) ? extraStructuredData : [extraStructuredData]) : []),
+  ],
+};
+---
+
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="UTF-8" />
+  {privatePage && <meta name="referrer" content="no-referrer" />}
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B0F19" />
+  <meta name="color-scheme" content="light" />
+  <meta name="author" content="GenMitra Innovations LLP" />
+  <link rel="icon" type="image/png" href="/brand/favicon.png" />
+  <link rel="icon" type="image/svg+xml" href="/brand/vayuthon-logo.svg" />
+  <link rel="apple-touch-icon" href="/brand/favicon.png" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <meta name="robots" content={robots} />
+  <link rel="canonical" href={canonicalUrl} />
+  <link rel="alternate" hreflang="en-IN" href={canonicalUrl} />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_IN" />
+  <meta property="og:site_name" content="VAYUTHON 2026" />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonicalUrl} />
+  <meta property="og:image" content={socialImage} />
+  <meta property="og:image:alt" content={imageAlt} />
+  <meta property="og:image:width" content={String(imageWidth)} />
+  <meta property="og:image:height" content={String(imageHeight)} />
+  <meta property="og:image:type" content={imageType} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={socialImage} />
+  <meta name="twitter:image:alt" content={imageAlt} />
+  {preloadImage && <link rel="preload" as="image" href={preloadImage} type="image/webp" fetchpriority="high" />}
+  {isIndexable && <script type="application/ld+json" set:html={JSON.stringify(structuredData)}></script>}
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script is:inline>
+    try {
+      if (localStorage.getItem('vayuthon_token')) {
+        document.documentElement.classList.add('user-logged-in');
+      }
+    } catch (_) {}
+  </script>
+</head>
+<body>
+  <SharedExperience />
+  <div class="dot-pattern"></div>
+
+  <!-- Top Announcement Strip -->
+  <div class="builder-strip" role="region" aria-label="Announcement Strip">
+    <div class="builder-strip-track">
+      <div class="container builder-strip-inner">
+        <div class="builder-strip-part">
+          <span class="strip-badge">OPEN INNOVATION</span>
+          <span>BUILD ANY SOFTWARE &bull; SOLDER ANY HARDWARE &bull; DEFINE YOUR OWN CHALLENGE</span>
+        </div>
+        <div class="builder-strip-part">
+          <span data-cfg="strip-event-info">CHALAPATHI UNIVERSITY &bull; 19–20 DEC 2026 &bull; 24-HOUR HACKATHON</span>
+        </div>
+      </div>
+      <div class="container builder-strip-inner builder-strip-clone" aria-hidden="true">
+        <div class="builder-strip-part">
+          <span class="strip-badge">OPEN INNOVATION</span>
+          <span>BUILD ANY SOFTWARE &bull; SOLDER ANY HARDWARE &bull; DEFINE YOUR OWN CHALLENGE</span>
+        </div>
+        <div class="builder-strip-part">
+          <span data-cfg="strip-event-info">CHALAPATHI UNIVERSITY &bull; 19–20 DEC 2026 &bull; 24-HOUR HACKATHON</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container nav-inner">
+      <div class="brand-cluster">
+        <a href="/" style="text-decoration: none; display: flex; align-items: center; gap: 12px;">
+          <img src="/brand/vayuthon-logo.svg" alt="VAYUTHON Logo" class="brand-logo-img" />
+        </a>
+      </div>
+      <nav aria-label="Main Navigation">
+        <ul class="nav-menu">
+          {hasTracks && <li><a href="/tracks/">Tracks</a></li>}
+          <li><a href="/prizes/">Prizes</a></li>
+          <li><a href="/schedule/">Schedule</a></li>
+          <li class="nav-dropdown-item">
+            <button type="button" class="nav-dropdown-trigger" id="campusesDropdownTrigger" aria-expanded="false" aria-haspopup="true">
+              <span>Campuses</span>
+              <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="nav-dropdown-menu campuses-dropdown-menu" id="campusesDropdownMenu" role="menu" style="left: -20px; right: auto; width: 310px;">
+              <div class="nav-dropdown-header">// CAMPUS RECOGNITION</div>
+              <a href="/leaderboard/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🌟</div>
+                <div>
+                  <div class="dropdown-link-title">Campus Spotlight</div>
+                  <div class="dropdown-link-desc">Top 10 campuses & verified builders</div>
+                </div>
+              </a>
+              <a href="/colleges/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🏛️</div><div><div class="dropdown-link-title">Our Partner Colleges</div><div class="dropdown-link-desc">Browse the college directory</div></div>
+              </a>
+              <a href="/partner-colleges/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🤝</div>
+                <div>
+                  <div class="dropdown-link-title">Partner College Programme</div>
+                  <div class="dropdown-link-desc">Institutional onboarding, OD circular kit & plaques</div>
+                </div>
+              </a>
+              <a href="/awards/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🏆</div>
+                <div>
+                  <div class="dropdown-link-title">Institutional Awards</div>
+                  <div class="dropdown-link-desc">Institutional honours, special recognition & citations</div>
+                </div>
+              </a>
+              <div class="nav-dropdown-divider"></div>
+              <div class="nav-dropdown-header">// INSTITUTION SPOCS</div>
+              <a href="/college-portal/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🔐</div>
+                <div>
+                  <div class="dropdown-link-title">Institution SPOC Portal</div>
+                  <div class="dropdown-link-desc">Private builder counts, OD notes & notice packs</div>
+                </div>
+              </a>
+            </div>
+          </li>
+          <li><a href="/guidelines/">Guidelines</a></li>
+          <li id="headerNavLiveItem">
+            <a href="/live/" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--text-main);">
+              <span id="headerNavLiveDot" style="display: none; width: 7px; height: 7px; border-radius: 50%; background: #DC2626; box-shadow: 0 0 8px rgba(220, 38, 38, 0.8); animation: footerDotPulse 1.8s infinite ease-in-out;"></span>
+              <span id="headerNavLiveText">Live Stream (starts 19 Dec, 9 AM)</span>
+            </a>
+          </li>
+          <li class="nav-dropdown-item">
+            <button type="button" class="nav-dropdown-trigger" id="moreDropdownTrigger" aria-expanded="false" aria-haspopup="true">
+              <span>More</span>
+              <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="nav-dropdown-menu" id="moreDropdownMenu" role="menu">
+              <div class="nav-dropdown-header">// EVENT INFORMATION</div>
+              <a href="/about-the-event/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🛡️</div>
+                <div>
+                  <div class="dropdown-link-title">Why Trust Us</div>
+                  <div class="dropdown-link-desc">Host credentials, student safety & invitation letter</div>
+                </div>
+              </a>
+              <a href="/live/" class="dropdown-link" id="headerDropdownLiveLink" role="menuitem">
+                <div class="dropdown-icon-box" id="headerDropdownLiveIcon" style="color: #64748B;">📹</div>
+                <div>
+                  <div class="dropdown-link-title" style="display: flex; align-items: center; gap: 6px;">
+                    <span id="headerDropdownLiveTitle">Live Stream (starts 19 Dec)</span>
+                    <span id="headerDropdownLiveBadge" style="display: none; font-size: 9px; padding: 1px 5px; border-radius: 4px; background: #FEE2E2; color: #DC2626; font-weight: 800;">LIVE</span>
+                  </div>
+                  <div class="dropdown-link-desc">Real-time main stage stream, ceremony & chat feed</div>
+                </div>
+              </a>
+              <a href="/venue/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">📍</div>
+                <div>
+                  <div class="dropdown-link-title">Venue & Travel</div>
+                  <div class="dropdown-link-desc">Campus location, travel routes & meals</div>
+                </div>
+              </a>
+              <a href="/sponsors/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🤝</div>
+                <div>
+                  <div class="dropdown-link-title">Sponsors & Partners</div>
+                  <div class="dropdown-link-desc">Partner network, grant sponsors & industry allies</div>
+                </div>
+              </a>
+              <a href="/faq/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">❓</div>
+                <div>
+                  <div class="dropdown-link-title">FAQ Knowledgebase</div>
+                  <div class="dropdown-link-desc">Hardware, food, team rules & submission questions</div>
+                </div>
+              </a>
+              <div class="nav-dropdown-divider"></div>
+              <a href="/about/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">⚡</div>
+                <div>
+                  <div class="dropdown-link-title">About VAYUTHON</div>
+                  <div class="dropdown-link-desc">24-hour open innovation at Chalapathi University</div>
+                </div>
+              </a>
+              <a href="/coordinators/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">👥</div>
+                <div>
+                  <div class="dropdown-link-title">Coordinators & Teams</div>
+                  <div class="dropdown-link-desc">Reach student leads, technical, logistics & faculty desks</div>
+                </div>
+              </a>
+              <a href="/contact/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">📞</div>
+                <div>
+                  <div class="dropdown-link-title">Helpdesk & Contact</div>
+                  <div class="dropdown-link-desc">Direct organizers hotline, email & campus support</div>
+                </div>
+              </a>
+            </div>
+          </li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <div id="nav-user-badge" class="nav-user-badge">
+          <span id="nav-role-pill" class="nav-role-pill"></span>
+        </div>
+        <a href="/login" id="nav-dash-link" class="btn-builder-white nav-action-dash">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span id="nav-dash-text">Portal Login</span>
+        </a>
+        <button id="navSignOutBtn" type="button" class="nav-action-signout" aria-label="Sign Out">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Sign Out</span>
+        </button>
+        <a href="/dashboard?action=register" class="btn-builder nav-action-register" data-cfg="nav-reg-btn">
+          <span class="nav-reg-text-full" data-cfg="nav-reg-text">Register Squad</span>
+          <span class="nav-reg-text-compact">Register</span>
+          <svg class="nav-reg-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+        <button id="mobileNavBtn" class="mobile-nav-toggle" aria-label="Open Navigation Menu" aria-expanded="false" aria-controls="mobileDrawer" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Drawer Menu -->
+  <div id="mobileDrawerOverlay" class="mobile-drawer-overlay"></div>
+  <aside id="mobileDrawer" class="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile Navigation" aria-hidden="true">
+    <div class="mobile-drawer-header">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" style="height: 28px; width: auto;" />
+        <span style="font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--brand-indigo);">EXPLORE</span>
+      </div>
+      <button id="mobileDrawerClose" class="mobile-drawer-close" aria-label="Close Navigation Menu" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="mobile-drawer-body">
+      <ul class="mobile-drawer-links">
+        <li><a href="/">Home</a></li>
+        {hasTracks && <li><a href="/tracks/">Tracks</a></li>}
+        <!-- Mobile Expandable Campuses Dropdown -->
+        <li class="mobile-drawer-accordion-item">
+          <button type="button" id="mobileCampusesAccordionBtn" class="mobile-drawer-accordion-btn" aria-expanded="false" aria-controls="mobileCampusesAccordionPanel">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span>Campuses & Recognition</span>
+            </div>
+            <svg class="mobile-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div id="mobileCampusesAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileCampusesAccordionBtn">
+            <ul class="mobile-drawer-sublinks">
+              <li>
+                <a href="/leaderboard/">
+                  <span class="sublink-icon">🌟</span>
+                  <span>Campus Spotlight</span>
+                </a>
+              </li>
+              <li>
+                <a href="/colleges/"><span class="sublink-icon">🏛️</span><span>Our Partner Colleges</span></a>
+              </li>
+              <li>
+                <a href="/partner-colleges/">
+                  <span class="sublink-icon">🤝</span>
+                  <span>Partner College Programme</span>
+                </a>
+              </li>
+              <li>
+                <a href="/awards/">
+                  <span class="sublink-icon">🏆</span>
+                  <span>Institutional Awards</span>
+                </a>
+              </li>
+              <li>
+                <a href="/college-portal/">
+                  <span class="sublink-icon">🔐</span>
+                  <span>Institution SPOC Portal</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </li>
+        <li><a href="/prizes/">Prizes</a></li>
+        <li><a href="/schedule/">Schedule</a></li>
+        <li><a href="/guidelines/">Guidelines</a></li>
+        <li id="mobileDrawerLiveItem">
+          <a href="/live/" style="display: flex; align-items: center; justify-content: space-between;">
+            <span id="mobileDrawerLiveText">Live Stream (starts 19 Dec, 9 AM)</span>
+            <span id="mobileDrawerLiveBadge" style="display: none; font-size: 10px; font-weight: 800; color: #DC2626; background: #FEE2E2; padding: 2px 8px; border-radius: 9999px; align-items: center; gap: 4px;">
+              <span style="width: 6px; height: 6px; border-radius: 50%; background: #DC2626; display: inline-block;"></span>
+              LIVE
+            </span>
+          </a>
+        </li>
+
+        <!-- Mobile Expandable More Dropdown -->
+        <li class="mobile-drawer-accordion-item">
+          <button type="button" id="mobileMoreAccordionBtn" class="mobile-drawer-accordion-btn" aria-expanded="false" aria-controls="mobileMoreAccordionPanel">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span>More Information</span>
+            </div>
+            <svg class="mobile-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div id="mobileMoreAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileMoreAccordionBtn">
+            <ul class="mobile-drawer-sublinks">
+              <li>
+                <a href="/about-the-event/">
+                  <span class="sublink-icon">🛡️</span>
+                  <span>Why Trust Us & Safety</span>
+                </a>
+              </li>
+              <li>
+                <a href="/venue/">
+                  <span class="sublink-icon">📍</span>
+                  <span>Venue & Travel</span>
+                </a>
+              </li>
+              <li>
+                <a href="/sponsors/">
+                  <span class="sublink-icon">🤝</span>
+                  <span>Sponsors & Partners</span>
+                </a>
+              </li>
+              <li>
+                <a href="/faq/">
+                  <span class="sublink-icon">❓</span>
+                  <span>FAQ Knowledgebase</span>
+                </a>
+              </li>
+              <li>
+                <a href="/about/">
+                  <span class="sublink-icon">⚡</span>
+                  <span>About VAYUTHON</span>
+                </a>
+              </li>
+              <li>
+                <a href="/coordinators/">
+                  <span class="sublink-icon">👥</span>
+                  <span>Coordinators & Teams</span>
+                </a>
+              </li>
+              <li>
+                <a href="/contact/">
+                  <span class="sublink-icon">📞</span>
+                  <span>Helpdesk & Contact</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+      <div class="mobile-drawer-actions">
+        <div id="mobileDrawerUserRow" style="display: none; align-items: center; justify-content: space-between; padding: 10px 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; margin-bottom: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div id="mobileDrawerAvatar" style="width: 26px; height: 26px; border-radius: 50%; background: #0B0F19; color: #FFF; font-weight: 800; font-size: 11px; display: flex; align-items: center; justify-content: center;">B</div>
+            <span id="mobileDrawerUserName" style="font-size: 13px; font-weight: 700; color: #0B0F19;">Builder</span>
+          </div>
+          <span id="mobileDrawerRolePill" class="nav-role-pill">BUILDER</span>
+        </div>
+        <a href="/dashboard?action=register" id="mobileDrawerRegBtn" class="btn-builder-orange" style="justify-content: center; text-align: center;">Register Squad</a>
+        <a href="/login" id="mobileDrawerDashLink" class="btn-builder-white" style="justify-content: center; text-align: center;">
+          <span id="mobileDrawerDashText">Portal Login</span>
+        </a>
+        <button id="mobileDrawerSignOutBtn" type="button" class="btn-builder-white" style="display: none; justify-content: center; text-align: center; color: #DC2626; border-color: #FCA5A5; cursor: pointer;">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <main tabindex="-1" id="main-content">
+    {!isHomePage && !privatePage && !noindex && (
+      <nav class="site-breadcrumbs" aria-label="Breadcrumb">
+        <div class="breadcrumbs-container">
+          <ol class="breadcrumb-list">
+            <li class="breadcrumb-item">
+              <a href="/" class="breadcrumb-link">Home</a>
+            </li>
+            <li class="breadcrumb-separator" aria-hidden="true">/</li>
+            <li class="breadcrumb-item breadcrumb-current" aria-current="page">
+              {pageTitleClean}
+            </li>
+          </ol>
+        </div>
+      </nav>
+    )}
+    <slot />
+  </main>
+
+  <!-- Modern 4-Column Responsive Footer (Col 1: Brand & Contact + 3 Navigation Columns) -->
+  <footer class="site-footer">
+    <div class="container footer-container">
+      
+      <div class="footer-grid-layout">
+        
+        <!-- Column 1: Brand & Direct Contact -->
+        <div class="footer-brand-col">
+          <div class="footer-brand-header">
+            <a href="/" class="footer-logo-link" aria-label="VAYUTHON Home">
+              <img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" class="footer-brand-logo" />
+            </a>
+            <span class="footer-brand-tag">// 24H OPEN SPRINT</span>
+          </div>
+          
+          <p class="footer-brand-desc">
+            A 24-hour open innovation hackathon in Guntur. Software, hardware, and robotics innovation without restrictions.
+          </p>
+
+          <div class="footer-live-badge">
+            <span class="live-pulse-dot"></span>
+            <span>Dec 19–20, 2026 &bull; AP, India</span>
+          </div>
+
+          <div class="footer-direct-contact">
+            <span class="footer-contact-title">Direct Helpdesk:</span>
+            <a href="mailto:vayuthon@genmitra.com" data-cfg="contact-email" class="footer-contact-link">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              <span>vayuthon@genmitra.com</span>
+            </a>
+            <a href="tel:+917399994699" data-cfg="contact-phone" class="footer-contact-link">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+              <span>+91 7399994699</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Column 2: Event Links (Expandable on Small & Medium) -->
+        <div class="footer-nav-col footer-accordion-item">
+          <button type="button" class="footer-accordion-header" aria-expanded="false" aria-controls="footerColEvent">
+            <div class="footer-col-title-wrap">
+              <span class="col-num">01</span>
+              <span>Event</span>
+            </div>
+            <svg class="footer-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="footer-accordion-body" id="footerColEvent">
+            <ul class="footer-col-links">
+              {hasTracks && <li><a href="/tracks/">Tracks</a></li>}
+              <li><a href="/leaderboard/">Campus Spotlight</a></li>
+              <li><a href="/colleges/">Our Partner Colleges</a></li>
+              <li><a href="/partner-colleges/">Partner Programme</a></li>
+              <li><a href="/awards/">Institutional Awards</a></li>
+              <li><a href="/prizes/">Prizes</a></li>
+              <li><a href="/schedule/">Schedule</a></li>
+              <li><a href="/guidelines/">Guidelines</a></li>
+              <li><a href="/showcase/">Showcase & Expo</a></li>
+              <li><a href="/live/">Live Stream (starts 19 Dec, 9 AM)</a></li>
+              <li><a href="/verify/">Verify Credentials</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Column 3: Information Links (Expandable on Small & Medium) -->
+        <div class="footer-nav-col footer-accordion-item">
+          <button type="button" class="footer-accordion-header" aria-expanded="false" aria-controls="footerColInfo">
+            <div class="footer-col-title-wrap">
+              <span class="col-num">02</span>
+              <span>Information</span>
+            </div>
+            <svg class="footer-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="footer-accordion-body" id="footerColInfo">
+            <ul class="footer-col-links">
+              <li><a href="/about-the-event/">Why Trust Us</a></li>
+              <li><a href="/venue/">Venue & Travel</a></li>
+              <li><a href="/sponsors/">Sponsors & Partners</a></li>
+              <li><a href="/faq/">FAQ</a></li>
+              <li><a href="/about/">About VAYUTHON</a></li>
+              <li><a href="/coordinators/">Coordinators & Teams</a></li>
+              <li><a href="/contact/">Contact Us</a></li>
+              <li><a href="/event-feedback/">Share Feedback</a></li>
+              <li><a href="/hackathon-in-guntur/">Hackathon in Guntur</a></li>
+              <li><a href="/hardware-hackathon-india/">Hardware & Robotics Hackathon</a></li>
+              <li><a href="/how-to-register/">How to Register Guide</a></li>
+              <li><a href="/what-to-bring/">What to Bring Checklist</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Column 4: Legal & Policies (Expandable on Small & Medium) -->
+        <div class="footer-nav-col footer-accordion-item">
+          <button type="button" class="footer-accordion-header" aria-expanded="false" aria-controls="footerColPolicies">
+            <div class="footer-col-title-wrap">
+              <span class="col-num">03</span>
+              <span>Policies</span>
+            </div>
+            <svg class="footer-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="footer-accordion-body" id="footerColPolicies">
+            <ul class="footer-col-links">
+              <li><a href="/terms/">Terms & Conditions</a></li>
+              <li><a href="/privacy/">Privacy Policy</a></li>
+              <li><a href="/refunds/">Refunds & Cancellations</a></li>
+              <li><a href="/shipping/">Shipping Policy</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Hidden hook for runtime config test compatibility -->
+        <a href="https://vayuthon.genmitra.com" data-cfg="contact-website" style="display: none;" aria-hidden="true">vayuthon.genmitra.com</a>
+
+      </div>
+
+      <!-- Clean Bottom Strip -->
+      <div class="footer-bottom-strip">
+        <div class="footer-organizer-row">
+          <img src="/genmitra-logo.png" alt="GenMitra Innovations LLP" class="footer-organizer-logo" />
+          <span class="footer-organizer-text" data-cfg="footer-venue">Organized by GenMitra Innovations LLP</span>
+        </div>
+
+        <div class="footer-bottom-right">
+          <span class="footer-copyright">&copy; 2026 VAYUTHON. All rights reserved.</span>
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- Scroll Progress Circular Back-to-Top Button -->
+  <button
+    type="button"
+    id="footerBackToTop"
+    class="scroll-progress-btn"
+    aria-label="Back to top"
+    title="Back to top"
+  >
+    <svg class="progress-ring-svg" width="46" height="46" viewBox="0 0 46 46">
+      <circle
+        class="progress-ring-bg"
+        cx="23"
+        cy="23"
+        r="19"
+        fill="none"
+        stroke-width="3"
+      ></circle>
+      <circle
+        class="progress-ring-fill"
+        id="scrollProgressCircle"
+        cx="23"
+        cy="23"
+        r="19"
+        fill="none"
+        stroke-width="3"
+      ></circle>
+    </svg>
+    <div class="progress-btn-inner">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+        <polyline points="18 15 12 9 6 15"></polyline>
+      </svg>
+      <span class="progress-btn-text">TOP</span>
+    </div>
+  </button>
+
+  <script>
+    // 1. Supabase Auth Hash & Notice Handler (loaded dynamically on auth callbacks)
+    try {
+      if (window.location.hash.includes("access_token") || window.location.hash.includes("error") || window.location.search.includes("error")) {
+        const s = document.createElement("script");
+        s.src = "/scripts/auth-notice.js";
+        s.defer = true;
+        document.head.appendChild(s);
+      }
+    } catch (_) {}
+
+    // 2. Dynamic navigation state: update navigation according to authenticated user and role
+    try {
+      const token = localStorage.getItem('vayuthon_token');
+      const userRaw = localStorage.getItem('vayuthon_user');
+      const dashLink = document.getElementById('nav-dash-link');
+      const dashText = document.getElementById('nav-dash-text');
+      const navBadge = document.getElementById('nav-user-badge');
+      const rolePill = document.getElementById('nav-role-pill');
+      const regBtn = document.querySelector('.nav-action-register');
+      const navSignOutBtn = document.getElementById('navSignOutBtn');
+      const drawerDashLink = document.getElementById('mobileDrawerDashLink');
+      const drawerDashText = document.getElementById('mobileDrawerDashText');
+      const mobileDrawerRegBtn = document.getElementById('mobileDrawerRegBtn');
+      const mobileDrawerUserRow = document.getElementById('mobileDrawerUserRow');
+      const mobileDrawerAvatar = document.getElementById('mobileDrawerAvatar');
+      const mobileDrawerUserName = document.getElementById('mobileDrawerUserName');
+      const mobileDrawerRolePill = document.getElementById('mobileDrawerRolePill');
+      const signOutBtn = document.getElementById('mobileDrawerSignOutBtn');
+
+      if (token) {
+        document.documentElement.classList.add('user-logged-in');
+
+        let role = 'participant';
+        let fullName = 'Builder';
+        try {
+          if (userRaw) {
+            const u = JSON.parse(userRaw);
+            if (u.role) role = u.role;
+            if (u.fullName) fullName = u.fullName;
+          }
+        } catch {}
+
+        const roleConfig: Record<string, { label: string; url: string; badge: string; bg: string; color: string; border: string }> = {
+          admin: { label: 'Admin Panel', url: '/dashboard#admin', badge: 'ADMIN', bg: '#FEE2E2', color: '#DC2626', border: '#FCA5A5' },
+          judge: { label: 'Judge Suite', url: '/dashboard#judge', badge: 'JUDGE', bg: '#EEF2FF', color: '#4F46E5', border: '#C7D2FE' },
+          mentor: { label: 'Mentor Hub', url: '/dashboard#mentor', badge: 'MENTOR', bg: '#FEF3C7', color: '#D97706', border: '#FDE68A' },
+          volunteer: { label: 'Volunteer Desk', url: '/dashboard#volunteer', badge: 'VOLUNTEER', bg: '#F3E8FF', color: '#9333EA', border: '#D8B4FE' },
+          onboarder: { label: 'Onboarder Desk', url: '/dashboard#onboarderOverview', badge: 'ONBOARDER', bg: '#DCFCE7', color: '#15803D', border: '#86EFAC' },
+          coordinator: { label: 'Operations Desk', url: '/dashboard#coordinator', badge: 'COORDINATOR', bg: '#E0F2FE', color: '#0369A1', border: '#7DD3FC' },
+          captain: { label: 'Squad Hub', url: '/dashboard#squad', badge: 'CAPTAIN', bg: '#FFF1EB', color: '#FF5500', border: '#FFD9CC' },
+          participant: { label: 'Builder Hub', url: '/dashboard#squad', badge: 'BUILDER', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
+        };
+
+        const currentCfg = roleConfig[role] || roleConfig.participant;
+
+        // When logged in, hide registration buttons completely (users are already registered & authenticated)
+        if (regBtn) {
+          (regBtn as HTMLElement).style.setProperty('display', 'none', 'important');
+        }
+        if (mobileDrawerRegBtn) {
+          (mobileDrawerRegBtn as HTMLElement).style.setProperty('display', 'none', 'important');
+        }
+
+        if (dashLink && dashText) {
+          dashText.textContent = currentCfg.label;
+          dashLink.setAttribute('href', currentCfg.url);
+          dashLink.classList.remove('btn-builder-white');
+          dashLink.classList.add('btn-builder');
+        }
+
+        if (navBadge && rolePill) {
+          navBadge.style.display = 'inline-flex';
+          rolePill.textContent = currentCfg.badge;
+          rolePill.style.background = currentCfg.bg;
+          rolePill.style.color = currentCfg.color;
+          rolePill.style.border = `1px solid ${currentCfg.border}`;
+        }
+
+        const handleSignOut = () => {
+          localStorage.removeItem('vayuthon_token');
+      for (let queueIndex = sessionStorage.length - 1; queueIndex >= 0; queueIndex--) { const queueName = sessionStorage.key(queueIndex); if (queueName?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(queueName); }
+          localStorage.removeItem('vayuthon_user');
+          document.documentElement.classList.remove('user-logged-in');
+          window.location.href = '/login';
+        };
+
+        if (navSignOutBtn) {
+          navSignOutBtn.style.display = 'inline-flex';
+          navSignOutBtn.onclick = handleSignOut;
+        }
+
+        if (drawerDashLink && drawerDashText) {
+          drawerDashText.textContent = currentCfg.label;
+          drawerDashLink.setAttribute('href', currentCfg.url);
+        }
+
+        if (mobileDrawerUserRow && mobileDrawerRolePill && mobileDrawerUserName && mobileDrawerAvatar) {
+          mobileDrawerUserRow.style.display = 'flex';
+          mobileDrawerUserName.textContent = fullName;
+          mobileDrawerAvatar.textContent = (fullName.charAt(0) || 'B').toUpperCase();
+          mobileDrawerRolePill.textContent = currentCfg.badge;
+          mobileDrawerRolePill.style.background = currentCfg.bg;
+          mobileDrawerRolePill.style.color = currentCfg.color;
+          mobileDrawerRolePill.style.border = `1px solid ${currentCfg.border}`;
+        }
+
+        if (signOutBtn) {
+          signOutBtn.style.display = 'flex';
+          signOutBtn.onclick = handleSignOut;
+        }
+      } else {
+        document.documentElement.classList.remove('user-logged-in');
+
+        if (regBtn) {
+          (regBtn as HTMLElement).style.removeProperty('display');
+        }
+        if (mobileDrawerRegBtn) {
+          (mobileDrawerRegBtn as HTMLElement).style.removeProperty('display');
+        }
+        if (dashLink && dashText) {
+          dashText.textContent = 'Portal Login';
+          dashLink.setAttribute('href', '/login');
+          dashLink.classList.remove('btn-builder');
+          dashLink.classList.add('btn-builder-white');
+        }
+        if (navBadge) {
+          navBadge.style.display = 'none';
+        }
+        if (navSignOutBtn) {
+          navSignOutBtn.style.display = 'none';
+        }
+        if (drawerDashLink && drawerDashText) {
+          drawerDashText.textContent = 'Portal Login';
+          drawerDashLink.setAttribute('href', '/login');
+        }
+        if (mobileDrawerUserRow) {
+          mobileDrawerUserRow.style.display = 'none';
+        }
+        if (signOutBtn) {
+          signOutBtn.style.display = 'none';
+        }
+      }
+    } catch (e) {
+      // safe fallback
+    }
+
+    // 3. Mobile drawer toggle & accessibility controller
+    const mobileBtn = document.getElementById('mobileNavBtn');
+    const mobileDrawer = document.getElementById('mobileDrawer');
+    const mobileOverlay = document.getElementById('mobileDrawerOverlay');
+    const mobileClose = document.getElementById('mobileDrawerClose');
+
+    function openMobileDrawer() {
+      mobileDrawer?.classList.add('open');
+      mobileOverlay?.classList.add('open');
+      mobileBtn?.setAttribute('aria-expanded', 'true');
+      mobileDrawer?.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeMobileDrawer() {
+      mobileDrawer?.classList.remove('open');
+      mobileOverlay?.classList.remove('open');
+      mobileBtn?.setAttribute('aria-expanded', 'false');
+      mobileDrawer?.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    }
+
+    mobileBtn?.addEventListener('click', openMobileDrawer);
+    mobileClose?.addEventListener('click', closeMobileDrawer);
+    mobileOverlay?.addEventListener('click', closeMobileDrawer);
+
+    // Close on Escape key press
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && mobileDrawer?.classList.contains('open')) {
+        closeMobileDrawer();
+      }
+    });
+
+    // Close drawer when any nav link inside is tapped
+    mobileDrawer?.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => {
+        closeMobileDrawer();
+      });
+    });
+
+    // 4. Active Navigation Link Highlighting
+    try {
+      const currentPath = window.location.pathname.replace(/\/$/, '') || '/';
+      const campusPaths = ['/leaderboard', '/colleges', '/partner-colleges', '/awards', '/college-portal'];
+      const morePaths = ['/venue', '/sponsors', '/faq', '/about', '/contact', '/about-the-event'];
+      
+      if (campusPaths.includes(currentPath)) {
+        document.getElementById('campusesDropdownTrigger')?.classList.add('active');
+        const mobileCampBtn = document.getElementById('mobileCampusesAccordionBtn');
+        const mobileCampPanel = document.getElementById('mobileCampusesAccordionPanel');
+        mobileCampBtn?.classList.add('active', 'open');
+        mobileCampPanel?.classList.add('open');
+        mobileCampBtn?.setAttribute('aria-expanded', 'true');
+      }
+      
+      if (morePaths.includes(currentPath)) {
+        document.getElementById('moreDropdownTrigger')?.classList.add('active');
+        const mobileMoreBtn = document.getElementById('mobileMoreAccordionBtn');
+        const mobileMorePanel = document.getElementById('mobileMoreAccordionPanel');
+        mobileMoreBtn?.classList.add('active', 'open');
+        mobileMorePanel?.classList.add('open');
+        mobileMoreBtn?.setAttribute('aria-expanded', 'true');
+      }
+      document.querySelectorAll('.nav-menu a, .mobile-drawer-links a, .dropdown-link, .mobile-drawer-sublinks a').forEach((link) => {
+        const linkPath = link.getAttribute('href')?.replace(/\/$/, '') || '/';
+        if (linkPath === currentPath) {
+          link.classList.add('active');
+        }
+      });
+    } catch (e) {
+      // safe fallback
+    }
+
+    // 5. Desktop Dropdowns Click & Outside Click Controller
+    const campusesTrigger = document.getElementById('campusesDropdownTrigger');
+    const campusesMenu = document.getElementById('campusesDropdownMenu');
+    const moreTrigger = document.getElementById('moreDropdownTrigger');
+    const moreMenu = document.getElementById('moreDropdownMenu');
+
+    campusesTrigger?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      moreMenu?.classList.remove('open');
+      moreTrigger?.setAttribute('aria-expanded', 'false');
+      const isOpen = campusesMenu?.classList.toggle('open');
+      campusesTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
+    moreTrigger?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      campusesMenu?.classList.remove('open');
+      campusesTrigger?.setAttribute('aria-expanded', 'false');
+      const isOpen = moreMenu?.classList.toggle('open');
+      moreTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
+    document.addEventListener('click', (e) => {
+      const target = e.target as Node;
+      if (campusesMenu?.classList.contains('open') && !campusesMenu.contains(target) && target !== campusesTrigger) {
+        campusesMenu.classList.remove('open');
+        campusesTrigger?.setAttribute('aria-expanded', 'false');
+      }
+      if (moreMenu?.classList.contains('open') && !moreMenu.contains(target) && target !== moreTrigger) {
+        moreMenu.classList.remove('open');
+        moreTrigger?.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (campusesMenu?.classList.contains('open')) {
+          campusesMenu.classList.remove('open');
+          campusesTrigger?.setAttribute('aria-expanded', 'false');
+          campusesTrigger?.focus();
+        }
+        if (moreMenu?.classList.contains('open')) {
+          moreMenu.classList.remove('open');
+          moreTrigger?.setAttribute('aria-expanded', 'false');
+          moreTrigger?.focus();
+        }
+      }
+    });
+
+    // 6. Mobile Drawer Accordion Controllers
+    const mobileCampBtn = document.getElementById('mobileCampusesAccordionBtn');
+    const mobileCampPanel = document.getElementById('mobileCampusesAccordionPanel');
+    mobileCampBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = mobileCampPanel?.classList.toggle('open');
+      mobileCampBtn?.classList.toggle('open', isOpen);
+      mobileCampBtn?.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
+    const mobileMoreBtn = document.getElementById('mobileMoreAccordionBtn');
+    const mobileMorePanel = document.getElementById('mobileMoreAccordionPanel');
+    mobileMoreBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = mobileMorePanel?.classList.toggle('open');
+      mobileMoreBtn?.classList.toggle('open', isOpen);
+      mobileMoreBtn?.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
+    // 7. Circular Scroll Progress & Back-to-Top Controller
+    const backToTopBtn = document.getElementById('footerBackToTop');
+    const progressCircle = document.getElementById('scrollProgressCircle') as SVGCircleElement | null;
+    const circleRadius = 19;
+    const circumference = 2 * Math.PI * circleRadius;
+
+    if (progressCircle) {
+      progressCircle.style.strokeDasharray = `${circumference}`;
+      progressCircle.style.strokeDashoffset = `${circumference}`;
+    }
+
+    const updateScrollProgress = () => {
+      const scrollY = window.scrollY || document.documentElement.scrollTop;
+      const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
+
+      if (scrollHeight > 0 && progressCircle) {
+        const progress = Math.min(Math.max(scrollY / scrollHeight, 0), 1);
+        const offset = circumference - progress * circumference;
+        progressCircle.style.strokeDashoffset = `${offset}`;
+      }
+
+      if (backToTopBtn) {
+        if (scrollY > 70) {
+          backToTopBtn.classList.add('visible');
+        } else {
+          backToTopBtn.classList.remove('visible');
+        }
+      }
+    };
+
+    window.addEventListener('scroll', updateScrollProgress, { passive: true });
+    window.addEventListener('resize', updateScrollProgress, { passive: true });
+    updateScrollProgress();
+
+    backToTopBtn?.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+
+    // 8. Footer Accordions for Small & Medium Screens (<= 1024px)
+    const footerAccordionHeaders = document.querySelectorAll('.footer-accordion-header');
+    footerAccordionHeaders.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (window.innerWidth <= 1024) {
+          const item = btn.closest('.footer-accordion-item');
+          const isOpen = item?.classList.toggle('open');
+          btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        }
+      });
+    });
+
+    // 9. Sync Top Live Marquee Ticker
+    import('../utils/content-sync').then(({ syncLayoutTicker }) => {
+      syncLayoutTicker();
+    }).catch(() => {});
+
+    // 10. Live Stream Header Visibility: Show 'LIVE' badge and emphasis only when actively streaming; otherwise 'Live Stream (starts 19 Dec)'
+    try {
+      const navLiveItem = document.getElementById('headerNavLiveItem');
+      const navLiveDot = document.getElementById('headerNavLiveDot');
+      const navLiveText = document.getElementById('headerNavLiveText');
+      const dropdownLiveBadge = document.getElementById('headerDropdownLiveBadge');
+      const dropdownLiveTitle = document.getElementById('headerDropdownLiveTitle');
+      const dropdownLiveIcon = document.getElementById('headerDropdownLiveIcon');
+      const drawerLiveBadge = document.getElementById('mobileDrawerLiveBadge');
+      const drawerLiveText = document.getElementById('mobileDrawerLiveText');
+
+      function updateLiveVisibility(isLive: boolean) {
+        if (isLive) {
+          if (navLiveItem) {
+            navLiveItem.classList.add('is-live');
+            const link = navLiveItem.querySelector('a');
+            if (link) link.style.color = '#DC2626';
+          }
+          if (navLiveDot) navLiveDot.style.display = 'inline-block';
+          if (navLiveText) navLiveText.textContent = 'Live';
+
+          if (dropdownLiveBadge) dropdownLiveBadge.style.display = 'inline-block';
+          if (dropdownLiveTitle) dropdownLiveTitle.textContent = 'Live Stream Broadcast';
+          if (dropdownLiveIcon) dropdownLiveIcon.style.color = '#DC2626';
+
+          if (drawerLiveBadge) drawerLiveBadge.style.display = 'inline-flex';
+          if (drawerLiveText) drawerLiveText.textContent = 'Live Stream';
+        } else {
+          if (navLiveItem) {
+            navLiveItem.classList.remove('is-live');
+            const link = navLiveItem.querySelector('a');
+            if (link) link.style.color = 'var(--text-main)';
+          }
+          if (navLiveDot) navLiveDot.style.display = 'none';
+          if (navLiveText) navLiveText.textContent = 'Live Stream (starts 19 Dec)';
+
+          if (dropdownLiveBadge) dropdownLiveBadge.style.display = 'none';
+          if (dropdownLiveTitle) dropdownLiveTitle.textContent = 'Live Stream (starts 19 Dec)';
+          if (dropdownLiveIcon) dropdownLiveIcon.style.color = '#64748B';
+
+          if (drawerLiveBadge) drawerLiveBadge.style.display = 'none';
+          if (drawerLiveText) drawerLiveText.textContent = 'Live Stream (starts 19 Dec)';
+        }
+      }
+
+      function syncLiveHeaderVisibility() {
+        const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+
+        fetch(`${apiBase}/api/config`, { cache: 'no-cache' })
+          .catch(() => fetch('/api/content/config', { cache: 'no-cache' }))
+          .then((res) => (res && res.ok ? res.json() : null))
+          .then((data) => {
+            const cfg = data?.config || {};
+            const status = String(cfg.live_stream_status || cfg.liveStreamStatus || '').toLowerCase().trim();
+            const url = String(cfg.live_stream_url || cfg.liveStreamUrl || '').trim();
+            const isLive = status === 'live' && url.length > 0;
+            updateLiveVisibility(isLive);
+          })
+          .catch(() => {
+            updateLiveVisibility(false);
+          });
+      }
+
+      // Initial check
+      updateLiveVisibility(false);
+      syncLiveHeaderVisibility();
+      setInterval(syncLiveHeaderVisibility, 20000);
+    } catch (e) {
+      // safe fallback
+    }
+  </script>
+</body>
+</html>

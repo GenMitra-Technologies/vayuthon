@@ -1,0 +1,180 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout 
+  title="Guidelines & Rulebook | VAYUTHON 2026"
+  description="VAYUTHON 2026 rulebook: squad eligibility aged 13+, hardware rules, evaluation rubric, what to bring, and builder checklist."
+>
+  <!-- Page Hero -->
+  <section class="page-hero">
+    <div class="container">
+      <div class="page-hero-eyebrow">
+        <span>// RULEBOOK & BUILDER HANDBOOK</span>
+      </div>
+      <h1 class="page-hero-title">Rules, Eligibility & Checklists</h1>
+      <p class="page-hero-desc">
+        Everything you need to know about participating in VAYUTHON 2026 at Chalapathi University (Mothadaka, Guntur). Review team formation guidelines, development rules, what to bring, and our evaluation rubric.
+      </p>
+
+      <div class="page-quick-stats">
+        <div class="stat-pill">👥 Squads of 1 to 5 Builders</div>
+        <div class="stat-pill">🎓 Open to Everyone Aged 13+</div>
+        <div class="stat-pill">🛡️ 100% IP Ownership</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Guidelines Content -->
+  <section style="padding: 48px 0 80px;">
+    <div class="container">
+      <div style="display: grid; grid-template-columns: 1.8fr 1fr; gap: 36px; align-items: start;">
+        
+        <!-- Left: Rulebook Sections -->
+        <div id="rules-sections-container" style="display: flex; flex-direction: column; gap: 32px;">
+          
+          <!-- 1. Eligibility & Team Formation -->
+          <div class="neo-card">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px;">
+              <span class="badge-tag badge-tag-indigo">SECTION 01</span>
+              <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 800; margin: 0;">Eligibility & Squad Formation</h2>
+            </div>
+            <ul style="list-style: disc; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.6; color: var(--text-body);">
+              <li><strong>Who can participate:</strong> Open to everyone aged 13 and above across India. Participants under 18 require guardian consent (see <a href="/privacy/">privacy policy</a>).</li>
+              <li><strong>Squad Size:</strong> Minimum 1 member (solo builder), maximum 5 members per squad.</li>
+              <li><strong>Flexible Squads Allowed:</strong> Team members do NOT need to belong to the same college, department, or organization. Inter-institutional and cross-organization squads are enthusiastically welcomed!</li>
+              <li><strong>Team Lead:</strong> Every squad must appoint a Team Leader who handles registration, primary communication, and project check-in.</li>
+            </ul>
+          </div>
+
+          <!-- 2. Development, Code & AI Policy -->
+          <div class="neo-card neo-card-accent-orange">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px;">
+              <span class="badge-tag badge-tag-orange">SECTION 02</span>
+              <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 800; margin: 0;">Code, Hardware & AI Usage Policy</h2>
+            </div>
+            <ul style="list-style: disc; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.6; color: var(--text-body);">
+              <li><strong>Fresh Work Rule:</strong> All primary code, circuit wiring, and cad files must be developed during the hackathon period.</li>
+              <li><strong>Open Source Libraries & Packages:</strong> You are free and encouraged to use third-party open source frameworks, SDKs, npm packages, PyPI modules, and cloud APIs.</li>
+              <li><strong>Hardware & Devboards:</strong> Squads must bring their own target hardware (Arduinos, ESP32, Raspberry Pis, sensors, wiring, devboards). Wiring and assembly must be done during the sprint.</li>
+              <li><strong>Generative AI & Coding Tools:</strong> You may use AI coding tools (Copilot, ChatGPT, Claude, Cursor) for syntax assistance, boilerplate, or debugging. During evaluations, judges will verify that your squad understands the core architecture.</li>
+              <li><strong>Version Control:</strong> Every squad must push regular git commits to a public/private GitHub repository throughout the hackathon.</li>
+            </ul>
+          </div>
+
+          <!-- 3. Judging & Evaluation Rubric -->
+          <div class="neo-card">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px;">
+              <span class="badge-tag badge-tag-emerald">SECTION 03</span>
+              <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 800; margin: 0;">Evaluation Rubric & Scoring Weights</h2>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px;">
+              <div style="padding: 16px; background: #F8FAFC; border: 1.5px solid var(--border-light); border-radius: 10px;">
+                <div style="font-family: var(--font-mono); font-size: 22px; font-weight: 800; color: var(--brand-indigo);">30%</div>
+                <div style="font-weight: 700; font-size: 14px; margin-top: 4px;">Technical Feasibility & Execution</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Architecture quality, hardware/software integration, handling edge cases, and code elegance.</div>
+              </div>
+              <div style="padding: 16px; background: #F8FAFC; border: 1.5px solid var(--border-light); border-radius: 10px;">
+                <div style="font-family: var(--font-mono); font-size: 22px; font-weight: 800; color: var(--brand-orange);">25%</div>
+                <div style="font-weight: 700; font-size: 14px; margin-top: 4px;">Originality & Innovation</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Novel approach to the problem vs. standard template clones.</div>
+              </div>
+              <div style="padding: 16px; background: #F8FAFC; border: 1.5px solid var(--border-light); border-radius: 10px;">
+                <div style="font-family: var(--font-mono); font-size: 22px; font-weight: 800; color: #059669;">25%</div>
+                <div style="font-weight: 700; font-size: 14px; margin-top: 4px;">Real-World Practical Impact</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Viability in industry or society, cost efficiency, and scalability of the solution.</div>
+              </div>
+              <div style="padding: 16px; background: #F8FAFC; border: 1.5px solid var(--border-light); border-radius: 10px;">
+                <div style="font-family: var(--font-mono); font-size: 22px; font-weight: 800; color: #7C3AED;">20%</div>
+                <div style="font-weight: 700; font-size: 14px; margin-top: 4px;">Live Demo & Pitch Quality</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Clarity of problem definition, working proof-of-concept, and confident Q&A defense.</div>
+              </div>
+            </div>
+
+            <!-- Additional Checks Note -->
+            <div style="margin-top: 16px; padding: 12px 16px; background: #F8FAFC; border: 1px solid var(--border-light); border-radius: 8px;">
+              <p style="font-size: 13px; color: var(--text-body); margin: 0; line-height: 1.5;">
+                <strong>Note:</strong> In addition to the scoring weights above, additional checks will also be conducted by the evaluation committee during the event.
+              </p>
+            </div>
+          </div>
+
+          <!-- 4. Intellectual Property -->
+          <div class="neo-card">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px;">
+              <span class="badge-tag badge-tag-purple">SECTION 04</span>
+              <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 800; margin: 0;">100% Intellectual Property (IP) Ownership</h2>
+            </div>
+            <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0;">
+              All ideas, code, hardware designs, circuits, and prototypes created at VAYUTHON <strong>remain the 100% sole intellectual property of the participating squad members</strong>. Neither GenMitra Innovations LLP nor Chalapathi University claims any rights, patents, or royalties over your inventions.
+            </p>
+          </div>
+
+        </div>
+
+        <!-- Right: What to Bring Checklist & Quick Rules -->
+        <div style="position: sticky; top: 90px; display: flex; flex-direction: column; gap: 24px;">
+          
+          <!-- What to Bring Checklist -->
+          <div class="neo-card" style="background: #F8FAFC;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+              <h3 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0;">What to Bring Checklist</h3>
+              <span class="badge-tag badge-tag-orange">CHECKLIST</span>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 12px; font-size: 13px;">
+              <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+                <input type="checkbox" checked style="margin-top: 3px; accent-color: var(--brand-orange);" />
+                <span><strong>Laptops & Chargers:</strong> Ensure dev machines have working Wi-Fi (no wired LAN cables supplied).</span>
+              </label>
+              <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+                <input type="checkbox" checked style="margin-top: 3px; accent-color: var(--brand-orange);" />
+                <span><strong>Power Strip / Spike Guard:</strong> 1 extension board per squad is strongly recommended.</span>
+              </label>
+              <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+                <input type="checkbox" checked style="margin-top: 3px; accent-color: var(--brand-orange);" />
+                <span><strong>College Student Photo ID:</strong> Required at check-in for physical identity verification.</span>
+              </label>
+              <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+                <input type="checkbox" style="margin-top: 3px; accent-color: var(--brand-orange);" />
+                <span><strong>Hardware & Microcontrollers:</strong> Bring all devboards, jumper wires, and sensors you plan to use.</span>
+              </label>
+              <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+                <input type="checkbox" style="margin-top: 3px; accent-color: var(--brand-orange);" />
+                <span><strong>Warm Layer / Hoodie:</strong> Workspaces are air-conditioned throughout the night.</span>
+              </label>
+              <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+                <input type="checkbox" style="margin-top: 3px; accent-color: var(--brand-orange);" />
+                <span><strong>Personal Toiletries:</strong> Hand towel, toothbrush, and personal essentials.</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Meals Info Box -->
+          <div class="neo-card" style="border-color: var(--text-main); background: #0B0F19; color: #FFFFFF;">
+            <h4 style="font-family: var(--font-display); font-size: 16px; font-weight: 800; color: #FFFFFF; margin: 0 0 8px;">Meals & Concluding Timing</h4>
+            <p style="font-size: 13px; color: #94A3B8; line-height: 1.5; margin-bottom: 12px;">
+              Lunch and dinner on 19 Dec are provided, included in the squad registration fee. The 24-hour sprint concludes at 9 AM on 20 Dec, followed by finale and awards.
+            </p>
+            <a href="/contact/" class="btn-builder-orange" style="width: 100%; justify-content: center; box-shadow: none;">Contact Helpdesk</a>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <style>
+    @media (max-width: 900px) {
+      div[style*="grid-template-columns: 1.8fr 1fr"] {
+        grid-template-columns: 1fr !important;
+      }
+    }
+  </style>
+
+  <script>
+    import { syncGuidelinesRules } from '../utils/content-sync';
+    syncGuidelinesRules('rules-sections-container');
+  </script>
+</Layout>

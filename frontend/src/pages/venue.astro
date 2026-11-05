@@ -33,13 +33,13 @@ const venueStructuredData = {
       </div>
       <h1 class="page-hero-title">Venue & Travel Guide</h1>
       <p class="page-hero-desc">
-        Chalapathi University, Mothadaka, Guntur, Andhra Pradesh. Review transit directions from major regional hubs, campus connectivity, and meal details for the 24-hour sprint.
+        Chalapathi University, Mothadaka, Guntur, Andhra Pradesh. Review transit directions from major regional hubs and campus connectivity for the 24-hour sprint.
       </p>
 
       <div class="page-quick-stats">
         <div class="stat-pill">📍 Mothadaka, Guntur, Andhra Pradesh</div>
         <div class="stat-pill">📶 Wi-Fi Access Provided (No LAN)</div>
-        <div class="stat-pill">🍽️ Lunch & Dinner on 19 Dec Provided</div>
+        {false && (<div class="stat-pill">🍽️ Lunch & Dinner on 19 Dec Provided</div>)}
       </div>
     </div>
   </section>
@@ -106,12 +106,12 @@ const venueStructuredData = {
                 <strong style="color: #FFFFFF;">Campus Wi-Fi Only:</strong> Dual-band wireless internet is provided for all squads. Note that <strong>no wired LAN cables</strong> are supplied, so ensure your dev laptops have working Wi-Fi. Wi-Fi credentials and passkeys are securely accessible inside the <a href="/dashboard#network" style="color: var(--brand-orange); text-decoration: underline; font-weight: 700; margin-left: 4px;">Participant Dashboard &rarr;</a>
               </div>
             </div>
-            <div style="display: flex; gap: 10px; align-items: flex-start;">
+            {false && (<div style="display: flex; gap: 10px; align-items: flex-start;">
               <span style="color: var(--brand-orange); font-size: 16px;">🍽️</span>
               <div>
                 <strong style="color: #FFFFFF;">Meals:</strong> Lunch and dinner on 19 Dec are provided. The sprint concludes at 9 AM on 20 Dec, followed by finale and awards.
               </div>
-            </div>
+            </div>)}
             <div style="display: flex; gap: 10px; align-items: flex-start;">
               <span style="color: #34D399; font-size: 16px;">⏱️</span>
               <div>
@@ -167,17 +167,17 @@ const venueStructuredData = {
         </div>
       </div>
 
-      <!-- Food & Stay Policy Summary -->
+      <!-- Preserved information is excluded from public output. -->
       <div class="neo-card" style="background: #F8FAFC;">
         <h3 style="font-family: var(--font-display); font-size: 18px; font-weight: 800; margin-bottom: 12px;">
-          Meals and Stay Details
+          Event and Stay Details
         </h3>
         <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0 0 10px;">
           The 24-hour sprint runs from 9 AM on 19 Dec to 9 AM on 20 Dec, followed by finale and awards.
         </p>
-        <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0 0 10px;">
+        {false && (<p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0 0 10px;">
           <strong>Meals Policy:</strong> Lunch and dinner on 19 Dec are provided, included in the squad registration fee.
-        </p>
+        </p>)}
         <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0;">
           <strong>Accommodation Policy:</strong> Available only for outstation participants; contact the helpdesk to request it. Workspace seating is provided throughout the 24-hour sprint.
         </p>

@@ -78,7 +78,7 @@ import Layout from '../layouts/Layout.astro';
             Lunch & Mentorship Evaluation
           </h3>
           <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0;">
-            Lunch provided for all participants. Mentors conduct rounds to inspect chosen architectures, provide feasibility feedback, and help squads scope their deliverables.
+            Mentors conduct rounds to inspect chosen architectures, provide feasibility feedback, and help squads scope their deliverables.
           </p>
         </div>
 
@@ -131,14 +131,14 @@ import Layout from '../layouts/Layout.astro';
 
       </div>
 
-      <!-- Meal & Stay Clarification Box -->
+      <!-- Preserved information is excluded from public output. -->
       <div class="neo-card schedule-footnote" style="margin-top: 36px; background: #F8FAFC;">
         <h4 style="font-family: var(--font-display); font-size: 16px; font-weight: 800; margin: 0 0 10px;">
-          Important Note Regarding Meals & Concluding Time
+          Important Note Regarding Concluding Time
         </h4>
         <ul style="list-style: disc; padding-left: 20px; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--text-body);">
           <li><strong>Event Duration:</strong> 24-hour sprint, 9 AM on 19 Dec to 9 AM on 20 Dec, followed by finale and awards.</li>
-          <li><strong>Meals Provided:</strong> Lunch and dinner on 19 Dec are provided.</li>
+          {false && (<li><strong>Meals Provided:</strong> Lunch and dinner on 19 Dec are provided.</li>)}
           <li><strong>20 Dec Morning:</strong> Reserved for final review, prize distribution, and valedictory; the event wraps up in the morning.</li>
         </ul>
       </div>
