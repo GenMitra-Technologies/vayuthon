@@ -61,6 +61,11 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
   const [colleges, setColleges] = useState<College[]>([]);
   const [collegeFilter, setCollegeFilter] = useState<'all' | 'approved' | 'pending'>('all');
   const [collegeSearch, setCollegeSearch] = useState('');
+  const [collegePage, setCollegePage] = useState(1);
+  const [pipelinePage, setPipelinePage] = useState(1);
+  const [analyticsPage, setAnalyticsPage] = useState(1);
+  const [registrationsPage, setRegistrationsPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -490,6 +495,95 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
     return matchesFilter && matchesSearch;
   });
 
+  const totalCollegePages = Math.max(1, Math.ceil(filteredColleges.length / PAGE_SIZE));
+  const currentCollegePage = Math.min(collegePage, totalCollegePages);
+  const paginatedColleges = filteredColleges.slice(
+    (currentCollegePage - 1) * PAGE_SIZE,
+    currentCollegePage * PAGE_SIZE
+  );
+
+  const totalPipelinePages = Math.max(1, Math.ceil(colleges.length / PAGE_SIZE));
+  const currentPipelinePage = Math.min(pipelinePage, totalPipelinePages);
+  const paginatedPipeline = colleges.slice(
+    (currentPipelinePage - 1) * PAGE_SIZE,
+    currentPipelinePage * PAGE_SIZE
+  );
+
+  const totalAnalyticsPages = Math.max(1, Math.ceil(internalRankings.length / PAGE_SIZE));
+  const currentAnalyticsPage = Math.min(analyticsPage, totalAnalyticsPages);
+  const paginatedAnalytics = internalRankings.slice(
+    (currentAnalyticsPage - 1) * PAGE_SIZE,
+    currentAnalyticsPage * PAGE_SIZE
+  );
+
+  const totalRegistrationsPages = Math.max(1, Math.ceil(participants.length / PAGE_SIZE));
+  const currentRegistrationsPage = Math.min(registrationsPage, totalRegistrationsPages);
+  const paginatedParticipants = participants.slice(
+    (currentRegistrationsPage - 1) * PAGE_SIZE,
+    currentRegistrationsPage * PAGE_SIZE
+  );
+
+  const renderPagination = (
+    current: number,
+    total: number,
+    count: number,
+    label: string,
+    onPage: (p: number) => void
+  ) => {
+    if (count === 0) return null;
+    return (
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginTop: '16px',
+          flexWrap: 'wrap',
+          gap: '10px',
+        }}
+      >
+        <div style={{ fontSize: '12.5px', color: '#64748B', fontWeight: 600 }}>
+          Showing {(current - 1) * PAGE_SIZE + 1}–{Math.min(current * PAGE_SIZE, count)} of {count} {label}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            disabled={current <= 1}
+            onClick={() => onPage(Math.max(1, current - 1))}
+            className="btn-builder-white"
+            style={{
+              padding: '6px 12px',
+              fontSize: '12px',
+              cursor: current <= 1 ? 'not-allowed' : 'pointer',
+              opacity: current <= 1 ? 0.5 : 1,
+              fontWeight: 700,
+            }}
+          >
+            ← Previous
+          </button>
+          <span style={{ fontSize: '12px', fontWeight: 700, padding: '0 6px', color: '#0B0F19' }}>
+            Page {current} of {total}
+          </span>
+          <button
+            type="button"
+            disabled={current >= total}
+            onClick={() => onPage(Math.min(total, current + 1))}
+            className="btn-builder-white"
+            style={{
+              padding: '6px 12px',
+              fontSize: '12px',
+              cursor: current >= total ? 'not-allowed' : 'pointer',
+              opacity: current >= total ? 0.5 : 1,
+              fontWeight: 700,
+            }}
+          >
+            Next →
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div style={{ padding: '4px 0' }}>
       {/* Status banner */}
@@ -615,7 +709,10 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 <button
                   key={filter}
                   type="button"
-                  onClick={() => setCollegeFilter(filter)}
+                  onClick={() => {
+                    setCollegeFilter(filter);
+                    setCollegePage(1);
+                  }}
                   style={{
                     padding: '6px 12px',
                     fontSize: '12px',
@@ -638,7 +735,10 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 type="text"
                 placeholder="Search colleges..."
                 value={collegeSearch}
-                onChange={(e) => setCollegeSearch(e.target.value)}
+                onChange={(e) => {
+                  setCollegeSearch(e.target.value);
+                  setCollegePage(1);
+                }}
                 className="form-input"
                 style={{ width: '100%', padding: '6px 10px', fontSize: '13px' }}
               />
@@ -657,50 +757,59 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 </tr>
               </thead>
               <tbody>
-                {filteredColleges.map((col) => (
-                  <tr key={col.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}>
-                    <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0B0F19' }}>{col.name}</td>
-                    <td style={{ padding: '12px 14px', color: '#64748B' }}>{[col.city, col.state].filter(Boolean).join(', ') || '—'}</td>
-                    <td style={{ padding: '12px 14px', textAlign: 'center' }}>{col.sizeCategory?.toUpperCase() || '—'}</td>
-                    <td style={{ padding: '12px 14px', textAlign: 'center' }}>
-                      <span
-                        style={{
-                          fontSize: '10.5px',
-                          fontWeight: 800,
-                          padding: '2px 8px',
-                          borderRadius: '4px',
-                          background: col.status === 'approved' ? '#ECFDF5' : '#FEF3C7',
-                          color: col.status === 'approved' ? '#047857' : '#B45309',
-                        }}
-                      >
-                        {col.status.toUpperCase()}
-                      </span>
-                    </td>
-                    <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                      {col.status === 'pending' && (
-                        <button
-                          type="button"
-                          onClick={() => handleApproveCollege(col)}
-                          className="btn-builder-orange"
-                          style={{ fontSize: '11px', padding: '4px 8px', marginRight: '6px', cursor: 'pointer' }}
-                        >
-                          Approve
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setEditingCollege(col)}
-                        className="btn-builder-white"
-                        style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
-                      >
-                        Edit
-                      </button>
+                {filteredColleges.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                      No colleges found matching "{collegeFilter}"{collegeSearch.trim() ? ` with "${collegeSearch.trim()}"` : ''}.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  paginatedColleges.map((col) => (
+                    <tr key={col.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}>
+                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0B0F19' }}>{col.name}</td>
+                      <td style={{ padding: '12px 14px', color: '#64748B' }}>{[col.city, col.state].filter(Boolean).join(', ') || '—'}</td>
+                      <td style={{ padding: '12px 14px', textAlign: 'center' }}>{col.sizeCategory?.toUpperCase() || '—'}</td>
+                      <td style={{ padding: '12px 14px', textAlign: 'center' }}>
+                        <span
+                          style={{
+                            fontSize: '10.5px',
+                            fontWeight: 800,
+                            padding: '2px 8px',
+                            borderRadius: '4px',
+                            background: col.status === 'approved' ? '#ECFDF5' : '#FEF3C7',
+                            color: col.status === 'approved' ? '#047857' : '#B45309',
+                          }}
+                        >
+                          {col.status.toUpperCase()}
+                        </span>
+                      </td>
+                      <td style={{ padding: '12px 14px', textAlign: 'right' }}>
+                        {col.status === 'pending' && (
+                          <button
+                            type="button"
+                            onClick={() => handleApproveCollege(col)}
+                            className="btn-builder-orange"
+                            style={{ fontSize: '11px', padding: '4px 8px', marginRight: '6px', cursor: 'pointer' }}
+                          >
+                            Approve
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditingCollege(col)}
+                          className="btn-builder-white"
+                          style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
+                        >
+                          Edit
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
+          {renderPagination(currentCollegePage, totalCollegePages, filteredColleges.length, 'colleges', setCollegePage)}
         </div>
       )}
 
@@ -738,75 +847,84 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 </tr>
               </thead>
               <tbody>
-                {colleges.map((col) => (
-                  <tr key={col.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
-                    <td style={{ padding: '12px 14px' }}>
-                      <strong style={{ color: '#0B0F19' }}>{col.name}</strong>
-                      <div style={{ fontSize: '11px', color: '#64748B' }}>{[col.city, col.state].filter(Boolean).join(', ')}</div>
-                    </td>
-                    <td style={{ padding: '12px 14px' }}>
-                      <select
-                        value={col.partnerStatus || 'interested'}
-                        onChange={(e) => handleUpdatePartnerStatus(col.id, e.target.value)}
-                        style={{ fontSize: '11.5px', padding: '4px 6px', borderRadius: '4px', border: '1px solid #CBD5E1', background: '#FFFFFF' }}
-                      >
-                        <option value="interested">Interested</option>
-                        <option value="onboarding">Onboarding</option>
-                        <option value="confirmed">Confirmed</option>
-                        <option value="declined">Declined</option>
-                      </select>
-                    </td>
-                    <td style={{ padding: '12px 14px' }}>
-                      <div style={{ fontWeight: 600, color: '#0B0F19' }}>{col.coordinatorName || '—'}</div>
-                      <div style={{ fontSize: '11px', color: '#64748B' }}>
-                        {col.coordinatorEmail} {col.coordinatorPhone && `• ${col.coordinatorPhone}`}
-                      </div>
-                    </td>
-                    <td style={{ padding: '12px 14px', textAlign: 'center' }}>
-                      <span style={{ fontSize: '11px', fontWeight: 800, color: col.circularIssued ? '#047857' : '#94A3B8' }}>
-                        {col.circularIssued ? '✓ Issued' : 'Pending'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '12px 14px', textAlign: 'center' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleKitSent(col)}
-                        style={{
-                          fontSize: '11px',
-                          padding: '3px 8px',
-                          borderRadius: '4px',
-                          border: '1px solid #CBD5E1',
-                          background: col.kitSent ? '#ECFDF5' : '#FFFFFF',
-                          color: col.kitSent ? '#047857' : '#475569',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {col.kitSent ? '✓ Sent' : 'Mark Sent'}
-                      </button>
-                    </td>
-                    <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                      {col.coordinatorEmail ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
-                            navigator.clipboard.writeText(`${origin}/college-portal`);
-                            setStatusMsg({ type: 'success', text: `Copied portal sign-in link for ${col.name}!` });
-                          }}
-                          className="btn-builder-white"
-                          style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
-                        >
-                          📋 Copy Portal Link
-                        </button>
-                      ) : (
-                        <span style={{ fontSize: '11px', color: '#94A3B8' }}>No SPOC email</span>
-                      )}
+                {colleges.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                      No colleges in partner pipeline.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  paginatedPipeline.map((col) => (
+                    <tr key={col.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
+                      <td style={{ padding: '12px 14px' }}>
+                        <strong style={{ color: '#0B0F19' }}>{col.name}</strong>
+                        <div style={{ fontSize: '11px', color: '#64748B' }}>{[col.city, col.state].filter(Boolean).join(', ')}</div>
+                      </td>
+                      <td style={{ padding: '12px 14px' }}>
+                        <select
+                          value={col.partnerStatus || 'interested'}
+                          onChange={(e) => handleUpdatePartnerStatus(col.id, e.target.value)}
+                          style={{ fontSize: '11.5px', padding: '4px 6px', borderRadius: '4px', border: '1px solid #CBD5E1', background: '#FFFFFF' }}
+                        >
+                          <option value="interested">Interested</option>
+                          <option value="onboarding">Onboarding</option>
+                          <option value="confirmed">Confirmed</option>
+                          <option value="declined">Declined</option>
+                        </select>
+                      </td>
+                      <td style={{ padding: '12px 14px' }}>
+                        <div style={{ fontWeight: 600, color: '#0B0F19' }}>{col.coordinatorName || '—'}</div>
+                        <div style={{ fontSize: '11px', color: '#64748B' }}>
+                          {col.coordinatorEmail} {col.coordinatorPhone && `• ${col.coordinatorPhone}`}
+                        </div>
+                      </td>
+                      <td style={{ padding: '12px 14px', textAlign: 'center' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, color: col.circularIssued ? '#047857' : '#94A3B8' }}>
+                          {col.circularIssued ? '✓ Issued' : 'Pending'}
+                        </span>
+                      </td>
+                      <td style={{ padding: '12px 14px', textAlign: 'center' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleKitSent(col)}
+                          style={{
+                            fontSize: '11px',
+                            padding: '3px 8px',
+                            borderRadius: '4px',
+                            border: '1px solid #CBD5E1',
+                            background: col.kitSent ? '#ECFDF5' : '#FFFFFF',
+                            color: col.kitSent ? '#047857' : '#475569',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {col.kitSent ? '✓ Sent' : 'Mark Sent'}
+                        </button>
+                      </td>
+                      <td style={{ padding: '12px 14px', textAlign: 'right' }}>
+                        {col.coordinatorEmail ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
+                              navigator.clipboard.writeText(`${origin}/college-portal`);
+                              setStatusMsg({ type: 'success', text: `Copied portal sign-in link for ${col.name}!` });
+                            }}
+                            className="btn-builder-white"
+                            style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
+                          >
+                            📋 Copy Portal Link
+                          </button>
+                        ) : (
+                          <span style={{ fontSize: '11px', color: '#94A3B8' }}>No SPOC email</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
+          {renderPagination(currentPipelinePage, totalPipelinePages, colleges.length, 'pipeline colleges', setPipelinePage)}
         </div>
       )}
 
@@ -1014,21 +1132,30 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 </tr>
               </thead>
               <tbody>
-                {internalRankings.map((r) => (
-                  <tr key={r.collegeId} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}>
-                    <td style={{ padding: '12px 14px', fontWeight: 800 }}>#{r.rank}</td>
-                    <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0B0F19' }}>
-                      {r.collegeName}
-                      <span style={{ fontSize: '11px', color: '#64748B', display: 'block' }}>{[r.city, r.state].filter(Boolean).join(', ')}</span>
+                {internalRankings.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                      No internal ranking records calculated yet.
                     </td>
-                    <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 600, color: '#059669' }}>{r.verifiedCount}</td>
-                    <td style={{ padding: '12px 14px', textAlign: 'center' }}>{r.perCapita !== undefined ? r.perCapita.toFixed(2) : '—'}</td>
-                    <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 800, color: '#FF5500' }}>{r.score}</td>
                   </tr>
-                ))}
+                ) : (
+                  paginatedAnalytics.map((r) => (
+                    <tr key={r.collegeId} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}>
+                      <td style={{ padding: '12px 14px', fontWeight: 800 }}>#{r.rank}</td>
+                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0B0F19' }}>
+                        {r.collegeName}
+                        <span style={{ fontSize: '11px', color: '#64748B', display: 'block' }}>{[r.city, r.state].filter(Boolean).join(', ')}</span>
+                      </td>
+                      <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 600, color: '#059669' }}>{r.verifiedCount}</td>
+                      <td style={{ padding: '12px 14px', textAlign: 'center' }}>{r.perCapita !== undefined ? r.perCapita.toFixed(2) : '—'}</td>
+                      <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 800, color: '#FF5500' }}>{r.score}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
+          {renderPagination(currentAnalyticsPage, totalAnalyticsPages, internalRankings.length, 'ranked colleges', setAnalyticsPage)}
         </div>
       )}
 
@@ -1046,24 +1173,33 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 </tr>
               </thead>
               <tbody>
-                {participants.slice(0, 50).map((p) => (
-                  <tr key={p.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
-                    <td style={{ padding: '10px 14px' }}>
-                      <strong>{p.name}</strong>
-                      <div style={{ fontSize: '11px', color: '#64748B' }}>{p.email}</div>
-                    </td>
-                    <td style={{ padding: '10px 14px', color: '#334155' }}>{p.college || '—'}</td>
-                    <td style={{ padding: '10px 14px', color: '#64748B' }}>{p.teamName || '—'}</td>
-                    <td style={{ padding: '10px 14px', textAlign: 'center' }}>
-                      <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px', background: '#ECFDF5', color: '#047857' }}>
-                        {(p.verification_status || 'verified').toUpperCase()}
-                      </span>
+                {participants.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                      No participants found.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  paginatedParticipants.map((p) => (
+                    <tr key={p.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
+                      <td style={{ padding: '10px 14px' }}>
+                        <strong>{p.name}</strong>
+                        <div style={{ fontSize: '11px', color: '#64748B' }}>{p.email}</div>
+                      </td>
+                      <td style={{ padding: '10px 14px', color: '#334155' }}>{p.college || '—'}</td>
+                      <td style={{ padding: '10px 14px', color: '#64748B' }}>{p.teamName || '—'}</td>
+                      <td style={{ padding: '10px 14px', textAlign: 'center' }}>
+                        <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px', background: '#ECFDF5', color: '#047857' }}>
+                          {(p.verification_status || 'verified').toUpperCase()}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
+          {renderPagination(currentRegistrationsPage, totalRegistrationsPages, participants.length, 'participants', setRegistrationsPage)}
         </div>
       )}
 

@@ -497,15 +497,40 @@ export default function CollegePrivatePortal() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
               {/* Circular Draft */}
               <div style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '10px', padding: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <strong style={{ fontSize: '13px', color: '#0B0F19' }}>📜 Official OD Circular Note:</strong>
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(portalData.circularKit?.circular_draft || '', 'circular')}
-                    style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
-                  >
-                    {copyStatus === 'circular' ? '✓ Copied' : '📋 Copy Draft'}
-                  </button>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+                  <div>
+                    <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
+                      📜 OD Circular Draft — Review Before Issuing
+                    </h4>
+                    <span style={{ fontSize: '11px', color: '#64748B' }}>
+                      Customized institutional approval draft for your campus leadership
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <a
+                      href={`data:text/plain;charset=utf-8,${encodeURIComponent(portalData.circularKit?.circular_draft || '')}`}
+                      download="vayuthon-od-circular-draft.txt"
+                      className="btn-builder-white"
+                      style={{
+                        padding: '4px 10px',
+                        fontSize: '11px',
+                        textDecoration: 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontWeight: 700,
+                      }}
+                    >
+                      📥 Download Draft
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(portalData.circularKit?.circular_draft || '', 'circular')}
+                      style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      {copyStatus === 'circular' ? '✓ Copied' : '📋 Copy Draft'}
+                    </button>
+                  </div>
                 </div>
                 <textarea
                   readOnly

@@ -182,34 +182,16 @@ export default function PartnerOnboardingForm() {
             </p>
           </div>
 
-          <p role="status">Application submitted for review. After approval, an administrator will create your Institution SPOC account and share sign-in instructions.</p>
-          {/* Circular Draft Box */}
-          <div style={{ background: '#F8FAFC', border: '1.5px solid #CBD5E1', borderRadius: '12px', padding: '20px', marginBottom: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <h3 style={{ fontSize: '14px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
-                📜 OD Circular Draft — Review Before Issuing
-              </h3>
-              <a
-                href={`data:text/plain;charset=utf-8,${encodeURIComponent(successData.circularKit?.circular_draft || '')}`}
-                download="vayuthon-od-circular-draft.txt"
-                className="btn-builder-white"
-                style={{ padding: '6px 12px', fontSize: '11.5px' }}
-              >Download draft</a>
-              <button
-                type="button"
-                onClick={() => copyToClipboard(successData.circularKit?.circular_draft || '', 'circular')}
-                className="btn-builder-white"
-                style={{ padding: '6px 12px', fontSize: '11.5px', cursor: 'pointer' }}
-              >
-                {copyStatus === 'circular' ? '✓ Copied' : '📋 Copy Text'}
-              </button>
-            </div>
-            <textarea
-              readOnly
-              rows={6}
-              value={successData.circularKit?.circular_draft || ''}
-              style={{ width: '100%', fontSize: '12px', fontFamily: 'monospace', padding: '10px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#334155' }}
-            />
+          <div style={{ background: '#F0FDF4', border: '1.5px solid #86EFAC', borderRadius: '12px', padding: '20px', marginBottom: '24px', textAlign: 'left' }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#166534', margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span>🔒</span> Institutional SPOC Dashboard & OD Circular Access
+            </h3>
+            <p role="status" style={{ margin: '0 0 10px', fontSize: '13px', color: '#15803D', lineHeight: 1.5 }}>
+              Application submitted for review. For institutional governance and integrity, official On-Duty (OD) Circular Drafts, student rosters, and broadcast packs are non-public.
+            </p>
+            <p style={{ margin: 0, fontSize: '13px', color: '#166534', lineHeight: 1.5 }}>
+              After administrative approval, an organizer will provision your <strong>Institution SPOC Dashboard</strong> account and share secure sign-in instructions. You can then review, customize, and issue your official OD Circular from within your private coordinator dashboard.
+            </p>
           </div>
 
         </div>

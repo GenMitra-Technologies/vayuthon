@@ -13,24 +13,30 @@ export default function PartnerCollegeDirectory() {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
     const api = ((window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || '').replace(/\/+$/, '');
-    const path = '/api/leaderboard?scope=overall&limit=10';
     setStatus('loading');
     let disposed = false;
     (async () => {
       try {
         let response: Response;
         try {
-          response = await fetch(`${api}${path}`, { signal: controller.signal });
+          response = await fetch(`${api}/api/colleges/partner-wall`, { signal: controller.signal });
           if (!response.ok) throw new Error('Request failed');
         } catch (error) {
-          if (!api || controller.signal.aborted) throw error;
-          response = await fetch(path, { signal: controller.signal });
+          if (controller.signal.aborted) throw error;
+          try {
+            response = await fetch(`${api}/api/leaderboard?scope=overall`, { signal: controller.signal });
+            if (!response.ok) throw new Error('Request failed');
+          } catch (innerError) {
+            if (controller.signal.aborted) throw innerError;
+            response = await fetch('/api/colleges/partner-wall', { signal: controller.signal });
+          }
         }
         if (!response.ok) throw new Error('Request failed');
         const data = await response.json();
-        if (!data.success || !Array.isArray(data.partnerWall)) throw new Error('Invalid directory');
+        const list = Array.isArray(data.colleges) ? data.colleges : Array.isArray(data.partnerWall) ? data.partnerWall : [];
+        if (!data.success) throw new Error('Invalid directory');
         if (controller.signal.aborted) return;
-        setColleges([...data.partnerWall].sort((a, b) => a.name.localeCompare(b.name)));
+        setColleges([...list].sort((a, b) => a.name.localeCompare(b.name)));
         setStatus('ready');
       } catch { if (!disposed) setStatus('error'); }
       finally { clearTimeout(timeout); }
