@@ -1,3 +1,5 @@
+import CollegePagination from './CollegePagination';
+import './spotlight.css';
 import React, { useState, useEffect, useMemo, useRef, Component, type ReactNode } from 'react';
 
 export interface LeaderboardRow {
@@ -86,8 +88,9 @@ function LeaderboardViewContent() {
   const [scope, setScope] = useState<'overall' | 'large' | 'small' | 'per_capita' | 'rising' | 'theme'>('overall');
   const [selectedTheme, setSelectedTheme] = useState('Open Innovation');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [rows, setRows] = useState<LeaderboardRow[]>([]);
-  const [partnerWall, setPartnerWall] = useState<PartnerWallCollege[]>([]);
   const [spotlightCollege, setSpotlightCollege] = useState<SpotlightCollege | null>(null);
   const [displayMode, setDisplayMode] = useState<'recognition' | 'full_ranking'>('recognition');
   const [displayLabel, setDisplayLabel] = useState('Campus Spotlight');
@@ -102,7 +105,6 @@ function LeaderboardViewContent() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [copiedCollegeId, setCopiedCollegeId] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [partnerWallFilter, setPartnerWallFilter] = useState('');
 
   const apiBase = (
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
@@ -118,7 +120,7 @@ function LeaderboardViewContent() {
     setLoading(true);
     setLoadError('');
     try {
-      let queryPath = `/api/leaderboard?scope=${scope}`;
+      let queryPath = `/api/leaderboard?scope=${scope}&limit=10&offset=${(page - 1) * 10}`;
       if (scope === 'theme') {
         queryPath += `&theme=${encodeURIComponent(selectedTheme)}`;
       }
@@ -151,8 +153,19 @@ function LeaderboardViewContent() {
       const data = await res.json();
       if (!data.success || !Array.isArray(data.rankings)) throw new Error('Could not load campus spotlight.');
       if (rankingsRequest.current !== controller) return;
-      setRows(data.rankings);
-      setPartnerWall(Array.isArray(data.partnerWall) ? data.partnerWall : []);
+      setTotal(Number.isFinite(data.total) ? data.total : data.rankings.length);
+      setRows(data.rankings.slice(0, 10).map((row: any) => ({
+        rank: row.rank,
+        collegeId: row.college_id ?? row.collegeId,
+        collegeName: row.college_name ?? row.collegeName,
+        city: row.city, state: row.state,
+        logoUrl: row.logo_url ?? row.logoUrl,
+        sizeCategory: row.size_category ?? row.sizeCategory,
+        verifiedCount: row.verified_participants ?? row.verifiedCount ?? 0,
+        score: row.score ?? 0,
+        perCapita: row.per_capita ?? row.perCapita,
+        tierBadge: row.tier_badge ?? row.tierBadge,
+      })));
       setSpotlightCollege(data.spotlightCollege || null);
       setDisplayMode(data.publicDisplayMode || data.displayMode || 'recognition');
       setDisplayLabel(data.publicDisplayLabel || data.displayLabel || 'Campus Spotlight');
@@ -180,7 +193,7 @@ function LeaderboardViewContent() {
       rankingsRequest.current?.abort();
       rankingsRequest.current = null;
     };
-  }, [scope, selectedTheme, search]);
+  }, [scope, selectedTheme, search, page]);
 
   // Read URL query params for ?college=<id> on initial load
   useEffect(() => {
@@ -215,7 +228,14 @@ function LeaderboardViewContent() {
       if (res.ok) {
         const data = await res.json();
         if (data.success && data.detail) {
-          setActiveCollegeDetail(data.detail);
+          const detail = data.detail;
+          setActiveCollegeDetail({
+            ...detail,
+            ranks: detail.ranks ?? { overall: detail.rank_overall, sizeCategory: detail.rank_size, perCapita: detail.rank_per_capita },
+            stats: detail.stats ?? { verifiedParticipants: detail.verified_participants ?? 0, score: detail.total_score ?? 0, perCapita: detail.per_capita, nextRankPointsNeeded: detail.points_to_next_rank ?? 0 },
+            themeBreakdown: detail.theme_breakdown ?? detail.themeBreakdown ?? {},
+            recognitionStatus: detail.recognition_status ?? detail.recognitionStatus,
+          });
         }
       }
     } catch (err) {
@@ -256,34 +276,14 @@ function LeaderboardViewContent() {
     }
   };
 
-  // Milestone metric: total verified builders across spotlighted colleges
-  const totalBuilders = useMemo(() => {
-    return rows.reduce((acc, curr) => acc + (curr.verifiedCount || 0), 0);
-  }, [rows]);
-
-  const milestoneTarget = 500;
-  const milestonePct = Math.min(100, Math.round((totalBuilders / milestoneTarget) * 100));
-
-  // Filtered partner wall
-  const filteredPartnerWall = useMemo(() => {
-    if (!partnerWallFilter.trim()) return partnerWall;
-    const q = partnerWallFilter.toLowerCase();
-    return partnerWall.filter(
-      (c) =>
-        (c.name || '').toLowerCase().includes(q) ||
-        (c.city && c.city.toLowerCase().includes(q)) ||
-        (c.state && c.state.toLowerCase().includes(q))
-    );
-  }, [partnerWall, partnerWallFilter]);
-
   const renderRankOrTier = (row: LeaderboardRow) => {
-    if (!showRankNumbersInTop10 && row.tierBadge) {
+    if (!showRankNumbersInTop10) {
       const colors: Record<string, { bg: string; text: string; border: string }> = {
         'Premier Leader': { bg: '#FEF3C7', text: '#B45309', border: '#FDE68A' },
         'Spotlight Campus': { bg: '#EEF2FF', text: '#4338CA', border: '#C7D2FE' },
         'Distinguished Campus': { bg: '#ECFDF5', text: '#047857', border: '#A7F3D0' },
       };
-      const style = colors[row.tierBadge] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
+      const style = colors[row.tierBadge || 'Top 10 Campus'] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
       return (
         <span
           style={{
@@ -299,7 +299,7 @@ function LeaderboardViewContent() {
             whiteSpace: 'nowrap',
           }}
         >
-          {row.tierBadge}
+          {row.tierBadge || 'Top 10 Campus'}
         </span>
       );
     }
@@ -310,26 +310,8 @@ function LeaderboardViewContent() {
     return <span style={{ color: '#0B0F19', fontWeight: 800 }}>#{row.rank || '—'}</span>;
   };
 
-  const renderRankChange = (delta?: number | 'new' | null) => {
-    if (delta === 'new') {
-      return (
-        <span style={{ fontSize: '10px', fontWeight: 800, color: '#4F46E5', background: '#EEF2FF', padding: '1px 5px', borderRadius: '4px' }}>
-          NEW
-        </span>
-      );
-    }
-    if (typeof delta === 'number' && delta > 0) {
-      return (
-        <span style={{ fontSize: '11px', fontWeight: 800, color: '#059669', display: 'inline-flex', alignItems: 'center' }}>
-          ▲ +{delta}
-        </span>
-      );
-    }
-    return <span style={{ color: '#94A3B8', fontSize: '11px' }}>—</span>;
-  };
-
   return (
-    <div style={{ maxWidth: '1140px', margin: '0 auto', padding: '36px 16px 80px' }}>
+    <div className="campus-spotlight" style={{ maxWidth: '1140px', margin: '0 auto', padding: '36px 16px 80px' }}>
       {/* Hero Header */}
       <div style={{ textAlign: 'center', marginBottom: '32px' }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: '#FFF1EB', border: '1.5px solid #FFD9CC', padding: '4px 12px', borderRadius: '9999px', marginBottom: '12px' }}>
@@ -345,65 +327,6 @@ function LeaderboardViewContent() {
         <p style={{ color: '#64748B', fontSize: '15.5px', maxWidth: '680px', margin: '0 auto 20px', lineHeight: 1.55 }}>
           Recognizing the premier higher-education innovation campuses of <strong>VAYUTHON 2026</strong> (19–20 Dec 2026 at Chalapathi University). Celebrating every partner institution empowering student builders.
         </p>
-
-        {/* Action quick links */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '24px' }}>
-          <a
-            href="/partner-colleges"
-            className="btn-builder-orange"
-            style={{ fontSize: '12.5px', padding: '8px 16px', textDecoration: 'none' }}
-          >
-            🏛️ Institutional Partnership Info →
-          </a>
-          <a
-            href="/college-portal"
-            className="btn-builder-white"
-            style={{ fontSize: '12.5px', padding: '8px 16px', textDecoration: 'none' }}
-          >
-            🔐 Institution SPOC Portal
-          </a>
-          <a
-            href="/awards"
-            className="btn-builder-white"
-            style={{ fontSize: '12.5px', padding: '8px 16px', textDecoration: 'none' }}
-          >
-            🏆 Institutional Awards & Citations
-          </a>
-        </div>
-
-        {/* State Milestone Progress */}
-        <div
-          style={{
-            maxWidth: '680px',
-            margin: '0 auto 24px',
-            background: '#FFFFFF',
-            border: '2px solid #0B0F19',
-            borderRadius: '12px',
-            padding: '14px 18px',
-            boxShadow: '4px 4px 0 #0B0F19',
-            textAlign: 'left',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#0B0F19' }}>
-              🎯 {totalBuilders} / {milestoneTarget} verified builders
-            </span>
-            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#FF5500' }}>
-              {milestonePct}% of target
-            </span>
-          </div>
-          <div style={{ width: '100%', height: '12px', background: '#F1F5F9', borderRadius: '9999px', overflow: 'hidden', border: '1px solid #CBD5E1' }}>
-            <div
-              style={{
-                width: `${milestonePct}%`,
-                height: '100%',
-                background: 'linear-gradient(90deg, #FF5500 0%, #EA580C 100%)',
-                borderRadius: '9999px',
-                transition: 'width 0.5s ease',
-              }}
-            ></div>
-          </div>
-        </div>
 
         {/* Refresh & Rules */}
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '14px', flexWrap: 'wrap', fontSize: '12px', color: '#64748B' }}>
@@ -463,7 +386,7 @@ function LeaderboardViewContent() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', fontSize: '13px', color: '#475569', lineHeight: 1.5 }}>
             <div style={{ background: '#F8FAFC', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
               <strong style={{ color: '#0B0F19', display: 'block', marginBottom: '4px' }}>Inclusive Recognition:</strong>
-              Every approved partner college is featured equally on our Partner Colleges Wall. Only top 10 campuses are highlighted in the Spotlight.
+              Every approved partner college is featured equally on our Partner Colleges Wall. The top 10 campuses are highlighted here. Explore all partner colleges in the college directory.
             </div>
             <div style={{ background: '#F8FAFC', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
               <strong style={{ color: '#0B0F19', display: 'block', marginBottom: '4px' }}>Institutional Awards:</strong>
@@ -610,7 +533,7 @@ function LeaderboardViewContent() {
                   {activeCollegeDetail.college?.name || 'Partner College'}
                 </h2>
                 <div style={{ fontSize: '12.5px', color: '#64748B' }}>
-                  {[activeCollegeDetail.college?.city, activeCollegeDetail.college?.state].filter(Boolean).join(', ') || 'Andhra Pradesh'}
+                  {[activeCollegeDetail.college?.city, activeCollegeDetail.college?.state].filter(Boolean).join(', ') || 'Location not provided'}
                 </div>
               </div>
               <button
@@ -709,7 +632,7 @@ function LeaderboardViewContent() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setScope(tab.id as any)}
+              onClick={() => { setScope(tab.id as any); setPage(1); }}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -739,7 +662,7 @@ function LeaderboardViewContent() {
             <div style={{ flex: '1 1 280px' }}>
               <select
                 value={selectedTheme}
-                onChange={(e) => setSelectedTheme(e.target.value)}
+                onChange={(e) => { setSelectedTheme(e.target.value); setPage(1); }}
                 className="form-input"
                 style={{ width: '100%', padding: '9px 12px', fontSize: '13px', background: '#FFFFFF' }}
               >
@@ -755,9 +678,10 @@ function LeaderboardViewContent() {
           <div style={{ flex: '1 1 280px', position: 'relative' }}>
             <input
               type="text"
+              aria-label="Search spotlight colleges"
               placeholder="Search spotlight campus by name or city..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               className="form-input"
               style={{ width: '100%', padding: '9px 12px 9px 36px', fontSize: '13px' }}
             />
@@ -782,10 +706,10 @@ function LeaderboardViewContent() {
         <div style={{ padding: '16px 20px', background: '#F8FAFC', borderBottom: '2px solid #0B0F19', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
           <div>
             <h2 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: '#0B0F19', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span>🌟</span> Top 10 Spotlight
+              <span>🌟</span> {scope === 'overall' ? (displayMode === 'full_ranking' ? 'Campus Rankings' : 'Top 10 Spotlight') : `${displayMode === 'full_ranking' ? 'Rankings' : 'Top 10'} · ${{ large: 'Large Campuses', small: 'Small Campuses', per_capita: 'Per Capita', rising: 'Momentum', theme: selectedTheme }[scope]}`}
             </h2>
             <div style={{ fontSize: '12px', color: '#64748B' }}>
-              Campuses with verified participants (capped at Top 10 in accordance with Partner Recognition standards)
+              Colleges ranked by verified participation and builder points.
             </div>
           </div>
           <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#4F46E5', background: '#EEF2FF', padding: '3px 8px', borderRadius: '4px' }}>
@@ -813,11 +737,10 @@ function LeaderboardViewContent() {
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '640px' }}>
+            <table className="campus-ranking" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '640px' }}>
               <thead>
                 <tr style={{ background: '#FFFFFF', borderBottom: '2px solid #0B0F19', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#475569' }}>
-                  <th style={{ padding: '12px 16px', width: '130px' }}>SPOTLIGHT / TIER</th>
-                  <th style={{ padding: '12px 12px', width: '60px' }}>24H</th>
+                  <th style={{ padding: '12px 16px', width: '130px' }}>{showRankNumbersInTop10 ? 'RANK' : 'RECOGNITION'}</th>
                   <th style={{ padding: '12px 16px' }}>COLLEGE / INSTITUTION</th>
                   <th style={{ padding: '12px 16px', textAlign: 'center', width: '110px' }}>BUILDERS</th>
                   {scope === 'per_capita' && (
@@ -845,18 +768,11 @@ function LeaderboardViewContent() {
                       {renderRankOrTier(row)}
                     </td>
 
-                    {/* Rank Change - only positive or new */}
-                    <td style={{ padding: '14px 12px' }}>
-                      {renderRankChange(row.rankChange24h)}
-                    </td>
-
                     {/* College Details */}
                     <td style={{ padding: '14px 16px' }}>
-                      <div style={{ fontWeight: 700, fontSize: '14px', color: '#0B0F19' }}>
-                        {row.collegeName}
-                      </div>
+                      <button className="campus-name-button" type="button" onClick={(event) => { event.stopPropagation(); void loadCollegeDetail(row.collegeId); }}>{row.collegeName}</button>
                       <div style={{ fontSize: '11.5px', color: '#64748B', display: 'flex', gap: '8px', alignItems: 'center', marginTop: '2px' }}>
-                        <span>{[row.city, row.state].filter(Boolean).join(', ') || 'Andhra Pradesh'}</span>
+                        <span>{[row.city, row.state].filter(Boolean).join(', ') || 'Location not provided'}</span>
                         {row.sizeCategory && (
                           <span
                             style={{
@@ -894,7 +810,7 @@ function LeaderboardViewContent() {
 
                     {/* Per Capita */}
                     {scope === 'per_capita' && (
-                      <td style={{ padding: '14px 16px', textAlign: 'center', fontWeight: 700, fontSize: '13px', color: '#334155' }}>
+                      <td className="campus-per-capita" style={{ padding: '14px 16px', textAlign: 'center', fontWeight: 700, fontSize: '13px', color: '#334155' }}>
                         {row.perCapita !== undefined ? `${row.perCapita.toFixed(2)}` : '—'}
                       </td>
                     )}
@@ -956,161 +872,12 @@ function LeaderboardViewContent() {
         )}
       </div>
 
-      {/* "Our Partner Colleges" Wall Section */}
-      <div
-        style={{
-          background: '#FFFFFF',
-          border: '2px solid #0B0F19',
-          borderRadius: '16px',
-          boxShadow: '6px 6px 0 #0B0F19',
-          padding: '32px 24px',
-          marginBottom: '40px',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
-          <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '3px 10px', borderRadius: '4px', marginBottom: '6px' }}>
-              <span style={{ fontSize: '13px' }}>🤝</span>
-              <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#166534', textTransform: 'uppercase' }}>
-                All Approved Campuses
-              </span>
-            </div>
-            <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>
-              Our Partner Colleges
-            </h2>
-            <p style={{ margin: 0, fontSize: '14px', color: '#64748B', maxWidth: '640px' }}>
-              Every approved institution stands on this wall with equal prominence. Listed in alphabetical order, with zero ranks, zero scores, and zero comparison.
-            </p>
-          </div>
+      {!loadError && <CollegePagination page={page} total={total} onChange={setPage} disabled={loading} />}
 
-          <div style={{ minWidth: '240px' }}>
-            <input
-              type="text"
-              placeholder="Filter partner colleges..."
-              value={partnerWallFilter}
-              onChange={(e) => setPartnerWallFilter(e.target.value)}
-              className="form-input"
-              style={{ width: '100%', padding: '8px 12px', fontSize: '13px' }}
-            />
-          </div>
-        </div>
-
-        {filteredPartnerWall.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '32px 20px', color: '#64748B' }}>
-            <p style={{ margin: 0, fontSize: '13.5px' }}>
-              {partnerWallFilter
-                ? `No partner colleges found matching "${partnerWallFilter}".`
-                : 'Partner colleges are currently being onboarded.'}
-            </p>
-          </div>
-        ) : (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-              gap: '16px',
-            }}
-          >
-            {filteredPartnerWall.map((col) => (
-              <div
-                key={col.id}
-                style={{
-                  background: '#F8FAFC',
-                  border: '1.5px solid #0B0F19',
-                  borderRadius: '10px',
-                  padding: '16px',
-                  boxShadow: '3px 3px 0 #0B0F19',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
-                  {col.logoUrl ? (
-                    <img
-                      src={col.logoUrl}
-                      alt={col.name}
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        objectFit: 'contain',
-                        borderRadius: '6px',
-                        background: '#FFFFFF',
-                        border: '1px solid #CBD5E1',
-                        padding: '2px',
-                      }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        borderRadius: '6px',
-                        background: '#0B0F19',
-                        color: '#FFFFFF',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '18px',
-                        fontWeight: 800,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {(col.name || '?').charAt(0).toUpperCase()}
-                    </div>
-                  )}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <h3
-                      style={{
-                        fontSize: '14px',
-                        fontWeight: 800,
-                        color: '#0B0F19',
-                        margin: 0,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                      title={col.name || ''}
-                    >
-                      {col.name || 'Partner College'}
-                    </h3>
-                    <div style={{ fontSize: '11px', color: '#64748B' }}>
-                      {[col.city, col.state].filter(Boolean).join(', ') || 'Andhra Pradesh'}
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '10px', borderTop: '1px solid #E2E8F0' }}>
-                  <span
-                    style={{
-                      fontFamily: "'JetBrains Mono', monospace",
-                      fontSize: '9.5px',
-                      fontWeight: 800,
-                      color: '#059669',
-                      background: '#ECFDF5',
-                      padding: '2px 6px',
-                      borderRadius: '4px',
-                    }}
-                  >
-                    PARTNER CAMPUS
-                  </span>
-                  <a
-                    href={`/register?college=${col.id}&name=${encodeURIComponent(col.name || '')}`}
-                    style={{
-                      fontSize: '11.5px',
-                      fontWeight: 700,
-                      color: '#FF5500',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    Join Squad →
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <a className="spotlight-directory-link" href="/colleges/">
+        <span><strong>Our Partner Colleges</strong><small>Explore every approved campus in our college directory.</small></span>
+        <span aria-hidden="true">View colleges →</span>
+      </a>
 
       {/* Onboarding Callout Banner */}
       <div

@@ -239,8 +239,11 @@ const structuredData = {
                 <div class="dropdown-icon-box">🌟</div>
                 <div>
                   <div class="dropdown-link-title">Campus Spotlight</div>
-                  <div class="dropdown-link-desc">Top 10 spotlight & Partner Colleges Wall</div>
+                  <div class="dropdown-link-desc">Top 10 campuses & verified builders</div>
                 </div>
+              </a>
+              <a href="/colleges/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🏛️</div><div><div class="dropdown-link-title">Our Partner Colleges</div><div class="dropdown-link-desc">Browse the college directory</div></div>
               </a>
               <a href="/partner-colleges/" class="dropdown-link" role="menuitem">
                 <div class="dropdown-icon-box">🤝</div>
@@ -398,8 +401,11 @@ const structuredData = {
               <li>
                 <a href="/leaderboard/">
                   <span class="sublink-icon">🌟</span>
-                  <span>Campus Spotlight & Wall</span>
+                  <span>Campus Spotlight</span>
                 </a>
+              </li>
+              <li>
+                <a href="/colleges/"><span class="sublink-icon">🏛️</span><span>Our Partner Colleges</span></a>
               </li>
               <li>
                 <a href="/partner-colleges/">
@@ -579,7 +585,8 @@ const structuredData = {
             <ul class="footer-col-links">
               {hasTracks && <li><a href="/tracks/">Tracks</a></li>}
               <li><a href="/leaderboard/">Campus Spotlight</a></li>
-              <li><a href="/partner-colleges/">Partner Colleges</a></li>
+              <li><a href="/colleges/">Our Partner Colleges</a></li>
+              <li><a href="/partner-colleges/">Partner Programme</a></li>
               <li><a href="/awards/">Institutional Awards</a></li>
               <li><a href="/prizes/">Prizes</a></li>
               <li><a href="/schedule/">Schedule</a></li>
@@ -882,7 +889,7 @@ const structuredData = {
     // 4. Active Navigation Link Highlighting
     try {
       const currentPath = window.location.pathname.replace(/\/$/, '') || '/';
-      const campusPaths = ['/leaderboard', '/partner-colleges', '/awards', '/college-portal'];
+      const campusPaths = ['/leaderboard', '/colleges', '/partner-colleges', '/awards', '/college-portal'];
       const morePaths = ['/venue', '/sponsors', '/faq', '/about', '/contact', '/about-the-event'];
       
       if (campusPaths.includes(currentPath)) {
