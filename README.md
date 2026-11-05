@@ -229,3 +229,7 @@ A handover completes only when the proposed adult captain accepts with confirmed
 Changes close with registration and require staff assistance after attendance or competition records exist. Track changes with assigned staff, removal of minors with guardian records, and paid per-participant roster changes also require staff. Removing a member preserves their login and consent ledger and issues no refund. Team payments remain attached to their original teams. Management actions are recorded in a server-only audit table.
 
 Release prerequisite: apply `supabase/migrations/20261104033405_captain_team_management.sql` after the team-join migration, before deploying the updated API/frontend. Tests replay the full migration history locally; no production migration is applied by these tests.
+
+### Notify search engines of public page updates
+
+IndexNow is available through `pnpm indexnow`. Preview changed paths with `pnpm indexnow /leaderboard/ /colleges/`; after deploying those changes, add `--submit` to notify search engines. See [IndexNow setup and usage](docs/indexnow.md).
