@@ -112,5 +112,17 @@ test("Admin College Requests UI, Directory Pagination and Non-Public OD Circular
   assert.match(requestsCode, /paginatedRows/);
   assert.match(requestsCode, /setFilter/);
   assert.match(requestsCode, /setSearch/);
+
+  // 7. AdminLeaderboardPanel: Partner Pipeline SPOC & Principal, Partner Status & Edit College Modal
+  assert.match(adminPanelCode, /SPOC \/ Coordinator/);
+  assert.match(adminPanelCode, /Principal \/ Leadership/);
+  assert.match(adminPanelCode, /handleToggleCircularIssued/);
+  assert.match(adminPanelCode, /handleToggleKitSent/);
+  assert.match(adminPanelCode, /handleDeleteCollege/);
+  assert.match(adminPanelCode, /handleMergeColleges/);
+  assert.match(adminPanelCode, /handleImportColleges/);
+  assert.match(adminPanelCode, /Edit College:/);
+  assert.match(adminPanelCode, /Merge Duplicate Colleges/);
+  assert.match(adminPanelCode, /Bulk Import Colleges via CSV/);
 });
 

@@ -1621,7 +1621,22 @@ adminRouter.get('/colleges', async (c) => {
   const status = (c.req.query('status') as any) || 'all';
   try {
     const db = new DatabaseService(c.env);
-    const colleges = await db.getColleges(query, status);
+    const rawColleges = await db.getColleges(query, status);
+    const colleges = (rawColleges || []).map((col: any) => ({
+      ...col,
+      partnerStatus: col.partner_status || col.partnerStatus || 'interested',
+      principalName: col.principal_name || col.principalName || '',
+      principalDesignation: col.principal_designation || col.principalDesignation || 'Principal',
+      coordinatorName: col.coordinator_name || col.coordinatorName || '',
+      coordinatorEmail: col.coordinator_email || col.coordinatorEmail || '',
+      coordinatorPhone: col.coordinator_phone || col.coordinatorPhone || '',
+      studentStrength: col.student_strength ?? col.studentStrength ?? null,
+      sizeCategory: col.size_category || col.sizeCategory || 'small',
+      circularIssued: Boolean(col.circular_issued ?? col.circularIssued),
+      kitSent: Boolean(col.kit_sent ?? col.kitSent),
+      logoConsent: Boolean(col.logo_consent ?? col.logoConsent),
+      logoUrl: col.logo_url || col.logoUrl || '',
+    }));
     return c.json({ success: true, colleges });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);

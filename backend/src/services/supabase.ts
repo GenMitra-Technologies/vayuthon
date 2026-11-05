@@ -6409,15 +6409,33 @@ export class DatabaseService {
     const threshold = (mockStorage.leaderboardConfig as any).size_threshold || 2000;
 
     if (this.isLive && this.client) {
-      const payload: Record<string, any> = { ...updates, updated_at: new Date().toISOString() };
-      if (updates.name) {
+      const payload: Record<string, any> = { updated_at: new Date().toISOString() };
+      if (updates.name !== undefined) {
+        payload.name = updates.name.trim();
         payload.normalized_name = normalizeCollegeName(updates.name);
       }
+      if (updates.city !== undefined) payload.city = updates.city?.trim() || null;
+      if (updates.state !== undefined) payload.state = updates.state?.trim() || null;
+      if (updates.logoUrl !== undefined) payload.logo_url = updates.logoUrl?.trim() || null;
+      if (updates.aliases !== undefined) payload.aliases = updates.aliases;
+      if (updates.status !== undefined) payload.status = updates.status;
+      if (updates.partnerStatus !== undefined) payload.partner_status = updates.partnerStatus;
+      if (updates.principalName !== undefined) payload.principal_name = updates.principalName;
+      if (updates.principalDesignation !== undefined) payload.principal_designation = updates.principalDesignation;
+      if (updates.coordinatorName !== undefined) payload.coordinator_name = updates.coordinatorName;
+      if (updates.coordinatorEmail !== undefined) payload.coordinator_email = updates.coordinatorEmail;
+      if (updates.coordinatorPhone !== undefined) payload.coordinator_phone = updates.coordinatorPhone;
+      if (updates.logoConsent !== undefined) {
+        payload.logo_consent = updates.logoConsent;
+        payload.logo_consent_at = updates.logoConsent ? new Date().toISOString() : null;
+      }
+      if (updates.milestoneTarget !== undefined) payload.milestone_target = updates.milestoneTarget;
+      if (updates.circularIssued !== undefined) payload.circular_issued = updates.circularIssued;
+      if (updates.kitSent !== undefined) payload.kit_sent = updates.kitSent;
       if (updates.studentStrength !== undefined) {
         payload.student_strength = updates.studentStrength;
         payload.size_category = updates.studentStrength !== null && updates.studentStrength >= threshold ? 'large' : 'small';
       }
-      if (updates.logoUrl !== undefined) payload.logo_url = updates.logoUrl;
 
       const { data, error } = await this.client
         .from('colleges')
@@ -6437,7 +6455,21 @@ export class DatabaseService {
           details: updates,
         });
       }
-      return data;
+      return {
+        ...data,
+        partnerStatus: data.partner_status || data.partnerStatus || 'interested',
+        principalName: data.principal_name || data.principalName || '',
+        principalDesignation: data.principal_designation || data.principalDesignation || 'Principal',
+        coordinatorName: data.coordinator_name || data.coordinatorName || '',
+        coordinatorEmail: data.coordinator_email || data.coordinatorEmail || '',
+        coordinatorPhone: data.coordinator_phone || data.coordinatorPhone || '',
+        studentStrength: data.student_strength ?? data.studentStrength ?? null,
+        sizeCategory: data.size_category || data.sizeCategory || 'small',
+        circularIssued: Boolean(data.circular_issued ?? data.circularIssued),
+        kitSent: Boolean(data.kit_sent ?? data.kitSent),
+        logoConsent: Boolean(data.logo_consent ?? data.logoConsent),
+        logoUrl: data.logo_url || data.logoUrl || '',
+      };
     }
 
     const index = (mockStorage.colleges as any[]).findIndex((c) => c.id === id);
@@ -6450,25 +6482,55 @@ export class DatabaseService {
     }
     if (updates.city !== undefined) col.city = updates.city?.trim() || null;
     if (updates.state !== undefined) col.state = updates.state?.trim() || null;
-    if (updates.logoUrl !== undefined) col.logo_url = updates.logoUrl?.trim() || null;
+    if (updates.logoUrl !== undefined) {
+      col.logo_url = updates.logoUrl?.trim() || null;
+      col.logoUrl = updates.logoUrl?.trim() || null;
+    }
     if (updates.aliases) col.aliases = updates.aliases;
     if (updates.status) col.status = updates.status;
-    if (updates.partnerStatus) col.partner_status = updates.partnerStatus;
-    if (updates.principalName !== undefined) col.principal_name = updates.principalName;
-    if (updates.principalDesignation !== undefined) col.principal_designation = updates.principalDesignation;
-    if (updates.coordinatorName !== undefined) col.coordinator_name = updates.coordinatorName;
-    if (updates.coordinatorEmail !== undefined) col.coordinator_email = updates.coordinatorEmail;
-    if (updates.coordinatorPhone !== undefined) col.coordinator_phone = updates.coordinatorPhone;
+    if (updates.partnerStatus) {
+      col.partner_status = updates.partnerStatus;
+      col.partnerStatus = updates.partnerStatus;
+    }
+    if (updates.principalName !== undefined) {
+      col.principal_name = updates.principalName;
+      col.principalName = updates.principalName;
+    }
+    if (updates.principalDesignation !== undefined) {
+      col.principal_designation = updates.principalDesignation;
+      col.principalDesignation = updates.principalDesignation;
+    }
+    if (updates.coordinatorName !== undefined) {
+      col.coordinator_name = updates.coordinatorName;
+      col.coordinatorName = updates.coordinatorName;
+    }
+    if (updates.coordinatorEmail !== undefined) {
+      col.coordinator_email = updates.coordinatorEmail;
+      col.coordinatorEmail = updates.coordinatorEmail;
+    }
+    if (updates.coordinatorPhone !== undefined) {
+      col.coordinator_phone = updates.coordinatorPhone;
+      col.coordinatorPhone = updates.coordinatorPhone;
+    }
     if (updates.logoConsent !== undefined) {
       col.logo_consent = updates.logoConsent;
+      col.logoConsent = updates.logoConsent;
       col.logo_consent_at = updates.logoConsent ? new Date().toISOString() : null;
     }
     if (updates.milestoneTarget !== undefined) col.milestone_target = updates.milestoneTarget;
-    if (updates.circularIssued !== undefined) col.circular_issued = updates.circularIssued;
-    if (updates.kitSent !== undefined) col.kit_sent = updates.kitSent;
+    if (updates.circularIssued !== undefined) {
+      col.circular_issued = updates.circularIssued;
+      col.circularIssued = updates.circularIssued;
+    }
+    if (updates.kitSent !== undefined) {
+      col.kit_sent = updates.kitSent;
+      col.kitSent = updates.kitSent;
+    }
     if (updates.studentStrength !== undefined) {
       col.student_strength = updates.studentStrength;
+      col.studentStrength = updates.studentStrength;
       col.size_category = updates.studentStrength !== null && updates.studentStrength >= threshold ? 'large' : 'small';
+      col.sizeCategory = col.size_category;
     }
     col.updated_at = new Date().toISOString();
 
@@ -6482,7 +6544,21 @@ export class DatabaseService {
         details: updates,
       });
     }
-    return col;
+    return {
+      ...col,
+      partnerStatus: col.partner_status || col.partnerStatus || 'interested',
+      principalName: col.principal_name || col.principalName || '',
+      principalDesignation: col.principal_designation || col.principalDesignation || 'Principal',
+      coordinatorName: col.coordinator_name || col.coordinatorName || '',
+      coordinatorEmail: col.coordinator_email || col.coordinatorEmail || '',
+      coordinatorPhone: col.coordinator_phone || col.coordinatorPhone || '',
+      studentStrength: col.student_strength ?? col.studentStrength ?? null,
+      sizeCategory: col.size_category || col.sizeCategory || 'small',
+      circularIssued: Boolean(col.circular_issued ?? col.circularIssued),
+      kitSent: Boolean(col.kit_sent ?? col.kitSent),
+      logoConsent: Boolean(col.logo_consent ?? col.logoConsent),
+      logoUrl: col.logo_url || col.logoUrl || '',
+    };
   }
 
   async mergeColleges(sourceCollegeId: string, targetCollegeId: string, reason: string, actorId?: string) {

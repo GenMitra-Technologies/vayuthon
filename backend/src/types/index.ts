@@ -521,7 +521,7 @@ export type CertifyDeliberationInput = z.infer<typeof CertifyDeliberationSchema>
 export const CollegeStatusEnum = z.enum(['approved', 'pending']);
 export type CollegeStatus = z.infer<typeof CollegeStatusEnum>;
 
-export const PartnerStatusEnum = z.enum(['invited', 'interested', 'partner', 'declined']);
+export const PartnerStatusEnum = z.enum(['invited', 'interested', 'onboarding', 'confirmed', 'partner', 'declined']);
 export type PartnerStatus = z.infer<typeof PartnerStatusEnum>;
 
 export const PublicDisplayModeEnum = z.enum(['recognition', 'full_ranking']);

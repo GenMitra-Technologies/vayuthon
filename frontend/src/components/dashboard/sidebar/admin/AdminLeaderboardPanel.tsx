@@ -9,7 +9,7 @@ interface College {
   studentStrength?: number;
   sizeCategory?: 'large' | 'small';
   status: 'approved' | 'pending';
-  partnerStatus?: 'interested' | 'onboarding' | 'confirmed' | 'declined';
+  partnerStatus?: 'interested' | 'onboarding' | 'confirmed' | 'partner' | 'declined' | 'invited';
   principalName?: string;
   principalDesignation?: string;
   coordinatorName?: string;
@@ -65,6 +65,10 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
   const [colleges, setColleges] = useState<College[]>([]);
   const [collegeFilter, setCollegeFilter] = useState<'all' | 'approved' | 'pending'>('all');
   const [collegeSearch, setCollegeSearch] = useState('');
+  const [pipelineFilter, setPipelineFilter] = useState<'all' | 'interested' | 'onboarding' | 'partner' | 'declined'>('all');
+  const [pipelineSearch, setPipelineSearch] = useState('');
+  const [updatingPartnerStatusId, setUpdatingPartnerStatusId] = useState<string | null>(null);
+  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [collegePage, setCollegePage] = useState(1);
   const [pipelinePage, setPipelinePage] = useState(1);
   const [analyticsPage, setAnalyticsPage] = useState(1);
@@ -141,12 +145,36 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
     Authorization: `Bearer ${token}`,
   };
 
+  const normalizeCollege = (col: any): College => ({
+    id: col.id,
+    name: col.name || 'Unnamed Institution',
+    city: col.city || '',
+    state: col.state || '',
+    studentStrength: col.studentStrength ?? col.student_strength ?? undefined,
+    sizeCategory: col.sizeCategory || col.size_category || 'small',
+    status: col.status || 'approved',
+    partnerStatus: col.partnerStatus || col.partner_status || 'interested',
+    principalName: col.principalName || col.principal_name || '',
+    principalDesignation: col.principalDesignation || col.principal_designation || 'Principal',
+    coordinatorName: col.coordinatorName || col.coordinator_name || '',
+    coordinatorEmail: col.coordinatorEmail || col.coordinator_email || '',
+    coordinatorPhone: col.coordinatorPhone || col.coordinator_phone || '',
+    logoConsent: Boolean(col.logoConsent ?? col.logo_consent),
+    circularIssued: Boolean(col.circularIssued ?? col.circular_issued),
+    kitSent: Boolean(col.kitSent ?? col.kit_sent),
+    logoUrl: col.logoUrl || col.logo_url || '',
+    aliases: Array.isArray(col.aliases) ? col.aliases : [],
+    createdAt: col.createdAt || col.created_at || '',
+  });
+
   const fetchColleges = async () => {
     try {
       const res = await fetch(`${apiBase}/api/admin/colleges`, { headers: authHeaders });
       if (res.ok) {
         const data = await res.json();
-        if (data.success) setColleges(data.colleges || []);
+        if (data.success && Array.isArray(data.colleges)) {
+          setColleges(data.colleges.map(normalizeCollege));
+        }
       }
     } catch (err) {
       console.error(err);
@@ -310,6 +338,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
   };
 
   const handleUpdatePartnerStatus = async (collegeId: string, partnerStatus: string) => {
+    setUpdatingPartnerStatusId(collegeId);
     try {
       const res = await fetch(`${apiBase}/api/admin/colleges/${collegeId}`, {
         method: 'PATCH',
@@ -320,23 +349,148 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
       if (data.success) {
         setStatusMsg({ type: 'success', text: `Updated partner status to ${partnerStatus}!` });
         fetchColleges();
+      } else {
+        setStatusMsg({ type: 'error', text: data.error || 'Failed to update partner status' });
+      }
+    } catch (err: any) {
+      setStatusMsg({ type: 'error', text: err.message });
+    } finally {
+      setUpdatingPartnerStatusId(null);
+    }
+  };
+
+  const handleToggleCircularIssued = async (college: College) => {
+    setActionLoadingId(`circular-${college.id}`);
+    try {
+      const nextVal = !college.circularIssued;
+      const res = await fetch(`${apiBase}/api/admin/colleges/${college.id}`, {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ circularIssued: nextVal }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatusMsg({
+          type: 'success',
+          text: `${nextVal ? '✓ Marked OD circular as ISSUED' : 'Marked OD circular as PENDING'} for ${college.name}!`,
+        });
+        fetchColleges();
+      } else {
+        setStatusMsg({ type: 'error', text: data.error || 'Failed to update circular status' });
+      }
+    } catch (err: any) {
+      setStatusMsg({ type: 'error', text: err.message });
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleToggleKitSent = async (college: College) => {
+    setActionLoadingId(`kit-${college.id}`);
+    try {
+      const nextVal = !college.kitSent;
+      const res = await fetch(`${apiBase}/api/admin/colleges/${college.id}`, {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ kitSent: nextVal }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatusMsg({
+          type: 'success',
+          text: `${nextVal ? '✓ Marked kit as SENT' : 'Marked kit as NOT SENT'} for ${college.name}!`,
+        });
+        fetchColleges();
+      } else {
+        setStatusMsg({ type: 'error', text: data.error || 'Failed to update kit status' });
+      }
+    } catch (err: any) {
+      setStatusMsg({ type: 'error', text: err.message });
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleDeleteCollege = async (college: College) => {
+    if (!confirm(`Are you sure you want to delete "${college.name}"? This will unlink associated participant records.`)) return;
+    setActionLoadingId(`delete-${college.id}`);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/colleges/${college.id}`, {
+        method: 'DELETE',
+        headers: authHeaders,
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatusMsg({ type: 'success', text: `Deleted "${college.name}" successfully.` });
+        fetchColleges();
+      } else {
+        setStatusMsg({ type: 'error', text: data.error || 'Failed to delete college' });
+      }
+    } catch (err: any) {
+      setStatusMsg({ type: 'error', text: err.message });
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleMergeColleges = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mergingSourceId || !mergingTargetId) {
+      setStatusMsg({ type: 'error', text: 'Select both duplicate source and target keeper colleges.' });
+      return;
+    }
+    if (mergingSourceId === mergingTargetId) {
+      setStatusMsg({ type: 'error', text: 'Source and target cannot be the same college.' });
+      return;
+    }
+    try {
+      const res = await fetch(`${apiBase}/api/admin/colleges/merge`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          sourceCollegeId: mergingSourceId,
+          targetCollegeId: mergingTargetId,
+          reason: 'Consolidated duplicate college profile via Admin Leaderboard panel',
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatusMsg({ type: 'success', text: `Merged colleges successfully! ${data.repointedCount || 0} participants repointed.` });
+        setShowMergeModal(false);
+        setMergingSourceId('');
+        setMergingTargetId('');
+        fetchColleges();
+      } else {
+        setStatusMsg({ type: 'error', text: data.error || 'Merge failed' });
       }
     } catch (err: any) {
       setStatusMsg({ type: 'error', text: err.message });
     }
   };
 
-  const handleToggleKitSent = async (college: College) => {
+  const handleImportColleges = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!csvText.trim()) {
+      setStatusMsg({ type: 'error', text: 'Paste CSV content to import.' });
+      return;
+    }
     try {
-      const res = await fetch(`${apiBase}/api/admin/colleges/${college.id}`, {
-        method: 'PATCH',
+      const res = await fetch(`${apiBase}/api/admin/colleges/import`, {
+        method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({ kitSent: !college.kitSent }),
+        body: JSON.stringify({ csv: csvText }),
       });
       const data = await res.json();
       if (data.success) {
-        setStatusMsg({ type: 'success', text: `Toggled kit sent status for ${college.name}!` });
+        setStatusMsg({
+          type: 'success',
+          text: `CSV import completed! Created ${data.created || 0}, skipped ${data.skipped || 0} duplicates.`,
+        });
+        setShowImportModal(false);
+        setCsvText('');
         fetchColleges();
+      } else {
+        setStatusMsg({ type: 'error', text: data.error || 'Import failed' });
       }
     } catch (err: any) {
       setStatusMsg({ type: 'error', text: err.message });
@@ -352,17 +506,21 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
         headers: authHeaders,
         body: JSON.stringify({
           name: editingCollege.name,
-          city: editingCollege.city,
-          state: editingCollege.state,
-          studentStrength: editingCollege.studentStrength ? Number(editingCollege.studentStrength) : undefined,
-          logoUrl: editingCollege.logoUrl,
+          city: editingCollege.city || '',
+          state: editingCollege.state || '',
+          studentStrength: editingCollege.studentStrength ? Number(editingCollege.studentStrength) : null,
+          logoUrl: editingCollege.logoUrl || '',
           aliases: editingCollege.aliases,
           status: editingCollege.status,
           partnerStatus: editingCollege.partnerStatus,
-          principalName: editingCollege.principalName,
-          coordinatorName: editingCollege.coordinatorName,
-          coordinatorEmail: editingCollege.coordinatorEmail,
-          coordinatorPhone: editingCollege.coordinatorPhone,
+          principalName: editingCollege.principalName || '',
+          principalDesignation: editingCollege.principalDesignation || 'Principal',
+          coordinatorName: editingCollege.coordinatorName || '',
+          coordinatorEmail: editingCollege.coordinatorEmail || '',
+          coordinatorPhone: editingCollege.coordinatorPhone || '',
+          logoConsent: Boolean(editingCollege.logoConsent),
+          circularIssued: Boolean(editingCollege.circularIssued),
+          kitSent: Boolean(editingCollege.kitSent),
         }),
       });
       const data = await res.json();
@@ -526,9 +684,33 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
     currentCollegePage * PAGE_SIZE
   );
 
-  const totalPipelinePages = Math.max(1, Math.ceil(colleges.length / PAGE_SIZE));
+  const filteredPipeline = colleges.filter((c) => {
+    const pStatus = (c.partnerStatus || 'interested').toLowerCase();
+    const matchesFilter =
+      pipelineFilter === 'all' ||
+      pStatus === pipelineFilter ||
+      (pipelineFilter === 'partner' && (pStatus === 'confirmed' || pStatus === 'partner'));
+    const q = pipelineSearch.toLowerCase().trim();
+    if (!q) return matchesFilter;
+    const textToMatch = [
+      c.name,
+      c.city,
+      c.state,
+      c.coordinatorName,
+      c.coordinatorEmail,
+      c.coordinatorPhone,
+      c.principalName,
+      c.principalDesignation,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return matchesFilter && textToMatch.includes(q);
+  });
+
+  const totalPipelinePages = Math.max(1, Math.ceil(filteredPipeline.length / PAGE_SIZE));
   const currentPipelinePage = Math.min(pipelinePage, totalPipelinePages);
-  const paginatedPipeline = colleges.slice(
+  const paginatedPipeline = filteredPipeline.slice(
     (currentPipelinePage - 1) * PAGE_SIZE,
     currentPipelinePage * PAGE_SIZE
   );
@@ -755,18 +937,38 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
               ))}
             </div>
 
-            <div style={{ minWidth: '240px' }}>
-              <input
-                type="text"
-                placeholder="Search colleges..."
-                value={collegeSearch}
-                onChange={(e) => {
-                  setCollegeSearch(e.target.value);
-                  setCollegePage(1);
-                }}
-                className="form-input"
-                style={{ width: '100%', padding: '6px 10px', fontSize: '13px' }}
-              />
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setShowMergeModal(true)}
+                className="btn-builder-white"
+                style={{ fontSize: '12px', padding: '6px 12px', cursor: 'pointer' }}
+                title="Consolidate duplicate colleges and repoint student teams"
+              >
+                🔀 Merge Duplicates
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowImportModal(true)}
+                className="btn-builder-white"
+                style={{ fontSize: '12px', padding: '6px 12px', cursor: 'pointer' }}
+                title="Bulk import institutions from CSV"
+              >
+                📥 Import CSV
+              </button>
+              <div style={{ minWidth: '220px' }}>
+                <input
+                  type="text"
+                  placeholder="Search colleges, cities..."
+                  value={collegeSearch}
+                  onChange={(e) => {
+                    setCollegeSearch(e.target.value);
+                    setCollegePage(1);
+                  }}
+                  className="form-input"
+                  style={{ width: '100%', padding: '6px 10px', fontSize: '13px' }}
+                />
+              </div>
             </div>
           </div>
 
@@ -809,24 +1011,43 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                         </span>
                       </td>
                       <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                        {col.status === 'pending' && (
+                        <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                          {col.status === 'pending' && (
+                            <button
+                              type="button"
+                              onClick={() => handleApproveCollege(col)}
+                              className="btn-builder-orange"
+                              style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
+                            >
+                              Approve
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => handleApproveCollege(col)}
-                            className="btn-builder-orange"
-                            style={{ fontSize: '11px', padding: '4px 8px', marginRight: '6px', cursor: 'pointer' }}
+                            onClick={() => setEditingCollege(col)}
+                            className="btn-builder-white"
+                            style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
                           >
-                            Approve
+                            ✏️ Edit
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setEditingCollege(col)}
-                          className="btn-builder-white"
-                          style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
-                        >
-                          Edit
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCollege(col)}
+                            style={{
+                              fontSize: '11px',
+                              padding: '4px 8px',
+                              borderRadius: '4px',
+                              border: '1px solid #FECACA',
+                              background: '#FEF2F2',
+                              color: '#DC2626',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                            title="Delete institution"
+                          >
+                            🗑️
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -845,7 +1066,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
             <div>
               <h3 style={{ margin: '0 0 4px', fontSize: '16px', fontWeight: 800 }}>Institutional Partner Pipeline</h3>
               <div style={{ fontSize: '12px', color: '#64748B' }}>
-                Track onboarding status, Institution SPOCs, OD circular releases, and kit dispatches.
+                Manage campus partnership status, SPOC coordinators, Principal & institutional leadership, OD circular notes, and kits.
               </div>
             </div>
             <a
@@ -857,6 +1078,49 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
             >
               📥 Export Pipeline JSON
             </a>
+          </div>
+
+          {/* Filters & Search for Pipeline */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {(['all', 'interested', 'onboarding', 'partner', 'declined'] as const).map((pf) => (
+                <button
+                  key={pf}
+                  type="button"
+                  onClick={() => {
+                    setPipelineFilter(pf);
+                    setPipelinePage(1);
+                  }}
+                  style={{
+                    padding: '6px 12px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    borderRadius: '6px',
+                    border: '1px solid #CBD5E1',
+                    background: pipelineFilter === pf ? '#0B0F19' : '#FFFFFF',
+                    color: pipelineFilter === pf ? '#FFFFFF' : '#0B0F19',
+                    cursor: 'pointer',
+                    textTransform: 'capitalize',
+                  }}
+                >
+                  {pf === 'partner' ? 'Partner (Confirmed)' : pf}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ minWidth: '240px' }}>
+              <input
+                type="text"
+                placeholder="Search pipeline colleges, SPOC, principal..."
+                value={pipelineSearch}
+                onChange={(e) => {
+                  setPipelineSearch(e.target.value);
+                  setPipelinePage(1);
+                }}
+                className="form-input"
+                style={{ width: '100%', padding: '6px 10px', fontSize: '13px' }}
+              />
+            </div>
           </div>
 
           <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
@@ -872,84 +1136,207 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 </tr>
               </thead>
               <tbody>
-                {colleges.length === 0 ? (
+                {filteredPipeline.length === 0 ? (
                   <tr>
                     <td colSpan={6} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
-                      No colleges in partner pipeline.
+                      No colleges found in pipeline matching "{pipelineFilter}"{pipelineSearch.trim() ? ` with "${pipelineSearch.trim()}"` : ''}.
                     </td>
                   </tr>
                 ) : (
-                  paginatedPipeline.map((col) => (
-                    <tr key={col.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
-                      <td style={{ padding: '12px 14px' }}>
-                        <strong style={{ color: '#0B0F19' }}>{col.name}</strong>
-                        <div style={{ fontSize: '11px', color: '#64748B' }}>{[col.city, col.state].filter(Boolean).join(', ')}</div>
-                      </td>
-                      <td style={{ padding: '12px 14px' }}>
-                        <select
-                          value={col.partnerStatus || 'interested'}
-                          onChange={(e) => handleUpdatePartnerStatus(col.id, e.target.value)}
-                          style={{ fontSize: '11.5px', padding: '4px 6px', borderRadius: '4px', border: '1px solid #CBD5E1', background: '#FFFFFF' }}
-                        >
-                          <option value="interested">Interested</option>
-                          <option value="onboarding">Onboarding</option>
-                          <option value="confirmed">Confirmed</option>
-                          <option value="declined">Declined</option>
-                        </select>
-                      </td>
-                      <td style={{ padding: '12px 14px' }}>
-                        <div style={{ fontWeight: 600, color: '#0B0F19' }}>{col.coordinatorName || '—'}</div>
-                        <div style={{ fontSize: '11px', color: '#64748B' }}>
-                          {col.coordinatorEmail} {col.coordinatorPhone && `• ${col.coordinatorPhone}`}
-                        </div>
-                      </td>
-                      <td style={{ padding: '12px 14px', textAlign: 'center' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, color: col.circularIssued ? '#047857' : '#94A3B8' }}>
-                          {col.circularIssued ? '✓ Issued' : 'Pending'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '12px 14px', textAlign: 'center' }}>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleKitSent(col)}
-                          style={{
-                            fontSize: '11px',
-                            padding: '3px 8px',
-                            borderRadius: '4px',
-                            border: '1px solid #CBD5E1',
-                            background: col.kitSent ? '#ECFDF5' : '#FFFFFF',
-                            color: col.kitSent ? '#047857' : '#475569',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {col.kitSent ? '✓ Sent' : 'Mark Sent'}
-                        </button>
-                      </td>
-                      <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                        {col.coordinatorEmail ? (
+                  paginatedPipeline.map((col) => {
+                    const currentStatus = col.partnerStatus === 'confirmed' ? 'partner' : (col.partnerStatus || 'interested');
+                    const isPartner = currentStatus === 'partner';
+                    const isOnboarding = currentStatus === 'onboarding';
+                    const isUpdating = updatingPartnerStatusId === col.id;
+
+                    return (
+                      <tr key={col.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
+                        <td style={{ padding: '12px 14px' }}>
+                          <strong style={{ color: '#0B0F19' }}>{col.name}</strong>
+                          <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                            📍 {[col.city, col.state].filter(Boolean).join(', ') || 'Location not provided'}
+                          </div>
+                          {col.studentStrength && (
+                            <div style={{ fontSize: '10.5px', color: '#94A3B8', marginTop: '1px' }}>
+                              Strength: {col.studentStrength} students
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ padding: '12px 14px' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <select
+                              disabled={isUpdating}
+                              value={currentStatus}
+                              onChange={(e) => handleUpdatePartnerStatus(col.id, e.target.value)}
+                              style={{
+                                fontSize: '12px',
+                                padding: '5px 8px',
+                                borderRadius: '6px',
+                                border: '1.5px solid #CBD5E1',
+                                background: '#FFFFFF',
+                                fontWeight: 700,
+                                cursor: isUpdating ? 'not-allowed' : 'pointer',
+                              }}
+                            >
+                              <option value="interested">Interested (General Catalog)</option>
+                              <option value="onboarding">Onboarding in Progress</option>
+                              <option value="partner">Partner (Confirmed)</option>
+                              <option value="declined">Declined</option>
+                              <option value="invited">Invited</option>
+                            </select>
+                            <span
+                              style={{
+                                fontSize: '10px',
+                                fontWeight: 800,
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                display: 'inline-block',
+                                width: 'fit-content',
+                                textTransform: 'uppercase',
+                                background: isPartner
+                                  ? '#ECFDF5'
+                                  : isOnboarding
+                                  ? '#EFF6FF'
+                                  : currentStatus === 'declined'
+                                  ? '#FEF2F2'
+                                  : '#FEF3C7',
+                                color: isPartner
+                                  ? '#047857'
+                                  : isOnboarding
+                                  ? '#1D4ED8'
+                                  : currentStatus === 'declined'
+                                  ? '#DC2626'
+                                  : '#B45309',
+                              }}
+                            >
+                              {currentStatus}
+                            </span>
+                          </div>
+                        </td>
+                        <td style={{ padding: '12px 14px' }}>
+                          {/* SPOC Coordinator */}
+                          <div style={{ marginBottom: '6px' }}>
+                            <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#FF5500', textTransform: 'uppercase', display: 'block', letterSpacing: '0.4px' }}>
+                              SPOC / Coordinator
+                            </span>
+                            <div style={{ fontWeight: 700, color: '#0B0F19' }}>
+                              {col.coordinatorName || <span style={{ color: '#94A3B8', fontWeight: 500 }}>Not assigned</span>}
+                            </div>
+                            {(col.coordinatorEmail || col.coordinatorPhone) && (
+                              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '1px' }}>
+                                {col.coordinatorEmail && <span>✉️ {col.coordinatorEmail}</span>}
+                                {col.coordinatorPhone && <span style={{ marginLeft: '6px' }}>📞 {col.coordinatorPhone}</span>}
+                              </div>
+                            )}
+                          </div>
+                          {/* Institutional Leadership / Principal */}
+                          <div style={{ paddingTop: '5px', borderTop: '1px dashed #E2E8F0' }}>
+                            <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', display: 'block', letterSpacing: '0.4px' }}>
+                              Principal / Leadership
+                            </span>
+                            <div style={{ fontSize: '12px', color: '#0B0F19', fontWeight: 600 }}>
+                              {col.principalName ? (
+                                <>
+                                  {col.principalName}{' '}
+                                  <span style={{ fontSize: '10.5px', color: '#64748B', fontWeight: 500 }}>
+                                    ({col.principalDesignation || 'Principal'})
+                                  </span>
+                                </>
+                              ) : (
+                                <span style={{ color: '#94A3B8', fontWeight: 500 }}>Not listed</span>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td style={{ padding: '12px 14px', textAlign: 'center' }}>
                           <button
                             type="button"
-                            onClick={() => {
-                              const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
-                              navigator.clipboard.writeText(`${origin}/college-portal`);
-                              setStatusMsg({ type: 'success', text: `Copied portal sign-in link for ${col.name}!` });
+                            onClick={() => handleToggleCircularIssued(col)}
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              padding: '4px 8px',
+                              borderRadius: '4px',
+                              border: '1px solid #CBD5E1',
+                              background: col.circularIssued ? '#ECFDF5' : '#FFFFFF',
+                              color: col.circularIssued ? '#047857' : '#64748B',
+                              cursor: 'pointer',
                             }}
-                            className="btn-builder-white"
-                            style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
+                            title="Click to toggle circular issue status"
                           >
-                            📋 Copy Portal Link
+                            {col.circularIssued ? '✓ Issued' : 'Mark Issued'}
                           </button>
-                        ) : (
-                          <span style={{ fontSize: '11px', color: '#94A3B8' }}>No SPOC email</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                        </td>
+                        <td style={{ padding: '12px 14px', textAlign: 'center' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleKitSent(col)}
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              padding: '4px 8px',
+                              borderRadius: '4px',
+                              border: '1px solid #CBD5E1',
+                              background: col.kitSent ? '#ECFDF5' : '#FFFFFF',
+                              color: col.kitSent ? '#047857' : '#475569',
+                              cursor: 'pointer',
+                            }}
+                            title="Click to toggle kit delivery status"
+                          >
+                            {col.kitSent ? '✓ Sent' : 'Mark Sent'}
+                          </button>
+                        </td>
+                        <td style={{ padding: '12px 14px', textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                            {col.coordinatorEmail ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
+                                  navigator.clipboard.writeText(`${origin}/college-portal`);
+                                  setStatusMsg({ type: 'success', text: `Copied portal sign-in link for ${col.name}!` });
+                                }}
+                                className="btn-builder-white"
+                                style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
+                              >
+                                📋 Copy Link
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => setEditingCollege(col)}
+                              className="btn-builder-white"
+                              style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
+                            >
+                              ✏️ Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCollege(col)}
+                              style={{
+                                fontSize: '11px',
+                                padding: '4px 8px',
+                                borderRadius: '4px',
+                                border: '1px solid #FECACA',
+                                background: '#FEF2F2',
+                                color: '#DC2626',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                              }}
+                              title="Delete institution"
+                            >
+                              🗑️
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
-          {renderPagination(currentPipelinePage, totalPipelinePages, colleges.length, 'pipeline colleges', setPipelinePage)}
+          {renderPagination(currentPipelinePage, totalPipelinePages, filteredPipeline.length, 'pipeline colleges', setPipelinePage)}
         </div>
       )}
 
@@ -1570,6 +1957,378 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Edit College Modal */}
+      {editingCollege && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px', overflowY: 'auto' }}>
+          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', boxShadow: '6px 6px 0 #0B0F19', maxWidth: '640px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid #E2E8F0', paddingBottom: '12px' }}>
+              <div>
+                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#FF5500', textTransform: 'uppercase' }}>
+                  // INSTITUTION PROFILE
+                </span>
+                <h3 style={{ margin: '4px 0 0', fontSize: '18px', fontWeight: 800, color: '#0B0F19' }}>
+                  Edit College: {editingCollege.name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingCollege(null)}
+                style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCollegeEdit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {/* Institution Identity */}
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>
+                  COLLEGE / UNIVERSITY NAME *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingCollege.name || ''}
+                  onChange={(e) => setEditingCollege({ ...editingCollege, name: e.target.value })}
+                  className="form-input"
+                  style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>
+                    CITY
+                  </label>
+                  <input
+                    type="text"
+                    value={editingCollege.city || ''}
+                    onChange={(e) => setEditingCollege({ ...editingCollege, city: e.target.value })}
+                    className="form-input"
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>
+                    STATE
+                  </label>
+                  <input
+                    type="text"
+                    value={editingCollege.state || ''}
+                    onChange={(e) => setEditingCollege({ ...editingCollege, state: e.target.value })}
+                    className="form-input"
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>
+                    STUDENT STRENGTH
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editingCollege.studentStrength ?? ''}
+                    onChange={(e) => setEditingCollege({ ...editingCollege, studentStrength: e.target.value ? Number(e.target.value) : undefined })}
+                    className="form-input"
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
+                  />
+                </div>
+              </div>
+
+              {/* Status and Partner Controls */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', background: '#F8FAFC', padding: '14px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>
+                    DIRECTORY STATUS
+                  </label>
+                  <select
+                    value={editingCollege.status || 'approved'}
+                    onChange={(e) => setEditingCollege({ ...editingCollege, status: e.target.value as any })}
+                    className="form-input"
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
+                  >
+                    <option value="approved">Approved (Public Listing)</option>
+                    <option value="pending">Pending Approval</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>
+                    PARTNER STATUS
+                  </label>
+                  <select
+                    value={editingCollege.partnerStatus || 'interested'}
+                    onChange={(e) => setEditingCollege({ ...editingCollege, partnerStatus: e.target.value as any })}
+                    className="form-input"
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
+                  >
+                    <option value="interested">Interested (General Catalog)</option>
+                    <option value="onboarding">Onboarding in Progress</option>
+                    <option value="partner">Partner (Confirmed on Partner Wall)</option>
+                    <option value="declined">Declined</option>
+                    <option value="invited">Invited</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* SPOC & Coordinator */}
+              <div style={{ background: '#FFF7ED', padding: '14px', borderRadius: '8px', border: '1px solid #FFEDD5' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#C2410C', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
+                  // SPOC / FACULTY COORDINATOR
+                </span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, marginBottom: '3px' }}>Name</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Dr. Ramesh Kumar"
+                      value={editingCollege.coordinatorName || ''}
+                      onChange={(e) => setEditingCollege({ ...editingCollege, coordinatorName: e.target.value })}
+                      className="form-input"
+                      style={{ width: '100%', padding: '7px 9px', fontSize: '12.5px' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, marginBottom: '3px' }}>Email</label>
+                    <input
+                      type="email"
+                      placeholder="spoc@institution.edu"
+                      value={editingCollege.coordinatorEmail || ''}
+                      onChange={(e) => setEditingCollege({ ...editingCollege, coordinatorEmail: e.target.value })}
+                      className="form-input"
+                      style={{ width: '100%', padding: '7px 9px', fontSize: '12.5px' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, marginBottom: '3px' }}>Phone</label>
+                    <input
+                      type="tel"
+                      placeholder="9876543210"
+                      value={editingCollege.coordinatorPhone || ''}
+                      onChange={(e) => setEditingCollege({ ...editingCollege, coordinatorPhone: e.target.value })}
+                      className="form-input"
+                      style={{ width: '100%', padding: '7px 9px', fontSize: '12.5px' }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Institutional Leadership / Principal */}
+              <div style={{ background: '#F1F5F9', padding: '14px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#334155', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
+                  // INSTITUTIONAL LEADERSHIP
+                </span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, marginBottom: '3px' }}>Principal / Director Name</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Dr. K. Venkateswarlu"
+                      value={editingCollege.principalName || ''}
+                      onChange={(e) => setEditingCollege({ ...editingCollege, principalName: e.target.value })}
+                      className="form-input"
+                      style={{ width: '100%', padding: '7px 9px', fontSize: '12.5px' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, marginBottom: '3px' }}>Designation</label>
+                    <input
+                      type="text"
+                      placeholder="Principal / Director / Dean"
+                      value={editingCollege.principalDesignation || ''}
+                      onChange={(e) => setEditingCollege({ ...editingCollege, principalDesignation: e.target.value })}
+                      className="form-input"
+                      style={{ width: '100%', padding: '7px 9px', fontSize: '12.5px' }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Workflow Checkboxes */}
+              <div style={{ display: 'flex', gap: '18px', flexWrap: 'wrap', padding: '8px 0' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12.5px', fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingCollege.circularIssued)}
+                    onChange={(e) => setEditingCollege({ ...editingCollege, circularIssued: e.target.checked })}
+                  />
+                  <span>📜 OD Circular Issued</span>
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12.5px', fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingCollege.kitSent)}
+                    onChange={(e) => setEditingCollege({ ...editingCollege, kitSent: e.target.checked })}
+                  />
+                  <span>📦 Physical/Digital Kit Dispatched</span>
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12.5px', fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingCollege.logoConsent)}
+                    onChange={(e) => setEditingCollege({ ...editingCollege, logoConsent: e.target.checked })}
+                  />
+                  <span>🛡️ Official Logo Consent Granted</span>
+                </label>
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', borderTop: '1px solid #E2E8F0', paddingTop: '16px' }}>
+                <button
+                  type="button"
+                  onClick={() => setEditingCollege(null)}
+                  className="btn-builder-white"
+                  style={{ padding: '8px 16px', fontSize: '13px' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-builder-orange"
+                  style={{ padding: '8px 20px', fontSize: '13px', fontWeight: 800 }}
+                >
+                  ✓ Save Institution Details
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Merge Colleges Modal */}
+      {showMergeModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
+          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', boxShadow: '6px 6px 0 #0B0F19', maxWidth: '520px', width: '100%', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: '1px solid #E2E8F0', paddingBottom: '10px' }}>
+              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0B0F19' }}>
+                🔀 Merge Duplicate Colleges
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowMergeModal(false)}
+                style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B' }}
+              >
+                ✕
+              </button>
+            </div>
+            <p style={{ fontSize: '12.5px', color: '#64748B', marginTop: 0 }}>
+              Repoint all participant registrations and aliases from the duplicate source to the keeper target college, then safely delete the duplicate.
+            </p>
+
+            <form onSubmit={handleMergeColleges} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
+                  1. DUPLICATE SOURCE (WILL BE DELETED) *
+                </label>
+                <select
+                  required
+                  value={mergingSourceId}
+                  onChange={(e) => setMergingSourceId(e.target.value)}
+                  className="form-input"
+                  style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
+                >
+                  <option value="">Select duplicate college to remove...</option>
+                  {colleges.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({[c.city, c.state].filter(Boolean).join(', ') || 'No loc'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
+                  2. CANONICAL TARGET (KEEPER) *
+                </label>
+                <select
+                  required
+                  value={mergingTargetId}
+                  onChange={(e) => setMergingTargetId(e.target.value)}
+                  className="form-input"
+                  style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
+                >
+                  <option value="">Select target college to keep...</option>
+                  {colleges.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({[c.city, c.state].filter(Boolean).join(', ') || 'No loc'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowMergeModal(false)}
+                  className="btn-builder-white"
+                  style={{ padding: '8px 14px', fontSize: '12px' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-builder-orange"
+                  style={{ padding: '8px 18px', fontSize: '12px', fontWeight: 800 }}
+                >
+                  Confirm & Consolidate
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* CSV Import Modal */}
+      {showImportModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
+          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', boxShadow: '6px 6px 0 #0B0F19', maxWidth: '560px', width: '100%', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: '1px solid #E2E8F0', paddingBottom: '10px' }}>
+              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0B0F19' }}>
+                📥 Bulk Import Colleges via CSV
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowImportModal(false)}
+                style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B' }}
+              >
+                ✕
+              </button>
+            </div>
+            <p style={{ fontSize: '12px', color: '#64748B', marginTop: 0 }}>
+              Columns format: <code>name,city,state,student_strength,aliases</code> (comma or tab delimited).
+            </p>
+
+            <form onSubmit={handleImportColleges} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <textarea
+                rows={8}
+                required
+                placeholder="name,city,state,student_strength&#10;Indian Institute of Technology,Madras,Tamil Nadu,10000&#10;BITS Pilani,Pilani,Rajasthan,8000"
+                value={csvText}
+                onChange={(e) => setCsvText(e.target.value)}
+                className="form-input"
+                style={{ width: '100%', padding: '10px', fontSize: '12.5px', fontFamily: 'monospace' }}
+              />
+
+              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '6px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowImportModal(false)}
+                  className="btn-builder-white"
+                  style={{ padding: '8px 14px', fontSize: '12px' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-builder-orange"
+                  style={{ padding: '8px 18px', fontSize: '12px', fontWeight: 800 }}
+                >
+                  Import Records
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
