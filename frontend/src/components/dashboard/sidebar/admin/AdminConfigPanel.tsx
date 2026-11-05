@@ -1,3 +1,4 @@
+import { registrationLimitError, capacityMessage, type RegistrationCapacity } from '../../../../../../shared/registration-capacity';
 import React, { useState, useEffect } from 'react';
 
 interface AdminConfigPanelProps {
@@ -25,6 +26,9 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  const [capacityLoaded, setCapacityLoaded] = useState(false);
+  const [squadLimit, setSquadLimit] = useState('');
+  const [capacity, setCapacity] = useState<RegistrationCapacity | null>(null);
   const [status, setStatus] = useState('REGISTRATION_OPEN');
   const [eventDate, setEventDate] = useState('2026-12-19');
   const [durationHours, setDurationHours] = useState(24);
@@ -59,6 +63,9 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
       if (res.ok) {
         const data = await res.json();
         const cfg = data.config || {};
+        setCapacityLoaded(Boolean(data.success && cfg.registrationCapacity));
+        setCapacity(cfg.registrationCapacity || null);
+        setSquadLimit(cfg.registrationCapacity?.limit == null ? '' : String(cfg.registrationCapacity.limit));
         if (cfg.status) setStatus(cfg.status);
         if (cfg.eventDate) setEventDate(cfg.eventDate);
         if (cfg.durationHours) setDurationHours(cfg.durationHours);
@@ -109,6 +116,10 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
       return;
     }
 
+    if (!capacityLoaded) { setMsg({ type: 'error', text: 'Unable to load the registration limit. Reload settings before saving.' }); setSaving(false); return; }
+    const limitError = registrationLimitError(squadLimit.trim() === '' ? null : Number(squadLimit));
+    if (limitError) { setMsg({ type: 'error', text: limitError }); setSaving(false); return; }
+
     try {
       const res = await fetch(`${apiBase}/api/admin/config`, {
         method: 'PATCH',
@@ -117,6 +128,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           Authorization: `Bearer ${activeToken}`,
         },
         body: JSON.stringify({
+          squad_registration_limit: squadLimit.trim() === '' ? null : Number(squadLimit),
           status,
           current_phase: status,
           event_date: eventDate,
@@ -143,7 +155,8 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
 
       const data = await res.json();
       if (res.ok && data.success) {
-        setMsg({ type: 'success', text: 'Event configuration updated successfully! Changes are live across all public pages.' });
+        await fetchConfig();
+        setMsg({ type: 'success', text: 'Event configuration updated successfully.' });
       } else if (res.status === 401) {
         setMsg({ type: 'error', text: 'Your admin session has expired. Please sign in again.' });
       } else if (res.status === 403) {
@@ -329,6 +342,20 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
           <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px' }}>Project feedback QR</div>
           <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px' }}>Show squad feedback QR codes only while feedback collection is open. Public feedback links return unavailable immediately when disabled.</p>
           <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}><input type="checkbox" checked={projectFeedbackEnabled} onChange={(event) => setProjectFeedbackEnabled(event.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}/> Enable public project feedback</label>
+        </div>
+
+        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+          <h3 style={{ fontSize: '13px', margin: '0 0 6px', color: '#0B0F19' }}>Squad registration limit</h3>
+          <p style={{ fontSize: '11.5px', color: '#64748B', lineHeight: 1.5, margin: '0 0 12px' }}>
+            Registration closes when this many squads are confirmed. Pending payments do not count. Payments already in progress remain valid and may take the final count above the limit. Lowering the limit does not remove existing squads. Leave blank for no limit.
+          </p>
+          <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569' }}>
+            Maximum confirmed squads
+            <input type="number" min="1" max="2147483647" step="1" placeholder="e.g. 150" value={squadLimit}
+              onChange={event => setSquadLimit(event.target.value)}
+              style={{ display: 'block', width: '100%', maxWidth: '280px', marginTop: '5px', padding: '9px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', boxSizing: 'border-box' }} />
+          </label>
+          {capacity?.limit != null && <p style={{ fontSize: '12px', margin: '10px 0 0', color: capacity.full ? '#991B1B' : '#475569' }}>{capacityMessage(capacity)}</p>}
         </div>
 
         {/* Live Broadcast & Stream Settings */}

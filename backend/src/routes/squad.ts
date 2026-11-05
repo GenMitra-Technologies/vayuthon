@@ -1,3 +1,4 @@
+import { CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
 import { modalConsentEvents, consentEvidence } from '../services/consent.ts';
 import { allChoices } from '../../../shared/consent.ts';
 import { Hono } from 'hono';
@@ -164,6 +165,9 @@ squadRouter.post('/payment/retry', async (c) => {
   }
 
   const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
+  if ((await db.getRegistrationCapacity(team.edition_slug || c.env.EDITION_SLUG || '2026', config)).full) {
+    return c.json({ success: false, error: CAPACITY_FULL_MESSAGE }, 409);
+  }
   const enabledGateways = Array.isArray(config.enabled_payment_gateways) ? config.enabled_payment_gateways : [];
   if (config.public_checkout_enabled !== true || !enabledGateways.includes(targetProvider)) {
     return c.json({ success: false, error: `${targetProvider === 'razorpay' ? 'Razorpay' : 'Cashfree'} checkout is not currently enabled by event administration.` }, 403);
@@ -302,6 +306,9 @@ squadRouter.post('/spot-register', async (c) => {
   const profile = await db.getProfile(user.id);
   if (!profile?.spot_registration_authorized) return c.json({ success: false, error: 'This account has not been authorized for on-site registration.' }, 403);
   const config = await db.getEventConfig(input.editionSlug);
+  if ((await db.getRegistrationCapacity(input.editionSlug, config)).full) {
+    return c.json({ success: false, error: CAPACITY_FULL_MESSAGE }, 409);
+  }
   if (!config.spot_registration_enabled) return c.json({ success: false, error: 'On-site registration is not currently enabled.' }, 403);
   if (input.participants.some((participant) => participant.isCaptain && participant.email !== user.email)) {
     return c.json({ success: false, error: 'The signed-in desk-issued captain must remain the squad captain.' }, 403);

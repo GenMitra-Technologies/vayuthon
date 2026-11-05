@@ -1,3 +1,4 @@
+import { capacityMessage, CAPACITY_FULL_MESSAGE, type RegistrationCapacity } from '../../../shared/registration-capacity';
 import { allChoices, type ConsentChoices } from '../../../shared/consent';
 import React, { useState, useEffect } from 'react';
 import type {
@@ -35,6 +36,7 @@ export default function RegistrationForm({
   spotPaymentMode,
   enabledGateways: propGateways,
 }: RegistrationFormProps = {}) {
+  const [registrationCapacity, setRegistrationCapacity] = useState<RegistrationCapacity | null>(null);
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [teamName, setTeamName] = useState('');
   const [problemTitle, setProblemTitle] = useState('');
@@ -54,14 +56,14 @@ export default function RegistrationForm({
   useEffect(() => {
     if (propGateways && propGateways.length > 0) {
       setGateways(propGateways);
-      return;
     }
     const loadConfig = async () => {
       try {
         const res = await fetch(`${apiBase}/api/config`);
         if (res.ok) {
           const data = await res.json();
-          if (Array.isArray(data.config?.enabledPaymentGateways)) {
+          setRegistrationCapacity(data.config?.registrationCapacity || null);
+          if (!propGateways?.length && Array.isArray(data.config?.enabledPaymentGateways)) {
             const valid = data.config.enabledPaymentGateways.filter(
               (g: string) => g === 'razorpay' || g === 'cashfree'
             );
@@ -73,6 +75,8 @@ export default function RegistrationForm({
       } catch (err) {}
     };
     loadConfig();
+    window.addEventListener('focus', loadConfig);
+    return () => window.removeEventListener('focus', loadConfig);
   }, [propGateways]);
 
   useEffect(() => {
@@ -236,6 +240,7 @@ export default function RegistrationForm({
     }
     if (!choices.event_processing || !choices.age_18_declaration) { setErrorMsg('Consent is required.'); return; }
 
+    if (registrationCapacity?.full) { setErrorMsg(CAPACITY_FULL_MESSAGE); return; }
     setLoading(true);
 
     try {
@@ -407,6 +412,15 @@ export default function RegistrationForm({
     );
   }
 
+  if (registrationCapacity?.full) {
+    return <div className="reg-card" role="status">
+      <h2>Squad registration is full</h2>
+      <p>{capacityMessage(registrationCapacity)}</p>
+      <p>Payments already in progress remain valid.</p>
+      {onCancel && <button type="button" className="btn-builder-white" onClick={onCancel}>Back to dashboard</button>}
+    </div>;
+  }
+
   return (
     <div
       className={`reg-card ${
@@ -436,6 +450,8 @@ export default function RegistrationForm({
           </button>
         )}
       </div>
+
+      {registrationCapacity?.limit != null && <p role="status" style={{ padding: '12px 14px', background: '#FFF7ED', color: '#9A3412', borderRadius: '8px', fontSize: '13px', fontWeight: 700 }}>{capacityMessage(registrationCapacity)}</p>}
 
       {/* Reusable Step Tracker */}
       <StepTracker

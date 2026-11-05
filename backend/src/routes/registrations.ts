@@ -1,3 +1,4 @@
+import { CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
 import { consentEvidence, modalConsentEvents } from '../services/consent.ts';
 import { allChoices } from '../../../shared/consent.ts';
 import { Hono } from 'hono';
@@ -38,6 +39,10 @@ registrationsRouter.post('/', async (c) => {
 
   // 1. Fetch current event configuration
   const config = await db.getEventConfig(input.editionSlug);
+
+  if ((await db.getRegistrationCapacity(input.editionSlug, config)).full) {
+    return c.json({ success: false, error: CAPACITY_FULL_MESSAGE }, 409);
+  }
 
   // 2. Enforce registration status and temporal window
   if (config.status !== 'REGISTRATION_OPEN') {

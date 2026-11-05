@@ -1,3 +1,4 @@
+import { capacityFromCount, CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
 import { affiliationError, normalizeAffiliation, isInstitutionParticipant } from '../../../shared/participant-affiliation.ts';
 import { buildCollegeCircularKit } from './college-circular.ts';
 import { ConductService } from './conduct.ts';
@@ -70,6 +71,7 @@ export const mockStorage = {
     registration_open_at: null,
     registration_close_at: null,
     submission_deadline: null,
+    squad_registration_limit: null,
     min_team_size: 1,
     max_team_size: 5,
     allow_solo: true,
@@ -1030,6 +1032,23 @@ export class DatabaseService {
     return mockStorage.inspirationAreas;
   }
 
+  async getRegistrationCapacity(editionSlug: string, config?: Record<string, any>) {
+    this.assertCanExecute();
+    const current = config || await this.getEventConfig(editionSlug);
+    const limit = current.squad_registration_limit ?? null;
+    if (limit === null) return capacityFromCount(null, 0);
+    let confirmed: number;
+    if (this.isLive && this.client) {
+      const { count, error } = await this.client.from('teams').select('id', { count: 'exact', head: true })
+        .eq('edition_slug', editionSlug).in('status', ['confirmed', 'checked_in']);
+      if (error) throw new Error(`Unable to check squad registration capacity: ${error.message}`);
+      confirmed = count || 0;
+    } else {
+      confirmed = mockStorage.teams.filter((team: any) => team.edition_slug === editionSlug && ['confirmed', 'checked_in'].includes(team.status)).length;
+    }
+    return capacityFromCount(limit, confirmed);
+  }
+
   async createTeamAtomic(params: {
     editionSlug: string;
     teamName: string;
@@ -1088,6 +1107,10 @@ export class DatabaseService {
 
       return data;
     }
+
+    const capacityConfig = await this.getEventConfig(params.editionSlug);
+    const confirmedCount = mockStorage.teams.filter((team: any) => team.edition_slug === params.editionSlug && ['confirmed', 'checked_in'].includes(team.status)).length;
+    if (capacityFromCount(capacityConfig.squad_registration_limit ?? null, confirmedCount).full) throw new Error(CAPACITY_FULL_MESSAGE);
 
     // Local in-memory atomic simulation for zero-dependency test runs
     // 1. Enforce unique team_name

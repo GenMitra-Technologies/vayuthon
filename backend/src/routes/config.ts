@@ -9,6 +9,7 @@ import {
 export const configRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 configRouter.get('/', async (c) => {
+  c.header('Cache-Control', 'no-store');
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
 
@@ -16,6 +17,8 @@ configRouter.get('/', async (c) => {
     db.getEventConfig(editionSlug),
     db.getInspirationAreas(editionSlug),
   ]);
+
+  const registrationCapacity = await db.getRegistrationCapacity(editionSlug, config);
 
   return c.json({
     success: true,
@@ -39,6 +42,7 @@ configRouter.get('/', async (c) => {
       registrationCloseAtDisplay: formatDateTimeIST(config.registration_close_at),
       submissionDeadline: config.submission_deadline || null,
       submissionDeadlineDisplay: formatDateTimeIST(config.submission_deadline),
+      registrationCapacity,
       minTeamSize: config.min_team_size,
       maxTeamSize: config.max_team_size,
       allowSolo: config.allow_solo,

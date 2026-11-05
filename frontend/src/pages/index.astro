@@ -106,6 +106,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
           <p class="enroll-subtext">
             Form squads of 1–5 builders, define your own problem, and upload your architecture brief. Open to any software, hardware, or hybrid solution.
           </p>
+          <p data-registration-capacity hidden aria-live="polite" style="margin: 10px 0 0; font-size: 13px; font-weight: 800; color: #9A3412;"></p>
         </div>
 
         <div class="enroll-col-countdown">
@@ -1589,6 +1590,13 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     const schedule = document.getElementById('registrationCountdownSchedule');
     const timer = document.getElementById('heroCountdownTimer');
 
+    if (config?.registrationCapacity?.full) {
+      if (timer) timer.style.display = 'none';
+      if (label) label.textContent = 'REGISTRATION FULL';
+      if (schedule) schedule.textContent = 'Confirmed-squad limit reached';
+      return;
+    }
+
     const state = getRegistrationCountdownState(
       config?.status,
       opensAtTarget,
@@ -1635,8 +1643,14 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     if (targetDate > Date.now()) registrationCountdownTimer = setInterval(updateCountdown, 1000);
   }
 
-  void fetchAndApplyRuntimeConfig(apiUrl).then((result) => {
+  const refreshRegistrationConfig = async () => {
+    const result = await fetchAndApplyRuntimeConfig(apiUrl);
     applyRegistrationCountdown(result.data?.config);
-  });
+  };
+  void refreshRegistrationConfig();
+  window.addEventListener('focus', () => { void refreshRegistrationConfig(); });
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void refreshRegistrationConfig();
+  }, 30000);
 
 </script>

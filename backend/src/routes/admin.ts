@@ -1,3 +1,4 @@
+import { registrationLimitError } from '../../../shared/registration-capacity.ts';
 import { conductRouter } from './conduct.ts';
 import { juryWorkflowRouter } from './jury-workflow.ts';
 import { Hono } from 'hono';
@@ -321,6 +322,7 @@ const handleUpdateEventConfig = async (c: any) => {
     'visitor_fee',
     'visitor_payment_mode',
     'fee_unit',
+    'squad_registration_limit',
     'min_team_size',
     'max_team_size',
     'total_prize_pool',
@@ -376,8 +378,16 @@ const handleUpdateEventConfig = async (c: any) => {
     }
   }
 
+  if ('squad_registration_limit' in filteredUpdates) {
+    const error = registrationLimitError(filteredUpdates.squad_registration_limit);
+    if (error) return c.json({ success: false, error }, 400);
+  }
+
   // Verify event-time invariants across current config and incoming updates
   const currentConfig = await db.getEventConfig(editionSlug);
+  if ('squad_registration_limit' in filteredUpdates && !('squad_registration_limit' in currentConfig)) {
+    return c.json({ success: false, error: 'Apply the registration-capacity migration before updating this setting.' }, 503);
+  }
   if ('live_stream_status' in filteredUpdates && filteredUpdates.live_stream_status !== null) {
     const rawStatus = String(filteredUpdates.live_stream_status).toLowerCase().trim();
     if (!['live', 'standby', 'offline'].includes(rawStatus)) {

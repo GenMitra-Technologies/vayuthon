@@ -1,3 +1,4 @@
+import { capacityMessage, type RegistrationCapacity } from '../../../shared/registration-capacity.ts';
 /**
  * VAYUTHON Runtime Database-Driven Configuration
  * 
@@ -34,6 +35,7 @@ export interface EventConfigContact {
 }
 
 export interface EventConfigData {
+  registrationCapacity?: RegistrationCapacity;
   title?: string;
   tagline?: string;
   status?: string;
@@ -376,7 +378,7 @@ export function applyConfigToDOM(
     cfg.registrationOpenAt,
     cfg.registrationCloseAt,
   );
-  const registrationAvailable = regStatus.isOpen && (
+  const registrationAvailable = !cfg.registrationCapacity?.full && regStatus.isOpen && (
     registrationClock.mode === 'closing' || registrationClock.mode === 'open-no-deadline'
   );
   setText('[data-cfg="pill-status"]', regStatus.pill);
@@ -388,7 +390,7 @@ export function applyConfigToDOM(
   }
 
   // Update CTA button labels
-  const ctaText = registrationAvailable ? regStatus.ctaText : 'Registration Closed';
+  const ctaText = cfg.registrationCapacity?.full ? 'Registration Full' : registrationAvailable ? regStatus.ctaText : 'Registration Closed';
   setText('[data-cfg="reg-cta-text"]', ctaText);
   setText('[data-cfg="final-reg-cta-text"]', ctaText);
 
@@ -401,6 +403,13 @@ export function applyConfigToDOM(
       el.setAttribute('aria-disabled', 'true');
     });
   }
+
+  const capacityText = cfg.registrationCapacity ? capacityMessage(cfg.registrationCapacity) : '';
+  targetDoc.querySelectorAll('[data-registration-capacity]').forEach(el => {
+    el.textContent = capacityText;
+    if (capacityText) el.removeAttribute('hidden');
+    else el.setAttribute('hidden', '');
+  });
 
   // 6. Venue & Campus Info
   const venueName = cfg.venue?.name || 'Chalapathi University';
