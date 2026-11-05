@@ -5944,7 +5944,7 @@ export class DatabaseService {
     if (this.client) {
       const { data: teamsData, error } = await this.client
         .from('teams')
-        .select('id, name, track, project_title, project_description, demo_url, repo_url, video_url, table_number, status')
+        .select('id, team_name, solution_medium, problem_statement_title, repo_url, demo_video_url, table_number, status, submissions(title, summary, github_url, demo_video_url, live_demo_url, status)')
         .in('status', ['confirmed', 'checked_in'])
         .eq('edition_slug', editionSlug);
       if (error) throw new Error(`Failed to load showcase: ${error.message}`);
@@ -5959,10 +5959,22 @@ export class DatabaseService {
         voteMap[v.squad_id] = (voteMap[v.squad_id] || 0) + 1;
       });
 
-      return (teamsData || []).map((t: any) => ({
-        ...t,
-        votes: voteMap[t.id] || 0,
-      }));
+      return (teamsData || []).map((team: any) => {
+        const submissions = Array.isArray(team.submissions) ? team.submissions : (team.submissions ? [team.submissions] : []);
+        const submission = submissions.find((item: any) => ['submitted', 'evaluated'].includes(item.status));
+        return {
+          id: team.id,
+          name: team.team_name,
+          track: team.solution_medium || 'Open Innovation',
+          project_title: submission?.title || team.problem_statement_title || team.team_name,
+          project_description: submission?.summary || '',
+          demo_url: submission?.live_demo_url || null,
+          repo_url: submission?.github_url || team.repo_url || null,
+          video_url: submission?.demo_video_url || team.demo_video_url || null,
+          table_number: team.table_number || null,
+          votes: voteMap[team.id] || 0,
+        };
+      });
     }
 
     const teams = (mockStorage.teams as any[]).filter(
@@ -5976,18 +5988,21 @@ export class DatabaseService {
       }
     });
 
-    return teams.map((t) => ({
-      id: t.id,
-      name: t.name,
-      track: t.track || 'Open Innovation',
-      project_title: t.project_title || `${t.name} Project`,
-      project_description: t.project_description || 'Autonomous engineering and software innovation prototype.',
-      demo_url: t.demo_url || null,
-      repo_url: t.repo_url || null,
-      video_url: t.video_url || null,
-      table_number: t.table_number || 'Desk TBA',
-      votes: voteMap[t.id] || 0,
-    }));
+    return teams.map((t) => {
+      const teamName = t.name || t.team_name || 'Builder Squad';
+      return {
+        id: t.id,
+        name: teamName,
+        track: t.track || t.solution_medium || 'Open Innovation',
+        project_title: t.project_title || t.problem_statement_title || `${teamName} Project`,
+        project_description: t.project_description || t.summary || 'Autonomous engineering and software innovation prototype.',
+        demo_url: t.demo_url || t.live_demo_url || null,
+        repo_url: t.repo_url || t.github_url || null,
+        video_url: t.video_url || t.demo_video_url || null,
+        table_number: t.table_number || 'Desk TBA',
+        votes: voteMap[t.id] || 0,
+      };
+    });
   }
 
   async castCommunityVote(editionSlug: string, voterToken: string, squadId: string, voterRole = 'attendee') {

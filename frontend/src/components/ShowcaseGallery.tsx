@@ -16,9 +16,12 @@ interface ShowcaseSquad {
 export default function ShowcaseGallery() {
   const [squads, setSquads] = useState<ShowcaseSquad[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [search, setSearch] = useState('');
   const [selectedTrack, setSelectedTrack] = useState('All');
   const [votingSquadId, setVotingSquadId] = useState<string | null>(null);
+  const [isSubmittingVote, setIsSubmittingVote] = useState(false);
   const [voterToken, setVoterToken] = useState('');
   const [voteMsg, setVoteMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [hasVotedLocally, setHasVotedLocally] = useState<string | null>(null);
@@ -26,44 +29,53 @@ export default function ShowcaseGallery() {
   const apiBase =
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
     import.meta.env.PUBLIC_API_URL ||
-    '';
+    'https://vayuthonapi.genmitra.com';
 
   useEffect(() => {
     // Check if voter token exists in localStorage
     const savedToken = localStorage.getItem('vayu_checkin_token') || localStorage.getItem('vayuthon_token');
     if (savedToken) setVoterToken(savedToken);
 
-    fetch(`${apiBase}/api/content/showcase`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.success && Array.isArray(d.squads)) {
-          setSquads(d.squads);
-        }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    setLoading(true);
+    setLoadError('');
+    let disposed = false;
+    fetch(`${apiBase}/api/content/showcase`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Unable to load projects. Please try again.');
+        const data = await response.json();
+        if (!data.success || !Array.isArray(data.squads)) throw new Error('Unable to load projects. Please try again.');
+        if (!disposed) setSquads(data.squads);
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [apiBase]);
+      .catch(() => { if (!disposed) setLoadError('Unable to load projects. Please try again.'); })
+      .finally(() => { clearTimeout(timeout); if (!disposed) setLoading(false); });
+    return () => { disposed = true; controller.abort(); clearTimeout(timeout); };
+  }, [apiBase, loadAttempt]);
 
   const tracks = ['All', ...Array.from(new Set(squads.map((s) => s.track).filter(Boolean)))];
 
   const filteredSquads = squads.filter((s) => {
-    const matchesTrack = selectedTrack === 'All' || s.track === selectedTrack;
+    const matchesTrack = selectedTrack === 'All' || (s.track || '').toLowerCase() === selectedTrack.toLowerCase();
     const q = search.toLowerCase().trim();
     const matchesSearch =
       !q ||
-      s.name.toLowerCase().includes(q) ||
-      s.project_title.toLowerCase().includes(q) ||
-      s.project_description.toLowerCase().includes(q);
+      (s.name || '').toLowerCase().includes(q) ||
+      (s.project_title || '').toLowerCase().includes(q) ||
+      (s.project_description || '').toLowerCase().includes(q);
     return matchesTrack && matchesSearch;
   });
 
   const handleVote = async (squadId: string) => {
+    setVotingSquadId(squadId);
     if (!voterToken.trim()) {
       setVoteMsg({ type: 'error', text: 'Enter your builder check-in token or visitor ID to verify your vote.' });
       return;
     }
 
     try {
+      setIsSubmittingVote(true);
+      setVoteMsg(null);
       const res = await fetch(`${apiBase}/api/content/showcase/vote`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -86,6 +98,8 @@ export default function ShowcaseGallery() {
       }, 2500);
     } catch (err: any) {
       setVoteMsg({ type: 'error', text: err.message || 'Unable to record vote' });
+    } finally {
+      setIsSubmittingVote(false);
     }
   };
 
@@ -135,6 +149,7 @@ export default function ShowcaseGallery() {
                 background: selectedTrack === tr ? '#0B0F19' : '#FFFFFF',
                 color: selectedTrack === tr ? '#FFFFFF' : '#475569',
                 boxShadow: selectedTrack === tr ? '2px 2px 0 #FF5500' : 'none',
+                textTransform: 'capitalize',
               }}
             >
               {tr}
@@ -204,6 +219,28 @@ export default function ShowcaseGallery() {
         <div style={{ textAlign: 'center', padding: '60px 0', color: '#64748B' }}>
           Loading builder projects…
         </div>
+      ) : loadError ? (
+        <div role="alert" style={{
+          background: '#FFFFFF',
+          border: '1.5px solid #FCA5A5',
+          borderRadius: '16px',
+          padding: '36px 20px',
+          textAlign: 'center',
+          color: '#991B1B',
+          boxShadow: '4px 4px 0 #F87171',
+        }}>
+          <div style={{ fontSize: '32px', marginBottom: '10px' }}>⚠️</div>
+          <h3 style={{ margin: '0 0 8px', fontSize: '18px', color: '#991B1B' }}>Unable to load showcase projects</h3>
+          <p style={{ margin: '0 0 16px', fontSize: '13px', color: '#7F1D1D' }}>{loadError}</p>
+          <button
+            type="button"
+            className="btn-builder-white"
+            onClick={() => setLoadAttempt((value) => value + 1)}
+            style={{ cursor: 'pointer' }}
+          >
+            Try again
+          </button>
+        </div>
       ) : filteredSquads.length === 0 ? (
         <div style={{
           background: '#FFFFFF',
@@ -249,7 +286,7 @@ export default function ShowcaseGallery() {
                       background: '#EEF2FF',
                       color: '#4338CA',
                     }}>
-                      {squad.track.toUpperCase()}
+                      {(squad.track || 'Open Innovation').toUpperCase()}
                     </span>
                     <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>
                       📍 {squad.table_number || 'Desk TBA'}
@@ -269,59 +306,61 @@ export default function ShowcaseGallery() {
                 </div>
 
                 {/* External links */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '11px' }}>
-                  {squad.demo_url && (
-                    <a
-                      href={squad.demo_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        padding: '4px 8px',
-                        background: '#F1F5F9',
-                        borderRadius: '4px',
-                        color: '#0F172A',
-                        textDecoration: 'none',
-                        fontWeight: 600,
-                      }}
-                    >
-                      🔗 Live Demo ↗
-                    </a>
-                  )}
-                  {squad.repo_url && (
-                    <a
-                      href={squad.repo_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        padding: '4px 8px',
-                        background: '#F1F5F9',
-                        borderRadius: '4px',
-                        color: '#0F172A',
-                        textDecoration: 'none',
-                        fontWeight: 600,
-                      }}
-                    >
-                      💻 Code Repo ↗
-                    </a>
-                  )}
-                  {squad.video_url && (
-                    <a
-                      href={squad.video_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        padding: '4px 8px',
-                        background: '#F1F5F9',
-                        borderRadius: '4px',
-                        color: '#0F172A',
-                        textDecoration: 'none',
-                        fontWeight: 600,
-                      }}
-                    >
-                      📺 Pitch Video ↗
-                    </a>
-                  )}
-                </div>
+                {(squad.demo_url || squad.repo_url || squad.video_url) ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '11px' }}>
+                    {squad.demo_url && (
+                      <a
+                        href={squad.demo_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          padding: '4px 8px',
+                          background: '#F1F5F9',
+                          borderRadius: '4px',
+                          color: '#0F172A',
+                          textDecoration: 'none',
+                          fontWeight: 600,
+                        }}
+                      >
+                        🔗 Live Demo ↗
+                      </a>
+                    )}
+                    {squad.repo_url && (
+                      <a
+                        href={squad.repo_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          padding: '4px 8px',
+                          background: '#F1F5F9',
+                          borderRadius: '4px',
+                          color: '#0F172A',
+                          textDecoration: 'none',
+                          fontWeight: 600,
+                        }}
+                      >
+                        💻 Code Repo ↗
+                      </a>
+                    )}
+                    {squad.video_url && (
+                      <a
+                        href={squad.video_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          padding: '4px 8px',
+                          background: '#F1F5F9',
+                          borderRadius: '4px',
+                          color: '#0F172A',
+                          textDecoration: 'none',
+                          fontWeight: 600,
+                        }}
+                      >
+                        📺 Pitch Video ↗
+                      </a>
+                    )}
+                  </div>
+                ) : null}
 
                 {/* Footer with Upvote Button */}
                 <div style={{ paddingTop: '14px', borderTop: '1px solid #E2E8F0', display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -333,6 +372,7 @@ export default function ShowcaseGallery() {
 
                   <button
                     type="button"
+                    disabled={Boolean(hasVotedThis) || isSubmittingVote}
                     onClick={() => {
                       if (!voterToken) {
                         setVotingSquadId(squad.id);
@@ -349,14 +389,15 @@ export default function ShowcaseGallery() {
                       border: hasVotedThis ? '1px solid #86EFAC' : 'none',
                       fontSize: '12px',
                       fontWeight: 700,
-                      cursor: 'pointer',
+                      cursor: hasVotedThis || isSubmittingVote ? 'default' : 'pointer',
                       boxShadow: hasVotedThis ? 'none' : '2px 2px 0 #FF5500',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
+                      opacity: isSubmittingVote && isVotingThis ? 0.7 : 1,
                     }}
                   >
-                    {hasVotedThis ? '✓ Voted' : '▲ Upvote'}
+                    {hasVotedThis ? '✓ Voted' : isSubmittingVote && isVotingThis ? 'Voting…' : '▲ Upvote'}
                   </button>
                 </div>
 

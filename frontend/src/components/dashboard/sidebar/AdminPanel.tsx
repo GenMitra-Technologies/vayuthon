@@ -416,7 +416,6 @@ export default function AdminPanel({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {activeSubView === 'leaderboard' && <AdminCollegeRequests token={token} />}
       {/* Unified Command & Operations Header Card (Single dynamic header, no duplicates) */}
       <div style={{
         background: '#FFFFFF',
@@ -1445,6 +1444,7 @@ export default function AdminPanel({
       {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}
       {activeSubView === 'feedback' && <AdminFeedbackPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'leaderboard' && <AdminLeaderboardPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'leaderboard' && <AdminCollegeRequests token={token} />}
       {activeSubView === 'collections' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="collections" />}
 
       {/* SUBVIEW 3: EVENT CONFIG */}
