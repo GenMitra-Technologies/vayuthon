@@ -153,8 +153,8 @@ iframe {
   flex-shrink: 0;
 }
 
-/* Header & Nav */
-header {
+/* Header & Nav: only the public navigation stays sticky. */
+.site-header {
   padding: 18px 0;
   background: rgba(255, 255, 255, 0.95);
   -webkit-backdrop-filter: blur(14px);
@@ -1100,7 +1100,7 @@ html.user-logged-in #mobileDrawerRegBtn {
   .section-desc { font-size: 12.5px; }
 
   /* Header Mobile */
-  header { padding: 10px 0; }
+  .site-header { padding: 10px 0; }
   .brand-cluster { gap: 8px; }
   .brand-logo-img { height: 28px; max-width: 130px; object-fit: contain; }
   .maker-label { display: none; }
