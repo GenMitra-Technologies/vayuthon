@@ -9,7 +9,7 @@ const faqStructuredData = {
       'name': 'What is the registration fee for VAYUTHON 2026?',
       'acceptedAnswer': {
         '@type': 'Answer',
-        'text': 'The registration fee is fixed at ₹999 per squad, regardless of whether your squad has 1, 2, 3, 4, or 5 members. It is not multiplied per participant. This covers entry to the 24-hour sprint, campus Wi-Fi access, and official Certificates of Participation for every registered builder who attends and submits a project.'
+        'text': 'The registration fee is fixed at ₹999 per squad, regardless of whether your squad has 1, 2, 3, 4, or 5 members. It is not multiplied per participant. This covers entry to the 24-hour sprint, campus Wi-Fi access, lunch and dinner on 19 Dec, and official Certificates of Participation for every registered builder who attends and submits a project.'
       }
     },
     {
@@ -26,6 +26,14 @@ const faqStructuredData = {
       'acceptedAnswer': {
         '@type': 'Answer',
         'text': 'A squad can consist of 1 to 5 members. Solo builders are welcome, as well as multidisciplinary squads combining software, hardware, and design skills.'
+      }
+    },
+    {
+      '@type': 'Question',
+      'name': 'What food and meals are provided during the event?',
+      'acceptedAnswer': {
+        '@type': 'Answer',
+        'text': 'Lunch and dinner on 19 Dec are provided, included in the squad registration fee. The 24-hour sprint concludes at 9 AM on 20 Dec, followed by the finale and awards.'
       }
     },
     {
@@ -167,7 +175,7 @@ const faqStructuredData = {
             <h3 class="faq-question">What is the registration fee for VAYUTHON 2026?</h3>
           </summary>
           <div class="accordion-content">
-            The registration fee is fixed at <strong>₹999 per squad</strong>, regardless of whether your squad has 1, 2, 3, 4, or 5 members. It is not multiplied per participant. This covers entry to the 24-hour sprint, campus Wi-Fi access, and official Certificates of Participation for every registered builder who attends and submits a project.
+            The registration fee is fixed at <strong>₹999 per squad</strong>, regardless of whether your squad has 1, 2, 3, 4, or 5 members. It is not multiplied per participant. This covers entry to the 24-hour sprint, campus Wi-Fi access, lunch and dinner on 19 Dec, and official Certificates of Participation for every registered builder who attends and submits a project.
           </div>
         </details>
 
@@ -192,14 +200,14 @@ const faqStructuredData = {
         </details>
 
         <!-- FAQ 4 -->
-        {false && (<details class="accordion-item" data-cat="stay">
+        <details class="accordion-item" data-cat="stay">
           <summary class="accordion-summary">
             <h3 class="faq-question">What food and meals are provided during the event?</h3>
           </summary>
           <div class="accordion-content">
             <strong>Lunch and dinner on 19 Dec are provided</strong>, included in the squad registration fee. The 24-hour sprint concludes at 9 AM on 20 Dec, followed by the finale and awards.
           </div>
-        </details>)}
+        </details>
 
         <!-- FAQ 5 -->
         <details class="accordion-item" data-cat="stay">

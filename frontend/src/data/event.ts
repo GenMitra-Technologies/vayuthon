@@ -116,7 +116,7 @@ export const eventData: EventData = {
     accommodationNotice: 'Available only for outstation participants; contact the helpdesk to request it.',
     shuttles: false,
   },
-  facilities: '24/7 power sockets, workbenches, campus Wi-Fi (no LAN cables). Bring your own extension strip.',
+  facilities: '24/7 power sockets, workbenches, campus Wi-Fi (no LAN cables), lunch and dinner on 19 Dec. Bring your own extension strip.',
   registration: {
     status: 'REGISTRATION_OPEN',
     opensAt: '2026-11-01T00:00:00+05:30',
