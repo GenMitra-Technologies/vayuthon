@@ -63,6 +63,9 @@
   "env": {
     "staging": {
       "name": "vayuthon-v2-api-staging",
+      "triggers": {
+        "crons": []
+      },
       "vars": {
         "EDITION_SLUG": "2026",
         "ENVIRONMENT": "staging",
