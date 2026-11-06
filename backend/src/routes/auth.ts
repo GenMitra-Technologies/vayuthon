@@ -126,7 +126,7 @@ authRouter.post('/login', async (c) => {
       session: result.session,
     });
   } catch (err: any) {
-    console.warn('[AuthRoute] Login failed:', err.message);
+    console.warn('[AuthRoute] Login failed for email:', input.email.toLowerCase().trim(), 'Reason:', err.message);
     const msg = (err.message || '').toLowerCase();
     if (msg.includes('email not confirmed')) {
       return c.json({
