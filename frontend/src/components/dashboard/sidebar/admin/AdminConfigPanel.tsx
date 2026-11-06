@@ -68,12 +68,49 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [liveStreamStatus, setLiveStreamStatus] = useState('standby');
   const [liveStreamDescription, setLiveStreamDescription] = useState('Official multi-camera live broadcast from the Innovation Hall and Main Auditorium Dais.');
 
+  type ConfigTab = 'status' | 'capacity' | 'schedule' | 'venue' | 'broadcast';
+  const [activeTab, setActiveTab] = useState<ConfigTab>('status');
+
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
   useEffect(() => {
     fetchConfig();
     fetchUnpaidRegistrations();
+
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash.replace('#', '');
+      if (['status', 'capacity', 'schedule', 'venue', 'broadcast'].includes(hash)) {
+        setActiveTab(hash as ConfigTab);
+      }
+    }
   }, []);
+
+  const handleTabChange = (tabId: ConfigTab) => {
+    setActiveTab(tabId);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', `#${tabId}`);
+    }
+  };
+
+  const configTabs: { id: ConfigTab; label: string; count?: number; badge?: string }[] = [
+    { id: 'status', label: '⚙️ Status & Window' },
+    { id: 'capacity', label: '👥 Capacity & Follow-up', count: unpaidList.length > 0 ? unpaidList.length : undefined },
+    { id: 'schedule', label: '📅 Schedule & Fees' },
+    { id: 'venue', label: '📍 Venue & Wi-Fi' },
+    { id: 'broadcast', label: '🔴 Live Broadcast', badge: liveStreamStatus === 'live' ? 'LIVE' : liveStreamStatus === 'standby' ? 'STANDBY' : undefined },
+  ];
+
+  const handleTabKeyDown = (e: React.KeyboardEvent, index: number) => {
+    let next = index;
+    if (e.key === 'ArrowRight') next = (index + 1) % configTabs.length;
+    else if (e.key === 'ArrowLeft') next = (index + configTabs.length - 1) % configTabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = configTabs.length - 1;
+    else return;
+    e.preventDefault();
+    handleTabChange(configTabs[next].id);
+    document.getElementById(`config-tab-${configTabs[next].id}`)?.focus();
+  };
 
   const fetchUnpaidRegistrations = async () => {
     const activeToken = getAuthToken();
@@ -347,602 +384,729 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
       )}
 
       <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        {/* Status Switcher Card */}
-        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
-            Event Operational Status
+        {/* Top Header & Quick Action */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '4px' }}>
+          <div>
+            <div style={{ fontSize: '15px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
+              Event Settings & Controls
+            </div>
+            <div style={{ fontSize: '12px', color: '#64748B' }}>
+              Update lifecycle state, squad capacities, automated reminders, schedule, and venue logistics.
+            </div>
           </div>
-          <div style={{ fontSize: '11.5px', color: '#64748B', marginBottom: '12px' }}>
-            Controls live registration buttons, countdown timers, and builder admission across all public surfaces.
-          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            style={{
+              background: '#0B0F19',
+              color: '#FFFFFF',
+              padding: '8px 18px',
+              borderRadius: '6px',
+              fontSize: '12.5px',
+              fontWeight: 700,
+              cursor: saving ? 'not-allowed' : 'pointer',
+              border: '1.5px solid #0B0F19',
+              boxShadow: '2px 2px 0 #FF5500',
+              opacity: saving ? 0.7 : 1,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <span>💾</span>
+            <span>{saving ? 'Saving...' : 'Save Configuration'}</span>
+          </button>
+        </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            {statuses.map((s) => {
-              const isSelected = status === s.id;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setStatus(s.id)}
-                  style={{
-                    padding: '8px 12px',
-                    borderRadius: '6px',
-                    fontSize: '11.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                    background: isSelected ? s.color : '#FFFFFF',
-                    color: isSelected ? '#FFFFFF' : '#334155',
-                    border: `1.5px solid ${isSelected ? '#0B0F19' : '#CBD5E1'}`,
-                    boxShadow: isSelected ? '2px 2px 0 #0B0F19' : 'none',
-                  }}
-                >
-                  {s.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Active status description helper */}
-          {(() => {
-            const current = statuses.find((s) => s.id === status);
-            if (!current) return null;
+        {/* Sub-tab navigation matching other admin panels */}
+        <div
+          className="dashboard-tab-row admin-config-tabs"
+          role="tablist"
+          aria-label="Event Configuration Sections"
+          style={{
+            marginBottom: '20px',
+            borderBottom: '1px solid #E2E8F0',
+            paddingBottom: '12px',
+          }}
+        >
+          {configTabs.map((tab, index) => {
+            const isSelected = activeTab === tab.id;
             return (
-              <div style={{
-                marginTop: '12px',
-                padding: '10px 14px',
-                borderRadius: '8px',
-                background: current.bg,
-                border: `1px solid ${current.color}40`,
-                fontSize: '12px',
-                color: '#1E293B',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}>
-                <span style={{ fontWeight: 800, color: current.color }}>Current behavior:</span>
-                <span>{current.desc}</span>
-              </div>
-            );
-          })()}
-        </div>
-
-        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
-            Registration window
-          </div>
-          <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px', lineHeight: 1.5 }}>
-            Set dates in IST. The public countdown runs only after registration is open and has a future closing time. Leave either field blank when that date is not confirmed.
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                Registration opens (IST)
-              </label>
-              <input
-                type="datetime-local"
-                value={registrationOpenAt}
-                onChange={(event) => setRegistrationOpenAt(event.target.value)}
-                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-              />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                Registration closes (IST)
-              </label>
-              <input
-                type="datetime-local"
-                value={registrationCloseAt}
-                onChange={(event) => setRegistrationCloseAt(event.target.value)}
-                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px' }}>Project feedback QR</div>
-          <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px' }}>Show squad feedback QR codes only while feedback collection is open. Public feedback links return unavailable immediately when disabled.</p>
-          <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}><input type="checkbox" checked={projectFeedbackEnabled} onChange={(event) => setProjectFeedbackEnabled(event.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}/> Enable public project feedback</label>
-        </div>
-
-        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-          <h3 style={{ fontSize: '13px', margin: '0 0 6px', color: '#0B0F19' }}>Squad registration limit & Milestones</h3>
-          <p style={{ fontSize: '11.5px', color: '#64748B', lineHeight: 1.5, margin: '0 0 12px' }}>
-            Registration closes when this many squads are confirmed. Pending payments do not count. Payments already in progress remain valid and may take the final count above the limit. Lowering the limit does not remove existing squads. Leave blank for no limit.
-          </p>
-          <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569' }}>
-            Maximum confirmed squads
-            <input type="number" min="1" max="2147483647" step="1" placeholder="e.g. 150" value={squadLimit}
-              onChange={event => setSquadLimit(event.target.value)}
-              style={{ display: 'block', width: '100%', maxWidth: '280px', marginTop: '5px', padding: '9px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', boxSizing: 'border-box' }} />
-          </label>
-          {capacity?.limit != null && (
-            <div style={{ marginTop: '14px', padding: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
-              <p style={{ fontSize: '12px', margin: '0 0 8px', fontWeight: 700, color: capacity.full ? '#991B1B' : '#0B0F19' }}>{capacityMessage(capacity)}</p>
-              
-              {/* Milestone support */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 800, fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
-                  MILESTONE PROGRESS:
-                </span>
-                <span style={{ fontSize: '12px', fontWeight: 800, color: '#4338CA', background: '#EEF2FF', padding: '2px 8px', borderRadius: '4px' }}>
-                  {capacityPercentFilled(capacity) ?? 0}% FILLED ({capacity.confirmed} / {capacity.limit} squads)
-                </span>
-                <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: capacity.confirmed >= capacity.limit * 0.5 ? '#ECFDF5' : '#F1F5F9', color: capacity.confirmed >= capacity.limit * 0.5 ? '#065F46' : '#64748B', fontWeight: 700 }}>
-                  50% {capacity.confirmed >= capacity.limit * 0.5 ? '✓' : 'Pending'}
-                </span>
-                <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: capacity.confirmed >= capacity.limit * 0.8 ? '#ECFDF5' : '#F1F5F9', color: capacity.confirmed >= capacity.limit * 0.8 ? '#065F46' : '#64748B', fontWeight: 700 }}>
-                  80% {capacity.confirmed >= capacity.limit * 0.8 ? '✓' : 'Pending'}
-                </span>
-                <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: capacity.full ? '#FEE2E2' : '#F1F5F9', color: capacity.full ? '#DC2626' : '#64748B', fontWeight: 700 }}>
-                  100% {capacity.full ? 'FULL ✓' : 'Pending'}
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Urgency Signals & Abandoned Registration Follow-up */}
-        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
-            ⚡ Urgency Signals & Abandoned Registration Follow-up
-          </div>
-          <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 14px', lineHeight: 1.5 }}>
-            Configure live checkout urgency signals and automated email sequences for unpaid registrations. Reminders stop immediately once payment is confirmed. Max 4 emails per user.
-          </p>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={completingPaymentSignalEnabled}
-                onChange={(e) => setCompletingPaymentSignalEnabled(e.target.checked)}
-                style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}
-              />
-              Show “N squads completing payment right now” signal (checkouts started in last 15 min, display-only)
-            </label>
-
-            <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={abandonedRemindersEnabled}
-                onChange={(e) => setAbandonedRemindersEnabled(e.target.checked)}
-                style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}
-              />
-              Enable automated abandoned registration reminder email sequence (max 4 emails per user)
-            </label>
-
-            {abandonedRemindersEnabled && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px', padding: '12px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
-                    Email 1 Delay (Hours)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="48"
-                    value={reminderInterval1Hours}
-                    onChange={(e) => setReminderInterval1Hours(Number(e.target.value))}
-                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                  />
-                  <span style={{ fontSize: '10px', color: '#64748B' }}>Default: 1h</span>
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
-                    Email 2 Delay (Hours)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="96"
-                    value={reminderInterval2Hours}
-                    onChange={(e) => setReminderInterval2Hours(Number(e.target.value))}
-                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                  />
-                  <span style={{ fontSize: '10px', color: '#64748B' }}>Default: 24h</span>
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
-                    Email 3 Delay (Hours)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="168"
-                    value={reminderInterval3Hours}
-                    onChange={(e) => setReminderInterval3Hours(Number(e.target.value))}
-                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                  />
-                  <span style={{ fontSize: '10px', color: '#64748B' }}>Default: 72h (3d)</span>
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
-                    Low Capacity Threshold
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="100"
-                    value={lowCapacityThreshold}
-                    onChange={(e) => setLowCapacityThreshold(Number(e.target.value))}
-                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                  />
-                  <span style={{ fontSize: '10px', color: '#64748B' }}>Places left trigger</span>
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
-                    Daily Reminder Cap
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="1000"
-                    value={dailyCap}
-                    onChange={(e) => setDailyCap(Number(e.target.value))}
-                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                  />
-                  <span style={{ fontSize: '10px', color: '#64748B' }}>Max emails/day</span>
-                </div>
-                <div style={{ gridColumn: '1 / -1', marginTop: '6px', paddingTop: '10px', borderTop: '1px dashed #CBD5E1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                  <span style={{ fontSize: '11px', color: '#64748B' }}>
-                    Include squads that registered before reminders were enabled:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleIncludeExistingUnpaid}
-                    disabled={includingExisting}
+              <button
+                key={tab.id}
+                id={`config-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                aria-controls={`config-panel-${tab.id}`}
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => handleTabChange(tab.id)}
+                onKeyDown={(e) => handleTabKeyDown(e, index)}
+                style={{
+                  padding: '8px 16px',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  borderRadius: '6px',
+                  border: isSelected ? '1.5px solid #0B0F19' : '1px solid #CBD5E1',
+                  background: isSelected ? '#0B0F19' : '#FFFFFF',
+                  color: isSelected ? '#FFFFFF' : '#334155',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                <span>{tab.label}</span>
+                {tab.count !== undefined && (
+                  <span
                     style={{
-                      padding: '6px 12px',
                       fontSize: '11px',
-                      fontWeight: 700,
-                      background: '#0B0F19',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      borderRadius: '6px',
-                      cursor: includingExisting ? 'not-allowed' : 'pointer',
+                      padding: '1px 6px',
+                      borderRadius: '9999px',
+                      background: isSelected ? '#FF5500' : '#F1F5F9',
+                      color: isSelected ? '#FFFFFF' : '#475569',
+                      fontWeight: 800,
+                      fontFamily: "'JetBrains Mono', monospace",
                     }}
                   >
-                    {includingExisting ? 'Including...' : 'Include Existing Unpaid Squads'}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+                    {tab.count}
+                  </span>
+                )}
+                {tab.badge && (
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      padding: '1px 6px',
+                      borderRadius: '4px',
+                      background: isSelected ? '#FF5500' : '#FEE2E2',
+                      color: isSelected ? '#FFFFFF' : '#DC2626',
+                      fontWeight: 800,
+                      fontFamily: "'JetBrains Mono', monospace",
+                    }}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Live Registration & Funnel Metrics Overview */}
-        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
-            📊 Registration Funnel & Counts
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
-            <div style={{ padding: '12px', background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '8px', textAlign: 'center' }}>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#065F46' }}>CONFIRMED</div>
-              <div style={{ fontSize: '24px', fontWeight: 800, color: '#065F46' }}>{counts?.confirmed ?? capacity?.confirmed ?? 0}</div>
-            </div>
-            <div style={{ padding: '12px', background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: '8px', textAlign: 'center' }}>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#9A3412' }}>UNPAID / PENDING</div>
-              <div style={{ fontSize: '24px', fontWeight: 800, color: '#9A3412' }}>{counts?.unpaid ?? unpaidList.length}</div>
-            </div>
-            <div style={{ padding: '12px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '8px', textAlign: 'center' }}>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#1E40AF' }}>WAITLISTED</div>
-              <div style={{ fontSize: '24px', fontWeight: 800, color: '#1E40AF' }}>{counts?.waitlisted ?? waitlistList.length}</div>
-            </div>
-          </div>
-
-          {/* Abandonment Feedback Summary */}
-          {feedbackSummary && feedbackSummary.total > 0 && (
-            <div style={{ marginTop: '16px', padding: '12px', background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '8px' }}>
-              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#334155', marginBottom: '8px', fontFamily: "'JetBrains Mono', monospace" }}>
-                ABANDONMENT FEEDBACK SUMMARY ({feedbackSummary.total} responses)
+        {/* Tab 1: Status & Registration Window */}
+        {activeTab === 'status' && (
+          <div id="config-panel-status" role="tabpanel" aria-labelledby="config-tab-status" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {/* Status Switcher Card */}
+            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
+                Event Operational Status
               </div>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
-                  💰 Price: <strong>{feedbackSummary.price}</strong>
-                </span>
-                <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
-                  👥 Teammates: <strong>{feedbackSummary.teammates}</strong>
-                </span>
-                <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
-                  📅 Dates: <strong>{feedbackSummary.dates}</strong>
-                </span>
-                <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
-                  ❓ Other: <strong>{feedbackSummary.other}</strong>
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Unpaid Registrations List */}
-          <div style={{ marginTop: '16px' }}>
-            <div style={{ fontSize: '12px', fontWeight: 800, color: '#0B0F19', marginBottom: '8px' }}>
-              Unpaid Registrations ({unpaidList.length})
-            </div>
-            {unpaidList.length === 0 ? (
-              <p style={{ fontSize: '11.5px', color: '#64748B', margin: 0 }}>No unpaid registrations pending checkout.</p>
-            ) : (
-              <div style={{ maxHeight: '280px', overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
-                <table style={{ width: '100%', fontSize: '11.5px', borderCollapse: 'collapse', textAlign: 'left' }}>
-                  <thead style={{ background: '#F1F5F9', position: 'sticky', top: 0 }}>
-                    <tr>
-                      <th style={{ padding: '8px 10px' }}>Squad / Captain</th>
-                      <th style={{ padding: '8px 10px' }}>Email</th>
-                      <th style={{ padding: '8px 10px' }}>Registered</th>
-                      <th style={{ padding: '8px 10px' }}>Reminders</th>
-                      <th style={{ padding: '8px 10px', textAlign: 'right' }}>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {unpaidList.map((team) => (
-                      <tr key={team.id} style={{ borderBottom: '1px solid #E2E8F0' }}>
-                        <td style={{ padding: '8px 10px' }}>
-                          <div style={{ fontWeight: 700 }}>{team.teamName}</div>
-                          <div style={{ color: '#64748B', fontSize: '10.5px' }}>{team.captainName}</div>
-                        </td>
-                        <td style={{ padding: '8px 10px', color: '#475569' }}>{team.captainEmail}</td>
-                        <td style={{ padding: '8px 10px', color: '#64748B' }}>
-                          {team.registeredAt ? new Date(team.registeredAt).toLocaleDateString('en-IN') : '—'}
-                        </td>
-                        <td style={{ padding: '8px 10px' }}>
-                          {team.unsubscribed ? (
-                            <span style={{ color: '#DC2626', fontWeight: 700 }}>Unsubscribed</span>
-                          ) : (
-                            <span>{team.remindersSentCount} / 4 sent</span>
-                          )}
-                        </td>
-                        <td style={{ padding: '8px 10px', textAlign: 'right' }}>
-                          <button
-                            type="button"
-                            onClick={() => handleSendReminder(team.id)}
-                            disabled={team.unsubscribed || team.remindersSentCount >= 4 || sendingReminderId === team.id}
-                            style={{
-                              padding: '4px 10px',
-                              fontSize: '11px',
-                              fontWeight: 700,
-                              borderRadius: '4px',
-                              cursor: team.unsubscribed || team.remindersSentCount >= 4 ? 'not-allowed' : 'pointer',
-                              background: '#0B0F19',
-                              color: '#FFFFFF',
-                              border: 'none',
-                              opacity: team.unsubscribed || team.remindersSentCount >= 4 ? 0.4 : 1,
-                            }}
-                          >
-                            {sendingReminderId === team.id ? 'Sending…' : 'Send Reminder Now'}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Live Broadcast & Stream Settings */}
-        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '8px' }}>
-            <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span>🔴 Live Broadcast & Stream Settings</span>
-              <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '4px', background: liveStreamStatus === 'live' ? '#FEE2E2' : liveStreamStatus === 'standby' ? '#FEF3C7' : '#F1F5F9', color: liveStreamStatus === 'live' ? '#DC2626' : liveStreamStatus === 'standby' ? '#D97706' : '#475569', fontWeight: 800, border: `1px solid ${liveStreamStatus === 'live' ? '#FCA5A5' : liveStreamStatus === 'standby' ? '#FDE68A' : '#CBD5E1'}` }}>
-                {liveStreamStatus === 'live' ? '● LIVE ON AIR' : liveStreamStatus === 'standby' ? '⏸ STANDBY' : '○ OFFLINE'}
-              </span>
-            </div>
-            <a href="/live" target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', fontWeight: 700, color: '#4F46E5', textDecoration: 'none' }}>
-              Open /live Page ↗
-            </a>
-          </div>
-          <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 14px', lineHeight: 1.5 }}>
-            Configure the official live stream YouTube link, broadcast status, and stream headline. When live, this stream plays directly on the public <code style={{ background: '#F1F5F9', padding: '2px 5px', borderRadius: '4px' }}>/live</code> page.
-          </p>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                Broadcast Status
-              </label>
-              <select
-                value={liveStreamStatus}
-                onChange={(e) => setLiveStreamStatus(e.target.value)}
-                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box', background: '#FFFFFF', fontWeight: 700 }}
-              >
-                <option value="live">🟢 Live On Air (Play Stream)</option>
-                <option value="standby">⏸ Standby (Show Standby Screen / Intermission)</option>
-                <option value="offline">⚫ Offline (Broadcast Offline)</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                YouTube Stream or Video Link
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                value={liveStreamUrl}
-                onChange={(e) => setLiveStreamUrl(e.target.value)}
-                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-              />
-              <span style={{ fontSize: '10px', color: '#64748B', marginTop: '3px', display: 'block' }}>
-                Accepts YouTube watch link, youtu.be short link, live URL, or embed link.
-              </span>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                Stream Headline / Title
-              </label>
-              <input
-                type="text"
-                value={liveStreamTitle}
-                onChange={(e) => setLiveStreamTitle(e.target.value)}
-                placeholder="e.g. VAYUTHON 2026: Grand Finale & Main Dais Live Stream"
-                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                Stream Description / Location
-              </label>
-              <input
-                type="text"
-                value={liveStreamDescription}
-                onChange={(e) => setLiveStreamDescription(e.target.value)}
-                placeholder="e.g. Real-time multi-camera coverage from Main Auditorium Dais"
-                style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Operational Parameters Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-          {/* Dates & Timers */}
-          <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-            <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
-              📅 Schedule & Duration
-            </div>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                  Event Date (YYYY-MM-DD)
-                </label>
-                <input
-                  type="date"
-                  value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
-                  style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                  required
-                />
+              <div style={{ fontSize: '11.5px', color: '#64748B', marginBottom: '12px' }}>
+                Controls live registration buttons, countdown timers, and builder admission across all public surfaces.
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                  Sprint Duration (Hours)
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="72"
-                  value={durationHours}
-                  onChange={(e) => setDurationHours(Number(e.target.value))}
-                  style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                  required
-                />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {statuses.map((s) => {
+                  const isSelected = status === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setStatus(s.id)}
+                      style={{
+                        padding: '8px 12px',
+                        borderRadius: '6px',
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease',
+                        background: isSelected ? s.color : '#FFFFFF',
+                        color: isSelected ? '#FFFFFF' : '#334155',
+                        border: `1.5px solid ${isSelected ? '#0B0F19' : '#CBD5E1'}`,
+                        boxShadow: isSelected ? '2px 2px 0 #0B0F19' : 'none',
+                      }}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                  Squad Registration Fee (₹ INR)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={registrationFee}
-                  onChange={(e) => setRegistrationFee(Number(e.target.value))}
-                  style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                  required
-                />
-                <span style={{ fontSize: '10px', color: '#64748B', marginTop: '2px', display: 'block' }}>Charged once per team (flat ₹999)</span>
-              </div>
+              {/* Active status description helper */}
+              {(() => {
+                const current = statuses.find((s) => s.id === status);
+                if (!current) return null;
+                return (
+                  <div style={{
+                    marginTop: '12px',
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    background: current.bg,
+                    border: `1px solid ${current.color}40`,
+                    fontSize: '12px',
+                    color: '#1E293B',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}>
+                    <span style={{ fontWeight: 800, color: current.color }}>Current behavior:</span>
+                    <span>{current.desc}</span>
+                  </div>
+                );
+              })()}
             </div>
-          </div>
 
-          {/* Venue & Location */}
-          <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-            <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
-              📍 Venue & Host Institution
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                  Venue Name
-                </label>
-                <input
-                  type="text"
-                  value={venueName}
-                  onChange={(e) => setVenueName(e.target.value)}
-                  style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                  required
-                />
+            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
+                Registration window
               </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                  Full Campus Address
-                </label>
-                <textarea
-                  value={venueAddress}
-                  onChange={(e) => setVenueAddress(e.target.value)}
-                  rows={2}
-                  style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box', resize: 'vertical' }}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                  Venue Zone / Hall Description
-                </label>
-                <input
-                  type="text"
-                  value={venueZone}
-                  onChange={(e) => setVenueZone(e.target.value)}
-                  style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                  required
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px', lineHeight: 1.5 }}>
+                Set dates in IST. The public countdown runs only after registration is open and has a future closing time. Leave either field blank when that date is not confirmed.
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                    Campus Wi-Fi Network (SSID)
+                    Registration opens (IST)
                   </label>
                   <input
-                    type="text"
-                    value={wifiSsid}
-                    onChange={(e) => setWifiSsid(e.target.value)}
+                    type="datetime-local"
+                    value={registrationOpenAt}
+                    onChange={(event) => setRegistrationOpenAt(event.target.value)}
                     style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                    required
                   />
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                    Campus Wi-Fi Security Key
+                    Registration closes (IST)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={registrationCloseAt}
+                    onChange={(event) => setRegistrationCloseAt(event.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px' }}>Project feedback QR</div>
+              <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px' }}>Show squad feedback QR codes only while feedback collection is open. Public feedback links return unavailable immediately when disabled.</p>
+              <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}><input type="checkbox" checked={projectFeedbackEnabled} onChange={(event) => setProjectFeedbackEnabled(event.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}/> Enable public project feedback</label>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 2: Capacity & Abandoned Registrations */}
+        {activeTab === 'capacity' && (
+          <div id="config-panel-capacity" role="tabpanel" aria-labelledby="config-tab-capacity" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+              <h3 style={{ fontSize: '13px', margin: '0 0 6px', color: '#0B0F19' }}>Squad registration limit & Milestones</h3>
+              <p style={{ fontSize: '11.5px', color: '#64748B', lineHeight: 1.5, margin: '0 0 12px' }}>
+                Registration closes when this many squads are confirmed. Pending payments do not count. Payments already in progress remain valid and may take the final count above the limit. Lowering the limit does not remove existing squads. Leave blank for no limit.
+              </p>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569' }}>
+                Maximum confirmed squads
+                <input type="number" min="1" max="2147483647" step="1" placeholder="e.g. 150" value={squadLimit}
+                  onChange={event => setSquadLimit(event.target.value)}
+                  style={{ display: 'block', width: '100%', maxWidth: '280px', marginTop: '5px', padding: '9px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', boxSizing: 'border-box' }} />
+              </label>
+              {capacity?.limit != null && (
+                <div style={{ marginTop: '14px', padding: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
+                  <p style={{ fontSize: '12px', margin: '0 0 8px', fontWeight: 700, color: capacity.full ? '#991B1B' : '#0B0F19' }}>{capacityMessage(capacity)}</p>
+                  
+                  {/* Milestone support */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 800, fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
+                      MILESTONE PROGRESS:
+                    </span>
+                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#4338CA', background: '#EEF2FF', padding: '2px 8px', borderRadius: '4px' }}>
+                      {capacityPercentFilled(capacity) ?? 0}% FILLED ({capacity.confirmed} / {capacity.limit} squads)
+                    </span>
+                    <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: capacity.confirmed >= capacity.limit * 0.5 ? '#ECFDF5' : '#F1F5F9', color: capacity.confirmed >= capacity.limit * 0.5 ? '#065F46' : '#64748B', fontWeight: 700 }}>
+                      50% {capacity.confirmed >= capacity.limit * 0.5 ? '✓' : 'Pending'}
+                    </span>
+                    <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: capacity.confirmed >= capacity.limit * 0.8 ? '#ECFDF5' : '#F1F5F9', color: capacity.confirmed >= capacity.limit * 0.8 ? '#065F46' : '#64748B', fontWeight: 700 }}>
+                      80% {capacity.confirmed >= capacity.limit * 0.8 ? '✓' : 'Pending'}
+                    </span>
+                    <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: capacity.full ? '#FEE2E2' : '#F1F5F9', color: capacity.full ? '#DC2626' : '#64748B', fontWeight: 700 }}>
+                      100% {capacity.full ? 'FULL ✓' : 'Pending'}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Urgency Signals & Abandoned Registration Follow-up */}
+            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px', color: '#0B0F19' }}>
+                ⚡ Urgency Signals & Abandoned Registration Follow-up
+              </div>
+              <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 14px', lineHeight: 1.5 }}>
+                Configure live checkout urgency signals and automated email sequences for unpaid registrations. Reminders stop immediately once payment is confirmed. Max 4 emails per user.
+              </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={completingPaymentSignalEnabled}
+                    onChange={(e) => setCompletingPaymentSignalEnabled(e.target.checked)}
+                    style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}
+                  />
+                  Show “N squads completing payment right now” signal (checkouts started in last 15 min, display-only)
+                </label>
+
+                <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={abandonedRemindersEnabled}
+                    onChange={(e) => setAbandonedRemindersEnabled(e.target.checked)}
+                    style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}
+                  />
+                  Enable automated abandoned registration reminder email sequence (max 4 emails per user)
+                </label>
+
+                {abandonedRemindersEnabled && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px', padding: '12px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
+                        Email 1 Delay (Hours)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="48"
+                        value={reminderInterval1Hours}
+                        onChange={(e) => setReminderInterval1Hours(Number(e.target.value))}
+                        style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                      />
+                      <span style={{ fontSize: '10px', color: '#64748B' }}>Default: 1h</span>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
+                        Email 2 Delay (Hours)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="96"
+                        value={reminderInterval2Hours}
+                        onChange={(e) => setReminderInterval2Hours(Number(e.target.value))}
+                        style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                      />
+                      <span style={{ fontSize: '10px', color: '#64748B' }}>Default: 24h</span>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
+                        Email 3 Delay (Hours)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="168"
+                        value={reminderInterval3Hours}
+                        onChange={(e) => setReminderInterval3Hours(Number(e.target.value))}
+                        style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                      />
+                      <span style={{ fontSize: '10px', color: '#64748B' }}>Default: 72h (3d)</span>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
+                        Low Capacity Threshold
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="100"
+                        value={lowCapacityThreshold}
+                        onChange={(e) => setLowCapacityThreshold(Number(e.target.value))}
+                        style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                      />
+                      <span style={{ fontSize: '10px', color: '#64748B' }}>Places left trigger</span>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px', fontFamily: "'JetBrains Mono', monospace" }}>
+                        Daily Reminder Cap
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="1000"
+                        value={dailyCap}
+                        onChange={(e) => setDailyCap(Number(e.target.value))}
+                        style={{ width: '100%', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                      />
+                      <span style={{ fontSize: '10px', color: '#64748B' }}>Max emails/day</span>
+                    </div>
+                    <div style={{ gridColumn: '1 / -1', marginTop: '6px', paddingTop: '10px', borderTop: '1px dashed #CBD5E1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <span style={{ fontSize: '11px', color: '#64748B' }}>
+                        Include squads that registered before reminders were enabled:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleIncludeExistingUnpaid}
+                        disabled={includingExisting}
+                        style={{
+                          padding: '6px 12px',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          background: '#0B0F19',
+                          color: '#FFFFFF',
+                          border: 'none',
+                          borderRadius: '6px',
+                          cursor: includingExisting ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        {includingExisting ? 'Including...' : 'Include Existing Unpaid Squads'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Live Registration & Funnel Metrics Overview */}
+            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
+                📊 Registration Funnel & Counts
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
+                <div style={{ padding: '12px', background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '8px', textAlign: 'center' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#065F46' }}>CONFIRMED</div>
+                  <div style={{ fontSize: '24px', fontWeight: 800, color: '#065F46' }}>{counts?.confirmed ?? capacity?.confirmed ?? 0}</div>
+                </div>
+                <div style={{ padding: '12px', background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: '8px', textAlign: 'center' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#9A3412' }}>UNPAID / PENDING</div>
+                  <div style={{ fontSize: '24px', fontWeight: 800, color: '#9A3412' }}>{counts?.unpaid ?? unpaidList.length}</div>
+                </div>
+                <div style={{ padding: '12px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '8px', textAlign: 'center' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#1E40AF' }}>WAITLISTED</div>
+                  <div style={{ fontSize: '24px', fontWeight: 800, color: '#1E40AF' }}>{counts?.waitlisted ?? waitlistList.length}</div>
+                </div>
+              </div>
+
+              {/* Abandonment Feedback Summary */}
+              {feedbackSummary && feedbackSummary.total > 0 && (
+                <div style={{ marginTop: '16px', padding: '12px', background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#334155', marginBottom: '8px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    ABANDONMENT FEEDBACK SUMMARY ({feedbackSummary.total} responses)
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
+                      💰 Price: <strong>{feedbackSummary.price}</strong>
+                    </span>
+                    <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
+                      👥 Teammates: <strong>{feedbackSummary.teammates}</strong>
+                    </span>
+                    <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
+                      📅 Dates: <strong>{feedbackSummary.dates}</strong>
+                    </span>
+                    <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
+                      ❓ Other: <strong>{feedbackSummary.other}</strong>
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Unpaid Registrations List */}
+              <div style={{ marginTop: '16px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#0B0F19', marginBottom: '8px' }}>
+                  Unpaid Registrations ({unpaidList.length})
+                </div>
+                {unpaidList.length === 0 ? (
+                  <p style={{ fontSize: '11.5px', color: '#64748B', margin: 0 }}>No unpaid registrations pending checkout.</p>
+                ) : (
+                  <div style={{ maxHeight: '280px', overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
+                    <table style={{ width: '100%', fontSize: '11.5px', borderCollapse: 'collapse', textAlign: 'left' }}>
+                      <thead style={{ background: '#F1F5F9', position: 'sticky', top: 0 }}>
+                        <tr>
+                          <th style={{ padding: '8px 10px' }}>Squad / Captain</th>
+                          <th style={{ padding: '8px 10px' }}>Email</th>
+                          <th style={{ padding: '8px 10px' }}>Registered</th>
+                          <th style={{ padding: '8px 10px' }}>Reminders</th>
+                          <th style={{ padding: '8px 10px', textAlign: 'right' }}>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {unpaidList.map((team) => (
+                          <tr key={team.id} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                            <td style={{ padding: '8px 10px' }}>
+                              <div style={{ fontWeight: 700 }}>{team.teamName}</div>
+                              <div style={{ color: '#64748B', fontSize: '10.5px' }}>{team.captainName}</div>
+                            </td>
+                            <td style={{ padding: '8px 10px', color: '#475569' }}>{team.captainEmail}</td>
+                            <td style={{ padding: '8px 10px', color: '#64748B' }}>
+                              {team.registeredAt ? new Date(team.registeredAt).toLocaleDateString('en-IN') : '—'}
+                            </td>
+                            <td style={{ padding: '8px 10px' }}>
+                              {team.unsubscribed ? (
+                                <span style={{ color: '#DC2626', fontWeight: 700 }}>Unsubscribed</span>
+                              ) : (
+                                <span>{team.remindersSentCount} / 4 sent</span>
+                              )}
+                            </td>
+                            <td style={{ padding: '8px 10px', textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                onClick={() => handleSendReminder(team.id)}
+                                disabled={team.unsubscribed || team.remindersSentCount >= 4 || sendingReminderId === team.id}
+                                style={{
+                                  padding: '4px 10px',
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  borderRadius: '4px',
+                                  cursor: team.unsubscribed || team.remindersSentCount >= 4 ? 'not-allowed' : 'pointer',
+                                  background: '#0B0F19',
+                                  color: '#FFFFFF',
+                                  border: 'none',
+                                  opacity: team.unsubscribed || team.remindersSentCount >= 4 ? 0.4 : 1,
+                                }}
+                              >
+                                {sendingReminderId === team.id ? 'Sending…' : 'Send Reminder Now'}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 3: Schedule & Duration */}
+        {activeTab === 'schedule' && (
+          <div id="config-panel-schedule" role="tabpanel" aria-labelledby="config-tab-schedule" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
+                📅 Schedule & Duration
+              </div>
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Event Date (YYYY-MM-DD)
+                  </label>
+                  <input
+                    type="date"
+                    value={eventDate}
+                    onChange={(e) => setEventDate(e.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Sprint Duration (Hours)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="72"
+                    value={durationHours}
+                    onChange={(e) => setDurationHours(Number(e.target.value))}
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Squad Registration Fee (₹ INR)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={registrationFee}
+                    onChange={(e) => setRegistrationFee(Number(e.target.value))}
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                    required
+                  />
+                  <span style={{ fontSize: '10px', color: '#64748B', marginTop: '2px', display: 'block' }}>Charged once per team (flat ₹999)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 4: Venue & Location */}
+        {activeTab === 'venue' && (
+          <div id="config-panel-venue" role="tabpanel" aria-labelledby="config-tab-venue" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+              <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
+                📍 Venue & Host Institution
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Venue Name
                   </label>
                   <input
                     type="text"
-                    value={wifiPassword}
-                    onChange={(e) => setWifiPassword(e.target.value)}
+                    value={venueName}
+                    onChange={(e) => setVenueName(e.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Full Campus Address
+                  </label>
+                  <textarea
+                    value={venueAddress}
+                    onChange={(e) => setVenueAddress(e.target.value)}
+                    rows={2}
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box', resize: 'vertical' }}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Venue Zone / Hall Description
+                  </label>
+                  <input
+                    type="text"
+                    value={venueZone}
+                    onChange={(e) => setVenueZone(e.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                    required
+                  />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                      Campus Wi-Fi Network (SSID)
+                    </label>
+                    <input
+                      type="text"
+                      value={wifiSsid}
+                      onChange={(e) => setWifiSsid(e.target.value)}
+                      style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                      Campus Wi-Fi Security Key
+                    </label>
+                    <input
+                      type="text"
+                      value={wifiPassword}
+                      onChange={(e) => setWifiPassword(e.target.value)}
+                      style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Total Prize Display Text
+                  </label>
+                  <input
+                    type="text"
+                    value={totalPrizePool}
+                    onChange={(e) => setTotalPrizePool(e.target.value)}
                     style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
                     required
                   />
                 </div>
               </div>
+            </div>
+          </div>
+        )}
 
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                  Total Prize Display Text
-                </label>
-                <input
-                  type="text"
-                  value={totalPrizePool}
-                  onChange={(e) => setTotalPrizePool(e.target.value)}
-                  style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                  required
-                />
+        {/* Tab 5: Live Broadcast & Stream Settings */}
+        {activeTab === 'broadcast' && (
+          <div id="config-panel-broadcast" role="tabpanel" aria-labelledby="config-tab-broadcast" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '8px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span>🔴 Live Broadcast & Stream Settings</span>
+                  <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '4px', background: liveStreamStatus === 'live' ? '#FEE2E2' : liveStreamStatus === 'standby' ? '#FEF3C7' : '#F1F5F9', color: liveStreamStatus === 'live' ? '#DC2626' : liveStreamStatus === 'standby' ? '#D97706' : '#475569', fontWeight: 800, border: `1px solid ${liveStreamStatus === 'live' ? '#FCA5A5' : liveStreamStatus === 'standby' ? '#FDE68A' : '#CBD5E1'}` }}>
+                    {liveStreamStatus === 'live' ? '● LIVE ON AIR' : liveStreamStatus === 'standby' ? '⏸ STANDBY' : '○ OFFLINE'}
+                  </span>
+                </div>
+                <a href="/live" target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', fontWeight: 700, color: '#4F46E5', textDecoration: 'none' }}>
+                  Open /live Page ↗
+                </a>
+              </div>
+              <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 14px', lineHeight: 1.5 }}>
+                Configure the official live stream YouTube link, broadcast status, and stream headline. When live, this stream plays directly on the public <code style={{ background: '#F1F5F9', padding: '2px 5px', borderRadius: '4px' }}>/live</code> page.
+              </p>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Broadcast Status
+                  </label>
+                  <select
+                    value={liveStreamStatus}
+                    onChange={(e) => setLiveStreamStatus(e.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box', background: '#FFFFFF', fontWeight: 700 }}
+                  >
+                    <option value="live">🟢 Live On Air (Play Stream)</option>
+                    <option value="standby">⏸ Standby (Show Standby Screen / Intermission)</option>
+                    <option value="offline">⚫ Offline (Broadcast Offline)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    YouTube Stream or Video Link
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                    value={liveStreamUrl}
+                    onChange={(e) => setLiveStreamUrl(e.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                  />
+                  <span style={{ fontSize: '10px', color: '#64748B', marginTop: '3px', display: 'block' }}>
+                    Accepts YouTube watch link, youtu.be short link, live URL, or embed link.
+                  </span>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Stream Headline / Title
+                  </label>
+                  <input
+                    type="text"
+                    value={liveStreamTitle}
+                    onChange={(e) => setLiveStreamTitle(e.target.value)}
+                    placeholder="e.g. VAYUTHON 2026: Grand Finale & Main Dais Live Stream"
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
+                    Stream Description / Location
+                  </label>
+                  <input
+                    type="text"
+                    value={liveStreamDescription}
+                    onChange={(e) => setLiveStreamDescription(e.target.value)}
+                    placeholder="e.g. Real-time multi-camera coverage from Main Auditorium Dais"
+                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+                  />
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
 
-        {/* Action Button */}
+        {/* Action Button at bottom of current view */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '8px' }}>
           <button
             type="submit"
