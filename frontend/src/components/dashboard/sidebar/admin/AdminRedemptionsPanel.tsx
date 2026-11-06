@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import ModalPortal from '../../ModalPortal';
 
 interface AdminRedemptionsPanelProps {
   apiBase: string;
@@ -362,33 +363,28 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
 
       {/* Add Item Modal */}
       {showAddModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(11, 15, 25, 0.6)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: '20px',
-        }}>
-          <div style={{
-            background: '#FFFFFF',
-            border: '2px solid #0B0F19',
-            borderRadius: '16px',
-            padding: '28px',
-            maxWidth: '500px',
-            width: '100%',
-            boxShadow: '6px 6px 0 #0B0F19',
-          }}>
-            <h3 style={{ margin: '0 0 16px', fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800 }}>
+        <ModalPortal
+          isOpen={showAddModal}
+          onClose={() => setShowAddModal(false)}
+          maxWidth="500px"
+          ariaLabel="Configure New Token / Swag Item"
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
+            <h3 style={{ margin: 0, fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800 }}>
               Configure New Token / Swag Item
             </h3>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B', padding: '4px 8px' }}
+              aria-label="Close dialog"
+            >
+              ✕
+            </button>
+          </div>
 
-            <form onSubmit={handleAddItem} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <form onSubmit={handleAddItem} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, margin: 0 }}>
+            <div style={{ padding: '20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
                   Unique Slug Key
@@ -400,7 +396,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                   placeholder="e.g. midnight_pizza or coffee_pass"
                   value={newKey}
                   onChange={(e) => setNewKey(e.target.value)}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px' }}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
                 />
               </div>
 
@@ -415,7 +411,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                   placeholder="e.g. 🍕 Midnight Pizza Session"
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px' }}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
                 />
               </div>
 
@@ -427,7 +423,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                   <select
                     value={newCategory}
                     onChange={(e: any) => setNewCategory(e.target.value)}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px' }}
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
                   >
                     <option value="meal">Meal</option>
                     <option value="snack">Snack / Beverage</option>
@@ -445,7 +441,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                     max="10"
                     value={newMaxAllowed}
                     onChange={(e) => setNewMaxAllowed(Number(e.target.value))}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px' }}
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
                   />
                 </div>
               </div>
@@ -459,30 +455,30 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                   placeholder="e.g. Cafeteria Gate 2"
                   value={newStationName}
                   onChange={(e) => setNewStationName(e.target.value)}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px' }}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
                 />
               </div>
+            </div>
 
-              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  style={{ padding: '8px 16px', background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 700 }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingConfig}
-                  className="btn-builder"
-                  style={{ padding: '8px 18px', background: '#FF5500', color: '#FFF', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 800 }}
-                >
-                  {savingConfig ? 'Saving…' : 'Save & Publish'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', borderTop: '1px solid #E2E8F0', padding: '14px 20px', background: '#F8FAFC', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                style={{ padding: '8px 16px', background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 700 }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingConfig}
+                className="btn-builder"
+                style={{ padding: '8px 18px', background: '#FF5500', color: '#FFF', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 800 }}
+              >
+                {savingConfig ? 'Saving…' : 'Save & Publish'}
+              </button>
+            </div>
+          </form>
+        </ModalPortal>
       )}
     </div>
   );

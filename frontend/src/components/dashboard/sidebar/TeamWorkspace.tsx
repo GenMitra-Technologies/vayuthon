@@ -4,6 +4,7 @@ import MemberActions from './MemberActions';
 import TeamManagement from './TeamManagement';
 import TeamJoin from './TeamJoin';
 import React, { useEffect, useState } from 'react';
+import ModalPortal from '../ModalPortal';
 import type { TeamData, AuthUser, TeamParticipant } from '../types';
 import {
   validateFullName,
@@ -479,36 +480,21 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
 
       {/* Edit Member Modal */}
       {editingMember && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(11, 15, 25, 0.65)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '20px',
-        }}>
-          <div style={{
-            background: '#FFFFFF',
-            border: '2px solid #0B0F19',
-            borderRadius: '12px',
-            boxShadow: '6px 6px 0 #0B0F19',
-            maxWidth: '460px',
-            width: '100%',
-            padding: '24px',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>
-                {isMemberSelf(editingMember) ? 'Edit Your Profile' : `Edit Teammate Profile (${editingMember.name})`}
-              </h3>
-              <button type="button" onClick={cancelEdit} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#64748B' }}>✕</button>
-            </div>
+        <ModalPortal
+          isOpen={Boolean(editingMember)}
+          onClose={cancelEdit}
+          maxWidth="460px"
+          ariaLabel={isMemberSelf(editingMember) ? 'Edit Your Profile' : `Edit Teammate Profile (${editingMember.name})`}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
+            <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>
+              {isMemberSelf(editingMember) ? 'Edit Your Profile' : `Edit Teammate Profile (${editingMember.name})`}
+            </h3>
+            <button type="button" onClick={cancelEdit} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#64748B', padding: '4px 8px' }} aria-label="Close dialog">✕</button>
+          </div>
 
-            <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, margin: 0 }}>
+            <div style={{ padding: '20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Full Name *</label>
                 <input
@@ -545,60 +531,45 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
                 if (changes.organization !== undefined) setEditOrganization(changes.organization || '');
                 if (changes.jobRole !== undefined) setEditJobRole(changes.jobRole || '');
               }} />
+            </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '12px' }}>
-                <button
-                  type="button"
-                  onClick={cancelEdit}
-                  className="btn-builder-white"
-                  style={{ padding: '6px 14px', fontSize: '12px' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="btn-builder-orange"
-                  style={{ padding: '6px 16px', fontSize: '12px' }}
-                >
-                  {saving ? 'Saving…' : 'Save Changes'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #E2E8F0', padding: '14px 20px', background: '#F8FAFC', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={cancelEdit}
+                className="btn-builder-white"
+                style={{ padding: '6px 14px', fontSize: '12px' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-builder-orange"
+                style={{ padding: '6px 16px', fontSize: '12px' }}
+              >
+                {saving ? 'Saving…' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </ModalPortal>
       )}
 
       {/* Add Member Modal */}
       {isAddingMember && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(11, 15, 25, 0.65)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '20px',
-        }}>
-          <div style={{
-            background: '#FFFFFF',
-            border: '2px solid #0B0F19',
-            borderRadius: '12px',
-            boxShadow: '6px 6px 0 #0B0F19',
-            maxWidth: '460px',
-            width: '100%',
-            padding: '24px',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>Add New Teammate</h3>
-              <button type="button" onClick={() => setIsAddingMember(false)} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#64748B' }}>✕</button>
-            </div>
+        <ModalPortal
+          isOpen={isAddingMember}
+          onClose={() => setIsAddingMember(false)}
+          maxWidth="460px"
+          ariaLabel="Add New Teammate"
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
+            <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>Add New Teammate</h3>
+            <button type="button" onClick={() => setIsAddingMember(false)} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#64748B', padding: '4px 8px' }} aria-label="Close dialog">✕</button>
+          </div>
 
-            <form onSubmit={handleAddMember} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <form onSubmit={handleAddMember} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, margin: 0 }}>
+            <div style={{ padding: '20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>Full Name *</label>
                 <input
@@ -649,28 +620,28 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
                 if (changes.organization !== undefined) setAddOrganization(changes.organization || '');
                 if (changes.jobRole !== undefined) setAddJobRole(changes.jobRole || '');
               }} />
+            </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '12px' }}>
-                <button
-                  type="button"
-                  onClick={() => setIsAddingMember(false)}
-                  className="btn-builder-white"
-                  style={{ padding: '6px 14px', fontSize: '12px' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="btn-builder-orange"
-                  style={{ padding: '6px 16px', fontSize: '12px' }}
-                >
-                  {saving ? 'Adding…' : 'Add to Squad'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #E2E8F0', padding: '14px 20px', background: '#F8FAFC', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={() => setIsAddingMember(false)}
+                className="btn-builder-white"
+                style={{ padding: '6px 14px', fontSize: '12px' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-builder-orange"
+                style={{ padding: '6px 16px', fontSize: '12px' }}
+              >
+                {saving ? 'Adding…' : 'Add Teammate'}
+              </button>
+            </div>
+          </form>
+        </ModalPortal>
       )}
     </section>
   );

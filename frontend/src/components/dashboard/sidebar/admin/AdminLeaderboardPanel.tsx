@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import AdminCollegeRequests from './AdminCollegeRequests';
+import ModalPortal from '../../ModalPortal';
 
 interface College {
   id: string;
@@ -1456,10 +1457,20 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
 
           {/* Assign Modal */}
           {showAssignModal && (
-            <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
-              <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', boxShadow: '6px 6px 0 #0B0F19', maxWidth: '480px', width: '100%', padding: '24px' }}>
-                <h3 style={{ margin: '0 0 12px', fontSize: '17px', fontWeight: 800 }}>Assign Award Commendation</h3>
-                <form onSubmit={handleAssignAward} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <ModalPortal isOpen={showAssignModal} onClose={() => setShowAssignModal(false)} maxWidth="480px" ariaLabel="Assign Award Commendation">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
+                <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0B0F19' }}>Assign Award Commendation</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowAssignModal(false)}
+                  style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B', padding: '4px 8px' }}
+                  aria-label="Close dialog"
+                >
+                  ✕
+                </button>
+              </div>
+              <form onSubmit={handleAssignAward} style={{ display: 'flex', flexDirection: 'column', flex: 1, margin: 0 }}>
+                <div style={{ padding: '20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>Award Category</label>
                     <select
@@ -1504,27 +1515,27 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                       style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
                     />
                   </div>
+                </div>
 
-                  <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '10px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setShowAssignModal(false)}
-                      className="btn-builder-white"
-                      style={{ padding: '8px 14px', fontSize: '12px' }}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="btn-builder-orange"
-                      style={{ padding: '8px 14px', fontSize: '12px' }}
-                    >
-                      Confirm Award
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', borderTop: '1px solid #E2E8F0', padding: '14px 20px', background: '#F8FAFC', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowAssignModal(false)}
+                    className="btn-builder-white"
+                    style={{ padding: '8px 14px', fontSize: '12px' }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-builder-orange"
+                    style={{ padding: '8px 16px', fontSize: '12px', fontWeight: 800 }}
+                  >
+                    Confirm Award
+                  </button>
+                </div>
+              </form>
+            </ModalPortal>
           )}
         </div>
       )}
@@ -1962,27 +1973,35 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
 
       {/* Edit College Modal */}
       {editingCollege && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px', overflowY: 'auto' }}>
-          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', boxShadow: '6px 6px 0 #0B0F19', maxWidth: '640px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid #E2E8F0', paddingBottom: '12px' }}>
-              <div>
-                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#FF5500', textTransform: 'uppercase' }}>
-                  // INSTITUTION PROFILE
-                </span>
-                <h3 style={{ margin: '4px 0 0', fontSize: '18px', fontWeight: 800, color: '#0B0F19' }}>
-                  Edit College: {editingCollege.name}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingCollege(null)}
-                style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B' }}
-              >
-                ✕
-              </button>
+        <ModalPortal
+          isOpen={Boolean(editingCollege)}
+          onClose={() => setEditingCollege(null)}
+          maxWidth="640px"
+          ariaLabel={`Edit College: ${editingCollege.name}`}
+        >
+          {/* Modal Header */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
+            <div>
+              <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#FF5500', textTransform: 'uppercase' }}>
+                // INSTITUTION PROFILE
+              </span>
+              <h3 style={{ margin: '4px 0 0', fontSize: '18px', fontWeight: 800, color: '#0B0F19' }}>
+                Edit College: {editingCollege.name}
+              </h3>
             </div>
+            <button
+              type="button"
+              onClick={() => setEditingCollege(null)}
+              style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B', padding: '4px 8px' }}
+              aria-label="Close dialog"
+            >
+              ✕
+            </button>
+          </div>
 
-            <form onSubmit={handleSaveCollegeEdit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <form onSubmit={handleSaveCollegeEdit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, margin: 0 }}>
+            {/* Scrollable Form Body */}
+            <div style={{ padding: '20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {/* Institution Identity */}
               <div>
                 <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>
@@ -1998,7 +2017,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>
                     CITY
@@ -2078,7 +2097,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 <span style={{ fontSize: '11px', fontWeight: 800, color: '#C2410C', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
                   // SPOC / FACULTY COORDINATOR
                 </span>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, marginBottom: '3px' }}>Name</label>
                     <input
@@ -2147,7 +2166,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
               </div>
 
               {/* Workflow Checkboxes */}
-              <div style={{ display: 'flex', gap: '18px', flexWrap: 'wrap', padding: '8px 0' }}>
+              <div style={{ display: 'flex', gap: '18px', flexWrap: 'wrap', padding: '4px 0' }}>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12.5px', fontWeight: 600 }}>
                   <input
                     type="checkbox"
@@ -2173,50 +2192,58 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                   <span>🛡️ Official Logo Consent Granted</span>
                 </label>
               </div>
+            </div>
 
-              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', borderTop: '1px solid #E2E8F0', paddingTop: '16px' }}>
-                <button
-                  type="button"
-                  onClick={() => setEditingCollege(null)}
-                  className="btn-builder-white"
-                  style={{ padding: '8px 16px', fontSize: '13px' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn-builder-orange"
-                  style={{ padding: '8px 20px', fontSize: '13px', fontWeight: 800 }}
-                >
-                  ✓ Save Institution Details
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            {/* Sticky Action Footer */}
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', borderTop: '1px solid #E2E8F0', padding: '14px 20px', background: '#F8FAFC', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={() => setEditingCollege(null)}
+                className="btn-builder-white"
+                style={{ padding: '8px 16px', fontSize: '13px' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn-builder-orange"
+                style={{ padding: '8px 20px', fontSize: '13px', fontWeight: 800 }}
+              >
+                ✓ Save Institution Details
+              </button>
+            </div>
+          </form>
+        </ModalPortal>
       )}
 
       {/* Merge Colleges Modal */}
       {showMergeModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
-          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', boxShadow: '6px 6px 0 #0B0F19', maxWidth: '520px', width: '100%', padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: '1px solid #E2E8F0', paddingBottom: '10px' }}>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0B0F19' }}>
-                🔀 Merge Duplicate Colleges
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowMergeModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B' }}
-              >
-                ✕
-              </button>
-            </div>
-            <p style={{ fontSize: '12.5px', color: '#64748B', marginTop: 0 }}>
-              Repoint all participant registrations and aliases from the duplicate source to the keeper target college, then safely delete the duplicate.
-            </p>
+        <ModalPortal
+          isOpen={showMergeModal}
+          onClose={() => setShowMergeModal(false)}
+          maxWidth="520px"
+          ariaLabel="Merge Duplicate Colleges"
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
+            <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0B0F19' }}>
+              🔀 Merge Duplicate Colleges
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowMergeModal(false)}
+              style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B', padding: '4px 8px' }}
+              aria-label="Close dialog"
+            >
+              ✕
+            </button>
+          </div>
 
-            <form onSubmit={handleMergeColleges} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <form onSubmit={handleMergeColleges} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, margin: 0 }}>
+            <div style={{ padding: '20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <p style={{ fontSize: '12.5px', color: '#64748B', margin: 0 }}>
+                Repoint all participant registrations and aliases from the duplicate source to the keeper target college, then safely delete the duplicate.
+              </p>
+
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>
                   1. DUPLICATE SOURCE (WILL BE DELETED) *
@@ -2256,50 +2283,57 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                   ))}
                 </select>
               </div>
+            </div>
 
-              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowMergeModal(false)}
-                  className="btn-builder-white"
-                  style={{ padding: '8px 14px', fontSize: '12px' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn-builder-orange"
-                  style={{ padding: '8px 18px', fontSize: '12px', fontWeight: 800 }}
-                >
-                  Confirm & Consolidate
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', borderTop: '1px solid #E2E8F0', padding: '14px 20px', background: '#F8FAFC', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={() => setShowMergeModal(false)}
+                className="btn-builder-white"
+                style={{ padding: '8px 14px', fontSize: '12px' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn-builder-orange"
+                style={{ padding: '8px 18px', fontSize: '12px', fontWeight: 800 }}
+              >
+                Confirm & Consolidate
+              </button>
+            </div>
+          </form>
+        </ModalPortal>
       )}
 
       {/* CSV Import Modal */}
       {showImportModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
-          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', boxShadow: '6px 6px 0 #0B0F19', maxWidth: '560px', width: '100%', padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: '1px solid #E2E8F0', paddingBottom: '10px' }}>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0B0F19' }}>
-                📥 Bulk Import Colleges via CSV
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowImportModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B' }}
-              >
-                ✕
-              </button>
-            </div>
-            <p style={{ fontSize: '12px', color: '#64748B', marginTop: 0 }}>
-              Columns format: <code>name,city,state,student_strength,aliases</code> (comma or tab delimited).
-            </p>
+        <ModalPortal
+          isOpen={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          maxWidth="560px"
+          ariaLabel="Bulk Import Colleges via CSV"
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
+            <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0B0F19' }}>
+              📥 Bulk Import Colleges via CSV
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowImportModal(false)}
+              style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B', padding: '4px 8px' }}
+              aria-label="Close dialog"
+            >
+              ✕
+            </button>
+          </div>
 
-            <form onSubmit={handleImportColleges} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <form onSubmit={handleImportColleges} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, margin: 0 }}>
+            <div style={{ padding: '20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <p style={{ fontSize: '12px', color: '#64748B', margin: 0 }}>
+                Columns format: <code>name,city,state,student_strength,aliases</code> (comma or tab delimited).
+              </p>
+
               <textarea
                 rows={8}
                 required
@@ -2309,27 +2343,27 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                 className="form-input"
                 style={{ width: '100%', padding: '10px', fontSize: '12.5px', fontFamily: 'monospace' }}
               />
+            </div>
 
-              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '6px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowImportModal(false)}
-                  className="btn-builder-white"
-                  style={{ padding: '8px 14px', fontSize: '12px' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn-builder-orange"
-                  style={{ padding: '8px 18px', fontSize: '12px', fontWeight: 800 }}
-                >
-                  Import Records
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', borderTop: '1px solid #E2E8F0', padding: '14px 20px', background: '#F8FAFC', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={() => setShowImportModal(false)}
+                className="btn-builder-white"
+                style={{ padding: '8px 14px', fontSize: '12px' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn-builder-orange"
+                style={{ padding: '8px 18px', fontSize: '12px', fontWeight: 800 }}
+              >
+                Import Records
+              </button>
+            </div>
+          </form>
+        </ModalPortal>
       )}
     </div>
   );
