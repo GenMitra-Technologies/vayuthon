@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { DatabaseService } from '../services/supabase.ts';
+import { ReminderService } from '../services/reminder-service.ts';
 
 export const ambassadorsRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -55,6 +56,22 @@ ambassadorsRouter.post('/apply', async (c) => {
       audienceSize: input.audienceSize || undefined,
     });
 
+    const reminder = new ReminderService(c.env);
+    try {
+      const emailRes = await reminder.sendAmbassadorApplicationAck({
+        email: record.email,
+        name: record.name,
+        type: record.type,
+      });
+      if (emailRes.success) {
+        await db.updateAmbassadorEmailStatus(record.id, 'sent').catch(() => {});
+      } else {
+        await db.updateAmbassadorEmailStatus(record.id, 'failed', emailRes.error).catch(() => {});
+      }
+    } catch (emailErr: any) {
+      await db.updateAmbassadorEmailStatus(record.id, 'failed', emailErr.message).catch(() => {});
+    }
+
     return c.json(
       {
         success: true,
@@ -86,3 +103,4 @@ ambassadorsRouter.get('/leaderboard', async (c) => {
     return c.json({ success: false, error: err.message }, 500);
   }
 });
+

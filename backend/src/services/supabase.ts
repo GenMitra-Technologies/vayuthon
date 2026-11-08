@@ -8399,8 +8399,7 @@ export class DatabaseService {
         const { data: payData } = await this.client
           .from('payments')
           .select('id, team_id, amount, status, provider, verified_at, created_at')
-          .in('team_id', teamIds)
-          .eq('status', 'success');
+          .in('team_id', teamIds);
 
         payments = payData || [];
       }
@@ -8413,20 +8412,30 @@ export class DatabaseService {
       );
 
       const teamIds = new Set(qualifyingTeams.map((t: any) => t.id));
-      payments = mockStorage.payments.filter(
-        (p: any) => teamIds.has(p.team_id) && p.status === 'success'
-      );
+      payments = mockStorage.payments.filter((p: any) => teamIds.has(p.team_id));
     }
 
     const contestEndTime = contestEndAt ? new Date(contestEndAt).getTime() : null;
     const results: Array<{ team: any; payment: any; paymentTimestamp: string }> = [];
 
     for (const team of qualifyingTeams) {
-      // Find successful payment for this team
-      const teamPayment = payments.find((p: any) => p.team_id === team.id && p.status !== 'refunded');
-      if (!teamPayment) continue;
+      if (!['confirmed', 'checked_in'].includes(team.status)) continue;
 
-      const paymentTimestamp = teamPayment.verified_at || teamPayment.created_at || team.created_at;
+      const teamPayments = payments.filter((p: any) => p.team_id === team.id);
+
+      // Exclude squads with ANY refunded, cancelled, or chargebacked payment
+      const isRefundedOrCancelled = teamPayments.some(
+        (p: any) => p.status === 'refunded' || p.status === 'cancelled' || p.refunded === true
+      );
+      if (isRefundedOrCancelled) continue;
+
+      // Must have an active successful payment with amount > 0
+      const validPayment = teamPayments.find(
+        (p: any) => p.status === 'success' && Number(p.amount) > 0
+      );
+      if (!validPayment) continue;
+
+      const paymentTimestamp = validPayment.verified_at || validPayment.created_at || team.created_at;
       const paymentTime = new Date(paymentTimestamp).getTime();
 
       // If contestEndAt is set, only count payments confirmed before the contest end time
@@ -8436,7 +8445,7 @@ export class DatabaseService {
 
       results.push({
         team,
-        payment: teamPayment,
+        payment: validPayment,
         paymentTimestamp,
       });
     }
@@ -8517,6 +8526,9 @@ export class DatabaseService {
           social_handles: params.socialHandles || {},
           audience_size: params.audienceSize?.trim() || null,
           status: 'pending',
+          email_status: 'pending',
+          email_error: null,
+          email_sent_at: null,
         })
         .select()
         .single();
@@ -8547,6 +8559,9 @@ export class DatabaseService {
       referral_code: null,
       notes: null,
       reviewed_at: null,
+      email_status: 'pending',
+      email_error: null,
+      email_sent_at: null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -8652,12 +8667,14 @@ export class DatabaseService {
         .sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     }
 
+    const config = await this.getEventConfig(editionSlug).catch(() => null);
+    const contestCutoff = config?.referrals_contest_end_at || null;
     const siteUrl = this.publicSiteUrl || DEFAULT_SITE_URL;
 
     return Promise.all(
       ambassadors.map(async (amb: any) => {
         const qualified = amb.referral_code
-          ? await this.getQualifiedReferrals(amb.referral_code, null, editionSlug)
+          ? await this.getQualifiedReferrals(amb.referral_code, contestCutoff, editionSlug)
           : [];
 
         const referredSquads: ReferredSquadRecord[] = qualified.map((q) => ({
@@ -8676,6 +8693,9 @@ export class DatabaseService {
 
         return {
           ...amb,
+          email_status: amb.email_status || 'pending',
+          email_error: amb.email_error || null,
+          email_sent_at: amb.email_sent_at || null,
           paidCount: qualified.length,
           referralLink: amb.referral_code ? buildReferralLink(amb.referral_code, siteUrl) : null,
           referredSquads,
@@ -8736,6 +8756,41 @@ export class DatabaseService {
 
     Object.assign(current, updates);
     return current;
+  }
+
+  async getAmbassadorById(id: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('ambassadors').select('*').eq('id', id).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    return mockStorage.ambassadors.find((a: any) => a.id === id) || null;
+  }
+
+  async updateAmbassadorEmailStatus(id: string, status: 'sent' | 'failed', error?: string | null) {
+    this.assertCanExecute();
+    const updates: Record<string, any> = {
+      email_status: status,
+      email_error: error || null,
+      email_sent_at: status === 'sent' ? new Date().toISOString() : null,
+      updated_at: new Date().toISOString(),
+    };
+    if (this.isLive && this.client) {
+      const { data, error: updateErr } = await this.client
+        .from('ambassadors')
+        .update(updates)
+        .eq('id', id)
+        .select()
+        .single();
+      if (updateErr) throw new Error(updateErr.message);
+      return data;
+    }
+    const amb = mockStorage.ambassadors.find((a: any) => a.id === id);
+    if (amb) {
+      Object.assign(amb, updates);
+    }
+    return amb;
   }
 
   async getReferralsOverview(editionSlug: string = '2026') {

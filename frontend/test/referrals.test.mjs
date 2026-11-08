@@ -25,7 +25,7 @@ const frontendRoot = path.resolve(__dirname, '..');
 
 test('Referral share message contains event name, dates, price and meal inclusions', () => {
   const code = 'SQ-A1B2C3';
-  const link = buildReferralLink(code, 'https://vayuthon.com');
+  const link = buildReferralLink(code, 'https://vayuthon.genmitra.com');
   const msg = buildWhatsAppShareMessage(link);
 
   assert.ok(msg.includes('VAYUTHON 2026'), 'Message must contain event name VAYUTHON 2026');
@@ -153,4 +153,18 @@ test('Admin Dashboard includes Referrals management panel and navigation', () =>
 
   const referralsPanelPath = path.join(frontendRoot, 'src/components/dashboard/sidebar/admin/AdminReferralsPanel.tsx');
   assert.ok(fs.existsSync(referralsPanelPath), 'AdminReferralsPanel.tsx must exist');
+
+  const panelContent = fs.readFileSync(referralsPanelPath, 'utf8');
+  assert.ok(panelContent.includes('No Contest Cutoff Configured'), 'Admin panel must show visible warning when cutoff is not set');
+  assert.ok(panelContent.includes('Active Contest Cutoff'), 'Admin panel must show active contest cutoff when set');
+  assert.ok(panelContent.includes('handleResendEmail') || panelContent.includes('resend-email'), 'Admin panel must support resending emails');
+});
+
+test('Base URL defaults to https://vayuthon.genmitra.com and no vayuthon.com exists in referral links', async () => {
+  const { DEFAULT_SITE_URL } = await import('../../shared/referrals.ts');
+  assert.equal(DEFAULT_SITE_URL, 'https://vayuthon.genmitra.com');
+
+  const link = buildReferralLink('AMB-DEMO1');
+  assert.equal(link, 'https://vayuthon.genmitra.com/?ref=AMB-DEMO1');
+  assert.ok(!link.includes('vayuthon.com'), 'Link must not use bare vayuthon.com');
 });

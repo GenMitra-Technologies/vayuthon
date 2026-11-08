@@ -11,3 +11,4 @@ ALTER TABLE public.teams DROP COLUMN IF EXISTS referral_code;
 ALTER TABLE public.event_config DROP COLUMN IF EXISTS referrals_milestone_thresholds;
 ALTER TABLE public.event_config DROP COLUMN IF EXISTS referrals_contest_end_at;
 ALTER TABLE public.event_config DROP COLUMN IF EXISTS referrals_enabled;
+

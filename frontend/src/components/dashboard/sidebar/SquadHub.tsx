@@ -5,6 +5,7 @@ import type { TeamData, AuthUser, DashboardTab } from '../types';
 import SponsorZone from './SponsorZone';
 import SquadJourney from './SquadJourney';
 import { buildWhatsAppShareUrl, buildReferralLink } from '../../../../../shared/referrals';
+import { siteUrl } from '../../../data/site';
 
 interface SquadHubProps {
   user: AuthUser | null;
@@ -35,7 +36,7 @@ export default function SquadHub({
   const [copiedReferral, setCopiedReferral] = useState(false);
   const feedbackUrl = team?.feedbackToken && typeof window !== 'undefined' ? `${window.location.origin}/feedback?team=${team.feedbackToken}` : '';
   const squadRefCode = team?.referralCode || '';
-  const squadRefLink = team?.referralLink || (squadRefCode && typeof window !== 'undefined' ? `${window.location.origin}/?ref=${squadRefCode}` : '');
+  const squadRefLink = team?.referralLink || (squadRefCode ? buildReferralLink(squadRefCode, typeof window !== 'undefined' ? window.location.origin : siteUrl) : '');
   const paidCount = team?.paidReferralCount ?? 0;
   useEffect(() => {
     if (feedbackEnabled && feedbackUrl) {

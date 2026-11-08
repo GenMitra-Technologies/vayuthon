@@ -2415,21 +2415,108 @@ adminRouter.patch('/referrals/ambassadors/:id', async (c) => {
     return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
   }
 
-  const { action, customCode, notes } = body;
+  const { action, customCode, notes, shareNotesWithApplicant } = body;
   if (action !== 'approved' && action !== 'rejected') {
     return c.json({ success: false, error: 'Action must be approved or rejected' }, 400);
   }
 
   const db = new DatabaseService(c.env);
+  const reminder = new ReminderService(c.env);
   try {
     const updated = await db.updateAmbassadorStatus(id, action, { customCode, notes });
+
+    // Dispatch status email (approval or rejection)
+    let emailResult: { success: boolean; error?: string } = { success: false };
+    try {
+      if (action === 'approved') {
+        const config = await db.getEventConfig(updated.edition_slug || '2026').catch(() => null);
+        emailResult = await reminder.sendAmbassadorApprovalEmail({
+          email: updated.email,
+          name: updated.name,
+          type: updated.type,
+          referralCode: updated.referral_code,
+          milestoneThresholds: config?.referrals_milestone_thresholds,
+        });
+      } else {
+        emailResult = await reminder.sendAmbassadorRejectionEmail({
+          email: updated.email,
+          name: updated.name,
+          type: updated.type,
+          notes: updated.notes,
+          shareNotes: !!shareNotesWithApplicant,
+        });
+      }
+    } catch (sendErr: any) {
+      emailResult = { success: false, error: sendErr.message || 'Email delivery exception' };
+    }
+
+    const finalAmbassador = await db.updateAmbassadorEmailStatus(
+      id,
+      emailResult.success ? 'sent' : 'failed',
+      emailResult.success ? null : emailResult.error
+    ).catch(() => updated);
+
     return c.json({
       success: true,
-      message: `Ambassador application ${action} successfully.`,
-      ambassador: updated,
+      message: `Ambassador application ${action} successfully.${emailResult.success ? '' : ' Note: Email delivery failed, you can retry from the panel.'}`,
+      ambassador: finalAmbassador || updated,
+      emailSent: emailResult.success,
+      emailError: emailResult.error || null,
     });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+adminRouter.post('/referrals/ambassadors/:id/resend-email', async (c) => {
+  const id = c.req.param('id');
+  const db = new DatabaseService(c.env);
+  const reminder = new ReminderService(c.env);
+
+  try {
+    const amb = await db.getAmbassadorById(id);
+    if (!amb) {
+      return c.json({ success: false, error: 'Ambassador not found' }, 404);
+    }
+    if (amb.status === 'pending') {
+      return c.json({ success: false, error: 'Cannot resend status email for pending applications' }, 400);
+    }
+
+    let emailResult: { success: boolean; error?: string } = { success: false };
+    if (amb.status === 'approved') {
+      const config = await db.getEventConfig(amb.edition_slug || '2026').catch(() => null);
+      emailResult = await reminder.sendAmbassadorApprovalEmail({
+        email: amb.email,
+        name: amb.name,
+        type: amb.type,
+        referralCode: amb.referral_code,
+        milestoneThresholds: config?.referrals_milestone_thresholds,
+      });
+    } else if (amb.status === 'rejected') {
+      emailResult = await reminder.sendAmbassadorRejectionEmail({
+        email: amb.email,
+        name: amb.name,
+        type: amb.type,
+        notes: amb.notes,
+        shareNotes: true,
+      });
+    }
+
+    const updated = await db.updateAmbassadorEmailStatus(
+      id,
+      emailResult.success ? 'sent' : 'failed',
+      emailResult.success ? null : emailResult.error
+    );
+
+    return c.json({
+      success: emailResult.success,
+      message: emailResult.success ? 'Status email dispatched successfully.' : `Email delivery failed: ${emailResult.error}`,
+      emailStatus: emailResult.success ? 'sent' : 'failed',
+      emailError: emailResult.error || null,
+      ambassador: updated,
+    }, emailResult.success ? 200 : 502);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
   }
 });
 
@@ -2453,6 +2540,7 @@ adminRouter.get('/referrals/export', async (c) => {
       'Year',
       'Type',
       'Status',
+      'Email Status',
       'Referral Code',
       'Referral Link',
       'Paid Referrals Count',
@@ -2476,6 +2564,7 @@ adminRouter.get('/referrals/export', async (c) => {
         escapeCsv(amb.year),
         escapeCsv(amb.type),
         escapeCsv(amb.status),
+        escapeCsv(amb.email_status || 'pending'),
         escapeCsv(amb.referral_code),
         escapeCsv(amb.referralLink),
         escapeCsv(amb.paidCount),

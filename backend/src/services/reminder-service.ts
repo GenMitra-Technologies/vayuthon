@@ -612,5 +612,153 @@ export class ReminderService {
       metadata: { referralCode: code, referralLink },
     });
   }
+
+  async sendAmbassadorApplicationAck(params: {
+    email: string;
+    name: string;
+    type: string;
+  }): Promise<{ success: boolean; id?: string; error?: string }> {
+    const siteUrl = (this.env.PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
+    const typeLabel = params.type === 'influencer' ? 'Creator / Influencer' : 'Campus Ambassador';
+    const subject = `Application Received: ${EVENT_NAME} Ambassador Program`;
+
+    const text = `Hi ${params.name},\n\n` +
+      `Thank you for applying to join the official ${EVENT_NAME} Ambassador Program as a ${typeLabel}!\n\n` +
+      `Our organizing committee is currently reviewing your profile and reach. We will notify you via email as soon as your application is reviewed.\n\n` +
+      `In the meantime, you can follow event updates and prize announcements at ${siteUrl}/ambassadors\n\n` +
+      `Best regards,\n` +
+      `The ${EVENT_NAME} Team`;
+
+    const html = `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #0B0F19;">` +
+      `<h2 style="color: #FF5500;">Application Received</h2>` +
+      `<p>Hi <strong>${params.name}</strong>,</p>` +
+      `<p>Thank you for applying to be a <strong>${typeLabel}</strong> for <strong>${EVENT_NAME}</strong> (${EVENT_DATES})!</p>` +
+      `<p>Our organizing team is reviewing your profile. Once approved, you will receive your exclusive referral link, promotional assets, and access to track your referrals on the live leaderboard.</p>` +
+      `<p>Check event details at <a href="${siteUrl}/ambassadors" style="color: #FF5500; font-weight: bold;">${siteUrl}/ambassadors</a>.</p>` +
+      `<hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />` +
+      `<p style="font-size: 12px; color: #64748B;">This is an automated confirmation from ${EVENT_NAME} GenMitra Innovations.</p>` +
+      `</div>`;
+
+    return this.sendEmail({
+      to: params.email,
+      subject,
+      text,
+      html,
+      templateType: 'ambassador_application_ack',
+      metadata: { type: params.type },
+    });
+  }
+
+  async sendAmbassadorApprovalEmail(params: {
+    email: string;
+    name: string;
+    type: string;
+    referralCode: string;
+    milestoneThresholds?: number[];
+  }): Promise<{ success: boolean; id?: string; error?: string }> {
+    const siteUrl = (this.env.PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
+    const referralLink = buildReferralLink(params.referralCode, siteUrl);
+    const waUrl = buildWhatsAppShareUrl(referralLink);
+    const leaderboardUrl = `${siteUrl}/ambassadors`;
+    const typeLabel = params.type === 'influencer' ? 'Creator / Influencer' : 'Campus Ambassador';
+    const thresholds = params.milestoneThresholds || [5, 10, 20];
+
+    const subject = `Congratulations! You're an Official ${EVENT_NAME} Ambassador`;
+
+    const text = `Hi ${params.name},\n\n` +
+      `Great news! Your application to represent ${EVENT_NAME} as an official ${typeLabel} has been APPROVED.\n\n` +
+      `Your Exclusive Referral Code: ${params.referralCode}\n` +
+      `Your Shareable Referral Link: ${referralLink}\n\n` +
+      `Every squad you refer receives full access to ${EVENT_NAME} (${EVENT_DATES}) at Chalapathi University (₹999 per squad with lunch & dinner included).\n\n` +
+      `Share immediately on WhatsApp: ${waUrl}\n\n` +
+      `Milestone Rewards:\n` +
+      thresholds.map((t) => `- ${t} Confirmed Squads Milestone`).join('\n') + '\n\n' +
+      `Track your rank and paid referrals on the live leaderboard: ${leaderboardUrl}\n\n` +
+      `- The ${EVENT_NAME} Team`;
+
+    const html = `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #0B0F19;">` +
+      `<div style="text-align: center; margin-bottom: 20px;">` +
+      `<h2 style="color: #10B981; margin: 0 0 6px;">🎉 Congratulations, ${params.name}!</h2>` +
+      `<p style="font-size: 15px; color: #334155;">Your application for <strong>${EVENT_NAME} ${typeLabel}</strong> is Approved.</p>` +
+      `</div>` +
+      `<div style="background: #FFF7ED; border: 1.5px solid #F97316; border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 24px;">` +
+      `<span style="font-size: 12px; font-weight: bold; color: #C2410C;">YOUR EXCLUSIVE REFERRAL LINK</span>` +
+      `<div style="font-family: monospace; font-size: 17px; font-weight: bold; background: #FFFFFF; border: 1px dashed #F97316; border-radius: 6px; padding: 12px; margin: 12px 0; word-break: break-all;">` +
+      `${referralLink}` +
+      `</div>` +
+      `<a href="${waUrl}" style="background: #25D366; color: #FFFFFF; font-weight: bold; text-decoration: none; padding: 10px 24px; border-radius: 6px; display: inline-block;">` +
+      `Share on WhatsApp ↗` +
+      `</a>` +
+      `</div>` +
+      `<div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; margin-bottom: 20px;">` +
+      `<h4 style="margin: 0 0 10px; color: #0F172A;">Milestone Progression</h4>` +
+      `<ul style="margin: 0; padding-left: 20px; color: #475569; font-size: 13.5px;">` +
+      thresholds.map((t) => `<li style="margin-bottom: 6px;"><strong>${t} Paid Squads:</strong> Tier reward unlocked</li>`).join('') +
+      `</ul>` +
+      `</div>` +
+      `<p>Track your real-time score and leaderboard standing: <a href="${leaderboardUrl}" style="color: #FF5500; font-weight: bold;">View Live Leaderboard</a></p>` +
+      `<hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />` +
+      `<p style="font-size: 12px; color: #64748B;">VAYUTHON 2026 · Chalapathi University, Guntur · 19-20 Dec 2026</p>` +
+      `</div>`;
+
+    return this.sendEmail({
+      to: params.email,
+      subject,
+      text,
+      html,
+      templateType: 'ambassador_approval',
+      metadata: { referralCode: params.referralCode, referralLink },
+    });
+  }
+
+  async sendAmbassadorRejectionEmail(params: {
+    email: string;
+    name: string;
+    type: string;
+    notes?: string | null;
+    shareNotes?: boolean;
+  }): Promise<{ success: boolean; id?: string; error?: string }> {
+    const siteUrl = (this.env.PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
+    const typeLabel = params.type === 'influencer' ? 'Creator / Influencer' : 'Campus Ambassador';
+    const subject = `Update on your ${EVENT_NAME} Ambassador Application`;
+
+    let notesSectionText = '';
+    let notesSectionHtml = '';
+    if (params.shareNotes && params.notes && params.notes.trim()) {
+      notesSectionText = `Feedback from the review team:\n"${params.notes.trim()}"\n\n`;
+      notesSectionHtml = `<div style="background: #F1F5F9; border-left: 4px solid #64748B; padding: 12px 16px; margin: 16px 0; font-size: 13.5px; color: #334155;">` +
+        `<strong>Review Feedback:</strong> ${params.notes.trim()}` +
+        `</div>`;
+    }
+
+    const text = `Hi ${params.name},\n\n` +
+      `Thank you for your interest in representing ${EVENT_NAME} as a ${typeLabel}.\n\n` +
+      `After carefully reviewing your application against our current cohort capacity, we are unable to approve your application at this time.\n\n` +
+      notesSectionText +
+      `You are still warmly welcome to form or join a squad and compete at ${EVENT_NAME} on 19–20 Dec 2026.\n\n` +
+      `Register your squad here: ${siteUrl}/register\n\n` +
+      `Thank you again for your enthusiasm,\n` +
+      `The ${EVENT_NAME} Team`;
+
+    const html = `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #0B0F19;">` +
+      `<h3 style="color: #334155;">${EVENT_NAME} Application Status</h3>` +
+      `<p>Hi <strong>${params.name}</strong>,</p>` +
+      `<p>Thank you for your interest in joining the <strong>${EVENT_NAME} ${typeLabel}</strong> program.</p>` +
+      `<p>Due to cohort limits and criteria for this round, we are unable to advance your ambassador application at this time.</p>` +
+      notesSectionHtml +
+      `<p>You can still participate as a builder! Register your squad for the hackathon at <a href="${siteUrl}/register" style="color: #FF5500; font-weight: bold;">${siteUrl}/register</a>.</p>` +
+      `<hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />` +
+      `<p style="font-size: 12px; color: #64748B;">VAYUTHON 2026 · Chalapathi University, Guntur</p>` +
+      `</div>`;
+
+    return this.sendEmail({
+      to: params.email,
+      subject,
+      text,
+      html,
+      templateType: 'ambassador_rejection',
+      metadata: { type: params.type, notesShared: !!params.shareNotes },
+    });
+  }
 }
 

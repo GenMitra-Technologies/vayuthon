@@ -20,7 +20,7 @@ const testEnv = {
   USE_MOCK_STORAGE: 'true',
   ALLOW_MOCK_FOR_TESTS: 'true',
   CONSENT_HASH_SALT: 'test-consent-salt',
-  PUBLIC_SITE_URL: 'https://vayuthon.com',
+  PUBLIC_SITE_URL: 'https://vayuthon.genmitra.com',
   ADMIN_API_TOKEN: 'super_secret_admin_token_2026_xyz',
 };
 
@@ -690,4 +690,419 @@ test('Admin Routes: /api/admin/referrals/overview, ambassadors, config patch, an
   const csv = await exportRes.text();
   assert.ok(csv.includes('Ambassador ID,Name,Email'));
   assert.ok(csv.includes('Admin Test Ambassador'));
+});
+
+test('Item 1: Base URL configuration, default https://vayuthon.genmitra.com, and no vayuthon.com in referral paths', async () => {
+  const { DEFAULT_SITE_URL, resolveSiteUrl } = await import('../../shared/referrals.ts');
+  assert.equal(DEFAULT_SITE_URL, 'https://vayuthon.genmitra.com');
+
+  // Default URL
+  const defaultLink = buildReferralLink('AMB-TEST1');
+  assert.equal(defaultLink, 'https://vayuthon.genmitra.com/?ref=AMB-TEST1');
+  assert.ok(!defaultLink.includes('vayuthon.com/?'), 'Must not contain old vayuthon.com link');
+
+  // Custom configured URL
+  const customLink = buildReferralLink('AMB-TEST2', 'https://custom-portal.org');
+  assert.equal(customLink, 'https://custom-portal.org/?ref=AMB-TEST2');
+
+  // DatabaseService & ReminderService respect configured and default site URL
+  const db = new DatabaseService({ ...testEnv, PUBLIC_SITE_URL: undefined });
+  const stats = await db.getSquadReferralStats('fake-id');
+  assert.ok(!stats.referralLink.includes('vayuthon.com'));
+});
+
+test('Item 2: Refunds and cancellations must not count toward leaderboard, squad stats or CSV export', async () => {
+  const db = new DatabaseService(testEnv);
+
+  // Create ambassador
+  const amb = await db.createAmbassadorApplication({
+    editionSlug: '2026',
+    name: 'Refund Test Amb',
+    email: 'refund.amb@example.com',
+    phone: '9888877771',
+    type: 'student_ambassador',
+  });
+  const approved = await db.updateAmbassadorStatus(amb.id, 'approved', { customCode: 'AMB-REFUND' });
+  const ambCode = approved.referral_code;
+
+  // Register referred squad
+  const squad = await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Squad To Refund',
+    problemStatement: 'Green Energy',
+    solutionMedium: 'hardware',
+    captainName: 'Chetan',
+    captainEmail: 'chetan@example.com',
+    captainPhone: '9811122233',
+    captainConsent: true,
+    fee: 999,
+    referralCode: ambCode,
+    orderId: 'order_refund_test',
+    provider: 'razorpay',
+    participants: [{ name: 'Chetan', email: 'chetan@example.com', phone: '9811122233', isCaptain: true }],
+  });
+
+  // 1. Unpaid: count is 0
+  let qualified = await db.getQualifiedReferrals(ambCode);
+  assert.equal(qualified.length, 0);
+
+  // 2. Paid: mark payment success
+  mockStorage.payments.push({
+    id: 'pay_refund_test',
+    team_id: squad.team_id,
+    order_id: 'order_refund_test',
+    amount: 999,
+    status: 'success',
+    verified_at: new Date().toISOString(),
+    created_at: new Date().toISOString(),
+  });
+  const team = mockStorage.teams.find((t) => t.id === squad.team_id);
+  team.status = 'confirmed';
+
+  qualified = await db.getQualifiedReferrals(ambCode);
+  assert.equal(qualified.length, 1);
+
+  let leaderboard = await db.getAmbassadorLeaderboard('2026');
+  let entry = leaderboard.studentAmbassadors.find((a) => a.id === amb.id);
+  assert.equal(entry.paidCount, 1);
+
+  // 3. Mark Refunded via db.markPaymentRefunded
+  await db.markPaymentRefunded('order_refund_test');
+
+  // Verify count is immediately 0 everywhere
+  qualified = await db.getQualifiedReferrals(ambCode);
+  assert.equal(qualified.length, 0);
+
+  leaderboard = await db.getAmbassadorLeaderboard('2026');
+  entry = leaderboard.studentAmbassadors.find((a) => a.id === amb.id);
+  assert.equal(entry.paidCount, 0);
+
+  // Check CSV export reflects 0
+  const adminHeaders = { Authorization: `Bearer ${testEnv.ADMIN_API_TOKEN}` };
+  const exportRes = await adminRouter.fetch(new Request('http://localhost/referrals/export', { headers: adminHeaders }), testEnv);
+  const csv = await exportRes.text();
+  assert.ok(csv.includes('"Refund Test Amb"'));
+  assert.ok(csv.includes('"0"')); // 0 paid referrals
+});
+
+test('Item 3: Contest cutoff: empty cutoff allows all, active cutoff excludes later payments across leaderboard, CSV, and tie-breaker', async () => {
+  const db = new DatabaseService(testEnv);
+
+  const ambA = await db.createAmbassadorApplication({
+    editionSlug: '2026',
+    name: 'Ambassador Alpha',
+    email: 'alpha@example.com',
+    phone: '9900011111',
+    type: 'student_ambassador',
+  });
+  await db.updateAmbassadorStatus(ambA.id, 'approved', { customCode: 'AMB-ALPHA' });
+
+  const ambB = await db.createAmbassadorApplication({
+    editionSlug: '2026',
+    name: 'Ambassador Beta',
+    email: 'beta@example.com',
+    phone: '9900022222',
+    type: 'student_ambassador',
+  });
+  await db.updateAmbassadorStatus(ambB.id, 'approved', { customCode: 'AMB-BETA' });
+
+  // Squad 1 for Alpha paid before cutoff (2026-12-01)
+  const squad1 = await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Alpha Squad 1',
+    problemStatement: 'Problem 1',
+    solutionMedium: 'software',
+    captainName: 'A1',
+    captainEmail: 'a1@example.com',
+    captainPhone: '9900011101',
+    captainConsent: true,
+    fee: 999,
+    referralCode: 'AMB-ALPHA',
+    orderId: 'order_a1',
+    provider: 'razorpay',
+    participants: [{ name: 'A1', email: 'a1@example.com', phone: '9900011101', isCaptain: true }],
+  });
+  mockStorage.payments.push({
+    id: 'pay_a1',
+    team_id: squad1.team_id,
+    order_id: 'order_a1',
+    amount: 999,
+    status: 'success',
+    verified_at: '2026-12-01T10:00:00Z',
+    created_at: '2026-12-01T10:00:00Z',
+  });
+  mockStorage.teams.find((t) => t.id === squad1.team_id).status = 'confirmed';
+
+  // Squad 2 for Alpha paid AFTER cutoff (2026-12-15)
+  const squad2 = await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Alpha Squad 2',
+    problemStatement: 'Problem 2',
+    solutionMedium: 'software',
+    captainName: 'A2',
+    captainEmail: 'a2@example.com',
+    captainPhone: '9900011102',
+    captainConsent: true,
+    fee: 999,
+    referralCode: 'AMB-ALPHA',
+    orderId: 'order_a2',
+    provider: 'razorpay',
+    participants: [{ name: 'A2', email: 'a2@example.com', phone: '9900011102', isCaptain: true }],
+  });
+  mockStorage.payments.push({
+    id: 'pay_a2',
+    team_id: squad2.team_id,
+    order_id: 'order_a2',
+    amount: 999,
+    status: 'success',
+    verified_at: '2026-12-15T10:00:00Z',
+    created_at: '2026-12-15T10:00:00Z',
+  });
+  mockStorage.teams.find((t) => t.id === squad2.team_id).status = 'confirmed';
+
+  // Case A: referrals_contest_end_at is null (no cutoff)
+  mockStorage.config.referrals_contest_end_at = null;
+  let qualifiedNoCutoff = await db.getQualifiedReferrals('AMB-ALPHA', null);
+  assert.equal(qualifiedNoCutoff.length, 2, 'Without cutoff, both referrals count');
+
+  let leaderboardNoCutoff = await db.getAmbassadorLeaderboard('2026');
+  let alphaEntry = leaderboardNoCutoff.studentAmbassadors.find((a) => a.id === ambA.id);
+  assert.equal(alphaEntry.paidCount, 2);
+
+  // Case B: Set cutoff to 2026-12-10T00:00:00Z
+  mockStorage.config.referrals_contest_end_at = '2026-12-10T00:00:00Z';
+
+  // With cutoff: Alpha should have only 1 referral count
+  let qualifiedWithCutoff = await db.getQualifiedReferrals('AMB-ALPHA', '2026-12-10T00:00:00Z');
+  assert.equal(qualifiedWithCutoff.length, 1, 'Payments after cutoff must be excluded');
+
+  let leaderboardWithCutoff = await db.getAmbassadorLeaderboard('2026');
+  alphaEntry = leaderboardWithCutoff.studentAmbassadors.find((a) => a.id === ambA.id);
+  assert.equal(alphaEntry.paidCount, 1);
+
+  // All ambassadors and CSV export must match the cutoff
+  const allAmb = await db.getAllAmbassadors('2026');
+  const ambRecord = allAmb.find((a) => a.id === ambA.id);
+  assert.equal(ambRecord.paidCount, 1, 'Admin view and CSV data must respect cutoff');
+});
+
+test('Item 4: Ambassador emails: ack on apply, approval with milestone & link, polite rejection with notes, failure resilience, and resend', async () => {
+  const envWithSimulated = {
+    ...testEnv,
+    ALLOW_SIMULATED_EMAILS: 'true',
+  };
+  const reminder = new ReminderService(envWithSimulated);
+  const db = new DatabaseService(envWithSimulated);
+
+  // 1. Application submission sends ack
+  const appRes = await ambassadorsRouter.fetch(
+    new Request('http://localhost/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        editionSlug: '2026',
+        name: 'Email Tester',
+        email: 'email.tester@example.com',
+        phone: '9876500001',
+        type: 'student_ambassador',
+      }),
+    }),
+    envWithSimulated
+  );
+  assert.equal(appRes.status, 201);
+  const appData = await appRes.json();
+  assert.equal(appData.success, true);
+
+  // Verify ack email logged
+  const ackLog = mockStorage.sentEmails.find((e) => e.recipient_email === 'email.tester@example.com');
+  assert.ok(ackLog, 'Ack email must be dispatched and logged');
+  assert.equal(ackLog.template_type, 'ambassador_application_ack');
+
+  // 2. Approval email
+  const adminHeaders = {
+    Authorization: `Bearer ${testEnv.ADMIN_API_TOKEN}`,
+    'Content-Type': 'application/json',
+  };
+
+  const approveRes = await adminRouter.fetch(
+    new Request(`http://localhost/referrals/ambassadors/${appData.ambassadorId}`, {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        action: 'approved',
+        customCode: 'AMB-EMAILTEST',
+      }),
+    }),
+    envWithSimulated
+  );
+  assert.equal(approveRes.status, 200);
+  const approveData = await approveRes.json();
+  assert.equal(approveData.success, true);
+  assert.equal(approveData.emailSent, true);
+
+  const approvalLog = mockStorage.sentEmails.find(
+    (e) => e.recipient_email === 'email.tester@example.com' && e.template_type === 'ambassador_approval'
+  );
+  assert.ok(approvalLog, 'Approval email must be dispatched and logged');
+
+  // 3. Rejection email with shareable note
+  const rejectApp = await db.createAmbassadorApplication({
+    editionSlug: '2026',
+    name: 'Reject Candidate',
+    email: 'reject.tester@example.com',
+    phone: '9876500002',
+    type: 'influencer',
+  });
+
+  const rejectRes = await adminRouter.fetch(
+    new Request(`http://localhost/referrals/ambassadors/${rejectApp.id}`, {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        action: 'rejected',
+        notes: 'Followers count below minimum requirement',
+        shareNotesWithApplicant: true,
+      }),
+    }),
+    envWithSimulated
+  );
+  assert.equal(rejectRes.status, 200);
+  const rejectLog = mockStorage.sentEmails.find(
+    (e) => e.recipient_email === 'reject.tester@example.com' && e.template_type === 'ambassador_rejection'
+  );
+  assert.ok(rejectLog, 'Rejection email must be logged');
+
+  // 4. Email failure resilience (without ALLOW_SIMULATED_EMAILS, delivery fails gracefully)
+  const envNoEmail = {
+    ...testEnv,
+    ALLOW_SIMULATED_EMAILS: 'false',
+    SENDGRID_API_KEY: undefined,
+    RESEND_API_KEY: undefined,
+  };
+  const failApp = await db.createAmbassadorApplication({
+    editionSlug: '2026',
+    name: 'Failure Candidate',
+    email: 'failure.tester@example.com',
+    phone: '9876500003',
+    type: 'student_ambassador',
+  });
+
+  const failApproveRes = await adminRouter.fetch(
+    new Request(`http://localhost/referrals/ambassadors/${failApp.id}`, {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({ action: 'approved' }),
+    }),
+    envNoEmail
+  );
+  assert.equal(failApproveRes.status, 200, 'Approval must succeed even if email delivery fails');
+  const failApproveJson = await failApproveRes.json();
+  assert.equal(failApproveJson.success, true);
+  assert.equal(failApproveJson.emailSent, false);
+  assert.equal(failApproveJson.ambassador.email_status, 'failed');
+
+  // 5. Resend email endpoint
+  const resendRes = await adminRouter.fetch(
+    new Request(`http://localhost/referrals/ambassadors/${failApp.id}/resend-email`, {
+      method: 'POST',
+      headers: adminHeaders,
+    }),
+    envWithSimulated
+  );
+  assert.equal(resendRes.status, 200);
+  const resendJson = await resendRes.json();
+  assert.equal(resendJson.success, true);
+  assert.equal(resendJson.emailStatus, 'sent');
+});
+
+test('Item 5: End-to-end full flow: approve ambassador -> squad register with ref -> pay -> refund -> self-referral check', async () => {
+  const db = new DatabaseService(testEnv);
+
+  // Step 1: Create and approve ambassador
+  const amb = await db.createAmbassadorApplication({
+    editionSlug: '2026',
+    name: 'E2E Ambassador',
+    email: 'e2e.amb@example.com',
+    phone: '9876543210',
+    college: 'Chalapathi University',
+    type: 'student_ambassador',
+  });
+  const approvedAmb = await db.updateAmbassadorStatus(amb.id, 'approved', { customCode: 'AMB-E2E-100' });
+  const ambCode = approvedAmb.referral_code;
+  assert.equal(ambCode, 'AMB-E2E-100');
+
+  // Step 2: Register a squad using ?ref=AMB-E2E-100
+  const referredSquad = await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'E2E Referred Squad',
+    problemStatement: 'Solar Microgrids',
+    solutionMedium: 'hardware',
+    captainName: 'Rohit Verma',
+    captainEmail: 'rohit@external.org',
+    captainPhone: '9123456789',
+    captainConsent: true,
+    fee: 999,
+    referralCode: ambCode,
+    orderId: 'order_e2e_1',
+    provider: 'razorpay',
+    participants: [{ name: 'Rohit Verma', email: 'rohit@external.org', phone: '9123456789', isCaptain: true }],
+  });
+  assert.ok(referredSquad.team_id);
+  const registeredTeam = mockStorage.teams.find((t) => t.id === referredSquad.team_id);
+  assert.equal(registeredTeam.referred_by_code, 'AMB-E2E-100');
+  assert.equal(registeredTeam.referrer_type, 'student_ambassador');
+
+  // Ambassador paid count before payment is 0
+  let qualified = await db.getQualifiedReferrals(ambCode);
+  assert.equal(qualified.length, 0);
+
+  // Step 3: Complete payment
+  mockStorage.payments.push({
+    id: 'pay_e2e_1',
+    team_id: referredSquad.team_id,
+    order_id: 'order_e2e_1',
+    amount: 999,
+    status: 'success',
+    verified_at: new Date().toISOString(),
+    created_at: new Date().toISOString(),
+  });
+  registeredTeam.status = 'confirmed';
+
+  // Count goes to 1!
+  qualified = await db.getQualifiedReferrals(ambCode);
+  assert.equal(qualified.length, 1);
+  let leaderboard = await db.getAmbassadorLeaderboard('2026');
+  let ambEntry = leaderboard.studentAmbassadors.find((a) => a.id === amb.id);
+  assert.equal(ambEntry.paidCount, 1);
+
+  // Step 4: Refund payment
+  await db.markPaymentRefunded('order_e2e_1');
+
+  // Count goes back to 0!
+  qualified = await db.getQualifiedReferrals(ambCode);
+  assert.equal(qualified.length, 0);
+  leaderboard = await db.getAmbassadorLeaderboard('2026');
+  ambEntry = leaderboard.studentAmbassadors.find((a) => a.id === amb.id);
+  assert.equal(ambEntry.paidCount, 0);
+
+  // Step 5: Self-referral attempt (same captain email as ambassador)
+  const selfRefSquad = await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: 'Self Refer Squad',
+    problemStatement: 'AI Assist',
+    solutionMedium: 'software',
+    captainName: 'E2E Ambassador',
+    captainEmail: 'e2e.amb@example.com', // Matching ambassador email
+    captainPhone: '9999988888',
+    captainConsent: true,
+    fee: 999,
+    referralCode: ambCode,
+    orderId: 'order_self_ref',
+    provider: 'razorpay',
+    participants: [{ name: 'E2E Ambassador', email: 'e2e.amb@example.com', phone: '9999988888', isCaptain: true }],
+  });
+  assert.ok(selfRefSquad.team_id, 'Registration must still succeed cleanly');
+  const selfTeam = mockStorage.teams.find((t) => t.id === selfRefSquad.team_id);
+  assert.equal(selfTeam.referred_by_code, null, 'Attribution must be null on self-referral');
+  assert.equal(selfTeam.referrer_type, null, 'Referrer type must be null on self-referral');
 });

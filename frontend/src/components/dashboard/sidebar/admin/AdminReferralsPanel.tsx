@@ -19,6 +19,9 @@ interface AmbassadorRecord {
   status: 'pending' | 'approved' | 'rejected';
   referral_code?: string | null;
   referralLink?: string | null;
+  email_status?: 'pending' | 'sent' | 'failed';
+  email_error?: string | null;
+  email_sent_at?: string | null;
   paidCount: number;
   notes?: string | null;
   reviewed_at?: string | null;
@@ -58,6 +61,8 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
   const [approvalNotes, setApprovalNotes] = useState('');
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectNotes, setRejectNotes] = useState('');
+  const [shareNotesWithApplicant, setShareNotesWithApplicant] = useState(false);
+  const [resendingId, setResendingId] = useState<string | null>(null);
   const [showSquadsModal, setShowSquadsModal] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -180,6 +185,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
         body: JSON.stringify({
           action: 'rejected',
           notes: rejectNotes.trim() || undefined,
+          shareNotesWithApplicant,
         }),
       });
 
@@ -189,10 +195,34 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
       setShowRejectModal(false);
       setSelectedAmbassador(null);
       setRejectNotes('');
+      setShareNotesWithApplicant(false);
       setMsg({ type: 'success', text: 'Ambassador application marked as rejected.' });
       loadData();
     } catch (err: any) {
       alert(`Rejection error: ${err.message}`);
+    }
+  };
+
+  const handleResendEmail = async (amb: AmbassadorRecord) => {
+    if (!token) return;
+    setResendingId(amb.id);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/referrals/ambassadors/${amb.id}/resend-email`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMsg({ type: 'success', text: `Status email resent successfully to ${amb.email}!` });
+        loadData();
+      } else {
+        setMsg({ type: 'error', text: `Resend failed: ${data.error || 'Delivery failed'}` });
+        loadData();
+      }
+    } catch (err: any) {
+      setMsg({ type: 'error', text: `Failed to resend email: ${err.message}` });
+    } finally {
+      setResendingId(null);
     }
   };
 
@@ -385,6 +415,18 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
             </button>
           </div>
         </form>
+
+        {contestEndAt ? (
+          <div style={{ marginTop: '14px', padding: '10px 14px', background: '#F0FDF4', border: '1px solid #86EFAC', borderRadius: '8px', fontSize: '12.5px', color: '#166534', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span>✓</span>
+            <span><strong>Active Contest Cutoff:</strong> Referrals confirmed after <strong>{new Date(contestEndAt).toLocaleString()}</strong> will not count towards ambassador prize leaderboards or exports.</span>
+          </div>
+        ) : (
+          <div style={{ marginTop: '14px', padding: '10px 14px', background: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: '8px', fontSize: '12.5px', color: '#92400E', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span>⚠️</span>
+            <span><strong>Warning: No Contest Cutoff Configured.</strong> All confirmed referrals indefinitely qualify for prizes and leaderboard standings. Set a contest cutoff before launching or concluding the campaign.</span>
+          </div>
+        )}
       </div>
 
       {/* Ambassador Directory & Pipeline */}
@@ -471,6 +513,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
                 <th style={{ padding: '10px 12px' }}>Ambassador</th>
                 <th style={{ padding: '10px 12px' }}>Track & College</th>
                 <th style={{ padding: '10px 12px' }}>Status</th>
+                <th style={{ padding: '10px 12px' }}>Email</th>
                 <th style={{ padding: '10px 12px' }}>Referral Code</th>
                 <th style={{ padding: '10px 12px', textAlign: 'center' }}>Paid Squads</th>
                 <th style={{ padding: '10px 12px', textAlign: 'right' }}>Actions</th>
@@ -479,7 +522,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
             <tbody>
               {filteredAmbassadors.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>
+                  <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>
                     No ambassador records matching filter.
                   </td>
                 </tr>
@@ -527,6 +570,31 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
                           <span title={amb.suspiciousFlags?.join('\n')} style={{ display: 'inline-block', marginLeft: '6px', cursor: 'help', fontSize: '13px' }}>
                             ⚠️
                           </span>
+                        )}
+                      </td>
+                      <td style={{ padding: '10px 12px' }}>
+                        {amb.email_status === 'sent' && (
+                          <span style={{ color: '#059669', fontSize: '11px', fontWeight: 700 }}>
+                            ✓ Sent
+                          </span>
+                        )}
+                        {amb.email_status === 'failed' && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' }}>
+                            <span style={{ color: '#DC2626', fontSize: '11px', fontWeight: 700 }} title={amb.email_error || 'Delivery failed'}>
+                              ⚠️ Failed
+                            </span>
+                            <button
+                              type="button"
+                              disabled={resendingId === amb.id}
+                              onClick={() => handleResendEmail(amb)}
+                              style={{ fontSize: '10px', padding: '1px 6px', background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '4px', color: '#B91C1C', cursor: 'pointer' }}
+                            >
+                              {resendingId === amb.id ? 'Sending...' : 'Resend'}
+                            </button>
+                          </div>
+                        )}
+                        {(!amb.email_status || amb.email_status === 'pending') && (
+                          <span style={{ color: '#64748B', fontSize: '11px' }}>Pending</span>
                         )}
                       </td>
                       <td style={{ padding: '10px 12px' }}>
@@ -667,6 +735,16 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
             />
           </div>
 
+          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12.5px', color: '#334155' }}>
+            <input
+              type="checkbox"
+              checked={shareNotesWithApplicant}
+              onChange={(e) => setShareNotesWithApplicant(e.target.checked)}
+              style={{ width: '15px', height: '15px' }}
+            />
+            <span>Include review notes in polite rejection email sent to applicant</span>
+          </label>
+
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
             <button
               type="button"
@@ -755,3 +833,4 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
     </div>
   );
 }
+

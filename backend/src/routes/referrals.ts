@@ -50,3 +50,4 @@ referralsRouter.get('/squad/:teamId', async (c) => {
     return c.json({ success: false, error: err.message }, 404);
   }
 });
+

@@ -1,7 +1,8 @@
 import MemberLinks from '../privacy/MemberLinks';
 import React, { useEffect, useState } from 'react';
 import type { RegistrationSuccessData } from './types';
-import { buildWhatsAppShareUrl } from '../../../../shared/referrals';
+import { buildWhatsAppShareUrl, buildReferralLink } from '../../../../shared/referrals';
+import { siteUrl } from '../../data/site';
 
 interface RegistrationSuccessProps {
   successData: RegistrationSuccessData;
@@ -43,7 +44,7 @@ export default function RegistrationSuccess({
           if (data.success && data.referralCode) {
             setReferralInfo({
               referralCode: data.referralCode,
-              referralLink: data.referralLink || `${window.location.origin}/?ref=${data.referralCode}`,
+              referralLink: data.referralLink || buildReferralLink(data.referralCode, typeof window !== 'undefined' ? window.location.origin : siteUrl),
             });
           }
         })

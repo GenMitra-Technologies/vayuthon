@@ -7,8 +7,19 @@ export const REF_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60; // 30 days
 export const EVENT_NAME = 'VAYUTHON 2026';
 export const EVENT_DATES = '19-20 Dec 2026';
 export const REGISTRATION_PRICE_TEXT = '₹999 per squad, lunch and dinner included';
-export const DEFAULT_SITE_URL = 'https://vayuthon.com';
+export const DEFAULT_SITE_URL = 'https://vayuthon.genmitra.com';
 export const DEFAULT_MILESTONE_THRESHOLDS = [5, 10, 20];
+
+export function resolveSiteUrl(customUrl?: string): string {
+  if (customUrl && typeof customUrl === 'string' && customUrl.trim()) {
+    return customUrl.trim().replace(/\/+$/, '');
+  }
+  const proc = typeof globalThis !== 'undefined' ? (globalThis as any).process : undefined;
+  if (proc?.env?.PUBLIC_SITE_URL) {
+    return String(proc.env.PUBLIC_SITE_URL).trim().replace(/\/+$/, '');
+  }
+  return DEFAULT_SITE_URL;
+}
 
 export type AmbassadorType = 'student_ambassador' | 'influencer';
 export type AmbassadorStatus = 'pending' | 'approved' | 'rejected';
@@ -49,8 +60,8 @@ export function isValidReferralCodeFormat(code: unknown): boolean {
   return /^(SQ|AMB|INF)-[A-Z0-9]{4,12}$/.test(trimmed) || /^[A-Z0-9_-]{3,20}$/.test(trimmed);
 }
 
-export function buildReferralLink(code: string, siteUrl: string = DEFAULT_SITE_URL): string {
-  const base = (siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '');
+export function buildReferralLink(code: string, siteUrl?: string): string {
+  const base = resolveSiteUrl(siteUrl);
   const cleanCode = normalizeReferralCode(code);
   return `${base}/?ref=${encodeURIComponent(cleanCode)}`;
 }
@@ -158,3 +169,4 @@ export function detectSuspiciousPatterns(squads: ReferredSquadRecord[]): string[
 
   return flags;
 }
+

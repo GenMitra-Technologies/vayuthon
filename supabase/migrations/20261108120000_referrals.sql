@@ -52,3 +52,4 @@ ALTER TABLE public.ambassadors ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON public.ambassadors FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.ambassadors TO service_role;
+
