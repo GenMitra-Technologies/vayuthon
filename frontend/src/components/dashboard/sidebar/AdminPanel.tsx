@@ -15,6 +15,7 @@ import AdminPresentationPanel from './admin/AdminPresentationPanel';
 import AdminRedemptionsPanel from './admin/AdminRedemptionsPanel';
 import AdminLeaderboardPanel from './admin/AdminLeaderboardPanel';
 import AdminFeedbackPanel from './admin/AdminFeedbackPanel';
+import AdminReferralsPanel from './admin/AdminReferralsPanel';
 
 interface Participant {
   name: string;
@@ -407,6 +408,12 @@ export default function AdminPanel({
       tag: 'CERTIFICATES & BADGES',
       title: 'Issue Certificates & Awards',
       subtitle: 'Generate and send official verifiable certificates to participants and winners.',
+      showExport: false,
+    },
+    referrals: {
+      tag: 'OUTREACH & AMBASSADORS',
+      title: 'Referrals & Ambassadors',
+      subtitle: 'Manage student ambassadors, approve creator applications, and audit paid referral counts.',
       showExport: false,
     },
   };
@@ -1471,6 +1478,7 @@ export default function AdminPanel({
       {activeSubView === 'deliberation' && <AdminJuryWorkflow apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'redemptions' && <AdminRedemptionsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'credentials' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="podium" viewMode="credentials" />}
+      {activeSubView === 'referrals' && <AdminReferralsPanel apiBase={apiBase} token={token || ''} />}
     </div>
   );
 }

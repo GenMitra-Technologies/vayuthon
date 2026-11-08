@@ -185,6 +185,15 @@ const structuredData = {
         document.documentElement.classList.add('user-logged-in');
       }
     } catch (_) {}
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const ref = urlParams.get('ref');
+      if (ref && /^[a-zA-Z0-9_-]{3,50}$/.test(ref.trim())) {
+        const cleanRef = ref.trim().toUpperCase();
+        localStorage.setItem('vayuthon_ref', cleanRef);
+        document.cookie = `vayuthon_ref=${encodeURIComponent(cleanRef)}; max-age=${30 * 24 * 60 * 60}; path=/; SameSite=Lax`;
+      }
+    } catch (_) {}
   </script>
 </head>
 <body>

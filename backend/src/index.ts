@@ -20,6 +20,8 @@ import { feedbackRouter } from './routes/feedback.ts';
 import { eventFeedbackRouter } from './routes/event-feedback.ts';
 import { leaderboardRouter } from './routes/leaderboard.ts';
 import { collegesRouter } from './routes/colleges.ts';
+import { ambassadorsRouter } from './routes/ambassadors.ts';
+import { referralsRouter } from './routes/referrals.ts';
 import { rateLimiter } from './middleware/rate-limiter.ts';
 import { DatabaseService } from './services/supabase.ts';
 import { ReminderService } from './services/reminder-service.ts';
@@ -129,6 +131,8 @@ app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/auth/login', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/colleges/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/leaderboard/*', rateLimiter({ limit: 120, windowSeconds: 60 }));
+app.use('/api/ambassadors/*', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/referrals/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 
 // Health Check
 app.get('/api/health', (c) => {
@@ -161,6 +165,8 @@ app.route('/api/feedback', feedbackRouter);
 app.route('/api/event-feedback', eventFeedbackRouter);
 app.route('/api/leaderboard', leaderboardRouter);
 app.route('/api/colleges', collegesRouter);
+app.route('/api/ambassadors', ambassadorsRouter);
+app.route('/api/referrals', referralsRouter);
 
 // Global 404
 app.notFound((c) => {

@@ -20,10 +20,10 @@ export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'judge', 'mentor', 'coordinator', 'volunteer', 'onboarder']));
 
 const teamSelects = {
-  overview: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, created_at',
-  team: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
-  payment: 'id, public_id, team_name, status, table_number, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
-  submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, submissions(*)',
+  overview: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, created_at',
+  team: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
+  payment: 'id, public_id, team_name, status, table_number, referral_code, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
+  submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, submissions(*)',
 } as const;
 
 function displayedPayment(payments: any[] | undefined) {
@@ -39,7 +39,7 @@ function displayedPayment(payments: any[] | undefined) {
   )[0];
 }
 
-function teamPayload(team: any, user: { id: string; email: string }, config?: any) {
+function teamPayload(team: any, user: { id: string; email: string }, config?: any, referralStats?: any) {
   const payment = displayedPayment(team.payments);
   return {
     id: team.id,
@@ -55,6 +55,9 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
       isMe: team.captain_email === user.email || team.captain_user_id === user.id,
     },
     status: team.status,
+    referralCode: referralStats?.referralCode || team.referral_code || null,
+    referralLink: referralStats?.referralLink || null,
+    paidReferralCount: referralStats?.paidReferralCount ?? 0,
     feedbackToken: team.feedback_token,
     participants: team.participants?.map((p: any) => ({
       id: p.id,
@@ -97,7 +100,8 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
     db.getEventConfig(editionSlug).catch(() => null),
   ]);
   if (!team) return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
-  return c.json({ success: true, team: teamPayload(team, user, config) });
+  const referralStats = await db.getSquadReferralStats(team.id, config?.edition_slug || team.edition_slug).catch(() => null);
+  return c.json({ success: true, team: teamPayload(team, user, config, referralStats) });
 }
 
 squadRouter.get('/overview', (c) => getWorkspaceTeam(c, 'overview'));

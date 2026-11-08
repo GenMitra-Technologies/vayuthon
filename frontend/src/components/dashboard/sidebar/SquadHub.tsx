@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import type { TeamData, AuthUser, DashboardTab } from '../types';
 import SponsorZone from './SponsorZone';
 import SquadJourney from './SquadJourney';
+import { buildWhatsAppShareUrl, buildReferralLink } from '../../../../../shared/referrals';
 
 interface SquadHubProps {
   user: AuthUser | null;
@@ -31,7 +32,11 @@ export default function SquadHub({
   onTeamUpdated,
 }: SquadHubProps) {
   const [feedbackQr, setFeedbackQr] = useState('');
+  const [copiedReferral, setCopiedReferral] = useState(false);
   const feedbackUrl = team?.feedbackToken && typeof window !== 'undefined' ? `${window.location.origin}/feedback?team=${team.feedbackToken}` : '';
+  const squadRefCode = team?.referralCode || '';
+  const squadRefLink = team?.referralLink || (squadRefCode && typeof window !== 'undefined' ? `${window.location.origin}/?ref=${squadRefCode}` : '');
+  const paidCount = team?.paidReferralCount ?? 0;
   useEffect(() => {
     if (feedbackEnabled && feedbackUrl) {
       QRCode.toDataURL(feedbackUrl, { width: 180, margin: 1 })
@@ -304,6 +309,153 @@ export default function SquadHub({
             </div>
           )}
         </div>
+
+        {/* Squad Referral Card (Part 1: Open Referral) */}
+        {squadRefCode && (
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #E2E8F0',
+            borderRadius: '16px',
+            padding: '24px 28px',
+            boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04)',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '14px' }}>
+              <div>
+                <span style={{
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  color: '#FF5500',
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  display: 'block',
+                  marginBottom: '4px',
+                }}>
+                  // SQUAD REFERRAL & INVITATIONS
+                </span>
+                <h3 style={{
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontSize: '19px',
+                  fontWeight: 800,
+                  margin: '0 0 6px',
+                  color: '#0B0F19',
+                }}>
+                  Invite Other Squads to VAYUTHON 2026
+                </h3>
+                <p style={{ color: '#64748B', fontSize: '13px', margin: 0, maxWidth: '640px', lineHeight: 1.5 }}>
+                  Share your squad's invite link with fellow students and builders. Registration is ₹999 per squad with lunch and dinner included for all members.
+                </p>
+              </div>
+
+              {/* Paid Squads Referred Counter */}
+              <div style={{
+                background: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                borderRadius: '12px',
+                padding: '12px 18px',
+                textAlign: 'center',
+                minWidth: '130px',
+              }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', fontFamily: "'JetBrains Mono', monospace" }}>
+                  Paid Squads
+                </div>
+                <div style={{ fontSize: '26px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
+                  {paidCount}
+                </div>
+                <div style={{ fontSize: '11px', color: '#10B981', fontWeight: 600 }}>
+                  Referred & Confirmed
+                </div>
+              </div>
+            </div>
+
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px',
+              padding: '14px',
+              background: '#F8FAFC',
+              border: '1px solid #E2E8F0',
+              borderRadius: '10px',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: '1 1 280px', minWidth: '200px' }}>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#475569', whiteSpace: 'nowrap' }}>
+                  Your Code:
+                </span>
+                <span style={{
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontWeight: 800,
+                  fontSize: '13px',
+                  padding: '3px 8px',
+                  background: '#FFFFFF',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: '6px',
+                  color: '#0B0F19',
+                }}>
+                  {squadRefCode}
+                </span>
+                <span style={{
+                  fontSize: '12.5px',
+                  color: '#64748B',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  fontFamily: 'monospace',
+                }}>
+                  {squadRefLink}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (squadRefLink) {
+                      navigator.clipboard.writeText(squadRefLink);
+                      setCopiedReferral(true);
+                      setTimeout(() => setCopiedReferral(false), 2000);
+                    }
+                  }}
+                  style={{
+                    padding: '8px 14px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: copiedReferral ? '#ECFDF5' : '#FFFFFF',
+                    color: copiedReferral ? '#059669' : '#0F172A',
+                    border: '1px solid #CBD5E1',
+                    borderRadius: '8px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {copiedReferral ? '✓ Copied Link' : 'Copy Link'}
+                </button>
+
+                <a
+                  href={buildWhatsAppShareUrl(squadRefLink)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    background: '#25D366',
+                    color: '#FFFFFF',
+                    fontSize: '12.5px',
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                    padding: '8px 16px',
+                    borderRadius: '8px',
+                    whiteSpace: 'nowrap',
+                    boxShadow: '0 2px 4px rgba(37, 211, 102, 0.2)',
+                  }}
+                >
+                  <span>Share on WhatsApp ↗</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Your Journey Card matching reference image */}
         <SquadJourney team={team} onNavigateTab={handleNavigateTab} />

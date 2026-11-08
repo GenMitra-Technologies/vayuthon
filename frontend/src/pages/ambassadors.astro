@@ -1,0 +1,14 @@
+---
+import Layout from '../layouts/Layout.astro';
+import AmbassadorPortal from '../components/ambassadors/AmbassadorPortal';
+---
+
+<Layout
+  title="Campus Ambassador & Creator Program | VAYUTHON 2026"
+  description="Apply as a VAYUTHON 2026 Campus Ambassador or Creator. Earn milestone rewards, track confirmed squad registrations, and view the live outreach leaderboard."
+  image="/brand/og-home-v2.png"
+>
+  <div style="background: #FAFAFC; min-height: 85vh;">
+    <AmbassadorPortal client:load />
+  </div>
+</Layout>

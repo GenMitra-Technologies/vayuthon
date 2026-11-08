@@ -1,7 +1,28 @@
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { PaymentService } from '../services/payment-service.ts';
+import { ReminderService } from '../services/reminder-service.ts';
 import type { PaymentProviderName } from '../types/index.ts';
+
+async function dispatchConfirmationEmailSafe(env: any, db: DatabaseService, teamId?: string, fee: number = 999) {
+  if (!teamId) return;
+  try {
+    const team = await db.getTeamById(teamId);
+    if (team) {
+      const reminderService = new ReminderService(env);
+      await reminderService.sendPaymentConfirmationEmail({
+        teamId: team.id,
+        teamName: team.team_name,
+        captainEmail: team.captain_email,
+        captainName: team.captain_name,
+        referralCode: team.referral_code,
+        fee: fee > 0 ? fee : 999,
+      });
+    }
+  } catch (err) {
+    console.warn('[Payments] Confirmation email dispatch failed non-critically:', err);
+  }
+}
 
 export const paymentsRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -75,6 +96,10 @@ paymentsRouter.post('/verify', async (c) => {
       capturedAmountSubunits: verification.amountSubunits,
       capturedCurrency: verification.currency,
     });
+
+    if (!result.duplicate) {
+      await dispatchConfirmationEmailSafe(c.env, db, result.teamId, Number(payment.amount) || 999);
+    }
 
     return c.json({
       success: true,
@@ -182,6 +207,10 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
           capturedCurrency: currency,
         });
 
+        if (!res.duplicate) {
+          await dispatchConfirmationEmailSafe(c.env, db, res.teamId, amountPaise ? Math.round(amountPaise / 100) : 999);
+        }
+
         return c.json({
           success: true,
           processed: true,
@@ -243,6 +272,10 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
           capturedAmountSubunits: amountSubunits,
           capturedCurrency: currency,
         });
+
+        if (!res.duplicate) {
+          await dispatchConfirmationEmailSafe(c.env, db, res.teamId, orderAmount ? Number(orderAmount) : 999);
+        }
 
         return c.json({
           success: true,

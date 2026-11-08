@@ -1,6 +1,7 @@
 import MemberLinks from '../privacy/MemberLinks';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { RegistrationSuccessData } from './types';
+import { buildWhatsAppShareUrl } from '../../../../shared/referrals';
 
 interface RegistrationSuccessProps {
   successData: RegistrationSuccessData;
@@ -29,6 +30,26 @@ export default function RegistrationSuccess({
   const paymentRequired = successData?.payment?.required === true;
   const isConfirmed = successData?.status === 'confirmed';
   const paymentPending = paymentRequired && !isConfirmed;
+
+  const [referralInfo, setReferralInfo] = useState<{ referralCode?: string; referralLink?: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (isConfirmed && successData?.teamId) {
+      const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+      fetch(`${apiBase}/api/referrals/squad/${successData.teamId}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.success && data.referralCode) {
+            setReferralInfo({
+              referralCode: data.referralCode,
+              referralLink: data.referralLink || `${window.location.origin}/?ref=${data.referralCode}`,
+            });
+          }
+        })
+        .catch(() => {});
+    }
+  }, [isConfirmed, successData?.teamId]);
 
   return (
     <div style={{
@@ -139,6 +160,89 @@ export default function RegistrationSuccess({
                 You will complete payment in the secure gateway. The event API verifies its final status before confirmation.
               </p>
             </>
+          )}
+        </div>
+      )}
+
+      {isConfirmed && (
+        <div style={{
+          background: '#FFF7ED',
+          border: '1.5px solid #F97316',
+          borderRadius: '14px',
+          padding: '20px 24px',
+          margin: '20px 0',
+          textAlign: 'center',
+        }}>
+          <span style={{ fontSize: '11px', fontWeight: 800, color: '#C2410C', fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.05em' }}>
+            // INVITE OTHER SQUADS
+          </span>
+          <h4 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, margin: '6px 0 8px', color: '#9A3412' }}>
+            Share VAYUTHON 2026 With Peer Builders!
+          </h4>
+          <p style={{ fontSize: '13px', color: '#7C2D12', margin: '0 auto 16px', maxWidth: '540px', lineHeight: 1.5 }}>
+            Every squad gets lunch and dinner included (₹999 per squad). Share your squad's link and challenge your friends to build alongside you on 19–20 Dec 2026.
+          </p>
+
+          {referralInfo?.referralLink && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'center' }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                background: '#FFFFFF',
+                border: '1px dashed #F97316',
+                borderRadius: '8px',
+                padding: '8px 14px',
+                maxWidth: '100%',
+              }}>
+                <code style={{ fontSize: '13px', color: '#0B0F19', wordBreak: 'break-all' }}>
+                  {referralInfo.referralLink}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (referralInfo?.referralLink) {
+                      navigator.clipboard.writeText(referralInfo.referralLink);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }
+                  }}
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: copied ? '#ECFDF5' : '#F1F5F9',
+                    color: copied ? '#059669' : '#0F172A',
+                    border: '1px solid #CBD5E1',
+                    borderRadius: '6px',
+                  }}
+                >
+                  {copied ? '✓ Copied' : 'Copy'}
+                </button>
+              </div>
+
+              <a
+                href={buildWhatsAppShareUrl(referralInfo.referralLink)}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  background: '#25D366',
+                  color: '#FFFFFF',
+                  fontWeight: 800,
+                  fontSize: '13.5px',
+                  textDecoration: 'none',
+                  padding: '10px 22px',
+                  borderRadius: '8px',
+                  boxShadow: '0 2px 4px rgba(37, 211, 102, 0.25)',
+                }}
+              >
+                <span>Share on WhatsApp ↗</span>
+              </a>
+            </div>
           )}
         </div>
       )}

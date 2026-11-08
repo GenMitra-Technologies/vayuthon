@@ -1,5 +1,12 @@
 import { DatabaseService, mockStorage, type SupabaseEnv } from './supabase.ts';
 import { generateHmacSha256Hex } from '../utils/crypto.ts';
+import {
+  buildReferralLink,
+  buildWhatsAppShareUrl,
+  EVENT_NAME,
+  EVENT_DATES,
+  DEFAULT_SITE_URL,
+} from '../../../shared/referrals.ts';
 
 export interface EmailPayload {
   to: string;
@@ -548,6 +555,62 @@ export class ReminderService {
     }
 
     return { count: notifiedCount };
+  }
+
+  async sendPaymentConfirmationEmail(params: {
+    teamId: string;
+    teamName: string;
+    captainEmail: string;
+    captainName: string;
+    referralCode?: string;
+    fee: number;
+  }): Promise<{ success: boolean; id?: string; error?: string }> {
+    const code = params.referralCode || 'VAYU2026';
+    const siteUrl = this.env.PUBLIC_SITE_URL || DEFAULT_SITE_URL;
+    const referralLink = buildReferralLink(code, siteUrl);
+    const waUrl = buildWhatsAppShareUrl(referralLink);
+
+    const subject = `Payment Confirmed: ${params.teamName} is locked in for ${EVENT_NAME}!`;
+    const text = `Hi ${params.captainName},\n\n` +
+      `Your payment of ₹${params.fee} for squad "${params.teamName}" has been confirmed! Welcome to ${EVENT_NAME} (${EVENT_DATES}) at Chalapathi University, Guntur.\n\n` +
+      `Meals included: Lunch and Dinner for all squad members.\n\n` +
+      `Invite other squads & friends to build alongside you!\n` +
+      `Your squad referral link: ${referralLink}\n` +
+      `Share on WhatsApp: ${waUrl}\n\n` +
+      `View your squad dashboard at ${siteUrl}/dashboard\n\n` +
+      `- The VAYUTHON 2026 Team`;
+
+    const html = `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #0B0F19;">` +
+      `<h2 style="color: #FF5500;">Payment Confirmed!</h2>` +
+      `<p>Hi <strong>${params.captainName}</strong>,</p>` +
+      `<p>Your squad <strong>${params.teamName}</strong> is officially confirmed for <strong>${EVENT_NAME}</strong> (${EVENT_DATES}) at Chalapathi University!</p>` +
+      `<p style="background: #ECFDF5; border: 1px solid #10B981; border-radius: 8px; padding: 12px; color: #065F46;">` +
+      `✓ Payment of ₹${params.fee} received. Lunch and dinner are included for your squad.` +
+      `</p>` +
+      `<div style="background: #FFF7ED; border: 1.5px solid #F97316; border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center;">` +
+      `<h3 style="margin: 0 0 8px; color: #9A3412;">Share Your Referral Link</h3>` +
+      `<p style="font-size: 13px; color: #7C2D12; margin: 0 0 16px;">` +
+      `Bring your peer builders to VAYUTHON 2026. Every squad gets lunch and dinner included.` +
+      `</p>` +
+      `<div style="font-family: monospace; font-size: 16px; font-weight: bold; background: #FFFFFF; border: 1px dashed #F97316; border-radius: 6px; padding: 10px; margin-bottom: 16px; word-break: break-all;">` +
+      `${referralLink}` +
+      `</div>` +
+      `<a href="${waUrl}" style="background: #25D366; color: #FFFFFF; font-weight: bold; text-decoration: none; padding: 10px 20px; border-radius: 6px; display: inline-block;">` +
+      `Share on WhatsApp ↗` +
+      `</a>` +
+      `</div>` +
+      `<p>See your squad schedule, passes, and wifi details in your <a href="${siteUrl}/dashboard">Squad Dashboard</a>.</p>` +
+      `</div>`;
+
+    return this.sendEmail({
+      to: params.captainEmail,
+      subject,
+      text,
+      html,
+      templateType: 'payment_confirmation',
+      teamId: params.teamId,
+      metadata: { referralCode: code, referralLink },
+    });
   }
 }
 

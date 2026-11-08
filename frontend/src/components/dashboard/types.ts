@@ -80,6 +80,9 @@ export interface TeamData {
   participants?: TeamParticipant[];
   payment?: TeamPayment | null;
   submission?: TeamSubmission | null;
+  referralCode?: string;
+  referralLink?: string;
+  paidReferralCount?: number;
 }
 
 export interface MentorTeam {
@@ -99,6 +102,9 @@ export interface MentorTeam {
     isCaptain: boolean;
   }>;
   submission?: TeamSubmission | null;
+  referralCode?: string;
+  referralLink?: string;
+  paidReferralCount?: number;
 }
 
 export interface VolunteerParticipant {
@@ -173,7 +179,8 @@ export type AdminSubView =
   | 'conduct'
   | 'deliberation'
   | 'redemptions'
-  | 'credentials';
+  | 'credentials'
+  | 'referrals';
 
 export interface StatusNotification {
   type: 'success' | 'error';

@@ -2380,6 +2380,145 @@ adminRouter.get('/leaderboard/coordinator-summaries', async (c) => {
   }
 });
 
+// ============================================================================
+// Referrals & Ambassador Management Endpoints
+// ============================================================================
+
+adminRouter.get('/referrals/overview', async (c) => {
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const overview = await db.getReferralsOverview(editionSlug);
+    return c.json({ success: true, ...overview });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.get('/referrals/ambassadors', async (c) => {
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const ambassadors = await db.getAllAmbassadors(editionSlug);
+    return c.json({ success: true, ambassadors });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.patch('/referrals/ambassadors/:id', async (c) => {
+  const id = c.req.param('id');
+  let body: any = {};
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const { action, customCode, notes } = body;
+  if (action !== 'approved' && action !== 'rejected') {
+    return c.json({ success: false, error: 'Action must be approved or rejected' }, 400);
+  }
+
+  const db = new DatabaseService(c.env);
+  try {
+    const updated = await db.updateAmbassadorStatus(id, action, { customCode, notes });
+    return c.json({
+      success: true,
+      message: `Ambassador application ${action} successfully.`,
+      ambassador: updated,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+adminRouter.get('/referrals/export', async (c) => {
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const ambassadors = await db.getAllAmbassadors(editionSlug);
+    const escapeCsv = (val: unknown) => {
+      if (val === null || val === undefined) return '""';
+      const str = String(val).replace(/"/g, '""');
+      return `"${str}"`;
+    };
+
+    const headers = [
+      'Ambassador ID',
+      'Name',
+      'Email',
+      'Phone',
+      'College',
+      'Year',
+      'Type',
+      'Status',
+      'Referral Code',
+      'Referral Link',
+      'Paid Referrals Count',
+      'Referred Squad Names',
+      'Suspicious Flags',
+      'Created At',
+      'Reviewed At',
+      'Notes',
+    ];
+
+    const lines = [headers.join(',')];
+    for (const amb of ambassadors) {
+      const squadNames = (amb.referredSquads || []).map((s: any) => s.teamName).join('; ');
+      const flags = (amb.suspiciousFlags || []).join('; ');
+      lines.push([
+        escapeCsv(amb.id),
+        escapeCsv(amb.name),
+        escapeCsv(amb.email),
+        escapeCsv(amb.phone),
+        escapeCsv(amb.college),
+        escapeCsv(amb.year),
+        escapeCsv(amb.type),
+        escapeCsv(amb.status),
+        escapeCsv(amb.referral_code),
+        escapeCsv(amb.referralLink),
+        escapeCsv(amb.paidCount),
+        escapeCsv(squadNames),
+        escapeCsv(flags),
+        escapeCsv(amb.created_at),
+        escapeCsv(amb.reviewed_at),
+        escapeCsv(amb.notes),
+      ].join(','));
+    }
+
+    return c.text(lines.join('\n'), 200, {
+      'Content-Type': 'text/csv; charset=UTF-8',
+      'Content-Disposition': `attachment; filename="vayuthon_ambassadors_${editionSlug}_${new Date().toISOString().split('T')[0]}.csv"`,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.patch('/referrals/config', async (c) => {
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  let body: any = {};
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const db = new DatabaseService(c.env);
+  try {
+    const updated = await db.updateReferralConfig(editionSlug, {
+      referrals_enabled: body.referrals_enabled,
+      referrals_contest_end_at: body.referrals_contest_end_at,
+      referrals_milestone_thresholds: body.referrals_milestone_thresholds,
+    });
+    return c.json({ success: true, config: updated });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 400);
+  }
+});
+
+
 
 
 

@@ -121,7 +121,19 @@ export default function RegistrationForm({
       const colName = params.get('name') || params.get('collegeName');
       const ref = params.get('ref');
       const th = params.get('theme');
-      if (ref) setReferralCode(ref);
+      if (ref) {
+        setReferralCode(ref.trim().toUpperCase());
+      } else {
+        const storedRef = localStorage.getItem('vayuthon_ref');
+        if (storedRef) {
+          setReferralCode(storedRef.trim().toUpperCase());
+        } else {
+          const cookieMatch = document.cookie.match(/(?:^|;\s*)vayuthon_ref=([^;]+)/);
+          if (cookieMatch && cookieMatch[1]) {
+            setReferralCode(decodeURIComponent(cookieMatch[1]).trim().toUpperCase());
+          }
+        }
+      }
       if (th) setTheme(th);
       if (colId || colName) {
         setParticipants((prev) => {
