@@ -665,8 +665,26 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
       </div>
 
       {/* APPROVAL MODAL */}
-      <ModalPortal isOpen={showApprovalModal} onClose={() => setShowApprovalModal(false)} title={`Approve Ambassador: ${selectedAmbassador?.name}`}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px' }}>
+      <ModalPortal
+        isOpen={showApprovalModal}
+        onClose={() => setShowApprovalModal(false)}
+        maxWidth="540px"
+        ariaLabel={`Approve Ambassador: ${selectedAmbassador?.name || ''}`}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
+          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0B0F19' }}>
+            Approve Ambassador: {selectedAmbassador?.name}
+          </h3>
+          <button
+            type="button"
+            onClick={() => setShowApprovalModal(false)}
+            style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B', padding: '4px 8px' }}
+            aria-label="Close dialog"
+          >
+            ✕
+          </button>
+        </div>
+        <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px', overflowY: 'auto' }}>
           <p style={{ margin: 0, color: '#475569' }}>
             Approving will activate this ambassador and generate their official referral code and shareable link.
           </p>
@@ -716,8 +734,26 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
       </ModalPortal>
 
       {/* REJECT MODAL */}
-      <ModalPortal isOpen={showRejectModal} onClose={() => setShowRejectModal(false)} title={`Reject Application: ${selectedAmbassador?.name}`}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px' }}>
+      <ModalPortal
+        isOpen={showRejectModal}
+        onClose={() => setShowRejectModal(false)}
+        maxWidth="520px"
+        ariaLabel={`Reject Application: ${selectedAmbassador?.name || ''}`}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
+          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0B0F19' }}>
+            Reject Application: {selectedAmbassador?.name}
+          </h3>
+          <button
+            type="button"
+            onClick={() => setShowRejectModal(false)}
+            style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B', padding: '4px 8px' }}
+            aria-label="Close dialog"
+          >
+            ✕
+          </button>
+        </div>
+        <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px', overflowY: 'auto' }}>
           <p style={{ margin: 0, color: '#475569' }}>
             Are you sure you want to reject this ambassador application?
           </p>
@@ -765,8 +801,26 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
       </ModalPortal>
 
       {/* SQUADS MODAL */}
-      <ModalPortal isOpen={showSquadsModal} onClose={() => setShowSquadsModal(false)} title={`Referred Squads: ${selectedAmbassador?.name} (${selectedAmbassador?.paidCount} Paid)`}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
+      <ModalPortal
+        isOpen={showSquadsModal}
+        onClose={() => setShowSquadsModal(false)}
+        maxWidth="640px"
+        ariaLabel={`Referred Squads: ${selectedAmbassador?.name || ''}`}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
+          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0B0F19' }}>
+            Referred Squads: {selectedAmbassador?.name} ({selectedAmbassador?.paidCount ?? 0} Paid)
+          </h3>
+          <button
+            type="button"
+            onClick={() => setShowSquadsModal(false)}
+            style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B', padding: '4px 8px' }}
+            aria-label="Close dialog"
+          >
+            ✕
+          </button>
+        </div>
+        <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px', overflowY: 'auto' }}>
           {selectedAmbassador?.suspiciousFlags && selectedAmbassador.suspiciousFlags.length > 0 && (
             <div style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '8px', padding: '10px 14px', color: '#991B1B' }}>
               <strong>⚠️ Suspicious Patterns Detected:</strong>

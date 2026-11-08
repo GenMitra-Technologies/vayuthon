@@ -8,3 +8,4 @@ ALTER TABLE public.ambassadors
   ADD COLUMN IF NOT EXISTS email_sent_at TIMESTAMPTZ;
 
 CREATE INDEX IF NOT EXISTS idx_ambassadors_email_status ON public.ambassadors (edition_slug, email_status);
+

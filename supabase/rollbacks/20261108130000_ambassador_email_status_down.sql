@@ -5,3 +5,4 @@ ALTER TABLE public.ambassadors
   DROP COLUMN IF EXISTS email_sent_at,
   DROP COLUMN IF EXISTS email_error,
   DROP COLUMN IF EXISTS email_status;
+
