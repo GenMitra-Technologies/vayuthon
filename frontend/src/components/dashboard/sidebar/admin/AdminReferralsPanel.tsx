@@ -42,7 +42,10 @@ interface AmbassadorRecord {
   milestoneEvents?: Array<{ id: string; threshold: number; reachedAt: string; stillQualifies: boolean; noLongerQualifies: boolean; rewardLabel: string; rewardGiven: boolean; rewardGivenAt?: string | null; rewardGivenBy?: string | null; emailStatus: string }>;
 }
 
+type ReferralsTab = 'referrals' | 'ambassadors' | 'milestones' | 'exclusions';
+
 export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPanelProps) {
+  const [activeTab, setActiveTab] = useState<ReferralsTab>('referrals');
   const [overview, setOverview] = useState<any>(null);
   const [ambassadors, setAmbassadors] = useState<AmbassadorRecord[]>([]);
   const [exclusions, setExclusions] = useState<any[]>([]);
@@ -360,6 +363,39 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
     return true;
   });
 
+  const pendingCount = ambassadors.filter((a) => a.status === 'pending').length;
+  const allMilestoneEvents = ambassadors.flatMap((amb) =>
+    (amb.milestoneEvents || []).map((event) => ({
+      ...event,
+      ambassadorName: amb.name,
+      ambassadorType: amb.type,
+    }))
+  );
+
+  const tabs: Array<{ id: ReferralsTab; label: string; count?: number; badge?: string }> = [
+    { id: 'referrals', label: '🔗 Referrals & Rules', count: overview?.stats?.totalPaidSquadsReferred },
+    { id: 'ambassadors', label: '🎓 Ambassadors & Pipeline', count: ambassadors.length, badge: pendingCount > 0 ? `${pendingCount} PENDING` : undefined },
+    { id: 'milestones', label: '🏆 Milestones & Rewards', count: allMilestoneEvents.length },
+    { id: 'exclusions', label: '🛡️ Excluded Referrals', count: exclusions.length },
+  ];
+
+  const handleTabKeyDown = (e: React.KeyboardEvent, currentIndex: number) => {
+    let nextIndex = currentIndex;
+    if (e.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % tabs.length;
+    } else if (e.key === 'ArrowLeft') {
+      nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    } else {
+      return;
+    }
+    e.preventDefault();
+    const nextTab = tabs[nextIndex];
+    if (nextTab) {
+      setActiveTab(nextTab.id);
+      document.getElementById(`referrals-tab-${nextTab.id}`)?.focus();
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', fontFamily: "'Inter', sans-serif" }}>
       {/* Notifications */}
@@ -385,7 +421,13 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
 
       {/* Overview Metric Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px 20px', boxShadow: '2px 2px 0 #0B0F19' }}>
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setActiveTab('referrals')}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('referrals'); } }}
+          style={{ background: '#FFFFFF', border: activeTab === 'referrals' ? '1.5px solid #0B0F19' : '1px solid #CBD5E1', borderRadius: '12px', padding: '16px 20px', boxShadow: activeTab === 'referrals' ? '3px 3px 0 #0B0F19' : '2px 2px 0 #CBD5E1', cursor: 'pointer', transition: 'all 0.15s ease' }}
+        >
           <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>
             Paid Squad Referrals
           </span>
@@ -397,7 +439,13 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
           </span>
         </div>
 
-        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px 20px', boxShadow: '2px 2px 0 #0B0F19' }}>
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setActiveTab('ambassadors')}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('ambassadors'); } }}
+          style={{ background: '#FFFFFF', border: activeTab === 'ambassadors' ? '1.5px solid #0B0F19' : '1px solid #CBD5E1', borderRadius: '12px', padding: '16px 20px', boxShadow: activeTab === 'ambassadors' ? '3px 3px 0 #0B0F19' : '2px 2px 0 #CBD5E1', cursor: 'pointer', transition: 'all 0.15s ease' }}
+        >
           <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>
             Active Ambassadors
           </span>
@@ -409,7 +457,13 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
           </span>
         </div>
 
-        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px 20px', boxShadow: '2px 2px 0 #0B0F19' }}>
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setActiveTab('ambassadors')}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('ambassadors'); } }}
+          style={{ background: '#FFFFFF', border: activeTab === 'ambassadors' && pendingCount > 0 ? '1.5px solid #EA580C' : '1px solid #CBD5E1', borderRadius: '12px', padding: '16px 20px', boxShadow: '2px 2px 0 #CBD5E1', cursor: 'pointer', transition: 'all 0.15s ease' }}
+        >
           <span style={{ fontSize: '11px', fontWeight: 800, color: '#FF5500', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>
             Pending Applications
           </span>
@@ -421,7 +475,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
           </span>
         </div>
 
-        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px 20px', boxShadow: '2px 2px 0 #0B0F19' }}>
+        <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px 20px', boxShadow: '2px 2px 0 #CBD5E1' }}>
           <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>
             Suspicious Signals
           </span>
@@ -453,377 +507,589 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
         </div>
       )}
 
-      {/* Admin Settings Card */}
-      <div style={{
-        background: '#FFFFFF',
-        border: '1px solid #CBD5E1',
-        borderRadius: '14px',
-        padding: '20px 24px',
-        boxShadow: '2px 2px 0 #0B0F19',
-      }}>
-        <h3 style={{ margin: '0 0 14px', fontSize: '16px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
-          Referral System Controls & Contest Settings
-        </h3>
-
-        <form onSubmit={handleSaveConfig} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', alignItems: 'end' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-              REFERRAL SYSTEM STATUS
-            </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
-              <input
-                type="checkbox"
-                checked={referralsEnabled}
-                onChange={(e) => setReferralsEnabled(e.target.checked)}
-                style={{ width: '16px', height: '16px' }}
-              />
-              <span>{referralsEnabled ? 'Active (Open & Tracking)' : 'Disabled (No attribution)'}</span>
-            </label>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
-              CONTEST CUTOFF (PRIZE CUTOFF)
-            </label>
-            <input
-              type="datetime-local"
-              value={contestEndAt}
-              onChange={(e) => setContestEndAt(e.target.value)}
-              style={{ width: '100%', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '12.5px' }}
-            />
-            <span style={{ fontSize: '11px', color: '#64748B' }}>Referrals confirmed after this don't count for prizes</span>
-          </div>
-
-          <div style={{ gridColumn: '1 / -1' }}>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '8px' }}>MILESTONES AND OPTIONAL REWARD LABELS</label>
-            <div style={{ display: 'grid', gap: 8 }}>
-              {milestones.map((milestone, index) => <div key={index} style={{ display: 'grid', gridTemplateColumns: '120px minmax(0, 1fr) auto', gap: 8, alignItems: 'center' }}>
-                <label style={{ fontSize: 11, color: '#64748B' }}>Paid squads
-                  <input type="number" min="1" step="1" value={milestone.threshold || ''} onChange={(event) => setMilestones((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, threshold: Number(event.target.value) } : row))} style={{ display: 'block', width: '100%', padding: '7px 8px', border: '1px solid #CBD5E1', borderRadius: 6 }} />
-                </label>
-                <label style={{ fontSize: 11, color: '#64748B' }}>Reward label (optional)
-                  <input maxLength={160} value={milestone.reward_label} onChange={(event) => setMilestones((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, reward_label: event.target.value } : row))} placeholder="Leave blank to promise no reward" style={{ display: 'block', width: '100%', padding: '7px 8px', border: '1px solid #CBD5E1', borderRadius: 6 }} />
-                </label>
-                <button type="button" disabled={milestones.length <= 1} onClick={() => setMilestones((rows) => rows.filter((_, rowIndex) => rowIndex !== index))} style={{ padding: '7px 9px', border: '1px solid #CBD5E1', borderRadius: 6, background: '#FFFFFF', cursor: 'pointer' }} aria-label="Remove milestone">Remove</button>
-              </div>)}
-              <button type="button" onClick={() => setMilestones((rows) => [...rows, { threshold: 1, reward_label: '' }])} style={{ justifySelf: 'start', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: 6, background: '#FFFFFF', cursor: 'pointer', fontWeight: 700 }}>+ Add milestone</button>
-            </div>
-            <span style={{ fontSize: '11px', color: '#64748B' }}>A blank reward label is a progress target only and is not promised in public copy or email.</span>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>TOP REFERRER THRESHOLD</label>
-            <input type="number" min="1" step="1" value={squadThreshold} onChange={(event) => setSquadThreshold(Number(event.target.value) || 1)} style={{ width: '100%', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: 6 }} />
-            <span style={{ fontSize: 11, color: '#64748B' }}>Paid referrals required for the squad badge.</span>
-          </div>
-
-          <div>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-              <input type="checkbox" checked={publicTopSquadsEnabled} onChange={(event) => setPublicTopSquadsEnabled(event.target.checked)} />
-              Enable public Top Referring Squads list
-            </label>
-            <span style={{ display: 'block', fontSize: 11, color: '#64748B' }}>Squads can opt out. Existing squads default to hidden.</span>
-          </div>
-
-          <div style={{ gridColumn: '1 / -1', display: 'grid', gap: 8, padding: 12, border: '1px solid #E2E8F0', borderRadius: 8 }}>
-            <strong style={{ fontSize: 12 }}>Ambassador email and access controls</strong>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}><input type="checkbox" checked={applicationAckEnabled} onChange={(event) => setApplicationAckEnabled(event.target.checked)} /> Send application acknowledgement emails</label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}><input type="checkbox" checked={milestoneEmailsEnabled} onChange={(event) => setMilestoneEmailsEnabled(event.target.checked)} /> Send automatic milestone emails</label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}><input type="checkbox" checked={selfServiceResetEnabled} onChange={(event) => setSelfServiceResetEnabled(event.target.checked)} /> Allow self-service ambassador password reset (limited to one email per hour)</label>
-          </div>
-
-          <div>
+      {/* Sub-tab navigation matching other admin panels */}
+      <div
+        className="dashboard-tab-row admin-referrals-tabs"
+        role="tablist"
+        aria-label="Referrals & Ambassadors sections"
+        style={{
+          borderBottom: '1px solid #E2E8F0',
+          paddingBottom: '12px',
+        }}
+      >
+        {tabs.map((tab, index) => {
+          const isSelected = activeTab === tab.id;
+          return (
             <button
-              type="submit"
-              disabled={savingConfig}
-              className="btn-builder-orange"
-              style={{ padding: '8px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', border: 'none' }}
+              key={tab.id}
+              id={`referrals-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              aria-controls={`referrals-panel-${tab.id}`}
+              tabIndex={isSelected ? 0 : -1}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, index)}
+              style={{
+                padding: '8px 16px',
+                fontSize: '13px',
+                fontWeight: 700,
+                borderRadius: '6px',
+                border: isSelected ? '1.5px solid #0B0F19' : '1px solid #CBD5E1',
+                background: isSelected ? '#0B0F19' : '#FFFFFF',
+                color: isSelected ? '#FFFFFF' : '#334155',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
             >
-              {savingConfig ? 'Saving...' : 'Update Settings'}
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span
+                  style={{
+                    fontSize: '11px',
+                    padding: '1px 6px',
+                    borderRadius: '9999px',
+                    background: isSelected ? '#FF5500' : '#F1F5F9',
+                    color: isSelected ? '#FFFFFF' : '#475569',
+                    fontWeight: 800,
+                    fontFamily: "'JetBrains Mono', monospace",
+                  }}
+                >
+                  {tab.count}
+                </span>
+              )}
+              {tab.badge && (
+                <span
+                  style={{
+                    fontSize: '10px',
+                    padding: '1px 6px',
+                    borderRadius: '4px',
+                    background: isSelected ? '#B91C1C' : '#FEF2F2',
+                    color: isSelected ? '#FFFFFF' : '#DC2626',
+                    border: isSelected ? '1px solid #991B1B' : '1px solid #FECACA',
+                    fontWeight: 800,
+                    fontFamily: "'JetBrains Mono', monospace",
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {tab.badge}
+                </span>
+              )}
             </button>
-          </div>
-        </form>
-
-        {contestEndAt ? (
-          <div style={{ marginTop: '14px', padding: '10px 14px', background: '#F0FDF4', border: '1px solid #86EFAC', borderRadius: '8px', fontSize: '12.5px', color: '#166534', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>✓</span>
-            <span><strong>Active Contest Cutoff:</strong> Referrals confirmed after <strong>{new Date(contestEndAt).toLocaleString()}</strong> will not count towards ambassador prize leaderboards or exports.</span>
-          </div>
-        ) : (
-          <div style={{ marginTop: '14px', padding: '10px 14px', background: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: '8px', fontSize: '12.5px', color: '#92400E', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>⚠️</span>
-            <span><strong>Warning: No Contest Cutoff Configured.</strong> All confirmed referrals indefinitely qualify for prizes and leaderboard standings. Set a contest cutoff before launching or concluding the campaign.</span>
-          </div>
-        )}
+          );
+        })}
       </div>
 
-      <section style={{ padding: 18, background: overview?.needsFinalSnapshot ? '#FFFBEB' : '#FFFFFF', border: `1px solid ${overview?.needsFinalSnapshot ? '#FCD34D' : '#CBD5E1'}`, borderRadius: 12 }}>
-        {overview?.needsFinalSnapshot && <p role="alert" style={{ margin: '0 0 10px', color: '#92400E', fontWeight: 700 }}>The contest end date has passed and final standings have not been frozen.</p>}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div><strong>Final standings</strong><div style={{ fontSize: 12, color: '#64748B', marginTop: 3 }}>{overview?.snapshotHistory?.length || 0} snapshot entries in history. Re-freezing preserves earlier snapshots.</div></div>
-          <button type="button" disabled={freezingStandings} onClick={() => void handleFreezeStandings()} style={{ padding: '8px 12px', border: '1px solid #CBD5E1', borderRadius: 7, background: '#0B0F19', color: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>{freezingStandings ? 'Freezing…' : overview?.hasFinalSnapshot ? 'Freeze new snapshot' : 'Freeze final standings'}</button>
-        </div>
-      </section>
-
-      <section style={{ padding: 18, background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-          <div><strong>Milestone events and reward tracking</strong><div style={{ fontSize: 12, color: '#64748B', marginTop: 3 }}>Events remain in history when refunds cause a milestone to stop qualifying.</div></div>
-          <button type="button" onClick={() => void handleMilestoneExport()} style={{ padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: 7, background: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>Export milestone CSV</button>
-        </div>
-        <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-          <thead><tr style={{ textAlign: 'left', background: '#F8FAFC' }}><th style={{ padding: 8 }}>Ambassador</th><th style={{ padding: 8 }}>Milestone</th><th style={{ padding: 8 }}>Reached</th><th style={{ padding: 8 }}>Qualification</th><th style={{ padding: 8 }}>Reward given</th></tr></thead>
-          <tbody>{ambassadors.flatMap((amb) => (amb.milestoneEvents || []).map((event) => <tr key={event.id} style={{ borderTop: '1px solid #E2E8F0' }}>
-            <td style={{ padding: 8 }}>{amb.name} <span style={{ color: '#64748B' }}>({amb.type})</span></td>
-            <td style={{ padding: 8 }}>{event.threshold} squads{event.rewardLabel ? ` · ${event.rewardLabel}` : ''}</td>
-            <td style={{ padding: 8 }}>{new Date(event.reachedAt).toLocaleDateString('en-IN')} · email {event.emailStatus}{event.emailStatus === 'failed' && <button type="button" onClick={() => void resendMilestoneEmail(event.id)} style={{ display: 'block', marginTop: 4, padding: '4px 7px', border: '1px solid #FCA5A5', borderRadius: 5, color: '#991B1B', background: '#FEF2F2', cursor: 'pointer' }}>Resend email</button>}</td>
-            <td style={{ padding: 8, color: event.noLongerQualifies ? '#B91C1C' : '#047857', fontWeight: 700 }}>{event.noLongerQualifies ? 'No longer qualifies' : 'Still qualifies'}</td>
-            <td style={{ padding: 8 }}><label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={event.rewardGiven} onChange={(change) => void setRewardGiven(event.id, change.target.checked)} />{event.rewardGiven ? `Given ${event.rewardGivenAt ? new Date(event.rewardGivenAt).toLocaleDateString('en-IN') : ''} by ${event.rewardGivenBy || 'admin'}` : 'Not given'}</label></td>
-          </tr>))}</tbody>
-        </table></div>
-      </section>
-
-      {exclusions.length > 0 && <section style={{ padding: 18, background: '#FFFFFF', border: '1px solid #FCA5A5', borderRadius: 12 }}>
-        <strong>Excluded referrals ({exclusions.length})</strong>
-        <div style={{ overflowX: 'auto', marginTop: 10 }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}><thead><tr style={{ textAlign: 'left', background: '#FEF2F2' }}><th style={{ padding: 8 }}>Squad</th><th style={{ padding: 8 }}>Reason</th><th style={{ padding: 8 }}>Excluded by / at</th><th style={{ padding: 8 }}></th></tr></thead><tbody>
-          {exclusions.map((record) => <tr key={record.id} style={{ borderTop: '1px solid #FEE2E2' }}><td style={{ padding: 8 }}>{record.teams?.team_name || record.team_id}</td><td style={{ padding: 8 }}>{record.reason}</td><td style={{ padding: 8 }}>{record.excluded_by} · {new Date(record.excluded_at).toLocaleString('en-IN')}</td><td style={{ padding: 8 }}><button type="button" onClick={() => void restoreExclusion(record.team_id)} style={{ padding: '5px 8px', border: '1px solid #CBD5E1', borderRadius: 6, background: '#FFFFFF', cursor: 'pointer' }}>Restore</button></td></tr>)}
-        </tbody></table></div>
-      </section>}
-
-      {/* Ambassador Directory & Pipeline */}
-      <div style={{
-        background: '#FFFFFF',
-        border: '1px solid #CBD5E1',
-        borderRadius: '14px',
-        padding: '20px 24px',
-        boxShadow: '2px 2px 0 #0B0F19',
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
-              Ambassadors & Outreach Pipeline ({filteredAmbassadors.length})
+      {/* TAB 1: REFERRALS & CONTEST RULES */}
+      {activeTab === 'referrals' && (
+        <div id="referrals-panel-referrals" role="tabpanel" aria-labelledby="referrals-tab-referrals" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {/* Admin Settings Card */}
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '14px',
+            padding: '20px 24px',
+            boxShadow: '2px 2px 0 #0B0F19',
+          }}>
+            <h3 style={{ margin: '0 0 14px', fontSize: '16px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
+              Referral System Controls & Contest Settings
             </h3>
-            <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#64748B' }}>
-              Approve campus applications, monitor dynamic paid referrals, and export audit sheets.
-            </p>
+
+            <form onSubmit={handleSaveConfig} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', alignItems: 'end' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
+                  REFERRAL SYSTEM STATUS
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={referralsEnabled}
+                    onChange={(e) => setReferralsEnabled(e.target.checked)}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <span>{referralsEnabled ? 'Active (Open & Tracking)' : 'Disabled (No attribution)'}</span>
+                </label>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                  CONTEST CUTOFF (PRIZE CUTOFF)
+                </label>
+                <input
+                  type="datetime-local"
+                  value={contestEndAt}
+                  onChange={(e) => setContestEndAt(e.target.value)}
+                  style={{ width: '100%', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '12.5px' }}
+                />
+                <span style={{ fontSize: '11px', color: '#64748B' }}>Referrals confirmed after this don't count for prizes</span>
+              </div>
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '8px' }}>MILESTONES AND OPTIONAL REWARD LABELS</label>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {milestones.map((milestone, index) => <div key={index} style={{ display: 'grid', gridTemplateColumns: '120px minmax(0, 1fr) auto', gap: 8, alignItems: 'center' }}>
+                    <label style={{ fontSize: 11, color: '#64748B' }}>Paid squads
+                      <input type="number" min="1" step="1" value={milestone.threshold || ''} onChange={(event) => setMilestones((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, threshold: Number(event.target.value) } : row))} style={{ display: 'block', width: '100%', padding: '7px 8px', border: '1px solid #CBD5E1', borderRadius: 6 }} />
+                    </label>
+                    <label style={{ fontSize: 11, color: '#64748B' }}>Reward label (optional)
+                      <input maxLength={160} value={milestone.reward_label} onChange={(event) => setMilestones((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, reward_label: event.target.value } : row))} placeholder="Leave blank to promise no reward" style={{ display: 'block', width: '100%', padding: '7px 8px', border: '1px solid #CBD5E1', borderRadius: 6 }} />
+                    </label>
+                    <button type="button" disabled={milestones.length <= 1} onClick={() => setMilestones((rows) => rows.filter((_, rowIndex) => rowIndex !== index))} style={{ padding: '7px 9px', border: '1px solid #CBD5E1', borderRadius: 6, background: '#FFFFFF', cursor: 'pointer' }} aria-label="Remove milestone">Remove</button>
+                  </div>)}
+                  <button type="button" onClick={() => setMilestones((rows) => [...rows, { threshold: 1, reward_label: '' }])} style={{ justifySelf: 'start', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: 6, background: '#FFFFFF', cursor: 'pointer', fontWeight: 700 }}>+ Add milestone</button>
+                </div>
+                <span style={{ fontSize: '11px', color: '#64748B' }}>A blank reward label is a progress target only and is not promised in public copy or email.</span>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>TOP REFERRER THRESHOLD</label>
+                <input type="number" min="1" step="1" value={squadThreshold} onChange={(event) => setSquadThreshold(Number(event.target.value) || 1)} style={{ width: '100%', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: 6 }} />
+                <span style={{ fontSize: 11, color: '#64748B' }}>Paid referrals required for the squad badge.</span>
+              </div>
+
+              <div>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                  <input type="checkbox" checked={publicTopSquadsEnabled} onChange={(event) => setPublicTopSquadsEnabled(event.target.checked)} />
+                  Enable public Top Referring Squads list
+                </label>
+                <span style={{ display: 'block', fontSize: 11, color: '#64748B' }}>Squads can opt out. Existing squads default to hidden.</span>
+              </div>
+
+              <div style={{ gridColumn: '1 / -1', display: 'grid', gap: 8, padding: 12, border: '1px solid #E2E8F0', borderRadius: 8 }}>
+                <strong style={{ fontSize: 12 }}>Ambassador email and access controls</strong>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}><input type="checkbox" checked={applicationAckEnabled} onChange={(event) => setApplicationAckEnabled(event.target.checked)} /> Send application acknowledgement emails</label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}><input type="checkbox" checked={milestoneEmailsEnabled} onChange={(event) => setMilestoneEmailsEnabled(event.target.checked)} /> Send automatic milestone emails</label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}><input type="checkbox" checked={selfServiceResetEnabled} onChange={(event) => setSelfServiceResetEnabled(event.target.checked)} /> Allow self-service ambassador password reset (limited to one email per hour)</label>
+              </div>
+
+              <div>
+                <button
+                  type="submit"
+                  disabled={savingConfig}
+                  className="btn-builder-orange"
+                  style={{ padding: '8px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', border: 'none' }}
+                >
+                  {savingConfig ? 'Saving...' : 'Update Settings'}
+                </button>
+              </div>
+            </form>
+
+            {contestEndAt ? (
+              <div style={{ marginTop: '14px', padding: '10px 14px', background: '#F0FDF4', border: '1px solid #86EFAC', borderRadius: '8px', fontSize: '12.5px', color: '#166534', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span>✓</span>
+                <span><strong>Active Contest Cutoff:</strong> Referrals confirmed after <strong>{new Date(contestEndAt).toLocaleString()}</strong> will not count towards ambassador prize leaderboards or exports.</span>
+              </div>
+            ) : (
+              <div style={{ marginTop: '14px', padding: '10px 14px', background: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: '8px', fontSize: '12.5px', color: '#92400E', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span>⚠️</span>
+                <span><strong>Warning: No Contest Cutoff Configured.</strong> All confirmed referrals indefinitely qualify for prizes and leaderboard standings. Set a contest cutoff before launching or concluding the campaign.</span>
+              </div>
+            )}
           </div>
 
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={exporting}
-              className="btn-builder-white"
-              style={{ padding: '7px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
-              <span>📥</span>
-              <span>{exporting ? 'Generating CSV...' : 'Export Referrals CSV'}</span>
-            </button>
+          <section style={{ padding: 18, background: overview?.needsFinalSnapshot ? '#FFFBEB' : '#FFFFFF', border: `1px solid ${overview?.needsFinalSnapshot ? '#FCD34D' : '#CBD5E1'}`, borderRadius: 12 }}>
+            {overview?.needsFinalSnapshot && <p role="alert" style={{ margin: '0 0 10px', color: '#92400E', fontWeight: 700 }}>The contest end date has passed and final standings have not been frozen.</p>}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <div><strong>Final standings</strong><div style={{ fontSize: 12, color: '#64748B', marginTop: 3 }}>{overview?.snapshotHistory?.length || 0} snapshot entries in history. Re-freezing preserves earlier snapshots.</div></div>
+              <button type="button" disabled={freezingStandings} onClick={() => void handleFreezeStandings()} style={{ padding: '8px 12px', border: '1px solid #CBD5E1', borderRadius: 7, background: '#0B0F19', color: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>{freezingStandings ? 'Freezing…' : overview?.hasFinalSnapshot ? 'Freeze new snapshot' : 'Freeze final standings'}</button>
+            </div>
+          </section>
 
-            <button
-              type="button"
-              onClick={loadData}
-              disabled={loading}
-              className="btn-builder-white"
-              style={{ padding: '7px 12px', fontSize: '12px', cursor: 'pointer' }}
-            >
-              ⟳ Refresh
-            </button>
-          </div>
-        </div>
-
-        {/* Filter Bar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            {(['all', 'pending', 'approved', 'rejected', 'suspended', 'disqualified'] as const).map((tab) => (
+          {exclusions.length > 0 && (
+            <div style={{ padding: '14px 18px', background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <strong style={{ color: '#991B1B', fontSize: '13px' }}>🛡️ {exclusions.length} Squad Referral{exclusions.length === 1 ? '' : 's'} Excluded from Attribution</strong>
+                <div style={{ fontSize: '12px', color: '#B91C1C', marginTop: 2 }}>Excluded referrals do not count toward ambassador tallies or milestone prizes.</div>
+              </div>
               <button
-                key={tab}
                 type="button"
-                onClick={() => setStatusFilter(tab)}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  border: statusFilter === tab ? '1px solid #0B0F19' : '1px solid #E2E8F0',
-                  background: statusFilter === tab ? '#0B0F19' : '#FFFFFF',
-                  color: statusFilter === tab ? '#FFFFFF' : '#475569',
-                  textTransform: 'capitalize',
-                }}
+                onClick={() => setActiveTab('exclusions')}
+                style={{ padding: '6px 12px', background: '#FFFFFF', border: '1px solid #FCA5A5', borderRadius: 6, color: '#991B1B', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
               >
-                {tab}
+                View Excluded Referrals →
               </button>
-            ))}
-          </div>
-
-          <input
-            type="text"
-            placeholder="Search name, email, college, code…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ padding: '6px 12px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '12.5px', width: '220px' }}
-          />
-          <select value={milestoneFilter} onChange={(event) => setMilestoneFilter(event.target.value)} aria-label="Filter by milestone reached" style={{ padding: '6px 10px', border: '1px solid #CBD5E1', borderRadius: 6, fontSize: 12.5 }}>
-            <option value="all">All milestone statuses</option>
-            {(overview?.config?.referrals_milestone_thresholds || []).map((milestone: any) => <option key={milestone.threshold ?? milestone} value={milestone.threshold ?? milestone}>{milestone.threshold ?? milestone} paid squads reached</option>)}
-          </select>
+            </div>
+          )}
         </div>
+      )}
 
-        {/* Table */}
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12.5px' }}>
-            <thead>
-              <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', color: '#475569', fontWeight: 700, textTransform: 'uppercase', fontSize: '11px' }}>
-                <th style={{ padding: '10px 12px' }}>Ambassador</th>
-                <th style={{ padding: '10px 12px' }}>Track & College</th>
-                <th style={{ padding: '10px 12px' }}>Status</th>
-                <th style={{ padding: '10px 12px' }}>Email</th>
-                <th style={{ padding: '10px 12px' }}>Referral Code</th>
-                <th style={{ padding: '10px 12px', textAlign: 'center' }}>Paid Squads</th>
-                <th style={{ padding: '10px 12px', textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredAmbassadors.length === 0 ? (
-                <tr>
-                  <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>
-                    No ambassador records matching filter.
-                  </td>
-                </tr>
-              ) : (
-                filteredAmbassadors.map((amb) => {
-                  const hasSuspicious = (amb.suspiciousFlags?.length ?? 0) > 0;
-                  return (
-                    <tr key={amb.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                      <td style={{ padding: '10px 12px' }}>
-                        <strong style={{ color: '#0F172A', display: 'block' }}>{amb.name}</strong>
-                        <span style={{ color: '#64748B', fontSize: '11.5px' }}>{amb.email} &bull; {amb.phone}</span>
-                      </td>
-                      <td style={{ padding: '10px 12px' }}>
-                        <span style={{
-                          display: 'inline-block',
-                          fontSize: '10.5px',
-                          fontWeight: 700,
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          background: amb.type === 'student_ambassador' ? '#EFF6FF' : '#FAF5FF',
-                          color: amb.type === 'student_ambassador' ? '#1D4ED8' : '#7E22CE',
-                          marginBottom: '2px',
-                        }}>
-                          {amb.type === 'student_ambassador' ? 'Student Ambassador' : 'Creator / Influencer'}
-                        </span>
-                        <div style={{ color: '#475569', fontSize: '12px' }}>
-                          {amb.college || amb.audience_size || '—'} {amb.year ? `(${amb.year})` : ''}
-                        </div>
-                      </td>
-                      <td style={{ padding: '10px 12px' }}>
-                        <span style={{
-                          display: 'inline-block',
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          padding: '3px 8px',
-                          borderRadius: '6px',
-                          background: amb.status === 'approved' ? '#ECFDF5' : amb.status === 'rejected' ? '#FEF2F2' : '#FFFBEB',
-                          color: amb.status === 'approved' ? '#059669' : amb.status === 'rejected' ? '#DC2626' : '#D97706',
-                          border: `1px solid ${amb.status === 'approved' ? '#A7F3D0' : amb.status === 'rejected' ? '#FECACA' : '#FDE68A'}`,
-                          textTransform: 'uppercase',
-                        }}>
-                          {amb.status}
-                        </span>
-                        {hasSuspicious && (
-                          <span title={amb.suspiciousFlags?.join('\n')} style={{ display: 'inline-block', marginLeft: '6px', cursor: 'help', fontSize: '13px' }}>
-                            ⚠️
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ padding: '10px 12px' }}>
-                        {amb.email_status === 'sent' && (
-                          <span style={{ color: '#059669', fontSize: '11px', fontWeight: 700 }}>
-                            ✓ Sent
-                          </span>
-                        )}
-                        {amb.email_status === 'failed' && (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' }}>
-                            <span style={{ color: '#DC2626', fontSize: '11px', fontWeight: 700 }} title={amb.email_error || 'Delivery failed'}>
-                              ⚠️ Failed
-                            </span>
-                            <button
-                              type="button"
-                              disabled={resendingId === amb.id}
-                              onClick={() => handleResendEmail(amb)}
-                              style={{ fontSize: '10px', padding: '1px 6px', background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '4px', color: '#B91C1C', cursor: 'pointer' }}
-                            >
-                              {resendingId === amb.id ? 'Sending...' : 'Resend'}
-                            </button>
-                          </div>
-                        )}
-                        {(!amb.email_status || amb.email_status === 'pending') && (
-                          <span style={{ color: '#64748B', fontSize: '11px' }}>Pending</span>
-                        )}
-                      </td>
-                      <td style={{ padding: '10px 12px' }}>
-                        {amb.referral_code ? (
-                          <code style={{ background: '#F1F5F9', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                            {amb.referral_code}
-                          </code>
-                        ) : (
-                          <span style={{ color: '#94A3B8' }}>Unassigned</span>
-                        )}
-                      </td>
-                      <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                        <span style={{ fontSize: '15px', fontWeight: 800, color: amb.paidCount > 0 ? '#10B981' : '#64748B' }}>
-                          {amb.paidCount}
-                        </span>
-                      </td>
-                      <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: '6px' }}>
-                          {amb.status === 'pending' && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedAmbassador(amb);
-                                  setCustomCode('');
-                                  setApprovalNotes('');
-                                  setShowApprovalModal(true);
-                                }}
-                                style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, background: '#10B981', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
-                              >
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedAmbassador(amb);
-                                  setRejectNotes('');
-                                  setShowRejectModal(true);
-                                }}
-                                style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, background: '#EF4444', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
-                              >
-                                Reject
-                              </button>
-                            </>
-                          )}
+      {/* TAB 2: AMBASSADORS & PIPELINE */}
+      {activeTab === 'ambassadors' && (
+        <div id="referrals-panel-ambassadors" role="tabpanel" aria-labelledby="referrals-tab-ambassadors">
+          <div style={{
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: '14px',
+            padding: '20px 24px',
+            boxShadow: '2px 2px 0 #0B0F19',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
+                  Ambassadors & Outreach Pipeline ({filteredAmbassadors.length})
+                </h3>
+                <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#64748B' }}>
+                  Approve campus applications, monitor dynamic paid referrals, and export audit sheets.
+                </p>
+              </div>
 
-                          {amb.status === 'approved' && (
-                            <>
-                              <button type="button" onClick={() => { setSelectedAmbassador(amb); setShowSquadsModal(true); }} style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 600, background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '6px', cursor: 'pointer' }}>View Squads ({amb.paidCount})</button>
-                              <button type="button" onClick={() => void handlePasswordReset(amb).catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 6, cursor: 'pointer' }}>Reset password</button>
-                              <button type="button" onClick={() => void handleStatusAction(amb, 'suspended').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 6, cursor: 'pointer' }}>Suspend</button>
-                              <button type="button" onClick={() => void handleStatusAction(amb, 'disqualified').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 6, cursor: 'pointer' }}>Disqualify</button>
-                            </>
-                          )}
-                          {(amb.status === 'suspended' || amb.status === 'disqualified') && <button type="button" onClick={() => void handleStatusAction(amb, 'approved').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 9px', fontSize: 11, background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: 6, cursor: 'pointer' }}>Reactivate</button>}
-                        </div>
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  disabled={exporting}
+                  className="btn-builder-white"
+                  style={{ padding: '7px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <span>📥</span>
+                  <span>{exporting ? 'Generating CSV...' : 'Export Referrals CSV'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={loadData}
+                  disabled={loading}
+                  className="btn-builder-white"
+                  style={{ padding: '7px 12px', fontSize: '12px', cursor: 'pointer' }}
+                >
+                  ⟳ Refresh
+                </button>
+              </div>
+            </div>
+
+            {/* Filter Bar */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                {(['all', 'pending', 'approved', 'rejected', 'suspended', 'disqualified'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setStatusFilter(tab)}
+                    style={{
+                      padding: '5px 12px',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: statusFilter === tab ? '1px solid #0B0F19' : '1px solid #E2E8F0',
+                      background: statusFilter === tab ? '#0B0F19' : '#FFFFFF',
+                      color: statusFilter === tab ? '#FFFFFF' : '#475569',
+                      textTransform: 'capitalize',
+                    }}
+                  >
+                    {tab}
+                  </button>
+                ))}
+              </div>
+
+              <input
+                type="text"
+                placeholder="Search name, email, college, code…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ padding: '6px 12px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '12.5px', width: '220px' }}
+              />
+              <select value={milestoneFilter} onChange={(event) => setMilestoneFilter(event.target.value)} aria-label="Filter by milestone reached" style={{ padding: '6px 10px', border: '1px solid #CBD5E1', borderRadius: 6, fontSize: 12.5 }}>
+                <option value="all">All milestone statuses</option>
+                {(overview?.config?.referrals_milestone_thresholds || []).map((milestone: any) => <option key={milestone.threshold ?? milestone} value={milestone.threshold ?? milestone}>{milestone.threshold ?? milestone} paid squads reached</option>)}
+              </select>
+            </div>
+
+            {/* Table */}
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12.5px' }}>
+                <thead>
+                  <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', color: '#475569', fontWeight: 700, textTransform: 'uppercase', fontSize: '11px' }}>
+                    <th style={{ padding: '10px 12px' }}>Ambassador</th>
+                    <th style={{ padding: '10px 12px' }}>Track & College</th>
+                    <th style={{ padding: '10px 12px' }}>Status</th>
+                    <th style={{ padding: '10px 12px' }}>Email</th>
+                    <th style={{ padding: '10px 12px' }}>Referral Code</th>
+                    <th style={{ padding: '10px 12px', textAlign: 'center' }}>Paid Squads</th>
+                    <th style={{ padding: '10px 12px', textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAmbassadors.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>
+                        No ambassador records matching filter.
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                  ) : (
+                    filteredAmbassadors.map((amb) => {
+                      const hasSuspicious = (amb.suspiciousFlags?.length ?? 0) > 0;
+                      return (
+                        <tr key={amb.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                          <td style={{ padding: '10px 12px' }}>
+                            <strong style={{ color: '#0F172A', display: 'block' }}>{amb.name}</strong>
+                            <span style={{ color: '#64748B', fontSize: '11.5px' }}>{amb.email} &bull; {amb.phone}</span>
+                          </td>
+                          <td style={{ padding: '10px 12px' }}>
+                            <span style={{
+                              display: 'inline-block',
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              padding: '2px 6px',
+                              borderRadius: '4px',
+                              background: amb.type === 'student_ambassador' ? '#EFF6FF' : '#FAF5FF',
+                              color: amb.type === 'student_ambassador' ? '#1D4ED8' : '#7E22CE',
+                              marginBottom: '2px',
+                            }}>
+                              {amb.type === 'student_ambassador' ? 'Student Ambassador' : 'Creator / Influencer'}
+                            </span>
+                            <div style={{ color: '#475569', fontSize: '12px' }}>
+                              {amb.college || amb.audience_size || '—'} {amb.year ? `(${amb.year})` : ''}
+                            </div>
+                          </td>
+                          <td style={{ padding: '10px 12px' }}>
+                            <span style={{
+                              display: 'inline-block',
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              background: amb.status === 'approved' ? '#ECFDF5' : amb.status === 'rejected' ? '#FEF2F2' : '#FFFBEB',
+                              color: amb.status === 'approved' ? '#059669' : amb.status === 'rejected' ? '#DC2626' : '#D97706',
+                              border: `1px solid ${amb.status === 'approved' ? '#A7F3D0' : amb.status === 'rejected' ? '#FECACA' : '#FDE68A'}`,
+                              textTransform: 'uppercase',
+                            }}>
+                              {amb.status}
+                            </span>
+                            {hasSuspicious && (
+                              <span title={amb.suspiciousFlags?.join('\n')} style={{ display: 'inline-block', marginLeft: '6px', cursor: 'help', fontSize: '13px' }}>
+                                ⚠️
+                              </span>
+                            )}
+                          </td>
+                          <td style={{ padding: '10px 12px' }}>
+                            {amb.email_status === 'sent' && (
+                              <span style={{ color: '#059669', fontSize: '11px', fontWeight: 700 }}>
+                                ✓ Sent
+                              </span>
+                            )}
+                            {amb.email_status === 'failed' && (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' }}>
+                                <span style={{ color: '#DC2626', fontSize: '11px', fontWeight: 700 }} title={amb.email_error || 'Delivery failed'}>
+                                  ⚠️ Failed
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={resendingId === amb.id}
+                                  onClick={() => handleResendEmail(amb)}
+                                  style={{ fontSize: '10px', padding: '1px 6px', background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '4px', color: '#B91C1C', cursor: 'pointer' }}
+                                >
+                                  {resendingId === amb.id ? 'Sending...' : 'Resend'}
+                                </button>
+                              </div>
+                            )}
+                            {(!amb.email_status || amb.email_status === 'pending') && (
+                              <span style={{ color: '#64748B', fontSize: '11px' }}>Pending</span>
+                            )}
+                          </td>
+                          <td style={{ padding: '10px 12px' }}>
+                            {amb.referral_code ? (
+                              <code style={{ background: '#F1F5F9', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
+                                {amb.referral_code}
+                              </code>
+                            ) : (
+                              <span style={{ color: '#94A3B8' }}>Unassigned</span>
+                            )}
+                          </td>
+                          <td style={{ padding: '10px 12px', textAlign: 'center' }}>
+                            <span style={{ fontSize: '15px', fontWeight: 800, color: amb.paidCount > 0 ? '#10B981' : '#64748B' }}>
+                              {amb.paidCount}
+                            </span>
+                          </td>
+                          <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                            <div style={{ display: 'inline-flex', gap: '6px' }}>
+                              {amb.status === 'pending' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedAmbassador(amb);
+                                      setCustomCode('');
+                                      setApprovalNotes('');
+                                      setShowApprovalModal(true);
+                                    }}
+                                    style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, background: '#10B981', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
+                                  >
+                                    Approve
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedAmbassador(amb);
+                                      setRejectNotes('');
+                                      setShowRejectModal(true);
+                                    }}
+                                    style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, background: '#EF4444', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              )}
+
+                              {amb.status === 'approved' && (
+                                <>
+                                  <button type="button" onClick={() => { setSelectedAmbassador(amb); setShowSquadsModal(true); }} style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 600, background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '6px', cursor: 'pointer' }}>View Squads ({amb.paidCount})</button>
+                                  <button type="button" onClick={() => void handlePasswordReset(amb).catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 6, cursor: 'pointer' }}>Reset password</button>
+                                  <button type="button" onClick={() => void handleStatusAction(amb, 'suspended').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 6, cursor: 'pointer' }}>Suspend</button>
+                                  <button type="button" onClick={() => void handleStatusAction(amb, 'disqualified').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 6, cursor: 'pointer' }}>Disqualify</button>
+                                </>
+                              )}
+                              {(amb.status === 'suspended' || amb.status === 'disqualified') && <button type="button" onClick={() => void handleStatusAction(amb, 'approved').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 9px', fontSize: 11, background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: 6, cursor: 'pointer' }}>Reactivate</button>}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* TAB 3: MILESTONES & REWARDS */}
+      {activeTab === 'milestones' && (
+        <div id="referrals-panel-milestones" role="tabpanel" aria-labelledby="referrals-tab-milestones">
+          <section style={{ padding: 20, background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: 14, boxShadow: '2px 2px 0 #0B0F19' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
+                  Milestone Events and Reward Fulfillment ({allMilestoneEvents.length})
+                </h3>
+                <div style={{ fontSize: 12.5, color: '#64748B', marginTop: 3 }}>
+                  Events remain in audit history when refunds cause a milestone to stop qualifying.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleMilestoneExport()}
+                className="btn-builder-white"
+                style={{ padding: '7px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <span>📥</span>
+                <span>Export Milestone CSV</span>
+              </button>
+            </div>
+
+            {allMilestoneEvents.length === 0 ? (
+              <div style={{ padding: '36px 20px', textAlign: 'center', color: '#64748B', background: '#F8FAFC', borderRadius: '8px', border: '1px dashed #CBD5E1' }}>
+                <p style={{ margin: '0 0 6px', fontWeight: 700, color: '#334155' }}>No milestone reward events recorded yet.</p>
+                <p style={{ margin: 0, fontSize: '12px' }}>When approved ambassadors achieve 5, 10, or 20 paid squad referrals, reached milestones appear here for reward tracking and fulfillment.</p>
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                  <thead>
+                    <tr style={{ textAlign: 'left', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', color: '#475569', fontWeight: 700, textTransform: 'uppercase', fontSize: '11px' }}>
+                      <th style={{ padding: 10 }}>Ambassador</th>
+                      <th style={{ padding: 10 }}>Milestone</th>
+                      <th style={{ padding: 10 }}>Reached</th>
+                      <th style={{ padding: 10 }}>Qualification</th>
+                      <th style={{ padding: 10 }}>Reward Given</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {allMilestoneEvents.map((event) => (
+                      <tr key={event.id} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                        <td style={{ padding: 10 }}>
+                          <strong>{event.ambassadorName}</strong> <span style={{ color: '#64748B', fontSize: '11.5px' }}>({event.ambassadorType})</span>
+                        </td>
+                        <td style={{ padding: 10 }}>
+                          <span style={{ fontWeight: 700 }}>{event.threshold} squads</span>
+                          {event.rewardLabel && <span style={{ color: '#475569' }}> &bull; {event.rewardLabel}</span>}
+                        </td>
+                        <td style={{ padding: 10 }}>
+                          <div>{new Date(event.reachedAt).toLocaleDateString('en-IN')}</div>
+                          <span style={{ fontSize: '11px', color: event.emailStatus === 'failed' ? '#DC2626' : '#059669', fontWeight: 600 }}>email {event.emailStatus}</span>
+                          {event.emailStatus === 'failed' && (
+                            <button type="button" onClick={() => void resendMilestoneEmail(event.id)} style={{ display: 'inline-block', marginLeft: 6, padding: '2px 6px', border: '1px solid #FCA5A5', borderRadius: 4, color: '#991B1B', background: '#FEF2F2', fontSize: '11px', cursor: 'pointer' }}>Resend email</button>
+                          )}
+                        </td>
+                        <td style={{ padding: 10, color: event.noLongerQualifies ? '#B91C1C' : '#047857', fontWeight: 700 }}>
+                          {event.noLongerQualifies ? 'No longer qualifies' : 'Still qualifies'}
+                        </td>
+                        <td style={{ padding: 10 }}>
+                          <label style={{ display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
+                            <input type="checkbox" checked={event.rewardGiven} onChange={(change) => void setRewardGiven(event.id, change.target.checked)} />
+                            <span>{event.rewardGiven ? `Given ${event.rewardGivenAt ? new Date(event.rewardGivenAt).toLocaleDateString('en-IN') : ''} by ${event.rewardGivenBy || 'admin'}` : 'Not given'}</span>
+                          </label>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* TAB 4: EXCLUDED REFERRALS */}
+      {activeTab === 'exclusions' && (
+        <div id="referrals-panel-exclusions" role="tabpanel" aria-labelledby="referrals-tab-exclusions">
+          <section style={{ padding: 20, background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: 14, boxShadow: '2px 2px 0 #0B0F19' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
+                  Excluded Squad Referrals ({exclusions.length})
+                </h3>
+                <div style={{ fontSize: 12.5, color: '#64748B', marginTop: 3 }}>
+                  Disqualified or excluded squad attributions. Excluded referrals do not count toward leaderboards or milestone prizes.
+                </div>
+              </div>
+            </div>
+
+            {exclusions.length === 0 ? (
+              <div style={{ padding: '36px 20px', textAlign: 'center', color: '#64748B', background: '#F8FAFC', borderRadius: '8px', border: '1px dashed #CBD5E1' }}>
+                <p style={{ margin: '0 0 6px', fontWeight: 700, color: '#334155' }}>No squad referrals currently excluded.</p>
+                <p style={{ margin: 0, fontSize: '12px' }}>Referrals can be audited and excluded from attribution directly via any ambassador's "View Squads" modal in the Ambassadors tab.</p>
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                  <thead>
+                    <tr style={{ textAlign: 'left', background: '#FEF2F2', borderBottom: '1px solid #FECACA', color: '#991B1B', fontWeight: 700, textTransform: 'uppercase', fontSize: '11px' }}>
+                      <th style={{ padding: 10 }}>Squad</th>
+                      <th style={{ padding: 10 }}>Reason</th>
+                      <th style={{ padding: 10 }}>Excluded By / At</th>
+                      <th style={{ padding: 10, textAlign: 'right' }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {exclusions.map((record) => (
+                      <tr key={record.id} style={{ borderBottom: '1px solid #FEE2E2' }}>
+                        <td style={{ padding: 10 }}>
+                          <strong>{record.teams?.team_name || record.team_id}</strong>
+                          {record.teams?.public_id && <span style={{ color: '#64748B', display: 'block', fontSize: '11px' }}>{record.teams.public_id}</span>}
+                        </td>
+                        <td style={{ padding: 10, color: '#991B1B' }}>{record.reason}</td>
+                        <td style={{ padding: 10, color: '#64748B', fontSize: '11.5px' }}>{record.excluded_by} &bull; {new Date(record.excluded_at).toLocaleString('en-IN')}</td>
+                        <td style={{ padding: 10, textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            onClick={() => void restoreExclusion(record.team_id)}
+                            style={{ padding: '5px 12px', border: '1px solid #CBD5E1', borderRadius: 6, background: '#FFFFFF', fontWeight: 700, fontSize: '11.5px', cursor: 'pointer' }}
+                          >
+                            Restore
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
 
       {/* APPROVAL MODAL */}
       <ModalPortal

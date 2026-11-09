@@ -858,10 +858,12 @@
 .dashboard-tab-row > button { flex: 0 0 auto; max-width: none; white-space: nowrap; scroll-snap-align: start; }
 .dashboard-tab-row > button[aria-selected="true"] { border: 2px solid #0B0F19; box-shadow: 2px 2px 0 #CBD5E1; }
 .admin-leaderboard-tabs > button,
+.admin-referrals-tabs > button,
 .admin-presentation-tabs > button,
 .admin-config-tabs > button,
 .mentor-workspace-tabs > button { min-height: 42px; }
 .admin-leaderboard-tabs > button,
+.admin-referrals-tabs > button,
 .admin-config-tabs > button { font-size: 12px !important; padding: 7px 12px !important; }
 .admin-presentation-tabs > button { font-size: 12px !important; padding: 7px 12px !important; }
 .mentor-workspace-tabs > button { flex: 0 0 auto; }
