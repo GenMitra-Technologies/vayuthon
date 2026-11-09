@@ -141,7 +141,7 @@ ambassadorsRouter.post('/login', async (c) => {
     const result = await db.signInUser(parsed.data);
     const ambassador = await db.getAmbassadorForAuthUser(result.user.id);
     if (!ambassador || ambassador.status !== 'approved') return c.json({ success: false, error: 'Invalid email or password.' }, 401);
-    return c.json({ success: true, user: { id: result.user.id, email: result.user.email, fullName: result.user.fullName, role: 'ambassador' }, session: result.session });
+    return c.json({ success: true, user: result.user, session: result.session });
   } catch {
     return c.json({ success: false, error: 'Invalid email or password.' }, 401);
   }

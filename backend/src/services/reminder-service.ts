@@ -693,6 +693,7 @@ export class ReminderService {
     referralCode: string;
     milestoneThresholds?: Array<number | { threshold: number; reward_label?: string }>;
     setupLink?: string;
+    existingAccount?: boolean;
   }): Promise<{ success: boolean; id?: string; error?: string }> {
     const siteUrl = (this.env.PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
     const referralLink = buildReferralLink(params.referralCode, siteUrl);
@@ -701,7 +702,12 @@ export class ReminderService {
     const typeLabel = params.type === 'influencer' ? 'Creator / Influencer' : 'Campus Ambassador';
     const thresholds = (params.milestoneThresholds || [5, 10, 20]).map((item) => typeof item === 'number' ? { threshold: item, reward_label: '' } : { threshold: item.threshold, reward_label: String(item.reward_label || '').trim() });
     const milestoneText = thresholds.map((item) => `- ${item.threshold} confirmed squads${item.reward_label ? `: ${item.reward_label}` : ''}`).join('\n');
-    const setupLinkText = params.setupLink ? `\nSet your account password using this one-time link: ${params.setupLink}\nAfter setup, sign in at ${siteUrl}/ambassadors/login.\n` : '';
+    const loginUrl = `${siteUrl}/ambassadors/login`;
+    const setupLinkText = params.setupLink
+      ? `\nSet your account password using this one-time link: ${params.setupLink}\nAfter setup, sign in at ${loginUrl}.\n`
+      : params.existingAccount
+        ? `\nSign in at ${loginUrl} using your existing Vayuthon password. If you have forgotten it, contact the organisers to request a reset link.\n`
+        : '';
 
     const subject = `Congratulations! You're an Official ${EVENT_NAME} Ambassador`;
 
@@ -735,7 +741,11 @@ export class ReminderService {
       thresholds.map((item) => `<li style="margin-bottom: 6px;"><strong>${item.threshold} confirmed squads</strong>${item.reward_label ? `: ${item.reward_label}` : ''}</li>`).join('') +
       `</ul>` +
       `</div>` +
-      (params.setupLink ? `<p><a href="${params.setupLink}" style="color: #FF5500; font-weight: bold;">Set your ambassador account password</a> (one-time link). After setup, sign in at <a href="${siteUrl}/ambassadors/login">your ambassador portal</a>.</p>` : '') +
+      (params.setupLink
+        ? `<p><a href="${params.setupLink}" style="color: #FF5500; font-weight: bold;">Set your ambassador account password</a> (one-time link). After setup, sign in at <a href="${loginUrl}">your ambassador portal</a>.</p>`
+        : params.existingAccount
+          ? `<p>Your ambassador portal is ready. <a href="${loginUrl}">Sign in at /ambassadors/login</a> using your existing Vayuthon password. If you have forgotten it, contact the organisers to request a reset link.</p>`
+          : '') +
       `<p>Track your real-time score and leaderboard standing: <a href="${leaderboardUrl}" style="color: #FF5500; font-weight: bold;">View Live Leaderboard</a></p>` +
       `<hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />` +
       `<p style="font-size: 12px; color: #64748B;">VAYUTHON 2026 · Chalapathi University, Guntur · 19-20 Dec 2026</p>` +

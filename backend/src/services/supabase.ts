@@ -2413,6 +2413,7 @@ export class DatabaseService {
       password: params.password,
       fullName: params.fullName,
       role: defaultRole,
+      banned: false,
       phone: params.phone || null,
       organization: params.organization || null,
       spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
@@ -2478,7 +2479,6 @@ export class DatabaseService {
       // have a valid Supabase session without a matching public profile. Do
       // not turn that successful authentication into a misleading 401.
       const profile = await this.getOrRestoreProfile(data.user);
-      const linkedAmbassador = await this.getAmbassadorForAuthUser(data.user.id);
 
       return {
         user: {
@@ -2487,7 +2487,7 @@ export class DatabaseService {
           fullName: profile?.full_name || data.user.user_metadata?.full_name || 'Builder',
           // Roles only come from the server-managed profile. user_metadata is
           // editable by the account owner and must never grant a staff role.
-          role: linkedAmbassador ? 'ambassador' : profile?.role || 'participant',
+          role: profile?.role || 'participant',
         },
         session: data.session,
       };
@@ -2503,14 +2503,13 @@ export class DatabaseService {
     }
 
     const profile = mockStorage.profiles.find((p: any) => p.id === user.id) as any;
-    const linkedAmbassador = await this.getAmbassadorForAuthUser(user.id);
 
     return {
       user: {
         id: user.id,
         email: user.email,
         fullName: profile?.full_name || user.fullName,
-        role: linkedAmbassador ? 'ambassador' : profile?.role || user.role,
+        role: profile?.role || user.role || 'participant',
       },
       session: {
         access_token: `mock-jwt-${user.id}`,
@@ -2599,12 +2598,11 @@ export class DatabaseService {
         } catch {}
       }
       if (profile) {
-        const linkedAmbassador = mockStorage.ambassadors.some((item: any) => item.auth_user_id === userId);
         return {
           id: profile.id,
           email: profile.email,
           fullName: profile.full_name || profile.fullName || 'Builder',
-          role: linkedAmbassador ? 'ambassador' : profile.role || 'participant',
+          role: profile.role || 'participant',
         };
       }
     }
@@ -2614,12 +2612,11 @@ export class DatabaseService {
       const { data: { user }, error } = await this.client.auth.getUser(token);
       if (!error && user) {
         const profile = await this.getOrRestoreProfile(user);
-        const linkedAmbassador = await this.getAmbassadorForAuthUser(user.id);
         return {
           id: user.id,
           email: user.email || '',
           fullName: profile?.full_name || user.user_metadata?.full_name || 'Builder',
-          role: linkedAmbassador ? 'ambassador' : profile?.role || 'participant',
+          role: profile?.role || 'participant',
         };
       }
     }
@@ -8300,9 +8297,15 @@ export class DatabaseService {
         .select('id,edition_slug,name,type,college,referral_code,status,auth_user_id')
         .eq('auth_user_id', authUserId).maybeSingle();
       if (error) throw new Error(error.message);
+      if (data) {
+        const profile = await this.getProfile(authUserId);
+        if (profile?.role === 'admin') return null;
+      }
       return data;
     }
-    return mockStorage.ambassadors.find((item: any) => item.auth_user_id === authUserId) || null;
+    const ambassador = mockStorage.ambassadors.find((item: any) => item.auth_user_id === authUserId) || null;
+    const profile = mockStorage.profiles.find((item: any) => item.id === authUserId);
+    return profile?.role === 'admin' ? null : ambassador;
   }
 
   async getAmbassadorDashboardForAuthUser(authUserId: string, editionSlug = '2026') {
@@ -8372,9 +8375,14 @@ export class DatabaseService {
         } else authUser = data.user;
       }
       if (!authUser) throw new Error('Could not create or locate the ambassador authentication account.');
+      const existingProfile = await this.getProfile(authUser.id);
+      if (existingProfile?.role === 'admin') {
+        throw new Error('This email belongs to an admin account. Ask the applicant to use a different email address.');
+      }
       authUserId = authUser.id;
       const { error: linkError } = await this.client.from('ambassadors').update({ auth_user_id: authUserId, updated_at: new Date().toISOString() }).eq('id', ambassadorId);
       if (linkError) throw new Error(linkError.message);
+      if (existingUser) return { setupLink: undefined, authUserId, existingUser };
       const { data, error } = await this.client.auth.admin.generateLink({
         type: 'recovery',
         email: ambassador.email,
@@ -8388,6 +8396,10 @@ export class DatabaseService {
 
     let authUser = authUserId ? mockStorage.users.find((user: any) => user.id === authUserId) : mockStorage.users.find((user: any) => user.email?.toLowerCase() === ambassador.email.toLowerCase());
     const existingUser = Boolean(authUser);
+    const profile = authUser ? mockStorage.profiles.find((item: any) => item.id === (authUser as any).id) : null;
+    if (profile?.role === 'admin') {
+      throw new Error('This email belongs to an admin account. Ask the applicant to use a different email address.');
+    }
     if (!authUser) {
       authUser = { id: `usr_${crypto.randomUUID()}`, email: ambassador.email.toLowerCase(), fullName: ambassador.name, role: 'participant', password: null, created_at: new Date().toISOString(), banned: false };
       mockStorage.users.push(authUser);
@@ -8395,6 +8407,7 @@ export class DatabaseService {
     }
     authUserId = String((authUser as any).id);
     (ambassador as any).auth_user_id = authUserId;
+    if (existingUser) return { setupLink: undefined, authUserId, existingUser };
     const token = `mock-jwt-${authUserId}`;
     return { setupLink: `${redirectTo}#access_token=${encodeURIComponent(token)}&type=recovery`, authUserId, existingUser };
   }
@@ -8461,13 +8474,37 @@ export class DatabaseService {
     const ambassador = await this.getAmbassadorById(ambassadorId);
     const authUserId = (ambassador as any)?.auth_user_id;
     if (!authUserId) return { success: true };
+    const profile = await this.getProfile(authUserId);
+    const hasElevatedRole = Boolean(profile?.role && profile.role !== 'participant');
+    const team = profile?.email ? await this.getTeamForUser(authUserId, profile.email, 'id').catch(() => null) : null;
+    const hasOtherRole = hasElevatedRole || Boolean(team);
+    const previouslyBannedByAmbassador = (ambassador as any).auth_access_banned_by_ambassador === true;
+
     if (this.isLive && this.client) {
-      const { error } = await this.client.auth.admin.updateUserById(authUserId, { ban_duration: active ? 'none' : '876000h' });
-      if (error) throw new Error(error.message);
+      let currentlyBanned = false;
+      if (!active) {
+        const { data, error } = await this.client.auth.admin.getUserById(authUserId);
+        if (error) throw new Error(error.message);
+        currentlyBanned = Boolean(data.user?.banned_until && Date.parse(data.user.banned_until) > Date.now());
+      }
+      const shouldBeBanned = !active && !hasOtherRole && (previouslyBannedByAmbassador || !currentlyBanned);
+      const { error: flagError } = await this.client.from('ambassadors').update({ auth_access_banned_by_ambassador: shouldBeBanned }).eq('id', ambassadorId);
+      if (flagError) throw new Error(flagError.message);
+      if (shouldBeBanned || (active && previouslyBannedByAmbassador) || (!active && hasOtherRole && previouslyBannedByAmbassador)) {
+        const { error } = await this.client.auth.admin.updateUserById(authUserId, { ban_duration: shouldBeBanned ? '876000h' : 'none' });
+        if (error) {
+          await this.client.from('ambassadors').update({ auth_access_banned_by_ambassador: previouslyBannedByAmbassador }).eq('id', ambassadorId);
+          throw new Error(error.message);
+        }
+      }
+      (ambassador as any).auth_access_banned_by_ambassador = shouldBeBanned;
       return { success: true };
     }
     const user = mockStorage.users.find((item: any) => item.id === authUserId) as any;
-    if (user) user.banned = !active;
+    const currentlyBannedByOtherMechanism = Boolean(user?.banned && !previouslyBannedByAmbassador);
+    const shouldBeBanned = !active && !hasOtherRole && (previouslyBannedByAmbassador || !currentlyBannedByOtherMechanism);
+    if (user && (shouldBeBanned || previouslyBannedByAmbassador)) user.banned = shouldBeBanned;
+    (ambassador as any).auth_access_banned_by_ambassador = shouldBeBanned;
     return { success: true };
   }
 
@@ -9119,7 +9156,7 @@ export class DatabaseService {
 
         const suspiciousFlags = detectSuspiciousPatterns(referredSquads);
 
-        const { dashboard_token_hash: _dashboardTokenHash, auth_user_id: _authUserId, ...safeAmbassador } = amb;
+        const { dashboard_token_hash: _dashboardTokenHash, auth_user_id: _authUserId, auth_access_banned_by_ambassador: _authAccessBanFlag, ...safeAmbassador } = amb;
         return {
           ...safeAmbassador,
           email_status: amb.email_status || 'pending',

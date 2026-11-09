@@ -2545,6 +2545,7 @@ adminRouter.patch('/referrals/ambassadors/:id', async (c) => {
           referralCode: updated.referral_code,
           milestoneThresholds: config?.referrals_milestone_thresholds,
           setupLink,
+          existingAccount: existingAuthUser,
         });
       } else if (action === 'rejected') {
         emailResult = await reminder.sendAmbassadorRejectionEmail({
@@ -2563,7 +2564,7 @@ adminRouter.patch('/referrals/ambassadors/:id', async (c) => {
       ? await db.updateAmbassadorEmailStatus(id, emailResult.success ? 'sent' : 'failed', emailResult.success ? null : emailResult.error).catch(() => updated)
       : updated;
 
-    const { dashboard_token_hash: _legacyTokenHash, auth_user_id: _authUserId, ...safeAmbassador } = (finalAmbassador || updated) as any;
+    const { dashboard_token_hash: _legacyTokenHash, auth_user_id: _authUserId, auth_access_banned_by_ambassador: _authAccessBanFlag, ...safeAmbassador } = (finalAmbassador || updated) as any;
     return c.json({
       success: true,
       message: `Ambassador application ${action} successfully.${action === 'approved' && !emailResult.success ? ' Note: Email delivery failed, you can retry from the panel.' : ''}`,
@@ -2603,6 +2604,7 @@ adminRouter.post('/referrals/ambassadors/:id/resend-email', async (c) => {
         referralCode: amb.referral_code,
         milestoneThresholds: config?.referrals_milestone_thresholds,
         setupLink: provisioned.setupLink,
+        existingAccount: provisioned.existingUser,
       });
     } else if (amb.status === 'rejected') {
       emailResult = await reminder.sendAmbassadorRejectionEmail({
@@ -2625,7 +2627,7 @@ adminRouter.post('/referrals/ambassadors/:id/resend-email', async (c) => {
       message: emailResult.success ? 'Status email dispatched successfully.' : `Email delivery failed: ${emailResult.error}`,
       emailStatus: emailResult.success ? 'sent' : 'failed',
       emailError: emailResult.error || null,
-      ambassador: (() => { const { dashboard_token_hash: _legacyTokenHash, auth_user_id: _authUserId, ...safe } = updated as any; return safe; })(),
+      ambassador: (() => { const { dashboard_token_hash: _legacyTokenHash, auth_user_id: _authUserId, auth_access_banned_by_ambassador: _authAccessBanFlag, ...safe } = updated as any; return safe; })(),
     }, emailResult.success ? 200 : 502);
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);
