@@ -6,8 +6,6 @@ interface Step1IdentityProps {
   setTeamName: (val: string) => void;
   solutionMedium: SolutionMedium;
   setSolutionMedium: (val: SolutionMedium) => void;
-  theme: string;
-  setTheme: (val: string) => void;
   referralCode?: string;
   setReferralCode?: (val: string) => void;
   referralValidation?: { status: 'idle' | 'checking' | 'valid' | 'invalid'; name?: string };
@@ -24,8 +22,6 @@ export default function Step1Identity({
   setTeamName,
   solutionMedium,
   setSolutionMedium,
-  theme,
-  setTheme,
   referralCode = '',
   setReferralCode,
   referralValidation = { status: 'idle' },
@@ -57,42 +53,19 @@ export default function Step1Identity({
 
         <div>
           <label className="form-label">
-            HACKATHON THEME *
-          </label>
-          <select
-            value={theme}
-            onChange={(e) => setTheme(e.target.value)}
-            className="form-input"
-            style={{ background: '#FFFFFF' }}
-          >
-            <option value="Open Innovation">Open Innovation (General)</option>
-            <option value="Agriculture & Rural Development">Agriculture & Rural Development</option>
-            <option value="Disaster Management">Disaster Management</option>
-            <option value="MedTech / BioTech / HealthTech">MedTech / BioTech / HealthTech</option>
-            <option value="Robotics & Drones">Robotics & Drones</option>
-            <option value="Autonomous Systems & Automation">Autonomous Systems & Automation</option>
-            <option value="Blockchain & Cybersecurity">Blockchain & Cybersecurity</option>
-            <option value="Renewable & Sustainable Energy">Renewable & Sustainable Energy</option>
-            <option value="Circular Economy & Waste-to-Wealth">Circular Economy & Waste-to-Wealth</option>
-            <option value="Assistive Technology & Independent Living">Assistive Technology & Independent Living</option>
-            <option value="Self Innovation">Self Innovation (Wildcard)</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="form-label">
             SOLUTION MEDIUM *
           </label>
           <select
+            required
             value={solutionMedium}
             onChange={(e) => setSolutionMedium(e.target.value as SolutionMedium)}
             className="form-input"
             style={{ background: '#FFFFFF' }}
           >
-            <option value="software">AI / Pure Software Solution</option>
-            <option value="hardware">Physical Hardware / Robotics / Drone</option>
-            <option value="hybrid">Connected Hybrid (Cyber-Physical)</option>
-            <option value="deeptech_other">Deep Tech / Wildcard Experiment</option>
+            <option value="software">Software</option>
+            <option value="hardware">Hardware</option>
+            <option value="hybrid">Hybrid (Software + Hardware)</option>
+            <option value="deeptech_other">Other</option>
           </select>
         </div>
 

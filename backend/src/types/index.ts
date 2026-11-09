@@ -68,7 +68,7 @@ export const RegisterTeamInputSchema = z.object({
   teamName: z.string().min(3, 'Team name must be at least 3 characters').max(60).trim(),
   problemStatementTitle: z.string().min(5, 'Problem statement must be at least 5 characters').max(250).trim(),
   solutionMedium: z.enum(['software', 'hardware', 'hybrid', 'deeptech_other']).default('hybrid'),
-  theme: z.string().default('Open Innovation'),
+  theme: z.string().optional().default('Open Innovation'),
   referralCode: z.string().max(50).optional(),
   consents: RequiredConsentSchema,
   captainConsent: z.literal(true, {

@@ -42,6 +42,12 @@ export default function Step3Review({
   enabledGateways,
 }: Step3ReviewProps) {
   const [modalOpen, setModalOpen] = React.useState(false);
+  const mediumLabel: Record<SolutionMedium, string> = {
+    software: 'Software',
+    hardware: 'Hardware',
+    hybrid: 'Hybrid',
+    deeptech_other: 'Other',
+  };
   return (
     <div>
       {/* Summary Block */}
@@ -67,7 +73,7 @@ export default function Step3Review({
               MEDIUM
             </span>
             <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--brand-orange, #FF5500)', textTransform: 'capitalize' }}>
-              {solutionMedium.replace('_', ' ')}
+              {mediumLabel[solutionMedium]}
             </div>
           </div>
         </div>

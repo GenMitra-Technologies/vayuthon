@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../src/index.ts';
-import { ParticipantInputSchema } from '../src/types/index.ts';
+import { ParticipantInputSchema, RegisterTeamInputSchema } from '../src/types/index.ts';
 import { mockStorage, DatabaseService } from '../src/services/supabase.ts';
 import { requiredConsents, consentTestSalt, grantFixtureConsent } from './fixtures/dpdp.mjs';
 const identity = { name: 'Professional Builder', email: 'professional@example.com', phone: '9876543210', isCaptain: true };
@@ -13,6 +13,18 @@ test('status validation accepts professionals and independent builders without a
   assert.equal(ParticipantInputSchema.parse({ ...identity, participantStatus: 'independent' }).graduationYear, null);
   assert.equal(ParticipantInputSchema.safeParse({ ...identity, participantStatus: 'student' }).success, false);
   assert.equal(ParticipantInputSchema.parse({ ...identity, participantStatus: 'alumni', college: 'Former College', graduationYear: 2003 }).graduationYear, 2003);
+});
+
+test('team registration accepts an omitted hackathon theme and defaults it to Open Innovation', () => {
+  const parsed = RegisterTeamInputSchema.parse({
+    teamName: 'Open Builders',
+    problemStatementTitle: 'An accessible public transport application',
+    solutionMedium: 'software',
+    consents: { event_processing: true, age_18_declaration: true },
+    captainConsent: true,
+    participants: [{ ...identity, participantStatus: 'independent' }],
+  });
+  assert.equal(parsed.theme, 'Open Innovation');
 });
 
 test('professional registration persists affiliation and returns it in the protected roster; edits preserve authorization', async () => {

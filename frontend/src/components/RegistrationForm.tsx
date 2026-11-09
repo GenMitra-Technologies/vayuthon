@@ -633,8 +633,6 @@ export default function RegistrationForm({
           setTeamName={setTeamName}
           solutionMedium={solutionMedium}
           setSolutionMedium={setSolutionMedium}
-          theme={theme}
-          setTheme={setTheme}
           referralCode={referralCode}
           setReferralCode={setReferralCode}
           referralValidation={referralValidation}

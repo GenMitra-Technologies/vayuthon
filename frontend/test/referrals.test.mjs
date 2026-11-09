@@ -149,6 +149,17 @@ test('RegistrationForm and Step1Identity support referral code prefill and overr
   assert.ok(step1Content.includes('REFERRAL CODE'), 'Step1Identity must render Referral Code input label');
 });
 
+test('Open Innovation registration hides theme selection and uses simple solution-medium labels', () => {
+  const step1 = fs.readFileSync(path.join(frontendRoot, 'src/components/registration/Step1Identity.tsx'), 'utf8');
+  const registrationForm = fs.readFileSync(path.join(frontendRoot, 'src/components/RegistrationForm.tsx'), 'utf8');
+  assert.doesNotMatch(step1, /HACKATHON THEME|setTheme\(/);
+  assert.match(step1, />Software<\/option>/);
+  assert.match(step1, />Hardware<\/option>/);
+  assert.match(step1, />Hybrid \(Software \+ Hardware\)<\/option>/);
+  assert.match(step1, /<option value="deeptech_other">Other<\/option>/);
+  assert.match(registrationForm, /const \[theme, setTheme\] = useState\('Open Innovation'\)/);
+});
+
 test('Payment confirmation page includes referral sharing prompt', () => {
   const successPath = path.join(frontendRoot, 'src/components/registration/RegistrationSuccess.tsx');
   const successContent = fs.readFileSync(successPath, 'utf8');
