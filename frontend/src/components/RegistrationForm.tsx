@@ -53,6 +53,7 @@ export default function RegistrationForm({
   const [preferredProvider, setPreferredProvider] = useState<PaymentProvider>('razorpay');
   const [theme, setTheme] = useState('Open Innovation');
   const [referralCode, setReferralCode] = useState('');
+  const [referralValidation, setReferralValidation] = useState<{ status: 'idle' | 'checking' | 'valid' | 'invalid'; name?: string }>({ status: 'idle' });
   const [consent, setConsent] = useState(false);
   const [consents, setConsents] = useState<ConsentChoices>({});
   const [gateways, setGateways] = useState<Array<'razorpay' | 'cashfree'>>(
@@ -60,6 +61,33 @@ export default function RegistrationForm({
   );
 
   const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+
+  useEffect(() => {
+    const code = referralCode.trim().toUpperCase();
+    if (!code) {
+      setReferralValidation({ status: 'idle' });
+      return;
+    }
+    setReferralValidation({ status: 'checking' });
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`${apiBase}/api/referrals/validate/${encodeURIComponent(code)}`, { signal: controller.signal });
+        const data = await response.json();
+        if (!controller.signal.aborted) {
+          setReferralValidation(data.valid
+            ? { status: 'valid', name: data.name }
+            : { status: 'invalid' });
+        }
+      } catch {
+        if (!controller.signal.aborted) setReferralValidation({ status: 'idle' });
+      }
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [referralCode, apiBase]);
 
   useEffect(() => {
     if (propGateways && propGateways.length > 0) {
@@ -609,6 +637,7 @@ export default function RegistrationForm({
           setTheme={setTheme}
           referralCode={referralCode}
           setReferralCode={setReferralCode}
+          referralValidation={referralValidation}
           problemTitle={problemTitle}
           setProblemTitle={setProblemTitle}
           hardwareDetails={hardwareDetails}

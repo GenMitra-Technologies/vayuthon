@@ -10,6 +10,7 @@ interface Step1IdentityProps {
   setTheme: (val: string) => void;
   referralCode?: string;
   setReferralCode?: (val: string) => void;
+  referralValidation?: { status: 'idle' | 'checking' | 'valid' | 'invalid'; name?: string };
   problemTitle: string;
   setProblemTitle: (val: string) => void;
   hardwareDetails: string;
@@ -27,6 +28,7 @@ export default function Step1Identity({
   setTheme,
   referralCode = '',
   setReferralCode,
+  referralValidation = { status: 'idle' },
   problemTitle,
   setProblemTitle,
   hardwareDetails,
@@ -96,16 +98,22 @@ export default function Step1Identity({
 
         <div>
           <label className="form-label">
-            CAMPUS REFERRAL CODE (OPTIONAL)
+            REFERRAL CODE (OPTIONAL)
           </label>
           <input
             type="text"
             maxLength={50}
-            placeholder="e.g. AMB-AP-01"
+            placeholder="e.g. AMB-AP-01 or SQ-ABC123"
             value={referralCode}
             onChange={(e) => setReferralCode && setReferralCode(e.target.value)}
             className="form-input"
           />
+          <p aria-live="polite" style={{ margin: '6px 0 0', fontSize: '12px', color: referralValidation.status === 'invalid' ? '#B91C1C' : referralValidation.status === 'valid' ? '#047857' : '#64748B' }}>
+            {referralValidation.status === 'checking' && 'Checking referral code…'}
+            {referralValidation.status === 'valid' && `Code recognized${referralValidation.name ? `: ${referralValidation.name}` : ''}. Referral credit is subject to payment and eligibility checks.`}
+            {referralValidation.status === 'invalid' && 'We could not find this code. Check it for typos or continue without a referral.'}
+            {referralValidation.status === 'idle' && 'Squad and ambassador codes are accepted. You can continue without one.'}
+          </p>
         </div>
 
         <div style={{ gridColumn: '1 / -1' }}>
