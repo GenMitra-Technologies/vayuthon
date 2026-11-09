@@ -95,6 +95,11 @@ test('Squad and registration success referral links use the configured site URL,
   assert.match(privateDashboard, /data\.referralLink/);
 });
 
+test('Ambassador contest rules contain no square-bracket placeholders', () => {
+  const rules = fs.readFileSync(path.join(frontendRoot, 'src/pages/ambassadors/rules.astro'), 'utf8');
+  assert.doesNotMatch(rules, /\[[^\]]*\]/, 'Rules page must not contain square-bracket placeholder text');
+});
+
 test('Suspicious pattern detection flags shared payers, phones and private email domains', () => {
   const normalSquads = [
     { id: '1', teamName: 'Alpha', captainName: 'A', captainEmail: 'a@gmail.com', captainPhone: '9876543210', payerEmail: 'a@gmail.com', status: 'confirmed' },
