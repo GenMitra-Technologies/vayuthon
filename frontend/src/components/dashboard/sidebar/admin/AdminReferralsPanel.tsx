@@ -16,7 +16,8 @@ interface AmbassadorRecord {
   type: 'student_ambassador' | 'influencer';
   social_handles?: Record<string, string>;
   audience_size?: string | null;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'disqualified';
+  status_reason?: string | null;
   referral_code?: string | null;
   referralLink?: string | null;
   email_status?: 'pending' | 'sent' | 'failed';
@@ -38,21 +39,27 @@ interface AmbassadorRecord {
     amount?: number;
   }>;
   suspiciousFlags?: string[];
+  milestoneEvents?: Array<{ id: string; threshold: number; reachedAt: string; stillQualifies: boolean; noLongerQualifies: boolean; rewardLabel: string; rewardGiven: boolean; rewardGivenAt?: string | null; rewardGivenBy?: string | null; emailStatus: string }>;
 }
 
 export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPanelProps) {
   const [overview, setOverview] = useState<any>(null);
   const [ambassadors, setAmbassadors] = useState<AmbassadorRecord[]>([]);
+  const [exclusions, setExclusions] = useState<any[]>([]);
+  const [milestoneFilter, setMilestoneFilter] = useState('all');
   const [loading, setLoading] = useState(false);
   const [savingConfig, setSavingConfig] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected' | 'suspended' | 'disqualified'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Settings State
   const [referralsEnabled, setReferralsEnabled] = useState(true);
   const [contestEndAt, setContestEndAt] = useState('');
-  const [milestonesInput, setMilestonesInput] = useState('5, 10, 20');
+  const [milestones, setMilestones] = useState<Array<{ threshold: number; reward_label: string }>>([5, 10, 20].map((threshold) => ({ threshold, reward_label: '' })));
+  const [squadThreshold, setSquadThreshold] = useState(3);
+  const [publicTopSquadsEnabled, setPublicTopSquadsEnabled] = useState(false);
+  const [freezingStandings, setFreezingStandings] = useState(false);
 
   // Modal State for Reviewing / Viewing Squads
   const [selectedAmbassador, setSelectedAmbassador] = useState<AmbassadorRecord | null>(null);
@@ -76,30 +83,33 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
     setMsg(null);
 
     try {
-      const [overRes, ambRes] = await Promise.all([
+      const [overRes, ambRes, exclusionsRes] = await Promise.all([
         fetch(`${apiBase}/api/admin/referrals/overview`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
         fetch(`${apiBase}/api/admin/referrals/ambassadors`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
+        fetch(`${apiBase}/api/admin/referrals/exclusions`, { headers: { Authorization: `Bearer ${token}` } }),
       ]);
 
       const overData = await overRes.json();
       const ambData = await ambRes.json();
+      const exclusionData = await exclusionsRes.json();
 
       if (overData.success) {
         setOverview(overData);
         setReferralsEnabled(overData.config?.referrals_enabled !== false);
         setContestEndAt(overData.config?.referrals_contest_end_at ? overData.config.referrals_contest_end_at.slice(0, 16) : '');
-        if (Array.isArray(overData.config?.referrals_milestone_thresholds)) {
-          setMilestonesInput(overData.config.referrals_milestone_thresholds.join(', '));
-        }
+        if (Array.isArray(overData.config?.referrals_milestone_thresholds)) setMilestones(overData.config.referrals_milestone_thresholds.map((item: any) => typeof item === 'number' ? { threshold: item, reward_label: '' } : { threshold: Number(item.threshold), reward_label: String(item.reward_label || '') }));
+        setSquadThreshold(Number(overData.config?.referrals_top_squad_threshold) || 3);
+        setPublicTopSquadsEnabled(overData.config?.public_top_referring_squads_enabled === true);
       }
 
       if (ambData.success && Array.isArray(ambData.ambassadors)) {
         setAmbassadors(ambData.ambassadors);
       }
+      if (exclusionData.success) setExclusions(exclusionData.exclusions || []);
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || 'Error loading referral data.' });
     } finally {
@@ -113,10 +123,10 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
     setMsg(null);
 
     try {
-      const parsedMilestones = milestonesInput
-        .split(',')
-        .map((s) => parseInt(s.trim(), 10))
-        .filter((n) => !isNaN(n) && n > 0);
+      const parsedMilestones = milestones
+        .map((item) => ({ threshold: Number(item.threshold), reward_label: item.reward_label.trim() }))
+        .filter((item) => Number.isSafeInteger(item.threshold) && item.threshold > 0);
+      if (!parsedMilestones.length || new Set(parsedMilestones.map((item) => item.threshold)).size !== parsedMilestones.length) throw new Error('Add at least one milestone and keep all thresholds unique positive integers.');
 
       const res = await fetch(`${apiBase}/api/admin/referrals/config`, {
         method: 'PATCH',
@@ -128,6 +138,8 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
           referrals_enabled: referralsEnabled,
           referrals_contest_end_at: contestEndAt ? new Date(contestEndAt).toISOString() : null,
           referrals_milestone_thresholds: parsedMilestones.length > 0 ? parsedMilestones : [5, 10, 20],
+          referrals_top_squad_threshold: squadThreshold,
+          public_top_referring_squads_enabled: publicTopSquadsEnabled,
         }),
       });
 
@@ -250,8 +262,74 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
     }
   };
 
+  const handleStatusAction = async (amb: AmbassadorRecord, action: 'suspended' | 'disqualified' | 'approved') => {
+    const reason = action === 'approved' ? '' : window.prompt(`Required reason to ${action} ${amb.name}:`)?.trim() || '';
+    if (action !== 'approved' && !reason) return;
+    if (action === 'approved' && !window.confirm(`Reactivate ${amb.name} and send a fresh private dashboard link?`)) return;
+    const response = await fetch(`${apiBase}/api/admin/referrals/ambassadors/${amb.id}`, {
+      method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, notes: reason || undefined }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || 'Could not update ambassador status.');
+    setMsg({ type: 'success', text: `${amb.name} is now ${action}.` });
+    await loadData();
+  };
+
+  const handleFreezeStandings = async () => {
+    const confirm = window.confirm('Create an immutable snapshot of the current ambassador standings? Re-freezing preserves the current snapshot as history and publishes the new one after the contest ends.');
+    if (!confirm) return;
+    setFreezingStandings(true);
+    try {
+      const response = await fetch(`${apiBase}/api/admin/referrals/freeze`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }) });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not freeze standings.');
+      setMsg({ type: 'success', text: 'Final standings snapshot created. Earlier snapshots remain in history.' });
+      await loadData();
+    } catch (err: any) { setMsg({ type: 'error', text: err.message }); }
+    finally { setFreezingStandings(false); }
+  };
+
+  const handleMilestoneExport = async () => {
+    const response = await fetch(`${apiBase}/api/admin/referrals/milestones/export`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) { setMsg({ type: 'error', text: 'Milestone export failed.' }); return; }
+    const url = URL.createObjectURL(await response.blob());
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'vayuthon_referral_milestones.csv'; anchor.click(); URL.revokeObjectURL(url);
+  };
+
+  const setRewardGiven = async (eventId: string, rewardGiven: boolean) => {
+    const response = await fetch(`${apiBase}/api/admin/referrals/milestones/${eventId}/reward`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ rewardGiven }) });
+    const data = await response.json();
+    if (!response.ok || !data.success) { setMsg({ type: 'error', text: data.error || 'Could not update reward tracking.' }); return; }
+    await loadData();
+  };
+
+  const resendMilestoneEmail = async (eventId: string) => {
+    const response = await fetch(`${apiBase}/api/admin/referrals/milestones/${eventId}/resend`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    const data = await response.json();
+    setMsg({ type: data.success ? 'success' : 'error', text: data.success ? 'Milestone email resent.' : data.error || 'Milestone email resend failed.' });
+    await loadData();
+  };
+
+  const excludeReferral = async (squad: NonNullable<AmbassadorRecord['referredSquads']>[number]) => {
+    const reason = window.prompt(`Reason for excluding ${squad.teamName}:`)?.trim();
+    if (!reason) return;
+    const response = await fetch(`${apiBase}/api/admin/referrals/teams/${squad.id}/exclusion`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ excluded: true, reason }) });
+    const data = await response.json();
+    if (!response.ok || !data.success) { setMsg({ type: 'error', text: data.error || 'Could not exclude referral.' }); return; }
+    setShowSquadsModal(false); setMsg({ type: 'success', text: `${squad.teamName} excluded from referral counts.` }); await loadData();
+  };
+
+  const restoreExclusion = async (teamId: string) => {
+    const response = await fetch(`${apiBase}/api/admin/referrals/teams/${teamId}/exclusion`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ excluded: false }) });
+    const data = await response.json();
+    if (!response.ok || !data.success) { setMsg({ type: 'error', text: data.error || 'Could not restore referral.' }); return; }
+    setMsg({ type: 'success', text: 'Referral restored to eligible counts.' }); await loadData();
+  };
+
   const filteredAmbassadors = ambassadors.filter((amb) => {
     if (statusFilter !== 'all' && amb.status !== statusFilter) return false;
+    if (milestoneFilter !== 'all' && !amb.milestoneEvents?.some((event) => event.threshold === Number(milestoneFilter))) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchName = amb.name?.toLowerCase().includes(q);
@@ -391,17 +469,35 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
             <span style={{ fontSize: '11px', color: '#64748B' }}>Referrals confirmed after this don't count for prizes</span>
           </div>
 
+          <div style={{ gridColumn: '1 / -1' }}>
+            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '8px' }}>MILESTONES AND OPTIONAL REWARD LABELS</label>
+            <div style={{ display: 'grid', gap: 8 }}>
+              {milestones.map((milestone, index) => <div key={index} style={{ display: 'grid', gridTemplateColumns: '120px minmax(0, 1fr) auto', gap: 8, alignItems: 'center' }}>
+                <label style={{ fontSize: 11, color: '#64748B' }}>Paid squads
+                  <input type="number" min="1" step="1" value={milestone.threshold || ''} onChange={(event) => setMilestones((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, threshold: Number(event.target.value) } : row))} style={{ display: 'block', width: '100%', padding: '7px 8px', border: '1px solid #CBD5E1', borderRadius: 6 }} />
+                </label>
+                <label style={{ fontSize: 11, color: '#64748B' }}>Reward label (optional)
+                  <input maxLength={160} value={milestone.reward_label} onChange={(event) => setMilestones((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, reward_label: event.target.value } : row))} placeholder="Leave blank to promise no reward" style={{ display: 'block', width: '100%', padding: '7px 8px', border: '1px solid #CBD5E1', borderRadius: 6 }} />
+                </label>
+                <button type="button" disabled={milestones.length <= 1} onClick={() => setMilestones((rows) => rows.filter((_, rowIndex) => rowIndex !== index))} style={{ padding: '7px 9px', border: '1px solid #CBD5E1', borderRadius: 6, background: '#FFFFFF', cursor: 'pointer' }} aria-label="Remove milestone">Remove</button>
+              </div>)}
+              <button type="button" onClick={() => setMilestones((rows) => [...rows, { threshold: 1, reward_label: '' }])} style={{ justifySelf: 'start', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: 6, background: '#FFFFFF', cursor: 'pointer', fontWeight: 700 }}>+ Add milestone</button>
+            </div>
+            <span style={{ fontSize: '11px', color: '#64748B' }}>A blank reward label is a progress target only and is not promised in public copy or email.</span>
+          </div>
+
           <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
-              MILESTONE THRESHOLDS
+            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>TOP REFERRER THRESHOLD</label>
+            <input type="number" min="1" step="1" value={squadThreshold} onChange={(event) => setSquadThreshold(Number(event.target.value) || 1)} style={{ width: '100%', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: 6 }} />
+            <span style={{ fontSize: 11, color: '#64748B' }}>Paid referrals required for the squad badge.</span>
+          </div>
+
+          <div>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+              <input type="checkbox" checked={publicTopSquadsEnabled} onChange={(event) => setPublicTopSquadsEnabled(event.target.checked)} />
+              Enable public Top Referring Squads list
             </label>
-            <input
-              value={milestonesInput}
-              onChange={(e) => setMilestonesInput(e.target.value)}
-              placeholder="5, 10, 20"
-              style={{ width: '100%', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '12.5px' }}
-            />
-            <span style={{ fontSize: '11px', color: '#64748B' }}>Comma-separated squad targets</span>
+            <span style={{ display: 'block', fontSize: 11, color: '#64748B' }}>Squads can opt out. Existing squads default to hidden.</span>
           </div>
 
           <div>
@@ -428,6 +524,38 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
           </div>
         )}
       </div>
+
+      <section style={{ padding: 18, background: overview?.needsFinalSnapshot ? '#FFFBEB' : '#FFFFFF', border: `1px solid ${overview?.needsFinalSnapshot ? '#FCD34D' : '#CBD5E1'}`, borderRadius: 12 }}>
+        {overview?.needsFinalSnapshot && <p role="alert" style={{ margin: '0 0 10px', color: '#92400E', fontWeight: 700 }}>The contest end date has passed and final standings have not been frozen.</p>}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div><strong>Final standings</strong><div style={{ fontSize: 12, color: '#64748B', marginTop: 3 }}>{overview?.snapshotHistory?.length || 0} snapshot entries in history. Re-freezing preserves earlier snapshots.</div></div>
+          <button type="button" disabled={freezingStandings} onClick={() => void handleFreezeStandings()} style={{ padding: '8px 12px', border: '1px solid #CBD5E1', borderRadius: 7, background: '#0B0F19', color: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>{freezingStandings ? 'Freezing…' : overview?.hasFinalSnapshot ? 'Freeze new snapshot' : 'Freeze final standings'}</button>
+        </div>
+      </section>
+
+      <section style={{ padding: 18, background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
+          <div><strong>Milestone events and reward tracking</strong><div style={{ fontSize: 12, color: '#64748B', marginTop: 3 }}>Events remain in history when refunds cause a milestone to stop qualifying.</div></div>
+          <button type="button" onClick={() => void handleMilestoneExport()} style={{ padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: 7, background: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>Export milestone CSV</button>
+        </div>
+        <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <thead><tr style={{ textAlign: 'left', background: '#F8FAFC' }}><th style={{ padding: 8 }}>Ambassador</th><th style={{ padding: 8 }}>Milestone</th><th style={{ padding: 8 }}>Reached</th><th style={{ padding: 8 }}>Qualification</th><th style={{ padding: 8 }}>Reward given</th></tr></thead>
+          <tbody>{ambassadors.flatMap((amb) => (amb.milestoneEvents || []).map((event) => <tr key={event.id} style={{ borderTop: '1px solid #E2E8F0' }}>
+            <td style={{ padding: 8 }}>{amb.name} <span style={{ color: '#64748B' }}>({amb.type})</span></td>
+            <td style={{ padding: 8 }}>{event.threshold} squads{event.rewardLabel ? ` · ${event.rewardLabel}` : ''}</td>
+            <td style={{ padding: 8 }}>{new Date(event.reachedAt).toLocaleDateString('en-IN')} · email {event.emailStatus}{event.emailStatus === 'failed' && <button type="button" onClick={() => void resendMilestoneEmail(event.id)} style={{ display: 'block', marginTop: 4, padding: '4px 7px', border: '1px solid #FCA5A5', borderRadius: 5, color: '#991B1B', background: '#FEF2F2', cursor: 'pointer' }}>Resend email</button>}</td>
+            <td style={{ padding: 8, color: event.noLongerQualifies ? '#B91C1C' : '#047857', fontWeight: 700 }}>{event.noLongerQualifies ? 'No longer qualifies' : 'Still qualifies'}</td>
+            <td style={{ padding: 8 }}><label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={event.rewardGiven} onChange={(change) => void setRewardGiven(event.id, change.target.checked)} />{event.rewardGiven ? `Given ${event.rewardGivenAt ? new Date(event.rewardGivenAt).toLocaleDateString('en-IN') : ''} by ${event.rewardGivenBy || 'admin'}` : 'Not given'}</label></td>
+          </tr>))}</tbody>
+        </table></div>
+      </section>
+
+      {exclusions.length > 0 && <section style={{ padding: 18, background: '#FFFFFF', border: '1px solid #FCA5A5', borderRadius: 12 }}>
+        <strong>Excluded referrals ({exclusions.length})</strong>
+        <div style={{ overflowX: 'auto', marginTop: 10 }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}><thead><tr style={{ textAlign: 'left', background: '#FEF2F2' }}><th style={{ padding: 8 }}>Squad</th><th style={{ padding: 8 }}>Reason</th><th style={{ padding: 8 }}>Excluded by / at</th><th style={{ padding: 8 }}></th></tr></thead><tbody>
+          {exclusions.map((record) => <tr key={record.id} style={{ borderTop: '1px solid #FEE2E2' }}><td style={{ padding: 8 }}>{record.teams?.team_name || record.team_id}</td><td style={{ padding: 8 }}>{record.reason}</td><td style={{ padding: 8 }}>{record.excluded_by} · {new Date(record.excluded_at).toLocaleString('en-IN')}</td><td style={{ padding: 8 }}><button type="button" onClick={() => void restoreExclusion(record.team_id)} style={{ padding: '5px 8px', border: '1px solid #CBD5E1', borderRadius: 6, background: '#FFFFFF', cursor: 'pointer' }}>Restore</button></td></tr>)}
+        </tbody></table></div>
+      </section>}
 
       {/* Ambassador Directory & Pipeline */}
       <div style={{
@@ -474,7 +602,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
         {/* Filter Bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
           <div style={{ display: 'flex', gap: '6px' }}>
-            {(['all', 'pending', 'approved', 'rejected'] as const).map((tab) => (
+            {(['all', 'pending', 'approved', 'rejected', 'suspended', 'disqualified'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -503,6 +631,10 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{ padding: '6px 12px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '12.5px', width: '220px' }}
           />
+          <select value={milestoneFilter} onChange={(event) => setMilestoneFilter(event.target.value)} aria-label="Filter by milestone reached" style={{ padding: '6px 10px', border: '1px solid #CBD5E1', borderRadius: 6, fontSize: 12.5 }}>
+            <option value="all">All milestone statuses</option>
+            {(overview?.config?.referrals_milestone_thresholds || []).map((milestone: any) => <option key={milestone.threshold ?? milestone} value={milestone.threshold ?? milestone}>{milestone.threshold ?? milestone} paid squads reached</option>)}
+          </select>
         </div>
 
         {/* Table */}
@@ -642,17 +774,13 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
                           )}
 
                           {amb.status === 'approved' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedAmbassador(amb);
-                                setShowSquadsModal(true);
-                              }}
-                              style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 600, background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '6px', cursor: 'pointer' }}
-                            >
-                              View Squads ({amb.paidCount})
-                            </button>
+                            <>
+                              <button type="button" onClick={() => { setSelectedAmbassador(amb); setShowSquadsModal(true); }} style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 600, background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '6px', cursor: 'pointer' }}>View Squads ({amb.paidCount})</button>
+                              <button type="button" onClick={() => void handleStatusAction(amb, 'suspended').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 6, cursor: 'pointer' }}>Suspend</button>
+                              <button type="button" onClick={() => void handleStatusAction(amb, 'disqualified').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 6, cursor: 'pointer' }}>Disqualify</button>
+                            </>
                           )}
+                          {(amb.status === 'suspended' || amb.status === 'disqualified') && <button type="button" onClick={() => void handleStatusAction(amb, 'approved').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 9px', fontSize: 11, background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: 6, cursor: 'pointer' }}>Reactivate</button>}
                         </div>
                       </td>
                     </tr>
@@ -845,6 +973,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
                     <th style={{ padding: '8px 10px' }}>Captain</th>
                     <th style={{ padding: '8px 10px' }}>Status</th>
                     <th style={{ padding: '8px 10px' }}>Paid At</th>
+                    <th style={{ padding: '8px 10px' }}>Admin</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -865,6 +994,9 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
                       </td>
                       <td style={{ padding: '8px 10px', color: '#64748B' }}>
                         {squad.paidAt ? new Date(squad.paidAt).toLocaleString('en-IN') : '—'}
+                      </td>
+                      <td style={{ padding: '8px 10px' }}>
+                        <button type="button" onClick={() => void excludeReferral(squad)} style={{ padding: '5px 8px', border: '1px solid #FCA5A5', background: '#FEF2F2', color: '#991B1B', borderRadius: 6, fontSize: 11, cursor: 'pointer' }}>Exclude</button>
                       </td>
                     </tr>
                   ))}

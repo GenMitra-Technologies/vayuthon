@@ -1,0 +1,10 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import AmbassadorDashboard from '../../components/ambassadors/AmbassadorDashboard';
+---
+
+<Layout title="Ambassador Dashboard | VAYUTHON 2026" description="Private VAYUTHON 2026 ambassador referral dashboard." noindex privatePage>
+  <div style="background:#FAFAFC; min-height:85vh;">
+    <AmbassadorDashboard client:load />
+  </div>
+</Layout>

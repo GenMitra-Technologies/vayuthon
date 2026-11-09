@@ -15,6 +15,8 @@ const ApplyAmbassadorSchema = z.object({
   type: z.enum(['student_ambassador', 'influencer']),
   socialHandles: z.record(z.string()).default({}),
   audienceSize: z.string().trim().max(100).optional().or(z.literal('')),
+  termsAccepted: z.literal(true, { errorMap: () => ({ message: 'You must accept the Contest Rules.' }) }),
+  termsVersion: z.string().trim().min(1).max(40).default('2026-11-09-v1'),
 });
 
 /**
@@ -54,6 +56,8 @@ ambassadorsRouter.post('/apply', async (c) => {
       type: input.type,
       socialHandles: input.socialHandles,
       audienceSize: input.audienceSize || undefined,
+      termsAccepted: input.termsAccepted,
+      termsVersion: input.termsVersion,
     });
 
     const reminder = new ReminderService(c.env);
@@ -95,12 +99,45 @@ ambassadorsRouter.get('/leaderboard', async (c) => {
   try {
     const leaderboard = await db.getAmbassadorLeaderboard(editionSlug);
     c.header('Cache-Control', 'public, max-age=60, s-maxage=300');
+    const safeRows = (rows: any[]) => rows.slice(0, 10).map((row) => ({
+      rank: row.rank,
+      name: row.name,
+      college: row.college || null,
+      paidCount: row.paidCount,
+      milestoneBadges: row.milestoneBadges || [],
+    }));
     return c.json({
       success: true,
-      ...leaderboard,
+      finalized: Boolean(leaderboard.finalized),
+      studentAmbassadors: safeRows(leaderboard.studentAmbassadors || []),
+      influencers: safeRows(leaderboard.influencers || []),
     });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+ambassadorsRouter.get('/summary', async (c) => {
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const leaderboard = await db.getAmbassadorLeaderboard(editionSlug);
+    return c.json({ success: true, approvedAmbassadorCount: leaderboard.approvedAmbassadorCount, paidReferralCount: leaderboard.paidReferralCount, contestEndAt: leaderboard.contestEndAt, milestoneThresholds: leaderboard.milestoneThresholds });
+  } catch {
+    return c.json({ success: false, error: 'Summary unavailable' }, 500);
+  }
+});
+
+ambassadorsRouter.get('/me', async (c) => {
+  const token = c.req.query('token') || '';
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const dashboard = await db.getAmbassadorDashboard(token, editionSlug);
+    if (!dashboard) return c.json({ success: false, error: 'Not found' }, 404);
+    return c.json({ success: true, dashboard });
+  } catch {
+    return c.json({ success: false, error: 'Not found' }, 404);
   }
 });
 

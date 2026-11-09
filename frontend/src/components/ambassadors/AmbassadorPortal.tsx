@@ -2,19 +2,27 @@ import React, { useState, useEffect } from 'react';
 
 interface LeaderboardItem {
   rank: number;
-  id: string;
   name: string;
   college?: string | null;
   paidCount: number;
+  milestoneBadges?: Array<{ threshold: number; rewardLabel?: string }>;
 }
+
+interface MilestoneConfig { threshold: number; reward_label: string }
 
 export default function AmbassadorPortal() {
   const [activeTab, setActiveTab] = useState<'student_ambassador' | 'influencer'>('student_ambassador');
   const [studentLeaderboard, setStudentLeaderboard] = useState<LeaderboardItem[]>([]);
   const [influencerLeaderboard, setInfluencerLeaderboard] = useState<LeaderboardItem[]>([]);
   const [contestEndAt, setContestEndAt] = useState<string | null>(null);
-  const [milestones, setMilestones] = useState<number[]>([5, 10, 20]);
+  const [milestones, setMilestones] = useState<MilestoneConfig[]>([5, 10, 20].map((threshold) => ({ threshold, reward_label: '' })));
+  const [finalized, setFinalized] = useState(false);
   const [loadingLb, setLoadingLb] = useState(true);
+  const [leaderboardError, setLeaderboardError] = useState('');
+  const [leaderboardSearch, setLeaderboardSearch] = useState('');
+  const [approvedAmbassadorCount, setApprovedAmbassadorCount] = useState(0);
+  const [totalPaidReferrals, setTotalPaidReferrals] = useState(0);
+  const [topReferringSquads, setTopReferringSquads] = useState<Array<{ teamName: string; paidCount: number }> | null>(null);
 
   // Form State
   const [name, setName] = useState('');
@@ -27,6 +35,7 @@ export default function AmbassadorPortal() {
   const [linkedin, setLinkedin] = useState('');
   const [twitter, setTwitter] = useState('');
   const [audienceSize, setAudienceSize] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -39,16 +48,26 @@ export default function AmbassadorPortal() {
 
   const fetchLeaderboard = async () => {
     setLoadingLb(true);
+    setLeaderboardError('');
+    void fetch(`${apiBase}/api/referrals/top-squads`, { cache: 'no-store' }).then((response) => response.json()).then((data) => setTopReferringSquads(data.success && data.enabled ? data.squads || [] : null)).catch(() => setTopReferringSquads(null));
     try {
-      const res = await fetch(`${apiBase}/api/ambassadors/leaderboard`);
-      if (res.ok) {
-        const data = await res.json();
-        setStudentLeaderboard(data.studentAmbassadors || []);
-        setInfluencerLeaderboard(data.influencers || []);
-        if (data.contestEndAt) setContestEndAt(data.contestEndAt);
-        if (Array.isArray(data.milestoneThresholds)) setMilestones(data.milestoneThresholds);
-      }
-    } catch (_) {}
+      const [boardRes, summaryRes] = await Promise.all([
+        fetch(`${apiBase}/api/ambassadors/leaderboard`, { cache: 'no-store' }),
+        fetch(`${apiBase}/api/ambassadors/summary`, { cache: 'no-store' }),
+      ]);
+      if (!boardRes.ok || !summaryRes.ok) throw new Error('Standings are temporarily unavailable. Please try again.');
+      const [data, summary] = await Promise.all([boardRes.json(), summaryRes.json()]);
+      if (!data.success || !summary.success) throw new Error(data.error || summary.error || 'Standings are temporarily unavailable. Please try again.');
+      setStudentLeaderboard(data.studentAmbassadors || []);
+      setInfluencerLeaderboard(data.influencers || []);
+      setApprovedAmbassadorCount(Number(summary.approvedAmbassadorCount) || 0);
+      setTotalPaidReferrals(Number(summary.paidReferralCount) || 0);
+      setContestEndAt(summary.contestEndAt || null);
+      setFinalized(Boolean(data.finalized));
+      if (Array.isArray(summary.milestoneThresholds) && summary.milestoneThresholds.length) setMilestones(summary.milestoneThresholds);
+    } catch (err: any) {
+      setLeaderboardError(err.message || 'Standings are temporarily unavailable. Please try again.');
+    }
     finally {
       setLoadingLb(false);
     }
@@ -78,6 +97,8 @@ export default function AmbassadorPortal() {
           type,
           socialHandles,
           audienceSize: audienceSize.trim() || undefined,
+          termsAccepted,
+          termsVersion: '2026-11-09-v1',
         }),
       });
 
@@ -95,6 +116,7 @@ export default function AmbassadorPortal() {
       setLinkedin('');
       setTwitter('');
       setAudienceSize('');
+      setTermsAccepted(false);
     } catch (err: any) {
       setErrorMsg(err.message || 'Error submitting application.');
     } finally {
@@ -131,7 +153,7 @@ export default function AmbassadorPortal() {
           VAYUTHON 2026 Ambassador & Creator Program
         </h1>
         <p style={{ fontSize: '16px', color: '#64748B', maxWidth: '720px', margin: '0 auto 20px', lineHeight: 1.6 }}>
-          Empower student builders from your campus and community. Lead registrations, track referrals in real time, and unlock milestone rewards and exclusive event access.
+          Empower student builders from your campus and community. Lead registrations and track confirmed referrals and milestone progress.
         </p>
 
         {/* Pricing Notice Badge */}
@@ -164,10 +186,10 @@ export default function AmbassadorPortal() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
-              Ambassador Milestone Rewards
+              Referral Milestones
             </h3>
             <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748B' }}>
-              Refer confirmed paid squads to unlock tiers. Referrals must complete payment to count.
+              Milestones track confirmed paid squad referrals. A reward is promised only when an organizer adds a reward label to that milestone.
             </p>
           </div>
           {contestEndAt && (
@@ -187,7 +209,7 @@ export default function AmbassadorPortal() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
           {milestones.map((thresh, idx) => (
-            <div key={thresh} style={{
+            <div key={thresh.threshold} style={{
               background: '#F8FAFC',
               border: '1px solid #CBD5E1',
               borderRadius: '12px',
@@ -197,10 +219,10 @@ export default function AmbassadorPortal() {
                 TIER {idx + 1}
               </span>
               <div style={{ fontSize: '24px', fontWeight: 800, color: '#0B0F19', margin: '4px 0 2px' }}>
-                {thresh} Squads
+                {thresh.threshold} Squads
               </div>
               <div style={{ fontSize: '12.5px', color: '#475569' }}>
-                {idx === 0 ? 'Official Certificate & Exclusive Creator Kit' : idx === 1 ? 'VIP Dais Passes & Cash Pool Prize' : 'Grand Podium Recognition & Hardware Grants'}
+                {thresh.reward_label || 'Milestone threshold; no specific reward is promised.'}
               </div>
             </div>
           ))}
@@ -208,7 +230,7 @@ export default function AmbassadorPortal() {
       </div>
 
       {/* Grid: Left Column Leaderboard, Right Column Application Form */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '30px', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: '30px', alignItems: 'start' }}>
         
         {/* LEADERBOARD CARD */}
         <div style={{
@@ -218,7 +240,7 @@ export default function AmbassadorPortal() {
           padding: '28px',
           boxShadow: '4px 4px 0 #0B0F19',
         }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '18px' }}>
             <h2 style={{
               fontFamily: "'Space Grotesk', sans-serif",
               fontSize: '20px',
@@ -226,20 +248,25 @@ export default function AmbassadorPortal() {
               color: '#0B0F19',
               margin: 0,
             }}>
-              Live Leaderboard
+              {finalized ? 'Final Results' : 'Live Leaderboard'}
             </h2>
-            <span style={{
+            <button type="button" onClick={() => void fetchLeaderboard()} disabled={loadingLb} style={{
               fontFamily: "'JetBrains Mono', monospace",
-              fontSize: '10.5px',
-              padding: '3px 8px',
-              background: '#ECFDF5',
-              color: '#059669',
-              border: '1px solid #A7F3D0',
-              borderRadius: '6px',
-              fontWeight: 800,
-            }}>
-              ● TOP 10 LIVE
-            </span>
+              fontSize: '11px', padding: '7px 10px', background: loadingLb ? '#F1F5F9' : '#FFFFFF',
+              color: '#334155', border: '1px solid #CBD5E1', borderRadius: '7px', fontWeight: 700,
+              cursor: loadingLb ? 'wait' : 'pointer',
+            }}>{loadingLb ? 'Updating…' : 'Refresh standings'}</button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '16px' }}>
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '9px', padding: '11px 13px' }}>
+              <strong style={{ display: 'block', fontSize: '20px', color: '#0B0F19' }}>{totalPaidReferrals}</strong>
+              <span style={{ fontSize: '11px', color: '#64748B' }}>Confirmed paid referrals</span>
+            </div>
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '9px', padding: '11px 13px' }}>
+              <strong style={{ display: 'block', fontSize: '20px', color: '#0B0F19' }}>{approvedAmbassadorCount}</strong>
+              <span style={{ fontSize: '11px', color: '#64748B' }}>Approved ambassadors</span>
+            </div>
           </div>
 
           {/* Category Tabs */}
@@ -280,7 +307,12 @@ export default function AmbassadorPortal() {
             </button>
           </div>
 
-          {loadingLb ? (
+          {leaderboardError ? (
+            <div role="alert" style={{ textAlign: 'center', padding: '24px 16px', color: '#991B1B', fontSize: '13px', background: '#FEF2F2', borderRadius: '10px' }}>
+              <p style={{ margin: '0 0 12px' }}>{leaderboardError}</p>
+              <button type="button" onClick={() => void fetchLeaderboard()} disabled={loadingLb} style={{ padding: '8px 12px', border: '1px solid #FCA5A5', borderRadius: '7px', background: '#FFFFFF', color: '#991B1B', fontWeight: 700, cursor: 'pointer' }}>Try again</button>
+            </div>
+          ) : loadingLb ? (
             <div style={{ textAlign: 'center', padding: '36px 0', color: '#64748B', fontSize: '14px' }}>
               Loading standings…
             </div>
@@ -289,10 +321,22 @@ export default function AmbassadorPortal() {
               No referrals recorded yet. Be the first to refer squads and top the podium!
             </div>
           ) : (
+            <>
+            <input
+              type="search"
+              value={leaderboardSearch}
+              onChange={(e) => setLeaderboardSearch(e.target.value)}
+              placeholder="Search name or campus"
+              aria-label="Search leaderboard"
+              style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '13px', marginBottom: '12px' }}
+            />
+            {currentLeaderboard.filter((item) => `${item.name} ${item.college || ''}`.toLowerCase().includes(leaderboardSearch.trim().toLowerCase())).length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '20px', color: '#64748B', background: '#F8FAFC', borderRadius: '10px', fontSize: '13px' }}>No matching ambassadors in the top 10.</div>
+            ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {currentLeaderboard.map((item) => (
+              {currentLeaderboard.filter((item) => `${item.name} ${item.college || ''}`.toLowerCase().includes(leaderboardSearch.trim().toLowerCase())).map((item) => (
                 <div
-                  key={item.id}
+                  key={`${activeTab}-${item.rank}`}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -327,6 +371,7 @@ export default function AmbassadorPortal() {
                           {item.college}
                         </span>
                       )}
+                      {item.milestoneBadges && item.milestoneBadges.length > 0 && <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>{item.milestoneBadges.map((badge) => <span key={badge.threshold} style={{ borderRadius: 999, padding: '2px 7px', background: '#ECFDF5', color: '#047857', fontSize: 10, fontWeight: 700 }}>{badge.threshold} reached{badge.rewardLabel ? ` · ${badge.rewardLabel}` : ''}</span>)}</span>}
                     </div>
                   </div>
 
@@ -341,6 +386,8 @@ export default function AmbassadorPortal() {
                 </div>
               ))}
             </div>
+            )}
+            </>
           )}
         </div>
 
@@ -395,7 +442,7 @@ export default function AmbassadorPortal() {
             </div>
           )}
 
-          <form onSubmit={handleApply} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {!submitSuccess && <form onSubmit={handleApply} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
                 FULL NAME *
@@ -529,6 +576,23 @@ export default function AmbassadorPortal() {
               />
             </div>
 
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '9px', fontSize: '12.5px', lineHeight: 1.5, color: '#334155' }}>
+              <input type="checkbox" required checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} style={{ marginTop: '3px', accentColor: '#FF5500' }} />
+              <span>I have read and accept the <a href="/ambassadors/rules/" target="_blank" rel="noopener noreferrer" style={{ color: '#C2410C', fontWeight: 700 }}>Contest Rules</a>.</span>
+            </label>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                X / TWITTER HANDLE
+              </label>
+              <input
+                value={twitter}
+                onChange={(e) => setTwitter(e.target.value)}
+                placeholder="@yourhandle"
+                style={{ width: '100%', padding: '9px 12px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
+              />
+            </div>
+
             <button
               type="submit"
               disabled={submitting}
@@ -548,10 +612,16 @@ export default function AmbassadorPortal() {
             >
               {submitting ? 'Submitting Application…' : 'Submit Ambassador Application →'}
             </button>
-          </form>
+          </form>}
         </div>
 
       </div>
+
+      {topReferringSquads && <section style={{ marginTop: 28, background: '#FFFFFF', border: '1.5px solid #CBD5E1', borderRadius: 16, padding: 24, boxShadow: '3px 3px 0 #0B0F19' }}>
+        <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", margin: '0 0 6px', fontSize: 20 }}>Top Referring Squads</h2>
+        <p style={{ color: '#64748B', fontSize: 13, margin: '0 0 14px' }}>Only squads that opted in appear here.</p>
+        {topReferringSquads.length === 0 ? <p style={{ color: '#64748B', fontSize: 13 }}>No squads have reached the public recognition threshold yet.</p> : <ol style={{ margin: 0, paddingLeft: 22, display: 'grid', gap: 8 }}>{topReferringSquads.map((squad, index) => <li key={`${squad.teamName}-${index}`} style={{ padding: '9px 12px', background: '#F8FAFC', borderRadius: 8, color: '#334155' }}><strong>{squad.teamName}</strong><span style={{ float: 'right', fontWeight: 800 }}>{squad.paidCount} squads referred</span></li>)}</ol>}
+      </section>}
     </div>
   );
 }

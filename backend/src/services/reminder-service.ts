@@ -6,6 +6,7 @@ import {
   EVENT_NAME,
   EVENT_DATES,
   DEFAULT_SITE_URL,
+  normalizeReferralMilestones,
 } from '../../../shared/referrals.ts';
 
 export interface EmailPayload {
@@ -25,6 +26,38 @@ export class ReminderService {
   constructor(env: SupabaseEnv & Record<string, any>) {
     this.env = env;
     this.db = new DatabaseService(env);
+  }
+
+  async dispatchAmbassadorMilestones(teamId: string) {
+    try {
+      const reached = await this.db.processAmbassadorMilestonesForTeam(teamId);
+      for (const item of reached) {
+        try {
+          const board = await this.db.getAmbassadorLeaderboard(item.editionSlug);
+          const categoryRows = item.ambassador.type === 'influencer' ? board.influencers : board.studentAmbassadors;
+          const rank = categoryRows.find((row: any) => row.id === item.ambassador.id)?.rank ?? null;
+          const config = await this.db.getEventConfig(item.editionSlug).catch(() => null);
+          const milestones = normalizeReferralMilestones(config?.referrals_milestone_thresholds);
+          const nextMilestone = milestones.find((milestone) => milestone.threshold > item.paidCount)?.threshold ?? null;
+          const result = await this.sendAmbassadorMilestoneEmail({
+            email: item.ambassador.email,
+            name: item.ambassador.name,
+            threshold: item.event.threshold,
+            paidCount: item.paidCount,
+            rank,
+            nextMilestone,
+            rewardLabel: item.event.reward_label,
+          });
+          await this.db.updateAmbassadorMilestoneEmailStatus(item.event.id, result.success ? 'sent' : 'failed', result.error || null);
+          if (!result.success) console.warn('[Referrals] Milestone email failed:', result.error);
+        } catch (err: any) {
+          await this.db.updateAmbassadorMilestoneEmailStatus(item.event.id, 'failed', err.message || 'Email dispatch failed').catch(() => {});
+          console.warn('[Referrals] Milestone email dispatch failed non-critically:', err);
+        }
+      }
+    } catch (err) {
+      console.warn('[Referrals] Milestone processing failed non-critically:', err);
+    }
   }
 
   getSalt(): string {
@@ -654,14 +687,17 @@ export class ReminderService {
     name: string;
     type: string;
     referralCode: string;
-    milestoneThresholds?: number[];
+    milestoneThresholds?: Array<number | { threshold: number; reward_label?: string }>;
+    dashboardUrl?: string;
   }): Promise<{ success: boolean; id?: string; error?: string }> {
     const siteUrl = (this.env.PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
     const referralLink = buildReferralLink(params.referralCode, siteUrl);
     const waUrl = buildWhatsAppShareUrl(referralLink);
     const leaderboardUrl = `${siteUrl}/ambassadors`;
     const typeLabel = params.type === 'influencer' ? 'Creator / Influencer' : 'Campus Ambassador';
-    const thresholds = params.milestoneThresholds || [5, 10, 20];
+    const thresholds = (params.milestoneThresholds || [5, 10, 20]).map((item) => typeof item === 'number' ? { threshold: item, reward_label: '' } : { threshold: item.threshold, reward_label: String(item.reward_label || '').trim() });
+    const milestoneText = thresholds.map((item) => `- ${item.threshold} confirmed squads${item.reward_label ? `: ${item.reward_label}` : ''}`).join('\n');
+    const dashboardLinkText = params.dashboardUrl ? `\nYour private ambassador dashboard: ${params.dashboardUrl}\n` : '';
 
     const subject = `Congratulations! You're an Official ${EVENT_NAME} Ambassador`;
 
@@ -671,8 +707,7 @@ export class ReminderService {
       `Your Shareable Referral Link: ${referralLink}\n\n` +
       `Every squad you refer receives full access to ${EVENT_NAME} (${EVENT_DATES}) at Chalapathi University (₹999 per squad with lunch & dinner included).\n\n` +
       `Share immediately on WhatsApp: ${waUrl}\n\n` +
-      `Milestone Rewards:\n` +
-      thresholds.map((t) => `- ${t} Confirmed Squads Milestone`).join('\n') + '\n\n' +
+      `Milestones:\n` + milestoneText + '\n' + dashboardLinkText + '\n' +
       `Track your rank and paid referrals on the live leaderboard: ${leaderboardUrl}\n\n` +
       `- The ${EVENT_NAME} Team`;
 
@@ -693,9 +728,10 @@ export class ReminderService {
       `<div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; margin-bottom: 20px;">` +
       `<h4 style="margin: 0 0 10px; color: #0F172A;">Milestone Progression</h4>` +
       `<ul style="margin: 0; padding-left: 20px; color: #475569; font-size: 13.5px;">` +
-      thresholds.map((t) => `<li style="margin-bottom: 6px;"><strong>${t} Paid Squads:</strong> Tier reward unlocked</li>`).join('') +
+      thresholds.map((item) => `<li style="margin-bottom: 6px;"><strong>${item.threshold} confirmed squads</strong>${item.reward_label ? `: ${item.reward_label}` : ''}</li>`).join('') +
       `</ul>` +
       `</div>` +
+      (params.dashboardUrl ? `<p>Your private ambassador dashboard: <a href="${params.dashboardUrl}" style="color: #FF5500; font-weight: bold;">Open dashboard</a></p>` : '') +
       `<p>Track your real-time score and leaderboard standing: <a href="${leaderboardUrl}" style="color: #FF5500; font-weight: bold;">View Live Leaderboard</a></p>` +
       `<hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />` +
       `<p style="font-size: 12px; color: #64748B;">VAYUTHON 2026 · Chalapathi University, Guntur · 19-20 Dec 2026</p>` +
@@ -707,8 +743,27 @@ export class ReminderService {
       text,
       html,
       templateType: 'ambassador_approval',
-      metadata: { referralCode: params.referralCode, referralLink },
+      metadata: { referralCode: params.referralCode, referralLink, dashboardUrl: params.dashboardUrl },
     });
+  }
+
+  async sendAmbassadorMilestoneEmail(params: {
+    email: string;
+    name: string;
+    threshold: number;
+    paidCount: number;
+    rank: number | null;
+    nextMilestone: number | null;
+    rewardLabel?: string;
+  }): Promise<{ success: boolean; id?: string; error?: string }> {
+    const reward = params.rewardLabel?.trim();
+    const next = params.nextMilestone ? `Your next milestone is ${params.nextMilestone} confirmed squads.` : 'You have reached every configured milestone.';
+    const rank = params.rank ? `Your current category rank is #${params.rank}.` : 'Your category rank will appear on the live leaderboard.';
+    const rewardText = reward ? `\nMilestone reward: ${reward}` : '';
+    const subject = `You reached ${params.threshold} confirmed referral squads`;
+    const text = `Hi ${params.name},\n\nCongratulations! You now have ${params.paidCount} confirmed paid squad referrals and reached the ${params.threshold}-squad milestone.${rewardText}\n\n${rank}\n${next}\n\n- The ${EVENT_NAME} Team`;
+    const html = `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;color:#0B0F19"><h2 style="color:#FF5500">Milestone reached!</h2><p>Hi <strong>${params.name}</strong>,</p><p>You now have <strong>${params.paidCount} confirmed paid squad referrals</strong> and reached the <strong>${params.threshold}-squad milestone</strong>.</p>${reward ? `<p><strong>Milestone reward:</strong> ${reward}</p>` : ''}<p>${rank}</p><p>${next}</p><p style="font-size:12px;color:#64748B">${EVENT_NAME} · Chalapathi University · ${EVENT_DATES}</p></div>`;
+    return this.sendEmail({ to: params.email, subject, text, html, templateType: 'ambassador_milestone', metadata: { threshold: params.threshold, paidCount: params.paidCount, rank: params.rank, nextMilestone: params.nextMilestone } });
   }
 
   async sendAmbassadorRejectionEmail(params: {

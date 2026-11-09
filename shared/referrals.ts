@@ -9,6 +9,25 @@ export const EVENT_DATES = '19-20 Dec 2026';
 export const REGISTRATION_PRICE_TEXT = '₹999 per squad, lunch and dinner included';
 export const DEFAULT_SITE_URL = 'https://vayuthon.genmitra.com';
 export const DEFAULT_MILESTONE_THRESHOLDS = [5, 10, 20];
+export const DEFAULT_REFERRAL_MILESTONES = DEFAULT_MILESTONE_THRESHOLDS.map((threshold) => ({ threshold, reward_label: '' }));
+
+export interface ReferralMilestone {
+  threshold: number;
+  reward_label: string;
+}
+
+export function normalizeReferralMilestones(value: unknown): ReferralMilestone[] {
+  if (!Array.isArray(value)) return DEFAULT_REFERRAL_MILESTONES.map((item) => ({ ...item }));
+  const seen = new Set<number>();
+  return value.flatMap((item) => {
+    const rawThreshold = typeof item === 'number' ? item : (item as any)?.threshold;
+    const threshold = Number(rawThreshold);
+    if (!Number.isSafeInteger(threshold) || threshold < 1 || seen.has(threshold)) return [];
+    seen.add(threshold);
+    const reward = typeof item === 'object' && item !== null ? String((item as any).reward_label || '').trim() : '';
+    return [{ threshold, reward_label: reward.slice(0, 160) }];
+  }).sort((a, b) => a.threshold - b.threshold);
+}
 
 export function resolveSiteUrl(customUrl?: string): string {
   if (customUrl && typeof customUrl === 'string' && customUrl.trim()) {

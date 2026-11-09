@@ -34,9 +34,11 @@ export default function SquadHub({
 }: SquadHubProps) {
   const [feedbackQr, setFeedbackQr] = useState('');
   const [copiedReferral, setCopiedReferral] = useState(false);
+  const [savingReferralPreference, setSavingReferralPreference] = useState(false);
+  const [referralPreferenceError, setReferralPreferenceError] = useState('');
   const feedbackUrl = team?.feedbackToken && typeof window !== 'undefined' ? `${window.location.origin}/feedback?team=${team.feedbackToken}` : '';
   const squadRefCode = team?.referralCode || '';
-  const squadRefLink = team?.referralLink || (squadRefCode ? buildReferralLink(squadRefCode, typeof window !== 'undefined' ? window.location.origin : siteUrl) : '');
+  const squadRefLink = team?.referralLink || (squadRefCode ? buildReferralLink(squadRefCode, siteUrl) : '');
   const paidCount = team?.paidReferralCount ?? 0;
   useEffect(() => {
     if (feedbackEnabled && feedbackUrl) {
@@ -57,6 +59,25 @@ export default function SquadHub({
       onGoToDeliverables();
     } else if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('vayuthon:switch-tab', { detail: tab }));
+    }
+  };
+
+  const updatePublicReferralPreference = async (showInTopReferrers: boolean) => {
+    setSavingReferralPreference(true);
+    setReferralPreferenceError('');
+    try {
+      const response = await fetch(`${apiBase}/api/squad/referral-preference`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ showInTopReferrers }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not update this preference.');
+      onTeamUpdated?.();
+    } catch (err: any) {
+      setReferralPreferenceError(err.message || 'Could not update this preference.');
+    } finally {
+      setSavingReferralPreference(false);
     }
   };
 
@@ -348,6 +369,8 @@ export default function SquadHub({
                 </p>
               </div>
 
+              {team?.topReferrer && <span style={{ padding: '6px 10px', borderRadius: 999, background: '#FEF3C7', border: '1px solid #FCD34D', color: '#92400E', fontWeight: 800, fontSize: 12 }}>Top Referrer · {team.topReferrerThreshold}+</span>}
+
               {/* Paid Squads Referred Counter */}
               <div style={{
                 background: '#F8FAFC',
@@ -368,6 +391,16 @@ export default function SquadHub({
                 </div>
               </div>
             </div>
+
+            {team?.publicTopReferrersEnabled && (
+              <div style={{ marginTop: 12, padding: '12px 14px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 9 }}>
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9, fontSize: 12.5, color: '#334155', lineHeight: 1.45 }}>
+                  <input type="checkbox" checked={team.showInTopReferrers === true} disabled={savingReferralPreference} onChange={(event) => void updatePublicReferralPreference(event.target.checked)} style={{ marginTop: 2, accentColor: '#FF5500' }} />
+                  <span>Show our squad name and confirmed referral count in the public Top Referring Squads list. You can opt out at any time.</span>
+                </label>
+                {referralPreferenceError && <p role="alert" style={{ color: '#B91C1C', fontSize: 12, margin: '7px 0 0' }}>{referralPreferenceError}</p>}
+              </div>
+            )}
 
             <div style={{
               display: 'flex',

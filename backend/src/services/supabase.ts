@@ -7,6 +7,8 @@ import {
   detectSuspiciousPatterns,
   isValidReferralCodeFormat,
   DEFAULT_MILESTONE_THRESHOLDS,
+  DEFAULT_REFERRAL_MILESTONES,
+  normalizeReferralMilestones,
   DEFAULT_SITE_URL,
   type ReferredSquadRecord,
 } from '../../../shared/referrals.ts';
@@ -61,9 +63,23 @@ const isUUID = (val: unknown): val is string =>
   typeof val === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val);
 
+function generateAmbassadorDashboardToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
+}
+
+async function hashAmbassadorDashboardToken(token: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
+}
+
 // In-memory mock storage for local testing when Supabase keys are absent
 export const mockStorage = {
   ambassadors: [] as Array<Record<string, unknown>>,
+  ambassadorMilestoneEvents: [] as Array<Record<string, unknown>>,
+  referralExclusions: [] as Array<Record<string, unknown>>,
+  referralLeaderboardSnapshots: [] as Array<Record<string, unknown>>,
   collegeContactRequests: [] as any[],
   consentEvents: [] as ConsentEvent[],
   eventFeedback: [] as EventFeedbackRecord[],
@@ -98,7 +114,9 @@ export const mockStorage = {
     completing_payment_signal_enabled: false,
     referrals_enabled: true,
     referrals_contest_end_at: null as string | null,
-    referrals_milestone_thresholds: [5, 10, 20] as number[],
+    referrals_milestone_thresholds: DEFAULT_REFERRAL_MILESTONES.map((item) => ({ ...item })),
+    referrals_top_squad_threshold: 3,
+    public_top_referring_squads_enabled: false,
     min_team_size: 1,
     max_team_size: 5,
     allow_solo: true,
@@ -1463,6 +1481,7 @@ export class DatabaseService {
               referrer_type: liveReferrerType,
               referrer_id: liveReferrerId,
               referred_at: liveReferredAt,
+              show_in_top_referrers: Boolean((await this.getEventConfig(params.editionSlug).catch(() => null))?.public_top_referring_squads_enabled),
             })
             .eq('id', data.team_id);
         }
@@ -1540,6 +1559,7 @@ export class DatabaseService {
       captain_phone: params.captainPhone.trim(),
       status: params.fee <= 0 ? 'confirmed' : 'pending_payment',
       referral_code: squadReferralCode,
+      show_in_top_referrers: Boolean(capacityConfig.public_top_referring_squads_enabled),
       referred_by_code: referredByCode,
       referrer_type: referrerType,
       referrer_id: referrerId,
@@ -8272,6 +8292,140 @@ export class DatabaseService {
     return mockStorage.teams.find((t: any) => t.id === teamId) || null;
   }
 
+  async issueAmbassadorDashboardToken(ambassadorId: string) {
+    this.assertCanExecute();
+    const token = generateAmbassadorDashboardToken();
+    const tokenHash = await hashAmbassadorDashboardToken(token);
+    if (this.isLive && this.client) {
+      const { error } = await this.client.from('ambassadors').update({ dashboard_token_hash: tokenHash, updated_at: new Date().toISOString() }).eq('id', ambassadorId);
+      if (error) throw new Error(error.message);
+    } else {
+      const ambassador = mockStorage.ambassadors.find((item: any) => item.id === ambassadorId) as any;
+      if (!ambassador) throw new Error('Ambassador not found');
+      ambassador.dashboard_token_hash = tokenHash;
+    }
+    return token;
+  }
+
+  async getAmbassadorByDashboardToken(token: string, editionSlug = '2026') {
+    if (!token || token.length < 48 || token.length > 128) return null;
+    const tokenHash = await hashAmbassadorDashboardToken(token);
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('ambassadors').select('id,edition_slug,name,type,college,referral_code,status,dashboard_token_hash').eq('edition_slug', editionSlug).eq('dashboard_token_hash', tokenHash).eq('status', 'approved').maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    return mockStorage.ambassadors.find((item: any) => item.edition_slug === editionSlug && item.dashboard_token_hash === tokenHash && item.status === 'approved') || null;
+  }
+
+  async getAmbassadorDashboard(token: string, editionSlug = '2026') {
+    const ambassador = await this.getAmbassadorByDashboardToken(token, editionSlug);
+    if (!ambassador) return null;
+    const config = await this.getEventConfig(editionSlug).catch(() => null);
+    const milestones = normalizeReferralMilestones(config?.referrals_milestone_thresholds);
+    const qualified = ambassador.referral_code ? await this.getQualifiedReferrals(ambassador.referral_code, config?.referrals_contest_end_at, editionSlug) : [];
+    const paidCount = qualified.length;
+    const board = await this.getAmbassadorLeaderboard(editionSlug);
+    const rows = ambassador.type === 'influencer' ? board.influencers : board.studentAmbassadors;
+    const rank = rows.find((row: any) => row.id === ambassador.id)?.rank ?? null;
+    const nextMilestone = milestones.find((item) => item.threshold > paidCount) || null;
+    const siteUrl = this.publicSiteUrl || DEFAULT_SITE_URL;
+    return {
+      referralCode: ambassador.referral_code,
+      referralLink: buildReferralLink(ambassador.referral_code, siteUrl),
+      paidCount,
+      rank,
+      category: ambassador.type,
+      milestones: milestones.map((item) => ({ ...item, reached: paidCount >= item.threshold })),
+      nextMilestone: nextMilestone ? { ...nextMilestone, squadsAway: nextMilestone.threshold - paidCount } : null,
+      contestEndAt: config?.referrals_contest_end_at || null,
+    };
+  }
+
+  async processAmbassadorMilestonesForTeam(teamId: string) {
+    this.assertCanExecute();
+    let team: any;
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('teams').select('id,edition_slug,referred_by_code,referrer_type,referrer_id').eq('id', teamId).maybeSingle();
+      if (error) throw new Error(error.message);
+      team = data;
+    } else team = mockStorage.teams.find((item: any) => item.id === teamId);
+    if (!team || !['student_ambassador', 'influencer'].includes(team.referrer_type || '') || !team.referred_by_code) return [];
+
+    let ambassador: any;
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('ambassadors').select('id,name,email,type,referral_code,status').eq('id', team.referrer_id).eq('status', 'approved').maybeSingle();
+      if (error) throw new Error(error.message);
+      ambassador = data;
+    } else ambassador = mockStorage.ambassadors.find((item: any) => item.id === team.referrer_id && item.status === 'approved');
+    if (!ambassador) return [];
+
+    const config = await this.getEventConfig(team.edition_slug || '2026').catch(() => null);
+    const milestones = normalizeReferralMilestones(config?.referrals_milestone_thresholds);
+    const count = (await this.getQualifiedReferrals(ambassador.referral_code, config?.referrals_contest_end_at, team.edition_slug || '2026')).length;
+    const created: any[] = [];
+    for (const milestone of milestones.filter((item) => count >= item.threshold)) {
+      if (this.isLive && this.client) {
+        const { data, error } = await this.client.from('ambassador_milestone_events').upsert({ ambassador_id: ambassador.id, threshold: milestone.threshold }, { onConflict: 'ambassador_id,threshold', ignoreDuplicates: true }).select('id,ambassador_id,threshold,reached_at,email_status').maybeSingle();
+        if (error) throw new Error(error.message);
+        if (data) created.push({ ...data, reward_label: milestone.reward_label });
+      } else {
+        const existing = mockStorage.ambassadorMilestoneEvents.find((item: any) => item.ambassador_id === ambassador.id && item.threshold === milestone.threshold);
+        if (!existing) {
+          const event = { id: crypto.randomUUID(), ambassador_id: ambassador.id, threshold: milestone.threshold, reached_at: new Date().toISOString(), email_status: 'pending', email_error: null, email_sent_at: null, reward_given: false, reward_given_at: null, reward_given_by: null };
+          mockStorage.ambassadorMilestoneEvents.push(event);
+          created.push({ ...event, reward_label: milestone.reward_label });
+        }
+      }
+    }
+    return created.map((event) => ({ ambassador: { id: ambassador.id, name: ambassador.name, email: ambassador.email, type: ambassador.type }, event, paidCount: count, editionSlug: team.edition_slug || '2026' }));
+  }
+
+  async updateAmbassadorMilestoneEmailStatus(eventId: string, status: 'sent' | 'failed', error?: string | null) {
+    const patch = { email_status: status, email_error: error || null, email_sent_at: status === 'sent' ? new Date().toISOString() : null };
+    if (this.isLive && this.client) {
+      const { data, error: updateError } = await this.client.from('ambassador_milestone_events').update(patch).eq('id', eventId).select().single();
+      if (updateError) throw new Error(updateError.message);
+      return data;
+    }
+    const event = mockStorage.ambassadorMilestoneEvents.find((item: any) => item.id === eventId) as any;
+    if (event) Object.assign(event, patch);
+    return event;
+  }
+
+  async getAmbassadorMilestoneEvents(editionSlug = '2026') {
+    let events: any[] = [];
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('ambassador_milestone_events').select('*, ambassadors!inner(id,edition_slug,name,email,phone,type,college,referral_code)').eq('ambassadors.edition_slug', editionSlug).order('threshold', { ascending: true });
+      if (error) throw new Error(error.message);
+      events = data || [];
+    } else {
+      const ambassadorById = new Map(mockStorage.ambassadors.filter((item: any) => item.edition_slug === editionSlug).map((item: any) => [item.id, item]));
+      events = mockStorage.ambassadorMilestoneEvents.flatMap((event: any) => {
+        const ambassador = ambassadorById.get(event.ambassador_id);
+        return ambassador ? [{ ...event, ambassadors: ambassador }] : [];
+      });
+    }
+    return Promise.all(events.map(async (event) => {
+      const ambassador = event.ambassadors;
+      const qualified = await this.getQualifiedReferrals(ambassador.referral_code || '', null, editionSlug);
+      return { ...event, ambassador, stillQualifies: qualified.length >= Number(event.threshold), noLongerQualifies: qualified.length < Number(event.threshold) };
+    }));
+  }
+
+  async setAmbassadorMilestoneReward(eventId: string, given: boolean, actor: string) {
+    const patch = { reward_given: given, reward_given_at: given ? new Date().toISOString() : null, reward_given_by: given ? actor : null };
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('ambassador_milestone_events').update(patch).eq('id', eventId).select().single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const event = mockStorage.ambassadorMilestoneEvents.find((item: any) => item.id === eventId) as any;
+    if (!event) throw new Error('Milestone event not found');
+    Object.assign(event, patch);
+    return event;
+  }
+
   async resolveReferralCode(
     code: string,
     captainEmail?: string,
@@ -8402,6 +8556,14 @@ export class DatabaseService {
           .in('team_id', teamIds);
 
         payments = payData || [];
+      const { data: excludedData, error: excludedError } = await this.client
+        .from('referral_exclusions')
+        .select('team_id')
+        .in('team_id', teamIds)
+        .is('restored_at', null);
+      if (excludedError) throw new Error(excludedError.message);
+      const excludedIds = new Set((excludedData || []).map((row: any) => row.team_id));
+      qualifyingTeams = qualifyingTeams.filter((team) => !excludedIds.has(team.id));
       }
     } else {
       qualifyingTeams = mockStorage.teams.filter(
@@ -8412,7 +8574,10 @@ export class DatabaseService {
       );
 
       const teamIds = new Set(qualifyingTeams.map((t: any) => t.id));
-      payments = mockStorage.payments.filter((p: any) => teamIds.has(p.team_id));
+      const excludedIds = new Set(mockStorage.referralExclusions.filter((row: any) => !row.restored_at && teamIds.has(row.team_id)).map((row: any) => row.team_id));
+      qualifyingTeams = qualifyingTeams.filter((team: any) => !excludedIds.has(team.id));
+      const eligibleTeamIds = new Set(qualifyingTeams.map((t: any) => t.id));
+      payments = mockStorage.payments.filter((p: any) => eligibleTeamIds.has(p.team_id));
     }
 
     const contestEndTime = contestEndAt ? new Date(contestEndAt).getTime() : null;
@@ -8495,8 +8660,11 @@ export class DatabaseService {
     type: 'student_ambassador' | 'influencer';
     socialHandles?: Record<string, string>;
     audienceSize?: string;
+    termsAccepted?: boolean;
+    termsVersion?: string;
   }) {
     this.assertCanExecute();
+    if (params.termsAccepted === false) throw new Error('Contest rules acceptance is required.');
     const edition = params.editionSlug || '2026';
     const cleanEmail = params.email.toLowerCase().trim();
     const cleanPhone = params.phone.trim();
@@ -8525,6 +8693,8 @@ export class DatabaseService {
           type: params.type,
           social_handles: params.socialHandles || {},
           audience_size: params.audienceSize?.trim() || null,
+          terms_accepted_at: params.termsAccepted === true ? new Date().toISOString() : null,
+          terms_version: params.termsAccepted === true ? params.termsVersion || '2026-11-09-v1' : null,
           status: 'pending',
           email_status: 'pending',
           email_error: null,
@@ -8555,6 +8725,8 @@ export class DatabaseService {
       type: params.type,
       social_handles: params.socialHandles || {},
       audience_size: params.audienceSize?.trim() || null,
+      terms_accepted_at: params.termsAccepted === true ? new Date().toISOString() : null,
+      terms_version: params.termsAccepted === true ? params.termsVersion || '2026-11-09-v1' : null,
       status: 'pending',
       referral_code: null,
       notes: null,
@@ -8569,16 +8741,16 @@ export class DatabaseService {
     return record;
   }
 
-  async getAmbassadorLeaderboard(editionSlug: string = '2026') {
+  async getAmbassadorLeaderboard(editionSlug: string = '2026', options: { ignoreSnapshot?: boolean } = {}) {
     const config = await this.getEventConfig(editionSlug).catch(() => null);
     const contestEndAt = config?.referrals_contest_end_at || null;
-    const milestoneThresholds = config?.referrals_milestone_thresholds || DEFAULT_MILESTONE_THRESHOLDS;
+    const milestones = normalizeReferralMilestones(config?.referrals_milestone_thresholds);
 
     let ambassadors: any[] = [];
     if (this.isLive && this.client) {
       const { data } = await this.client
         .from('ambassadors')
-        .select('*')
+        .select('id,name,college,type,referral_code,created_at')
         .eq('edition_slug', editionSlug)
         .eq('status', 'approved');
       ambassadors = data || [];
@@ -8603,6 +8775,7 @@ export class DatabaseService {
           paidCount,
           nthPaymentAt,
           createdAt: amb.created_at,
+          milestoneBadges: milestones.filter((milestone) => paidCount >= milestone.threshold).map((milestone) => ({ threshold: milestone.threshold, rewardLabel: milestone.reward_label })),
         };
       })
     );
@@ -8635,20 +8808,145 @@ export class DatabaseService {
     const sortedInfluencers = sortAmbassadors(influencersRaw);
 
     const formatLeaderboardRows = (list: typeof sortedStudents) =>
-      list.slice(0, 10).map((item, index) => ({
+      list.map((item, index) => ({
         rank: index + 1,
         id: item.id,
         name: item.name,
         college: item.college,
         paidCount: item.paidCount,
+        milestoneBadges: item.milestoneBadges,
+        tieBreakTimestamp: item.nthPaymentAt,
       }));
 
+    let studentRows = formatLeaderboardRows(sortedStudents);
+    let influencerRows = formatLeaderboardRows(sortedInfluencers);
+    let finalized = false;
+    if (!options.ignoreSnapshot && contestEndAt && new Date(contestEndAt).getTime() <= Date.now()) {
+      for (const [category, key] of [['student_ambassador', 'student'], ['influencer', 'influencer']] as const) {
+        let snapshot: any = null;
+        if (this.isLive && this.client) {
+          const { data } = await this.client.from('referral_leaderboard_snapshots').select('ranked_rows').eq('edition_slug', editionSlug).eq('category', category).order('taken_at', { ascending: false }).limit(1).maybeSingle();
+          snapshot = data;
+        } else {
+          snapshot = mockStorage.referralLeaderboardSnapshots.filter((row: any) => row.edition_slug === editionSlug && row.category === category).sort((a: any, b: any) => String(b.taken_at).localeCompare(String(a.taken_at)))[0];
+        }
+        if (Array.isArray(snapshot?.ranked_rows)) {
+          const rows = snapshot.ranked_rows.map((row: any) => ({ id: row.ambassadorId, rank: row.rank, name: row.displayName, college: row.college, paidCount: row.paidCount, milestoneBadges: row.milestoneBadges || [] }));
+          finalized = true;
+          if (key === 'student') studentRows = rows;
+          else influencerRows = rows;
+        }
+      }
+    }
+
     return {
-      studentAmbassadors: formatLeaderboardRows(sortedStudents),
-      influencers: formatLeaderboardRows(sortedInfluencers),
+      studentAmbassadors: studentRows,
+      influencers: influencerRows,
+      approvedAmbassadorCount: scoredAmbassadors.length,
+      paidReferralCount: scoredAmbassadors.reduce((total, ambassador) => total + ambassador.paidCount, 0),
       contestEndAt,
-      milestoneThresholds,
+      milestoneThresholds: milestones,
+      finalized,
     };
+  }
+
+  async freezeAmbassadorStandings(editionSlug: string, takenBy: string) {
+    this.assertCanExecute();
+    const board = await this.getAmbassadorLeaderboard(editionSlug, { ignoreSnapshot: true });
+    const entries = [
+      { category: 'student_ambassador', rows: board.studentAmbassadors },
+      { category: 'influencer', rows: board.influencers },
+    ];
+    const now = new Date().toISOString();
+    const records = entries.map((entry) => ({
+      edition_slug: editionSlug,
+      taken_at: now,
+      taken_by: takenBy,
+      category: entry.category,
+      ranked_rows: entry.rows.map((row: any) => ({ rank: row.rank, ambassadorId: row.id, displayName: row.name, college: row.college, paidCount: row.paidCount, tieBreakTimestamp: row.tieBreakTimestamp || null, milestoneBadges: row.milestoneBadges || [] })),
+    }));
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('referral_leaderboard_snapshots').insert(records).select();
+      if (error) throw new Error(error.message);
+      return data || [];
+    }
+    const snapshots = records.map((record) => ({ id: crypto.randomUUID(), ...record }));
+    mockStorage.referralLeaderboardSnapshots.push(...snapshots);
+    return snapshots;
+  }
+
+  async listReferralLeaderboardSnapshots(editionSlug = '2026') {
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('referral_leaderboard_snapshots').select('id,edition_slug,taken_at,taken_by,category').eq('edition_slug', editionSlug).order('taken_at', { ascending: false });
+      if (error) throw new Error(error.message);
+      return data || [];
+    }
+    return mockStorage.referralLeaderboardSnapshots.filter((row: any) => row.edition_slug === editionSlug).sort((a: any, b: any) => String(b.taken_at).localeCompare(String(a.taken_at)));
+  }
+
+  async setReferralExclusion(teamId: string, reason: string, actor: string, excluded = true) {
+    this.assertCanExecute();
+    const cleanReason = reason.trim();
+    if (excluded && !cleanReason) throw new Error('A reason is required to exclude a referral.');
+    const now = new Date().toISOString();
+    if (this.isLive && this.client) {
+      if (excluded) {
+        const { data, error } = await this.client.from('referral_exclusions').upsert({ team_id: teamId, reason: cleanReason, excluded_by: actor, excluded_at: now, restored_by: null, restored_at: null }, { onConflict: 'team_id' }).select().single();
+        if (error) throw new Error(error.message);
+        return data;
+      }
+      const { data, error } = await this.client.from('referral_exclusions').update({ restored_by: actor, restored_at: now }).eq('team_id', teamId).is('restored_at', null).select().maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const record = mockStorage.referralExclusions.find((item: any) => item.team_id === teamId);
+    if (excluded) {
+      if (record) Object.assign(record, { reason: cleanReason, excluded_by: actor, excluded_at: now, restored_by: null, restored_at: null });
+      else mockStorage.referralExclusions.push({ id: crypto.randomUUID(), team_id: teamId, reason: cleanReason, excluded_by: actor, excluded_at: now, restored_by: null, restored_at: null });
+      return mockStorage.referralExclusions.find((item: any) => item.team_id === teamId);
+    }
+    if (record && !record.restored_at) Object.assign(record, { restored_by: actor, restored_at: now });
+    return record || null;
+  }
+
+  async getReferralExclusionRecords(editionSlug = '2026') {
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('referral_exclusions').select('id,team_id,reason,excluded_by,excluded_at,restored_by,restored_at,teams!inner(id,edition_slug,team_name,public_id,referred_by_code,referrer_type)').eq('teams.edition_slug', editionSlug).is('restored_at', null).order('excluded_at', { ascending: false });
+      if (error) throw new Error(error.message);
+      return data || [];
+    }
+    const teams = new Map(mockStorage.teams.filter((team: any) => team.edition_slug === editionSlug).map((team: any) => [team.id, team]));
+    return mockStorage.referralExclusions.flatMap((record: any) => {
+      const team = teams.get(record.team_id);
+      return team && !record.restored_at ? [{ ...record, teams: { id: team.id, edition_slug: team.edition_slug, team_name: team.team_name, public_id: team.public_id, referred_by_code: team.referred_by_code, referrer_type: team.referrer_type } }] : [];
+    });
+  }
+
+  async setSquadPublicReferralPreference(teamId: string, visible: boolean) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('teams').update({ show_in_top_referrers: Boolean(visible) }).eq('id', teamId).select('id,show_in_top_referrers').single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const team = mockStorage.teams.find((row: any) => row.id === teamId) as any;
+    if (!team) throw new Error('Squad not found');
+    team.show_in_top_referrers = Boolean(visible);
+    return { id: team.id, show_in_top_referrers: team.show_in_top_referrers };
+  }
+
+  async getTopReferringSquads(editionSlug = '2026') {
+    const config = await this.getEventConfig(editionSlug).catch(() => null);
+    if (!config?.public_top_referring_squads_enabled) return { enabled: false, threshold: config?.referrals_top_squad_threshold || 3, squads: [] };
+    let teams: any[] = [];
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('teams').select('id,team_name,referral_code,show_in_top_referrers').eq('edition_slug', editionSlug).eq('show_in_top_referrers', true).not('referral_code', 'is', null);
+      if (error) throw new Error(error.message);
+      teams = data || [];
+    } else teams = mockStorage.teams.filter((item: any) => item.edition_slug === editionSlug && item.show_in_top_referrers === true && item.referral_code);
+    const squads = await Promise.all(teams.map(async (team) => ({ teamName: team.team_name, paidCount: (await this.getQualifiedReferrals(team.referral_code, config?.referrals_contest_end_at, editionSlug)).length })));
+    const threshold = Math.max(1, Number(config.referrals_top_squad_threshold) || 3);
+    return { enabled: true, threshold, squads: squads.filter((squad) => squad.paidCount >= threshold).sort((a, b) => b.paidCount - a.paidCount || a.teamName.localeCompare(b.teamName)).slice(0, 10) };
   }
 
   async getAllAmbassadors(editionSlug: string = '2026') {
@@ -8670,6 +8968,7 @@ export class DatabaseService {
     const config = await this.getEventConfig(editionSlug).catch(() => null);
     const contestCutoff = config?.referrals_contest_end_at || null;
     const siteUrl = this.publicSiteUrl || DEFAULT_SITE_URL;
+    const milestoneEvents = await this.getAmbassadorMilestoneEvents(editionSlug);
 
     return Promise.all(
       ambassadors.map(async (amb: any) => {
@@ -8691,8 +8990,9 @@ export class DatabaseService {
 
         const suspiciousFlags = detectSuspiciousPatterns(referredSquads);
 
+        const { dashboard_token_hash: _dashboardTokenHash, ...safeAmbassador } = amb;
         return {
-          ...amb,
+          ...safeAmbassador,
           email_status: amb.email_status || 'pending',
           email_error: amb.email_error || null,
           email_sent_at: amb.email_sent_at || null,
@@ -8700,6 +9000,7 @@ export class DatabaseService {
           referralLink: amb.referral_code ? buildReferralLink(amb.referral_code, siteUrl) : null,
           referredSquads,
           suspiciousFlags,
+          milestoneEvents: milestoneEvents.filter((event: any) => event.ambassador_id === amb.id).map((event: any) => ({ id: event.id, threshold: event.threshold, reachedAt: event.reached_at, emailStatus: event.email_status, emailError: event.email_error, emailSentAt: event.email_sent_at, stillQualifies: event.stillQualifies, noLongerQualifies: event.noLongerQualifies, rewardLabel: normalizeReferralMilestones(config?.referrals_milestone_thresholds).find((milestone) => milestone.threshold === Number(event.threshold))?.reward_label || '', rewardGiven: event.reward_given, rewardGivenAt: event.reward_given_at, rewardGivenBy: event.reward_given_by })),
         };
       })
     );
@@ -8707,7 +9008,7 @@ export class DatabaseService {
 
   async updateAmbassadorStatus(
     id: string,
-    action: 'approved' | 'rejected',
+    action: 'approved' | 'rejected' | 'suspended' | 'disqualified',
     options?: { customCode?: string; notes?: string }
   ) {
     this.assertCanExecute();
@@ -8721,6 +9022,9 @@ export class DatabaseService {
     }
 
     if (!current) throw new Error(`Ambassador not found: ${id}`);
+    if ((action === 'suspended' || action === 'disqualified') && !options?.notes?.trim()) {
+      throw new Error('A reason is required to suspend or disqualify an ambassador.');
+    }
 
     let referralCode = current.referral_code;
     if (action === 'approved' && !referralCode) {
@@ -8739,6 +9043,7 @@ export class DatabaseService {
       status: action,
       referral_code: referralCode,
       notes: options?.notes !== undefined ? options.notes : current.notes,
+      status_reason: action === 'suspended' || action === 'disqualified' ? options?.notes?.trim() : null,
       reviewed_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -8796,22 +9101,34 @@ export class DatabaseService {
   async getReferralsOverview(editionSlug: string = '2026') {
     const config = await this.getEventConfig(editionSlug);
     const ambassadors = await this.getAllAmbassadors(editionSlug);
+    const snapshots = await this.listReferralLeaderboardSnapshots(editionSlug);
 
     let allTeams: any[] = [];
     if (this.isLive && this.client) {
       const { data } = await this.client
         .from('teams')
-        .select('id, team_name, referrer_type, referred_by_code, status')
+        .select('id, team_name, referrer_type, referred_by_code, status, payments(status,amount,verified_at,created_at)')
         .eq('edition_slug', editionSlug)
         .in('status', ['confirmed', 'checked_in']);
       allTeams = data || [];
+      const ids = allTeams.filter((team: any) => team.referred_by_code).map((team: any) => team.id);
+      const { data: exclusions } = ids.length ? await this.client.from('referral_exclusions').select('team_id').in('team_id', ids).is('restored_at', null) : { data: [] };
+      const excludedIds = new Set((exclusions || []).map((row: any) => row.team_id));
+      allTeams = allTeams.filter((team: any) => !excludedIds.has(team.id));
     } else {
-      allTeams = mockStorage.teams.filter(
-        (t: any) => t.edition_slug === editionSlug && ['confirmed', 'checked_in'].includes(t.status)
-      );
+      allTeams = mockStorage.teams.filter((t: any) => t.edition_slug === editionSlug && ['confirmed', 'checked_in'].includes(t.status) && !mockStorage.referralExclusions.some((x: any) => x.team_id === t.id && !x.restored_at)).map((team: any) => ({ ...team, payments: mockStorage.payments.filter((payment: any) => payment.team_id === team.id) }));
     }
 
-    const referredPaidTeams = allTeams.filter((t) => t.referred_by_code);
+    const cutoff = config.referrals_contest_end_at ? new Date(config.referrals_contest_end_at).getTime() : null;
+    const referredPaidTeams = allTeams.filter((team: any) => {
+      if (!team.referred_by_code) return false;
+      const payments = team.payments || [];
+      if (payments.some((payment: any) => ['refunded', 'cancelled', 'chargeback'].includes(payment.status) || payment.refunded === true)) return false;
+      const payment = payments.find((item: any) => item.status === 'success' && Number(item.amount) > 0);
+      if (!payment) return false;
+      const paidAt = new Date(payment.verified_at || payment.created_at || team.created_at).getTime();
+      return cutoff === null || Number.isNaN(cutoff) || paidAt <= cutoff;
+    });
     const totalSquadReferrals = referredPaidTeams.filter((t) => t.referrer_type === 'squad').length;
     const totalAmbassadorReferrals = referredPaidTeams.filter((t) =>
       ['student_ambassador', 'influencer'].includes(t.referrer_type)
@@ -8823,7 +9140,9 @@ export class DatabaseService {
       config: {
         referrals_enabled: config.referrals_enabled !== false,
         referrals_contest_end_at: config.referrals_contest_end_at || null,
-        referrals_milestone_thresholds: config.referrals_milestone_thresholds || DEFAULT_MILESTONE_THRESHOLDS,
+        referrals_milestone_thresholds: normalizeReferralMilestones(config.referrals_milestone_thresholds),
+        referrals_top_squad_threshold: Math.max(1, Number(config.referrals_top_squad_threshold) || 3),
+        public_top_referring_squads_enabled: config.public_top_referring_squads_enabled === true,
       },
       stats: {
         totalPaidSquadsReferred: referredPaidTeams.length,
@@ -8833,8 +9152,13 @@ export class DatabaseService {
         ambassadorsApproved: ambassadors.filter((a) => a.status === 'approved').length,
         ambassadorsPending: ambassadors.filter((a) => a.status === 'pending').length,
         ambassadorsRejected: ambassadors.filter((a) => a.status === 'rejected').length,
+        ambassadorsSuspended: ambassadors.filter((a) => a.status === 'suspended').length,
+        ambassadorsDisqualified: ambassadors.filter((a) => a.status === 'disqualified').length,
       },
       suspiciousFlags: [...new Set(allSuspiciousFlags)],
+      hasFinalSnapshot: snapshots.length > 0,
+      needsFinalSnapshot: Boolean(config.referrals_contest_end_at && new Date(config.referrals_contest_end_at).getTime() <= Date.now() && snapshots.length === 0),
+      snapshotHistory: snapshots,
     };
   }
 
@@ -8843,7 +9167,9 @@ export class DatabaseService {
     updates: {
       referrals_enabled?: boolean;
       referrals_contest_end_at?: string | null;
-      referrals_milestone_thresholds?: number[];
+      referrals_milestone_thresholds?: Array<number | { threshold: number; reward_label?: string }>;
+      referrals_top_squad_threshold?: number;
+      public_top_referring_squads_enabled?: boolean;
     }
   ) {
     this.assertCanExecute();
@@ -8855,8 +9181,12 @@ export class DatabaseService {
       patch.referrals_contest_end_at = updates.referrals_contest_end_at;
     }
     if (updates.referrals_milestone_thresholds !== undefined) {
-      patch.referrals_milestone_thresholds = updates.referrals_milestone_thresholds;
+      const normalized = normalizeReferralMilestones(updates.referrals_milestone_thresholds);
+      if (!normalized.length) throw new Error('At least one valid referral milestone is required.');
+      patch.referrals_milestone_thresholds = normalized;
     }
+    if (updates.referrals_top_squad_threshold !== undefined) patch.referrals_top_squad_threshold = Math.max(1, Math.floor(Number(updates.referrals_top_squad_threshold) || 3));
+    if (updates.public_top_referring_squads_enabled !== undefined) patch.public_top_referring_squads_enabled = Boolean(updates.public_top_referring_squads_enabled);
 
     if (this.isLive && this.client) {
       const { data, error } = await this.client

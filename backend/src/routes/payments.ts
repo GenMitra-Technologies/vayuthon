@@ -17,7 +17,8 @@ async function dispatchConfirmationEmailSafe(env: any, db: DatabaseService, team
         captainName: team.captain_name,
         referralCode: team.referral_code,
         fee: fee > 0 ? fee : 999,
-      });
+      }).catch((err) => console.warn('[Payments] Confirmation email failed non-critically:', err));
+      await reminderService.dispatchAmbassadorMilestones(team.id);
     }
   } catch (err) {
     console.warn('[Payments] Confirmation email dispatch failed non-critically:', err);

@@ -13,6 +13,7 @@ import {
 } from '../types/index.ts';
 import { RegisterTeamInputSchema } from '../types/index.ts';
 import { PaymentService } from '../services/payment-service.ts';
+import { ReminderService } from '../services/reminder-service.ts';
 
 export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -20,8 +21,8 @@ export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'judge', 'mentor', 'coordinator', 'volunteer', 'onboarder']));
 
 const teamSelects = {
-  overview: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, created_at',
-  team: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
+  overview: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at',
+  team: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
   payment: 'id, public_id, team_name, status, table_number, referral_code, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
   submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, submissions(*)',
 } as const;
@@ -58,6 +59,10 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
     referralCode: referralStats?.referralCode || team.referral_code || null,
     referralLink: referralStats?.referralLink || null,
     paidReferralCount: referralStats?.paidReferralCount ?? 0,
+    topReferrer: (referralStats?.paidReferralCount ?? 0) >= Math.max(1, Number(config?.referrals_top_squad_threshold) || 3),
+    topReferrerThreshold: Math.max(1, Number(config?.referrals_top_squad_threshold) || 3),
+    publicTopReferrersEnabled: config?.public_top_referring_squads_enabled === true,
+    showInTopReferrers: team.show_in_top_referrers === true,
     feedbackToken: team.feedback_token,
     participants: team.participants?.map((p: any) => ({
       id: p.id,
@@ -108,6 +113,20 @@ squadRouter.get('/overview', (c) => getWorkspaceTeam(c, 'overview'));
 squadRouter.get('/team', (c) => getWorkspaceTeam(c, 'team'));
 squadRouter.get('/payment', (c) => getWorkspaceTeam(c, 'payment'));
 squadRouter.get('/submission', (c) => getWorkspaceTeam(c, 'submission'));
+
+squadRouter.patch('/referral-preference', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  let body: any;
+  try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload' }, 400); }
+  if (typeof body.showInTopReferrers !== 'boolean') return c.json({ success: false, error: 'showInTopReferrers must be true or false' }, 400);
+  const team = await db.getTeamForUser(user.id, user.email, 'id,edition_slug');
+  if (!team) return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
+  try {
+    const preference = await db.setSquadPublicReferralPreference(team.id, body.showInTopReferrers);
+    return c.json({ success: true, showInTopReferrers: preference.show_in_top_referrers });
+  } catch (err: any) { return c.json({ success: false, error: err.message }, 400); }
+});
 
 // Loaded only when the captain opens the gateway picker. Keeping this separate
 // avoids adding event-config reads to every Payment Status page load.
@@ -198,11 +217,12 @@ squadRouter.post('/payment/retry', async (c) => {
         return c.json({ success: false, error: 'The Razorpay order currency does not match the stored payment.' }, 409);
       }
       if (existingOrder.status === 'paid') {
-        await db.markPaymentSuccess({
+        const paymentResult = await db.markPaymentSuccess({
           orderId: targetPayment.order_id,
           capturedAmountSubunits: existingOrder.amountPaidSubunits || existingOrder.amountSubunits,
           capturedCurrency: existingOrder.currency,
         });
+        if (!paymentResult.duplicate) await new ReminderService(c.env).dispatchAmbassadorMilestones(team.id);
         return c.json({ success: true, status: 'confirmed', alreadyPaid: true });
       }
       if (existingOrder.status !== 'created' && existingOrder.status !== 'attempted') {
@@ -229,11 +249,12 @@ squadRouter.post('/payment/retry', async (c) => {
     if (targetProvider === 'cashfree' && targetPayment) {
       const existingOrder = await paymentService.getCashfreeOrder(targetPayment.order_id);
       if (existingOrder?.status === 'PAID') {
-      await db.markPaymentSuccess({
+      const paymentResult = await db.markPaymentSuccess({
         orderId: targetPayment.order_id,
         capturedAmountSubunits: existingOrder.amount ? Math.round(existingOrder.amount * 100) : undefined,
         capturedCurrency: existingOrder.currency || undefined,
       });
+      if (!paymentResult.duplicate) await new ReminderService(c.env).dispatchAmbassadorMilestones(team.id);
       return c.json({ success: true, status: 'confirmed', alreadyPaid: true });
       }
 

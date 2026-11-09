@@ -44,7 +44,7 @@ export default function RegistrationSuccess({
           if (data.success && data.referralCode) {
             setReferralInfo({
               referralCode: data.referralCode,
-              referralLink: data.referralLink || buildReferralLink(data.referralCode, typeof window !== 'undefined' ? window.location.origin : siteUrl),
+              referralLink: data.referralLink || buildReferralLink(data.referralCode, siteUrl),
             });
           }
         })

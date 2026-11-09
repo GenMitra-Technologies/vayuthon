@@ -83,6 +83,10 @@ export interface TeamData {
   referralCode?: string;
   referralLink?: string;
   paidReferralCount?: number;
+  topReferrer?: boolean;
+  topReferrerThreshold?: number;
+  publicTopReferrersEnabled?: boolean;
+  showInTopReferrers?: boolean;
 }
 
 export interface MentorTeam {

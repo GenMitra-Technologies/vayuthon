@@ -16,6 +16,7 @@ import {
   generateSquadReferralCode,
   generateAmbassadorCode,
   calculateMilestones,
+  normalizeReferralMilestones,
   detectSuspiciousPatterns,
 } from '../../shared/referrals.ts';
 
@@ -72,6 +73,26 @@ test('Milestone calculations evaluate thresholds accurately', () => {
   assert.equal(milestones[2].target, 20);
   assert.equal(milestones[2].reached, false);
   assert.equal(milestones[2].remaining, 13);
+});
+
+test('Legacy numeric milestone settings normalize to blank reward labels', () => {
+  assert.deepEqual(normalizeReferralMilestones([5, 10, 20]), [
+    { threshold: 5, reward_label: '' },
+    { threshold: 10, reward_label: '' },
+    { threshold: 20, reward_label: '' },
+  ]);
+  assert.deepEqual(normalizeReferralMilestones([{ threshold: 3, reward_label: 'Badge' }]), [{ threshold: 3, reward_label: 'Badge' }]);
+});
+
+test('Squad and registration success referral links use the configured site URL, never the current browser origin', () => {
+  const squadHub = fs.readFileSync(path.join(frontendRoot, 'src/components/dashboard/sidebar/SquadHub.tsx'), 'utf8');
+  const success = fs.readFileSync(path.join(frontendRoot, 'src/components/registration/RegistrationSuccess.tsx'), 'utf8');
+  const privateDashboard = fs.readFileSync(path.join(frontendRoot, 'src/components/ambassadors/AmbassadorDashboard.tsx'), 'utf8');
+  assert.match(squadHub, /buildReferralLink\(squadRefCode, siteUrl\)/);
+  assert.match(success, /buildReferralLink\(data\.referralCode, siteUrl\)/);
+  assert.doesNotMatch(squadHub, /buildReferralLink\([^\n]*window\.location\.origin/);
+  assert.doesNotMatch(success, /buildReferralLink\([^\n]*window\.location\.origin/);
+  assert.match(privateDashboard, /data\.referralLink/);
 });
 
 test('Suspicious pattern detection flags shared payers, phones and private email domains', () => {

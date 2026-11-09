@@ -29,12 +29,17 @@ test.beforeEach(() => {
   mockStorage.participants = [];
   mockStorage.payments = [];
   mockStorage.ambassadors = [];
+  mockStorage.ambassadorMilestoneEvents = [];
+  mockStorage.referralExclusions = [];
+  mockStorage.referralLeaderboardSnapshots = [];
   mockStorage.sentEmails = [];
   mockStorage.config.status = 'REGISTRATION_OPEN';
   mockStorage.config.public_checkout_enabled = true;
   mockStorage.config.referrals_enabled = true;
   mockStorage.config.referrals_contest_end_at = null;
   mockStorage.config.referrals_milestone_thresholds = [5, 10, 20];
+  mockStorage.config.referrals_top_squad_threshold = 3;
+  mockStorage.config.public_top_referring_squads_enabled = false;
   mockStorage.config.squad_registration_limit = null;
   mockStorage.config.registration_fee = 999.0;
   mockStorage.config.enabled_payment_gateways = ['razorpay', 'cashfree'];
@@ -564,6 +569,7 @@ test('HTTP Routes: /api/ambassadors/apply and /api/ambassadors/leaderboard', asy
         phone: '9848022338',
         college: 'Bapatla Engineering College',
         type: 'student_ambassador',
+        termsAccepted: true,
         audienceSize: '1,500 students',
       }),
     }),
@@ -673,7 +679,7 @@ test('Admin Routes: /api/admin/referrals/overview, ambassadors, config patch, an
       headers: adminHeaders,
       body: JSON.stringify({
         referrals_enabled: false,
-        referrals_milestone_thresholds: [10, 25, 50],
+        referrals_milestone_thresholds: [{ threshold: 10, reward_label: '' }, { threshold: 25, reward_label: 'Creator kit' }, { threshold: 50, reward_label: '' }],
       }),
     }),
     testEnv
@@ -681,7 +687,7 @@ test('Admin Routes: /api/admin/referrals/overview, ambassadors, config patch, an
   assert.equal(patchRes.status, 200);
   const patchJson = await patchRes.json();
   assert.equal(patchJson.config.referrals_enabled, false);
-  assert.deepEqual(patchJson.config.referrals_milestone_thresholds, [10, 25, 50]);
+  assert.deepEqual(patchJson.config.referrals_milestone_thresholds, [{ threshold: 10, reward_label: '' }, { threshold: 25, reward_label: 'Creator kit' }, { threshold: 50, reward_label: '' }]);
 
   // CSV Export
   const exportRes = await adminRouter.fetch(new Request('http://localhost/referrals/export', { headers: adminHeaders }), testEnv);
@@ -905,6 +911,7 @@ test('Item 4: Ambassador emails: ack on apply, approval with milestone & link, p
         email: 'email.tester@example.com',
         phone: '9876500001',
         type: 'student_ambassador',
+        termsAccepted: true,
       }),
     }),
     envWithSimulated
@@ -1105,4 +1112,115 @@ test('Item 5: End-to-end full flow: approve ambassador -> squad register with re
   const selfTeam = mockStorage.teams.find((t) => t.id === selfRefSquad.team_id);
   assert.equal(selfTeam.referred_by_code, null, 'Attribution must be null on self-referral');
   assert.equal(selfTeam.referrer_type, null, 'Referrer type must be null on self-referral');
+});
+
+test('Milestone crossing records once, emails once, and remains in admin history after a refund', async () => {
+  const env = { ...testEnv, ALLOW_SIMULATED_EMAILS: 'true' };
+  const db = new DatabaseService(env);
+  const reminder = new ReminderService(env);
+  mockStorage.config.referrals_milestone_thresholds = [{ threshold: 1, reward_label: 'Creator kit' }];
+  const ambassador = await db.createAmbassadorApplication({ name: 'Mira Milestone', email: 'mira.milestone@example.com', phone: '9876500011', type: 'student_ambassador' });
+  const approved = await db.updateAmbassadorStatus(ambassador.id, 'approved', { customCode: 'AMB-MIRA' });
+  const referred = await db.createTeamAtomic({ editionSlug: '2026', teamName: 'Milestone Squad', problemStatement: 'Wind grid', solutionMedium: 'software', captainName: 'Referred Captain', captainEmail: 'referred.milestone@example.com', captainPhone: '9876500012', captainConsent: true, referralCode: approved.referral_code, fee: 999, orderId: 'order_milestone_1', provider: 'razorpay', participants: [{ name: 'Referred Captain', email: 'referred.milestone@example.com', phone: '9876500012', isCaptain: true }] });
+  await db.markPaymentSuccess({ orderId: 'order_milestone_1' });
+  await reminder.dispatchAmbassadorMilestones(referred.team_id);
+  await reminder.dispatchAmbassadorMilestones(referred.team_id);
+  const emails = mockStorage.sentEmails.filter((email) => email.template_type === 'ambassador_milestone');
+  assert.equal(emails.length, 1);
+  assert.equal(mockStorage.ambassadorMilestoneEvents.length, 1);
+  await db.markPaymentRefunded('order_milestone_1');
+  const [event] = await db.getAmbassadorMilestoneEvents('2026');
+  assert.equal(event.noLongerQualifies, true);
+  assert.equal(mockStorage.ambassadorMilestoneEvents.length, 1);
+});
+
+test('Ambassador dashboard token regeneration invalidates the previous link', async () => {
+  const db = new DatabaseService(testEnv);
+  const ambassador = await db.createAmbassadorApplication({ name: 'Token Owner', email: 'token.owner@example.com', phone: '9876500021', type: 'influencer' });
+  await db.updateAmbassadorStatus(ambassador.id, 'approved');
+  const oldToken = await db.issueAmbassadorDashboardToken(ambassador.id);
+  const newToken = await db.issueAmbassadorDashboardToken(ambassador.id);
+  assert.notEqual(oldToken, newToken);
+  assert.equal(await db.getAmbassadorByDashboardToken(oldToken), null);
+  assert.ok(await db.getAmbassadorByDashboardToken(newToken));
+  const dashboard = await db.getAmbassadorDashboard(newToken);
+  assert.equal(dashboard.paidCount, 0);
+  assert.equal('email' in dashboard, false);
+  assert.equal('phone' in dashboard, false);
+});
+
+test('Ambassador application API rejects missing contest rules acceptance and persists accepted terms', async () => {
+  const rejected = await ambassadorsRouter.fetch(new Request('http://localhost/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'No Terms', email: 'no.terms@example.com', phone: '9876500031', type: 'influencer' }) }), testEnv);
+  assert.equal(rejected.status, 400);
+  assert.equal(mockStorage.ambassadors.length, 0);
+  const accepted = await ambassadorsRouter.fetch(new Request('http://localhost/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Accepted Terms', email: 'accepted.terms@example.com', phone: '9876500032', type: 'influencer', termsAccepted: true, termsVersion: 'v1' }) }), testEnv);
+  assert.equal(accepted.status, 201);
+  const ambassador = mockStorage.ambassadors[0];
+  assert.ok(ambassador.terms_accepted_at);
+  assert.equal(ambassador.terms_version, 'v1');
+});
+
+test('Disqualified ambassadors disappear from public standings and require a reason', async () => {
+  const db = new DatabaseService(testEnv);
+  const ambassador = await db.createAmbassadorApplication({ name: 'Standing Candidate', email: 'standing.candidate@example.com', phone: '9876500041', type: 'student_ambassador' });
+  await db.updateAmbassadorStatus(ambassador.id, 'approved');
+  assert.equal((await db.getAmbassadorLeaderboard()).studentAmbassadors.length, 1);
+  await assert.rejects(() => db.updateAmbassadorStatus(ambassador.id, 'disqualified'), /reason is required/i);
+  await db.updateAmbassadorStatus(ambassador.id, 'disqualified', { notes: 'Verified duplicate referral activity' });
+  assert.equal((await db.getAmbassadorLeaderboard()).studentAmbassadors.length, 0);
+});
+
+test('Excluded referrals stop counting and can be restored with an audit trail', async () => {
+  const db = new DatabaseService(testEnv);
+  const ambassador = await db.createAmbassadorApplication({ name: 'Exclusion Referrer', email: 'exclusion.referrer@example.com', phone: '9876500051', type: 'influencer' });
+  const approved = await db.updateAmbassadorStatus(ambassador.id, 'approved');
+  const team = await db.createTeamAtomic({ editionSlug: '2026', teamName: 'Excluded Squad', problemStatement: 'Wind grid', solutionMedium: 'hardware', captainName: 'Excluded Captain', captainEmail: 'excluded.captain@example.com', captainPhone: '9876500052', captainConsent: true, referralCode: approved.referral_code, fee: 999, orderId: 'order_excluded_1', provider: 'razorpay', participants: [{ name: 'Excluded Captain', email: 'excluded.captain@example.com', phone: '9876500052', isCaptain: true }] });
+  await db.markPaymentSuccess({ orderId: 'order_excluded_1' });
+  assert.equal((await db.getQualifiedReferrals(approved.referral_code)).length, 1);
+  await db.setReferralExclusion(team.team_id, 'Duplicate registration confirmed by operations', 'admin-user');
+  assert.equal((await db.getQualifiedReferrals(approved.referral_code)).length, 0);
+  assert.equal((await db.getAllAmbassadors()).find((item) => item.id === ambassador.id).paidCount, 0);
+  const [record] = await db.getReferralExclusionRecords();
+  assert.equal(record.excluded_by, 'admin-user');
+  await db.setReferralExclusion(team.team_id, '', 'admin-user-2', false);
+  assert.equal((await db.getQualifiedReferrals(approved.referral_code)).length, 1);
+});
+
+test('Frozen ambassador standings remain unchanged after later source-data changes', async () => {
+  const db = new DatabaseService(testEnv);
+  mockStorage.config.referrals_contest_end_at = '2026-11-01T00:00:00.000Z';
+  const ambassador = await db.createAmbassadorApplication({ name: 'Frozen Name', email: 'frozen.name@example.com', phone: '9876500061', college: 'Frozen College', type: 'student_ambassador' });
+  await db.updateAmbassadorStatus(ambassador.id, 'approved');
+  const frozen = await db.freezeAmbassadorStandings('2026', 'admin-freezer');
+  assert.equal(frozen.length, 2);
+  await db.updateAmbassadorStatus(ambassador.id, 'disqualified', { notes: 'Post-freeze review' });
+  const board = await db.getAmbassadorLeaderboard('2026');
+  assert.equal(board.finalized, true);
+  assert.equal(board.studentAmbassadors[0].name, 'Frozen Name');
+});
+
+test('Public ambassador leaderboard exposes only approved display fields and never contact or squad details', async () => {
+  const db = new DatabaseService(testEnv);
+  const ambassador = await db.createAmbassadorApplication({ name: 'Public Display', email: 'private.email@example.com', phone: '9876500071', college: 'Public College', type: 'student_ambassador' });
+  await db.updateAmbassadorStatus(ambassador.id, 'approved');
+  const response = await ambassadorsRouter.fetch(new Request('http://localhost/leaderboard'), testEnv);
+  const payload = await response.json();
+  const rows = [...payload.studentAmbassadors, ...payload.influencers];
+  assert.equal(rows.length, 1);
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['college', 'milestoneBadges', 'name', 'paidCount', 'rank']);
+  const serialized = JSON.stringify(payload).toLowerCase();
+  for (const forbidden of ['private.email@example.com', '9876500071', 'referralcode', 'captainemail', 'squadname', 'teamname']) assert.equal(serialized.includes(forbidden), false, `${forbidden} must not appear in public leaderboard response`);
+});
+
+test('Open squad recognition uses the configured threshold, shows only opted-in squads, and supports opt-out', async () => {
+  const db = new DatabaseService(testEnv);
+  mockStorage.config.public_top_referring_squads_enabled = true;
+  mockStorage.config.referrals_top_squad_threshold = 1;
+  const referrer = await db.createTeamAtomic({ editionSlug: '2026', teamName: 'Opt-In Referrer', problemStatement: 'Open wind', solutionMedium: 'software', captainName: 'Opt Captain', captainEmail: 'opt.captain@example.com', captainPhone: '9876500081', captainConsent: true, fee: 999, orderId: 'order_opt_source', provider: 'razorpay', participants: [{ name: 'Opt Captain', email: 'opt.captain@example.com', phone: '9876500081', isCaptain: true }] });
+  assert.equal(mockStorage.teams.find((team) => team.id === referrer.team_id).show_in_top_referrers, true);
+  const referred = await db.createTeamAtomic({ editionSlug: '2026', teamName: 'Referred Once', problemStatement: 'Open wind', solutionMedium: 'software', captainName: 'New Captain', captainEmail: 'new.captain@example.com', captainPhone: '9876500082', captainConsent: true, referralCode: mockStorage.teams.find((team) => team.id === referrer.team_id).referral_code, fee: 999, orderId: 'order_opt_ref', provider: 'razorpay', participants: [{ name: 'New Captain', email: 'new.captain@example.com', phone: '9876500082', isCaptain: true }] });
+  await db.markPaymentSuccess({ orderId: 'order_opt_ref' });
+  assert.deepEqual((await db.getTopReferringSquads()).squads, [{ teamName: 'Opt-In Referrer', paidCount: 1 }]);
+  await db.setSquadPublicReferralPreference(referrer.team_id, false);
+  assert.deepEqual((await db.getTopReferringSquads()).squads, []);
 });

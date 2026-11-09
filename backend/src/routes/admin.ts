@@ -28,6 +28,7 @@ import {
 } from '../types/index.ts';
 import { invalidateLeaderboardCache } from './leaderboard.ts';
 import { LeaderboardEngine } from '../services/leaderboard-service.ts';
+import { normalizeReferralMilestones } from '../../../shared/referrals.ts';
 
 export const adminRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -2406,6 +2407,102 @@ adminRouter.get('/referrals/ambassadors', async (c) => {
   }
 });
 
+adminRouter.get('/referrals/milestones', async (c) => {
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try { return c.json({ success: true, events: await db.getAmbassadorMilestoneEvents(editionSlug) }); }
+  catch (err: any) { return c.json({ success: false, error: err.message }, 500); }
+});
+
+adminRouter.get('/referrals/exclusions', async (c) => {
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try { return c.json({ success: true, exclusions: await db.getReferralExclusionRecords(editionSlug) }); }
+  catch (err: any) { return c.json({ success: false, error: err.message }, 500); }
+});
+
+adminRouter.patch('/referrals/milestones/:eventId/reward', async (c) => {
+  let body: any;
+  try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload' }, 400); }
+  if (typeof body.rewardGiven !== 'boolean') return c.json({ success: false, error: 'rewardGiven must be true or false' }, 400);
+  const db = new DatabaseService(c.env);
+  const actor = c.get('user')?.id || 'admin';
+  try { return c.json({ success: true, event: await db.setAmbassadorMilestoneReward(c.req.param('eventId'), body.rewardGiven, actor) }); }
+  catch (err: any) { return c.json({ success: false, error: err.message }, 400); }
+});
+
+adminRouter.post('/referrals/milestones/:eventId/resend', async (c) => {
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  const eventId = c.req.param('eventId');
+  const db = new DatabaseService(c.env);
+  const reminder = new ReminderService(c.env);
+  try {
+    const event: any = (await db.getAmbassadorMilestoneEvents(editionSlug)).find((item: any) => item.id === eventId);
+    if (!event?.ambassador) return c.json({ success: false, error: 'Milestone event not found' }, 404);
+    const ambassador = event.ambassador;
+    const count = (await db.getQualifiedReferrals(ambassador.referral_code || '', null, editionSlug)).length;
+    const board = await db.getAmbassadorLeaderboard(editionSlug);
+    const rows = ambassador.type === 'influencer' ? board.influencers : board.studentAmbassadors;
+    const rank = rows.find((row: any) => row.id === ambassador.id)?.rank ?? null;
+    const nextMilestone = normalizeReferralMilestones((await db.getEventConfig(editionSlug)).referrals_milestone_thresholds).find((item) => item.threshold > count)?.threshold ?? null;
+    const rewardLabel = normalizeReferralMilestones((await db.getEventConfig(editionSlug)).referrals_milestone_thresholds).find((item) => item.threshold === Number(event.threshold))?.reward_label || '';
+    const result = await reminder.sendAmbassadorMilestoneEmail({ email: ambassador.email, name: ambassador.name, threshold: event.threshold, paidCount: count, rank, nextMilestone, rewardLabel });
+    await db.updateAmbassadorMilestoneEmailStatus(eventId, result.success ? 'sent' : 'failed', result.error || null);
+    return c.json({ success: result.success, error: result.error || null }, result.success ? 200 : 502);
+  } catch (err: any) { return c.json({ success: false, error: err.message }, 500); }
+});
+
+adminRouter.get('/referrals/milestones/export', async (c) => {
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  const thresholdFilter = Number(c.req.query('threshold')) || null;
+  const db = new DatabaseService(c.env);
+  try {
+    const events = await db.getAmbassadorMilestoneEvents(editionSlug);
+    const filtered = thresholdFilter ? events.filter((event: any) => Number(event.threshold) === thresholdFilter) : events;
+    const csv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const rows = [['Ambassador name','Type','College','Email','Phone','Code','Current paid count','Threshold','Reached at','Still qualifies','Reward label','Reward given','Reward given at','Reward given by']];
+    for (const event of filtered as any[]) {
+      const ambassador = event.ambassador || event.ambassadors || {};
+      const paidCount = ambassador.referral_code ? (await db.getQualifiedReferrals(ambassador.referral_code, null, editionSlug)).length : 0;
+      const config = await db.getEventConfig(editionSlug).catch(() => null);
+      const rewardLabel = normalizeReferralMilestones(config?.referrals_milestone_thresholds).find((item) => item.threshold === Number(event.threshold))?.reward_label || '';
+      rows.push([ambassador.name, ambassador.type, ambassador.college, ambassador.email, ambassador.phone, ambassador.referral_code, paidCount, event.threshold, event.reached_at, event.stillQualifies ? 'yes' : 'no', rewardLabel, event.reward_given ? 'yes' : 'no', event.reward_given_at, event.reward_given_by].map(csv));
+    }
+    return c.text(rows.map((row) => row.join(',')).join('\n'), 200, { 'Content-Type': 'text/csv; charset=UTF-8', 'Content-Disposition': `attachment; filename="vayuthon_referral_milestones_${editionSlug}.csv"` });
+  } catch (err: any) { return c.json({ success: false, error: err.message }, 500); }
+});
+
+adminRouter.post('/referrals/freeze', async (c) => {
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  let body: any;
+  try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload' }, 400); }
+  const db = new DatabaseService(c.env);
+  try {
+    const existing = await db.listReferralLeaderboardSnapshots(editionSlug);
+    if (existing.length && body.confirm !== true) return c.json({ success: false, requiresConfirmation: true, error: 'This creates a new immutable final standings snapshot. Confirm to continue.' }, 409);
+    const snapshots = await db.freezeAmbassadorStandings(editionSlug, c.get('user')?.id || 'admin');
+    return c.json({ success: true, snapshots });
+  } catch (err: any) { return c.json({ success: false, error: err.message }, 400); }
+});
+
+adminRouter.get('/referrals/snapshots', async (c) => {
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try { return c.json({ success: true, snapshots: await db.listReferralLeaderboardSnapshots(editionSlug) }); }
+  catch (err: any) { return c.json({ success: false, error: err.message }, 500); }
+});
+
+adminRouter.patch('/referrals/teams/:teamId/exclusion', async (c) => {
+  const teamId = c.req.param('teamId');
+  let body: any;
+  try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload' }, 400); }
+  if (body.excluded === true && !String(body.reason || '').trim()) return c.json({ success: false, error: 'A reason is required to exclude a referral.' }, 400);
+  const db = new DatabaseService(c.env);
+  const actor = c.get('user')?.id || 'admin';
+  try { return c.json({ success: true, exclusion: await db.setReferralExclusion(teamId, String(body.reason || ''), actor, body.excluded !== false) }); }
+  catch (err: any) { return c.json({ success: false, error: err.message }, 400); }
+});
+
 adminRouter.patch('/referrals/ambassadors/:id', async (c) => {
   const id = c.req.param('id');
   let body: any = {};
@@ -2416,8 +2513,11 @@ adminRouter.patch('/referrals/ambassadors/:id', async (c) => {
   }
 
   const { action, customCode, notes, shareNotesWithApplicant } = body;
-  if (action !== 'approved' && action !== 'rejected') {
-    return c.json({ success: false, error: 'Action must be approved or rejected' }, 400);
+  if (!['approved', 'rejected', 'suspended', 'disqualified'].includes(action)) {
+    return c.json({ success: false, error: 'Unsupported ambassador action' }, 400);
+  }
+  if ((action === 'suspended' || action === 'disqualified') && !String(notes || '').trim()) {
+    return c.json({ success: false, error: 'A reason is required to suspend or disqualify an ambassador.' }, 400);
   }
 
   const db = new DatabaseService(c.env);
@@ -2430,14 +2530,17 @@ adminRouter.patch('/referrals/ambassadors/:id', async (c) => {
     try {
       if (action === 'approved') {
         const config = await db.getEventConfig(updated.edition_slug || '2026').catch(() => null);
+        const token = await db.issueAmbassadorDashboardToken(id);
+        const siteUrl = (c.env.PUBLIC_SITE_URL || 'https://vayuthon.genmitra.com').replace(/\/+$/, '');
         emailResult = await reminder.sendAmbassadorApprovalEmail({
           email: updated.email,
           name: updated.name,
           type: updated.type,
           referralCode: updated.referral_code,
           milestoneThresholds: config?.referrals_milestone_thresholds,
+          dashboardUrl: `${siteUrl}/ambassadors/me?token=${encodeURIComponent(token)}`,
         });
-      } else {
+      } else if (action === 'rejected') {
         emailResult = await reminder.sendAmbassadorRejectionEmail({
           email: updated.email,
           name: updated.name,
@@ -2450,15 +2553,13 @@ adminRouter.patch('/referrals/ambassadors/:id', async (c) => {
       emailResult = { success: false, error: sendErr.message || 'Email delivery exception' };
     }
 
-    const finalAmbassador = await db.updateAmbassadorEmailStatus(
-      id,
-      emailResult.success ? 'sent' : 'failed',
-      emailResult.success ? null : emailResult.error
-    ).catch(() => updated);
+    const finalAmbassador = action === 'approved' || action === 'rejected'
+      ? await db.updateAmbassadorEmailStatus(id, emailResult.success ? 'sent' : 'failed', emailResult.success ? null : emailResult.error).catch(() => updated)
+      : updated;
 
     return c.json({
       success: true,
-      message: `Ambassador application ${action} successfully.${emailResult.success ? '' : ' Note: Email delivery failed, you can retry from the panel.'}`,
+      message: `Ambassador application ${action} successfully.${action === 'approved' && !emailResult.success ? ' Note: Email delivery failed, you can retry from the panel.' : ''}`,
       ambassador: finalAmbassador || updated,
       emailSent: emailResult.success,
       emailError: emailResult.error || null,
@@ -2478,19 +2579,22 @@ adminRouter.post('/referrals/ambassadors/:id/resend-email', async (c) => {
     if (!amb) {
       return c.json({ success: false, error: 'Ambassador not found' }, 404);
     }
-    if (amb.status === 'pending') {
-      return c.json({ success: false, error: 'Cannot resend status email for pending applications' }, 400);
+    if (amb.status !== 'approved' && amb.status !== 'rejected') {
+      return c.json({ success: false, error: 'Email can only be resent for approved or rejected applications' }, 400);
     }
 
     let emailResult: { success: boolean; error?: string } = { success: false };
     if (amb.status === 'approved') {
       const config = await db.getEventConfig(amb.edition_slug || '2026').catch(() => null);
+      const token = await db.issueAmbassadorDashboardToken(id);
+      const siteUrl = (c.env.PUBLIC_SITE_URL || 'https://vayuthon.genmitra.com').replace(/\/+$/, '');
       emailResult = await reminder.sendAmbassadorApprovalEmail({
         email: amb.email,
         name: amb.name,
         type: amb.type,
         referralCode: amb.referral_code,
         milestoneThresholds: config?.referrals_milestone_thresholds,
+        dashboardUrl: `${siteUrl}/ambassadors/me?token=${encodeURIComponent(token)}`,
       });
     } else if (amb.status === 'rejected') {
       emailResult = await reminder.sendAmbassadorRejectionEmail({
@@ -2600,6 +2704,8 @@ adminRouter.patch('/referrals/config', async (c) => {
       referrals_enabled: body.referrals_enabled,
       referrals_contest_end_at: body.referrals_contest_end_at,
       referrals_milestone_thresholds: body.referrals_milestone_thresholds,
+      referrals_top_squad_threshold: body.referrals_top_squad_threshold,
+      public_top_referring_squads_enabled: body.public_top_referring_squads_enabled,
     });
     return c.json({ success: true, config: updated });
   } catch (err: any) {

@@ -3,6 +3,16 @@ import { DatabaseService } from '../services/supabase.ts';
 
 export const referralsRouter = new Hono<{ Bindings: Record<string, string> }>();
 
+referralsRouter.get('/top-squads', async (c) => {
+  const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    return c.json({ success: true, ...await db.getTopReferringSquads(editionSlug) });
+  } catch {
+    return c.json({ success: false, error: 'Referral list unavailable' }, 500);
+  }
+});
+
 /**
  * Validate a referral code (Public lookup)
  * Silently validates codes without disclosing sensitive PII
