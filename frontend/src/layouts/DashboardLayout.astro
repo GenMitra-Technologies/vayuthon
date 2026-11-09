@@ -794,9 +794,10 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 
         const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
         const token = localStorage.getItem('vayuthon_token');
+        const isBuilder = role === 'captain' || role === 'participant';
         const [announcementResult, requestResult] = await Promise.all([
           fetch(`${apiBase}/api/content/announcements`),
-          token ? fetch(`${apiBase}/api/team-join`, {
+          token && isBuilder ? fetch(`${apiBase}/api/team-join`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({ action: 'notifications' }),
