@@ -11,6 +11,7 @@ import { adminRouter } from '../src/routes/admin.ts';
 import { volunteerRouter } from '../src/routes/volunteer.ts';
 import { coordinatorRouter } from '../src/routes/coordinator.ts';
 import { onboarderRouter } from '../src/routes/onboarder.ts';
+import { ambassadorsRouter } from '../src/routes/ambassadors.ts';
 
 const mockEnv = {
   USE_MOCK_STORAGE: 'true',
@@ -24,12 +25,27 @@ const mockEnv = {
 
 const app = new Hono();
 app.route('/api/auth', authRouter);
+app.route('/api/ambassadors', ambassadorsRouter);
 app.route('/api/squad', squadRouter);
 app.route('/api/judge', judgeRouter);
 app.route('/api/volunteer', volunteerRouter);
 app.route('/api/coordinator', coordinatorRouter);
 app.route('/api/onboarder', onboarderRouter);
 app.route('/api/admin', adminRouter);
+
+test('Public Auth signup cannot create an ambassador-access session', async () => {
+  const email = `public_role_${Date.now()}@example.com`;
+  const response = await app.request('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: 'public-user-password', fullName: 'Public User', consents: requiredConsents, role: 'admin' }),
+  }, mockEnv);
+  assert.equal(response.status, 201);
+  const payload = await response.json();
+  assert.equal(payload.user.role, 'participant');
+  const dashboard = await app.request('/api/ambassadors/me', { headers: { Authorization: `Bearer ${payload.session.access_token}` } }, mockEnv);
+  assert.equal(dashboard.status, 403);
+});
 
 test('Auth: Register new user succeeds and returns session & role', async () => {
   const email = `captain_${Date.now()}@example.com`;

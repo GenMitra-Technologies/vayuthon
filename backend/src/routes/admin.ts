@@ -2523,6 +2523,14 @@ adminRouter.patch('/referrals/ambassadors/:id', async (c) => {
   const db = new DatabaseService(c.env);
   const reminder = new ReminderService(c.env);
   try {
+    let setupLink: string | undefined;
+    let existingAuthUser: boolean | undefined;
+    if (action === 'approved') {
+      const siteUrl = (c.env.PUBLIC_SITE_URL || 'https://vayuthon.genmitra.com').replace(/\/+$/, '');
+      const provisioned = await db.provisionAmbassadorAuthAndGenerateSetupLink(id, `${siteUrl}/ambassadors/set-password`);
+      setupLink = provisioned.setupLink;
+      existingAuthUser = provisioned.existingUser;
+    }
     const updated = await db.updateAmbassadorStatus(id, action, { customCode, notes });
 
     // Dispatch status email (approval or rejection)
@@ -2530,15 +2538,13 @@ adminRouter.patch('/referrals/ambassadors/:id', async (c) => {
     try {
       if (action === 'approved') {
         const config = await db.getEventConfig(updated.edition_slug || '2026').catch(() => null);
-        const token = await db.issueAmbassadorDashboardToken(id);
-        const siteUrl = (c.env.PUBLIC_SITE_URL || 'https://vayuthon.genmitra.com').replace(/\/+$/, '');
         emailResult = await reminder.sendAmbassadorApprovalEmail({
           email: updated.email,
           name: updated.name,
           type: updated.type,
           referralCode: updated.referral_code,
           milestoneThresholds: config?.referrals_milestone_thresholds,
-          dashboardUrl: `${siteUrl}/ambassadors/me?token=${encodeURIComponent(token)}`,
+          setupLink,
         });
       } else if (action === 'rejected') {
         emailResult = await reminder.sendAmbassadorRejectionEmail({
@@ -2557,10 +2563,12 @@ adminRouter.patch('/referrals/ambassadors/:id', async (c) => {
       ? await db.updateAmbassadorEmailStatus(id, emailResult.success ? 'sent' : 'failed', emailResult.success ? null : emailResult.error).catch(() => updated)
       : updated;
 
+    const { dashboard_token_hash: _legacyTokenHash, auth_user_id: _authUserId, ...safeAmbassador } = (finalAmbassador || updated) as any;
     return c.json({
       success: true,
       message: `Ambassador application ${action} successfully.${action === 'approved' && !emailResult.success ? ' Note: Email delivery failed, you can retry from the panel.' : ''}`,
-      ambassador: finalAmbassador || updated,
+      ambassador: safeAmbassador,
+      ...(existingAuthUser !== undefined ? { existingAuthUserLinked: existingAuthUser } : {}),
       emailSent: emailResult.success,
       emailError: emailResult.error || null,
     });
@@ -2586,15 +2594,15 @@ adminRouter.post('/referrals/ambassadors/:id/resend-email', async (c) => {
     let emailResult: { success: boolean; error?: string } = { success: false };
     if (amb.status === 'approved') {
       const config = await db.getEventConfig(amb.edition_slug || '2026').catch(() => null);
-      const token = await db.issueAmbassadorDashboardToken(id);
       const siteUrl = (c.env.PUBLIC_SITE_URL || 'https://vayuthon.genmitra.com').replace(/\/+$/, '');
+      const provisioned = await db.provisionAmbassadorAuthAndGenerateSetupLink(id, `${siteUrl}/ambassadors/set-password`);
       emailResult = await reminder.sendAmbassadorApprovalEmail({
         email: amb.email,
         name: amb.name,
         type: amb.type,
         referralCode: amb.referral_code,
         milestoneThresholds: config?.referrals_milestone_thresholds,
-        dashboardUrl: `${siteUrl}/ambassadors/me?token=${encodeURIComponent(token)}`,
+        setupLink: provisioned.setupLink,
       });
     } else if (amb.status === 'rejected') {
       emailResult = await reminder.sendAmbassadorRejectionEmail({
@@ -2617,10 +2625,22 @@ adminRouter.post('/referrals/ambassadors/:id/resend-email', async (c) => {
       message: emailResult.success ? 'Status email dispatched successfully.' : `Email delivery failed: ${emailResult.error}`,
       emailStatus: emailResult.success ? 'sent' : 'failed',
       emailError: emailResult.error || null,
-      ambassador: updated,
+      ambassador: (() => { const { dashboard_token_hash: _legacyTokenHash, auth_user_id: _authUserId, ...safe } = updated as any; return safe; })(),
     }, emailResult.success ? 200 : 502);
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRouter.post('/referrals/ambassadors/:id/reset-password', async (c) => {
+  const id = c.req.param('id');
+  const siteUrl = (c.env.PUBLIC_SITE_URL || 'https://vayuthon.genmitra.com').replace(/\/+$/, '');
+  const db = new DatabaseService(c.env);
+  try {
+    const result = await db.generateAmbassadorPasswordResetLink(id, `${siteUrl}/ambassadors/set-password`, c.get('user').id);
+    return c.json({ success: true, resetLink: result.resetLink, generatedAt: result.audit.created_at, generatedBy: result.audit.actor_id });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Could not generate a password reset link.' }, 400);
   }
 });
 
@@ -2706,6 +2726,9 @@ adminRouter.patch('/referrals/config', async (c) => {
       referrals_milestone_thresholds: body.referrals_milestone_thresholds,
       referrals_top_squad_threshold: body.referrals_top_squad_threshold,
       public_top_referring_squads_enabled: body.public_top_referring_squads_enabled,
+      ambassador_application_ack_enabled: body.ambassador_application_ack_enabled,
+      ambassador_milestone_emails_enabled: body.ambassador_milestone_emails_enabled,
+      ambassador_self_service_password_reset_enabled: body.ambassador_self_service_password_reset_enabled,
     });
     return c.json({ success: true, config: updated });
   } catch (err: any) {

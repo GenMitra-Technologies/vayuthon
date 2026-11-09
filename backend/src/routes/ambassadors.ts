@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { DatabaseService } from '../services/supabase.ts';
 import { ReminderService } from '../services/reminder-service.ts';
+import { requireAuth } from '../middleware/auth.ts';
 
 export const ambassadorsRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -60,20 +61,16 @@ ambassadorsRouter.post('/apply', async (c) => {
       termsVersion: input.termsVersion,
     });
 
-    const reminder = new ReminderService(c.env);
-    try {
-      const emailRes = await reminder.sendAmbassadorApplicationAck({
-        email: record.email,
-        name: record.name,
-        type: record.type,
-      });
-      if (emailRes.success) {
-        await db.updateAmbassadorEmailStatus(record.id, 'sent').catch(() => {});
-      } else {
-        await db.updateAmbassadorEmailStatus(record.id, 'failed', emailRes.error).catch(() => {});
+    const config = await db.getEventConfig(input.editionSlug).catch(() => null);
+    if (config?.ambassador_application_ack_enabled !== false) {
+      const reminder = new ReminderService(c.env);
+      try {
+        const emailRes = await reminder.sendAmbassadorApplicationAck({ email: record.email, name: record.name, type: record.type });
+        if (emailRes.success) await db.updateAmbassadorEmailStatus(record.id, 'sent').catch(() => {});
+        else await db.updateAmbassadorEmailStatus(record.id, 'failed', emailRes.error).catch(() => {});
+      } catch (emailErr: any) {
+        await db.updateAmbassadorEmailStatus(record.id, 'failed', emailErr.message).catch(() => {});
       }
-    } catch (emailErr: any) {
-      await db.updateAmbassadorEmailStatus(record.id, 'failed', emailErr.message).catch(() => {});
     }
 
     return c.json(
@@ -128,16 +125,58 @@ ambassadorsRouter.get('/summary', async (c) => {
   }
 });
 
-ambassadorsRouter.get('/me', async (c) => {
-  const token = c.req.query('token') || '';
+ambassadorsRouter.get('/access-config', async (c) => {
+  const db = new DatabaseService(c.env);
+  const config = await db.getEventConfig(c.env.EDITION_SLUG || '2026').catch(() => null);
+  c.header('Cache-Control', 'no-store');
+  return c.json({ forgotPasswordEnabled: config?.ambassador_self_service_password_reset_enabled === true });
+});
+
+ambassadorsRouter.post('/login', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = z.object({ email: z.string().trim().email().max(150), password: z.string().min(1).max(100) }).safeParse(body);
+  if (!parsed.success) return c.json({ success: false, error: 'Invalid email or password.' }, 401);
+  const db = new DatabaseService(c.env);
+  try {
+    const result = await db.signInUser(parsed.data);
+    const ambassador = await db.getAmbassadorForAuthUser(result.user.id);
+    if (!ambassador || ambassador.status !== 'approved') return c.json({ success: false, error: 'Invalid email or password.' }, 401);
+    return c.json({ success: true, user: { id: result.user.id, email: result.user.email, fullName: result.user.fullName, role: 'ambassador' }, session: result.session });
+  } catch {
+    return c.json({ success: false, error: 'Invalid email or password.' }, 401);
+  }
+});
+
+ambassadorsRouter.get('/me', requireAuth(), async (c) => {
   const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
   try {
-    const dashboard = await db.getAmbassadorDashboard(token, editionSlug);
-    if (!dashboard) return c.json({ success: false, error: 'Not found' }, 404);
+    const dashboard = await db.getAmbassadorDashboardForAuthUser(c.get('user').id, editionSlug);
+    if (!dashboard) return c.json({ success: false, error: 'Ambassador access not found.' }, 403);
+    c.header('Cache-Control', 'no-store');
     return c.json({ success: true, dashboard });
   } catch {
-    return c.json({ success: false, error: 'Not found' }, 404);
+    return c.json({ success: false, error: 'Ambassador access not found.' }, 403);
+  }
+});
+
+ambassadorsRouter.post('/forgot-password', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = z.object({ email: z.string().trim().email().max(150) }).safeParse(body);
+  const generic = { success: true, message: 'If an approved ambassador account exists for that email, a password reset link will be sent.' };
+  if (!parsed.success) return c.json(generic);
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const siteUrl = String(c.env.PUBLIC_SITE_URL || 'https://vayuthon.genmitra.com').replace(/\/+$/, '');
+  const db = new DatabaseService(c.env);
+  try {
+    const config = await db.getEventConfig(editionSlug);
+    if (config.ambassador_self_service_password_reset_enabled !== true) return c.json(generic);
+    const allowed = await db.claimAmbassadorPasswordResetRequest(parsed.data.email);
+    if (!allowed) return c.json(generic);
+    await db.requestAmbassadorPasswordReset(parsed.data.email, `${siteUrl}/ambassadors/set-password`);
+    return c.json(generic);
+  } catch {
+    return c.json(generic);
   }
 });
 

@@ -14,6 +14,7 @@ import {
 import { referralsRouter } from '../src/routes/referrals.ts';
 import { ambassadorsRouter } from '../src/routes/ambassadors.ts';
 import { adminRouter } from '../src/routes/admin.ts';
+import { squadRouter } from '../src/routes/squad.ts';
 
 const testEnv = {
   EDITION_SLUG: '2026',
@@ -29,6 +30,10 @@ test.beforeEach(() => {
   mockStorage.participants = [];
   mockStorage.payments = [];
   mockStorage.ambassadors = [];
+  mockStorage.users = [];
+  mockStorage.profiles = [];
+  mockStorage.ambassadorAuthAudit = [];
+  mockStorage.ambassadorPasswordResetRequests = new Map();
   mockStorage.ambassadorMilestoneEvents = [];
   mockStorage.referralExclusions = [];
   mockStorage.referralLeaderboardSnapshots = [];
@@ -40,6 +45,9 @@ test.beforeEach(() => {
   mockStorage.config.referrals_milestone_thresholds = [5, 10, 20];
   mockStorage.config.referrals_top_squad_threshold = 3;
   mockStorage.config.public_top_referring_squads_enabled = false;
+  mockStorage.config.ambassador_application_ack_enabled = true;
+  mockStorage.config.ambassador_milestone_emails_enabled = true;
+  mockStorage.config.ambassador_self_service_password_reset_enabled = false;
   mockStorage.config.squad_registration_limit = null;
   mockStorage.config.registration_fee = 999.0;
   mockStorage.config.enabled_payment_gateways = ['razorpay', 'cashfree'];
@@ -1134,19 +1142,122 @@ test('Milestone crossing records once, emails once, and remains in admin history
   assert.equal(mockStorage.ambassadorMilestoneEvents.length, 1);
 });
 
-test('Ambassador dashboard token regeneration invalidates the previous link', async () => {
+test('Approval provisions one Auth user, links it, and sends our approval email with a password setup link', async () => {
+  const env = { ...testEnv, RESEND_API_KEY: 'resend_test_key' };
+  const db = new DatabaseService(env);
+  const ambassador = await db.createAmbassadorApplication({ name: 'New Auth Ambassador', email: 'new.auth.amb@example.com', phone: '9876500021', type: 'influencer' });
+  const originalFetch = globalThis.fetch;
+  let sentPayload;
+  globalThis.fetch = async (_url, options) => {
+    sentPayload = JSON.parse(options.body);
+    return new Response(JSON.stringify({ id: 'resend-test-id' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  let response;
+  try {
+    response = await adminRouter.fetch(new Request(`http://localhost/referrals/ambassadors/${ambassador.id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${env.ADMIN_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'approved' }) }), env);
+  } finally { globalThis.fetch = originalFetch; }
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.existingAuthUserLinked, false);
+  const linked = mockStorage.ambassadors[0];
+  assert.ok(linked.auth_user_id);
+  assert.equal(mockStorage.users.length, 1);
+  const approvalEmails = mockStorage.sentEmails.filter((email) => email.template_type === 'ambassador_approval');
+  assert.equal(approvalEmails.length, 1);
+  assert.match(sentPayload.text, /\/ambassadors\/set-password#access_token=mock-jwt-/);
+  assert.match(sentPayload.html, /Set your ambassador account password/);
+  assert.doesNotMatch(JSON.stringify(payload), /access_token|password|setupLink/i);
+  assert.equal(mockStorage.sentEmails.some((email) => email.template_type.startsWith('supabase_')), false);
+});
+
+test('Approval links an existing Supabase user without changing their password', async () => {
+  const env = { ...testEnv, ALLOW_SIMULATED_EMAILS: 'true' };
+  const db = new DatabaseService(env);
+  await db.signUpUser({ email: 'existing.amb@example.com', password: 'original-password-123', fullName: 'Existing Account', role: 'captain', autoConfirm: true });
+  const user = mockStorage.users[0];
+  const ambassador = await db.createAmbassadorApplication({ name: 'Existing Captain', email: user.email, phone: '9876500022', type: 'student_ambassador' });
+  const response = await adminRouter.fetch(new Request(`http://localhost/referrals/ambassadors/${ambassador.id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${env.ADMIN_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'approved' }) }), env);
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.existingAuthUserLinked, true);
+  assert.equal(mockStorage.ambassadors[0].auth_user_id, user.id);
+  assert.equal(user.password, 'original-password-123');
+  assert.equal(mockStorage.users.length, 1);
+  assert.equal(mockStorage.sentEmails.filter((email) => email.template_type === 'ambassador_approval').length, 1);
+});
+
+test('Ambassador password login uses generic errors and approved ambassador sessions cannot access squad or admin APIs', async () => {
   const db = new DatabaseService(testEnv);
-  const ambassador = await db.createAmbassadorApplication({ name: 'Token Owner', email: 'token.owner@example.com', phone: '9876500021', type: 'influencer' });
+  await db.signUpUser({ email: 'portal.owner@example.com', password: 'portal-password-123', fullName: 'Portal Owner', role: 'captain', autoConfirm: true });
+  const user = mockStorage.users[0];
+  const ambassador = await db.createAmbassadorApplication({ name: 'Portal Owner', email: user.email, phone: '9876500023', type: 'influencer' });
+  await db.provisionAmbassadorAuthAndGenerateSetupLink(ambassador.id, 'https://vayuthon.genmitra.com/ambassadors/set-password');
   await db.updateAmbassadorStatus(ambassador.id, 'approved');
-  const oldToken = await db.issueAmbassadorDashboardToken(ambassador.id);
-  const newToken = await db.issueAmbassadorDashboardToken(ambassador.id);
-  assert.notEqual(oldToken, newToken);
-  assert.equal(await db.getAmbassadorByDashboardToken(oldToken), null);
-  assert.ok(await db.getAmbassadorByDashboardToken(newToken));
-  const dashboard = await db.getAmbassadorDashboard(newToken);
-  assert.equal(dashboard.paidCount, 0);
-  assert.equal('email' in dashboard, false);
-  assert.equal('phone' in dashboard, false);
+
+  const success = await ambassadorsRouter.fetch(new Request('http://localhost/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: user.email, password: 'portal-password-123' }) }), testEnv);
+  assert.equal(success.status, 200);
+  const session = await success.json();
+  const token = session.session.access_token;
+  assert.equal(session.user.role, 'ambassador');
+
+  const wrongPassword = await ambassadorsRouter.fetch(new Request('http://localhost/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: user.email, password: 'wrong-password' }) }), testEnv);
+  const wrongEmail = await ambassadorsRouter.fetch(new Request('http://localhost/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'absent@example.com', password: 'wrong-password' }) }), testEnv);
+  assert.equal((await wrongPassword.json()).error, (await wrongEmail.json()).error);
+
+  const dashboardResponse = await ambassadorsRouter.fetch(new Request('http://localhost/me', { headers: { Authorization: `Bearer ${token}` } }), testEnv);
+  assert.equal(dashboardResponse.status, 200);
+  const dashboardJson = await dashboardResponse.text();
+  assert.doesNotMatch(dashboardJson, /portal-password-123|access_token|refresh_token|dashboard_token_hash|auth_user_id|email|phone/i);
+  const squadResponse = await squadRouter.fetch(new Request('http://localhost/overview', { headers: { Authorization: `Bearer ${token}` } }), testEnv);
+  const adminResponse = await adminRouter.fetch(new Request('http://localhost/referrals/overview', { headers: { Authorization: `Bearer ${token}` } }), testEnv);
+  assert.equal(squadResponse.status, 403);
+  assert.equal(adminResponse.status, 403);
+});
+
+test('Squad and admin sessions cannot access ambassador data; suspended ambassador API access is revoked', async () => {
+  const db = new DatabaseService(testEnv);
+  await db.signUpUser({ email: 'ordinary.captain@example.com', password: 'captain-password', fullName: 'Captain User', role: 'captain', autoConfirm: true });
+  await db.signUpUser({ email: 'organizer@example.com', password: 'organizer-password', fullName: 'Admin User', role: 'admin', autoConfirm: true });
+  const ambassador = await db.createAmbassadorApplication({ name: 'Status Test', email: 'status.test@example.com', phone: '9876500024', type: 'student_ambassador' });
+  await db.provisionAmbassadorAuthAndGenerateSetupLink(ambassador.id, 'https://vayuthon.genmitra.com/ambassadors/set-password');
+  await db.updateAmbassadorStatus(ambassador.id, 'approved');
+
+  for (const user of mockStorage.users.slice(0, 2)) {
+    const response = await ambassadorsRouter.fetch(new Request('http://localhost/me', { headers: { Authorization: `Bearer mock-jwt-${user.id}` } }), testEnv);
+    assert.equal(response.status, 403);
+  }
+
+  const owner = mockStorage.users.find((user) => user.email === 'status.test@example.com');
+  await db.updateAmbassadorStatus(ambassador.id, 'suspended', { notes: 'Reviewing suspicious registrations' });
+  assert.equal(owner.banned, true);
+  assert.equal(await db.getAmbassadorDashboardForAuthUser(owner.id), null);
+  const blocked = await ambassadorsRouter.fetch(new Request('http://localhost/me', { headers: { Authorization: `Bearer mock-jwt-${owner.id}` } }), testEnv);
+  assert.equal(blocked.status, 401);
+});
+
+test('Admin password reset creates an audited link and sends no email', async () => {
+  const db = new DatabaseService(testEnv);
+  const ambassador = await db.createAmbassadorApplication({ name: 'Reset Owner', email: 'reset.owner@example.com', phone: '9876500025', type: 'influencer' });
+  await db.provisionAmbassadorAuthAndGenerateSetupLink(ambassador.id, 'https://vayuthon.genmitra.com/ambassadors/set-password');
+  await db.updateAmbassadorStatus(ambassador.id, 'approved');
+  mockStorage.sentEmails = [];
+  const response = await adminRouter.fetch(new Request(`http://localhost/referrals/ambassadors/${ambassador.id}/reset-password`, { method: 'POST', headers: { Authorization: `Bearer ${testEnv.ADMIN_API_TOKEN}` } }), testEnv);
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(result.resetLink, /\/ambassadors\/set-password#access_token=/);
+  assert.equal(result.generatedBy, 'system_admin');
+  assert.equal(mockStorage.ambassadorAuthAudit.length, 1);
+  assert.equal(mockStorage.sentEmails.length, 0);
+});
+
+test('Ambassador acknowledgement and milestone email controls default on; self-service password reset defaults off and limits each email to one request per hour', async () => {
+  const db = new DatabaseService(testEnv);
+  const overview = await db.getReferralsOverview();
+  assert.equal(overview.config.ambassador_application_ack_enabled, true);
+  assert.equal(overview.config.ambassador_milestone_emails_enabled, true);
+  assert.equal(overview.config.ambassador_self_service_password_reset_enabled, false);
+  assert.equal(await db.claimAmbassadorPasswordResetRequest('hourly@example.com'), true);
+  assert.equal(await db.claimAmbassadorPasswordResetRequest('HOURLY@example.com'), false);
 });
 
 test('Ambassador application API rejects missing contest rules acceptance and persists accepted terms', async () => {

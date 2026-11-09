@@ -59,6 +59,10 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
   const [milestones, setMilestones] = useState<Array<{ threshold: number; reward_label: string }>>([5, 10, 20].map((threshold) => ({ threshold, reward_label: '' })));
   const [squadThreshold, setSquadThreshold] = useState(3);
   const [publicTopSquadsEnabled, setPublicTopSquadsEnabled] = useState(false);
+  const [applicationAckEnabled, setApplicationAckEnabled] = useState(true);
+  const [milestoneEmailsEnabled, setMilestoneEmailsEnabled] = useState(true);
+  const [selfServiceResetEnabled, setSelfServiceResetEnabled] = useState(false);
+  const [resetLink, setResetLink] = useState<{ name: string; url: string; generatedAt: string; generatedBy: string } | null>(null);
   const [freezingStandings, setFreezingStandings] = useState(false);
 
   // Modal State for Reviewing / Viewing Squads
@@ -104,6 +108,9 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
         if (Array.isArray(overData.config?.referrals_milestone_thresholds)) setMilestones(overData.config.referrals_milestone_thresholds.map((item: any) => typeof item === 'number' ? { threshold: item, reward_label: '' } : { threshold: Number(item.threshold), reward_label: String(item.reward_label || '') }));
         setSquadThreshold(Number(overData.config?.referrals_top_squad_threshold) || 3);
         setPublicTopSquadsEnabled(overData.config?.public_top_referring_squads_enabled === true);
+        setApplicationAckEnabled(overData.config?.ambassador_application_ack_enabled !== false);
+        setMilestoneEmailsEnabled(overData.config?.ambassador_milestone_emails_enabled !== false);
+        setSelfServiceResetEnabled(overData.config?.ambassador_self_service_password_reset_enabled === true);
       }
 
       if (ambData.success && Array.isArray(ambData.ambassadors)) {
@@ -140,6 +147,9 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
           referrals_milestone_thresholds: parsedMilestones.length > 0 ? parsedMilestones : [5, 10, 20],
           referrals_top_squad_threshold: squadThreshold,
           public_top_referring_squads_enabled: publicTopSquadsEnabled,
+          ambassador_application_ack_enabled: applicationAckEnabled,
+          ambassador_milestone_emails_enabled: milestoneEmailsEnabled,
+          ambassador_self_service_password_reset_enabled: selfServiceResetEnabled,
         }),
       });
 
@@ -178,7 +188,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
       setSelectedAmbassador(null);
       setCustomCode('');
       setApprovalNotes('');
-      setMsg({ type: 'success', text: `Ambassador approved with code ${data.ambassador?.referral_code}.` });
+      setMsg({ type: 'success', text: `Ambassador approved with code ${data.ambassador?.referral_code}.${data.existingAuthUserLinked ? ' Existing Supabase account linked; its password was left unchanged. A one-time recovery/setup link was sent in the approval email.' : ' A one-time password setup link was sent in the approval email.'}` });
       loadData();
     } catch (err: any) {
       alert(`Approval error: ${err.message}`);
@@ -236,6 +246,15 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
     } finally {
       setResendingId(null);
     }
+  };
+
+  const handlePasswordReset = async (amb: AmbassadorRecord) => {
+    const response = await fetch(`${apiBase}/api/admin/referrals/ambassadors/${amb.id}/reset-password`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}` },
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || 'Could not generate password reset link.');
+    setResetLink({ name: amb.name, url: result.resetLink, generatedAt: result.generatedAt, generatedBy: result.generatedBy });
   };
 
   const handleExportCsv = async () => {
@@ -357,6 +376,12 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
           {msg.text}
         </div>
       )}
+
+      {resetLink && <section style={{ padding: 14, borderRadius: 10, border: '1px solid #FDBA74', background: '#FFF7ED' }}>
+        <div style={{ fontWeight: 800, marginBottom: 6 }}>Password reset link for {resetLink.name}</div>
+        <p style={{ margin: '0 0 8px', color: '#64748B', fontSize: 12 }}>Generated {new Date(resetLink.generatedAt).toLocaleString()} by {resetLink.generatedBy}. This link is shown once; copy it now and send it privately.</p>
+        <div style={{ display: 'flex', gap: 8 }}><input readOnly value={resetLink.url} onFocus={(event) => event.currentTarget.select()} aria-label="One-time ambassador password reset link" style={{ minWidth: 0, flex: 1, padding: 8, border: '1px solid #CBD5E1', borderRadius: 6 }} /><button type="button" onClick={() => void navigator.clipboard.writeText(resetLink.url)} style={{ padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: 6, background: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>Copy link</button><button type="button" onClick={() => setResetLink(null)} aria-label="Hide reset link" style={{ padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: 6, background: '#FFFFFF', cursor: 'pointer' }}>Hide</button></div>
+      </section>}
 
       {/* Overview Metric Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
@@ -498,6 +523,13 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
               Enable public Top Referring Squads list
             </label>
             <span style={{ display: 'block', fontSize: 11, color: '#64748B' }}>Squads can opt out. Existing squads default to hidden.</span>
+          </div>
+
+          <div style={{ gridColumn: '1 / -1', display: 'grid', gap: 8, padding: 12, border: '1px solid #E2E8F0', borderRadius: 8 }}>
+            <strong style={{ fontSize: 12 }}>Ambassador email and access controls</strong>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}><input type="checkbox" checked={applicationAckEnabled} onChange={(event) => setApplicationAckEnabled(event.target.checked)} /> Send application acknowledgement emails</label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}><input type="checkbox" checked={milestoneEmailsEnabled} onChange={(event) => setMilestoneEmailsEnabled(event.target.checked)} /> Send automatic milestone emails</label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}><input type="checkbox" checked={selfServiceResetEnabled} onChange={(event) => setSelfServiceResetEnabled(event.target.checked)} /> Allow self-service ambassador password reset (limited to one email per hour)</label>
           </div>
 
           <div>
@@ -776,6 +808,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
                           {amb.status === 'approved' && (
                             <>
                               <button type="button" onClick={() => { setSelectedAmbassador(amb); setShowSquadsModal(true); }} style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 600, background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '6px', cursor: 'pointer' }}>View Squads ({amb.paidCount})</button>
+                              <button type="button" onClick={() => void handlePasswordReset(amb).catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 6, cursor: 'pointer' }}>Reset password</button>
                               <button type="button" onClick={() => void handleStatusAction(amb, 'suspended').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 6, cursor: 'pointer' }}>Suspend</button>
                               <button type="button" onClick={() => void handleStatusAction(amb, 'disqualified').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 6, cursor: 'pointer' }}>Disqualify</button>
                             </>

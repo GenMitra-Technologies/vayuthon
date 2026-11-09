@@ -1,0 +1,10 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import AmbassadorLogin from '../../components/ambassadors/AmbassadorLogin';
+---
+
+<Layout title="Ambassador Sign In | VAYUTHON 2026" description="Sign in to your VAYUTHON ambassador portal." noindex>
+  <div style="background:#FAFAFC;min-height:85vh;padding:1px 16px 40px;">
+    <AmbassadorLogin client:only="react" />
+  </div>
+</Layout>

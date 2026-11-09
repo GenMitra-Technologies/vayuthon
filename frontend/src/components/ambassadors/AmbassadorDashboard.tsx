@@ -20,16 +20,33 @@ export default function AmbassadorDashboard() {
   const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
 
   useEffect(() => {
-    const token = new URLSearchParams(window.location.search).get('token') || '';
-    fetch(`${apiBase}/api/ambassadors/me?token=${encodeURIComponent(token)}`, { cache: 'no-store', referrerPolicy: 'no-referrer' })
+    const token = localStorage.getItem('vayuthon_token') || '';
+    if (!token) {
+      window.location.replace('/ambassadors/login');
+      return;
+    }
+    fetch(`${apiBase}/api/ambassadors/me`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => {
         const result = await response.json();
-        if (!response.ok || !result.success) throw new Error('not-found');
+        if (!response.ok || !result.success) {
+          if (response.status === 401 || response.status === 403) {
+            localStorage.removeItem('vayuthon_token');
+            localStorage.removeItem('vayuthon_user');
+            window.location.replace('/ambassadors/login');
+          }
+          throw new Error('not-found');
+        }
         setData(result.dashboard);
       })
       .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, [apiBase]);
+
+  const logout = () => {
+    localStorage.removeItem('vayuthon_token');
+    localStorage.removeItem('vayuthon_user');
+    window.location.replace('/ambassadors/login');
+  };
 
   const copyLink = async () => {
     if (!data?.referralLink) return;
@@ -48,10 +65,11 @@ export default function AmbassadorDashboard() {
         <span style={{ color: '#C2410C', fontFamily: "'JetBrains Mono', monospace", fontSize: 11, fontWeight: 800 }}>AMBASSADOR PORTAL</span>
         <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 30, margin: '8px 0' }}>Your referral dashboard</h1>
         <p style={{ color: '#64748B', margin: 0 }}>Track confirmed paid referrals and milestone progress.</p>
+        <button type="button" onClick={logout} style={{ marginTop: 14, border: '1px solid #CBD5E1', borderRadius: 8, padding: '8px 12px', background: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>Log out</button>
       </header>
       {loading ? <p role="status">Loading your dashboard…</p> : error || !data ? (
         <div role="alert" style={{ padding: 20, border: '1px solid #FCA5A5', borderRadius: 12, background: '#FEF2F2', color: '#991B1B' }}>
-          This private dashboard link is invalid or has been replaced. Check your latest approval email or contact the event team.
+          Your ambassador session is unavailable. Sign in again or contact the event team if you think this is an error.
         </div>
       ) : <>
         <section style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 14, padding: 20, marginBottom: 16 }}>

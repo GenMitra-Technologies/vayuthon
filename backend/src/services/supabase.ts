@@ -63,20 +63,11 @@ const isUUID = (val: unknown): val is string =>
   typeof val === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val);
 
-function generateAmbassadorDashboardToken() {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
-}
-
-async function hashAmbassadorDashboardToken(token: string) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
-  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
-}
-
 // In-memory mock storage for local testing when Supabase keys are absent
 export const mockStorage = {
   ambassadors: [] as Array<Record<string, unknown>>,
+  ambassadorAuthAudit: [] as Array<Record<string, unknown>>,
+  ambassadorPasswordResetRequests: new Map<string, number>(),
   ambassadorMilestoneEvents: [] as Array<Record<string, unknown>>,
   referralExclusions: [] as Array<Record<string, unknown>>,
   referralLeaderboardSnapshots: [] as Array<Record<string, unknown>>,
@@ -117,6 +108,9 @@ export const mockStorage = {
     referrals_milestone_thresholds: DEFAULT_REFERRAL_MILESTONES.map((item) => ({ ...item })),
     referrals_top_squad_threshold: 3,
     public_top_referring_squads_enabled: false,
+    ambassador_application_ack_enabled: true,
+    ambassador_milestone_emails_enabled: true,
+    ambassador_self_service_password_reset_enabled: false,
     min_team_size: 1,
     max_team_size: 5,
     allow_solo: true,
@@ -2484,6 +2478,7 @@ export class DatabaseService {
       // have a valid Supabase session without a matching public profile. Do
       // not turn that successful authentication into a misleading 401.
       const profile = await this.getOrRestoreProfile(data.user);
+      const linkedAmbassador = await this.getAmbassadorForAuthUser(data.user.id);
 
       return {
         user: {
@@ -2492,7 +2487,7 @@ export class DatabaseService {
           fullName: profile?.full_name || data.user.user_metadata?.full_name || 'Builder',
           // Roles only come from the server-managed profile. user_metadata is
           // editable by the account owner and must never grant a staff role.
-          role: profile?.role || 'participant',
+          role: linkedAmbassador ? 'ambassador' : profile?.role || 'participant',
         },
         session: data.session,
       };
@@ -2500,7 +2495,7 @@ export class DatabaseService {
 
     // Mock storage implementation
     const user = mockStorage.users.find(
-      (u: any) => u.email === cleanEmail && u.password === params.password
+      (u: any) => u.email === cleanEmail && u.password === params.password && !u.banned
     ) as any;
 
     if (!user) {
@@ -2508,13 +2503,14 @@ export class DatabaseService {
     }
 
     const profile = mockStorage.profiles.find((p: any) => p.id === user.id) as any;
+    const linkedAmbassador = await this.getAmbassadorForAuthUser(user.id);
 
     return {
       user: {
         id: user.id,
         email: user.email,
         fullName: profile?.full_name || user.fullName,
-        role: profile?.role || user.role,
+        role: linkedAmbassador ? 'ambassador' : profile?.role || user.role,
       },
       session: {
         access_token: `mock-jwt-${user.id}`,
@@ -2594,6 +2590,8 @@ export class DatabaseService {
     // 1. Mock token parser (for local/dev session tokens)
     if (!this.isLive && this.allowMock && token.startsWith('mock-jwt-')) {
       const userId = token.replace('mock-jwt-', '');
+      const authUser = mockStorage.users.find((item: any) => item.id === userId) as any;
+      if (authUser?.banned) return null;
       let profile = (mockStorage.profiles as any[])?.find((p: any) => p.id === userId);
       if (!profile && this.isLive && this.client) {
         try {
@@ -2601,11 +2599,12 @@ export class DatabaseService {
         } catch {}
       }
       if (profile) {
+        const linkedAmbassador = mockStorage.ambassadors.some((item: any) => item.auth_user_id === userId);
         return {
           id: profile.id,
           email: profile.email,
           fullName: profile.full_name || profile.fullName || 'Builder',
-          role: profile.role || 'participant',
+          role: linkedAmbassador ? 'ambassador' : profile.role || 'participant',
         };
       }
     }
@@ -2615,11 +2614,12 @@ export class DatabaseService {
       const { data: { user }, error } = await this.client.auth.getUser(token);
       if (!error && user) {
         const profile = await this.getOrRestoreProfile(user);
+        const linkedAmbassador = await this.getAmbassadorForAuthUser(user.id);
         return {
           id: user.id,
           email: user.email || '',
           fullName: profile?.full_name || user.user_metadata?.full_name || 'Builder',
-          role: profile?.role || 'participant',
+          role: linkedAmbassador ? 'ambassador' : profile?.role || 'participant',
         };
       }
     }
@@ -8292,35 +8292,22 @@ export class DatabaseService {
     return mockStorage.teams.find((t: any) => t.id === teamId) || null;
   }
 
-  async issueAmbassadorDashboardToken(ambassadorId: string) {
+  async getAmbassadorForAuthUser(authUserId: string) {
     this.assertCanExecute();
-    const token = generateAmbassadorDashboardToken();
-    const tokenHash = await hashAmbassadorDashboardToken(token);
+    if (!authUserId) return null;
     if (this.isLive && this.client) {
-      const { error } = await this.client.from('ambassadors').update({ dashboard_token_hash: tokenHash, updated_at: new Date().toISOString() }).eq('id', ambassadorId);
-      if (error) throw new Error(error.message);
-    } else {
-      const ambassador = mockStorage.ambassadors.find((item: any) => item.id === ambassadorId) as any;
-      if (!ambassador) throw new Error('Ambassador not found');
-      ambassador.dashboard_token_hash = tokenHash;
-    }
-    return token;
-  }
-
-  async getAmbassadorByDashboardToken(token: string, editionSlug = '2026') {
-    if (!token || token.length < 48 || token.length > 128) return null;
-    const tokenHash = await hashAmbassadorDashboardToken(token);
-    if (this.isLive && this.client) {
-      const { data, error } = await this.client.from('ambassadors').select('id,edition_slug,name,type,college,referral_code,status,dashboard_token_hash').eq('edition_slug', editionSlug).eq('dashboard_token_hash', tokenHash).eq('status', 'approved').maybeSingle();
+      const { data, error } = await this.client.from('ambassadors')
+        .select('id,edition_slug,name,type,college,referral_code,status,auth_user_id')
+        .eq('auth_user_id', authUserId).maybeSingle();
       if (error) throw new Error(error.message);
       return data;
     }
-    return mockStorage.ambassadors.find((item: any) => item.edition_slug === editionSlug && item.dashboard_token_hash === tokenHash && item.status === 'approved') || null;
+    return mockStorage.ambassadors.find((item: any) => item.auth_user_id === authUserId) || null;
   }
 
-  async getAmbassadorDashboard(token: string, editionSlug = '2026') {
-    const ambassador = await this.getAmbassadorByDashboardToken(token, editionSlug);
-    if (!ambassador) return null;
+  async getAmbassadorDashboardForAuthUser(authUserId: string, editionSlug = '2026') {
+    const ambassador = await this.getAmbassadorForAuthUser(authUserId);
+    if (!ambassador || ambassador.status !== 'approved') return null;
     const config = await this.getEventConfig(editionSlug).catch(() => null);
     const milestones = normalizeReferralMilestones(config?.referrals_milestone_thresholds);
     const qualified = ambassador.referral_code ? await this.getQualifiedReferrals(ambassador.referral_code, config?.referrals_contest_end_at, editionSlug) : [];
@@ -8340,6 +8327,148 @@ export class DatabaseService {
       nextMilestone: nextMilestone ? { ...nextMilestone, squadsAway: nextMilestone.threshold - paidCount } : null,
       contestEndAt: config?.referrals_contest_end_at || null,
     };
+  }
+
+  private async findAuthUserByEmail(email: string) {
+    if (!this.client) return null;
+    const normalized = email.toLowerCase().trim();
+    for (let page = 1; page <= 100; page += 1) {
+      const { data, error } = await this.client.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) throw new Error(error.message);
+      const users = data.users || [];
+      const existing = users.find((user) => user.email?.toLowerCase() === normalized);
+      if (existing) return existing;
+      if (users.length < 1000) return null;
+    }
+    throw new Error('Auth user lookup exceeded the supported page limit.');
+  }
+
+  async provisionAmbassadorAuthAndGenerateSetupLink(ambassadorId: string, redirectTo: string) {
+    this.assertCanExecute();
+    const ambassador = await this.getAmbassadorById(ambassadorId);
+    if (!ambassador) throw new Error('Ambassador not found');
+    let authUserId: string | null = (ambassador as any).auth_user_id || null;
+
+    if (this.isLive && this.client) {
+      let authUser = authUserId ? null : await this.findAuthUserByEmail(ambassador.email);
+      if (authUserId) {
+        const { data, error } = await this.client.auth.admin.getUserById(authUserId);
+        if (error) throw new Error(error.message);
+        authUser = data.user;
+      }
+      let existingUser = Boolean(authUser);
+      if (!authUser) {
+        const { data, error } = await this.client.auth.admin.createUser({
+          email: ambassador.email,
+          email_confirm: true,
+          user_metadata: { full_name: ambassador.name },
+        });
+        if (error) {
+          if (/already (registered|exists)/i.test(error.message)) {
+            authUser = await this.findAuthUserByEmail(ambassador.email);
+            existingUser = Boolean(authUser);
+          }
+          else throw new Error(error.message);
+        } else authUser = data.user;
+      }
+      if (!authUser) throw new Error('Could not create or locate the ambassador authentication account.');
+      authUserId = authUser.id;
+      const { error: linkError } = await this.client.from('ambassadors').update({ auth_user_id: authUserId, updated_at: new Date().toISOString() }).eq('id', ambassadorId);
+      if (linkError) throw new Error(linkError.message);
+      const { data, error } = await this.client.auth.admin.generateLink({
+        type: 'recovery',
+        email: ambassador.email,
+        options: { redirectTo },
+      });
+      if (error) throw new Error(error.message);
+      const actionLink = data.properties?.action_link;
+      if (!actionLink) throw new Error('Supabase did not return a password setup link.');
+      return { setupLink: actionLink, authUserId, existingUser };
+    }
+
+    let authUser = authUserId ? mockStorage.users.find((user: any) => user.id === authUserId) : mockStorage.users.find((user: any) => user.email?.toLowerCase() === ambassador.email.toLowerCase());
+    const existingUser = Boolean(authUser);
+    if (!authUser) {
+      authUser = { id: `usr_${crypto.randomUUID()}`, email: ambassador.email.toLowerCase(), fullName: ambassador.name, role: 'participant', password: null, created_at: new Date().toISOString(), banned: false };
+      mockStorage.users.push(authUser);
+      mockStorage.profiles.push({ id: authUser.id, email: ambassador.email.toLowerCase(), full_name: ambassador.name, role: 'participant' });
+    }
+    authUserId = String((authUser as any).id);
+    (ambassador as any).auth_user_id = authUserId;
+    const token = `mock-jwt-${authUserId}`;
+    return { setupLink: `${redirectTo}#access_token=${encodeURIComponent(token)}&type=recovery`, authUserId, existingUser };
+  }
+
+  async generateAmbassadorPasswordResetLink(ambassadorId: string, redirectTo: string, actorId: string) {
+    this.assertCanExecute();
+    const ambassador = await this.getAmbassadorById(ambassadorId);
+    if (!ambassador || ambassador.status !== 'approved' || !(ambassador as any).auth_user_id) throw new Error('Approved ambassador auth account not found.');
+    let link: string;
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.auth.admin.generateLink({ type: 'recovery', email: ambassador.email, options: { redirectTo } });
+      if (error) throw new Error(error.message);
+      link = data.properties?.action_link || '';
+      if (!link) throw new Error('Supabase did not return a password reset link.');
+      const { data: audit, error: auditError } = await this.client.from('ambassador_auth_audit').insert({ ambassador_id: ambassadorId, auth_user_id: (ambassador as any).auth_user_id, action: 'password_reset_link_generated', actor_id: actorId }).select('id,created_at,actor_id').single();
+      if (auditError) throw new Error(auditError.message);
+      return { resetLink: link, audit };
+    }
+    link = `${redirectTo}#access_token=mock-jwt-${encodeURIComponent((ambassador as any).auth_user_id)}&type=recovery`;
+    const audit = { id: crypto.randomUUID(), ambassador_id: ambassadorId, auth_user_id: (ambassador as any).auth_user_id, action: 'password_reset_link_generated', actor_id: actorId, created_at: new Date().toISOString() };
+    mockStorage.ambassadorAuthAudit.push(audit);
+    return { resetLink: link, audit: { id: audit.id, created_at: audit.created_at, actor_id: actorId } };
+  }
+
+  async claimAmbassadorPasswordResetRequest(email: string) {
+    this.assertCanExecute();
+    const normalized = email.toLowerCase().trim();
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
+    const emailHash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.rpc('claim_ambassador_password_reset', { p_email_hash: emailHash });
+      if (error) throw new Error(error.message);
+      return data === true;
+    }
+    const now = Date.now();
+    const previous = mockStorage.ambassadorPasswordResetRequests.get(emailHash) || 0;
+    if (now - previous < 60 * 60 * 1000) return false;
+    mockStorage.ambassadorPasswordResetRequests.set(emailHash, now);
+    return true;
+  }
+
+  async requestAmbassadorPasswordReset(email: string, redirectTo: string) {
+    this.assertCanExecute();
+    const normalized = email.toLowerCase().trim();
+    let ambassador: any;
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('ambassadors').select('id,auth_user_id,status').eq('email', normalized).eq('status', 'approved').maybeSingle();
+      if (error) throw new Error(error.message);
+      ambassador = data;
+    } else ambassador = mockStorage.ambassadors.find((row: any) => row.email?.toLowerCase() === normalized && row.status === 'approved');
+    if (!ambassador?.auth_user_id) return { success: true };
+    if (this.isLive && this.client) {
+      const authClient = createClient(this.supabaseUrl, this.supabaseAnonKey || this.serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { error } = await authClient.auth.resetPasswordForEmail(normalized, { redirectTo });
+      if (error) throw new Error(error.message);
+    } else {
+      mockStorage.sentEmails.push({ to: normalized, template_type: 'supabase_password_recovery', redirectTo });
+    }
+    return { success: true };
+  }
+
+  async updateAmbassadorAuthAccess(ambassadorId: string, active: boolean) {
+    this.assertCanExecute();
+    const ambassador = await this.getAmbassadorById(ambassadorId);
+    const authUserId = (ambassador as any)?.auth_user_id;
+    if (!authUserId) return { success: true };
+    if (this.isLive && this.client) {
+      const { error } = await this.client.auth.admin.updateUserById(authUserId, { ban_duration: active ? 'none' : '876000h' });
+      if (error) throw new Error(error.message);
+      return { success: true };
+    }
+    const user = mockStorage.users.find((item: any) => item.id === authUserId) as any;
+    if (user) user.banned = !active;
+    return { success: true };
   }
 
   async processAmbassadorMilestonesForTeam(teamId: string) {
@@ -8381,7 +8510,7 @@ export class DatabaseService {
     return created.map((event) => ({ ambassador: { id: ambassador.id, name: ambassador.name, email: ambassador.email, type: ambassador.type }, event, paidCount: count, editionSlug: team.edition_slug || '2026' }));
   }
 
-  async updateAmbassadorMilestoneEmailStatus(eventId: string, status: 'sent' | 'failed', error?: string | null) {
+  async updateAmbassadorMilestoneEmailStatus(eventId: string, status: 'sent' | 'failed' | 'skipped', error?: string | null) {
     const patch = { email_status: status, email_error: error || null, email_sent_at: status === 'sent' ? new Date().toISOString() : null };
     if (this.isLive && this.client) {
       const { data, error: updateError } = await this.client.from('ambassador_milestone_events').update(patch).eq('id', eventId).select().single();
@@ -8990,7 +9119,7 @@ export class DatabaseService {
 
         const suspiciousFlags = detectSuspiciousPatterns(referredSquads);
 
-        const { dashboard_token_hash: _dashboardTokenHash, ...safeAmbassador } = amb;
+        const { dashboard_token_hash: _dashboardTokenHash, auth_user_id: _authUserId, ...safeAmbassador } = amb;
         return {
           ...safeAmbassador,
           email_status: amb.email_status || 'pending',
@@ -9022,6 +9151,7 @@ export class DatabaseService {
     }
 
     if (!current) throw new Error(`Ambassador not found: ${id}`);
+    const restoreAuthAccess = action === 'approved' && ['suspended', 'disqualified', 'rejected'].includes(current.status);
     if ((action === 'suspended' || action === 'disqualified') && !options?.notes?.trim()) {
       throw new Error('A reason is required to suspend or disqualify an ambassador.');
     }
@@ -9056,10 +9186,14 @@ export class DatabaseService {
         .select()
         .single();
       if (error) throw new Error(error.message);
+      if (action !== 'approved') await this.updateAmbassadorAuthAccess(id, false);
+      else if (restoreAuthAccess) await this.updateAmbassadorAuthAccess(id, true);
       return data;
     }
 
     Object.assign(current, updates);
+    if (action !== 'approved') await this.updateAmbassadorAuthAccess(id, false);
+    else if (restoreAuthAccess) await this.updateAmbassadorAuthAccess(id, true);
     return current;
   }
 
@@ -9143,6 +9277,9 @@ export class DatabaseService {
         referrals_milestone_thresholds: normalizeReferralMilestones(config.referrals_milestone_thresholds),
         referrals_top_squad_threshold: Math.max(1, Number(config.referrals_top_squad_threshold) || 3),
         public_top_referring_squads_enabled: config.public_top_referring_squads_enabled === true,
+        ambassador_application_ack_enabled: config.ambassador_application_ack_enabled !== false,
+        ambassador_milestone_emails_enabled: config.ambassador_milestone_emails_enabled !== false,
+        ambassador_self_service_password_reset_enabled: config.ambassador_self_service_password_reset_enabled === true,
       },
       stats: {
         totalPaidSquadsReferred: referredPaidTeams.length,
@@ -9170,6 +9307,9 @@ export class DatabaseService {
       referrals_milestone_thresholds?: Array<number | { threshold: number; reward_label?: string }>;
       referrals_top_squad_threshold?: number;
       public_top_referring_squads_enabled?: boolean;
+      ambassador_application_ack_enabled?: boolean;
+      ambassador_milestone_emails_enabled?: boolean;
+      ambassador_self_service_password_reset_enabled?: boolean;
     }
   ) {
     this.assertCanExecute();
@@ -9187,6 +9327,9 @@ export class DatabaseService {
     }
     if (updates.referrals_top_squad_threshold !== undefined) patch.referrals_top_squad_threshold = Math.max(1, Math.floor(Number(updates.referrals_top_squad_threshold) || 3));
     if (updates.public_top_referring_squads_enabled !== undefined) patch.public_top_referring_squads_enabled = Boolean(updates.public_top_referring_squads_enabled);
+    if (updates.ambassador_application_ack_enabled !== undefined) patch.ambassador_application_ack_enabled = Boolean(updates.ambassador_application_ack_enabled);
+    if (updates.ambassador_milestone_emails_enabled !== undefined) patch.ambassador_milestone_emails_enabled = Boolean(updates.ambassador_milestone_emails_enabled);
+    if (updates.ambassador_self_service_password_reset_enabled !== undefined) patch.ambassador_self_service_password_reset_enabled = Boolean(updates.ambassador_self_service_password_reset_enabled);
 
     if (this.isLive && this.client) {
       const { data, error } = await this.client
