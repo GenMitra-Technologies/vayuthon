@@ -996,3 +996,74 @@ test('Squad Roster: Team captain can edit any member, non-captain can only edit 
   assert.equal(forbiddenBody.success, false);
   assert.match(forbiddenBody.error, /Teammates can only edit their own participant details/);
 });
+
+test('Auth: Profile workspace updates and retrieves profession, college, degree, and affiliation fields', async () => {
+  const email = `profile_affiliation_${Date.now()}@example.com`;
+  const regRes = await app.request('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email,
+      password: 'ProfilePassword123!',
+      fullName: 'Builder Affiliation Test',
+      consents: requiredConsents,
+    }),
+  }, mockEnv);
+  assert.equal(regRes.status, 201);
+  const { session } = await regRes.json();
+  const token = session.access_token;
+
+  // 1. Initial GET /api/auth/me defaults participantStatus to student
+  const initialMe = await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  }, mockEnv);
+  assert.equal(initialMe.status, 200);
+  const initialData = await initialMe.json();
+  assert.equal(initialData.user.participantStatus, 'student');
+
+  // 2. PATCH /api/auth/profile with student academic affiliation
+  const patchStudent = await app.request('/api/auth/profile', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      participantStatus: 'student',
+      college: 'Chalapathi Institute of Technology (CIT)',
+      degree: 'B.Tech CSE',
+      graduationYear: 2026,
+    }),
+  }, mockEnv);
+  assert.equal(patchStudent.status, 200);
+
+  // 3. GET /api/auth/me confirms saved student fields
+  const studentMe = await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  }, mockEnv);
+  assert.equal(studentMe.status, 200);
+  const studentData = await studentMe.json();
+  assert.equal(studentData.user.participantStatus, 'student');
+  assert.equal(studentData.user.college, 'Chalapathi Institute of Technology (CIT)');
+  assert.equal(studentData.user.degree, 'B.Tech CSE');
+  assert.equal(studentData.user.graduationYear, 2026);
+
+  // 4. PATCH /api/auth/profile with working professional affiliation
+  const patchProf = await app.request('/api/auth/profile', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      participantStatus: 'professional',
+      organization: 'Tech Innovations Corp',
+      jobRole: 'Lead Architect',
+    }),
+  }, mockEnv);
+  assert.equal(patchProf.status, 200);
+
+  // 5. GET /api/auth/me confirms saved professional fields
+  const profMe = await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  }, mockEnv);
+  assert.equal(profMe.status, 200);
+  const profData = await profMe.json();
+  assert.equal(profData.user.participantStatus, 'professional');
+  assert.equal(profData.user.organization, 'Tech Innovations Corp');
+  assert.equal(profData.user.jobRole, 'Lead Architect');
+});

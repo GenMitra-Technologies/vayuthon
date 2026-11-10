@@ -2684,6 +2684,28 @@ export class DatabaseService {
     return mockStorage.profiles.find((p: any) => p.id === userId) || null;
   }
 
+  async getParticipantForUser(userId: string, email?: string) {
+    this.assertCanExecute();
+    const cleanEmail = (email || '').toLowerCase().trim();
+    if (this.isLive && this.client) {
+      let query = this.client.from('participants').select('*');
+      if (userId && cleanEmail) {
+        query = query.or(`user_id.eq.${userId},email.eq.${cleanEmail}`);
+      } else if (userId) {
+        query = query.eq('user_id', userId);
+      } else if (cleanEmail) {
+        query = query.eq('email', cleanEmail);
+      } else {
+        return null;
+      }
+      const { data } = await query.order('created_at', { ascending: false }).limit(1).maybeSingle();
+      return data;
+    }
+    return mockStorage.participants.find((p: any) =>
+      (userId && p.user_id === userId) || (cleanEmail && p.email?.toLowerCase().trim() === cleanEmail)
+    ) || null;
+  }
+
   async getProfileByEmail(email: string) {
     this.assertCanExecute();
     const cleanEmail = email.toLowerCase().trim();
@@ -2695,21 +2717,73 @@ export class DatabaseService {
     return mockStorage.profiles.find((p: any) => p.email?.toLowerCase() === cleanEmail) || null;
   }
 
-  async updateProfile(userId: string, updates: Record<string, unknown>) {
+  async updateProfile(userId: string, updates: Record<string, unknown>, userEmail?: string) {
     this.assertCanExecute();
+    const participantFields: Record<string, unknown> = {};
+    if ('full_name' in updates) participantFields.name = updates.full_name;
+    if ('phone' in updates) participantFields.phone = updates.phone;
+    if ('participant_status' in updates) participantFields.participant_status = updates.participant_status;
+    if ('college' in updates) participantFields.college = updates.college;
+    if ('college_id' in updates) participantFields.college_id = updates.college_id;
+    if ('degree' in updates) participantFields.degree = updates.degree;
+    if ('graduation_year' in updates) participantFields.graduation_year = updates.graduation_year;
+    if ('organization' in updates) participantFields.organization = updates.organization;
+    if ('job_role' in updates) participantFields.job_role = updates.job_role;
+    if ('future_plan' in updates) participantFields.future_plan = updates.future_plan;
+    if ('abroad_target_countries' in updates) participantFields.abroad_target_countries = updates.abroad_target_countries;
+    if ('abroad_target_intake' in updates) participantFields.abroad_target_intake = updates.abroad_target_intake;
+    if ('abroad_target_degree' in updates) participantFields.abroad_target_degree = updates.abroad_target_degree;
+    if ('resume_url' in updates) participantFields.resume_url = updates.resume_url;
+
     if (this.isLive && this.client) {
-      const { data, error } = await this.client
+      let data: any = null;
+      let error: any = null;
+      const res = await this.client
         .from('profiles')
         .update({ ...updates, updated_at: new Date().toISOString() })
         .eq('id', userId)
         .select()
-        .single();
+        .maybeSingle();
+
+      if (res.error && res.error.code === '42703') {
+        const safeProfileUpdates = { ...updates };
+        delete safeProfileUpdates.participant_status;
+        delete safeProfileUpdates.college;
+        delete safeProfileUpdates.college_id;
+        delete safeProfileUpdates.degree;
+        delete safeProfileUpdates.graduation_year;
+        delete safeProfileUpdates.job_role;
+        const fallbackRes = await this.client
+          .from('profiles')
+          .update({ ...safeProfileUpdates, updated_at: new Date().toISOString() })
+          .eq('id', userId)
+          .select()
+          .maybeSingle();
+        data = fallbackRes.data;
+        error = fallbackRes.error;
+      } else {
+        data = res.data;
+        error = res.error;
+      }
+
       if (error) throw new Error(`Database error updating profile: ${error.message}`);
+
+      const email = userEmail || data?.email;
+      if (email && Object.keys(participantFields).length > 0) {
+        await this.syncProfileToParticipant(email, participantFields).catch((err) =>
+          console.warn('[SupabaseService] Participant sync error:', err.message)
+        );
+      }
+
       return data;
     }
     const profile = mockStorage.profiles.find((p: any) => p.id === userId) as any;
     if (profile) {
       Object.assign(profile, updates, { updated_at: new Date().toISOString() });
+    }
+    const email = userEmail || profile?.email;
+    if (email && Object.keys(participantFields).length > 0) {
+      await this.syncProfileToParticipant(email, participantFields);
     }
     return profile;
   }

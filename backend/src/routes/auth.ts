@@ -268,6 +268,15 @@ authRouter.get('/me', requireAuth(), async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
   const profile = await db.getProfile(user.id);
+  const participant = await db.getParticipantForUser(user.id, user.email);
+
+  const participantStatus = (profile as any)?.participant_status || participant?.participant_status || 'student';
+  const college = (profile as any)?.college || participant?.college || '';
+  const collegeId = (profile as any)?.college_id || participant?.college_id || null;
+  const degree = (profile as any)?.degree || participant?.degree || '';
+  const graduationYear = (profile as any)?.graduation_year ?? participant?.graduation_year ?? null;
+  const jobRole = (profile as any)?.job_role || participant?.job_role || '';
+  const organization = profile?.organization || participant?.organization || '';
 
   return c.json({
     success: true,
@@ -275,7 +284,7 @@ authRouter.get('/me', requireAuth(), async (c) => {
       ...user,
       ...(profile ? {
         phone: profile.phone,
-        organization: profile.organization,
+        organization,
         bio: profile.bio,
         publicId: profile.public_id,
         spotRegistrationAuthorized: Boolean(profile.spot_registration_authorized),
@@ -288,6 +297,13 @@ authRouter.get('/me', requireAuth(), async (c) => {
         abroadTargetDegree: profile.abroad_target_degree || '',
         resumeUrl: profile.resume_url || '',
       } : {}),
+      participantStatus,
+      college,
+      collegeId,
+      degree,
+      graduationYear,
+      jobRole,
+      organization,
     },
   });
 });
@@ -340,9 +356,33 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
   if (typeof body.resumeUrl === 'string') {
     allowedUpdates.resume_url = body.resumeUrl.trim();
   }
+  if (typeof body.participantStatus === 'string') {
+    const validStatuses = ['student', 'alumni', 'professional', 'independent'];
+    if (validStatuses.includes(body.participantStatus)) {
+      allowedUpdates.participant_status = body.participantStatus;
+    }
+  }
+  if (typeof body.college === 'string') {
+    allowedUpdates.college = body.college.trim();
+  }
+  if (typeof body.collegeId === 'string' || body.collegeId === null) {
+    allowedUpdates.college_id = body.collegeId || null;
+  }
+  if (typeof body.degree === 'string') {
+    allowedUpdates.degree = body.degree.trim();
+  }
+  if (typeof body.graduationYear === 'number' || body.graduationYear === null) {
+    allowedUpdates.graduation_year = body.graduationYear;
+  } else if (typeof body.graduationYear === 'string' && body.graduationYear.trim()) {
+    const parsed = Number(body.graduationYear);
+    if (!Number.isNaN(parsed)) allowedUpdates.graduation_year = parsed;
+  }
+  if (typeof body.jobRole === 'string') {
+    allowedUpdates.job_role = body.jobRole.trim();
+  }
 
   const db = new DatabaseService(c.env);
-  const updated = await db.updateProfile(user.id, allowedUpdates);
+  const updated = await db.updateProfile(user.id, allowedUpdates, user.email);
 
   if (body.consents !== undefined) {
     const parsed = ConsentChoicesSchema.safeParse(body.consents);

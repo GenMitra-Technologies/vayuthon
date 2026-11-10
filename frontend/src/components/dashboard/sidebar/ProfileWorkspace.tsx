@@ -1,5 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import type { AuthUser } from '../types';
+import CollegeTypeahead from '../../registration/CollegeTypeahead';
+import {
+  PARTICIPANT_STATUSES,
+  PARTICIPANT_STATUS_LABELS,
+  isInstitutionParticipant,
+  type ParticipantStatus,
+} from '../../../../../shared/participant-affiliation';
 
 interface ProfileWorkspaceProps {
   user: AuthUser | null;
@@ -35,7 +42,16 @@ export default function ProfileWorkspace({
 }: ProfileWorkspaceProps) {
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [phone, setPhone] = useState(user?.phone || '');
+  const [participantStatus, setParticipantStatus] = useState<ParticipantStatus>(user?.participantStatus || 'student');
+  const [college, setCollege] = useState(user?.college || (user?.participantStatus === 'professional' ? '' : user?.organization || ''));
+  const [collegeId, setCollegeId] = useState<string | undefined>(user?.collegeId || undefined);
+  const [degree, setDegree] = useState(user?.degree || '');
+  const [graduationYear, setGraduationYear] = useState<number | string>(
+    user?.graduationYear !== undefined && user?.graduationYear !== null ? user.graduationYear : ''
+  );
+  const [jobRole, setJobRole] = useState(user?.jobRole || '');
   const [organization, setOrganization] = useState(user?.organization || '');
+
   const [futurePlan, setFuturePlan] = useState(user?.futurePlan || '');
   const [abroadCountries, setAbroadCountries] = useState<string[]>(user?.abroadTargetCountries || []);
   const [abroadIntake, setAbroadIntake] = useState(user?.abroadTargetIntake || '');
@@ -54,6 +70,14 @@ export default function ProfileWorkspace({
     if (user) {
       setFullName(user.fullName || '');
       setPhone(user.phone || '');
+      setParticipantStatus(user.participantStatus || 'student');
+      setCollege(user.college || (user.participantStatus === 'professional' ? '' : user.organization || ''));
+      setCollegeId(user.collegeId || undefined);
+      setDegree(user.degree || '');
+      setGraduationYear(
+        user.graduationYear !== undefined && user.graduationYear !== null ? user.graduationYear : ''
+      );
+      setJobRole(user.jobRole || '');
       setOrganization(user.organization || '');
       if (user.futurePlan) setFuturePlan(user.futurePlan);
       if (user.abroadTargetCountries) setAbroadCountries(user.abroadTargetCountries);
@@ -65,6 +89,8 @@ export default function ProfileWorkspace({
       if (typeof user.shareWithSponsors === 'boolean') setShareWithSponsors(user.shareWithSponsors);
     }
   }, [user]);
+
+  const isAcademic = isInstitutionParticipant(participantStatus);
 
   const handleCountryToggle = (country: string) => {
     setAbroadCountries((prev) =>
@@ -78,11 +104,52 @@ export default function ProfileWorkspace({
     setSuccessMsg('');
     setErrorMsg('');
 
+    // Pre-flight validation
+    if (isAcademic) {
+      if (participantStatus === 'student' && !college.trim()) {
+        setErrorMsg('Please select or specify your college / institution.');
+        setSaving(false);
+        return;
+      }
+      if (participantStatus === 'student' && !degree.trim()) {
+        setErrorMsg('Please enter your degree program.');
+        setSaving(false);
+        return;
+      }
+      if (graduationYear) {
+        const year = Number(graduationYear);
+        const minYear = participantStatus === 'alumni' ? 1950 : 2024;
+        const maxYear = participantStatus === 'alumni' ? 2026 : 2032;
+        if (Number.isNaN(year) || year < minYear || year > maxYear) {
+          setErrorMsg(`Graduation year must be between ${minYear} and ${maxYear}.`);
+          setSaving(false);
+          return;
+        }
+      }
+    } else if (participantStatus === 'professional') {
+      if (!organization.trim()) {
+        setErrorMsg('Please enter your company / organization name.');
+        setSaving(false);
+        return;
+      }
+      if (!jobRole.trim()) {
+        setErrorMsg('Please enter your job role / title.');
+        setSaving(false);
+        return;
+      }
+    }
+
     try {
       const payload: Record<string, unknown> = {
         fullName: fullName.trim(),
         phone: phone.trim(),
-        organization: organization.trim(),
+        participantStatus,
+        college: isAcademic ? college.trim() : '',
+        collegeId: isAcademic ? (collegeId || null) : null,
+        degree: isAcademic ? degree.trim() : '',
+        graduationYear: isAcademic && graduationYear ? Number(graduationYear) : null,
+        organization: isAcademic ? (college.trim() || organization.trim()) : organization.trim(),
+        jobRole: isAcademic ? '' : jobRole.trim(),
         futurePlan: futurePlan.trim(),
         abroadTargetCountries: abroadCountries,
         abroadTargetIntake: abroadIntake.trim(),
@@ -110,7 +177,13 @@ export default function ProfileWorkspace({
       onProfileUpdated?.({
         fullName: fullName.trim(),
         phone: phone.trim(),
-        organization: organization.trim(),
+        participantStatus,
+        college: isAcademic ? college.trim() : '',
+        collegeId: isAcademic ? (collegeId || null) : null,
+        degree: isAcademic ? degree.trim() : '',
+        graduationYear: isAcademic && graduationYear ? Number(graduationYear) : null,
+        organization: isAcademic ? (college.trim() || organization.trim()) : organization.trim(),
+        jobRole: isAcademic ? '' : jobRole.trim(),
         futurePlan: futurePlan.trim(),
         abroadTargetCountries: abroadCountries,
         abroadTargetIntake: abroadIntake.trim(),
@@ -133,7 +206,7 @@ export default function ProfileWorkspace({
         <p className="dash-eyebrow" style={{ margin: 0 }}>// BUILDER PROFILE</p>
         <h2 className="dash-panel-title" style={{ margin: '2px 0 4px' }}>My Profile</h2>
         <p className="dash-subtitle" style={{ margin: 0 }}>
-          Manage your personal details, future plans, and career preferences.
+          Manage your personal details, profession, institution, and career preferences.
         </p>
       </div>
 
@@ -196,7 +269,8 @@ export default function ProfileWorkspace({
                 FULL NAME *
               </label>
               <input
-                maxLength={100} minLength={2}
+                maxLength={100}
+                minLength={2}
                 type="text"
                 required
                 value={fullName}
@@ -231,24 +305,10 @@ export default function ProfileWorkspace({
                 style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
               />
             </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '4px', color: '#334155' }}>
-                COLLEGE / INSTITUTION
-              </label>
-              <input
-                maxLength={150}
-                type="text"
-                value={organization}
-                onChange={(e) => setOrganization(e.target.value)}
-                placeholder="Your college or organization name"
-                style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
-              />
-            </div>
           </div>
         </div>
 
-        {/* Section 2: Future Plans & Aspirations */}
+        {/* Section 2: Profession & Affiliation */}
         <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '14px' }}>
           <h3 style={{
             fontSize: '11.5px',
@@ -259,7 +319,158 @@ export default function ProfileWorkspace({
             textTransform: 'uppercase',
             letterSpacing: '0.04em',
           }}>
-            2. Future Plans & Aspirations
+            2. Profession & Affiliation
+          </h3>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {/* Status / Profession selector */}
+            <div style={{ maxWidth: '420px' }}>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '4px', color: '#334155' }}>
+                PARTICIPANT STATUS / PROFESSION *
+              </label>
+              <select
+                value={participantStatus}
+                onChange={(e) => setParticipantStatus(e.target.value as ParticipantStatus)}
+                style={{
+                  width: '100%',
+                  padding: '9px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid #CBD5E1',
+                  fontSize: '13px',
+                  background: '#FFFFFF',
+                  color: '#0B0F19',
+                  boxSizing: 'border-box',
+                }}
+              >
+                {PARTICIPANT_STATUSES.map((key) => (
+                  <option key={key} value={key}>
+                    {PARTICIPANT_STATUS_LABELS[key]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Academic fields: Student or Alumni */}
+            {isAcademic ? (
+              <div style={{
+                background: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                borderRadius: '8px',
+                padding: '14px 16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+              }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
+                    {participantStatus === 'alumni' ? 'FORMER INSTITUTION / COLLEGE *' : 'CURRENT INSTITUTION / COLLEGE *'}
+                  </label>
+                  <CollegeTypeahead
+                    value={college}
+                    collegeId={collegeId}
+                    onChange={(cName, cId) => {
+                      setCollege(cName);
+                      setCollegeId(cId);
+                    }}
+                    required={participantStatus === 'student'}
+                    placeholder="Search or select college (e.g. Chalapathi, IIT, NIT, BITS)..."
+                    apiBase={apiBase}
+                  />
+                  <span style={{ fontSize: '11px', color: '#64748B', marginTop: '4px', display: 'block' }}>
+                    Search across 14,000+ accredited Indian universities and colleges, or add an unlisted campus.
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px 16px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '4px', color: '#334155' }}>
+                      DEGREE PROGRAM {participantStatus === 'student' ? '*' : '(OPTIONAL)'}
+                    </label>
+                    <input
+                      maxLength={100}
+                      type="text"
+                      required={participantStatus === 'student'}
+                      value={degree}
+                      onChange={(e) => setDegree(e.target.value)}
+                      placeholder="e.g. B.Tech Computer Science / BCA / MCA"
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px', background: '#FFFFFF', boxSizing: 'border-box' }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '4px', color: '#334155' }}>
+                      {participantStatus === 'student' ? 'EXPECTED GRADUATION YEAR *' : 'GRADUATION YEAR *'}
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={participantStatus === 'alumni' ? 1950 : 2024}
+                      max={participantStatus === 'alumni' ? 2026 : 2032}
+                      value={graduationYear}
+                      onChange={(e) => setGraduationYear(e.target.value ? Number(e.target.value) : '')}
+                      placeholder={participantStatus === 'alumni' ? 'e.g. 2022' : 'e.g. 2026'}
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px', background: '#FFFFFF', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* Non-academic fields: Professional or Independent */
+              <div style={{
+                background: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                borderRadius: '8px',
+                padding: '14px 16px',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gap: '12px 16px',
+              }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '4px', color: '#334155' }}>
+                    COMPANY / ORGANIZATION {participantStatus === 'professional' ? '*' : '(OPTIONAL)'}
+                  </label>
+                  <input
+                    maxLength={200}
+                    type="text"
+                    required={participantStatus === 'professional'}
+                    value={organization}
+                    onChange={(e) => setOrganization(e.target.value)}
+                    placeholder="e.g. Google / Microsoft / Startup / Self-Employed"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px', background: '#FFFFFF', boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '4px', color: '#334155' }}>
+                    JOB ROLE / TITLE {participantStatus === 'professional' ? '*' : '(OPTIONAL)'}
+                  </label>
+                  <input
+                    maxLength={100}
+                    type="text"
+                    required={participantStatus === 'professional'}
+                    value={jobRole}
+                    onChange={(e) => setJobRole(e.target.value)}
+                    placeholder="e.g. Software Engineer / Product Designer / Architect"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '13px', background: '#FFFFFF', boxSizing: 'border-box' }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Section 3: Future Plans & Aspirations */}
+        <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '14px' }}>
+          <h3 style={{
+            fontSize: '11.5px',
+            fontFamily: "'JetBrains Mono', monospace",
+            fontWeight: 800,
+            color: '#0B0F19',
+            margin: '0 0 10px',
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+          }}>
+            3. Future Plans & Aspirations
           </h3>
 
           <div>
@@ -375,7 +586,7 @@ export default function ProfileWorkspace({
           )}
         </div>
 
-        {/* Section 3: Professional Links & Resume */}
+        {/* Section 4: Professional Links & Resume */}
         <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '14px' }}>
           <h3 style={{
             fontSize: '11.5px',
@@ -386,7 +597,7 @@ export default function ProfileWorkspace({
             textTransform: 'uppercase',
             letterSpacing: '0.04em',
           }}>
-            3. Links & Resume
+            4. Links & Resume
           </h3>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px 16px' }}>

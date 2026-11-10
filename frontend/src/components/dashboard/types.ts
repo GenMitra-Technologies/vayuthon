@@ -16,6 +16,12 @@ export interface AuthUser {
   abroadTargetIntake?: string;
   abroadTargetDegree?: string;
   resumeUrl?: string;
+  participantStatus?: 'student' | 'alumni' | 'professional' | 'independent';
+  college?: string | null;
+  collegeId?: string | null;
+  degree?: string | null;
+  graduationYear?: number | string | null;
+  jobRole?: string | null;
 }
 
 export interface TeamParticipant extends ParticipantAffiliation {
