@@ -2935,8 +2935,9 @@ test('Cashfree createOrder passes dynamically configured return_url and notify_u
     assert.ok(capturedBody !== null);
     assert.equal(capturedBody.order_meta.return_url, 'https://new-custom-portal.org/registration/status?order_id={order_id}');
     assert.equal(capturedBody.order_meta.notify_url, 'https://api.new-custom-portal.org/api/payments/webhook/cashfree');
+    assert.equal(capturedBody.order_meta.payment_methods, 'upi');
 
-    // Also verify explicit overrides take precedence
+    // Also verify explicit overrides take precedence while preserving UPI-only restriction
     const overrideEnv = {
       ...customEnv,
       CASHFREE_RETURN_URL: 'https://override.com/finish?order_id={order_id}',
@@ -2955,6 +2956,7 @@ test('Cashfree createOrder passes dynamically configured return_url and notify_u
 
     assert.equal(capturedBody.order_meta.return_url, 'https://override.com/finish?order_id={order_id}');
     assert.equal(capturedBody.order_meta.notify_url, 'https://override.com/hook');
+    assert.equal(capturedBody.order_meta.payment_methods, 'upi');
   } finally {
     globalThis.fetch = originalFetch;
   }

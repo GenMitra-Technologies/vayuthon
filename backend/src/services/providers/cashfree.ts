@@ -123,6 +123,7 @@ export class CashfreeProvider {
       order_meta: {
         ...(this.returnUrl ? { return_url: this.returnUrl } : {}),
         ...(this.notifyUrl ? { notify_url: this.notifyUrl } : {}),
+        payment_methods: 'upi',
       },
       order_note: `VAYUTHON 2026 Registration for ${params.teamName}`,
     };
@@ -156,6 +157,7 @@ export class CashfreeProvider {
     currency: string;
     cfOrderId?: string;
     paymentSessionId?: string;
+    paymentMethods?: string | null;
   } | null> {
     if (this.isStagingOrProd) {
       if (orderId.includes('sim') || orderId.startsWith('cf_sim_') || orderId.startsWith('order_sim_')) {
@@ -179,6 +181,7 @@ export class CashfreeProvider {
           currency: 'INR',
           cfOrderId: `sim_cf_${orderId}`,
           paymentSessionId: `session_sim_${orderId}`,
+          paymentMethods: 'upi',
         };
       }
       if (orderId.includes('overpaid')) {
@@ -189,6 +192,7 @@ export class CashfreeProvider {
           currency: 'INR',
           cfOrderId: `sim_cf_${orderId}`,
           paymentSessionId: `session_sim_${orderId}`,
+          paymentMethods: 'upi',
         };
       }
       if (orderId.includes('wrong_currency')) {
@@ -199,6 +203,7 @@ export class CashfreeProvider {
           currency: 'USD',
           cfOrderId: `sim_cf_${orderId}`,
           paymentSessionId: `session_sim_${orderId}`,
+          paymentMethods: 'upi',
         };
       }
       if (orderId.includes('unpaid')) {
@@ -209,6 +214,7 @@ export class CashfreeProvider {
           currency: 'INR',
           cfOrderId: `sim_cf_${orderId}`,
           paymentSessionId: `session_sim_${orderId}`,
+          paymentMethods: 'upi',
         };
       }
       if (orderId.includes('sim') || orderId.startsWith('order_cf_') || orderId.startsWith('cf_')) {
@@ -219,6 +225,7 @@ export class CashfreeProvider {
           currency: 'INR',
           cfOrderId: `sim_cf_${orderId}`,
           paymentSessionId: `session_sim_${orderId}`,
+          paymentMethods: 'upi',
         };
       }
       return null;
@@ -242,6 +249,9 @@ export class CashfreeProvider {
       order_currency?: string;
       cf_order_id?: string;
       payment_session_id?: string;
+      order_meta?: {
+        payment_methods?: string | null;
+      };
     };
 
     if (!data || !data.order_id) {
@@ -255,6 +265,7 @@ export class CashfreeProvider {
       currency: String(data.order_currency || '').toUpperCase(),
       cfOrderId: data.cf_order_id ? String(data.cf_order_id) : undefined,
       paymentSessionId: data.payment_session_id ? String(data.payment_session_id) : undefined,
+      paymentMethods: data.order_meta?.payment_methods ? String(data.order_meta.payment_methods).toLowerCase() : null,
     };
   }
 

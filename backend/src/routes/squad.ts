@@ -258,7 +258,7 @@ squadRouter.post('/payment/retry', async (c) => {
       return c.json({ success: true, status: 'confirmed', alreadyPaid: true });
       }
 
-      if (existingOrder?.status === 'ACTIVE' && existingOrder.paymentSessionId) {
+      if (existingOrder?.status === 'ACTIVE' && existingOrder.paymentSessionId && existingOrder.paymentMethods === 'upi') {
         return c.json({
           success: true,
           status: 'pending_payment',
