@@ -1384,15 +1384,61 @@ test('Public ambassador leaderboard exposes only approved display fields and nev
   for (const forbidden of ['private.email@example.com', '9876500071', 'referralcode', 'captainemail', 'squadname', 'teamname']) assert.equal(serialized.includes(forbidden), false, `${forbidden} must not appear in public leaderboard response`);
 });
 
-test('Open squad recognition uses the configured threshold, shows only opted-in squads, and supports opt-out', async () => {
+test('Open squad recognition uses the configured threshold, shows only paid opted-in squads, and blocks reward claims until paid', async () => {
   const db = new DatabaseService(testEnv);
   mockStorage.config.public_top_referring_squads_enabled = true;
   mockStorage.config.referrals_top_squad_threshold = 1;
+  const captainSignup = await db.signUpUser({
+    email: 'opt.captain@example.com',
+    password: 'captain-password-123',
+    fullName: 'Opt Captain',
+    role: 'captain',
+    autoConfirm: true,
+  });
   const referrer = await db.createTeamAtomic({ editionSlug: '2026', teamName: 'Opt-In Referrer', problemStatement: 'Open wind', solutionMedium: 'software', captainName: 'Opt Captain', captainEmail: 'opt.captain@example.com', captainPhone: '9876500081', captainConsent: true, fee: 999, orderId: 'order_opt_source', provider: 'razorpay', participants: [{ name: 'Opt Captain', email: 'opt.captain@example.com', phone: '9876500081', isCaptain: true }] });
   assert.equal(mockStorage.teams.find((team) => team.id === referrer.team_id).show_in_top_referrers, true);
-  const referred = await db.createTeamAtomic({ editionSlug: '2026', teamName: 'Referred Once', problemStatement: 'Open wind', solutionMedium: 'software', captainName: 'New Captain', captainEmail: 'new.captain@example.com', captainPhone: '9876500082', captainConsent: true, referralCode: mockStorage.teams.find((team) => team.id === referrer.team_id).referral_code, fee: 999, orderId: 'order_opt_ref', provider: 'razorpay', participants: [{ name: 'New Captain', email: 'new.captain@example.com', phone: '9876500082', isCaptain: true }] });
+  await db.createTeamAtomic({ editionSlug: '2026', teamName: 'Referred Once', problemStatement: 'Open wind', solutionMedium: 'software', captainName: 'New Captain', captainEmail: 'new.captain@example.com', captainPhone: '9876500082', captainConsent: true, referralCode: mockStorage.teams.find((team) => team.id === referrer.team_id).referral_code, fee: 999, orderId: 'order_opt_ref', provider: 'razorpay', participants: [{ name: 'New Captain', email: 'new.captain@example.com', phone: '9876500082', isCaptain: true }] });
   await db.markPaymentSuccess({ orderId: 'order_opt_ref' });
+
+  // While referrer squad itself is still unpaid, referrals are tracked, but rewards & top-referrer listing remain locked.
+  const unpaidStats = await db.getSquadReferralStats(referrer.team_id, '2026');
+  assert.equal(unpaidStats.paidReferralCount, 1);
+  assert.equal(unpaidStats.rewardEligible, false);
+  assert.deepEqual((await db.getTopReferringSquads()).squads, []);
+
+  const authHeaders = {
+    Authorization: `Bearer mock-jwt-${captainSignup.user.id}`,
+    'Content-Type': 'application/json',
+  };
+  const unpaidOverviewRes = await squadRouter.fetch(new Request('http://localhost/overview', { headers: authHeaders }), testEnv);
+  assert.equal(unpaidOverviewRes.status, 200);
+  const unpaidOverview = await unpaidOverviewRes.json();
+  assert.equal(unpaidOverview.team.paidReferralCount, 1);
+  assert.equal(unpaidOverview.team.rewardEligible, false);
+  assert.equal(unpaidOverview.team.topReferrer, false);
+
+  const blockedOptInRes = await squadRouter.fetch(
+    new Request('http://localhost/referral-preference', {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: JSON.stringify({ showInTopReferrers: true }),
+    }),
+    testEnv
+  );
+  assert.equal(blockedOptInRes.status, 403);
+
+  // Once referrer squad completes payment, reward eligibility and Top Referrer recognition unlock.
+  await db.markPaymentSuccess({ orderId: 'order_opt_source' });
+  const paidStats = await db.getSquadReferralStats(referrer.team_id, '2026');
+  assert.equal(paidStats.rewardEligible, true);
   assert.deepEqual((await db.getTopReferringSquads()).squads, [{ teamName: 'Opt-In Referrer', paidCount: 1 }]);
+
+  const paidOverviewRes = await squadRouter.fetch(new Request('http://localhost/overview', { headers: authHeaders }), testEnv);
+  assert.equal(paidOverviewRes.status, 200);
+  const paidOverview = await paidOverviewRes.json();
+  assert.equal(paidOverview.team.rewardEligible, true);
+  assert.equal(paidOverview.team.topReferrer, true);
+
   await db.setSquadPublicReferralPreference(referrer.team_id, false);
   assert.deepEqual((await db.getTopReferringSquads()).squads, []);
 });

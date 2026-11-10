@@ -42,6 +42,8 @@ function displayedPayment(payments: any[] | undefined) {
 
 function teamPayload(team: any, user: { id: string; email: string }, config?: any, referralStats?: any) {
   const payment = displayedPayment(team.payments);
+  const topReferrerThreshold = Math.max(1, Number(config?.referrals_top_squad_threshold) || 3);
+  const rewardEligible = referralStats ? Boolean(referralStats.rewardEligible) : ['confirmed', 'checked_in'].includes(team.status);
   return {
     id: team.id,
     publicId: team.public_id,
@@ -59,8 +61,9 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
     referralCode: referralStats?.referralCode || team.referral_code || null,
     referralLink: referralStats?.referralLink || null,
     paidReferralCount: referralStats?.paidReferralCount ?? 0,
-    topReferrer: (referralStats?.paidReferralCount ?? 0) >= Math.max(1, Number(config?.referrals_top_squad_threshold) || 3),
-    topReferrerThreshold: Math.max(1, Number(config?.referrals_top_squad_threshold) || 3),
+    rewardEligible,
+    topReferrer: rewardEligible && (referralStats?.paidReferralCount ?? 0) >= topReferrerThreshold,
+    topReferrerThreshold,
     publicTopReferrersEnabled: config?.public_top_referring_squads_enabled === true,
     showInTopReferrers: team.show_in_top_referrers === true,
     feedbackToken: team.feedback_token,
@@ -125,7 +128,10 @@ squadRouter.patch('/referral-preference', async (c) => {
   try {
     const preference = await db.setSquadPublicReferralPreference(team.id, body.showInTopReferrers);
     return c.json({ success: true, showInTopReferrers: preference.show_in_top_referrers });
-  } catch (err: any) { return c.json({ success: false, error: err.message }, 400); }
+  } catch (err: any) {
+    const status = /registration and payment/i.test(err?.message || '') ? 403 : 400;
+    return c.json({ success: false, error: err.message }, status);
+  }
 });
 
 // Loaded only when the captain opens the gateway picker. Keeping this separate

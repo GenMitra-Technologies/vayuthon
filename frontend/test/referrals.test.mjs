@@ -85,12 +85,12 @@ test('Legacy numeric milestone settings normalize to blank reward labels', () =>
 });
 
 test('Squad and registration success referral links use the configured site URL, never the current browser origin', () => {
-  const squadHub = fs.readFileSync(path.join(frontendRoot, 'src/components/dashboard/sidebar/SquadHub.tsx'), 'utf8');
+  const squadReferrals = fs.readFileSync(path.join(frontendRoot, 'src/components/dashboard/sidebar/SquadReferralsWorkspace.tsx'), 'utf8');
   const success = fs.readFileSync(path.join(frontendRoot, 'src/components/registration/RegistrationSuccess.tsx'), 'utf8');
   const privateDashboard = fs.readFileSync(path.join(frontendRoot, 'src/components/ambassadors/AmbassadorDashboard.tsx'), 'utf8');
-  assert.match(squadHub, /buildReferralLink\(squadRefCode, siteUrl\)/);
+  assert.match(squadReferrals, /buildReferralLink\(squadRefCode, siteUrl\)/);
   assert.match(success, /buildReferralLink\(data\.referralCode, siteUrl\)/);
-  assert.doesNotMatch(squadHub, /buildReferralLink\([^\n]*window\.location\.origin/);
+  assert.doesNotMatch(squadReferrals, /buildReferralLink\([^\n]*window\.location\.origin/);
   assert.doesNotMatch(success, /buildReferralLink\([^\n]*window\.location\.origin/);
   assert.match(privateDashboard, /data\.referralLink/);
 });
@@ -169,14 +169,32 @@ test('Payment confirmation page includes referral sharing prompt', () => {
   assert.ok(successContent.includes('Copy'), 'Must provide link copy button');
 });
 
-test('SquadHub dashboard displays squad referral code, link, paid count and WhatsApp share', () => {
+test('SquadReferralsWorkspace page displays squad referral code, link, paid count and WhatsApp share with Refer a Squad navigation', () => {
+  const referralsWorkspacePath = path.join(frontendRoot, 'src/components/dashboard/sidebar/SquadReferralsWorkspace.tsx');
+  const referralsContent = fs.readFileSync(referralsWorkspacePath, 'utf8');
+
+  assert.ok(referralsContent.includes('referralCode'), 'SquadReferralsWorkspace must reference referralCode');
+  assert.ok(referralsContent.includes('paidReferralCount'), 'SquadReferralsWorkspace must display paidReferralCount');
+  assert.ok(referralsContent.includes('Share on WhatsApp'), 'SquadReferralsWorkspace must render Share on WhatsApp button');
+  assert.ok(referralsContent.includes('buildWhatsAppShareUrl'), 'SquadReferralsWorkspace must invoke buildWhatsAppShareUrl');
+  assert.ok(referralsContent.includes('rewardEligible'), 'SquadReferralsWorkspace must gate squad rewards on registration & payment eligibility');
+  assert.ok(referralsContent.includes('Payment Required to Claim Rewards'), 'SquadReferralsWorkspace must warn unpaid squads that rewards cannot be claimed yet');
+
+  const sidebarPath = path.join(frontendRoot, 'src/components/dashboard/DashboardSidebar.tsx');
+  const sidebarContent = fs.readFileSync(sidebarPath, 'utf8');
+  assert.ok(sidebarContent.includes("'referrals'"), 'DashboardSidebar must route to referrals tab');
+  assert.ok(sidebarContent.includes('Refer a Squad'), 'DashboardSidebar must display Refer a Squad');
+  assert.match(sidebarContent, /!hasRegisteredSquad[\s\S]*referSquadNavBtn/, 'DashboardSidebar must render Refer a Squad even before registration/payment');
+
+  const appPath = path.join(frontendRoot, 'src/components/DashboardApp.tsx');
+  const appContent = fs.readFileSync(appPath, 'utf8');
+  assert.ok(appContent.includes('SquadReferralsWorkspace'), 'DashboardApp must render SquadReferralsWorkspace');
+  assert.match(appContent, /allowedUnregisteredTabs[^\n]*'referrals'/, 'DashboardApp must allow unregistered builders to open #referrals');
+  assert.match(appContent, /allowedUnpaidTabs[^\n]*'referrals'/, 'DashboardApp must allow unpaid squads to open #referrals');
+
   const hubPath = path.join(frontendRoot, 'src/components/dashboard/sidebar/SquadHub.tsx');
   const hubContent = fs.readFileSync(hubPath, 'utf8');
-
-  assert.ok(hubContent.includes('referralCode'), 'SquadHub must reference referralCode');
-  assert.ok(hubContent.includes('paidReferralCount'), 'SquadHub must display paidReferralCount');
-  assert.ok(hubContent.includes('Share on WhatsApp'), 'SquadHub must render Share on WhatsApp button');
-  assert.ok(hubContent.includes('buildWhatsAppShareUrl'), 'SquadHub must invoke buildWhatsAppShareUrl');
+  assert.ok(!hubContent.includes('SQUAD REFERRAL & INVITATIONS'), 'SquadHub must no longer inline the moved Squad Referral card');
 });
 
 test('Admin Dashboard includes Referrals management panel and navigation', () => {

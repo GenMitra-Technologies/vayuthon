@@ -5,7 +5,6 @@ import RegistrationForm from './RegistrationForm';
 import type {
   AuthUser,
   TeamData,
-  DashboardSection,
   DashboardTab,
   AdminSubView,
   StatusNotification,
@@ -14,6 +13,7 @@ import type {
 } from './dashboard/types';
 import DashboardSidebar from './dashboard/DashboardSidebar';
 import SquadHub from './dashboard/sidebar/SquadHub';
+import SquadReferralsWorkspace from './dashboard/sidebar/SquadReferralsWorkspace';
 import TeamWorkspace from './dashboard/sidebar/TeamWorkspace';
 import PaymentWorkspace from './dashboard/sidebar/PaymentWorkspace';
 import ProjectDeliverables from './dashboard/sidebar/ProjectDeliverables';
@@ -48,6 +48,7 @@ const ALL_DASHBOARD_TABS: DashboardTab[] = [
   'profile',
   'privacy',
   'payment',
+  'referrals',
   'checkinPass',
   'register',
   'deliverables',
@@ -77,8 +78,8 @@ const ALL_DASHBOARD_TABS: DashboardTab[] = [
 ];
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
-  captain: ['squad', 'team', 'profile', 'payment', 'checkinPass', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
-  participant: ['squad', 'team', 'profile', 'payment', 'checkinPass', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+  captain: ['squad', 'team', 'profile', 'payment', 'referrals', 'checkinPass', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+  participant: ['squad', 'team', 'profile', 'payment', 'referrals', 'checkinPass', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
   judge: ['profile', 'judge', 'judgeQueue', 'deliberation', 'presentation', 'network'],
   mentor: ['profile', 'mentor', 'mentorTeams', 'mentorTickets', 'presentation', 'network'],
   volunteer: ['profile', 'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
@@ -156,7 +157,7 @@ export default function DashboardApp() {
         const stored = localStorage.getItem('vayuthon_user');
         return stored ? JSON.parse(stored) : null;
       }
-    } catch (e) {}
+    } catch (e) { }
     return null;
   });
   // Hash listeners are registered once. Keep the verified role outside their
@@ -204,7 +205,7 @@ export default function DashboardApp() {
         const storedSub = localStorage.getItem('vayuthon_admin_subview') as AdminSubView | null;
         if (storedSub) return storedSub;
       }
-    } catch (e) {}
+    } catch (e) { }
     return 'dashboard';
   });
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
@@ -224,7 +225,7 @@ export default function DashboardApp() {
           if (urgent) setUrgentAlert({ title: urgent.title, message: urgent.message });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [apiBase]);
   const isSprintActive =
     eventStatus === 'DEVELOPMENT' ||
@@ -263,7 +264,7 @@ export default function DashboardApp() {
         const u = JSON.parse(storedUser);
         setUser(u);
         initialRole = u.role || 'participant';
-      } catch (e) {}
+      } catch (e) { }
     }
     currentRoleRef.current = initialRole;
 
@@ -326,7 +327,7 @@ export default function DashboardApp() {
         }
         setProjectFeedbackEnabled(Boolean(data.config?.projectFeedbackEnabled));
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   // Synchronize active tab, user, and team state to the header dropdown
@@ -363,7 +364,8 @@ export default function DashboardApp() {
     const isBuilder = user?.role === 'captain' || user?.role === 'participant';
     if (!loading && isBuilder) {
       if (!team) {
-        if (activeTab !== 'squad' && activeTab !== 'register' && activeTab !== 'profile' && activeTab !== 'privacy') {
+        const allowedUnregisteredTabs: DashboardTab[] = ['squad', 'register', 'profile', 'privacy', 'referrals'];
+        if (!allowedUnregisteredTabs.includes(activeTab)) {
           setActiveTab('squad');
           if (typeof window !== 'undefined' && window.location.hash !== '#squad') {
             window.location.hash = 'squad';
@@ -372,7 +374,7 @@ export default function DashboardApp() {
       } else {
         const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in';
         if (!isConfirmed) {
-          const allowedUnpaidTabs: DashboardTab[] = ['squad', 'team', 'profile', 'privacy', 'payment', 'register'];
+          const allowedUnpaidTabs: DashboardTab[] = ['squad', 'team', 'profile', 'privacy', 'payment', 'referrals', 'register'];
           if (!allowedUnpaidTabs.includes(activeTab)) {
             setActiveTab('payment');
             if (typeof window !== 'undefined' && window.location.hash !== '#payment') {
@@ -470,7 +472,7 @@ export default function DashboardApp() {
           setSubTitle(data.team.problemStatementTitle || '');
         }
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const fetchCheckInPass = async (authToken: string) => {
@@ -492,7 +494,7 @@ export default function DashboardApp() {
   // dedicated screens.
   useEffect(() => {
     if (!token || (user?.role !== 'captain' && user?.role !== 'participant')) return;
-    const scope = activeTab === 'team' ? 'team' : activeTab === 'payment' ? 'payment' : activeTab === 'deliverables' ? 'submission' : null;
+    const scope = activeTab === 'team' ? 'team' : activeTab === 'payment' ? 'payment' : activeTab === 'deliverables' ? 'submission' : activeTab === 'referrals' ? 'overview' : null;
     if (scope) fetchMyTeam(token, scope);
     if (activeTab === 'checkinPass') fetchCheckInPass(token);
   }, [activeTab, token, user?.role]);
@@ -526,7 +528,7 @@ export default function DashboardApp() {
         setJudgeTeams(data.teams || []);
         return true;
       }
-    } catch (e) {}
+    } catch (e) { }
     return false;
   };
 
@@ -540,7 +542,7 @@ export default function DashboardApp() {
         setJudgeStageOpen(data.stageOpen !== false);
         setJudgeAssignmentCount(data.totalTeams || 0);
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const fetchAdminUsers = async (authToken: string) => {
@@ -552,7 +554,7 @@ export default function DashboardApp() {
         const data = await res.json();
         setAdminUsers(data.users || []);
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const fetchAdminRegistrations = async (authToken: string) => {
@@ -564,7 +566,7 @@ export default function DashboardApp() {
         const data = await res.json();
         setAdminRegistrations(data.teams || []);
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const fetchMentorTeams = async (authToken: string) => {
@@ -577,7 +579,7 @@ export default function DashboardApp() {
         setMentorAssignmentCount(data.totalTeams || 0);
         setMentorTeams(data.teams || []);
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const fetchMentorSummary = async (authToken: string) => {
@@ -589,7 +591,7 @@ export default function DashboardApp() {
         const data = await res.json();
         setMentorAssignmentCount(data.totalTeams || 0);
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const fetchVolunteerRoster = async (authToken: string) => {
@@ -606,7 +608,7 @@ export default function DashboardApp() {
           pendingCount: data.pendingCount || 0,
         });
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const fetchVolunteerSummary = async (authToken: string) => {
@@ -622,12 +624,12 @@ export default function DashboardApp() {
           pendingCount: data.pendingCount || 0,
         });
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const handleLogout = () => {
     localStorage.removeItem('vayuthon_token');
-      for (let queueIndex = sessionStorage.length - 1; queueIndex >= 0; queueIndex--) { const queueName = sessionStorage.key(queueIndex); if (queueName?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(queueName); }
+    for (let queueIndex = sessionStorage.length - 1; queueIndex >= 0; queueIndex--) { const queueName = sessionStorage.key(queueIndex); if (queueName?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(queueName); }
     localStorage.removeItem('vayuthon_user');
     window.location.href = '/login';
   };
@@ -715,7 +717,7 @@ export default function DashboardApp() {
         setStatusMsg({ type: 'success', text: `Role updated to ${newRole}` });
         fetchAdminUsers(token);
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const handleTokenCheckIn = async (checkinToken: string, ageDecision: 'adult' | 'minor' | 'under13' = 'adult') => {
@@ -886,6 +888,17 @@ export default function DashboardApp() {
 
           {activeTab === 'payment' && (user?.role === 'captain' || user?.role === 'participant') && (
             <PaymentWorkspace team={team} apiBase={apiBase} onPaymentUpdated={() => token ? fetchMyTeam(token, 'payment') : undefined} />
+          )}
+
+          {activeTab === 'referrals' && (user?.role === 'captain' || user?.role === 'participant') && (
+            <SquadReferralsWorkspace
+              team={team}
+              apiBase={apiBase}
+              token={token}
+              onTeamUpdated={() => (token ? fetchMyTeam(token, 'overview') : undefined)}
+              onGoToRegister={() => setActiveTab('register')}
+              onGoToPayment={() => setActiveTab('payment')}
+            />
           )}
 
           {activeTab === 'checkinPass' && (user?.role === 'captain' || user?.role === 'participant') && (

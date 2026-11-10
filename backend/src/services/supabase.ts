@@ -8860,6 +8860,32 @@ export class DatabaseService {
     return results;
   }
 
+  async isSquadRegisteredAndPaid(team: any): Promise<boolean> {
+    if (!team || !['confirmed', 'checked_in'].includes(team.status)) {
+      return false;
+    }
+
+    let payments: any[] = [];
+    if (Array.isArray(team.payments)) {
+      payments = team.payments;
+    } else if (this.isLive && this.client && team.id) {
+      const { data, error } = await this.client
+        .from('payments')
+        .select('status')
+        .eq('team_id', team.id);
+      if (error) throw new Error(error.message);
+      payments = data || [];
+    } else if (team.id) {
+      payments = mockStorage.payments.filter((p: any) => p.team_id === team.id);
+    }
+
+    const hasRefundedOrCancelled = payments.some(
+      (p: any) => p.status === 'refunded' || p.status === 'cancelled' || p.refunded === true
+    );
+    if (!hasRefundedOrCancelled) return true;
+    return payments.some((p: any) => p.status === 'success');
+  }
+
   async getSquadReferralStats(teamId: string, editionSlug: string = '2026') {
     const team = await this.getTeamById(teamId);
     if (!team) {
@@ -8867,6 +8893,7 @@ export class DatabaseService {
         referralCode: '',
         referralLink: '',
         paidReferralCount: 0,
+        rewardEligible: false,
       };
     }
 
@@ -8880,13 +8907,17 @@ export class DatabaseService {
       }
     }
 
-    const qualified = await this.getQualifiedReferrals(code, null, editionSlug);
+    const [qualified, rewardEligible] = await Promise.all([
+      this.getQualifiedReferrals(code, null, editionSlug),
+      this.isSquadRegisteredAndPaid(team),
+    ]);
     const siteUrl = this.publicSiteUrl || DEFAULT_SITE_URL;
 
     return {
       referralCode: code,
       referralLink: buildReferralLink(code, siteUrl),
       paidReferralCount: qualified.length,
+      rewardEligible,
     };
   }
 
@@ -9164,15 +9195,18 @@ export class DatabaseService {
 
   async setSquadPublicReferralPreference(teamId: string, visible: boolean) {
     this.assertCanExecute();
+    const teamRecord = await this.getTeamById(teamId);
+    if (!teamRecord) throw new Error('Squad not found');
+    if (Boolean(visible) && !(await this.isSquadRegisteredAndPaid(teamRecord))) {
+      throw new Error('Complete your squad registration and payment before claiming rewards or joining the Top Referring Squads list.');
+    }
     if (this.isLive && this.client) {
       const { data, error } = await this.client.from('teams').update({ show_in_top_referrers: Boolean(visible) }).eq('id', teamId).select('id,show_in_top_referrers').single();
       if (error) throw new Error(error.message);
       return data;
     }
-    const team = mockStorage.teams.find((row: any) => row.id === teamId) as any;
-    if (!team) throw new Error('Squad not found');
-    team.show_in_top_referrers = Boolean(visible);
-    return { id: team.id, show_in_top_referrers: team.show_in_top_referrers };
+    teamRecord.show_in_top_referrers = Boolean(visible);
+    return { id: teamRecord.id, show_in_top_referrers: teamRecord.show_in_top_referrers };
   }
 
   async getTopReferringSquads(editionSlug = '2026') {
@@ -9180,11 +9214,12 @@ export class DatabaseService {
     if (!config?.public_top_referring_squads_enabled) return { enabled: false, threshold: config?.referrals_top_squad_threshold || 3, squads: [] };
     let teams: any[] = [];
     if (this.isLive && this.client) {
-      const { data, error } = await this.client.from('teams').select('id,team_name,referral_code,show_in_top_referrers').eq('edition_slug', editionSlug).eq('show_in_top_referrers', true).not('referral_code', 'is', null);
+      const { data, error } = await this.client.from('teams').select('id,team_name,status,referral_code,show_in_top_referrers').eq('edition_slug', editionSlug).eq('show_in_top_referrers', true).in('status', ['confirmed', 'checked_in']).not('referral_code', 'is', null);
       if (error) throw new Error(error.message);
       teams = data || [];
-    } else teams = mockStorage.teams.filter((item: any) => item.edition_slug === editionSlug && item.show_in_top_referrers === true && item.referral_code);
-    const squads = await Promise.all(teams.map(async (team) => ({ teamName: team.team_name, paidCount: (await this.getQualifiedReferrals(team.referral_code, config?.referrals_contest_end_at, editionSlug)).length })));
+    } else teams = mockStorage.teams.filter((item: any) => item.edition_slug === editionSlug && item.show_in_top_referrers === true && ['confirmed', 'checked_in'].includes(item.status) && item.referral_code);
+    const eligibleTeams = (await Promise.all(teams.map(async (team) => ((await this.isSquadRegisteredAndPaid(team)) ? team : null)))).filter(Boolean) as any[];
+    const squads = await Promise.all(eligibleTeams.map(async (team) => ({ teamName: team.team_name, paidCount: (await this.getQualifiedReferrals(team.referral_code, config?.referrals_contest_end_at, editionSlug)).length })));
     const threshold = Math.max(1, Number(config.referrals_top_squad_threshold) || 3);
     return { enabled: true, threshold, squads: squads.filter((squad) => squad.paidCount >= threshold).sort((a, b) => b.paidCount - a.paidCount || a.teamName.localeCompare(b.teamName)).slice(0, 10) };
   }

@@ -89,6 +89,7 @@ export interface TeamData {
   referralCode?: string;
   referralLink?: string;
   paidReferralCount?: number;
+  rewardEligible?: boolean;
   topReferrer?: boolean;
   topReferrerThreshold?: number;
   publicTopReferrersEnabled?: boolean;
@@ -139,6 +140,7 @@ export type DashboardSection =
   | 'profile'
   | 'privacy'
   | 'payment'
+  | 'referrals'
   | 'checkinPass'
   | 'network'
   | 'register'
