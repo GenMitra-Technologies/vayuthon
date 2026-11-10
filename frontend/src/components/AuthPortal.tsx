@@ -23,7 +23,6 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<'participant' | 'captain'>('participant');
-  const [organization, setOrganization] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState('');
   const [githubUrl, setGithubUrl] = useState('');
   const [consents, setConsents] = useState<ConsentChoices>({});
@@ -181,12 +180,6 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
       }
     }
 
-    if (organization.trim().length > 150) {
-      setErrorMsg('College / Organization cannot exceed 150 characters.');
-      setLoading(false);
-      return;
-    }
-
     if (linkedinUrl.trim()) {
       if (linkedinUrl.trim().length > 300) {
         setErrorMsg('LinkedIn URL cannot exceed 300 characters.');
@@ -228,7 +221,6 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
           fullName: fullName.trim(),
           phone: phone.trim() || undefined,
           role,
-          organization: organization.trim() || undefined,
           consents: allChoices(modalChoices),
           linkedinUrl: linkedinUrl.trim() || undefined,
           githubUrl: githubUrl.trim() || undefined,
@@ -438,8 +430,6 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
             setPhone={setPhone}
             role={role}
             setRole={setRole}
-            organization={organization}
-            setOrganization={setOrganization}
             consents={consents}
             setConsents={setConsents}
             loading={loading}

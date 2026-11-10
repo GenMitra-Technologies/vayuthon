@@ -126,3 +126,16 @@ test("Admin College Requests UI, Directory Pagination and Non-Public OD Circular
   assert.match(adminPanelCode, /Bulk Import Colleges via CSV/);
 });
 
+test("Account signup omits free-text organization input so affiliation comes from squad or verified profile", async () => {
+  const registerForm = await readFile(
+    new URL("../src/components/auth/RegisterForm.tsx", import.meta.url),
+    "utf8"
+  );
+  const authPortal = await readFile(
+    new URL("../src/components/AuthPortal.tsx", import.meta.url),
+    "utf8"
+  );
+  assert.doesNotMatch(registerForm, /COLLEGE \/ ORGANIZATION/i);
+  assert.doesNotMatch(authPortal, /setOrganization/);
+});
+

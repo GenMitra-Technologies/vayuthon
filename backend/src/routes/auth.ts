@@ -55,7 +55,9 @@ authRouter.post('/register', async (c) => {
       // Staff accounts are provisioned by an administrator.
       role: input.role === 'captain' ? 'captain' : 'participant',
       phone: input.phone,
-      organization: input.organization,
+      // Organization / institution is determined once the user creates or joins a
+      // verified squad (or updates their verified profile affiliation), never free-typed at signup.
+      organization: undefined,
       shareWithSponsors: false,
       linkedinUrl: input.linkedinUrl,
       githubUrl: input.githubUrl,
@@ -270,13 +272,30 @@ authRouter.get('/me', requireAuth(), async (c) => {
   const profile = await db.getProfile(user.id);
   const participant = await db.getParticipantForUser(user.id, user.email);
 
-  const participantStatus = (profile as any)?.participant_status || participant?.participant_status || 'student';
-  const college = (profile as any)?.college || participant?.college || '';
-  const collegeId = (profile as any)?.college_id || participant?.college_id || null;
-  const degree = (profile as any)?.degree || participant?.degree || '';
-  const graduationYear = (profile as any)?.graduation_year ?? participant?.graduation_year ?? null;
-  const jobRole = (profile as any)?.job_role || participant?.job_role || '';
-  const organization = profile?.organization || participant?.organization || '';
+  const hasSquadAffiliation = Boolean(participant);
+  const participantStatus = (hasSquadAffiliation
+    ? (participant as any)?.participant_status || (profile as any)?.participant_status
+    : (profile as any)?.participant_status) || 'student';
+  const isAcademic = participantStatus === 'student' || participantStatus === 'alumni';
+  const college = (hasSquadAffiliation
+    ? (participant as any)?.college ?? (profile as any)?.college
+    : (profile as any)?.college) || '';
+  const collegeId = (hasSquadAffiliation
+    ? (participant as any)?.college_id ?? (profile as any)?.college_id
+    : (profile as any)?.college_id) || null;
+  const degree = (hasSquadAffiliation
+    ? (participant as any)?.degree ?? (profile as any)?.degree
+    : (profile as any)?.degree) || '';
+  const graduationYear = (hasSquadAffiliation
+    ? (participant as any)?.graduation_year ?? (profile as any)?.graduation_year
+    : (profile as any)?.graduation_year) ?? null;
+  const jobRole = (hasSquadAffiliation
+    ? (participant as any)?.job_role ?? (profile as any)?.job_role
+    : (profile as any)?.job_role) || '';
+  const rawOrganization = (hasSquadAffiliation
+    ? (participant as any)?.organization || profile?.organization
+    : profile?.organization) || '';
+  const organization = isAcademic ? (college || rawOrganization) : rawOrganization;
 
   return c.json({
     success: true,

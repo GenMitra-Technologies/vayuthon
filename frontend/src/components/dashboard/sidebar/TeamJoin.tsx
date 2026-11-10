@@ -34,10 +34,13 @@ export default function TeamJoin({
   const [details, setDetails] = useState({
     name: user?.fullName || "",
     phone: user?.phone || "",
-    participantStatus: "student" as ParticipantStatus, organization: "", jobRole: "", collegeId: undefined as string | undefined,
-    college: user?.organization || "",
-    degree: "",
-    graduationYear: 2026,
+    participantStatus: (user?.participantStatus || "student") as ParticipantStatus,
+    organization: user?.organization || "",
+    jobRole: user?.jobRole || "",
+    collegeId: user?.collegeId || undefined,
+    college: user?.college || "",
+    degree: user?.degree || "",
+    graduationYear: user?.graduationYear || 2026,
   });
   async function command(
     action: string,

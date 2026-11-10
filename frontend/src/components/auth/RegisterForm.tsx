@@ -14,8 +14,6 @@ interface RegisterFormProps {
   setPhone: (val: string) => void;
   role: 'participant' | 'captain';
   setRole: (val: 'participant' | 'captain') => void;
-  organization: string;
-  setOrganization: (val: string) => void;
   consents: ConsentChoices;
   setConsents: (val: ConsentChoices) => void;
   loading: boolean;
@@ -33,8 +31,6 @@ export default function RegisterForm({
   setPhone,
   role,
   setRole,
-  organization,
-  setOrganization,
   consents,
   setConsents,
   loading,
@@ -124,20 +120,6 @@ export default function RegisterForm({
             <option value="captain">Squad Captain</option>
           </select>
         </div>
-      </div>
-
-      <div>
-        <label className="auth-label">
-          COLLEGE / ORGANIZATION (OPTIONAL)
-        </label>
-        <input
-          type="text"
-          maxLength={150}
-          value={organization}
-          onChange={(e) => setOrganization(e.target.value)}
-          placeholder="e.g. Chalapathi University"
-          className="auth-input"
-        />
       </div>
 
       {modalOpen && <ConsentModal variant="adult_captain" onCancel={() => setModalOpen(false)} onAgree={({ optionalOpportunities }) => { setModalOpen(false); const choices={ event_processing:true, college_sharing:true, event_media:true, age_18_declaration:true, career_opportunities:optionalOpportunities, study_abroad_partners:optionalOpportunities }; setConsents(choices); onSubmit({ preventDefault() {} } as React.FormEvent, choices); }} />}

@@ -1067,3 +1067,96 @@ test('Auth: Profile workspace updates and retrieves profession, college, degree,
   assert.equal(profData.user.organization, 'Tech Innovations Corp');
   assert.equal(profData.user.jobRole, 'Lead Architect');
 });
+
+test('Public signup omits organization and determines verified affiliation from squad membership', async () => {
+  const email = `squadsync.${Date.now()}@example.com`;
+  const regRes = await app.request('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email,
+      password: 'TestPassword123!',
+      fullName: 'Squad Sync Builder',
+      phone: '9876543219',
+      role: 'captain',
+      organization: 'Untrusted Free Typed String',
+      consents: requiredConsents,
+    }),
+  }, mockEnv);
+  assert.equal(regRes.status, 201);
+  const { session } = await regRes.json();
+  const token = session.access_token;
+
+  const initialMe = await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  }, mockEnv);
+  assert.equal(initialMe.status, 200);
+  const initialJson = await initialMe.json();
+  assert.equal(initialJson.user.organization, '');
+
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: `Sync Squad ${Date.now()}`,
+    problemStatement: 'Autonomous fleet telemetry',
+    solutionMedium: 'hybrid',
+    captainName: 'Squad Sync Builder',
+    captainEmail: email,
+    captainPhone: '9876543219',
+    captainConsent: true,
+    fee: 0,
+    orderId: null,
+    provider: 'razorpay',
+    participants: [
+      {
+        name: 'Squad Sync Builder',
+        email,
+        phone: '9876543219',
+        participant_status: 'student',
+        college: 'Chalapathi Institute of Technology (CIT)',
+        degree: 'B.Tech ECE',
+        graduation_year: 2027,
+        organization: '',
+        job_role: '',
+        is_captain: true,
+      },
+    ],
+  });
+
+  const syncedMe = await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  }, mockEnv);
+  assert.equal(syncedMe.status, 200);
+  const syncedJson = await syncedMe.json();
+  assert.equal(syncedJson.user.participantStatus, 'student');
+  assert.equal(syncedJson.user.college, 'Chalapathi Institute of Technology (CIT)');
+  assert.equal(syncedJson.user.organization, 'Chalapathi Institute of Technology (CIT)');
+
+  const teamRes = await app.request('/api/squad/team', {
+    headers: { Authorization: `Bearer ${token}` },
+  }, mockEnv);
+  assert.equal(teamRes.status, 200);
+  const teamJson = await teamRes.json();
+  const participant = teamJson.team.participants.find((p) => p.email === email);
+  assert.ok(participant);
+
+  const patchMemberRes = await app.request(`/api/squad/participants/${participant.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      participantStatus: 'professional',
+      organization: 'DroneWorks Systems',
+      jobRole: 'Lead Engineer',
+    }),
+  }, mockEnv);
+  assert.equal(patchMemberRes.status, 200);
+
+  const updatedMe = await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  }, mockEnv);
+  assert.equal(updatedMe.status, 200);
+  const updatedJson = await updatedMe.json();
+  assert.equal(updatedJson.user.participantStatus, 'professional');
+  assert.equal(updatedJson.user.organization, 'DroneWorks Systems');
+  assert.equal(updatedJson.user.jobRole, 'Lead Engineer');
+});

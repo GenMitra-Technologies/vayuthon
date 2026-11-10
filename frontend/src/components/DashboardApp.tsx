@@ -1028,7 +1028,13 @@ export default function DashboardApp() {
                     name: user?.fullName,
                     email: user?.email,
                     phone: user?.phone,
-                    college: user?.organization,
+                    participantStatus: user?.participantStatus,
+                    college: user?.college || undefined,
+                    collegeId: user?.collegeId || undefined,
+                    degree: user?.degree || undefined,
+                    graduationYear: user?.graduationYear != null && user.graduationYear !== '' ? Number(user.graduationYear) : undefined,
+                    organization: user?.organization || undefined,
+                    jobRole: user?.jobRole || undefined,
                   }}
                   isInsideDashboard={true}
                   endpoint={user?.spotRegistrationAuthorized ? '/api/squad/spot-register' : '/api/registrations'}
@@ -1038,7 +1044,10 @@ export default function DashboardApp() {
                   enabledGateways={enabledGateways}
                   onSuccess={(newTeamData) => {
                     setStatusMsg({ type: 'success', text: `Squad "${newTeamData.teamName || 'Your squad'}" registered successfully!` });
-                    if (token) fetchMyTeam(token, 'overview');
+                    if (token) {
+                      fetchMe(token);
+                      fetchMyTeam(token, 'overview');
+                    }
                     setActiveTab('squad');
                   }}
                 />

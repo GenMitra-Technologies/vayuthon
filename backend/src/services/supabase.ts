@@ -959,6 +959,26 @@ export class DatabaseService {
     }
     const { data, error } = await this.client.rpc(management ? 'team_manage_command' : 'team_join_command', { p_actor: actor, p_edition: edition, p_action: action, p_payload: payload });
     if (error) throw new Error(error.message);
+    if (action === 'approve' && typeof payload.requestId === 'string') {
+      try {
+        const { data: reqRow } = await this.client
+          .from('team_join_requests')
+          .select('user_id, team_id')
+          .eq('id', payload.requestId)
+          .maybeSingle();
+        if (reqRow?.user_id && reqRow?.team_id) {
+          const { data: memberRow } = await this.client
+            .from('participants')
+            .select('user_id, email, participant_status, college, college_id, degree, graduation_year, organization, job_role')
+            .eq('team_id', reqRow.team_id)
+            .eq('user_id', reqRow.user_id)
+            .maybeSingle();
+          if (memberRow) await this.syncParticipantToProfile(memberRow);
+        }
+      } catch (syncErr: any) {
+        console.warn('[SupabaseService] Post-join profile sync error:', syncErr?.message || syncErr);
+      }
+    }
     return data as Record<string, unknown>;
   }
 
@@ -1483,6 +1503,19 @@ export class DatabaseService {
         console.warn('[SupabaseService] Auto-linking captain_user_id or updating sponsor consent on createTeamAtomic failed non-critically:', linkErr);
       }
 
+      for (const participant of params.participants) {
+        await this.syncParticipantToProfile({
+          email: String(participant.email || '').toLowerCase().trim(),
+          participant_status: (participant.participant_status as string) || (participant.participantStatus as string) || 'student',
+          college: (participant.college as string) || '',
+          college_id: (participant.college_id as string) || (participant.collegeId as string) || null,
+          degree: (participant.degree as string) || '',
+          graduation_year: participant.graduation_year != null ? Number(participant.graduation_year) : (participant.graduationYear != null ? Number(participant.graduationYear) : null),
+          organization: (participant.organization as string) || '',
+          job_role: (participant.job_role as string) || (participant.jobRole as string) || '',
+        }).catch((err) => console.warn('[SupabaseService] Create-team participant->profile sync failed non-critically:', err?.message || err));
+      }
+
       return data;
     }
 
@@ -1582,7 +1615,7 @@ export class DatabaseService {
       const isAutoVerify = (cleanEmail && isCollegeDomain(cleanEmail)) || params.isSpotRegistration || this.allowMock;
       const verificationStatus = (p.verification_status as string) || (isAutoVerify ? 'verified' : 'unverified');
 
-      mockStorage.participants.push({
+      const newParticipantRecord = {
         id: `p_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         team_id: teamId,
         edition_slug: params.editionSlug,
@@ -1600,7 +1633,9 @@ export class DatabaseService {
         idea_submitted_at: p.idea_submitted ? new Date().toISOString() : null,
         attendance_confirmed: Boolean(p.attendance_confirmed),
         email: cleanEmail,
-      });
+      };
+      mockStorage.participants.push(newParticipantRecord);
+      await this.syncParticipantToProfile(newParticipantRecord as any);
     }
 
     if (params.orderId) {
@@ -2809,6 +2844,61 @@ export class DatabaseService {
     }
   }
 
+  async syncParticipantToProfile(participant: {
+    user_id?: string | null;
+    email?: string | null;
+    participant_status?: string | null;
+    college?: string | null;
+    college_id?: string | null;
+    degree?: string | null;
+    graduation_year?: number | null;
+    organization?: string | null;
+    job_role?: string | null;
+  }) {
+    this.assertCanExecute();
+    const cleanEmail = String(participant.email || '').toLowerCase().trim();
+    const userId = participant.user_id || null;
+    if (!cleanEmail && !userId) return;
+
+    const status = String(participant.participant_status || 'student');
+    const academic = isInstitutionParticipant(status);
+    const college = academic ? String(participant.college || '').trim() : '';
+    const organization = academic
+      ? String(participant.college || participant.organization || '').trim()
+      : String(participant.organization || '').trim();
+    const profilePatch: Record<string, unknown> = {
+      participant_status: status,
+      college,
+      college_id: academic ? (participant.college_id || null) : null,
+      degree: academic ? String(participant.degree || '').trim() : '',
+      graduation_year: academic && participant.graduation_year != null ? Number(participant.graduation_year) : null,
+      organization,
+      job_role: academic ? '' : String(participant.job_role || '').trim(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      const targetFilter = userId ? this.client.from('profiles').update(profilePatch).eq('id', userId) : this.client.from('profiles').update(profilePatch).eq('email', cleanEmail);
+      const { error } = await targetFilter;
+      if (error && error.code === '42703') {
+        const fallbackPatch = { organization, updated_at: profilePatch.updated_at };
+        await (userId
+          ? this.client.from('profiles').update(fallbackPatch).eq('id', userId)
+          : this.client.from('profiles').update(fallbackPatch).eq('email', cleanEmail));
+      } else if (error) {
+        console.warn('[SupabaseService] Error syncing participant to profile:', error.message);
+      }
+      return;
+    }
+
+    const profile = mockStorage.profiles.find(
+      (item: any) => (userId && item.id === userId) || (cleanEmail && String(item.email || '').toLowerCase().trim() === cleanEmail)
+    ) as any;
+    if (profile) {
+      Object.assign(profile, profilePatch);
+    }
+  }
+
   async getTeamForUser(
     userId: string,
     email: string,
@@ -2904,6 +2994,7 @@ export class DatabaseService {
         .select('*')
         .maybeSingle();
       if (error) throw new Error(`Database error updating participant: ${error.message}`);
+      if (data) await this.syncParticipantToProfile(data);
       return data;
     }
 
@@ -2913,6 +3004,7 @@ export class DatabaseService {
       ...existing,
       ...cleanUpdates,
     };
+    await this.syncParticipantToProfile(mockStorage.participants[idx] as any);
     return mockStorage.participants[idx];
   }
 
@@ -2952,7 +3044,10 @@ export class DatabaseService {
         name: String(participantData.name || '').trim(),
         email,
         phone: String(participantData.phone || '').trim(),
-        participant_status: participantData.participantStatus || 'student', organization: participantData.organization || '', job_role: participantData.jobRole || '', college_id: participantData.collegeId || null,
+        participant_status: String(participantData.participantStatus || 'student'),
+      organization: String(participantData.organization || ''),
+      job_role: String(participantData.jobRole || ''),
+      college_id: participantData.collegeId ? String(participantData.collegeId) : null,
       college: String(participantData.college || '').trim(),
         degree: String(participantData.degree || '').trim(),
         graduation_year: participantData.graduationYear == null ? null : Number(participantData.graduationYear),
@@ -2976,6 +3071,7 @@ export class DatabaseService {
         .eq('email', email)
         .eq('role', 'captain');
       if (roleError) throw new Error(`Database error assigning participant role: ${roleError.message}`);
+      await this.syncParticipantToProfile(inserted);
       return inserted;
     }
 
@@ -2996,7 +3092,10 @@ export class DatabaseService {
       name: String(participantData.name || '').trim(),
       email,
       phone: String(participantData.phone || '').trim(),
-      participant_status: participantData.participantStatus || 'student', organization: participantData.organization || '', job_role: participantData.jobRole || '', college_id: participantData.collegeId || null,
+      participant_status: String(participantData.participantStatus || 'student'),
+      organization: String(participantData.organization || ''),
+      job_role: String(participantData.jobRole || ''),
+      college_id: participantData.collegeId ? String(participantData.collegeId) : null,
       college: String(participantData.college || '').trim(),
       degree: String(participantData.degree || '').trim(),
       graduation_year: participantData.graduationYear == null ? null : Number(participantData.graduationYear),
@@ -3014,6 +3113,7 @@ export class DatabaseService {
       const user = mockStorage.users.find((item: any) => item.id === profile.id) as any;
       if (user) user.role = 'participant';
     }
+    await this.syncParticipantToProfile(newParticipant);
     return newParticipant;
   }
 

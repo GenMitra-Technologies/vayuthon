@@ -31,7 +31,13 @@ export interface RegistrationFormProps {
     name?: string;
     email?: string;
     phone?: string;
-    college?: string;
+    participantStatus?: ParticipantAffiliation['participantStatus'];
+    college?: string | null;
+    collegeId?: string | null;
+    degree?: string | null;
+    graduationYear?: number | string | null;
+    organization?: string | null;
+    jobRole?: string | null;
   };
   onSuccess?: (teamData: RegistrationSuccessData) => void;
   onCancel?: () => void;

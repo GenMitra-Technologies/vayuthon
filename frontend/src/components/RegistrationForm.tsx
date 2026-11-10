@@ -131,9 +131,13 @@ export default function RegistrationForm({
       name: initialCaptain?.name || '',
       email: initialCaptain?.email || '',
       phone: sanitizePhone(initialCaptain?.phone),
+      participantStatus: initialCaptain?.participantStatus || 'student',
       college: initialCaptain?.college || '',
-      degree: 'B.Tech / B.E.',
-      graduationYear: 2026,
+      collegeId: initialCaptain?.collegeId || undefined,
+      degree: initialCaptain?.degree || 'B.Tech / B.E.',
+      graduationYear: initialCaptain?.graduationYear ?? 2026,
+      organization: initialCaptain?.organization || '',
+      jobRole: initialCaptain?.jobRole || '',
       isCaptain: true,
     },
   ]);
@@ -190,14 +194,31 @@ export default function RegistrationForm({
             name: updated[0].name || initialCaptain.name || '',
             email: updated[0].email || initialCaptain.email || '',
             phone: updated[0].phone || sanitizePhone(initialCaptain.phone),
+            participantStatus: updated[0].participantStatus || initialCaptain.participantStatus || 'student',
             college: updated[0].college || initialCaptain.college || '',
+            collegeId: updated[0].collegeId || initialCaptain.collegeId || undefined,
+            degree: updated[0].degree || initialCaptain.degree || 'B.Tech / B.E.',
+            graduationYear: updated[0].graduationYear ?? initialCaptain.graduationYear ?? 2026,
+            organization: updated[0].organization || initialCaptain.organization || '',
+            jobRole: updated[0].jobRole || initialCaptain.jobRole || '',
           };
           return updated;
         }
         return prev;
       });
     }
-  }, [initialCaptain?.name, initialCaptain?.email, initialCaptain?.phone, initialCaptain?.college]);
+  }, [
+    initialCaptain?.name,
+    initialCaptain?.email,
+    initialCaptain?.phone,
+    initialCaptain?.participantStatus,
+    initialCaptain?.college,
+    initialCaptain?.collegeId,
+    initialCaptain?.degree,
+    initialCaptain?.graduationYear,
+    initialCaptain?.organization,
+    initialCaptain?.jobRole,
+  ]);
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
