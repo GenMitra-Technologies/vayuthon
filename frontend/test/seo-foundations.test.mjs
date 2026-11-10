@@ -31,6 +31,7 @@ test("sitemap lists important canonical public pages once", async () => {
     "/login/",
     "/parent-form/",
     "/register/",
+    "/registration/status/",
     "/event-feedback/",
     "/verify/",
     "/college-portal/",
