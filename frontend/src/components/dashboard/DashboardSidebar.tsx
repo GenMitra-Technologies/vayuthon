@@ -169,9 +169,6 @@ export default function DashboardSidebar({
                 </svg>
                 <span>Register Squad</span>
               </div>
-              <span className="nav-status-badge nav-status-alert" style={{ background: '#FF5500', color: '#FFF' }}>
-                +
-              </span>
             </button>
 
             <button
@@ -249,9 +246,6 @@ export default function DashboardSidebar({
                 </svg>
                 <span>Payment status</span>
               </div>
-              <span className="nav-status-badge nav-status-alert" style={{ background: '#FF5500', color: '#FFF' }}>
-                Pay
-              </span>
             </button>
             <a
               href="/guidelines"
