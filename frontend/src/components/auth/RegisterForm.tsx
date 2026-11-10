@@ -116,8 +116,8 @@ export default function RegisterForm({
             className="auth-select"
             style={{ background: '#FFFFFF' }}
           >
-            <option value="participant">Participant</option>
             <option value="captain">Squad Captain</option>
+            <option value="participant">Participant</option>
           </select>
         </div>
       </div>

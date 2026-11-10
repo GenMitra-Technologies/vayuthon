@@ -137,5 +137,7 @@ test("Account signup omits free-text organization input so affiliation comes fro
   );
   assert.doesNotMatch(registerForm, /COLLEGE \/ ORGANIZATION/i);
   assert.doesNotMatch(authPortal, /setOrganization/);
+  assert.match(authPortal, /useState<'participant' \| 'captain'>\('captain'\)/);
+  assert.match(registerForm, /<option value="captain">Squad Captain<\/option>\s*<option value="participant">Participant<\/option>/);
 });
 

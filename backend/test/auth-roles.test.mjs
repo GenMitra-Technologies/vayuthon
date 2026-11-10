@@ -1068,7 +1068,7 @@ test('Auth: Profile workspace updates and retrieves profession, college, degree,
   assert.equal(profData.user.jobRole, 'Lead Architect');
 });
 
-test('Public signup omits organization and determines verified affiliation from squad membership', async () => {
+test('Public signup defaults role to captain when omitted and omits organization', async () => {
   const email = `squadsync.${Date.now()}@example.com`;
   const regRes = await app.request('/api/auth/register', {
     method: 'POST',
@@ -1078,13 +1078,13 @@ test('Public signup omits organization and determines verified affiliation from 
       password: 'TestPassword123!',
       fullName: 'Squad Sync Builder',
       phone: '9876543219',
-      role: 'captain',
       organization: 'Untrusted Free Typed String',
       consents: requiredConsents,
     }),
   }, mockEnv);
   assert.equal(regRes.status, 201);
-  const { session } = await regRes.json();
+  const { session, user } = await regRes.json();
+  assert.equal(user.role, 'captain');
   const token = session.access_token;
 
   const initialMe = await app.request('/api/auth/me', {
