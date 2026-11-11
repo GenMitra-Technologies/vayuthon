@@ -6,6 +6,15 @@ export interface AuthUser {
   role: 'super_admin' | 'admin' | 'judge' | 'mentor' | 'captain' | 'participant' | 'volunteer' | 'onboarder' | 'coordinator' | 'ambassador';
   phone?: string;
   organization?: string;
+  bio?: string;
+  expertiseDomains?: string[];
+  isSystemToken?: boolean;
+  ambassadorProfile?: {
+    referralCode?: string | null;
+    category?: string;
+    status?: string;
+    college?: string;
+  } | null;
   spotRegistrationAuthorized?: boolean;
   publicId?: string;
   shareWithSponsors?: boolean;
@@ -16,7 +25,7 @@ export interface AuthUser {
   abroadTargetIntake?: string;
   abroadTargetDegree?: string;
   resumeUrl?: string;
-  participantStatus?: 'student' | 'alumni' | 'professional' | 'independent';
+  participantStatus?: 'student' | 'alumni' | 'professional' | 'independent' | null;
   college?: string | null;
   collegeId?: string | null;
   degree?: string | null;

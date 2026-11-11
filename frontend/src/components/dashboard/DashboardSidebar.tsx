@@ -441,6 +441,22 @@ export default function DashboardSidebar({
           </>
         )}
 
+        {/* Ambassador workspace */}
+        {user?.role === 'ambassador' && (
+          <>
+            <div className="dash-nav-group-label">Ambassador</div>
+            <a href="/ambassadors/me" className="dashboard-nav-btn" style={{ textDecoration: 'none' }}>
+              <div className="nav-btn-content">
+                {icons.referrals}
+                <span>Referral Dashboard</span>
+              </div>
+            </a>
+
+            <div className="dash-nav-group-label">Account</div>
+            {profileNavBtn}
+          </>
+        )}
+
         {/* Admin Direct Navigation Menu (Replacing Admin Panel with Dashboard & direct menu items) */}
         {(user?.role === 'admin' || user?.role === 'super_admin') && (
           <>

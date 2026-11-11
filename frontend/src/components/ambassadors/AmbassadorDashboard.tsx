@@ -65,7 +65,10 @@ export default function AmbassadorDashboard() {
         <span style={{ color: '#C2410C', fontFamily: "'JetBrains Mono', monospace", fontSize: 11, fontWeight: 800 }}>AMBASSADOR PORTAL</span>
         <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 30, margin: '8px 0' }}>Your referral dashboard</h1>
         <p style={{ color: '#64748B', margin: 0 }}>Track confirmed paid referrals and milestone progress.</p>
-        <button type="button" onClick={logout} style={{ marginTop: 14, border: '1px solid #CBD5E1', borderRadius: 8, padding: '8px 12px', background: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>Log out</button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
+          <a href="/dashboard#profile" style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '8px 12px', background: '#FFFFFF', color: '#0B0F19', textDecoration: 'none', fontWeight: 700, fontSize: 13 }}>My Profile</a>
+          <button type="button" onClick={logout} style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '8px 12px', background: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>Log out</button>
+        </div>
       </header>
       {loading ? <p role="status">Loading your dashboard…</p> : error || !data ? (
         <div role="alert" style={{ padding: 20, border: '1px solid #FCA5A5', borderRadius: 12, background: '#FEF2F2', color: '#991B1B' }}>

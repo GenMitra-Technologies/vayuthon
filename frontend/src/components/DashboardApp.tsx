@@ -85,6 +85,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   volunteer: ['profile', 'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
   onboarder: ['profile', 'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
   coordinator: ['profile', 'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
+  ambassador: ['profile'],
   super_admin: [
     'profile',
     'admin',
@@ -117,6 +118,7 @@ export const getDefaultTabForRole = (role?: string): DashboardTab => {
   if (role === 'volunteer') return 'volunteer';
   if (role === 'onboarder') return 'onboarderOverview';
   if (role === 'coordinator') return 'coordinator';
+  if (role === 'ambassador') return 'profile';
   if (isAdminRole(role)) return 'admin';
   return 'squad';
 };
@@ -889,8 +891,16 @@ export default function DashboardApp() {
               user={user}
               apiBase={apiBase}
               token={token}
+              coordinatorCapabilities={coordinatorCapabilities}
               onProfileUpdated={(updated) => {
-                setUser((prev) => (prev ? { ...prev, ...updated } : prev));
+                setUser((prev) => {
+                  const next = prev ? { ...prev, ...updated } : prev;
+                  if (next && typeof window !== 'undefined') {
+                    localStorage.setItem('vayuthon_user', JSON.stringify(next));
+                    window.dispatchEvent(new CustomEvent('vayuthon:sync-dashboard', { detail: { user: next } }));
+                  }
+                  return next;
+                });
               }}
             />
           )}
@@ -1044,7 +1054,7 @@ export default function DashboardApp() {
                     name: user?.fullName,
                     email: user?.email,
                     phone: user?.phone,
-                    participantStatus: user?.participantStatus,
+                    participantStatus: user?.participantStatus || undefined,
                     college: user?.college || undefined,
                     collegeId: user?.collegeId || undefined,
                     degree: user?.degree || undefined,

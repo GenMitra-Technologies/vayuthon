@@ -366,6 +366,14 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
                 <span>Wi-Fi & Network</span>
               </div>
             </button>
+
+            <!-- Account Profile (Available across all roles) -->
+            <button id="dashDropdownProfileBtn" type="button" data-tab="profile" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                <span>My Profile</span>
+              </div>
+            </button>
           </div>
 
           <div class="app-dropdown-divider"></div>
@@ -457,9 +465,10 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     // Admin nav element
     const adminBtn = document.getElementById('dashDropdownAdminBtn');
 
-    // Shared presentation & network elements
+    // Shared presentation, network & profile elements
     const presentationBtn = document.getElementById('dashDropdownPresentationBtn');
     const networkBtn = document.getElementById('dashDropdownNetworkBtn');
+    const profileDropdownBtn = document.getElementById('dashDropdownProfileBtn');
     const headerTabIndicator = document.getElementById('appHeaderActiveTab');
 
     const tabButtons = document.querySelectorAll('.dash-dropdown-nav-btn');
@@ -495,7 +504,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       volunteerBtn, volunteerScanBtn, volunteerRedeemBtn, volunteerVisitorsBtn, volunteerRosterBtn,
       onboarderOverviewBtn, onboarderBtn, onboarderPaymentsBtn, onboarderVisitorsBtn, onboarderVisitorListBtn, onboarderCollectionsBtn,
       coordinatorBtn, coordinatorTasksBtn, coordinatorIncidentsBtn, coordinatorContentBtn,
-      adminBtn, presentationBtn, networkBtn
+      adminBtn, presentationBtn, networkBtn, profileDropdownBtn
     ];
 
     // Strict role visibility helper: grant ONLY their role access, not all
@@ -571,6 +580,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (onboarderOverviewBtn) onboarderOverviewBtn.style.display = 'flex';
         if (coordinatorBtn) coordinatorBtn.style.display = 'flex';
       }
+      if (profileDropdownBtn) profileDropdownBtn.style.display = 'flex';
 
       // Hide notifications bell for admin and super_admin only
       const isAdmin = role === 'admin' || role === 'super_admin';
@@ -717,6 +727,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       volunteer: ['volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
       onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
       coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
+      ambassador: ['profile'],
       super_admin: [
         'admin',
         'presentation',
@@ -747,6 +758,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       volunteer: 'volunteer',
       onboarder: 'onboarderOverview',
       coordinator: 'coordinator',
+      ambassador: 'profile',
       captain: 'squad',
       participant: 'squad',
     };

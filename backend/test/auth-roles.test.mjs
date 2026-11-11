@@ -1317,3 +1317,138 @@ test('Super Admin has full Users access while regular Admin gets 403 on Users en
   }, mockEnv);
   assert.equal(saRegistrationsRes.status, 200);
 });
+
+test('Role-tailored profiles: non-builder roles do not default to student, support role fields & bio, and guard judge domains vs mentor domains', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+  const adminAcct = await db.signUpUser({
+    email: `profile_admin_${suffix}@example.com`,
+    password: 'AdminPassword123!',
+    fullName: 'Profile Admin',
+    role: 'admin',
+    consents: requiredConsents,
+  });
+  const mentorAcct = await db.signUpUser({
+    email: `profile_mentor_${suffix}@example.com`,
+    password: 'MentorPassword123!',
+    fullName: 'Profile Mentor',
+    role: 'mentor',
+    consents: requiredConsents,
+  });
+  const judgeAcct = await db.signUpUser({
+    email: `profile_judge_${suffix}@example.com`,
+    password: 'JudgePassword123!',
+    fullName: 'Profile Judge',
+    role: 'judge',
+    consents: requiredConsents,
+  });
+  await db.updateJudgeExpertise(judgeAcct.user.id, ['robotics']);
+
+  const adminToken = adminAcct.session?.access_token || `mock-jwt-${adminAcct.user.id}`;
+  const mentorToken = mentorAcct.session?.access_token || `mock-jwt-${mentorAcct.user.id}`;
+  const judgeToken = judgeAcct.session?.access_token || `mock-jwt-${judgeAcct.user.id}`;
+
+  // 1. Admin /me should NOT default participantStatus to 'student'
+  const adminMeRes = await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  }, mockEnv);
+  assert.equal(adminMeRes.status, 200);
+  const adminMe = await adminMeRes.json();
+  assert.equal(adminMe.user.participantStatus, null);
+
+  // 2. Admin can save title/org/bio cleanly without academic fields
+  const adminPatch = await app.request('/api/auth/profile', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Operations Director',
+      organization: 'Genmitra Core',
+      jobRole: 'Event Director',
+      bio: 'Leading floor operations and schedules.',
+    }),
+  }, mockEnv);
+  assert.equal(adminPatch.status, 200);
+
+  const adminMeAfter = await (await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  }, mockEnv)).json();
+  assert.equal(adminMeAfter.user.organization, 'Genmitra Core');
+  assert.equal(adminMeAfter.user.jobRole, 'Event Director');
+  assert.equal(adminMeAfter.user.bio, 'Leading floor operations and schedules.');
+
+  // 3. Mentor can update expertiseDomains via /api/auth/profile
+  const mentorPatch = await app.request('/api/auth/profile', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${mentorToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      organization: 'Cloud Systems Lab',
+      jobRole: 'Principal Mentor',
+      expertiseDomains: ['AI', 'Cloud', 'ai'],
+    }),
+  }, mockEnv);
+  assert.equal(mentorPatch.status, 200);
+  const mentorMeAfter = await (await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${mentorToken}` },
+  }, mockEnv)).json();
+  assert.deepEqual(mentorMeAfter.user.expertiseDomains, ['ai', 'cloud']);
+
+  // 4. Judge CANNOT self-certify expertiseDomains via /api/auth/profile
+  const judgePatch = await app.request('/api/auth/profile', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${judgeToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      bio: 'Robotics & embedded expert',
+      expertiseDomains: ['ai', 'blockchain'],
+    }),
+  }, mockEnv);
+  assert.equal(judgePatch.status, 200);
+  const judgeMeAfter = await (await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${judgeToken}` },
+  }, mockEnv)).json();
+  assert.deepEqual(judgeMeAfter.user.expertiseDomains, ['robotics']);
+  assert.equal(judgeMeAfter.user.bio, 'Robotics & embedded expert');
+
+  const superAdminAcct = await db.signUpUser({
+    email: `profile_sa_${suffix}@example.com`,
+    password: 'SuperAdminPassword123!',
+    fullName: 'Profile Super Admin',
+    role: 'super_admin',
+    consents: requiredConsents,
+  });
+  const superAdminToken = superAdminAcct.session?.access_token || `mock-jwt-${superAdminAcct.user.id}`;
+
+  // 5. super_admin /me returns null participantStatus and saves org/title/bio cleanly
+  const saMeRes = await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${superAdminToken}` },
+  }, mockEnv);
+  assert.equal(saMeRes.status, 200);
+  const saMeJson = await saMeRes.json();
+  assert.equal(saMeJson.user.role, 'super_admin');
+  assert.equal(saMeJson.user.participantStatus, null);
+
+  const saPatchRes = await app.request('/api/auth/profile', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${superAdminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Chief Platform Admin',
+      organization: 'Genmitra Platforms',
+      jobRole: 'Platform Director',
+      bio: 'Full-access platform governance.',
+    }),
+  }, mockEnv);
+  assert.equal(saPatchRes.status, 200);
+
+  // 6. Break-glass ADMIN_API_TOKEN remains scoped to /api/admin/* (401 on /api/auth/me & /profile)
+  const sysMeRes = await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` },
+  }, mockEnv);
+  assert.equal(sysMeRes.status, 401);
+
+  const sysPatchRes = await app.request('/api/auth/profile', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fullName: 'Updated' }),
+  }, mockEnv);
+  assert.equal(sysPatchRes.status, 401);
+});

@@ -268,14 +268,40 @@ authRouter.post('/reset-password', requireAuth(), async (c) => {
  */
 authRouter.get('/me', requireAuth(), async (c) => {
   const user = c.get('user');
+  if (user.id === 'system_admin') {
+    return c.json({
+      success: true,
+      user: {
+        ...user,
+        phone: '',
+        organization: 'VAYUTHON Core Platform',
+        jobRole: 'System Administrator',
+        bio: '',
+        expertiseDomains: [],
+        participantStatus: null,
+        college: '',
+        collegeId: null,
+        degree: '',
+        graduationYear: null,
+        linkedinUrl: '',
+        githubUrl: '',
+        resumeUrl: '',
+        isSystemToken: true,
+      },
+    });
+  }
+
   const db = new DatabaseService(c.env);
   const profile = await db.getProfile(user.id);
-  const participant = await db.getParticipantForUser(user.id, user.email);
+  const isBuilderRole = user.role === 'captain' || user.role === 'participant';
+  const participant = isBuilderRole ? await db.getParticipantForUser(user.id, user.email) : null;
 
   const hasSquadAffiliation = Boolean(participant);
-  const participantStatus = (hasSquadAffiliation
-    ? (participant as any)?.participant_status || (profile as any)?.participant_status
-    : (profile as any)?.participant_status) || 'student';
+  const participantStatus = isBuilderRole
+    ? ((hasSquadAffiliation
+        ? (participant as any)?.participant_status || (profile as any)?.participant_status
+        : (profile as any)?.participant_status) || 'student')
+    : ((profile as any)?.participant_status || null);
   const isAcademic = participantStatus === 'student' || participantStatus === 'alumni';
   const college = (hasSquadAffiliation
     ? (participant as any)?.college ?? (profile as any)?.college
@@ -296,6 +322,9 @@ authRouter.get('/me', requireAuth(), async (c) => {
     ? (participant as any)?.organization || profile?.organization
     : profile?.organization) || '';
   const organization = isAcademic ? (college || rawOrganization) : rawOrganization;
+  const ambassadorRecord = user.role === 'ambassador'
+    ? await db.getAmbassadorForAuthUser(user.id).catch(() => null)
+    : null;
 
   return c.json({
     success: true,
@@ -304,7 +333,7 @@ authRouter.get('/me', requireAuth(), async (c) => {
       ...(profile ? {
         phone: profile.phone,
         organization,
-        bio: profile.bio,
+        bio: profile.bio || '',
         publicId: profile.public_id,
         spotRegistrationAuthorized: Boolean(profile.spot_registration_authorized),
         shareWithSponsors: Boolean(profile.share_with_sponsors),
@@ -315,6 +344,15 @@ authRouter.get('/me', requireAuth(), async (c) => {
         abroadTargetIntake: profile.abroad_target_intake || '',
         abroadTargetDegree: profile.abroad_target_degree || '',
         resumeUrl: profile.resume_url || '',
+        expertiseDomains: Array.isArray((profile as any).expertise_domains) ? (profile as any).expertise_domains : [],
+      } : {}),
+      ...(ambassadorRecord ? {
+        ambassadorProfile: {
+          referralCode: ambassadorRecord.referral_code,
+          category: ambassadorRecord.type,
+          status: ambassadorRecord.status,
+          college: ambassadorRecord.college || '',
+        },
       } : {}),
       participantStatus,
       college,
@@ -333,6 +371,9 @@ authRouter.get('/me', requireAuth(), async (c) => {
  */
 authRouter.patch('/profile', requireAuth(), async (c) => {
   const user = c.get('user');
+  if (user.id === 'system_admin') {
+    return c.json({ success: false, error: 'Token-authenticated system_admin sessions do not have a mutable user profile.' }, 400);
+  }
   let body: any;
   try {
     body = await c.req.json();
@@ -349,7 +390,7 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
     allowedUpdates.phone = body.phone.trim();
   }
   if (typeof body.bio === 'string') {
-    allowedUpdates.bio = body.bio.trim();
+    allowedUpdates.bio = body.bio.trim().slice(0, 1000);
   }
   if (typeof body.organization === 'string') {
     allowedUpdates.organization = body.organization.trim();
@@ -374,6 +415,16 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
   }
   if (typeof body.resumeUrl === 'string') {
     allowedUpdates.resume_url = body.resumeUrl.trim();
+  }
+  if (user.role === 'mentor' && Array.isArray(body.expertiseDomains)) {
+    allowedUpdates.expertise_domains = Array.from(
+      new Set(
+        body.expertiseDomains
+          .filter((d: unknown): d is string => typeof d === 'string')
+          .map((d: string) => d.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ).slice(0, 12);
   }
   if (typeof body.participantStatus === 'string') {
     const validStatuses = ['student', 'alumni', 'professional', 'independent'];
