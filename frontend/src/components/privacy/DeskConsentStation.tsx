@@ -21,7 +21,7 @@ const defaultCallForm: CallFormState = {
   notes: "",
 };
 
-const ALLOWED_ROLES = ["onboarder", "coordinator", "admin"];
+const ALLOWED_ROLES = ["onboarder", "coordinator", "admin", "super_admin"];
 
 export default function DeskConsentStation() {
   const apiBase =

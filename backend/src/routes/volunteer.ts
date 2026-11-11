@@ -6,7 +6,7 @@ import { RedeemItemSchema } from '../types/index.ts';
 export const volunteerRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 // Volunteer and check-in endpoints accessible by volunteer, coordinator, onboarder and admin roles
-volunteerRouter.use('*', requireAuth(['volunteer', 'coordinator', 'onboarder', 'admin']));
+volunteerRouter.use('*', requireAuth(['volunteer', 'coordinator', 'onboarder', 'admin', 'super_admin']));
 
 /**
  * List all participants across all squads for check-in desk

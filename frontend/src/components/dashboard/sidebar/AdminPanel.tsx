@@ -1,7 +1,7 @@
 import AdminConductPanel from './admin/AdminConductPanel';
 import AdminJuryWorkflow from './admin/AdminJuryWorkflow';
 import React, { useState } from 'react';
-import type { AdminSubView } from '../types';
+import type { AdminSubView, AuthUser } from '../types';
 import AdminConfigPanel from './admin/AdminConfigPanel';
 import AdminPaymentConfigPanel from './admin/AdminPaymentConfigPanel';
 import AdminCoordinatorOperationsPanel from './admin/AdminCoordinatorOperationsPanel';
@@ -68,6 +68,7 @@ interface SquadRegistration {
 interface AdminPanelProps {
   adminUsers: any[];
   adminRegistrations?: SquadRegistration[];
+  userRole?: AuthUser['role'];
   onRoleChange: (userId: string, newRole: string) => void;
   onRefresh?: () => void;
   token?: string | null;
@@ -79,12 +80,14 @@ interface AdminPanelProps {
 export default function AdminPanel({
   adminUsers,
   adminRegistrations = [],
+  userRole,
   onRoleChange,
   onRefresh,
   token,
   activeSubView,
   setActiveSubView,
 }: AdminPanelProps) {
+  const isSuperAdmin = userRole === 'super_admin';
   const [exporting, setExporting] = useState(false);
   const [exportingTalent, setExportingTalent] = useState(false);
   const [searchSquad, setSearchSquad] = useState('');
@@ -96,7 +99,7 @@ export default function AdminPanel({
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
-  const [staffRole, setStaffRole] = useState<'admin' | 'judge' | 'mentor' | 'volunteer' | 'onboarder' | 'coordinator' | 'captain' | 'participant'>('mentor');
+  const [staffRole, setStaffRole] = useState<'super_admin' | 'admin' | 'judge' | 'mentor' | 'volunteer' | 'onboarder' | 'coordinator' | 'ambassador' | 'captain' | 'participant'>('mentor');
   const [staffCoordinatorWorkstream, setStaffCoordinatorWorkstream] = useState<'operations' | 'content' | 'both'>('operations');
   const [addingStaff, setAddingStaff] = useState(false);
   const [addStaffOpen, setAddStaffOpen] = useState(false);
@@ -110,6 +113,7 @@ export default function AdminPanel({
     'https://vayuthonapi.genmitra.com';
 
   const roleColors: Record<string, { bg: string; text: string; border: string }> = {
+    super_admin: { bg: '#FEE2E2', text: '#991B1B', border: '#F87171' },
     admin: { bg: '#FEE2E2', text: '#DC2626', border: '#FCA5A5' },
     judge: { bg: '#EEF2FF', text: '#4F46E5', border: '#C7D2FE' },
     mentor: { bg: '#FEF3C7', text: '#D97706', border: '#FDE68A' },
@@ -603,23 +607,25 @@ export default function AdminPanel({
             </div>
           </div>
 
-          <div style={{
-            background: '#FFFFFF',
-            border: '1px solid #CBD5E1',
-            borderRadius: '10px',
-            padding: '12px 14px',
-            boxShadow: '2px 2px 0 #0B0F19',
-          }}>
-            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
-              REGISTERED ACCOUNTS
+          {isSuperAdmin && (
+            <div style={{
+              background: '#FFFFFF',
+              border: '1px solid #CBD5E1',
+              borderRadius: '10px',
+              padding: '12px 14px',
+              boxShadow: '2px 2px 0 #0B0F19',
+            }}>
+              <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#64748B', fontWeight: 700 }}>
+                REGISTERED ACCOUNTS
+              </div>
+              <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, color: '#4F46E5', marginTop: '2px' }}>
+                {adminUsers.length}
+              </div>
+              <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
+                Platform users
+              </div>
             </div>
-            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, color: '#4F46E5', marginTop: '2px' }}>
-              {adminUsers.length}
-            </div>
-            <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
-              Platform users
-            </div>
-          </div>
+          )}
 
           <div style={{
             background: '#FFFFFF',
@@ -675,28 +681,30 @@ export default function AdminPanel({
               </div>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveSubView('users')}
-              style={{
-                background: '#FFFFFF',
-                border: '1px solid #CBD5E1',
-                borderRadius: '10px',
-                padding: '14px 16px',
-                textAlign: 'left',
-                boxShadow: '2px 2px 0 #0B0F19',
-                cursor: 'pointer',
-                transition: 'transform 0.1s ease',
-              }}
-            >
-              <div style={{ fontSize: '18px', marginBottom: '4px' }}>🛡️</div>
-              <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
-                User Permissions
-              </div>
-              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
-                {adminUsers.length} platform user accounts →
-              </div>
-            </button>
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveSubView('users')}
+                style={{
+                  background: '#FFFFFF',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: '10px',
+                  padding: '14px 16px',
+                  textAlign: 'left',
+                  boxShadow: '2px 2px 0 #0B0F19',
+                  cursor: 'pointer',
+                  transition: 'transform 0.1s ease',
+                }}
+              >
+                <div style={{ fontSize: '18px', marginBottom: '4px' }}>🛡️</div>
+                <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
+                  User Permissions
+                </div>
+                <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                  {adminUsers.length} platform user accounts →
+                </div>
+              </button>
+            )}
 
             <button
               type="button"
@@ -839,82 +847,84 @@ export default function AdminPanel({
               )}
             </div>
 
-            {/* Recent Registered Platform Users */}
-            <div style={{
-              background: '#FFFFFF',
-              border: '1px solid #CBD5E1',
-              borderRadius: '12px',
-              padding: '16px',
-              boxShadow: '3px 3px 0 #0B0F19',
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '15px', fontWeight: 800, margin: 0 }}>
-                  Recent Platform Users
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setActiveSubView('users')}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#FF5500',
-                    fontSize: '11.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Manage Users ({adminUsers.length}) →
-                </button>
-              </div>
+            {/* Recent Registered Platform Users (Super Admin only) */}
+            {isSuperAdmin && (
+              <div style={{
+                background: '#FFFFFF',
+                border: '1px solid #CBD5E1',
+                borderRadius: '12px',
+                padding: '16px',
+                boxShadow: '3px 3px 0 #0B0F19',
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '15px', fontWeight: 800, margin: 0 }}>
+                    Recent Platform Users
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubView('users')}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#FF5500',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Manage Users ({adminUsers.length}) →
+                  </button>
+                </div>
 
-              {adminUsers.length === 0 ? (
-                <div style={{ padding: '24px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
-                  No users recorded yet.
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {adminUsers.slice(0, 4).map((u) => {
-                    const rCol = roleColors[u.role] || roleColors.participant;
-                    return (
-                      <div
-                        key={u.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '10px 12px',
-                          background: '#F8FAFC',
-                          borderRadius: '8px',
-                          border: '1px solid #E2E8F0',
-                        }}
-                      >
-                        <div style={{ minWidth: 0, flex: 1, marginRight: '8px' }}>
-                          <div style={{ fontWeight: 700, fontSize: '13px', color: '#0B0F19', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {u.fullName || 'Anonymous'}
+                {adminUsers.length === 0 ? (
+                  <div style={{ padding: '24px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                    No users recorded yet.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {adminUsers.slice(0, 4).map((u) => {
+                      const rCol = roleColors[u.role] || roleColors.participant;
+                      return (
+                        <div
+                          key={u.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '10px 12px',
+                            background: '#F8FAFC',
+                            borderRadius: '8px',
+                            border: '1px solid #E2E8F0',
+                          }}
+                        >
+                          <div style={{ minWidth: 0, flex: 1, marginRight: '8px' }}>
+                            <div style={{ fontWeight: 700, fontSize: '13px', color: '#0B0F19', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {u.fullName || 'Anonymous'}
+                            </div>
+                            <div style={{ fontSize: '11px', color: '#64748B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {u.email}
+                            </div>
                           </div>
-                          <div style={{ fontSize: '11px', color: '#64748B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {u.email}
-                          </div>
+                          <span style={{
+                            fontSize: '9.5px',
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: '4px',
+                            background: rCol.bg,
+                            color: rCol.text,
+                            border: `1px solid ${rCol.border}`,
+                            textTransform: 'uppercase',
+                            flexShrink: 0,
+                          }}>
+                            {u.role}
+                          </span>
                         </div>
-                        <span style={{
-                          fontSize: '9.5px',
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: '4px',
-                          background: rCol.bg,
-                          color: rCol.text,
-                          border: `1px solid ${rCol.border}`,
-                          textTransform: 'uppercase',
-                          flexShrink: 0,
-                        }}>
-                          {u.role}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1225,7 +1235,35 @@ export default function AdminPanel({
       {/* ============================================================== */}
       {/* SUB-VIEW 2: USER PRIVILEGES & ROLE AUTHORITY                  */}
       {/* ============================================================== */}
-      {activeSubView === 'users' && (
+      {activeSubView === 'users' && !isSuperAdmin && (
+        <div style={{
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
+          borderRadius: '12px',
+          padding: '24px',
+          boxShadow: '3px 3px 0 #0B0F19',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+          alignItems: 'flex-start',
+        }}>
+          <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '16px', fontWeight: 800, color: '#0B0F19' }}>
+            Access Restricted
+          </div>
+          <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>
+            Super Admin access required to manage users.
+          </p>
+          <button
+            type="button"
+            className="btn-builder"
+            onClick={() => setActiveSubView('dashboard')}
+            style={{ padding: '8px 14px', cursor: 'pointer' }}
+          >
+            Back to Dashboard
+          </button>
+        </div>
+      )}
+      {activeSubView === 'users' && isSuperAdmin && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <button type="button" aria-expanded={addStaffOpen} onClick={() => setAddStaffOpen((open) => !open)} style={{ alignSelf: 'flex-start', border: '1px solid #FDBA74', background: addStaffOpen ? '#FFF7ED' : '#FFFFFF', color: '#9A3412', borderRadius: '8px', padding: '9px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}>
             {addStaffOpen ? '− Close account form' : '+ Add account'}
@@ -1242,7 +1280,9 @@ export default function AdminPanel({
                 <option value="volunteer">Volunteer</option>
                 <option value="onboarder">Onboarder</option>
                 <option value="coordinator">Coordinator</option>
+                <option value="ambassador">Ambassador</option>
                 <option value="admin">Admin</option>
+                <option value="super_admin">Super Admin</option>
                 <option value="captain">Captain</option>
                 <option value="participant">Participant</option>
               </select>
@@ -1256,7 +1296,7 @@ export default function AdminPanel({
             gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
             gap: '8px',
           }}>
-            {(['admin', 'judge', 'mentor', 'captain', 'volunteer', 'onboarder', 'coordinator', 'participant'] as const).map((r) => {
+            {(['super_admin', 'admin', 'judge', 'mentor', 'captain', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'participant'] as const).map((r) => {
               const col = roleColors[r] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
               const isSelected = roleFilter === r;
               return (
@@ -1316,7 +1356,7 @@ export default function AdminPanel({
 
             <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center' }}>
               <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Filter:</span>
-              {(['all', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'captain', 'participant'] as const).map((r) => (
+              {(['all', 'super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'captain', 'participant'] as const).map((r) => (
                 <button
                   key={r}
                   type="button"
@@ -1443,7 +1483,9 @@ export default function AdminPanel({
                               <option value="volunteer">Volunteer</option>
                               <option value="onboarder">Onboarder</option>
                               <option value="coordinator">Coordinator</option>
+                              <option value="ambassador">Ambassador</option>
                               <option value="admin">Admin</option>
+                              <option value="super_admin">Super Admin</option>
                             </select>
                           </td>
                         </tr>

@@ -465,6 +465,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     const tabButtons = document.querySelectorAll('.dash-dropdown-nav-btn');
 
     const roleBadgeStyles: Record<string, { label: string; bg: string; color: string; border: string }> = {
+      super_admin: { label: 'SUPER ADMIN', bg: '#FEE2E2', color: '#991B1B', border: '#F87171' },
       admin: { label: 'ADMIN', bg: '#FEE2E2', color: '#DC2626', border: '#FCA5A5' },
       judge: { label: 'JUDGE', bg: '#EEF2FF', color: '#4F46E5', border: '#C7D2FE' },
       mentor: { label: 'MENTOR', bg: '#FEF3C7', color: '#D97706', border: '#FDE68A' },
@@ -560,7 +561,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (mentorTeamsBtn) mentorTeamsBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
         if (networkBtn) networkBtn.style.display = 'flex';
-      } else if (role === 'admin') {
+      } else if (role === 'admin' || role === 'super_admin') {
         if (adminBtn) adminBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
         if (networkBtn) networkBtn.style.display = 'flex';
@@ -571,14 +572,15 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (coordinatorBtn) coordinatorBtn.style.display = 'flex';
       }
 
-      // Hide notifications bell for admin only
+      // Hide notifications bell for admin and super_admin only
+      const isAdmin = role === 'admin' || role === 'super_admin';
       const notifContainer = document.querySelector('.app-notif-container') as HTMLElement | null;
       if (notifContainer) {
-        notifContainer.style.display = role === 'admin' ? 'none' : 'inline-flex';
+        notifContainer.style.display = isAdmin ? 'none' : 'inline-flex';
       }
       const mobileNotifBtn = document.getElementById('appMobileNotifBtn');
       if (mobileNotifBtn) {
-        mobileNotifBtn.style.display = role === 'admin' ? 'none' : 'inline-flex';
+        mobileNotifBtn.style.display = isAdmin ? 'none' : 'inline-flex';
       }
     }
 
@@ -715,6 +717,16 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       volunteer: ['volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
       onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
       coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
+      super_admin: [
+        'admin',
+        'presentation',
+        'network',
+        'judge', 'judgeQueue', 'deliberation',
+        'mentor', 'mentorTeams', 'mentorTickets',
+        'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster',
+        'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections',
+        'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent'
+      ],
       admin: [
         'admin',
         'presentation',
@@ -728,6 +740,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     };
 
     const defaultTabs: Record<string, string> = {
+      super_admin: 'admin',
       admin: 'admin',
       judge: 'judge',
       mentor: 'mentor',
@@ -795,7 +808,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       try {
         const storedUser = localStorage.getItem('vayuthon_user');
         const role = storedUser ? JSON.parse(storedUser)?.role : (window.location.hash.startsWith('#admin') ? 'admin' : null);
-        if (role === 'admin' || window.location.hash.startsWith('#admin')) {
+        if (role === 'admin' || role === 'super_admin' || window.location.hash.startsWith('#admin')) {
           const notifContainer = document.querySelector('.app-notif-container') as HTMLElement | null;
           if (notifContainer) notifContainer.style.display = 'none';
           if (mobileNotifBtn) mobileNotifBtn.style.display = 'none';

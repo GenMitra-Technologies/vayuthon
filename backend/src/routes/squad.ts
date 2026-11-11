@@ -18,7 +18,7 @@ import { ReminderService } from '../services/reminder-service.ts';
 export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 // Authenticated squad and event presentation router
-squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'judge', 'mentor', 'coordinator', 'volunteer', 'onboarder']));
+squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'super_admin', 'judge', 'mentor', 'coordinator', 'volunteer', 'onboarder']));
 
 const teamSelects = {
   overview: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at',
@@ -476,7 +476,7 @@ squadRouter.get('/my-team', async (c) => {
  * Submit or update project deliverables
  * POST /api/squad/submit-project
  */
-squadRouter.post('/submit-project', requireAuth(['captain', 'admin', 'participant']), async (c) => {
+squadRouter.post('/submit-project', requireAuth(['captain', 'admin', 'super_admin', 'participant']), async (c) => {
   const user = c.get('user');
   let body: unknown;
   try {
@@ -506,7 +506,7 @@ squadRouter.post('/submit-project', requireAuth(['captain', 'admin', 'participan
 
   // Verify ownership of the team
   const team = await db.getTeamForUser(user.id, user.email);
-  if (!team || (team.id !== input.teamId && user.role !== 'admin')) {
+  if (!team || (team.id !== input.teamId && user.role !== 'admin' && user.role !== 'super_admin')) {
     return c.json(
       {
         success: false,

@@ -5,8 +5,8 @@ import { SubmitEvaluationInputSchema, DeliberationVoteSchema } from '../types/in
 
 export const judgeRouter = new Hono<{ Bindings: Record<string, string> }>();
 
-// All judge endpoints require 'judge' or 'admin' role
-judgeRouter.use('*', requireAuth(['judge', 'admin']));
+// All judge endpoints require 'judge', 'admin', or 'super_admin' role
+judgeRouter.use('*', requireAuth(['judge', 'admin', 'super_admin']));
 
 /**
  * List squads queued for evaluation with deliverables

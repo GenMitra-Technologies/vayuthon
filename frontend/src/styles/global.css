@@ -1780,7 +1780,7 @@ section[id], div[id] {
   align-items: center;
 }
 
-/* Strictly suppress notification bell and drawer for Admin role */
+/* Strictly suppress notification bell and drawer for Admin and Super Admin roles */
 html[data-role="admin"] .app-notif-container,
 html[data-role="admin"] #appHeaderNotifBtn,
 html[data-role="admin"] #appMobileNotifBtn,
@@ -1788,7 +1788,15 @@ html[data-role="admin"] #appHeaderNotifDropdown,
 body[data-role="admin"] .app-notif-container,
 body[data-role="admin"] #appHeaderNotifBtn,
 body[data-role="admin"] #appMobileNotifBtn,
-body[data-role="admin"] #appHeaderNotifDropdown {
+body[data-role="admin"] #appHeaderNotifDropdown,
+html[data-role="super_admin"] .app-notif-container,
+html[data-role="super_admin"] #appHeaderNotifBtn,
+html[data-role="super_admin"] #appMobileNotifBtn,
+html[data-role="super_admin"] #appHeaderNotifDropdown,
+body[data-role="super_admin"] .app-notif-container,
+body[data-role="super_admin"] #appHeaderNotifBtn,
+body[data-role="super_admin"] #appMobileNotifBtn,
+body[data-role="super_admin"] #appHeaderNotifDropdown {
   display: none !important;
 }
 .app-notif-btn {

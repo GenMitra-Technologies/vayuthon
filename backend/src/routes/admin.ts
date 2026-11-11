@@ -127,8 +127,8 @@ const sponsorPayload = (body: Record<string, unknown>, partial = false) => {
   return result;
 };
 
-// Strict Bearer Auth middleware for admin endpoints (supports Supabase admin JWT and ADMIN_API_TOKEN)
-adminRouter.use('*', requireAuth(['admin']));
+// Strict Bearer Auth middleware for admin endpoints (supports Supabase admin/super_admin JWT and ADMIN_API_TOKEN)
+adminRouter.use('*', requireAuth(['admin', 'super_admin']));
 adminRouter.get('/college-contact-requests', async c => {
   c.header('Cache-Control', 'no-store');
   return c.json({ success: true, requests: await new DatabaseService(c.env).listCollegeContactRequests() });
@@ -718,7 +718,7 @@ adminRouter.get('/export/sponsor-talent/csv', async (c) => {
  * List all users with role assignments
  * GET /api/admin/users
  */
-adminRouter.get('/users', async (c) => {
+adminRouter.get('/users', requireAuth(['super_admin']), async (c) => {
   const db = new DatabaseService(c.env);
   const profiles = await db.listAllUsers();
 
@@ -741,8 +741,11 @@ adminRouter.get('/users', async (c) => {
  * Promote or update a user's role
  * PATCH /api/admin/users/:id/role
  */
-adminRouter.patch('/users/:id/role', async (c) => {
+adminRouter.patch('/users/:id/role', requireAuth(['super_admin']), async (c) => {
   const userId = c.req.param('id');
+  if (!userId) {
+    return c.json({ success: false, error: 'Missing user ID' }, 400);
+  }
   let body: any;
   try {
     body = await c.req.json();
@@ -750,7 +753,7 @@ adminRouter.patch('/users/:id/role', async (c) => {
     return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
   }
 
-  const validRoles = ['admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'coordinator'];
+  const validRoles = ['super_admin', 'admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'coordinator', 'ambassador'];
   if (!body.role || !validRoles.includes(body.role)) {
     return c.json(
       {
@@ -780,7 +783,7 @@ adminRouter.patch('/users/:id/role', async (c) => {
  * Email delivery is intentionally not implied here: the admin sets a temporary
  * password and can share it through their approved event communication channel.
  */
-adminRouter.post('/staff', async (c) => {
+adminRouter.post('/staff', requireAuth(['super_admin']), async (c) => {
   let body: any;
   try {
     body = await c.req.json();
@@ -788,7 +791,7 @@ adminRouter.post('/staff', async (c) => {
     return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
   }
 
-  const allowedRoles = ['admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'captain', 'participant'];
+  const allowedRoles = ['super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'captain', 'participant'];
   const coordinatorWorkstreams = ['operations', 'content', 'both'];
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';

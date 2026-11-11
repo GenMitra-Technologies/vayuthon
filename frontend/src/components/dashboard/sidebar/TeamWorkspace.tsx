@@ -79,6 +79,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
   const isCaptain = Boolean(
     team.captain?.isMe ||
     user?.role === 'admin' ||
+    user?.role === 'super_admin' ||
     (cleanUserEmail && cleanCaptainEmail && cleanUserEmail === cleanCaptainEmail)
   );
   const canAddMore = participants.length < 5;

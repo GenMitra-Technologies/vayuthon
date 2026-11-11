@@ -78,7 +78,11 @@ export function requireAuth(allowedRoles?: AppRole[]) {
     }
 
     // 3. Secondary: Support break-glass / CI-CD static ADMIN_API_TOKEN for admin-only endpoints
-    const isAdminOnly = allowedRoles && allowedRoles.length === 1 && allowedRoles[0] === 'admin';
+    const isAdminOnly = Boolean(
+      allowedRoles &&
+      allowedRoles.length > 0 &&
+      allowedRoles.every((role) => role === 'admin' || role === 'super_admin'),
+    );
     const expectedAdminToken = c.env.ADMIN_API_TOKEN;
 
     if (isAdminOnly) {
@@ -100,10 +104,10 @@ export function requireAuth(allowedRoles?: AppRole[]) {
           id: 'system_admin',
           email: 'admin@vayuthon.genmitra.com',
           fullName: 'System Administrator',
-          role: 'admin',
+          role: 'super_admin',
         };
         c.set('user', adminUser);
-        c.set('role', 'admin');
+        c.set('role', 'super_admin');
         return await next();
       }
 
@@ -125,6 +129,6 @@ export function requireAuth(allowedRoles?: AppRole[]) {
 export async function isAuthenticatedAdmin(c: Context<{ Bindings: Record<string, string> }>): Promise<boolean> {
   if (!c.req.header('Authorization')) return false;
   let granted = false;
-  await requireAuth(['admin'])(c, async () => { granted = true; });
+  await requireAuth(['admin', 'super_admin'])(c, async () => { granted = true; });
   return granted;
 }

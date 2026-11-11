@@ -3,7 +3,7 @@ export interface AuthUser {
   id: string;
   email: string;
   fullName: string;
-  role: 'admin' | 'judge' | 'mentor' | 'captain' | 'participant' | 'volunteer' | 'onboarder' | 'coordinator' | 'ambassador';
+  role: 'super_admin' | 'admin' | 'judge' | 'mentor' | 'captain' | 'participant' | 'volunteer' | 'onboarder' | 'coordinator' | 'ambassador';
   phone?: string;
   organization?: string;
   spotRegistrationAuthorized?: boolean;

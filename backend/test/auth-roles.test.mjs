@@ -7,6 +7,7 @@ import { DatabaseService } from '../src/services/supabase.ts';
 import { authRouter } from '../src/routes/auth.ts';
 import { squadRouter } from '../src/routes/squad.ts';
 import { judgeRouter } from '../src/routes/judge.ts';
+import { mentorRouter } from '../src/routes/mentor.ts';
 import { adminRouter } from '../src/routes/admin.ts';
 import { volunteerRouter } from '../src/routes/volunteer.ts';
 import { coordinatorRouter } from '../src/routes/coordinator.ts';
@@ -28,6 +29,7 @@ app.route('/api/auth', authRouter);
 app.route('/api/ambassadors', ambassadorsRouter);
 app.route('/api/squad', squadRouter);
 app.route('/api/judge', judgeRouter);
+app.route('/api/mentor', mentorRouter);
 app.route('/api/volunteer', volunteerRouter);
 app.route('/api/coordinator', coordinatorRouter);
 app.route('/api/onboarder', onboarderRouter);
@@ -1167,7 +1169,7 @@ test('Admin can provision accounts for all existing roles while public signup re
     'Content-Type': 'application/json',
   };
 
-  for (const role of ['admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'captain', 'participant']) {
+  for (const role of ['super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'captain', 'participant']) {
     const email = `admin_created_${role}_${Date.now()}@example.com`;
     const res = await app.request('/api/admin/staff', {
       method: 'POST',
@@ -1200,4 +1202,118 @@ test('Admin can provision accounts for all existing roles while public signup re
   assert.equal(ambRes.status, 201);
   const ambJson = await ambRes.json();
   assert.equal(ambJson.user.role, 'participant');
+
+  // Public registration must NEVER grant super_admin
+  const saPublicRes = await app.request('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: `public_sa_${Date.now()}@example.com`,
+      password: 'TempPassword123!',
+      fullName: 'Public SA Attempt',
+      role: 'super_admin',
+      consents: requiredConsents,
+    }),
+  }, mockEnv);
+  assert.equal(saPublicRes.status, 201);
+  const saPublicJson = await saPublicRes.json();
+  assert.equal(saPublicJson.user.role, 'participant');
+});
+
+test('Super Admin has full Users access while regular Admin gets 403 on Users endpoints and keeps other admin endpoints', async () => {
+  const db = new DatabaseService(mockEnv);
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const adminSignup = await db.signUpUser({
+    email: `regular_admin_${suffix}@example.com`,
+    password: 'AdminPassword123!',
+    fullName: 'Regular Admin',
+    role: 'admin',
+    consents: requiredConsents,
+  });
+  const superAdminSignup = await db.signUpUser({
+    email: `super_admin_${suffix}@example.com`,
+    password: 'SuperAdminPassword123!',
+    fullName: 'Super Admin',
+    role: 'super_admin',
+    consents: requiredConsents,
+  });
+  const targetSignup = await db.signUpUser({
+    email: `target_user_${suffix}@example.com`,
+    password: 'TargetPassword123!',
+    fullName: 'Target User',
+    role: 'participant',
+    consents: requiredConsents,
+  });
+
+  const adminToken = adminSignup.token || `mock-jwt-${adminSignup.user.id}`;
+  const superAdminToken = superAdminSignup.token || `mock-jwt-${superAdminSignup.user.id}`;
+
+  // Regular admin is blocked from Users endpoints
+  const adminListUsersRes = await app.request('/api/admin/users', {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  }, mockEnv);
+  assert.equal(adminListUsersRes.status, 403);
+
+  const adminPatchRoleRes = await app.request(`/api/admin/users/${targetSignup.user.id}/role`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'mentor' }),
+  }, mockEnv);
+  assert.equal(adminPatchRoleRes.status, 403);
+
+  const adminCreateStaffRes = await app.request('/api/admin/staff', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Blocked Staff',
+      email: `blocked_staff_${suffix}@example.com`,
+      password: 'StaffPassword123!',
+      role: 'mentor',
+    }),
+  }, mockEnv);
+  assert.equal(adminCreateStaffRes.status, 403);
+
+  // Regular admin still keeps non-Users admin and staff capabilities
+  for (const endpoint of ['/api/admin/registrations', '/api/admin/visitors', '/api/judge/teams', '/api/mentor/teams', '/api/volunteer/roster', '/api/coordinator/capabilities']) {
+    const res = await app.request(endpoint, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    }, mockEnv);
+    assert.equal(res.status, 200, `Regular admin should retain access to ${endpoint}`);
+  }
+
+  // Super Admin has full access to Users endpoints and other admin endpoints
+  const saListUsersRes = await app.request('/api/admin/users', {
+    headers: { Authorization: `Bearer ${superAdminToken}` },
+  }, mockEnv);
+  assert.equal(saListUsersRes.status, 200);
+  const saListUsersJson = await saListUsersRes.json();
+  assert.equal(saListUsersJson.success, true);
+
+  const saPatchRoleRes = await app.request(`/api/admin/users/${targetSignup.user.id}/role`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${superAdminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'admin' }),
+  }, mockEnv);
+  assert.equal(saPatchRoleRes.status, 200);
+  const saPatchJson = await saPatchRoleRes.json();
+  assert.equal(saPatchJson.user.role, 'admin');
+
+  const saCreateStaffRes = await app.request('/api/admin/staff', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${superAdminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'SA Created Admin',
+      email: `sa_created_admin_${suffix}@example.com`,
+      password: 'StaffPassword123!',
+      role: 'super_admin',
+    }),
+  }, mockEnv);
+  assert.equal(saCreateStaffRes.status, 201);
+  const saCreateJson = await saCreateStaffRes.json();
+  assert.equal(saCreateJson.user.role, 'super_admin');
+
+  const saRegistrationsRes = await app.request('/api/admin/registrations', {
+    headers: { Authorization: `Bearer ${superAdminToken}` },
+  }, mockEnv);
+  assert.equal(saRegistrationsRes.status, 200);
 });

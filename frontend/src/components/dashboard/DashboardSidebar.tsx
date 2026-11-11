@@ -62,6 +62,7 @@ export default function DashboardSidebar({
     }
   };
   const roleStyles: Record<string, { bg: string; text: string; border: string }> = {
+    super_admin: { bg: '#FEE2E2', text: '#991B1B', border: '#F87171' },
     admin: { bg: '#FEE2E2', text: '#DC2626', border: '#FCA5A5' },
     judge: { bg: '#EEF2FF', text: '#4F46E5', border: '#C7D2FE' },
     mentor: { bg: '#FEF3C7', text: '#D97706', border: '#FDE68A' },
@@ -76,7 +77,9 @@ export default function DashboardSidebar({
   const isBuilder = user?.role === 'captain' || user?.role === 'participant';
   const hasRegisteredSquad = Boolean(team);
   const isPaymentConfirmed = Boolean(team && (team.status === 'confirmed' || team.status === 'checked_in'));
-  const displayRoleLabel = isBuilder && (!hasRegisteredSquad || !isPaymentConfirmed) ? 'BUILDER' : (user?.role || 'builder');
+  const displayRoleLabel = isBuilder && (!hasRegisteredSquad || !isPaymentConfirmed)
+    ? 'BUILDER'
+    : (user?.role === 'super_admin' ? 'SUPER ADMIN' : (user?.role || 'builder'));
   const currentRoleStyle = isBuilder && (!hasRegisteredSquad || !isPaymentConfirmed)
     ? roleStyles.participant
     : (roleStyles[user?.role || 'participant'] || roleStyles.participant);
@@ -439,7 +442,7 @@ export default function DashboardSidebar({
         )}
 
         {/* Admin Direct Navigation Menu (Replacing Admin Panel with Dashboard & direct menu items) */}
-        {user?.role === 'admin' && (
+        {(user?.role === 'admin' || user?.role === 'super_admin') && (
           <>
             <div className="dash-nav-group-label">Operations</div>
             {/* 1. Dashboard (Mission Control) */}
@@ -507,19 +510,21 @@ export default function DashboardSidebar({
               </div>
             </button>
 
-            {/* 3. Users */}
-            <button
-              type="button"
-              onClick={() => handleAdminSubSelect('users')}
-              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'users' ? 'active' : ''}`}
-            >
-              <div className="nav-btn-content">
-                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                </svg>
-                <span>Users</span>
-              </div>
-            </button>
+            {/* 3. Users (Super Admin only) */}
+            {user?.role === 'super_admin' && (
+              <button
+                type="button"
+                onClick={() => handleAdminSubSelect('users')}
+                className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'users' ? 'active' : ''}`}
+              >
+                <div className="nav-btn-content">
+                  <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  </svg>
+                  <span>Users</span>
+                </div>
+              </button>
+            )}
 
             {/* 3b. Desk Consent */}
             <a href="/desk/consent" className="dashboard-nav-btn" style={{ textDecoration: 'none' }}>
@@ -742,7 +747,7 @@ export default function DashboardSidebar({
             {profileNavBtn}
           </>
         )}
-        {user && user.role !== 'admin' && (
+        {user && user.role !== 'admin' && user.role !== 'super_admin' && (
           <>
             <div className="dash-nav-group-label">Feedback & support</div>
             <a className="dashboard-nav-btn" href="/event-feedback">

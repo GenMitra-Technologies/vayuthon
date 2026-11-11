@@ -85,6 +85,17 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   volunteer: ['profile', 'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
   onboarder: ['profile', 'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
   coordinator: ['profile', 'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
+  super_admin: [
+    'profile',
+    'admin',
+    'presentation',
+    'network',
+    'judge', 'judgeQueue', 'deliberation',
+    'mentor', 'mentorTeams', 'mentorTickets',
+    'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster',
+    'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections',
+    'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent',
+  ],
   admin: [
     'profile',
     'admin',
@@ -98,13 +109,15 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   ],
 };
 
+export const isAdminRole = (role?: string): boolean => role === 'admin' || role === 'super_admin';
+
 export const getDefaultTabForRole = (role?: string): DashboardTab => {
   if (role === 'judge') return 'judge';
   if (role === 'mentor') return 'mentor';
   if (role === 'volunteer') return 'volunteer';
   if (role === 'onboarder') return 'onboarderOverview';
   if (role === 'coordinator') return 'coordinator';
-  if (role === 'admin') return 'admin';
+  if (isAdminRole(role)) return 'admin';
   return 'squad';
 };
 
@@ -197,13 +210,13 @@ export default function DashboardApp() {
     try {
       const stored = localStorage.getItem('vayuthon_user');
       const role = stored ? JSON.parse(stored)?.role || 'participant' : 'participant';
-      if (role === 'admin') {
+      if (isAdminRole(role)) {
         const parsed = parseDashboardHash(window.location.hash, role);
         if (parsed.adminSub && parsed.adminSub !== 'dashboard') {
           return parsed.adminSub;
         }
         const storedSub = localStorage.getItem('vayuthon_admin_subview') as AdminSubView | null;
-        if (storedSub) return storedSub;
+        if (storedSub && (storedSub !== 'users' || role === 'super_admin')) return storedSub;
       }
     } catch (e) { }
     return 'dashboard';
@@ -415,10 +428,13 @@ export default function DashboardApp() {
         fetchMentorSummary(authToken);
       } else if (confirmedUser.role === 'volunteer') {
         fetchVolunteerSummary(authToken);
-      } else if (confirmedUser.role === 'admin') {
+      } else if (isAdminRole(confirmedUser.role)) {
         // Admin data sets are deliberately loaded only when their dedicated
         // workspace is opened; a dashboard visit must not download every
         // roster, payment, and profile in the edition.
+        if (confirmedUser.role !== 'super_admin') {
+          setAdminSubView((prevSub) => (prevSub === 'users' ? 'dashboard' : prevSub));
+        }
       } else if (confirmedUser.role === 'captain' || confirmedUser.role === 'participant') {
         // Event status only drives builder-only deliverables access. Avoid an
         // unnecessary public configuration request for every staff workspace.
@@ -507,11 +523,11 @@ export default function DashboardApp() {
   }, [activeTab, token, user?.role, judgeTeams.length, mentorTeams.length, volunteerParticipants.length]);
 
   useEffect(() => {
-    if (!token || user?.role !== 'admin' || activeTab !== 'admin') return;
+    if (!token || !isAdminRole(user?.role) || activeTab !== 'admin') return;
     if (adminSubView === 'squads' && adminRegistrations.length === 0) {
       fetchAdminRegistrations(token);
     }
-    if (adminSubView === 'users' && adminUsers.length === 0) {
+    if (user?.role === 'super_admin' && adminSubView === 'users' && adminUsers.length === 0) {
       fetchAdminUsers(token);
     }
   }, [activeTab, adminSubView, token, user?.role]);
@@ -798,7 +814,7 @@ export default function DashboardApp() {
 
         {/* Right Main Area */}
         <main className="dash-main-area">
-          {!alertDismissed && urgentAlert && user && user.role !== 'admin' && activeTab !== 'admin' && (
+          {!alertDismissed && urgentAlert && user && !isAdminRole(user.role) && activeTab !== 'admin' && (
             <div style={{
               padding: '12px 18px',
               background: '#FEF2F2',
@@ -956,12 +972,12 @@ export default function DashboardApp() {
           {activeTab === 'mentorTickets' && user?.role === 'mentor' && (
             <MentorDesk teams={mentorTeams} initialTab="tickets" />
           )}
-          {activeTab === 'mentorTickets' && (user?.role === 'captain' || user?.role === 'participant' || user?.role === 'admin') && (
+          {activeTab === 'mentorTickets' && (user?.role === 'captain' || user?.role === 'participant' || isAdminRole(user?.role)) && (
             <ParticipantHelpDeskView apiBase={apiBase} team={team} user={user} />
           )}
 
           {/* SIDEBAR VIEW 1E: VERIFIABLE DIGITAL CREDENTIALS & CERTIFICATES */}
-          {activeTab === 'credentials' && (user?.role === 'captain' || user?.role === 'participant' || user?.role === 'admin') && (
+          {activeTab === 'credentials' && (user?.role === 'captain' || user?.role === 'participant' || isAdminRole(user?.role)) && (
             <ParticipantCredentialsView apiBase={apiBase} team={team} user={user} />
           )}
 
@@ -1147,15 +1163,16 @@ export default function DashboardApp() {
           {activeTab === 'coordinatorIncidents' && isTabAllowedForRole(user?.role, 'coordinatorIncidents') && <CoordinatorDesk apiBase={apiBase} token={token} view="incidents" />}
           {activeTab === 'coordinatorContent' && isTabAllowedForRole(user?.role, 'coordinatorContent') && <CoordinatorContentDesk apiBase={apiBase} token={token} />}
 
-          {/* SIDEBAR VIEW 6: ADMIN PANEL & OPERATIONS CONSOLE (Strictly admin) */}
-          {activeTab === 'admin' && user?.role === 'admin' && (
+          {/* SIDEBAR VIEW 6: ADMIN PANEL & OPERATIONS CONSOLE (Admin & Super Admin) */}
+          {activeTab === 'admin' && isAdminRole(user?.role) && (
             <AdminPanel
               adminUsers={adminUsers}
               adminRegistrations={adminRegistrations}
+              userRole={user?.role}
               onRoleChange={handleRoleChange}
               onRefresh={() => {
                 if (!token) return;
-                if (adminSubView === 'users') fetchAdminUsers(token);
+                if (user?.role === 'super_admin' && adminSubView === 'users') fetchAdminUsers(token);
                 if (adminSubView === 'squads') fetchAdminRegistrations(token);
               }}
               token={token}

@@ -3,10 +3,11 @@ import { requireAuth } from '../middleware/auth.ts';
 import { DatabaseService } from '../services/supabase.ts';
 
 export const coordinatorRouter = new Hono<{ Bindings: Record<string, string> }>();
-coordinatorRouter.use('*', requireAuth(['coordinator', 'admin']));
+coordinatorRouter.use('*', requireAuth(['coordinator', 'admin', 'super_admin']));
 
 async function hasCapability(c: any, capability: 'operations' | 'content') {
-  if (c.get('user').role === 'admin') return true;
+  const role = c.get('user').role;
+  if (role === 'admin' || role === 'super_admin') return true;
   const permissions = await new DatabaseService(c.env).getCoordinatorCapabilities(c.get('user').id);
   return capability === 'operations' ? permissions.can_manage_operations : permissions.can_manage_content;
 }
@@ -17,7 +18,8 @@ async function requireCapability(c: any, capability: 'operations' | 'content') {
 }
 
 coordinatorRouter.get('/capabilities', async (c) => {
-  if (c.get('user').role === 'admin') return c.json({ success: true, capabilities: { canManageOperations: true, canManageContent: true } });
+  const role = c.get('user').role;
+  if (role === 'admin' || role === 'super_admin') return c.json({ success: true, capabilities: { canManageOperations: true, canManageContent: true } });
   try {
     const capabilities = await new DatabaseService(c.env).getCoordinatorCapabilities(c.get('user').id);
     return c.json({ success: true, capabilities: { canManageOperations: capabilities.can_manage_operations, canManageContent: capabilities.can_manage_content } });

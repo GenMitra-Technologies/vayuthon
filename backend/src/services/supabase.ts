@@ -6132,7 +6132,7 @@ export class DatabaseService {
         .eq('id', requestingUserId)
         .maybeSingle();
 
-      if (userProfile?.role === 'admin') {
+      if (userProfile?.role === 'admin' || userProfile?.role === 'super_admin') {
         isAuthorized = true;
       } else {
         const { data: team } = await this.client
@@ -6165,7 +6165,7 @@ export class DatabaseService {
       evaluations = evData || [];
     } else {
       const userProfile = mockStorage.profiles.find((p: any) => p.id === requestingUserId) as any;
-      if (userProfile?.role === 'admin') {
+      if (userProfile?.role === 'admin' || userProfile?.role === 'super_admin') {
         isAuthorized = true;
       } else {
         const team = mockStorage.teams.find((t: any) => t.id === teamId) as any;
@@ -8473,13 +8473,13 @@ export class DatabaseService {
       if (error) throw new Error(error.message);
       if (data) {
         const profile = await this.getProfile(authUserId);
-        if (profile?.role === 'admin') return null;
+        if (profile?.role === 'admin' || profile?.role === 'super_admin') return null;
       }
       return data;
     }
     const ambassador = mockStorage.ambassadors.find((item: any) => item.auth_user_id === authUserId) || null;
     const profile = mockStorage.profiles.find((item: any) => item.id === authUserId);
-    return profile?.role === 'admin' ? null : ambassador;
+    return (profile?.role === 'admin' || profile?.role === 'super_admin') ? null : ambassador;
   }
 
   async getAmbassadorDashboardForAuthUser(authUserId: string, editionSlug = '2026') {
@@ -8550,7 +8550,7 @@ export class DatabaseService {
       }
       if (!authUser) throw new Error('Could not create or locate the ambassador authentication account.');
       const existingProfile = await this.getProfile(authUser.id);
-      if (existingProfile?.role === 'admin') {
+      if (existingProfile?.role === 'admin' || existingProfile?.role === 'super_admin') {
         throw new Error('This email belongs to an admin account. Ask the applicant to use a different email address.');
       }
       authUserId = authUser.id;
@@ -8571,7 +8571,7 @@ export class DatabaseService {
     let authUser = authUserId ? mockStorage.users.find((user: any) => user.id === authUserId) : mockStorage.users.find((user: any) => user.email?.toLowerCase() === ambassador.email.toLowerCase());
     const existingUser = Boolean(authUser);
     const profile = authUser ? mockStorage.profiles.find((item: any) => item.id === (authUser as any).id) : null;
-    if (profile?.role === 'admin') {
+    if (profile?.role === 'admin' || profile?.role === 'super_admin') {
       throw new Error('This email belongs to an admin account. Ask the applicant to use a different email address.');
     }
     if (!authUser) {

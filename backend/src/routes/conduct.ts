@@ -16,10 +16,9 @@ conductRouter.use("*", async (c, next) => {
   c.header("X-Content-Type-Options", "nosniff");
   await next();
 });
-// This project has one administrator tier. Every authenticated admin may use
-// the controlled unlock; the mandatory reason and immutable audit remain.
+// Both super_admin and admin may use the controlled unlock; the mandatory reason and immutable audit remain.
 export function canUnlockConduct(user: { id: string; role: string }) {
-  return user.role === "admin";
+  return user.role === "admin" || user.role === "super_admin";
 }
 function suggestions(config: ConductConfig, subjects: any) {
   return config.items
