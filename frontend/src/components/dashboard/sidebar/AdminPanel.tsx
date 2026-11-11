@@ -96,7 +96,7 @@ export default function AdminPanel({
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
-  const [staffRole, setStaffRole] = useState<'judge' | 'mentor' | 'volunteer' | 'onboarder' | 'coordinator'>('mentor');
+  const [staffRole, setStaffRole] = useState<'admin' | 'judge' | 'mentor' | 'volunteer' | 'onboarder' | 'coordinator' | 'captain' | 'participant'>('mentor');
   const [staffCoordinatorWorkstream, setStaffCoordinatorWorkstream] = useState<'operations' | 'content' | 'both'>('operations');
   const [addingStaff, setAddingStaff] = useState(false);
   const [addStaffOpen, setAddStaffOpen] = useState(false);
@@ -116,6 +116,9 @@ export default function AdminPanel({
     captain: { bg: '#FFF1EB', text: '#FF5500', border: '#FFD9CC' },
     participant: { bg: '#F1F5F9', text: '#475569', border: '#CBD5E1' },
     volunteer: { bg: '#F3E8FF', text: '#9333EA', border: '#D8B4FE' },
+    onboarder: { bg: '#DCFCE7', text: '#15803D', border: '#86EFAC' },
+    coordinator: { bg: '#E0F2FE', text: '#0369A1', border: '#7DD3FC' },
+    ambassador: { bg: '#FCE7F3', text: '#BE185D', border: '#F9A8D4' },
   };
 
   const mediumColors: Record<string, { bg: string; text: string; border: string }> = {
@@ -1225,16 +1228,23 @@ export default function AdminPanel({
       {activeSubView === 'users' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <button type="button" aria-expanded={addStaffOpen} onClick={() => setAddStaffOpen((open) => !open)} style={{ alignSelf: 'flex-start', border: '1px solid #FDBA74', background: addStaffOpen ? '#FFF7ED' : '#FFFFFF', color: '#9A3412', borderRadius: '8px', padding: '9px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}>
-            {addStaffOpen ? '− Close staff form' : '+ Add staff account'}
+            {addStaffOpen ? '− Close account form' : '+ Add account'}
           </button>
           {addStaffOpen && (
             <form onSubmit={handleAddStaff} style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: '10px', padding: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'end' }}>
-              <div style={{ width: '100%', fontSize: '12px', fontWeight: 800, color: '#9A3412' }}>Create a staff account</div>
+              <div style={{ width: '100%', fontSize: '12px', fontWeight: 800, color: '#9A3412' }}>Create a user or staff account</div>
               <input maxLength={100} minLength={2} required value={staffName} onChange={(e) => setStaffName(e.target.value)} placeholder="Full name" style={{ flex: '1 1 150px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
               <input maxLength={150} required type="email" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} placeholder="Email" style={{ flex: '1 1 190px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
               <input maxLength={100} required minLength={8} type="password" value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} placeholder="Temporary password" style={{ flex: '1 1 160px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
               <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as typeof staffRole)} style={{ padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }}>
-                <option value="mentor">Mentor</option><option value="judge">Judge</option><option value="volunteer">Volunteer</option><option value="onboarder">Onboarder</option><option value="coordinator">Coordinator</option>
+                <option value="mentor">Mentor</option>
+                <option value="judge">Judge</option>
+                <option value="volunteer">Volunteer</option>
+                <option value="onboarder">Onboarder</option>
+                <option value="coordinator">Coordinator</option>
+                <option value="admin">Admin</option>
+                <option value="captain">Captain</option>
+                <option value="participant">Participant</option>
               </select>
               {staffRole === 'coordinator' && <select value={staffCoordinatorWorkstream} onChange={(e) => setStaffCoordinatorWorkstream(e.target.value as typeof staffCoordinatorWorkstream)} aria-label="Coordinator workstream" style={{ padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }}><option value="operations">Operations</option><option value="content">Content</option><option value="both">Operations + content</option></select>}
               <button type="submit" className="btn-builder" disabled={addingStaff} style={{ padding: '8px 12px', cursor: 'pointer' }}>{addingStaff ? 'Adding…' : 'Create account'}</button>

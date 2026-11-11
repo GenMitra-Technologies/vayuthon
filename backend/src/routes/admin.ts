@@ -788,13 +788,13 @@ adminRouter.post('/staff', async (c) => {
     return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
   }
 
-  const allowedRoles = ['judge', 'mentor', 'volunteer', 'onboarder', 'coordinator'];
+  const allowedRoles = ['admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'captain', 'participant'];
   const coordinatorWorkstreams = ['operations', 'content', 'both'];
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
   const password = typeof body.password === 'string' ? body.password : '';
   if (!/^\S+@\S+\.\S+$/.test(email) || fullName.length < 2 || password.length < 8 || !allowedRoles.includes(body.role)) {
-    return c.json({ success: false, error: 'Provide a name, valid email, temporary password (8+ characters), and a staff role.' }, 400);
+    return c.json({ success: false, error: 'Provide a name, valid email, temporary password (8+ characters), and a valid role.' }, 400);
   }
   if (body.role === 'coordinator' && body.coordinatorWorkstream && !coordinatorWorkstreams.includes(body.coordinatorWorkstream)) {
     return c.json({ success: false, error: 'Invalid coordinator workstream.' }, 400);

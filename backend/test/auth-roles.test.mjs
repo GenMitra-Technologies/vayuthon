@@ -1160,3 +1160,44 @@ test('Public signup defaults role to captain when omitted and omits organization
   assert.equal(updatedJson.user.organization, 'DroneWorks Systems');
   assert.equal(updatedJson.user.jobRole, 'Lead Engineer');
 });
+
+test('Admin can provision accounts for all existing roles while public signup remains restricted to captain or participant', async () => {
+  const adminHeaders = {
+    Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}`,
+    'Content-Type': 'application/json',
+  };
+
+  for (const role of ['admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'captain', 'participant']) {
+    const email = `admin_created_${role}_${Date.now()}@example.com`;
+    const res = await app.request('/api/admin/staff', {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        fullName: `Role ${role}`,
+        email,
+        password: 'TempPassword123!',
+        role,
+      }),
+    }, mockEnv);
+    assert.equal(res.status, 201, `Admin should be able to create ${role} account`);
+    const payload = await res.json();
+    assert.equal(payload.user.role, role);
+  }
+
+  // Public registration accepts ambassador in RegisterUserInputSchema and safely downgrades to participant
+  const ambEmail = `public_amb_${Date.now()}@example.com`;
+  const ambRes = await app.request('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: ambEmail,
+      password: 'TempPassword123!',
+      fullName: 'Public Amb',
+      role: 'ambassador',
+      consents: requiredConsents,
+    }),
+  }, mockEnv);
+  assert.equal(ambRes.status, 201);
+  const ambJson = await ambRes.json();
+  assert.equal(ambJson.user.role, 'participant');
+});

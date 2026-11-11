@@ -70,6 +70,7 @@ export default function DashboardSidebar({
     volunteer: { bg: '#F3E8FF', text: '#9333EA', border: '#D8B4FE' },
     onboarder: { bg: '#DCFCE7', text: '#15803D', border: '#86EFAC' },
     coordinator: { bg: '#E0F2FE', text: '#0369A1', border: '#7DD3FC' },
+    ambassador: { bg: '#FCE7F3', text: '#BE185D', border: '#F9A8D4' },
   };
 
   const isBuilder = user?.role === 'captain' || user?.role === 'participant';
