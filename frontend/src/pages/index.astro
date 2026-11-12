@@ -16,7 +16,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
 
 <Layout
   title="VAYUTHON 2026 | Hackathon in Guntur, 19–20 December"
-  description="24-hour hackathon at Chalapathi University, Guntur, 19–20 Dec 2026. ₹499 per squad. Hardware and software innovation. Registration open, closes 15 Dec."
+  description="24-hour hackathon at Chalapathi University, Guntur, 19–20 Dec 2026. ₹499 per squad. Spot cheques & Investor Connect. Registration open, closes 15 Dec."
   image="/brand/og-home-v2.png"
   imageAlt="VAYUTHON 2026: 24-Hour Open Innovation Hackathon at Chalapathi University, Guntur"
   preloadImage="/banners/innovation-workbench-v4.webp"
@@ -85,6 +85,23 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
               </svg>
             </a>
           </div>
+          <div class="banner-slide" data-index="5" aria-hidden="true" inert>
+            <a href="/prizes/#investor-connect" class="banner-slide-link campaign campaign-investor" aria-label="Investor Connect — explore startup and investor support">
+              <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>PITCH. CONNECT. SCALE.</span></div>
+              <div class="campaign-copy"><span class="campaign-eyebrow">STARTUP LAUNCHPAD / 2026</span><h2>Investor<br />Connect.</h2><p>Turn your 24-hour prototype into a funded venture.<br />Direct investor introductions for standout squads.</p><span class="campaign-cta">Explore Investor Connect <span aria-hidden="true">↗</span></span></div>
+              <svg class="investor-art" viewBox="0 0 260 240" fill="none" aria-hidden="true">
+                <circle cx="130" cy="120" r="92" fill="#10b981" opacity=".12"/>
+                <circle cx="130" cy="120" r="64" stroke="#34d399" stroke-width="1.5" stroke-dasharray="6 6" opacity=".45"/>
+                <path d="M44 166L92 124L130 144L198 72" stroke="#34d399" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M168 70H202V104" stroke="#34d399" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="44" cy="166" r="9" fill="#a7f3d0"/>
+                <circle cx="92" cy="124" r="9" fill="#a7f3d0"/>
+                <circle cx="130" cy="144" r="9" fill="#a7f3d0"/>
+                <circle cx="198" cy="72" r="11" fill="#fde68a"/>
+                <rect x="44" y="186" width="172" height="12" rx="6" fill="#065f46" opacity=".6"/>
+              </svg>
+            </a>
+          </div>
         </div>
         <div class="campaign-controls" aria-label="Choose a banner">
           <button type="button" data-banner-index="0" aria-label="Venue banner" aria-pressed="true"></button>
@@ -92,6 +109,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
           <button type="button" data-banner-index="2" aria-label="Registration banner" aria-pressed="false"></button>
           <button type="button" data-banner-index="3" aria-label="Fire camp banner" aria-pressed="false"></button>
           <button type="button" data-banner-index="4" aria-label="DJ session banner" aria-pressed="false"></button>
+          <button type="button" data-banner-index="5" aria-label="Investor Connect banner" aria-pressed="false"></button>
         </div>
       </div>
 
@@ -519,7 +537,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
         <span class="prize-tag" style="background: rgba(16, 185, 129, 0.12); color: #059669; border: 1px solid rgba(16, 185, 129, 0.25);">OFFICIAL AWARDS</span>
         <h3 style="margin-top: 8px;">Prizes & Builder Recognition</h3>
         <p style="margin-bottom: 22px;">
-          Spot Cheque cash awards for 1st, 2nd, and 3rd place winners, a Paid Internship for the 1st prize champions, plus Special Prizes revealed live at the venue during the event.
+          Spot Cheque cash awards for 1st, 2nd, and 3rd place winners, a Paid Internship for 1st place champions, Investor Connect support for high-potential startups, plus Special Prizes revealed live at the venue.
         </p>
         <a href="/prizes/" class="btn-builder-orange" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none; padding: 12px 26px; font-weight: 700; border-radius: 8px; font-size: 14px;">
           <span>Explore Full Prize Details</span>
@@ -916,6 +934,14 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   .campaign-dj::before { background: radial-gradient(ellipse at 85% 60%, #8b5cf650, transparent 65%); }
   .campaign-dj .campaign-eyebrow { color: #d4c4ff; }
   .campaign-dj .campaign-cta { background: #d4c4ff; }
+  .campaign-investor { background: linear-gradient(135deg, #06281e 0%, #0b1628 100%); color: #ecfdf5; }
+  .campaign-investor::before { opacity: .08; filter: grayscale(1); }
+  .campaign-investor .campaign-top img { background: #fff; border-radius: 4px; padding: 3px; }
+  .campaign-investor .campaign-eyebrow { color: #6ee7b7; }
+  .campaign-investor .campaign-copy { max-width: 66%; z-index: 1; }
+  .campaign-investor .campaign-cta { background: #10b981; color: #052e16; }
+  .campaign-investor .campaign-cta > span { color: #052e16; }
+  .investor-art { position: absolute; width: 34%; right: 3%; top: 28%; }
   .night-highlights { padding: 8px 0 40px; }
   .night-highlights-heading { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 16px; }
   .night-highlights-heading h2 { font: 800 clamp(22px, 3vw, 30px)/1.15 var(--font-display); margin: 8px 0 0; letter-spacing: -.035em; }
