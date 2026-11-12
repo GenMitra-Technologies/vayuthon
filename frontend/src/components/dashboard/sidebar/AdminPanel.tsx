@@ -3,7 +3,7 @@ import AdminJuryWorkflow from './admin/AdminJuryWorkflow';
 import React, { useState } from 'react';
 import type { AdminSubView, AuthUser } from '../types';
 import AdminConfigPanel from './admin/AdminConfigPanel';
-import AdminPaymentConfigPanel from './admin/AdminPaymentConfigPanel';
+import AdminPaymentsPanel from './admin/AdminPaymentsPanel';
 import AdminCoordinatorOperationsPanel from './admin/AdminCoordinatorOperationsPanel';
 import AdminSchedulePanel from './admin/AdminSchedulePanel';
 import AdminPrizesPanel from './admin/AdminPrizesPanel';
@@ -1506,7 +1506,7 @@ export default function AdminPanel({
 
       {/* SUBVIEW 3: EVENT CONFIG */}
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} />}
-      {activeSubView === 'payments' && <AdminPaymentConfigPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'payments' && <AdminPaymentsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'coordinatorOps' && <AdminCoordinatorOperationsPanel apiBase={apiBase} token={token || ''} />}
 
       {/* SUBVIEW 4: SCHEDULE ITINERARY */}

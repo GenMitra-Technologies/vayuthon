@@ -92,7 +92,7 @@ export default function RegistrationSuccess({
 
       <MemberLinks teamId={successData.teamId} apiBase={import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com'} token={typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null} initialLinks={successData.memberLinks || []} />
       <p><a href="/parent-form" target="_blank" rel="noreferrer">Parent form (for players under 18)</a></p>
-      {paymentPending && (
+      {paymentPending && successData.payment && (
         <div style={{
           background: '#F8FAFC',
           border: '1px solid #CBD5E1',
@@ -145,6 +145,9 @@ export default function RegistrationSuccess({
               <div style={{ fontSize: '13px', color: '#64748B', marginBottom: '8px' }}>
                 Registration Fee
               </div>
+              {successData.payment.discount ? <div style={{ fontSize: 13, color: '#64748B', marginBottom: 4 }}>
+                ₹{successData.payment.originalFee} − coupon {successData.payment.couponCode} (−₹{successData.payment.discount})
+              </div> : null}
               <div style={{ fontSize: '28px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif", marginBottom: '16px' }}>
                 ₹{successData.payment.fee} <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748B' }}>/ team</span>
               </div>

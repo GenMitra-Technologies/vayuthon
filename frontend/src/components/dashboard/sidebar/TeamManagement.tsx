@@ -83,26 +83,18 @@ export default function TeamManagement({
     }
   }
   return (
-    <section className="team-join-panel" aria-label="Team management">
-      <div className="team-management-heading">
+    <details className="team-join-panel team-settings-panel team-settings-disclosure" aria-label="Team management">
+      <summary className="team-tool-summary">
         <div>
           <h3>Team settings</h3>
           <p className="team-section-hint">
             Update the team name, challenge, or track.
           </p>
         </div>
-        {captain && (
-          <button
-            type="button"
-            className="btn-builder-white"
-            disabled={busy}
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-          >
-            {open ? "Done" : "Edit team"}
-          </button>
-        )}
-      </div>
+        <span aria-hidden="true">＋</span>
+      </summary>
+      <div className="team-tool-content">
+      {captain && <button type="button" className="btn-builder-white" disabled={busy} onClick={() => setOpen((v) => !v)} aria-expanded={open}>{open ? "Close editor" : "Edit team"}</button>}
       {error && (
         <p role="alert" className="payment-workspace-message is-error">
           {error}
@@ -298,6 +290,7 @@ export default function TeamManagement({
           </article>
         ))}
       </details>
-    </section>
+      </div>
+    </details>
   );
 }

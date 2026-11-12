@@ -76,6 +76,7 @@ export const RegisterTeamInputSchema = z.object({
   }),
   hardwareDetails: z.string().max(1000).optional(),
   preferredProvider: z.enum(['razorpay', 'cashfree', 'cash_on_site', 'free_exemption']).default('razorpay'),
+  couponCode: z.string().trim().max(40).optional(),
   participants: z.array(ParticipantInputSchema).min(1, 'At least 1 member required').max(5, 'Maximum 5 members allowed'),
 }).refine((data) => {
   // Ensure at least one participant is marked as captain
@@ -354,11 +355,7 @@ export const UpdateJudgeExpertiseSchema = z
   })
   .transform((data) => ({
     domains: data.domains || data.expertiseDomains || [],
-  }))
-  .refine((data) => data.domains.length > 0, {
-    message: 'At least one domain required',
-    path: ['domains'],
-  });
+  }));
 export type UpdateJudgeExpertiseInput = z.infer<typeof UpdateJudgeExpertiseSchema>;
 
 export const UpdateSquadDomainsSchema = z.object({

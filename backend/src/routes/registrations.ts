@@ -131,7 +131,20 @@ registrationsRouter.post('/', async (c) => {
     }
   }
 
+  let couponReservation: any = null;
+  let reservationOrderId: string | null = null;
   try {
+    const orderIdForReservation = `coupon_${crypto.randomUUID()}`;
+    if (input.couponCode && totalFee > 0) {
+      reservationOrderId = orderIdForReservation;
+      couponReservation = await db.reserveDiscountCoupon({ editionSlug: input.editionSlug, code: input.couponCode, email: captain.email!, teamName: input.teamName, orderId: orderIdForReservation, originalAmount: totalFee });
+      if (couponReservation.discountAmount <= 0) throw new Error('This coupon does not reduce the registration fee.');
+      totalFee = Number(couponReservation.finalAmount);
+    }
+    if (totalFee <= 0) {
+      return c.json({ success: false, error: 'A full discount coupon is not supported for registration yet.' }, 400);
+    }
+    if (totalFee > 0) {
     orderResult = await paymentService.createOrder(provider, {
       teamId: `draft_${Date.now()}`,
       teamName: input.teamName,
@@ -145,7 +158,9 @@ registrationsRouter.post('/', async (c) => {
         phone: captain.phone!,
       },
     });
+    } else orderResult = null;
   } catch (err: any) {
+    if (reservationOrderId) await db.releaseDiscountReservation(reservationOrderId).catch(() => {});
     return c.json(
       {
         success: false,
@@ -184,9 +199,16 @@ registrationsRouter.post('/', async (c) => {
         share_with_sponsors: false,
       })),
       fee: totalFee,
-      orderId: orderResult?.orderId || null,
+      orderId: totalFee > 0 ? (orderResult?.orderId || null) : null,
       provider: provider,
     } as any);
+
+    if (couponReservation && result.team_id && totalFee > 0) {
+      await db.attachDiscountReservationToTeam(reservationOrderId!, result.team_id, captain.email!);
+      await db.attachDiscountReservationToPayment(reservationOrderId!, orderResult!.orderId);
+    } else if (couponReservation && result.team_id && totalFee === 0) {
+      await db.finalizeFreeDiscountReservation(reservationOrderId!, result.team_id, captain.email!);
+    }
 
     await db.recordConsentEvents(modalConsentEvents(captain.email!, input.editionSlug, input.consents, 'self_web', evidence));
     const memberLinks = await db.confirmations().initialize(result.team_id, captain.email!, evidence);
@@ -211,11 +233,15 @@ registrationsRouter.post('/', async (c) => {
           amountSubunits: orderResult?.amountSubunits,
           paymentSessionId: orderResult?.paymentSessionId,
           checkoutKeyId: orderResult?.checkoutKeyId,
+          originalFee: couponReservation ? baseFee : totalFee,
+          discount: couponReservation ? Number(couponReservation.discountAmount) : 0,
+          couponCode: couponReservation?.code,
         },
       },
       201
     );
   } catch (err: any) {
+    if (reservationOrderId) await db.releaseDiscountReservation(reservationOrderId).catch(() => {});
     return c.json(
       {
         success: false,

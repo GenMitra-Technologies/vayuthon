@@ -320,6 +320,12 @@ export default function ProfileWorkspace({
     setSuccessMsg('');
     setErrorMsg('');
 
+    if (!/^\d{10}$/.test(phone.trim())) {
+      setErrorMsg('Enter a valid 10-digit phone number.');
+      setSaving(false);
+      return;
+    }
+
     if (isBuilder) {
       if (isAcademic) {
         if (participantStatus === 'student' && !college.trim()) {
@@ -509,13 +515,58 @@ export default function ProfileWorkspace({
 
   const showLinksSection = isBuilder || ['judge', 'mentor', 'admin', 'super_admin', 'coordinator', 'ambassador'].includes(role);
   const showGithub = isBuilder || ['judge', 'mentor', 'ambassador'].includes(role);
+  const requiredProfileItems = [
+    { label: 'Full name', complete: fullName.trim().length >= 2 },
+    { label: 'Phone number', complete: Boolean(phone.trim()) },
+    ...(isBuilder ? [
+      { label: 'Participant status', complete: Boolean(participantStatus) },
+      ...(isAcademic ? [
+        { label: 'Institution', complete: Boolean(college.trim()) },
+        ...(participantStatus === 'student' ? [{ label: 'Degree', complete: Boolean(degree.trim()) }] : []),
+        { label: 'Graduation year', complete: Boolean(graduationYear) },
+      ] : [
+        { label: 'Company / organization', complete: Boolean(organization.trim()) },
+        { label: 'Job role', complete: Boolean(jobRole.trim()) },
+      ]),
+    ] : [
+      { label: 'Organization', complete: Boolean(organization.trim()) },
+      { label: 'Job title', complete: Boolean(jobRole.trim()) },
+    ]),
+    ...(role === 'mentor' ? [{ label: 'Mentorship expertise', complete: expertiseDomains.length > 0 }] : []),
+  ];
+  const profileCompletionPercent = Math.round(requiredProfileItems.filter(item => item.complete).length / requiredProfileItems.length * 100);
 
   return (
     <section className="dash-card">
-      <div style={{ marginBottom: '14px' }}>
-        <p className="dash-eyebrow" style={{ margin: 0 }}>{meta.eyebrow}</p>
-        <h2 className="dash-panel-title" style={{ margin: '2px 0 4px' }}>{meta.title}</h2>
-        <p className="dash-subtitle" style={{ margin: 0 }}>{meta.subtitle}</p>
+      <div className="profile-heading">
+        <div className="profile-heading-copy">
+          <p className="dash-eyebrow" style={{ margin: 0 }}>{meta.eyebrow}</p>
+          <h2 className="dash-panel-title" style={{ margin: '2px 0 4px' }}>{meta.title}</h2>
+          <p className="dash-subtitle" style={{ margin: 0 }}>{meta.subtitle}</p>
+        </div>
+        <div className="profile-completion-indicator" aria-label={`Profile ${profileCompletionPercent}% complete`}>
+          <div
+            className="profile-completion-ring"
+            role="progressbar"
+            aria-label="Profile completeness"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={profileCompletionPercent}
+            style={{ '--profile-completion-offset': `${150.8 - profileCompletionPercent * 1.508}px` } as React.CSSProperties}
+          >
+            <svg viewBox="0 0 56 56" aria-hidden="true">
+              <circle className="profile-completion-ring-track" cx="28" cy="28" r="24" />
+              <circle className="profile-completion-ring-value" cx="28" cy="28" r="24" />
+            </svg>
+            <span>{profileCompletionPercent}%</span>
+          </div>
+          <span className="profile-completion-ring-label">Complete</span>
+        </div>
+        <div className="profile-completion-mobile" role="progressbar" aria-label="Profile completeness" aria-valuemin={0} aria-valuemax={100} aria-valuenow={profileCompletionPercent}>
+          <div className="profile-completion-mobile-copy"><strong>Profile completeness</strong><span>{profileCompletionPercent}%</span></div>
+          <div className="profile-completion-meter-track"><span style={{ width: `${profileCompletionPercent}%` }} /></div>
+          {profileCompletionPercent < 100 && <p>Complete the required details below to unlock your dashboard.</p>}
+        </div>
       </div>
 
       {user && renderRoleBanner()}
@@ -566,17 +617,24 @@ export default function ProfileWorkspace({
 
       <form
         onSubmit={handleSave}
-        className="dash-no-wrap"
+        onInvalid={(event) => {
+          const target = event.target;
+          if (target instanceof HTMLElement) {
+            const section = target.closest('details.profile-section') as HTMLDetailsElement | null;
+            if (section) section.open = true;
+          }
+        }}
+        className="dash-no-wrap profile-editor-form"
         style={{
           display: 'flex',
           flexDirection: 'column',
           flexWrap: 'nowrap',
-          gap: '18px',
+          gap: '10px',
         }}
       >
         {/* Section 1: Identity & Contact */}
-        <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '14px' }}>
-          <h3 style={sectionTitleStyle}>1. Account Identity & Contact</h3>
+        <details className="profile-section" open>
+          <summary><h3 style={sectionTitleStyle}>1. Account Identity & Contact</h3></summary>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px 16px' }}>
             <div>
@@ -607,12 +665,18 @@ export default function ProfileWorkspace({
             <div>
               <label style={labelStyle}>PHONE NUMBER</label>
               <input
-                maxLength={15}
+                maxLength={10}
+                minLength={10}
                 type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                required
+                pattern="[0-9]{10}"
+                title="Enter exactly 10 digits."
                 disabled={isSystemToken}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="e.g. 9876543210"
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                placeholder="10-digit phone number"
                 style={{ ...inputStyle, ...(isSystemToken ? { background: '#F8FAFC', color: '#64748B' } : {}) }}
               />
             </div>
@@ -621,7 +685,7 @@ export default function ProfileWorkspace({
           <div style={{ marginTop: '12px' }}>
             <label style={labelStyle}>{meta.bioLabel}</label>
             <textarea
-              rows={3}
+              rows={2}
               maxLength={1000}
               disabled={isSystemToken}
               value={bio}
@@ -635,12 +699,12 @@ export default function ProfileWorkspace({
               }}
             />
           </div>
-        </div>
+        </details>
 
         {/* Section 2: Role-tailored Affiliation & Credentials */}
         {isBuilder ? (
-          <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '14px' }}>
-            <h3 style={sectionTitleStyle}>2. Profession & Affiliation</h3>
+          <details className="profile-section">
+            <summary><h3 style={sectionTitleStyle}>2. Profession &amp; Affiliation</h3></summary>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ maxWidth: '420px' }}>
@@ -679,7 +743,7 @@ export default function ProfileWorkspace({
                         setCollege(cName);
                         setCollegeId(cId);
                       }}
-                      required={participantStatus === 'student'}
+                      required
                       placeholder="Search or select college (e.g. Chalapathi, IIT, NIT, BITS)..."
                       apiBase={apiBase}
                     />
@@ -733,12 +797,12 @@ export default function ProfileWorkspace({
                 }}>
                   <div>
                     <label style={{ ...labelStyle, fontSize: '10.5px' }}>
-                      COMPANY / ORGANIZATION {participantStatus === 'professional' ? '*' : '(OPTIONAL)'}
+                      COMPANY / ORGANIZATION {['professional', 'independent'].includes(participantStatus) ? '*' : '(OPTIONAL)'}
                     </label>
                     <input
                       maxLength={200}
                       type="text"
-                      required={participantStatus === 'professional'}
+                      required={['professional', 'independent'].includes(participantStatus)}
                       value={organization}
                       onChange={(e) => setOrganization(e.target.value)}
                       placeholder={meta.orgPlaceholder}
@@ -748,12 +812,12 @@ export default function ProfileWorkspace({
 
                   <div>
                     <label style={{ ...labelStyle, fontSize: '10.5px' }}>
-                      JOB ROLE / TITLE {participantStatus === 'professional' ? '*' : '(OPTIONAL)'}
+                      JOB ROLE / TITLE {['professional', 'independent'].includes(participantStatus) ? '*' : '(OPTIONAL)'}
                     </label>
                     <input
                       maxLength={100}
                       type="text"
-                      required={participantStatus === 'professional'}
+                      required={['professional', 'independent'].includes(participantStatus)}
                       value={jobRole}
                       onChange={(e) => setJobRole(e.target.value)}
                       placeholder={meta.jobRolePlaceholder}
@@ -763,16 +827,17 @@ export default function ProfileWorkspace({
                 </div>
               )}
             </div>
-          </div>
+          </details>
         ) : (
-          <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '14px' }}>
-            <h3 style={sectionTitleStyle}>2. Role & Organizational Details</h3>
+          <details className="profile-section">
+            <summary><h3 style={sectionTitleStyle}>2. Role &amp; Organizational Details</h3></summary>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px 16px' }}>
               <div>
-                <label style={labelStyle}>{meta.orgLabel}</label>
+                <label style={labelStyle}>{meta.orgLabel} *</label>
                 <input
                   maxLength={200}
                   type="text"
+                  required
                   disabled={isSystemToken}
                   value={organization}
                   onChange={(e) => setOrganization(e.target.value)}
@@ -782,10 +847,11 @@ export default function ProfileWorkspace({
               </div>
 
               <div>
-                <label style={labelStyle}>{meta.jobRoleLabel}</label>
+                <label style={labelStyle}>{meta.jobRoleLabel} *</label>
                 <input
                   maxLength={100}
                   type="text"
+                  required
                   disabled={isSystemToken}
                   value={jobRole}
                   onChange={(e) => setJobRole(e.target.value)}
@@ -794,13 +860,13 @@ export default function ProfileWorkspace({
                 />
               </div>
             </div>
-          </div>
+          </details>
         )}
 
         {/* Section 3 (Judge): Verified Judging Domains */}
         {role === 'judge' && (
-          <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '14px' }}>
-            <h3 style={sectionTitleStyle}>3. Assigned Judging Domains</h3>
+          <details className="profile-section">
+            <summary><h3 style={sectionTitleStyle}>3. Assigned Judging Domains</h3></summary>
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 14px' }}>
               {expertiseDomains.length > 0 ? (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
@@ -832,13 +898,13 @@ export default function ProfileWorkspace({
                 Judging expertise domains are certified and managed by event administrators to ensure domain-matched finalist evaluations.
               </p>
             </div>
-          </div>
+          </details>
         )}
 
         {/* Section 3 (Mentor): Mentorship Focus Domains */}
         {role === 'mentor' && (
-          <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '14px' }}>
-            <h3 style={sectionTitleStyle}>3. Mentorship Focus Domains</h3>
+          <details className="profile-section">
+            <summary><h3 style={sectionTitleStyle}>3. Mentorship Focus Domains</h3></summary>
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                 {Array.from(new Set([...MENTOR_DOMAIN_OPTIONS, ...expertiseDomains])).map((domain) => {
@@ -899,13 +965,14 @@ export default function ProfileWorkspace({
                 </button>
               </div>
             </div>
-          </div>
+          </details>
         )}
 
         {/* Section 3 (Builders only): Future Plans & Aspirations */}
         {isBuilder && (
-          <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '14px' }}>
-            <h3 style={sectionTitleStyle}>3. Future Plans & Aspirations</h3>
+          <details className="profile-section">
+            <summary><h3 style={sectionTitleStyle}>3. Future Plans &amp; Aspirations</h3></summary>
+            <div className="profile-collapsible-body">
 
             <div>
               <label style={labelStyle}>WHAT ARE YOUR IMMEDIATE FUTURE PLANS?</label>
@@ -1001,13 +1068,15 @@ export default function ProfileWorkspace({
                 </div>
               </div>
             )}
-          </div>
+            </div>
+          </details>
         )}
 
         {/* Section 4 (Role-filtered): Links & Resume */}
         {showLinksSection && (
-          <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '14px' }}>
-            <h3 style={sectionTitleStyle}>{isBuilder ? '4. Links & Resume' : 'Professional Links'}</h3>
+          <details className="profile-section">
+            <summary><h3 style={sectionTitleStyle}>{isBuilder ? '4. Links & Resume' : 'Professional Links'}</h3></summary>
+            <div className="profile-collapsible-body">
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px 16px' }}>
               <div>
@@ -1053,7 +1122,8 @@ export default function ProfileWorkspace({
                 </div>
               )}
             </div>
-          </div>
+            </div>
+          </details>
         )}
 
         {/* Submit Action */}

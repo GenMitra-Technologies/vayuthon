@@ -21,6 +21,8 @@ interface Step3ReviewProps {
   onBack: () => void;
   spotPaymentMode?: 'portal' | 'cash' | 'both';
   enabledGateways?: Array<'razorpay' | 'cashfree'>;
+  couponCode: string;
+  setCouponCode: (value: string) => void;
 }
 
 export default function Step3Review({
@@ -40,6 +42,8 @@ export default function Step3Review({
   onBack,
   spotPaymentMode,
   enabledGateways,
+  couponCode,
+  setCouponCode,
 }: Step3ReviewProps) {
   const [modalOpen, setModalOpen] = React.useState(false);
   const mediumLabel: Record<SolutionMedium, string> = {
@@ -130,6 +134,11 @@ export default function Step3Review({
       </div>
 
       {/* Payment Gateway Preference */}
+      {!spotPaymentMode && <div style={{ marginBottom: 16 }}>
+        <label className="form-label" htmlFor="registration-coupon">DISCOUNT COUPON (OPTIONAL)</label>
+        <input id="registration-coupon" className="form-input" value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} maxLength={40} autoComplete="off" placeholder="Enter coupon code" />
+        <div style={{ color: '#64748B', fontSize: 12, marginTop: 5 }}>The coupon and final amount will be checked when you continue to payment.</div>
+      </div>}
       <div style={{ marginBottom: '20px' }}>
         <label className="form-label">
           PREFERRED PAYMENT GATEWAY (IF FEE ACTIVE)

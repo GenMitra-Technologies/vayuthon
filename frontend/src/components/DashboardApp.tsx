@@ -194,8 +194,13 @@ export default function DashboardApp() {
       return 'squad';
     }
   });
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
   const [loading, setLoading] = useState(true);
   const [team, setTeam] = useState<TeamData | null>(null);
+  const [profileComplete, setProfileComplete] = useState(false);
+  const [profileCompletionLoading, setProfileCompletionLoading] = useState(true);
+  const [teamDetailsLoading, setTeamDetailsLoading] = useState(false);
   const [checkInPass, setCheckInPass] = useState<{ token: string; name: string; checkedInAt?: string | null; teamName?: string | null } | null>(null);
   const [checkInPassLoading, setCheckInPassLoading] = useState(false);
   const [judgeTeams, setJudgeTeams] = useState<any[]>([]);
@@ -411,6 +416,8 @@ export default function DashboardApp() {
       const confirmedUser: AuthUser = data.user;
       currentRoleRef.current = confirmedUser.role;
       setUser(confirmedUser);
+      setProfileComplete(Boolean(confirmedUser.profileComplete || confirmedUser.isSystemToken));
+      setProfileCompletionLoading(false);
       localStorage.setItem('vayuthon_user', JSON.stringify(confirmedUser));
 
       // Re-verify that current activeTab is permitted for this confirmed user role
@@ -472,13 +479,15 @@ export default function DashboardApp() {
   };
 
   const fetchMyTeam = async (authToken: string, scope: 'overview' | 'team' | 'payment' | 'submission' = 'overview') => {
+    if (scope === 'team') setTeamDetailsLoading(true);
     try {
       const res = await fetch(`${apiBase}/api/squad/${scope}`, {
         headers: { Authorization: `Bearer ${authToken}` },
       });
       if (res.ok) {
         const data = await res.json();
-        setTeam((previous) => ({ ...previous, ...data.team }));
+        if (scope === 'team' && activeTabRef.current !== 'team') return;
+        if (data.team) setTeam((previous) => ({ ...previous, ...data.team }));
         if (data.team.submission) {
           setSubTitle(data.team.submission.title || '');
           setSubSummary(data.team.submission.summary || '');
@@ -489,8 +498,11 @@ export default function DashboardApp() {
         } else {
           setSubTitle(data.team.problemStatementTitle || '');
         }
+      } else if (scope === 'team' && activeTabRef.current === 'team' && res.status === 404) {
+        setTeam(null);
       }
     } catch (e) { }
+    finally { if (scope === 'team' && activeTabRef.current === 'team') setTeamDetailsLoading(false); }
   };
 
   const fetchCheckInPass = async (authToken: string) => {
@@ -758,6 +770,10 @@ export default function DashboardApp() {
     return { confirmationStatus: data.participant.confirmation_status };
   };
 
+  const showProfileReminder = !user?.isSystemToken && !profileCompletionLoading && !profileComplete;
+  const blurDashboardContent = showProfileReminder && activeTab !== 'profile';
+  const effectiveTab = activeTab;
+
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: '80px 20px', fontFamily: "'JetBrains Mono', monospace" }}>
@@ -801,7 +817,7 @@ export default function DashboardApp() {
         <DashboardSidebar
           user={user}
           team={team}
-          activeTab={activeTab}
+          activeTab={effectiveTab}
           setActiveTab={setActiveTab}
           judgeCount={judgeAssignmentCount}
           mentorCount={mentorAssignmentCount}
@@ -854,8 +870,11 @@ export default function DashboardApp() {
             </div>
           )}
 
+          <div className={`dashboard-content-shell${blurDashboardContent ? ' has-profile-reminder' : ''}`}>
+            <div className="dashboard-page-content" aria-hidden={blurDashboardContent} inert={blurDashboardContent}>
           {/* SIDEBAR VIEW 1: SQUAD HUB (Strictly captain & participant) */}
-          {activeTab === 'squad' && (user?.role === 'captain' || user?.role === 'participant') && (
+
+          {effectiveTab === 'squad' && (user?.role === 'captain' || user?.role === 'participant') && (
             <SquadHub
               user={user}
               team={team}
@@ -870,9 +889,10 @@ export default function DashboardApp() {
             />
           )}
 
-          {activeTab === 'team' && (user?.role === 'captain' || user?.role === 'participant') && (
+          {effectiveTab === 'team' && (user?.role === 'captain' || user?.role === 'participant') && (
             <TeamWorkspace
               team={team}
+              loading={teamDetailsLoading}
               apiBase={apiBase}
               token={token}
               user={user}
@@ -886,7 +906,7 @@ export default function DashboardApp() {
             />
           )}
 
-          {activeTab === 'profile' && (
+          {effectiveTab === 'profile' && (
             <ProfileWorkspace
               user={user}
               apiBase={apiBase}
@@ -901,22 +921,24 @@ export default function DashboardApp() {
                   }
                   return next;
                 });
+                if ((updated as any)?.profileComplete !== undefined) setProfileComplete(Boolean((updated as any).profileComplete));
+                else fetchMe(token || '');
               }}
             />
           )}
 
-          {activeTab === 'privacy' && isTabAllowedForRole(user?.role, 'privacy') && (
+          {effectiveTab === 'privacy' && isTabAllowedForRole(user?.role, 'privacy') && (
             <section className="dash-card privacy-page" style={{ maxWidth: '960px' }}>
               <a className="privacy-back-link" href="#profile">← Back to profile</a>
               <MyPrivacy apiBase={apiBase} token={token} />
             </section>
           )}
 
-          {activeTab === 'payment' && (user?.role === 'captain' || user?.role === 'participant') && (
+          {effectiveTab === 'payment' && (user?.role === 'captain' || user?.role === 'participant') && (
             <PaymentWorkspace team={team} apiBase={apiBase} onPaymentUpdated={() => token ? fetchMyTeam(token, 'payment') : undefined} />
           )}
 
-          {activeTab === 'referrals' && (user?.role === 'captain' || user?.role === 'participant') && (
+          {effectiveTab === 'referrals' && (user?.role === 'captain' || user?.role === 'participant') && (
             <SquadReferralsWorkspace
               team={team}
               apiBase={apiBase}
@@ -927,17 +949,17 @@ export default function DashboardApp() {
             />
           )}
 
-          {activeTab === 'checkinPass' && (user?.role === 'captain' || user?.role === 'participant') && (
+          {effectiveTab === 'checkinPass' && (user?.role === 'captain' || user?.role === 'participant') && (
             <CheckInPass pass={checkInPass} loading={checkInPassLoading} />
           )}
 
           {/* SIDEBAR VIEW 1A-NET: PRIVATE WI-FI & NETWORK LOGISTICS (Authenticated builders) */}
-          {activeTab === 'network' && (
+          {effectiveTab === 'network' && (
             <NetworkWorkspace team={team} apiBase={apiBase} token={token} />
           )}
 
           {/* SIDEBAR VIEW 1B: PROJECT DELIVERABLES (Sprint Mode) */}
-          {activeTab === 'deliverables' && (user?.role === 'captain' || user?.role === 'participant') && (
+          {effectiveTab === 'deliverables' && (user?.role === 'captain' || user?.role === 'participant') && (
             <ProjectDeliverables
               user={user}
               team={team}
@@ -969,7 +991,7 @@ export default function DashboardApp() {
           )}
 
           {/* SIDEBAR VIEW 1C: LIVE PRESENTATION (Builders, Judges, Mentors, Volunteers, Onboarders, Coordinators, Admin) */}
-          {activeTab === 'presentation' && isTabAllowedForRole(user?.role, 'presentation') && (
+          {effectiveTab === 'presentation' && isTabAllowedForRole(user?.role, 'presentation') && (
             <SquadPresentationView
               user={user}
               team={team}
@@ -979,25 +1001,25 @@ export default function DashboardApp() {
           )}
 
           {/* SIDEBAR VIEW 1D: MENTOR HELP DESK (Squads) / DISPATCH QUEUE (Mentors) */}
-          {activeTab === 'mentorTickets' && user?.role === 'mentor' && (
+          {effectiveTab === 'mentorTickets' && user?.role === 'mentor' && (
             <MentorDesk teams={mentorTeams} initialTab="tickets" />
           )}
-          {activeTab === 'mentorTickets' && (user?.role === 'captain' || user?.role === 'participant' || isAdminRole(user?.role)) && (
+          {effectiveTab === 'mentorTickets' && (user?.role === 'captain' || user?.role === 'participant' || isAdminRole(user?.role)) && (
             <ParticipantHelpDeskView apiBase={apiBase} team={team} user={user} />
           )}
 
           {/* SIDEBAR VIEW 1E: VERIFIABLE DIGITAL CREDENTIALS & CERTIFICATES */}
-          {activeTab === 'credentials' && (user?.role === 'captain' || user?.role === 'participant' || isAdminRole(user?.role)) && (
+          {effectiveTab === 'credentials' && (user?.role === 'captain' || user?.role === 'participant' || isAdminRole(user?.role)) && (
             <ParticipantCredentialsView apiBase={apiBase} team={team} user={user} />
           )}
 
           {/* SIDEBAR VIEW 1F: MEAL & SWAG VOLUNTEER STATION */}
-          {activeTab === 'volunteerRedeem' && isTabAllowedForRole(user?.role, 'volunteerRedeem') && (
+          {effectiveTab === 'volunteerRedeem' && isTabAllowedForRole(user?.role, 'volunteerRedeem') && (
             <VolunteerScanner onCheckInToken={handleTokenCheckIn} initialMode="meal" />
           )}
 
           {/* SIDEBAR VIEW 1G: GRAND FINALE DELIBERATION MATRIX */}
-          {activeTab === 'deliberation' && isTabAllowedForRole(user?.role, 'deliberation') && (
+          {effectiveTab === 'deliberation' && isTabAllowedForRole(user?.role, 'deliberation') && (
             <JudgeDeliberationView
               user={user}
               apiBase={apiBase}
@@ -1006,7 +1028,7 @@ export default function DashboardApp() {
           )}
 
           {/* SIDEBAR VIEW 2: REGISTER SQUAD (Strictly captain & participant) */}
-          {activeTab === 'register' && (user?.role === 'captain' || user?.role === 'participant') && (
+          {effectiveTab === 'register' && (user?.role === 'captain' || user?.role === 'participant') && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               {team ? (
                 <div style={{
@@ -1082,7 +1104,7 @@ export default function DashboardApp() {
           )}
 
           {/* SIDEBAR VIEW 3: JUDGE OVERVIEW (Strictly judge) */}
-          {activeTab === 'judge' && user?.role === 'judge' && (
+          {effectiveTab === 'judge' && user?.role === 'judge' && (
             <StaffOverview
               eyebrow="TABLE-TO-TABLE EVALUATION"
               title="Table evaluation overview"
@@ -1099,7 +1121,7 @@ export default function DashboardApp() {
           )}
 
           {/* SIDEBAR VIEW 3B: JUDGE EVALUATION QUEUE */}
-          {activeTab === 'judgeQueue' && isTabAllowedForRole(user?.role, 'judgeQueue') && (
+          {effectiveTab === 'judgeQueue' && isTabAllowedForRole(user?.role, 'judgeQueue') && (
             <JudgeSuite
               judgeTeams={judgeTeams}
               stageOpen={judgeStageOpen}
@@ -1114,7 +1136,7 @@ export default function DashboardApp() {
           )}
 
           {/* SIDEBAR VIEW 4: MENTOR OVERVIEW */}
-          {activeTab === 'mentor' && isTabAllowedForRole(user?.role, 'mentor') && (
+          {effectiveTab === 'mentor' && isTabAllowedForRole(user?.role, 'mentor') && (
             <StaffOverview
               eyebrow="// MENTORSHIP"
               title="Mentor overview"
@@ -1130,14 +1152,14 @@ export default function DashboardApp() {
           )}
 
           {/* SIDEBAR VIEW 4B: MENTOR ASSIGNMENTS */}
-          {activeTab === 'mentorTeams' && isTabAllowedForRole(user?.role, 'mentorTeams') && (
+          {effectiveTab === 'mentorTeams' && isTabAllowedForRole(user?.role, 'mentorTeams') && (
             <MentorDesk
               teams={mentorTeams}
             />
           )}
 
           {/* SIDEBAR VIEW 5: VOLUNTEER OVERVIEW */}
-          {activeTab === 'volunteer' && isTabAllowedForRole(user?.role, 'volunteer') && (
+          {effectiveTab === 'volunteer' && isTabAllowedForRole(user?.role, 'volunteer') && (
             <StaffOverview
               eyebrow="// VOLUNTEER OPERATIONS"
               title="Arrival desk overview"
@@ -1153,28 +1175,28 @@ export default function DashboardApp() {
             />
           )}
 
-          {activeTab === 'volunteerScan' && isTabAllowedForRole(user?.role, 'volunteerScan') && <VolunteerScanner onCheckInToken={handleTokenCheckIn} />}
+          {effectiveTab === 'volunteerScan' && isTabAllowedForRole(user?.role, 'volunteerScan') && <VolunteerScanner onCheckInToken={handleTokenCheckIn} />}
 
-          {activeTab === 'volunteerVisitors' && isTabAllowedForRole(user?.role, 'volunteerVisitors') && <VisitorVerificationDesk apiBase={apiBase} token={token} />}
+          {effectiveTab === 'volunteerVisitors' && isTabAllowedForRole(user?.role, 'volunteerVisitors') && <VisitorVerificationDesk apiBase={apiBase} token={token} />}
 
-          {activeTab === 'volunteerRoster' && isTabAllowedForRole(user?.role, 'volunteerRoster') && <VolunteerOps participants={volunteerParticipants} />}
+          {effectiveTab === 'volunteerRoster' && isTabAllowedForRole(user?.role, 'volunteerRoster') && <VolunteerOps participants={volunteerParticipants} />}
 
-          {activeTab === 'onboarder' && isTabAllowedForRole(user?.role, 'onboarder') && (
+          {effectiveTab === 'onboarder' && isTabAllowedForRole(user?.role, 'onboarder') && (
             <OnboarderDesk apiBase={apiBase} token={token} />
           )}
-          {activeTab === 'onboarderOverview' && isTabAllowedForRole(user?.role, 'onboarderOverview') && <OnboarderOverview apiBase={apiBase} token={token} />}
-          {activeTab === 'onboarderPayments' && isTabAllowedForRole(user?.role, 'onboarderPayments') && <OnboarderPaymentDesk apiBase={apiBase} token={token} />}
-          {activeTab === 'onboarderVisitors' && isTabAllowedForRole(user?.role, 'onboarderVisitors') && <VisitorDesk apiBase={apiBase} token={token} />}
-          {activeTab === 'onboarderVisitorList' && isTabAllowedForRole(user?.role, 'onboarderVisitorList') && <OnboarderVisitorList apiBase={apiBase} token={token} />}
-          {activeTab === 'onboarderCollections' && isTabAllowedForRole(user?.role, 'onboarderCollections') && <OnboarderVisitorCollections apiBase={apiBase} token={token} />}
+          {effectiveTab === 'onboarderOverview' && isTabAllowedForRole(user?.role, 'onboarderOverview') && <OnboarderOverview apiBase={apiBase} token={token} />}
+          {effectiveTab === 'onboarderPayments' && isTabAllowedForRole(user?.role, 'onboarderPayments') && <OnboarderPaymentDesk apiBase={apiBase} token={token} />}
+          {effectiveTab === 'onboarderVisitors' && isTabAllowedForRole(user?.role, 'onboarderVisitors') && <VisitorDesk apiBase={apiBase} token={token} />}
+          {effectiveTab === 'onboarderVisitorList' && isTabAllowedForRole(user?.role, 'onboarderVisitorList') && <OnboarderVisitorList apiBase={apiBase} token={token} />}
+          {effectiveTab === 'onboarderCollections' && isTabAllowedForRole(user?.role, 'onboarderCollections') && <OnboarderVisitorCollections apiBase={apiBase} token={token} />}
 
-          {activeTab === 'coordinator' && isTabAllowedForRole(user?.role, 'coordinator') && <CoordinatorDesk apiBase={apiBase} token={token} view="overview" />}
-          {activeTab === 'coordinatorTasks' && isTabAllowedForRole(user?.role, 'coordinatorTasks') && <CoordinatorDesk apiBase={apiBase} token={token} view="tasks" />}
-          {activeTab === 'coordinatorIncidents' && isTabAllowedForRole(user?.role, 'coordinatorIncidents') && <CoordinatorDesk apiBase={apiBase} token={token} view="incidents" />}
-          {activeTab === 'coordinatorContent' && isTabAllowedForRole(user?.role, 'coordinatorContent') && <CoordinatorContentDesk apiBase={apiBase} token={token} />}
+          {effectiveTab === 'coordinator' && isTabAllowedForRole(user?.role, 'coordinator') && <CoordinatorDesk apiBase={apiBase} token={token} view="overview" />}
+          {effectiveTab === 'coordinatorTasks' && isTabAllowedForRole(user?.role, 'coordinatorTasks') && <CoordinatorDesk apiBase={apiBase} token={token} view="tasks" />}
+          {effectiveTab === 'coordinatorIncidents' && isTabAllowedForRole(user?.role, 'coordinatorIncidents') && <CoordinatorDesk apiBase={apiBase} token={token} view="incidents" />}
+          {effectiveTab === 'coordinatorContent' && isTabAllowedForRole(user?.role, 'coordinatorContent') && <CoordinatorContentDesk apiBase={apiBase} token={token} />}
 
           {/* SIDEBAR VIEW 6: ADMIN PANEL & OPERATIONS CONSOLE (Admin & Super Admin) */}
-          {activeTab === 'admin' && isAdminRole(user?.role) && (
+          {effectiveTab === 'admin' && isAdminRole(user?.role) && (
             <AdminPanel
               adminUsers={adminUsers}
               adminRegistrations={adminRegistrations}
@@ -1238,6 +1260,20 @@ export default function DashboardApp() {
               </button>
             </div>
           )}
+            </div>
+            {blurDashboardContent && (
+              <div className="profile-access-overlay" role="status">
+                <div className="profile-access-prompt">
+                  <span aria-hidden="true">◎</span>
+                  <strong>Complete your profile to view this page</strong>
+                  <p>You can switch between dashboard pages. Finish the required profile details to reveal their content.</p>
+                  <button type="button" className="btn-builder-orange" onClick={() => { setActiveTab('profile'); window.location.hash = 'profile'; }}>
+                    Complete Profile
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </main>
       </div>
     </div>

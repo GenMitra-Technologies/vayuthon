@@ -322,6 +322,20 @@ authRouter.get('/me', requireAuth(), async (c) => {
     ? (participant as any)?.organization || profile?.organization
     : profile?.organization) || '';
   const organization = isAcademic ? (college || rawOrganization) : rawOrganization;
+  const fullName = String(user.fullName || '').trim();
+  const phone = String(profile?.phone || '').trim();
+  const role = String(user.role || 'participant');
+  const requiredProfileFields = [fullName.length >= 2, /^\d{10}$/.test(phone)];
+  if (role === 'captain' || role === 'participant') {
+    requiredProfileFields.push(Boolean(participantStatus));
+    if (participantStatus === 'student') requiredProfileFields.push(Boolean(college.trim()), Boolean(degree.trim()), graduationYear !== null);
+    else if (participantStatus === 'alumni') requiredProfileFields.push(Boolean(college.trim()), graduationYear !== null);
+    else requiredProfileFields.push(Boolean(rawOrganization.trim()), Boolean(jobRole.trim()));
+  } else {
+    requiredProfileFields.push(Boolean(rawOrganization.trim()), Boolean(jobRole.trim()));
+  }
+  if (role === 'mentor') requiredProfileFields.push(Array.isArray((profile as any)?.expertise_domains) && (profile as any).expertise_domains.length > 0);
+  const profileComplete = requiredProfileFields.every(Boolean);
   const ambassadorRecord = user.role === 'ambassador'
     ? await db.getAmbassadorForAuthUser(user.id).catch(() => null)
     : null;
@@ -330,6 +344,7 @@ authRouter.get('/me', requireAuth(), async (c) => {
     success: true,
     user: {
       ...user,
+      profileComplete,
       ...(profile ? {
         phone: profile.phone,
         organization,
@@ -387,7 +402,11 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
     allowedUpdates.full_name = body.fullName.trim();
   }
   if (typeof body.phone === 'string') {
-    allowedUpdates.phone = body.phone.trim();
+    const phone = body.phone.trim();
+    if (!/^\d{10}$/.test(phone)) {
+      return c.json({ success: false, error: 'Phone number must contain exactly 10 digits.' }, 400);
+    }
+    allowedUpdates.phone = phone;
   }
   if (typeof body.bio === 'string') {
     allowedUpdates.bio = body.bio.trim().slice(0, 1000);

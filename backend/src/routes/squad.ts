@@ -304,6 +304,11 @@ squadRouter.post('/payment/retry', async (c) => {
       currency: order.currency || currency,
       receipt: current.receipt || `RCPT-${String(team.id).slice(0, 8)}`,
     });
+    const reservedCoupon = await db.getDiscountReservationForTeam(team.id);
+    if (reservedCoupon && targetPayment) {
+      if (reservedCoupon.status === 'reserved') await db.attachDiscountReservationToPayment(targetPayment.order_id, order.orderId);
+      else await db.cloneDiscountReservationForPayment(team.id, targetPayment.order_id, order.orderId);
+    }
 
     return c.json({
       success: true,

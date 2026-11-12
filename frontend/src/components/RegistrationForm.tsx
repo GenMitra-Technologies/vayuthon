@@ -51,6 +51,7 @@ export default function RegistrationForm({
   const [solutionMedium, setSolutionMedium] = useState<SolutionMedium>('software');
   const [hardwareDetails, setHardwareDetails] = useState('');
   const [preferredProvider, setPreferredProvider] = useState<PaymentProvider>('razorpay');
+  const [couponCode, setCouponCode] = useState('');
   const [theme, setTheme] = useState('Open Innovation');
   const [referralCode, setReferralCode] = useState('');
   const [referralValidation, setReferralValidation] = useState<{ status: 'idle' | 'checking' | 'valid' | 'invalid'; name?: string }>({ status: 'idle' });
@@ -331,6 +332,7 @@ export default function RegistrationForm({
         consents: allChoices(choices),
         hardwareDetails: hardwareDetails.trim() || undefined,
         preferredProvider,
+        couponCode: couponCode.trim() || undefined,
         theme: theme.trim() || undefined,
         referralCode: referralCode.trim() || undefined,
         participants: participants.map((p) => ({
@@ -699,6 +701,8 @@ export default function RegistrationForm({
           onBack={() => setCurrentStep(2)}
           spotPaymentMode={spotPaymentMode}
           enabledGateways={gateways}
+          couponCode={couponCode}
+          setCouponCode={setCouponCode}
         />
       )}
     </div>

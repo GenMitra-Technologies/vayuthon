@@ -156,14 +156,15 @@ export default function TeamJoin({
     </button>
   );
   return (
-    <section
+    <details
       className="team-join-panel"
       aria-label={teamId ? "Team invitations" : "Join a team"}
     >
-      <div>
-        <h3 style={{ margin: "4px 0 8px", fontSize: "18px" }}>
+      <summary className="team-tool-summary">
+        <span>
+        <strong>
           {teamId ? "Invite teammates" : "Have a team code?"}
-        </h3>
+        </strong>
         <p
           style={{
             margin: "0 0 14px",
@@ -178,7 +179,9 @@ export default function TeamJoin({
               : "Share this code with a friend. Your captain approves every join request."
             : "Preview the team and ask its captain to approve your membership. Your account email will be used."}
         </p>
-      </div>
+        </span><span aria-hidden="true">＋</span>
+      </summary>
+      <div className="team-tool-content">
       {error && (
         <p role="alert" className="payment-workspace-message is-error">
           {error}
@@ -476,6 +479,7 @@ export default function TeamJoin({
           )}
         </>
       )}
-    </section>
+      </div>
+    </details>
   );
 }

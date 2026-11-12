@@ -16,13 +16,14 @@ import {
 
 interface TeamWorkspaceProps {
   team: TeamData | null;
+  loading?: boolean;
   apiBase?: string;
   token?: string | null;
   user?: AuthUser | null;
   onTeamUpdated?: () => void;
 }
 
-export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamUpdated }: TeamWorkspaceProps) {
+export default function TeamWorkspace({ team, loading = false, apiBase = '', token, user, onTeamUpdated }: TeamWorkspaceProps) {
   const [memberLinks, setMemberLinks] = useState<Record<string, string>>({});
   const [generatingLink, setGeneratingLink] = useState<string | null>(null);
 
@@ -67,8 +68,8 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
   if (!team) {
     return (
       <div className="dash-card" style={{ padding: '40px 24px', textAlign: 'center' }}>
-        <h2 className="dash-panel-title">No Squad Registered</h2>
-        <p className="dash-subtitle">Create or join a squad to view and manage your team roster.</p>
+        <h2 className="dash-panel-title">{loading ? 'Loading team details…' : 'No Squad Registered'}</h2>
+        <p className="dash-subtitle">{loading ? 'Fetching your latest squad roster.' : 'Create or join a squad to view and manage your team roster.'}</p>
       </div>
     );
   }
@@ -271,23 +272,23 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
   };
 
   return (
-    <section className="dash-card">
+    <section className="dash-card team-details-page">
 
       {/* Squad Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+      <div className="team-details-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <p className="dash-eyebrow">// SQUAD ROSTER</p>
+          <p className="dash-eyebrow">YOUR SQUAD</p>
           <h2 className="dash-panel-title">{team.teamName}</h2>
           <p className="dash-subtitle">
             {isCaptain
-              ? 'Your teammates, consent status, and team settings in one place.'
-              : 'View your teammates and update your own details. Your captain manages the team.'}
+              ? 'Keep your squad roster and details up to date.'
+              : 'See your squad and update your own details. Your captain manages the roster.'}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           <span style={{
-            fontFamily: "'JetBrains Mono', monospace",
-            fontSize: '11px',
+            fontFamily: "'Inter', sans-serif",
+            fontSize: '12px',
             fontWeight: 800,
             padding: '4px 10px',
             borderRadius: '6px',
@@ -295,7 +296,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
             color: '#334155',
             border: '1px solid #CBD5E1',
           }}>
-            {participants.length} / 5 MEMBERS
+            {participants.length} of 5 members
           </span>
           {isCaptain && canAddMore && (
             <button
@@ -319,8 +320,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
         </div>
       </div>
 
-      {/* Squad Meta Grid (Standard Project UI) */}
-      <div className="dash-detail-grid">
+      <div className="dash-detail-grid team-details-facts">
         <Detail label="Public ID" value={team.publicId || 'VAYU-2026-SQ'} />
         <Detail label="Challenge" value={team.problemStatementTitle} />
         <Detail label="Track" value={team.solutionMedium?.toUpperCase()} />
@@ -339,8 +339,11 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
         </p>
       )}
 
-      {/* Registered Participants Roster (Project UI Line-by-Line) */}
-      <div className="dash-roster">
+      <div className="team-roster-heading">
+        <div><h3>Your teammates</h3><p>Contact information and confirmation status</p></div>
+        {isCaptain && canAddMore && <span className="team-roster-capacity">{5 - participants.length} {5 - participants.length === 1 ? 'spot' : 'spots'} left</span>}
+      </div>
+      <div className="dash-roster team-details-roster">
         {participants.map((member) => {
           const isSelf = isMemberSelf(member);
           const canEditThisMember = isCaptain || isSelf;
@@ -349,18 +352,18 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
           return (
             <div
               key={member.id}
-              className="dash-roster-row"
+              className="dash-roster-row team-details-member"
               style={{
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                gap: '12px',
-                padding: '12px 4px',
+                gap: '14px',
+                padding: '16px',
               }}
             >
               {/* Column 1: Member Name & Email */}
-              <div style={{ minWidth: '220px', flex: '1 1 200px' }}>
+              <div className="team-member-identity" style={{ minWidth: '220px', flex: '1 1 200px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <strong style={{ fontSize: '14px', color: '#0B0F19' }}>{member.name}</strong>
+                  <strong style={{ fontSize: '15px', color: '#0B0F19' }}>{member.name}</strong>
                   {isSelf && (
                     <span style={{
                       fontFamily: "'JetBrains Mono', monospace",
@@ -376,7 +379,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
                       YOU
                     </span>
                   )}
-                  <span style={{
+                  <span className="team-member-role" style={{
                     fontFamily: "'JetBrains Mono', monospace",
                     fontSize: '9.5px',
                     fontWeight: 800,
@@ -397,7 +400,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
               </div>
 
               {/* Column 2: College & Degree */}
-              <div style={{ minWidth: '200px', flex: '1 1 180px' }}>
+              <div className="team-member-affiliation" style={{ minWidth: '200px', flex: '1 1 180px' }}>
                 <strong style={{ fontSize: '13px', color: '#0B0F19' }}>{affiliationSummary(member)}</strong>
                 <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px', textTransform: 'none', fontFamily: "'Inter', sans-serif" }}>
                 </div>
@@ -470,6 +473,7 @@ export default function TeamWorkspace({ team, apiBase = '', token, user, onTeamU
         })}
       </div>
 
+      <div className="team-tools-heading"><h3>Squad tools</h3><p>Manage members and update squad information.</p></div>
       <div className="team-workspace-tools">
         <TeamJoin apiBase={apiBase} token={token} user={user} teamId={team.id} canManage={isCaptain} onUpdated={onTeamUpdated} />
         <TeamManagement team={team} user={user} token={token} apiBase={apiBase} onUpdated={onTeamUpdated} />

@@ -27,7 +27,7 @@ type Workflow = {
   floor: Ranking;
   final: Ranking;
   legacy: Ranking;
-  judges: { id: string; fullName: string; expertiseDomains: string[] }[];
+  judges: { id: string; fullName: string; email: string; expertiseDomains: string[] }[];
   prizes: {
     id: string;
     title?: string;
@@ -65,6 +65,8 @@ export default function AdminJuryWorkflow({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [judgeDomainDrafts, setJudgeDomainDrafts] = useState<Record<string, string>>({});
+  const [savingJudgeId, setSavingJudgeId] = useState<string | null>(null);
   async function request(path: string, body?: unknown, signal?: AbortSignal) {
     const response = await fetch(`${apiBase}/api/admin/${path}`, {
       signal,
@@ -147,6 +149,42 @@ export default function AdminJuryWorkflow({
       setBusy(false);
     }
   }
+  async function saveJudgeExpertise(judgeId: string) {
+    if (!data || savingJudgeId) return;
+    const judge = data.judges.find((item) => item.id === judgeId);
+    if (!judge) return;
+    const domains = Array.from(new Set(
+      (judgeDomainDrafts[judgeId] ?? judge.expertiseDomains.join(","))
+        .split(",")
+        .map((domain) => domain.trim().toLowerCase())
+        .filter(Boolean),
+    ));
+    setSavingJudgeId(judgeId);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${apiBase}/api/admin/judges/${encodeURIComponent(judgeId)}/expertise`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ domains }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Unable to update judge expertise.");
+      setData((current) => current ? {
+        ...current,
+        judges: current.judges.map((item) => item.id === judgeId ? { ...item, expertiseDomains: domains } : item),
+      } : current);
+      setJudgeDomainDrafts((current) => ({ ...current, [judgeId]: domains.join(", ") }));
+      setNotice(domains.length ? `Expertise domains saved for ${judge.fullName}.` : `Expertise domains cleared for ${judge.fullName}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update judge expertise.");
+    } finally {
+      setSavingJudgeId(null);
+    }
+  }
   const toggle = (ids: string[], id: string) =>
     ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
   if (!data)
@@ -206,6 +244,42 @@ export default function AdminJuryWorkflow({
           {loading ? "Refreshing…" : "Refresh workflow"}
         </button>
       </div>
+      <details className="jury-guide jury-expertise-manager">
+        <summary>Assign judge expertise domains ({data.judges.length} judges)</summary>
+        <p>Enter comma-separated domains that match squad domain tags. Judges are matched to squads by these domains. Save an empty field to clear an assignment.</p>
+        {!data.judges.length ? (
+          <p>No judge accounts are available yet.</p>
+        ) : (
+          <div className="jury-expertise-list">
+            {data.judges.map((judge) => (
+              <div className="jury-expertise-row" key={judge.id}>
+                <div className="jury-expertise-identity">
+                  <strong>{judge.fullName}</strong>
+                  <span>{judge.email}</span>
+                </div>
+                <label>
+                  Expertise domains
+                  <input
+                    type="text"
+                    value={judgeDomainDrafts[judge.id] ?? judge.expertiseDomains.join(", ")}
+                    onChange={(event) => setJudgeDomainDrafts((current) => ({ ...current, [judge.id]: event.target.value }))}
+                    placeholder="e.g. healthcare, robotics, agriculture"
+                    aria-label={`Expertise domains for ${judge.fullName}`}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn-builder-orange"
+                  disabled={savingJudgeId !== null}
+                  onClick={() => saveJudgeExpertise(judge.id)}
+                >
+                  {savingJudgeId === judge.id ? "Saving…" : "Save domains"}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </details>
       <ol className="jury-progress" aria-label="Competition steps">
         {[
           "Floor evaluation",
