@@ -24,7 +24,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendRoot = path.resolve(__dirname, '..');
 
-test('Referral share message contains event name, dates, price and meal inclusions', () => {
+test('Referral share message contains event name, dates, price and meal note', () => {
   const code = 'SQ-A1B2C3';
   const link = buildReferralLink(code, 'https://vayuthon.genmitra.com');
   const msg = buildWhatsAppShareMessage(link);
@@ -32,14 +32,14 @@ test('Referral share message contains event name, dates, price and meal inclusio
   assert.ok(msg.includes('VAYUTHON 2026'), 'Message must contain event name VAYUTHON 2026');
   assert.ok(msg.includes('19-20 Dec 2026'), 'Message must contain dates 19-20 Dec 2026');
   assert.ok(
-    msg.includes('₹999 per squad, lunch and dinner included'),
-    'Message must contain "₹999 per squad, lunch and dinner included"'
+    msg.includes('₹499 per squad (meals not included)'),
+    'Message must contain "₹499 per squad (meals not included)"'
   );
   assert.ok(msg.includes(link), 'Message must include referral link');
 
   const shareUrl = buildWhatsAppShareUrl(link);
   assert.ok(shareUrl.startsWith('https://wa.me/?text='), 'Share URL must be a WhatsApp API send link');
-  assert.ok(shareUrl.includes(encodeURIComponent('₹999 per squad, lunch and dinner included')));
+  assert.ok(shareUrl.includes(encodeURIComponent('₹499 per squad (meals not included)')));
 });
 
 test('Cookie and localStorage attribution key and 30-day retention constant', () => {

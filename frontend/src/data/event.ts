@@ -103,20 +103,20 @@ export const eventData: EventData = {
   squad: {
     minSize: 1,
     maxSize: 5,
-    fee: 999,
-    feeDisplay: '₹999',
+    fee: 499,
+    feeDisplay: '₹499',
   },
   meals: {
-    included: true,
-    description: 'Lunch and dinner on 19 Dec are provided.',
-    schedule: 'Lunch and Dinner on 19 Dec',
+    included: false,
+    description: 'Meals are not included in the ₹499 squad registration fee. Participants can arrange their own food or buy from stalls.',
+    schedule: 'Meals not included (self-arranged / stalls)',
   },
   logistics: {
     accommodation: true,
     accommodationNotice: 'Available only for outstation participants; contact the helpdesk to request it.',
     shuttles: false,
   },
-  facilities: '24/7 power sockets, workbenches, campus Wi-Fi (no LAN cables), lunch and dinner on 19 Dec. Bring your own extension strip.',
+  facilities: '24/7 power sockets, workbenches, and campus Wi-Fi (no LAN cables). Bring your own extension strip. Meals are not included in the registration fee.',
   registration: {
     status: 'REGISTRATION_OPEN',
     opensAt: '2026-11-01T00:00:00+05:30',

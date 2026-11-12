@@ -91,7 +91,7 @@ test('GET /api/config returns official event config and 10 inspiration areas', a
   assert.equal(data.config.registrationCloseAtDisplay, null);
   assert.equal(data.config.submissionDeadline, null);
   assert.equal(data.config.submissionDeadlineDisplay, null);
-  assert.equal(data.config.registrationFee, 999);
+  assert.equal(data.config.registrationFee, 499);
   assert.equal(data.config.feeUnit, 'per_team');
   assert.equal(data.config.currency, 'INR');
   assert.equal(data.config.minTeamSize, 1);
@@ -759,10 +759,10 @@ test('POST /api/registrations creates team atomically when public checkout is en
   assert.ok(data.teamId);
   assert.equal(data.status, 'pending_payment');
   assert.equal(data.payment.required, true);
-  assert.equal(data.payment.fee, 999);
+  assert.equal(data.payment.fee, 499);
   assert.equal(data.payment.feeUnit, 'per_team');
   assert.equal(data.payment.currency, 'INR');
-  assert.equal(data.payment.amountSubunits, 99900);
+  assert.equal(data.payment.amountSubunits, 49900);
   assert.equal(data.payment.checkoutKeyId, mockEnv.RAZORPAY_KEY_ID);
 });
 
@@ -826,7 +826,7 @@ test('POST /api/registrations rejects duplicate team name and duplicate particip
   assert.equal(resDupEmail.status, 400);
 });
 
-test('Payment-order creation charges ₹999 exactly once per team (99900 paise) without multiplying by member count', async () => {
+test('Payment-order creation charges ₹499 exactly once per team (49900 paise) without multiplying by member count', async () => {
   const paidEnv = mockEnv;
 
   // Register a 4-builder squad
@@ -857,13 +857,13 @@ test('Payment-order creation charges ₹999 exactly once per team (99900 paise) 
   assert.equal(res.status, 201);
   const data = await res.json();
   assert.equal(data.success, true);
-  assert.equal(data.payment.fee, 999, 'Fee must be exactly ₹999 for the entire team');
+  assert.equal(data.payment.fee, 499, 'Fee must be exactly ₹499 for the entire team');
   assert.equal(data.payment.feeUnit, 'per_team', 'Fee unit must be per_team');
   assert.equal(data.payment.currency, 'INR', 'Currency must be INR');
-  assert.equal(data.payment.amountSubunits, 99900, 'Minor units must be exactly 99900 paise');
-  assert.notEqual(data.payment.amountSubunits, 99900 * 4, 'Must NOT multiply fee by member count');
+  assert.equal(data.payment.amountSubunits, 49900, 'Minor units must be exactly 49900 paise');
+  assert.notEqual(data.payment.amountSubunits, 49900 * 4, 'Must NOT multiply fee by member count');
 
-  // Also verify Cashfree provider charges 99900 paise exactly once per team
+  // Also verify Cashfree provider charges 49900 paise exactly once per team
   payload.teamName = 'MultiBuilder Cashfree Squad';
   payload.preferredProvider = 'cashfree';
   payload.participants[0].email = 'cf.alice@mb.edu';
@@ -882,8 +882,8 @@ test('Payment-order creation charges ₹999 exactly once per team (99900 paise) 
   );
   assert.equal(resCf.status, 201);
   const dataCf = await resCf.json();
-  assert.equal(dataCf.payment.fee, 999);
-  assert.equal(dataCf.payment.amountSubunits, 99900);
+  assert.equal(dataCf.payment.fee, 499);
+  assert.equal(dataCf.payment.amountSubunits, 49900);
   assert.equal(dataCf.payment.currency, 'INR');
 
   // Reset status to REGISTRATION_CLOSED as per requirements
@@ -1321,7 +1321,7 @@ test('POST /api/payments/verify supports Cashfree checkout server verification a
     captainPhone: '9876543210',
     captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'CF V', email: 'cfverify@example.com', is_captain: true }],
-    fee: 999.00,
+    fee: 499.00,
     orderId,
     provider: 'cashfree',
   });
@@ -1489,7 +1489,7 @@ test('Cashfree verification regression: rejects underpayment, overpayment, wrong
   assert.equal(unpaidData.success, false);
   assert.ok(unpaidData.error.includes('expected PAID'), `Expected PAID status error, got ${unpaidData.error}`);
 
-  // 5. Exact Valid Payment: Provider reports PAID, 999 INR matching trusted 99900 paise
+  // 5. Exact Valid Payment: Provider reports PAID, 499 INR matching trusted 49900 paise
   const validOrderId = 'order_cf_valid_exact_reg';
   await db.createTeamAtomic({
     editionSlug: '2026',
@@ -1501,7 +1501,7 @@ test('Cashfree verification regression: rejects underpayment, overpayment, wrong
     captainPhone: '9876543210',
     captainConsent: true, consents: requiredConsents,
     participants: [{ name: 'Valid', email: 'cf.reg.validcapt@example.com', is_captain: true }],
-    fee: 999.00,
+    fee: 499.00,
     orderId: validOrderId,
     provider: 'cashfree',
   });

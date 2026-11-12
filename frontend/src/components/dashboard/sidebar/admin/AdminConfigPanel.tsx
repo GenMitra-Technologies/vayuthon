@@ -52,7 +52,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [durationHours, setDurationHours] = useState(24);
   const [registrationOpenAt, setRegistrationOpenAt] = useState('');
   const [registrationCloseAt, setRegistrationCloseAt] = useState('');
-  const [registrationFee, setRegistrationFee] = useState(999);
+  const [registrationFee, setRegistrationFee] = useState(499);
   const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
   const [venueName, setVenueName] = useState('Chalapathi University');
   const [venueAddress, setVenueAddress] = useState('Chalapathi University Campus, AR Nagar, Mothadaka, Guntur - 522016, Andhra Pradesh');
@@ -126,7 +126,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
         setFeedbackSummary(data.feedbackSummary || null);
         setCounts(data.counts || null);
       }
-    } catch {}
+    } catch { }
   };
 
   const handleSendReminder = async (teamId: string) => {
@@ -591,7 +591,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
             <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
               <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px' }}>Project feedback QR</div>
               <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px' }}>Show squad feedback QR codes only while feedback collection is open. Public feedback links return unavailable immediately when disabled.</p>
-              <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}><input type="checkbox" checked={projectFeedbackEnabled} onChange={(event) => setProjectFeedbackEnabled(event.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#FF5500' }}/> Enable public project feedback</label>
+              <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}><input type="checkbox" checked={projectFeedbackEnabled} onChange={(event) => setProjectFeedbackEnabled(event.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#FF5500' }} /> Enable public project feedback</label>
             </div>
           </div>
         )}
@@ -613,7 +613,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
               {capacity?.limit != null && (
                 <div style={{ marginTop: '14px', padding: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
                   <p style={{ fontSize: '12px', margin: '0 0 8px', fontWeight: 700, color: capacity.full ? '#991B1B' : '#0B0F19' }}>{capacityMessage(capacity)}</p>
-                  
+
                   {/* Milestone support */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
                     <span style={{ fontSize: '11px', fontWeight: 800, fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
@@ -883,7 +883,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
               <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
                 📅 Schedule & Duration
               </div>
-              
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
@@ -926,7 +926,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
                     style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
                     required
                   />
-                  <span style={{ fontSize: '10px', color: '#64748B', marginTop: '2px', display: 'block' }}>Charged once per team (flat ₹999)</span>
+                  <span style={{ fontSize: '10px', color: '#64748B', marginTop: '2px', display: 'block' }}>Charged once per team (flat ₹499)</span>
                 </div>
               </div>
             </div>

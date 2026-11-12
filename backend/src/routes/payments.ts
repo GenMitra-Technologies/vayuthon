@@ -4,7 +4,7 @@ import { PaymentService } from '../services/payment-service.ts';
 import { ReminderService } from '../services/reminder-service.ts';
 import type { PaymentProviderName } from '../types/index.ts';
 
-async function dispatchConfirmationEmailSafe(env: any, db: DatabaseService, teamId?: string, fee: number = 999) {
+async function dispatchConfirmationEmailSafe(env: any, db: DatabaseService, teamId?: string, fee: number = 499) {
   if (!teamId) return;
   try {
     const team = await db.getTeamById(teamId);
@@ -16,7 +16,7 @@ async function dispatchConfirmationEmailSafe(env: any, db: DatabaseService, team
         captainEmail: team.captain_email,
         captainName: team.captain_name,
         referralCode: team.referral_code,
-        fee: fee > 0 ? fee : 999,
+        fee: fee > 0 ? fee : 499,
       }).catch((err) => console.warn('[Payments] Confirmation email failed non-critically:', err));
       await reminderService.dispatchAmbassadorMilestones(team.id);
     }
@@ -99,7 +99,7 @@ paymentsRouter.post('/verify', async (c) => {
     });
 
     if (!result.duplicate) {
-      await dispatchConfirmationEmailSafe(c.env, db, result.teamId, Number(payment.amount) || 999);
+      await dispatchConfirmationEmailSafe(c.env, db, result.teamId, Number(payment.amount) || 499);
     }
 
     return c.json({
@@ -209,7 +209,7 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
         });
 
         if (!res.duplicate) {
-          await dispatchConfirmationEmailSafe(c.env, db, res.teamId, amountPaise ? Math.round(amountPaise / 100) : 999);
+          await dispatchConfirmationEmailSafe(c.env, db, res.teamId, amountPaise ? Math.round(amountPaise / 100) : 499);
         }
 
         return c.json({
@@ -275,7 +275,7 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
         });
 
         if (!res.duplicate) {
-          await dispatchConfirmationEmailSafe(c.env, db, res.teamId, orderAmount ? Number(orderAmount) : 999);
+          await dispatchConfirmationEmailSafe(c.env, db, res.teamId, orderAmount ? Number(orderAmount) : 499);
         }
 
         return c.json({

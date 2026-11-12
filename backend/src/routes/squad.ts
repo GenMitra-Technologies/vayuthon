@@ -874,7 +874,7 @@ squadRouter.get('/receipt', async (c) => {
           status: payment?.status || (team.status === 'confirmed' ? 'success' : 'pending'),
           provider: payment?.provider || 'spot_or_online',
           transactionRef: payment?.order_id || `REF-${team.id.slice(0, 10).toUpperCase()}`,
-          amount: payment?.amount ?? (config?.registration_fee || 999),
+          amount: payment?.amount ?? (config?.registration_fee || 499),
           currency: payment?.currency || config?.currency || 'INR',
           paidAt: payment?.verified_at || team.created_at,
         },

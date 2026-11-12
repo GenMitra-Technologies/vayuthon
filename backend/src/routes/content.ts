@@ -358,14 +358,14 @@ contentRouter.get('/circular-kit', async (c) => {
     eventName: 'VAYUTHON 2026',
     dates: '19–20 December 2026',
     venue: 'Chalapathi University Campus, AR Nagar, Mothadaka, Guntur - 522016, Andhra Pradesh',
-    hostUniversity: 'Chalapathi University',
+    venueName: 'Chalapathi University (Venue Only)',
     organizer: 'GenMitra Innovations LLP',
     helplinePhone: '+91 7399994699',
     helplineEmail: 'vayuthon@genmitra.com',
     circularTemplate: `OFFICIAL INSTITUTIONAL CIRCULAR // DEPT. OF STUDENT WELFARE & INNOVATION
 Subject: Participation in VAYUTHON 2026 (State-Level 24-Hour Open Innovation Hackathon)
 
-This is to notify all faculty, HODs, and student innovators of {{college_name}} that our institution is recognized as a Partner College for VAYUTHON 2026, organized by GenMitra Innovations LLP and hosted at Chalapathi University on 19–20 December 2026.
+This is to notify all faculty, HODs, and student innovators of {{college_name}} that our institution is recognized as a Partner College for VAYUTHON 2026, organized by GenMitra Innovations LLP at Chalapathi University (Venue) on 19–20 December 2026.
 
 All undergraduate and postgraduate engineering squads (1 to 5 members, software/hardware/hybrid) are encouraged to register and represent {{college_name}}. 
 

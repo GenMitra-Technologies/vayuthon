@@ -170,7 +170,7 @@ export default function AmbassadorPortal() {
           fontWeight: 700,
         }}>
           <span>⚡</span>
-          <span>Flat ₹999 per squad &bull; Lunch and dinner included for all members &bull; 19–20 Dec 2026</span>
+          <span>Flat ₹499 per squad &bull; Meals not included &bull; 19–20 Dec 2026</span>
         </div>
       </div>
 

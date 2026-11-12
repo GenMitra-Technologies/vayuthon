@@ -199,7 +199,7 @@ export class CashfreeProvider {
         return {
           orderId,
           status: 'PAID',
-          amount: 999,
+          amount: 499,
           currency: 'USD',
           cfOrderId: `sim_cf_${orderId}`,
           paymentSessionId: `session_sim_${orderId}`,
@@ -210,7 +210,7 @@ export class CashfreeProvider {
         return {
           orderId,
           status: 'ACTIVE',
-          amount: 999,
+          amount: 499,
           currency: 'INR',
           cfOrderId: `sim_cf_${orderId}`,
           paymentSessionId: `session_sim_${orderId}`,
@@ -221,7 +221,7 @@ export class CashfreeProvider {
         return {
           orderId,
           status: 'PAID',
-          amount: 999,
+          amount: 499,
           currency: 'INR',
           cfOrderId: `sim_cf_${orderId}`,
           paymentSessionId: `session_sim_${orderId}`,

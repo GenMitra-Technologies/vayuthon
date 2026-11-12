@@ -6,7 +6,7 @@ export const VAYUTHON_REF_KEY = 'vayuthon_ref';
 export const REF_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60; // 30 days
 export const EVENT_NAME = 'VAYUTHON 2026';
 export const EVENT_DATES = '19-20 Dec 2026';
-export const REGISTRATION_PRICE_TEXT = '₹999 per squad, lunch and dinner included';
+export const REGISTRATION_PRICE_TEXT = '₹499 per squad (meals not included)';
 export const DEFAULT_SITE_URL = 'https://vayuthon.genmitra.com';
 export const DEFAULT_MILESTONE_THRESHOLDS = [5, 10, 20];
 export const DEFAULT_REFERRAL_MILESTONES = DEFAULT_MILESTONE_THRESHOLDS.map((threshold) => ({ threshold, reward_label: '' }));

@@ -24,7 +24,7 @@ export default function CredibilityHelpdesk() {
 
   const facultyConvener = eventData.contacts.facultyConvener || (contacts?.is_published && contacts?.convenor_name ? {
     name: contacts.convenor_name,
-    title: contacts.convenor_title || 'Faculty Convener, Chalapathi University',
+    title: contacts.convenor_title || 'Event Convener, VAYUTHON 2026',
     email: contacts.host_email,
     phone: contacts.host_phone,
   } : null);
@@ -56,7 +56,7 @@ export default function CredibilityHelpdesk() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px', fontSize: '13.5px', marginTop: '16px' }}>
         {facultyConvener && (
           <div style={{ background: 'rgba(255, 255, 255, 0.04)', padding: '16px 18px', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
-            <div style={{ color: '#94A3B8', fontSize: '11px', textTransform: 'uppercase', marginBottom: '4px' }}>Chalapathi Faculty Convener:</div>
+            <div style={{ color: '#94A3B8', fontSize: '11px', textTransform: 'uppercase', marginBottom: '4px' }}>Event Convener:</div>
             <strong style={{ color: '#FFFFFF', fontSize: '15px' }}>{facultyConvener.name}</strong>
             {facultyConvener.title && <div style={{ color: '#94A3B8', fontSize: '12px', marginTop: '2px' }}>{facultyConvener.title}</div>}
             {facultyConvener.email && <div style={{ color: '#CBD5E1', marginTop: '6px' }}>Email: <a href={`mailto:${facultyConvener.email}`} style={{ color: '#FF5500' }}>{facultyConvener.email}</a></div>}

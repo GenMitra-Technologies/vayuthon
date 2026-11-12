@@ -610,7 +610,7 @@ export class ReminderService {
     const subject = `Payment Confirmed: ${params.teamName} is locked in for ${EVENT_NAME}!`;
     const text = `Hi ${params.captainName},\n\n` +
       `Your payment of ₹${params.fee} for squad "${params.teamName}" has been confirmed! Welcome to ${EVENT_NAME} (${EVENT_DATES}) at Chalapathi University, Guntur.\n\n` +
-      `Meals included: Lunch and Dinner for all squad members.\n\n` +
+      `Note: Meals are not included in the squad registration fee. Participants may arrange their own meals or purchase food from stalls.\n\n` +
       `Invite other squads & friends to build alongside you!\n` +
       `Your squad referral link: ${referralLink}\n` +
       `Share on WhatsApp: ${waUrl}\n\n` +
@@ -622,12 +622,12 @@ export class ReminderService {
       `<p>Hi <strong>${params.captainName}</strong>,</p>` +
       `<p>Your squad <strong>${params.teamName}</strong> is officially confirmed for <strong>${EVENT_NAME}</strong> (${EVENT_DATES}) at Chalapathi University!</p>` +
       `<p style="background: #ECFDF5; border: 1px solid #10B981; border-radius: 8px; padding: 12px; color: #065F46;">` +
-      `✓ Payment of ₹${params.fee} received. Lunch and dinner are included for your squad.` +
+      `✓ Payment of ₹${params.fee} received. Please note that meals are not included in this registration fee.` +
       `</p>` +
       `<div style="background: #FFF7ED; border: 1.5px solid #F97316; border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center;">` +
       `<h3 style="margin: 0 0 8px; color: #9A3412;">Share Your Referral Link</h3>` +
       `<p style="font-size: 13px; color: #7C2D12; margin: 0 0 16px;">` +
-      `Bring your peer builders to VAYUTHON 2026. Every squad gets lunch and dinner included.` +
+      `Bring your peer builders to VAYUTHON 2026. Squad registration is ₹499 per squad (meals not included).` +
       `</p>` +
       `<div style="font-family: monospace; font-size: 16px; font-weight: bold; background: #FFFFFF; border: 1px dashed #F97316; border-radius: 6px; padding: 10px; margin-bottom: 16px; word-break: break-all;">` +
       `${referralLink}` +
@@ -715,7 +715,7 @@ export class ReminderService {
       `Great news! Your application to represent ${EVENT_NAME} as an official ${typeLabel} has been APPROVED.\n\n` +
       `Your Exclusive Referral Code: ${params.referralCode}\n` +
       `Your Shareable Referral Link: ${referralLink}\n\n` +
-      `Every squad you refer receives full access to ${EVENT_NAME} (${EVENT_DATES}) at Chalapathi University (₹999 per squad with lunch & dinner included).\n\n` +
+      `Every squad you refer receives full access to ${EVENT_NAME} (${EVENT_DATES}) at Chalapathi University (₹499 per squad; meals are not included).\n\n` +
       `Share immediately on WhatsApp: ${waUrl}\n\n` +
       `Milestones:\n` + milestoneText + '\n' + setupLinkText + '\n' +
       `Track your rank and paid referrals on the live leaderboard: ${leaderboardUrl}\n\n` +

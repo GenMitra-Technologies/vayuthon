@@ -181,7 +181,7 @@ export default function RegistrationSuccess({
             Share VAYUTHON 2026 With Peer Builders!
           </h4>
           <p style={{ fontSize: '13px', color: '#7C2D12', margin: '0 auto 16px', maxWidth: '540px', lineHeight: 1.5 }}>
-            Every squad gets lunch and dinner included (₹999 per squad). Share your squad's link and challenge your friends to build alongside you on 19–20 Dec 2026.
+            Registration is ₹499 per squad (meals not included). Share your squad's link and challenge your friends to build alongside you on 19–20 Dec 2026.
           </p>
 
           {referralInfo?.referralLink && (

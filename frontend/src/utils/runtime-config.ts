@@ -7,7 +7,7 @@ import { capacityMessage, type RegistrationCapacity } from '../../../shared/regi
  * 
  * Invariants:
  * - Application timezone is strictly Asia/Kolkata (IST).
- * - Registration fee is always ₹999 per team (never multiplied by squad count).
+ * - Registration fee is ₹499 per team by default (never multiplied by squad count).
  * - Registration never appears open on API failures, missing data, or errors.
  * - Meaningful static HTML fallbacks are preserved.
  * - Caching uses 'no-cache' so database updates reflect immediately without rebuild.
@@ -113,9 +113,9 @@ export function parseEventConfig(payload: any): EventConfigResponse | null {
 /**
  * Format registration fee displays (strictly per squad / per team, never multiplied)
  */
-export function formatFeeDisplay(fee = 999, unit = 'per_team', currency = 'INR') {
+export function formatFeeDisplay(fee = 499, unit = 'per_team', currency = 'INR') {
   const symbol = currency === 'INR' ? '₹' : currency;
-  const normalizedFee = Number.isFinite(fee) ? fee : 999;
+  const normalizedFee = Number.isFinite(fee) ? fee : 499;
   return {
     pill: `${symbol}${normalizedFee} / Team`,
     workbench: `${symbol}${normalizedFee} (TEAM OR SOLO)`,
