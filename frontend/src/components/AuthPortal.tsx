@@ -30,7 +30,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [accountCreatedEmail, setAccountCreatedEmail] = useState<string | null>(null);
+  const [emailNotice, setEmailNotice] = useState<{ kind: 'account-created' | 'confirmation' | 'password-reset'; email: string } | null>(null);
   const [canResendConfirm, setCanResendConfirm] = useState(false);
   const [resending, setResending] = useState(false);
 
@@ -43,7 +43,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
-    setAccountCreatedEmail(null);
+    setEmailNotice(null);
 
     const emailRes = validateEmail(email, 'Email Address');
     if (!emailRes.valid) {
@@ -68,7 +68,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
         throw new Error(data.error || 'Failed to request password reset.');
       }
 
-      setSuccessMsg('If an account exists with this email, a password reset link has been dispatched. Please check your inbox.');
+      setEmailNotice({ kind: 'password-reset', email: email.trim() });
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to request password reset. Please try again.');
     } finally {
@@ -80,7 +80,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
-    setAccountCreatedEmail(null);
+    setEmailNotice(null);
     setCanResendConfirm(false);
 
     const emailRes = validateEmail(email, 'Email Address');
@@ -146,7 +146,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
-    setAccountCreatedEmail(null);
+    setEmailNotice(null);
     setCanResendConfirm(false);
     setLoading(true);
 
@@ -247,7 +247,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
           window.location.href = '/dashboard#squad';
         }, 700);
       } else {
-        setAccountCreatedEmail(data.user?.email || email.trim());
+        setEmailNotice({ kind: 'account-created', email: data.user?.email || email.trim() });
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Registration failed');
@@ -259,7 +259,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
   return (
     <div className="auth-wrapper">
       {/* Mode Switcher Tabs */}
-      {!accountCreatedEmail && <div className="auth-tabs">
+      {!emailNotice && <div className="auth-tabs">
         <button
           type="button"
           onClick={() => {
@@ -310,7 +310,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
                     });
                     const data = await res.json();
                     if (!res.ok || !data.success) throw new Error(data.error);
-                    setSuccessMsg(data.message || 'Confirmation email resent! Please check your inbox.');
+                    setEmailNotice({ kind: 'confirmation', email: email.trim() });
                     setErrorMsg(null);
                     setCanResendConfirm(false);
                   } catch (e: any) {
@@ -338,7 +338,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
           </div>
         )}
 
-        {successMsg && !accountCreatedEmail && (
+        {successMsg && !emailNotice && (
           <div className="auth-alert-success">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <polyline points="20 6 9 17 4 12" />
@@ -347,12 +347,16 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
           </div>
         )}
 
-        {accountCreatedEmail ? (
+        {emailNotice ? (
           <section className="auth-confirmation-state" role="status" aria-live="polite">
             <div className="auth-confirmation-icon" aria-hidden="true">✓</div>
-            <p className="auth-confirmation-eyebrow">ACCOUNT CREATED</p>
-            <h3>Your account is ready</h3>
-            <p>We sent a verification email to <strong>{accountCreatedEmail}</strong>. Open that email and verify your address before signing in.</p>
+            <p className="auth-confirmation-eyebrow">{emailNotice.kind === 'account-created' ? 'ACCOUNT CREATED' : 'EMAIL REQUEST COMPLETE'}</p>
+            <h3>{emailNotice.kind === 'account-created' ? 'Your account is ready' : emailNotice.kind === 'password-reset' ? 'Check your email' : 'Verification email requested'}</h3>
+            <p>{emailNotice.kind === 'account-created'
+              ? <>We sent a verification email to <strong>{emailNotice.email}</strong>. Open it and verify your address before signing in.</>
+              : emailNotice.kind === 'password-reset'
+                ? <>If an account exists for <strong>{emailNotice.email}</strong>, a password reset link will arrive there. For security, we can’t confirm whether the address is registered.</>
+                : <>A verification email was requested for <strong>{emailNotice.email}</strong>. Check your inbox and spam folder before signing in.</>}</p>
             <button
               type="button"
               className="btn-builder"
@@ -362,29 +366,34 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
                 setErrorMsg(null);
                 setSuccessMsg(null);
                 try {
-                  const res = await fetch(`${apiBase}/api/auth/resend-confirmation`, {
+                  const isPasswordReset = emailNotice.kind === 'password-reset';
+                  const res = await fetch(`${apiBase}/api/auth/${isPasswordReset ? 'forgot-password' : 'resend-confirmation'}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: accountCreatedEmail }),
+                    body: JSON.stringify(isPasswordReset
+                      ? { email: emailNotice.email, redirectTo: `${window.location.origin}/login#recovery` }
+                      : { email: emailNotice.email }),
                   });
                   const data = await res.json();
-                  if (!res.ok || !data.success) throw new Error(data.error || 'Failed to resend confirmation email.');
-                  setSuccessMsg(data.message || `Confirmation email sent to ${accountCreatedEmail}.`);
+                  if (!res.ok || !data.success) throw new Error(data.error || 'Unable to send the email.');
+                  setSuccessMsg(isPasswordReset
+                    ? 'If an account exists for this email, another password reset link has been requested.'
+                    : `Another verification email has been requested for ${emailNotice.email}.`);
                 } catch (err: any) {
-                  setErrorMsg(err.message || 'Failed to resend confirmation email.');
+                  setErrorMsg(err.message || 'Unable to send the email.');
                 } finally {
                   setResending(false);
                 }
               }}
             >
-              {resending ? 'Sending email…' : 'Resend verification email'}
+              {resending ? 'Sending email…' : emailNotice.kind === 'password-reset' ? 'Send another reset email' : 'Resend verification email'}
             </button>
             {successMsg && <p className="auth-confirmation-resend-success">{successMsg}</p>}
             <button
               type="button"
               className="auth-confirmation-back"
               onClick={() => {
-                setAccountCreatedEmail(null);
+                setEmailNotice(null);
                 setMode('login');
                 setErrorMsg(null);
                 setSuccessMsg(null);

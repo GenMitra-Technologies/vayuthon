@@ -8,6 +8,7 @@ export default function AmbassadorLogin() {
   const [forgotEnabled, setForgotEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [resetRequested, setResetRequested] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -41,9 +42,9 @@ export default function AmbassadorLogin() {
       await fetch(`${apiBase}/api/ambassadors/forgot-password`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim() }),
       });
-      setMessage('If an approved ambassador account exists for that email, a password reset link will be sent.');
+      setResetRequested(true);
     } catch {
-      setMessage('If an approved ambassador account exists for that email, a password reset link will be sent.');
+      setResetRequested(true);
     } finally { setLoading(false); }
   };
 
@@ -51,13 +52,21 @@ export default function AmbassadorLogin() {
     <span style={eyebrowStyle}>AMBASSADOR PORTAL</span>
     <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", margin: '8px 0' }}>Sign in</h1>
     <p style={{ color: '#64748B', marginTop: 0 }}>Use the email address on your approved ambassador application.</p>
-    <form onSubmit={signIn} style={{ display: 'grid', gap: 14 }}>
+    {resetRequested ? (
+      <section role="status" aria-live="polite" style={{ textAlign: 'center', padding: '12px 0' }}>
+        <div style={{ width: 50, height: 50, margin: '0 auto 12px', display: 'grid', placeItems: 'center', borderRadius: '50%', background: '#ECFDF5', color: '#15803D', fontSize: 24, fontWeight: 800 }}>✓</div>
+        <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", margin: '0 0 8px' }}>Check your email</h2>
+        <p style={{ color: '#475569', fontSize: 13, lineHeight: 1.6 }}>If an approved ambassador account exists for <strong>{email.trim()}</strong>, a password reset link will arrive there. For security, we can’t confirm whether the address is registered.</p>
+        <button type="button" disabled={loading} onClick={requestReset} style={buttonStyle}>{loading ? 'Sending email…' : 'Send another reset email'}</button>
+        <button type="button" onClick={() => { setResetRequested(false); setMessage(''); }} style={linkButtonStyle}>← Back to sign in</button>
+      </section>
+    ) : <form onSubmit={signIn} style={{ display: 'grid', gap: 14 }}>
       <label style={labelStyle}>Email<input type="email" autoComplete="username" required maxLength={150} value={email} onChange={(event) => setEmail(event.target.value)} style={inputStyle} /></label>
       <label style={labelStyle}>Password<input type="password" autoComplete="current-password" required maxLength={100} value={password} onChange={(event) => setPassword(event.target.value)} style={inputStyle} /></label>
       {error && <p role="alert" style={{ color: '#B91C1C', margin: 0 }}>{error}</p>}
       {message && <p role="status" style={{ color: '#047857', margin: 0 }}>{message}</p>}
       <button disabled={loading} style={buttonStyle}>{loading ? 'Please wait…' : 'Sign in to ambassador portal'}</button>
-    </form>
+    </form>}
     {forgotEnabled && <button type="button" disabled={loading || !email.trim()} onClick={requestReset} style={linkButtonStyle}>Forgot password?</button>}
     <p style={{ marginBottom: 0, color: '#64748B', fontSize: 13 }}>Need access? Your application must be approved first.</p>
   </main>;

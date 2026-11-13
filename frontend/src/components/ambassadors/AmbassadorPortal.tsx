@@ -38,6 +38,7 @@ export default function AmbassadorPortal() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [submittedApplicationEmail, setSubmittedApplicationEmail] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
@@ -108,6 +109,7 @@ export default function AmbassadorPortal() {
       }
 
       setSubmitSuccess(true);
+      setSubmittedApplicationEmail(email.trim().toLowerCase());
       setName('');
       setEmail('');
       setPhone('');
@@ -392,7 +394,26 @@ export default function AmbassadorPortal() {
         </div>
 
         {/* APPLICATION FORM CARD */}
-        <div style={{
+        {submitSuccess ? (
+          <section role="status" aria-live="polite" style={{
+            maxWidth: 620,
+            margin: '0 auto',
+            background: '#FFFFFF',
+            border: '1.5px solid #86EFAC',
+            borderRadius: '16px',
+            padding: '32px 28px',
+            boxShadow: '4px 4px 0 #15803D',
+            textAlign: 'center',
+          }}>
+            <div style={{ width: 54, height: 54, margin: '0 auto 14px', display: 'grid', placeItems: 'center', borderRadius: '50%', background: '#ECFDF5', color: '#15803D', fontSize: 26, fontWeight: 800 }}>✓</div>
+            <span style={{ color: '#15803D', font: "800 10px 'JetBrains Mono', monospace", letterSpacing: '.06em' }}>APPLICATION RECEIVED</span>
+            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", margin: '6px 0 8px', color: '#0B0F19' }}>Thank you for applying</h2>
+            <p style={{ color: '#475569', fontSize: 13.5, lineHeight: 1.6, margin: '0 auto 20px', maxWidth: 500 }}>
+              Your VAYUTHON 2026 Ambassador application has been submitted. Our operations team will review it and contact you at <strong>{submittedApplicationEmail}</strong> with an update.
+            </p>
+            <button type="button" onClick={() => setSubmitSuccess(false)} style={{ background: 'transparent', border: 0, color: '#9A3412', fontWeight: 700, cursor: 'pointer' }}>Submit another application</button>
+          </section>
+        ) : <div style={{
           background: '#FFFFFF',
           border: '1.5px solid #CBD5E1',
           borderRadius: '16px',
@@ -412,22 +433,6 @@ export default function AmbassadorPortal() {
             Fill out the form below. Once approved by event operations, you will receive a unique referral link and dashboard.
           </p>
 
-          {submitSuccess && (
-            <div style={{
-              background: '#ECFDF5',
-              border: '1.5px solid #10B981',
-              borderRadius: '10px',
-              padding: '16px',
-              color: '#065F46',
-              marginBottom: '20px',
-              fontSize: '13.5px',
-              lineHeight: 1.5,
-            }}>
-              <strong>✓ Application Submitted!</strong><br />
-              Thank you for applying to be a VAYUTHON 2026 Ambassador. Our operations team will review your application and email you your unique referral code.
-            </div>
-          )}
-
           {errorMsg && (
             <div style={{
               background: '#FEF2F2',
@@ -442,7 +447,7 @@ export default function AmbassadorPortal() {
             </div>
           )}
 
-          {!submitSuccess && <form onSubmit={handleApply} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <form onSubmit={handleApply} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
                 FULL NAME *
@@ -612,8 +617,8 @@ export default function AmbassadorPortal() {
             >
               {submitting ? 'Submitting Application…' : 'Submit Ambassador Application →'}
             </button>
-          </form>}
-        </div>
+          </form>
+        </div>}
 
       </div>
 
