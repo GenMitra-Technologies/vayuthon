@@ -45,7 +45,7 @@ function updateScheduleSummary(items: any[]): void {
     const text = itemText(item);
     return /\b(night|midnight|late-night|fun event|community challenge)\b/.test(text);
   });
-  const hasFirecamp = items.some((item: any) => /\bfire\s*-?\s*camp\b|\bfirecamp\b/.test(itemText(item)));
+  const hasFirecamp = items.some((item: any) => /\bcampfire\b|\bfire\s*-?\s*camp\b|\bfirecamp\b/i.test(itemText(item)));
 
   if (weekendSpan) weekendSpan.hidden = !(hasDayOneMorning && hasDayTwoMorning);
   if (nightFirecamp) nightFirecamp.hidden = !(hasNightActivity && hasFirecamp);

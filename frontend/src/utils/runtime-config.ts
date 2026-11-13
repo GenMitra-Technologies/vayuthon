@@ -117,6 +117,7 @@ export function formatFeeDisplay(fee = 499, unit = 'per_team', currency = 'INR')
   const symbol = currency === 'INR' ? '₹' : currency;
   const normalizedFee = Number.isFinite(fee) ? fee : 499;
   return {
+    hero: `${symbol}${normalizedFee}`,
     pill: `${symbol}${normalizedFee} / Team`,
     workbench: `${symbol}${normalizedFee} (TEAM OR SOLO)`,
     rulesText: `${symbol}${normalizedFee} per squad (team or solo, not per participant).`,
@@ -371,6 +372,7 @@ export function applyConfigToDOM(
   // 4. Registration fee (strictly per team, invariant)
   const feeInfo = formatFeeDisplay(cfg.registrationFee, cfg.feeUnit, cfg.currency);
   setText('[data-cfg="pill-fee"]', feeInfo.pill);
+  setText('[data-cfg="hero-registration-fee"]', feeInfo.hero);
   setText('[data-cfg="wb-fee"]', feeInfo.workbench);
   setText('[data-cfg="rules-fee-text"]', feeInfo.rulesText);
 
@@ -438,12 +440,6 @@ export function applyConfigToDOM(
   setText(
     '[data-cfg="footer-venue"]',
     'Organized by GenMitra Innovations LLP'
-  );
-
-  // Announcement strip in Layout
-  setText(
-    '[data-cfg="strip-event-info"]',
-    `${venueName.toUpperCase()} • ${dateInfo.short.toUpperCase()} • ${durInfo.strip}`
   );
 
   // 7. Contact Information

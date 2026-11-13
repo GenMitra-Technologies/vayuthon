@@ -29,28 +29,29 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
       <div class="hero-scroll-banner" id="heroScrollBanner" tabindex="0" role="region" aria-roledescription="carousel" aria-label="VAYUTHON highlights">
         <div class="banner-track" id="bannerTrack">
           <div class="banner-slide active" data-index="0">
-            <a href="/venue/" class="banner-slide-link campaign campaign-venue" aria-label="Venue and travel">
-              <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>19–20 DEC 2026</span></div>
-              <div class="campaign-copy"><span class="campaign-eyebrow">THE PLACE TO BUILD</span><h2>Big ideas.<br />One campus.</h2><img class="campaign-university" src="/chalapathi-university-logo.png" alt="Chalapathi University" width="200" height="90" /><p>Official venue partner · Mothadaka, Guntur</p><span class="campaign-cta">Venue and travel <span aria-hidden="true">↗</span></span></div>
-            </a>
-          </div>
-          <div class="banner-slide" data-index="1" aria-hidden="true" inert>
             <a href="/prizes/" class="banner-slide-link campaign campaign-prizes" aria-label="View prizes">
               <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>BUILD. DEMO. SHINE.</span></div>
               <div class="campaign-copy"><span class="campaign-eyebrow">MAKE YOUR WORK COUNT</span><h2>Build something<br />worth celebrating.</h2><p>Spot cheques. Winner certificates.<br />Paid internship opportunities.</p><span class="campaign-cta">View prizes <span aria-hidden="true">↗</span></span></div>
               <div class="campaign-award" aria-hidden="true"><span>V</span><small>IDEAS INTO IMPACT</small></div>
             </a>
           </div>
-          <div class="banner-slide" data-index="2" aria-hidden="true" inert>
+          <div class="banner-slide" data-index="1" aria-hidden="true" inert>
             <a href="/dashboard?action=register" class="banner-slide-link campaign campaign-build" aria-label="Register your squad">
               <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>24 HOURS. YOUR IDEAS.</span></div>
-              <div class="campaign-copy"><span class="campaign-eyebrow">OPEN INNOVATION / 2026</span><h2>Your problem.<br />Your next big thing.</h2><p>Software, hardware, or both.<br />1–5 builders · ₹499 per squad</p><span class="campaign-cta">Register your squad <span aria-hidden="true">↗</span></span></div>
+              <div class="campaign-copy"><span class="campaign-eyebrow">OPEN INNOVATION / 2026</span><h2>Your problem.<br />Your next big thing.</h2><p>Software, hardware, or both. Build something that matters.</p><p>Solo builders and teams of 1–5 welcome.</p><span class="campaign-cta">Register now <span aria-hidden="true">↗</span></span></div>
+              <div class="campaign-fee-card" aria-label="Registration fee for solo or squad entries">
+                <span class="campaign-fee-kicker">ONE FEE. UP TO 5 BUILDERS.</span>
+                <span class="campaign-fee-label">ENTRY FEE</span>
+                <strong class="campaign-fee-amount" data-cfg="hero-registration-fee">₹499</strong>
+                <span class="campaign-fee-detail">Solo entry or team of 1–5</span>
+                <span class="campaign-fee-action">Claim your spot <span aria-hidden="true">↗</span></span>
+              </div>
             </a>
           </div>
-          <div class="banner-slide" data-index="3" aria-hidden="true" inert>
-            <a href="/schedule/#night-events" class="banner-slide-link campaign campaign-night campaign-fire" aria-label="Fire camp — explore the event schedule">
+          <div class="banner-slide" data-index="2" aria-hidden="true" inert>
+            <a href="/schedule/#night-events" class="banner-slide-link campaign campaign-night campaign-fire" aria-label="Campfire — explore the event schedule">
               <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>BEYOND THE BUILD</span></div>
-              <div class="campaign-copy"><span class="campaign-eyebrow">VAYUTHON AFTER HOURS</span><h2>FIRE<br />CAMP</h2><p>Gather around the fire.<br />Share stories with your squad.</p><span class="campaign-cta">Fire camp details <span aria-hidden="true">↗</span></span></div>
+              <div class="campaign-copy"><span class="campaign-eyebrow">VAYUTHON AFTER HOURS</span><h2>CAMPFIRE</h2><p>Gather around the fire.<br />Share stories with your squad.</p><span class="campaign-cta">Campfire details <span aria-hidden="true">↗</span></span></div>
               <svg class="night-art" viewBox="0 0 280 260" fill="none" aria-hidden="true">
                 <ellipse cx="140" cy="211" rx="126" ry="34" fill="#ff7438" opacity=".12"/>
                 <circle cx="140" cy="123" r="83" stroke="#ffba7d" opacity=".18"/>
@@ -64,7 +65,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
               </svg>
             </a>
           </div>
-          <div class="banner-slide" data-index="4" aria-hidden="true" inert>
+          <div class="banner-slide" data-index="3" aria-hidden="true" inert>
             <a href="/schedule/#night-events" class="banner-slide-link campaign campaign-night campaign-dj" aria-label="DJ session — explore the event schedule">
               <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>CODE. CONNECT. CELEBRATE.</span></div>
               <div class="campaign-copy"><span class="campaign-eyebrow">MUSIC BREAK / VAYUTHON 2026</span><h2>DJ<br />SESSION</h2><p>Music on. Screens off.<br />A DJ session with your squad.</p><span class="campaign-cta">DJ session details <span aria-hidden="true">↗</span></span></div>
@@ -85,7 +86,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
               </svg>
             </a>
           </div>
-          <div class="banner-slide" data-index="5" aria-hidden="true" inert>
+          <div class="banner-slide" data-index="4" aria-hidden="true" inert>
             <a href="/prizes/#investor-connect" class="banner-slide-link campaign campaign-investor" aria-label="Investor Connect — explore startup and investor support">
               <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>PITCH. CONNECT. SCALE.</span></div>
               <div class="campaign-copy"><span class="campaign-eyebrow">STARTUP LAUNCHPAD / 2026</span><h2>Investor<br />Connect.</h2><p>Turn your 24-hour prototype into a funded venture.<br />Direct investor introductions for standout squads.</p><span class="campaign-cta">Explore Investor Connect <span aria-hidden="true">↗</span></span></div>
@@ -102,14 +103,20 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
               </svg>
             </a>
           </div>
+          <div class="banner-slide" data-index="5" aria-hidden="true" inert>
+            <a href="/venue/" class="banner-slide-link campaign campaign-venue" aria-label="Venue and travel">
+              <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>19–20 DEC 2026</span></div>
+              <div class="campaign-copy"><span class="campaign-eyebrow">THE PLACE TO BUILD</span><h2>Big ideas.<br />One campus.</h2><img class="campaign-university" src="/chalapathi-university-logo.png" alt="Chalapathi University" width="200" height="90" /><p>Official venue partner · Mothadaka, Guntur</p><span class="campaign-cta">Venue and travel <span aria-hidden="true">↗</span></span></div>
+            </a>
+          </div>
         </div>
         <div class="campaign-controls" aria-label="Choose a banner">
-          <button type="button" data-banner-index="0" aria-label="Venue banner" aria-pressed="true"></button>
-          <button type="button" data-banner-index="1" aria-label="Rewards banner" aria-pressed="false"></button>
-          <button type="button" data-banner-index="2" aria-label="Registration banner" aria-pressed="false"></button>
-          <button type="button" data-banner-index="3" aria-label="Fire camp banner" aria-pressed="false"></button>
-          <button type="button" data-banner-index="4" aria-label="DJ session banner" aria-pressed="false"></button>
-          <button type="button" data-banner-index="5" aria-label="Investor Connect banner" aria-pressed="false"></button>
+          <button type="button" data-banner-index="0" aria-label="Rewards banner" aria-pressed="true"></button>
+          <button type="button" data-banner-index="1" aria-label="Registration banner" aria-pressed="false"></button>
+          <button type="button" data-banner-index="2" aria-label="Campfire banner" aria-pressed="false"></button>
+          <button type="button" data-banner-index="3" aria-label="DJ session banner" aria-pressed="false"></button>
+          <button type="button" data-banner-index="4" aria-label="Investor Connect banner" aria-pressed="false"></button>
+          <button type="button" data-banner-index="5" aria-label="Venue banner" aria-pressed="false"></button>
         </div>
       </div>
 
@@ -190,10 +197,10 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
 
   <section class="night-highlights" aria-labelledby="nightHighlightsTitle">
     <div class="container">
-      <div class="night-highlights-heading"><div><span class="section-eyebrow">// BEYOND THE BUILD</span><h2 id="nightHighlightsTitle">Fire camp. DJ session.</h2></div><p>Fire camp & DJ at VAYUTHON 2026.<br />Detailed programme timings to be announced.</p></div>
+      <div class="night-highlights-heading"><div><span class="section-eyebrow">// BEYOND THE BUILD</span><h2 id="nightHighlightsTitle">Build together. Celebrate together.</h2></div><p>Campfire & DJ at VAYUTHON 2026.<br />Detailed programme timings to be announced.</p></div>
       <div class="night-highlights-grid">
-        <a class="night-highlight night-highlight-fire" href="/schedule/#night-events"><span class="night-highlight-icon" aria-hidden="true">🔥</span><div><span class="night-highlight-label">CONNECT & RECHARGE</span><h3>Fire camp</h3><p>A fireside gathering for builders: share stories, bond with your squad, and recharge.</p></div><span class="night-highlight-arrow" aria-hidden="true">↗</span></a>
-        <a class="night-highlight night-highlight-dj" href="/schedule/#night-events"><span class="night-highlight-icon" aria-hidden="true">🎧</span><div><span class="night-highlight-label">YOUR SQUAD. YOUR SOUNDTRACK.</span><h3>DJ session</h3><p>A DJ music session for participants. Step away from coding and enjoy the beats with your squad.</p></div><span class="night-highlight-arrow" aria-hidden="true">↗</span></a>
+        <a class="night-highlight night-highlight-fire" href="/schedule/#night-events"><span class="night-highlight-icon" aria-hidden="true">🔥</span><div><span class="night-highlight-label">CONNECT & RECHARGE</span><h3>Campfire</h3><p>Connect beyond the code.</p></div><span class="night-highlight-arrow" aria-hidden="true">↗</span></a>
+        <a class="night-highlight night-highlight-dj" href="/schedule/#night-events"><span class="night-highlight-icon" aria-hidden="true">🎧</span><div><span class="night-highlight-label">YOUR SQUAD. YOUR SOUNDTRACK.</span><h3>DJ session</h3><p>Celebrate VAYUTHON together.</p></div><span class="night-highlight-arrow" aria-hidden="true">↗</span></a>
       </div>
     </div>
   </section>
@@ -919,8 +926,17 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   .campaign-award > span { font: 900 clamp(32px, 5vw, 72px) var(--font-display); }
   .campaign-award small { font: 800 clamp(5px, .5vw, 8px) var(--font-mono); }
   .campaign-build::before { transform: scaleX(-1); opacity: .22; }
-  .campaign-build { background: #fff0df; }
-  .campaign-build .campaign-copy { max-width: 90%; }
+  .campaign-build { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 4%; padding-bottom: 10%; background: #fff0df; }
+  .campaign-build .campaign-top { grid-column: 1 / -1; }
+  .campaign-build .campaign-copy { grid-column: 1; grid-row: 2; align-self: center; max-width: none; margin-top: 0; }
+  .campaign-build .campaign-copy p { margin: 8px 0 10px; }
+  .campaign-fee-card { position: relative; grid-column: 2; grid-row: 2; align-self: center; justify-self: center; display: flex; flex-direction: column; align-items: flex-start; width: min(100%, 340px); box-sizing: border-box; padding: clamp(16px, 2.2vw, 30px); border: 2px solid #172033; border-radius: 18px; background: linear-gradient(145deg, #fffdf8 0%, #ffe5c8 100%); color: #172033; box-shadow: 8px 9px 0 #ff6b21, 0 20px 45px #74300e26; }
+  .campaign-fee-kicker { align-self: flex-end; max-width: 100%; box-sizing: border-box; margin: -5px -4px 18px 0; padding: 6px 9px; border-radius: 4px; background: #ff5a16; color: white; font: 800 clamp(7px, .65vw, 10px)/1.3 var(--font-mono); letter-spacing: .06em; text-align: right; transform: rotate(-3deg); }
+  .campaign-fee-label { color: #a63a0b; font: 800 clamp(8px, .75vw, 11px) var(--font-mono); letter-spacing: .12em; }
+  .campaign-fee-amount { margin: 8px 0 12px; color: #a83200; font: 900 clamp(32px, 4.2vw, 56px)/1.05 var(--font-display); letter-spacing: -.05em; white-space: nowrap; }
+  .campaign-fee-detail { font-size: clamp(10px, .95vw, 13px); line-height: 1.5; }
+  .campaign-fee-action { display: flex; align-items: center; justify-content: space-between; width: 100%; box-sizing: border-box; margin-top: 20px; padding: 10px 12px; border-radius: 6px; background: #172033; color: white; font-size: clamp(10px, .95vw, 13px); font-weight: 800; }
+  .campaign-fee-action > span { color: #ff7b35; font-size: 17px; }
   .campaign-night { color: #fff4e7; background: #241319; }
   .campaign-night::before { background: radial-gradient(ellipse at 85% 70%, #f76b233f, transparent 60%); }
   .campaign-night .campaign-top img { background: white; border-radius: 4px; padding: 3px; }
@@ -954,6 +970,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   .night-highlight-dj .night-highlight-label { color: #d4c4ff; }
   .night-highlight h3 { margin: 5px 0; font: 800 24px var(--font-display); color: inherit; }
   .night-highlight p { margin: 0; font-size: 12px; line-height: 1.6; color: #e4d6d0; }
+  .night-highlight > div { flex: 1; min-width: 0; }
   .night-highlight-arrow { margin-left: auto; font-size: 25px; color: #ffbf88; }
   .night-highlight-dj .night-highlight-arrow { color: #d4c4ff; }
   .night-highlight:focus-visible { outline: 3px solid #ff5500; outline-offset: 5px; }
@@ -985,6 +1002,16 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     .campaign-cta { padding: 5px 8px; font-size: 8px; }
     .campaign-edition { bottom: 4%; font-size: 6px; }
     .campaign-venue::before { background-image: linear-gradient(90deg, #f5f2ebcc, transparent 75%), url('/banners/innovation-workbench-v4.webp'); }
+    .campaign-build { grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); column-gap: 4%; padding-bottom: 12%; }
+    .campaign-build .campaign-copy { width: auto; }
+    .campaign-build .campaign-copy p { margin: 5px 0 7px; }
+    .campaign-fee-card { width: 100%; padding: 9px; border-width: 1px; border-radius: 11px; box-shadow: 4px 5px 0 #ff6b21, 0 10px 20px #74300e26; }
+    .campaign-fee-kicker { align-self: stretch; margin: 0 0 7px; padding: 4px 5px; font-size: 6px; text-align: center; transform: none; }
+    .campaign-fee-label { font-size: 7px; }
+    .campaign-fee-amount { margin: 8px 0 10px; font-size: clamp(22px, 6vw, 30px); }
+    .campaign-fee-detail { font-size: 7px; }
+    .campaign-fee-action { margin-top: 14px; padding: 7px 8px; font-size: 8px; }
+    .campaign-fee-action > span { font-size: 11px; }
   }
 
   .banner-full-img {
