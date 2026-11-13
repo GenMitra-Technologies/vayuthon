@@ -322,10 +322,11 @@ authRouter.get('/me', requireAuth(), async (c) => {
     ? (participant as any)?.organization || profile?.organization
     : profile?.organization) || '';
   const organization = isAcademic ? (college || rawOrganization) : rawOrganization;
-  const fullName = String(user.fullName || '').trim();
-  const phone = String(profile?.phone || '').trim();
+  const fullName = String(user.fullName || (hasSquadAffiliation ? (participant as any)?.name : null) || '').trim();
+  const phone = String((hasSquadAffiliation ? (participant as any)?.phone : null) || profile?.phone || '').trim();
+  const requiredPhoneComplete = /^\d{10}$/.test(phone);
   const role = String(user.role || 'participant');
-  const requiredProfileFields = [fullName.length >= 2, /^\d{10}$/.test(phone)];
+  const requiredProfileFields = [fullName.length >= 2, requiredPhoneComplete];
   if (role === 'captain' || role === 'participant') {
     requiredProfileFields.push(Boolean(participantStatus));
     if (participantStatus === 'student') requiredProfileFields.push(Boolean(college.trim()), Boolean(degree.trim()), graduationYear !== null);
@@ -346,7 +347,7 @@ authRouter.get('/me', requireAuth(), async (c) => {
       ...user,
       profileComplete,
       ...(profile ? {
-        phone: profile.phone,
+        phone: phone || profile.phone || '',
         organization,
         bio: profile.bio || '',
         publicId: profile.public_id,

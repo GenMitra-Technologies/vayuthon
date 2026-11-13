@@ -517,7 +517,7 @@ export default function ProfileWorkspace({
   const showGithub = isBuilder || ['judge', 'mentor', 'ambassador'].includes(role);
   const requiredProfileItems = [
     { label: 'Full name', complete: fullName.trim().length >= 2 },
-    { label: 'Phone number', complete: Boolean(phone.trim()) },
+    { label: 'Phone number', complete: /^\d{10}$/.test(phone.trim()) },
     ...(isBuilder ? [
       { label: 'Participant status', complete: Boolean(participantStatus) },
       ...(isAcademic ? [

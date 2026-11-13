@@ -416,7 +416,7 @@ export default function DashboardApp() {
       const confirmedUser: AuthUser = data.user;
       currentRoleRef.current = confirmedUser.role;
       setUser(confirmedUser);
-      setProfileComplete(Boolean(confirmedUser.profileComplete || confirmedUser.isSystemToken));
+      setProfileComplete(confirmedUser.profileComplete === true || confirmedUser.isSystemToken === true);
       setProfileCompletionLoading(false);
       localStorage.setItem('vayuthon_user', JSON.stringify(confirmedUser));
 

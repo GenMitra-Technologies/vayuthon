@@ -1070,6 +1070,50 @@ test('Auth: Profile workspace updates and retrieves profession, college, degree,
   assert.equal(profData.user.jobRole, 'Lead Architect');
 });
 
+test('Auth: profile completion gate accepts participant-backed phone and returns role fields consistently', async () => {
+  const email = `profile_completion_${Date.now()}@example.com`;
+  const regRes = await app.request('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email,
+      password: 'ProfilePassword123!',
+      fullName: 'Completion Gate Builder',
+      consents: requiredConsents,
+    }),
+  }, mockEnv);
+  assert.equal(regRes.status, 201);
+  const { session } = await regRes.json();
+  const token = session.access_token;
+  const db = new DatabaseService(mockEnv);
+  await db.createTeamAtomic({
+    editionSlug: '2026',
+    teamName: `Completion Gate Squad ${Date.now()}`,
+    problemStatement: 'Reliable profile completion',
+    solutionMedium: 'software',
+    captainName: 'Completion Gate Builder',
+    captainEmail: email,
+    captainPhone: '9876543211',
+    captainConsent: true,
+    fee: 0,
+    orderId: null,
+    provider: 'razorpay',
+    participants: [{
+      name: 'Completion Gate Builder', email, phone: '9876543211',
+      participant_status: 'student', college: 'Chalapathi Institute of Technology',
+      degree: 'B.Tech CSE', graduation_year: 2027, organization: '', job_role: '', is_captain: true,
+    }],
+  });
+  const me = await app.request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  }, mockEnv);
+  assert.equal(me.status, 200);
+  const { user } = await me.json();
+  assert.equal(user.profileComplete, true);
+  assert.equal(user.phone, '9876543211');
+  assert.equal(user.jobRole, '');
+});
+
 test('Public signup defaults role to captain when omitted and omits organization', async () => {
   const email = `squadsync.${Date.now()}@example.com`;
   const regRes = await app.request('/api/auth/register', {
