@@ -50,3 +50,59 @@ test('professional registration persists affiliation and returns it in the prote
   member.college_id = mockStorage.colleges[0].id;
   assert.equal((await new DatabaseService(env).collegeEligibleParticipants([member])).length, 0);
 });
+
+test('100% coupon confirms a free squad and records the redeemed coupon', async () => {
+  const env = { USE_MOCK_STORAGE: 'true', ENVIRONMENT: 'test', EDITION_SLUG: '2026', ALLOW_SIMULATED_PAYMENTS: 'true', CONSENT_HASH_SALT: consentTestSalt };
+  const previousConfig = { ...mockStorage.config };
+  const coupon = {
+    id: crypto.randomUUID(), edition_slug: '2026', code: `FREE${Date.now()}`,
+    discount_type: 'percent', discount_value: 100, eligibility: 'anyone',
+    eligible_email: null, eligible_team_id: null, max_redemptions: 1,
+    is_active: true, starts_at: null, expires_at: null,
+  };
+  mockStorage.discountCoupons.push(coupon);
+  Object.assign(mockStorage.config, {
+    status: 'REGISTRATION_OPEN', public_checkout_enabled: true,
+    registration_fee: 499, fee_unit: 'per_team', enabled_payment_gateways: ['razorpay'],
+  });
+
+  try {
+    const response = await app.request('/api/registrations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        teamName: 'Fully Sponsored Squad',
+        problemStatementTitle: 'A useful public transport application',
+        solutionMedium: 'software',
+        consents: requiredConsents,
+        captainConsent: true,
+        preferredProvider: 'razorpay',
+        couponCode: coupon.code,
+        participants: [{
+          name: 'Sponsored Captain', email: `sponsored-${Date.now()}@example.test`,
+          phone: '9876543210', participantStatus: 'independent', isCaptain: true,
+        }],
+      }),
+    }, env);
+
+    assert.equal(response.status, 201, await response.clone().text());
+    const result = await response.json();
+    assert.equal(result.status, 'confirmed');
+    assert.equal(result.payment.required, false);
+    assert.equal(result.payment.fee, 0);
+    assert.equal(result.payment.originalFee, 499);
+    assert.equal(result.payment.discount, 499);
+    assert.equal(result.payment.provider, 'free_exemption');
+    const team = mockStorage.teams.find((item) => item.id === result.teamId);
+    assert.equal(team.status, 'confirmed');
+    assert.equal(mockStorage.payments.some((item) => item.team_id === result.teamId), false);
+    const redemption = mockStorage.couponRedemptions.find((item) => item.team_id === result.teamId);
+    assert.equal(redemption.status, 'redeemed');
+    assert.equal(redemption.original_amount, 499);
+    assert.equal(redemption.discount_amount, 499);
+    assert.equal(redemption.final_amount, 0);
+  } finally {
+    mockStorage.config = previousConfig;
+    mockStorage.discountCoupons = mockStorage.discountCoupons.filter((item) => item.id !== coupon.id);
+  }
+});

@@ -114,13 +114,14 @@ registrationsRouter.post('/', async (c) => {
       totalFee = baseFee; // per_team
     }
   }
+  const originalFee = totalFee;
 
   // Find captain
   const captain = input.participants.find((p) => p.isCaptain) || input.participants[0];
 
   // 5. Initialize payment order if fee > 0
   let orderResult = null;
-  const provider = totalFee > 0 ? input.preferredProvider : 'free_exemption';
+  let provider = totalFee > 0 ? input.preferredProvider : 'free_exemption';
 
   if (totalFee > 0) {
     const enabledGateways = Array.isArray(config.enabled_payment_gateways)
@@ -137,13 +138,10 @@ registrationsRouter.post('/', async (c) => {
     const orderIdForReservation = `coupon_${crypto.randomUUID()}`;
     if (input.couponCode && totalFee > 0) {
       reservationOrderId = orderIdForReservation;
-      couponReservation = await db.reserveDiscountCoupon({ editionSlug: input.editionSlug, code: input.couponCode, email: captain.email!, teamName: input.teamName, orderId: orderIdForReservation, originalAmount: totalFee });
+      couponReservation = await db.reserveDiscountCoupon({ editionSlug: input.editionSlug, code: input.couponCode, email: captain.email!, teamName: input.teamName, orderId: orderIdForReservation, originalAmount: originalFee });
       if (couponReservation.discountAmount <= 0) throw new Error('This coupon does not reduce the registration fee.');
       totalFee = Number(couponReservation.finalAmount);
-    }
-    if (couponReservation && totalFee <= 0) {
-      if (reservationOrderId) await db.releaseDiscountReservation(reservationOrderId);
-      return c.json({ success: false, error: 'A full discount coupon is not supported for registration yet.' }, 400);
+      if (totalFee === 0) provider = 'free_exemption';
     }
     if (totalFee > 0) {
     orderResult = await paymentService.createOrder(provider, {
@@ -234,7 +232,7 @@ registrationsRouter.post('/', async (c) => {
           amountSubunits: orderResult?.amountSubunits,
           paymentSessionId: orderResult?.paymentSessionId,
           checkoutKeyId: orderResult?.checkoutKeyId,
-          originalFee: couponReservation ? baseFee : totalFee,
+          originalFee,
           discount: couponReservation ? Number(couponReservation.discountAmount) : 0,
           couponCode: couponReservation?.code,
         },
