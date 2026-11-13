@@ -334,7 +334,8 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
     }, env);
     assert.equal(payRes.status, 200);
     const payData = await payRes.json();
-    assert.ok(payData.team.payment);
+    // Free-exemption registrations have no payment order or payment row.
+    assert.equal(payData.team.payment ?? null, null);
 
     // 2.4: GET /api/squad/my-team
     const myTeamRes = await app.request('/api/squad/my-team', {

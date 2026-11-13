@@ -141,7 +141,8 @@ registrationsRouter.post('/', async (c) => {
       if (couponReservation.discountAmount <= 0) throw new Error('This coupon does not reduce the registration fee.');
       totalFee = Number(couponReservation.finalAmount);
     }
-    if (totalFee <= 0) {
+    if (couponReservation && totalFee <= 0) {
+      if (reservationOrderId) await db.releaseDiscountReservation(reservationOrderId);
       return c.json({ success: false, error: 'A full discount coupon is not supported for registration yet.' }, 400);
     }
     if (totalFee > 0) {
