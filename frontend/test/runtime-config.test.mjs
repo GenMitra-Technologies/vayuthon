@@ -90,16 +90,16 @@ function createMockDocument(initialHtml = {}) {
 
 describe('VAYUTHON Runtime Database-Driven Frontend', () => {
   describe('Fee Display Invariants', () => {
-    it('always displays fee as ₹999 per team without multiplication by participant count', () => {
-      const feeInfo = formatFeeDisplay(999, 'per_team', 'INR');
-      assert.equal(feeInfo.pill, '₹999 / Team');
-      assert.equal(feeInfo.workbench, '₹999 (TEAM OR SOLO)');
-      assert.ok(feeInfo.rulesText.includes('₹999 per squad (team or solo, not per participant)'));
+    it('always displays fee as ₹499 per team without multiplication by participant count', () => {
+      const feeInfo = formatFeeDisplay(499, 'per_team', 'INR');
+      assert.equal(feeInfo.pill, '₹499 / Team');
+      assert.equal(feeInfo.workbench, '₹499 (TEAM OR SOLO)');
+      assert.ok(feeInfo.rulesText.includes('₹499 per squad (team or solo, not per participant)'));
 
-      // Verify that even if squad sizes 1 through 5 exist, single squad fee remains ₹999
+      // Verify that even if squad sizes 1 through 5 exist, single squad fee remains ₹499
       for (let size = 1; size <= 5; size++) {
         const squadFee = feeInfo.pill;
-        assert.equal(squadFee, '₹999 / Team', `Fee altered for squad size ${size}`);
+        assert.equal(squadFee, '₹499 / Team', `Fee altered for squad size ${size}`);
       }
     });
 
@@ -274,7 +274,7 @@ describe('VAYUTHON Runtime Database-Driven Frontend', () => {
           tagline: 'Innovation at the speed of wind.',
           status: 'REGISTRATION_CLOSED',
           eventDate: '2026-12-19',
-          registrationFee: 999,
+          registrationFee: 499,
           venue: { name: 'Chalapathi University' },
         },
         inspirationAreas: [
@@ -315,7 +315,7 @@ describe('VAYUTHON Runtime Database-Driven Frontend', () => {
           durationHours: 24,
           timeStatus: 'tba',
           startEndTimeDisplay: 'To be announced',
-          registrationFee: 999,
+          registrationFee: 499,
           feeUnit: 'per_team',
           currency: 'INR',
           venue: {
@@ -344,14 +344,14 @@ describe('VAYUTHON Runtime Database-Driven Frontend', () => {
       assert.equal(mockDoc.querySelector('[data-cfg="pill-date-duration"]').textContent, '19–20 December 2026 (24 Hours)');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-time"]').textContent, 'Time: To be announced');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-venue"]').textContent, 'Chalapathi University, AP');
-      assert.equal(mockDoc.querySelector('[data-cfg="pill-fee"]').textContent, '₹999 / Team');
+      assert.equal(mockDoc.querySelector('[data-cfg="pill-fee"]').textContent, '₹499 / Team');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Closed');
       assert.equal(mockDoc.querySelector('[data-cfg="reg-cta-text"]').textContent, 'Registration Closed');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-status"]').textContent, 'REGISTRATION_CLOSED');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-event-date"]').textContent, '19–20 DECEMBER 2026');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-timezone"]').textContent, 'ASIA/KOLKATA (IST, UTC+05:30)');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-duration"]').textContent, '24 HOURS NON-STOP');
-      assert.equal(mockDoc.querySelector('[data-cfg="wb-fee"]').textContent, '₹999 (TEAM OR SOLO)');
+      assert.equal(mockDoc.querySelector('[data-cfg="wb-fee"]').textContent, '₹499 (TEAM OR SOLO)');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-venue"]').textContent, 'CHALAPATHI UNIVERSITY, AP');
 
       // Verify contacts
@@ -369,7 +369,7 @@ describe('VAYUTHON Runtime Database-Driven Frontend', () => {
         success: true,
         config: {
           tagline: '<script>alert("xss")</script>',
-          registrationFee: 999,
+          registrationFee: 499,
           venue: { name: '<b onmouseover="alert(1)">Hacked</b>' },
         },
       };
@@ -394,7 +394,7 @@ describe('VAYUTHON Runtime Database-Driven Frontend', () => {
           config: {
             title: 'VAYUTHON 2026',
             status: 'REGISTRATION_CLOSED',
-            registrationFee: 999,
+            registrationFee: 499,
           },
         }),
       });

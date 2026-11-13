@@ -58,7 +58,7 @@ function svg(page) {
   </g>
 </svg>`;
 }
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true }).catch(() => chromium.launch({ headless: true, executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' }));
 try {
   const tab = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
   for (const page of pages) {

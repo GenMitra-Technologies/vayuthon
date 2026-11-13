@@ -53,7 +53,7 @@ for (const url of urls) {
   }
 }
 assert.equal(eventCount, 1, 'expected one main Event definition');
-const noindexRoutes = ['event-feedback', 'parent-form', 'login', 'dashboard', 'admin', 'college-portal', 'email-preview', 'feedback', 'verify', 'confirm/member', 'desk/consent', 'register', 'network', 'connectivity', ...(!hasTracks ? ['tracks'] : [])];
+const noindexRoutes = ['event-feedback', 'parent-form', 'login', 'dashboard', 'admin', 'college-portal', 'email-preview', 'feedback', 'verify', 'confirm/member', 'desk/consent', 'register', 'network', 'connectivity', 'ambassadors/rules', 'ambassadors/login', 'ambassadors/me', 'ambassadors/set-password', ...(!hasTracks ? ['tracks'] : [])];
 for (const path of noindexRoutes) {
   const html = await readFile(new URL(`${path}/index.html`, dist), 'utf8');
   assert.match(html, /<meta\b[^>]*name="robots"[^>]*content="[^"]*\bnoindex\b/i, path);
