@@ -55,7 +55,7 @@ INSERT INTO public.event_config (
     5,
     true,
     'Open to undergraduate, postgraduate, and diploma students from recognized universities across India. Inter-college and multidisciplinary squads encouraged.',
-    999.00, -- Confirmed: ₹999 per team (99900 paise)
+    499.00, -- Confirmed: ₹499 per team (49900 paise)
     'per_team',
     'INR',
     'in_person',

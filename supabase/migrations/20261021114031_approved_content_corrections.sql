@@ -22,7 +22,7 @@ SET
   min_team_size = 1,
   max_team_size = 5,
   allow_solo = true,
-  registration_fee = 999.00,
+  registration_fee = 499.00,
   fee_unit = 'per_team',
   currency = 'INR',
   venue_name = 'Chalapathi University',

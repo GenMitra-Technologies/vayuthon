@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS public.event_config (
     eligibility_summary TEXT NOT NULL DEFAULT 'Open to undergraduate, postgraduate, and diploma students from recognized institutions across India. Inter-college teams permitted.',
     
     -- Fee Configuration (Configurable amount & unit)
-    registration_fee NUMERIC(10, 2) NOT NULL DEFAULT 999.00,
+    registration_fee NUMERIC(10, 2) NOT NULL DEFAULT 499.00,
     fee_unit TEXT NOT NULL DEFAULT 'per_team' CHECK (fee_unit IN ('per_team', 'per_participant')),
     currency TEXT NOT NULL DEFAULT 'INR',
     

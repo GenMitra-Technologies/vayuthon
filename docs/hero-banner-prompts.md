@@ -55,6 +55,6 @@ Retain the natural photograph of students collaborating around a laptop.
 VAYUTHON 2026
 Registrations now open
 Closes 15 December 2026
-₹999 per squad · 1–5 members
+₹499 per squad · 1–5 members
 Register your squad →
 ```
