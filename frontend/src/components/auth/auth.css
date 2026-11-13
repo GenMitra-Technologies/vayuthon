@@ -113,6 +113,71 @@
   gap: 8px;
 }
 
+.auth-confirmation-state {
+  text-align: center;
+  padding: 12px 4px 4px;
+}
+
+.auth-confirmation-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ECFDF5;
+  border: 1px solid #86EFAC;
+  color: #15803D;
+  font-size: 25px;
+  font-weight: 800;
+}
+
+.auth-confirmation-eyebrow {
+  margin: 0 0 5px;
+  color: #15803D;
+  font: 800 10px 'JetBrains Mono', monospace;
+  letter-spacing: 0.06em;
+}
+
+.auth-confirmation-state h3 {
+  margin: 0 0 9px;
+  color: #0B0F19;
+  font: 800 22px 'Space Grotesk', sans-serif;
+}
+
+.auth-confirmation-state > p:not(.auth-confirmation-eyebrow):not(.auth-confirmation-resend-success) {
+  margin: 0 auto 20px;
+  max-width: 390px;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.auth-confirmation-state .btn-builder {
+  justify-content: center;
+  width: 100%;
+  padding: 12px;
+}
+
+.auth-confirmation-resend-success {
+  margin: 10px 0 0;
+  color: #15803D;
+  font-size: 12px;
+}
+
+.auth-confirmation-back {
+  display: block;
+  margin: 17px auto 0;
+  padding: 5px;
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 @media (max-width: 420px) {
   .auth-card { padding: 24px 18px; }
   .auth-grid-2 { grid-template-columns: minmax(0, 1fr); }
