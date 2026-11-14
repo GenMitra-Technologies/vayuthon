@@ -6541,7 +6541,7 @@ export class DatabaseService {
   }
 
   // ==========================================
-  // 2. MULTI-MEAL & SWAG REDEMPTION (CONFIGURABLE)
+  // 2. MULTI-MEAL & SWAG REDEMPTION (CONFIGURABLE PLAN PERKS)
   // ==========================================
   async getRedemptionItems(editionSlug: string) {
     if (this.client) {
@@ -6559,17 +6559,30 @@ export class DatabaseService {
     if (Array.isArray(items) && items.length > 0) return items;
 
     return [
-      { key: 'swag_kit', label: 'Welcome Swag & ID Kit', category: 'swag', maxCount: 1, isActive: true },
-      { key: 'meal_day1_lunch', label: 'Lunch on 19 Dec', category: 'meal', maxCount: 1, isActive: true, registrationPlan: 'team_pass_meals' },
-      { key: 'meal_day1_dinner', label: 'Dinner on 19 Dec', category: 'meal', maxCount: 1, isActive: true, registrationPlan: 'team_pass_meals' },
+      { key: 'swag_kit', label: 'Welcome Swag & ID Kit', category: 'swag', maxCount: 1, maxAllowed: 1, stationName: 'Registration Desk', eligiblePlans: ['team_pass', 'team_pass_meals'], isActive: true },
+      { key: 'meal_midnight_snack', label: 'Midnight Snack & Coffee', category: 'snack', maxCount: 1, maxAllowed: 1, stationName: 'Cafeteria Counter', eligiblePlans: ['team_pass', 'team_pass_meals'], isActive: true },
+      { key: 'meal_day1_lunch', label: 'Lunch on 19 Dec', category: 'meal', maxCount: 1, maxAllowed: 1, stationName: 'Dining Hall Gate A', eligiblePlans: ['team_pass_meals'], isActive: true },
+      { key: 'meal_day1_dinner', label: 'Dinner on 19 Dec', category: 'meal', maxCount: 1, maxAllowed: 1, stationName: 'Dining Hall Gate A', eligiblePlans: ['team_pass_meals'], isActive: true },
     ];
   }
 
   async updateRedemptionItems(editionSlug: string, items: Array<any>) {
+    const normalized = items.map((it: any) => ({
+      key: String(it.key).trim().toLowerCase().replace(/\s+/g, '_'),
+      label: String(it.label || '').trim(),
+      category: it.category || 'meal',
+      maxCount: Number(it.maxCount ?? it.maxAllowed ?? 1),
+      maxAllowed: Number(it.maxCount ?? it.maxAllowed ?? 1),
+      stationName: it.stationName || 'Main Counter',
+      eligiblePlans: Array.isArray(it.eligiblePlans) && it.eligiblePlans.length > 0 ? it.eligiblePlans : ['team_pass', 'team_pass_meals'],
+      isActive: it.isActive !== false,
+      description: it.description || '',
+    }));
+
     if (this.client) {
       const { data, error } = await this.client
         .from('event_config')
-        .update({ redemption_items: items })
+        .update({ redemption_items: normalized })
         .eq('edition_slug', editionSlug)
         .select('redemption_items')
         .single();
@@ -6577,8 +6590,8 @@ export class DatabaseService {
       return data.redemption_items;
     }
 
-    (mockStorage.config as any).redemption_items = items;
-    return items;
+    (mockStorage.config as any).redemption_items = normalized;
+    return normalized;
   }
 
   async redeemItem(
@@ -6597,7 +6610,7 @@ export class DatabaseService {
     if (!itemConfig || itemConfig.isActive === false) {
       throw new Error(`Redemption item '${itemType}' is not currently active or configured for this event.`);
     }
-    const maxCount = Number(itemConfig.maxCount || 1);
+    const maxCount = Number(itemConfig.maxCount || itemConfig.maxAllowed || 1);
 
     if (this.client) {
       // Find participant
@@ -6612,7 +6625,15 @@ export class DatabaseService {
       if (teamStatus !== 'confirmed' && teamStatus !== 'checked_in') {
         throw new Error('Squad admission must be confirmed or checked in to redeem items.');
       }
-      if (itemConfig.category === 'meal' && (pData.teams as any)?.registration_plan !== 'team_pass_meals') {
+
+      // Check plan perks eligibility
+      const squadPlan = (pData.teams as any)?.registration_plan || 'team_pass';
+      if (Array.isArray(itemConfig.eligiblePlans) && itemConfig.eligiblePlans.length > 0) {
+        const isEligible = itemConfig.eligiblePlans.includes('*') || itemConfig.eligiblePlans.includes('all') || itemConfig.eligiblePlans.includes(squadPlan);
+        if (!isEligible) {
+          throw new Error(`This perk ('${itemConfig.label}') is not included in the '${squadPlan}' registration plan.`);
+        }
+      } else if (itemConfig.category === 'meal' && squadPlan !== 'team_pass_meals') {
         throw new Error('This registration plan does not include meals.');
       }
 
@@ -6662,7 +6683,15 @@ export class DatabaseService {
     if (!team || (team.status !== 'confirmed' && team.status !== 'checked_in')) {
       throw new Error('Squad admission must be confirmed or checked in to redeem items.');
     }
-    if (itemConfig.category === 'meal' && team.registration_plan !== 'team_pass_meals') {
+
+    // Check plan perks eligibility
+    const squadPlan = team.registration_plan || 'team_pass';
+    if (Array.isArray(itemConfig.eligiblePlans) && itemConfig.eligiblePlans.length > 0) {
+      const isEligible = itemConfig.eligiblePlans.includes('*') || itemConfig.eligiblePlans.includes('all') || itemConfig.eligiblePlans.includes(squadPlan);
+      if (!isEligible) {
+        throw new Error(`This perk ('${itemConfig.label}') is not included in the '${squadPlan}' registration plan.`);
+      }
+    } else if (itemConfig.category === 'meal' && squadPlan !== 'team_pass_meals') {
       throw new Error('This registration plan does not include meals.');
     }
 
@@ -6726,9 +6755,18 @@ export class DatabaseService {
         counts[r.item_type] = (counts[r.item_type] || 0) + 1;
       });
 
+      const { data: recent } = await this.client
+        .from('participant_redemptions')
+        .select('id, participant_id, squad_id, item_type, notes, redeemed_at')
+        .eq('edition_slug', editionSlug)
+        .order('redeemed_at', { ascending: false })
+        .limit(100);
+
       return {
         totalCheckedIn: checkedInCount || 0,
+        totalRedemptions: reds?.length || 0,
         redemptions: counts,
+        recentRedemptions: recent || [],
       };
     }
 
@@ -6741,9 +6779,21 @@ export class DatabaseService {
       counts[r.item_type] = (counts[r.item_type] || 0) + 1;
     });
 
+    const recent = reds.slice(-100).reverse().map((r: any) => {
+      const p = (mockStorage.participants as any[])?.find((x) => x.id === r.participant_id);
+      const sq = (mockStorage.teams as any[])?.find((x) => x.id === r.squad_id);
+      return {
+        ...r,
+        participantName: p?.name || 'Builder',
+        squadName: sq?.team_name || sq?.name || 'Squad',
+      };
+    });
+
     return {
       totalCheckedIn: checkedInCount,
+      totalRedemptions: reds.length,
       redemptions: counts,
+      recentRedemptions: recent,
     };
   }
 

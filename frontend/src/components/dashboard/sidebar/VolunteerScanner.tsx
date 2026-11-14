@@ -51,10 +51,14 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
         if (data.success && Array.isArray(data.items)) {
           const dynamicModes: ScanStationMode[] = data.items
             .filter((it: any) => it.isActive !== false)
-            .map((it: any) => ({
-              key: it.key,
-              label: `${getCategoryIcon(it.category, it.label)} ${it.label}${it.category === 'meal' ? ' — Team Pass + Meals only' : ''}`,
-            }));
+            .map((it: any) => {
+              const isMealPassOnly = Array.isArray(it.eligiblePlans) && it.eligiblePlans.length === 1 && it.eligiblePlans[0] === 'team_pass_meals';
+              const planSuffix = isMealPassOnly ? ' — Meal Pass only' : '';
+              return {
+                key: it.key,
+                label: `${getCategoryIcon(it.category, it.label)} ${it.label}${planSuffix}`,
+              };
+            });
           setStationModes([...DEFAULT_STATIONS, ...dynamicModes]);
           if (initialMode && initialMode !== 'checkin') {
             const found = dynamicModes.find((m) => m.key === initialMode || m.key.includes(initialMode));
@@ -105,11 +109,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
       }
       setScanSuccess(`Redemption Approved: ${data.participantName} (${data.squadName}) claimed ${data.itemType}`);
     } catch (err: any) {
-      setScanError(
-        err.message === 'This registration plan does not include meals.'
-          ? 'Meal not included: this registration is Team Pass. Lunch and dinner are for Team Pass + Meals registrations.'
-          : err.message || 'Redemption request failed.'
-      );
+      setScanError(err.message || 'Redemption request failed.');
     }
   };
 

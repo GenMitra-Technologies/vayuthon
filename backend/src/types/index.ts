@@ -448,12 +448,15 @@ export const UpdateMentorTicketSchema = z.object({
 });
 export type UpdateMentorTicketInput = z.infer<typeof UpdateMentorTicketSchema>;
 
-// --- Multi-Meal Token & Swag Redemption (Configurable) ---
+// --- Multi-Meal Token & Swag Redemption (Configurable Plan Perks) ---
 export const RedemptionItemConfigSchema = z.object({
   key: z.string().min(2).max(50).regex(/^[a-z0-9_-]+$/i, 'Key must be alphanumeric with underscores or hyphens'),
   label: z.string().min(2).max(100),
-  category: z.enum(['meal', 'swag', 'access', 'other']).default('meal'),
-  maxCount: z.number().int().min(1).max(20).default(1),
+  category: z.enum(['meal', 'swag', 'snack', 'access', 'other']).default('meal'),
+  maxCount: z.number().int().min(1).max(20).optional(),
+  maxAllowed: z.number().int().min(1).max(20).optional(),
+  stationName: z.string().max(100).optional(),
+  eligiblePlans: z.array(z.string()).optional(),
   isActive: z.boolean().default(true),
   description: z.string().max(200).optional(),
 });

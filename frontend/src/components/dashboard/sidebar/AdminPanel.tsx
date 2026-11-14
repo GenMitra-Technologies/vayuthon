@@ -753,6 +753,29 @@ export default function AdminPanel({
                 Broadcast live alerts & ticker updates →
               </div>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSubView('redemptions')}
+              style={{
+                background: '#FFFFFF',
+                border: '1px solid #CBD5E1',
+                borderRadius: '10px',
+                padding: '14px 16px',
+                textAlign: 'left',
+                boxShadow: '2px 2px 0 #0B0F19',
+                cursor: 'pointer',
+                transition: 'transform 0.1s ease',
+              }}
+            >
+              <div style={{ fontSize: '18px', marginBottom: '4px' }}>🍽️</div>
+              <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '14px', fontWeight: 800, color: '#0B0F19' }}>
+                Food & Swag Setup
+              </div>
+              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                Configure perks per plan, stations & live claims →
+              </div>
+            </button>
           </div>
 
           {/* 2-Column Overview: Recent Squads + Recent Users */}

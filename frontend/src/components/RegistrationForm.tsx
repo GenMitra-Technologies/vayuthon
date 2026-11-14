@@ -155,6 +155,10 @@ export default function RegistrationForm({
       const colName = params.get('name') || params.get('collegeName');
       const ref = params.get('ref');
       const th = params.get('theme');
+      const p = params.get('plan');
+      if (p === 'team_pass_meals' || p === 'team_pass') {
+        setPlan(p);
+      }
       if (ref) {
         setReferralCode(ref.trim().toUpperCase());
       } else {
