@@ -1,11 +1,22 @@
 ALTER TABLE public.event_config
-  ADD COLUMN registration_plans jsonb NOT NULL DEFAULT
+  ADD COLUMN IF NOT EXISTS registration_plans jsonb NOT NULL DEFAULT
     '[{"id":"standard","name":"Without food","price":499,"description":"24-hour hackathon entry; certificates for all","includes_food":false,"active":true,"sort_order":1},{"id":"food","name":"With food","price":1199,"description":"24-hour hackathon entry; food included; certificates for all","includes_food":true,"active":true,"sort_order":2}]'::jsonb;
 ALTER TABLE public.teams
-  ADD COLUMN registration_plan_id text NOT NULL DEFAULT 'standard';
-ALTER TABLE public.teams
-  ADD CONSTRAINT teams_registration_plan_id_format
-  CHECK (registration_plan_id ~ '^[a-z0-9][a-z0-9_-]{0,39}$');
+  ADD COLUMN IF NOT EXISTS registration_plan_id text NOT NULL DEFAULT 'standard';
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_constraint
+    WHERE conname = 'teams_registration_plan_id_format'
+      AND conrelid = 'public.teams'::regclass
+  ) THEN
+    ALTER TABLE public.teams
+      ADD CONSTRAINT teams_registration_plan_id_format
+      CHECK (registration_plan_id ~ '^[a-z0-9][a-z0-9_-]{0,39}$');
+  END IF;
+END;
+$$;
 CREATE OR REPLACE FUNCTION public.create_team_with_participants(
     p_edition_slug TEXT,
     p_team_name TEXT,
