@@ -152,8 +152,9 @@ export default function AdminPanel({
   });
 
   const roleCounts: Record<string, number> = {};
-  adminUsers.forEach((u) => {
-    roleCounts[u.role] = (roleCounts[u.role] || 0) + 1;
+  adminUsers.forEach((user) => {
+    const role = (user.role || 'participant').toLowerCase();
+    roleCounts[role] = (roleCounts[role] || 0) + 1;
   });
 
   // Filter squads
@@ -1290,55 +1291,20 @@ export default function AdminPanel({
               <button type="submit" className="btn-builder" disabled={addingStaff} style={{ padding: '8px 12px', cursor: 'pointer' }}>{addingStaff ? 'Adding…' : 'Create account'}</button>
             </form>
           )}
-          {/* Role Distribution Metrics Row */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
-            gap: '8px',
-          }}>
-            {(['super_admin', 'admin', 'judge', 'mentor', 'captain', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'participant'] as const).map((r) => {
-              const col = roleColors[r] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
-              const isSelected = roleFilter === r;
-              return (
-                <div
-                  key={r}
-                  onClick={() => setRoleFilter(isSelected ? 'all' : r)}
-                  style={{
-                    background: col.bg,
-                    border: `1.5px solid ${isSelected ? '#0B0F19' : col.border}`,
-                    borderRadius: '8px',
-                    padding: '8px 10px',
-                    cursor: 'pointer',
-                    boxShadow: isSelected ? '2px 2px 0 #0B0F19' : 'none',
-                    transition: 'all 0.15s ease',
-                  }}
-                  title={`Filter by ${r}`}
-                >
-                  <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '9px', color: col.text, fontWeight: 800, textTransform: 'uppercase' }}>
-                    {r}
-                  </div>
-                  <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '15px', fontWeight: 800, color: col.text, marginTop: '2px' }}>
-                    {roleCounts[r] || 0}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
           {/* User Filter Bar */}
           <div style={{
             background: '#FFFFFF',
             border: '1px solid #CBD5E1',
             borderRadius: '10px',
-            padding: '10px 14px',
+            padding: '10px 12px',
             boxShadow: '2px 2px 0 #0B0F19',
             display: 'flex',
-            justifyContent: 'space-between',
+            justifyContent: 'flex-start',
             alignItems: 'center',
             flexWrap: 'wrap',
-            gap: '10px',
+            gap: '8px',
           }}>
-            <div style={{ display: 'flex', gap: '8px', flex: '1 1 260px' }}>
+            <div style={{ display: 'flex', flex: '1 1 300px' }}>
               <input
                 type="text"
                 placeholder="Search users by name, email, role, or college..."
@@ -1354,30 +1320,25 @@ export default function AdminPanel({
               />
             </div>
 
-            <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Filter:</span>
-              {(['all', 'super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'captain', 'participant'] as const).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setRoleFilter(r)}
-                  style={{
-                    padding: '4px 8px',
-                    borderRadius: '5px',
-                    border: '1px solid',
-                    borderColor: roleFilter === r ? '#0B0F19' : '#E2E8F0',
-                    background: roleFilter === r ? '#0B0F19' : '#FFFFFF',
-                    color: roleFilter === r ? '#FFFFFF' : '#475569',
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  {r}
-                </button>
+            <select
+              aria-label="Filter users by role"
+              value={roleFilter}
+              onChange={(event) => setRoleFilter(event.target.value)}
+              style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '12px', fontWeight: 700, flex: '0 0 180px' }}
+            >
+              <option value="all">All roles</option>
+              {(['super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'captain', 'participant'] as const).map((r) => (
+                <option key={r} value={r}>{r.replace('_', ' ').toUpperCase()}</option>
               ))}
-            </div>
+            </select>
+          </div>
+          <div className="admin-user-role-counts" aria-label="User counts by role">
+            {(['super_admin', 'admin', 'judge', 'mentor', 'captain', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'participant'] as const).map((role) => (
+              <span key={role} style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '5px 8px', border: `1px solid ${(roleColors[role] || roleColors.participant).border}`, borderRadius: '7px', background: (roleColors[role] || roleColors.participant).bg, color: (roleColors[role] || roleColors.participant).text, fontSize: '10px', fontWeight: 700, lineHeight: 1, flex: '0 0 auto' }}>
+                {role.replace('_', ' ').toUpperCase()}
+                <strong style={{ display: 'inline-grid', placeItems: 'center', minWidth: '19px', height: '19px', padding: '0 4px', borderRadius: '5px', background: '#FFFFFFB8', color: (roleColors[role] || roleColors.participant).text, fontSize: '10px' }}>{roleCounts[role] || 0}</strong>
+              </span>
+            ))}
           </div>
 
           {/* User Table Card */}

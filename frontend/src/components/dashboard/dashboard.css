@@ -1135,6 +1135,7 @@
   .admin-user-table-scroll { scrollbar-color: #94A3B8 #F1F5F9; }
 }
 .admin-user-identity-copy { min-width: 0; }
+.admin-user-role-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 2px 0 6px; }
 .admin-user-contact { display: grid; gap: 3px; min-width: 0; }
 .admin-user-contact > span { overflow-wrap: anywhere; }
 .admin-user-phone { color: #94A3B8; font-size: 10px; }
@@ -1247,6 +1248,7 @@
 /* Narrow tablets and landscape phones: a second card column is no longer
    useful and can overflow once the dashboard padding is accounted for. */
 @media (max-width: 700px) {
+  .admin-user-role-counts { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, minmax(28px, auto)); grid-auto-columns: max-content; align-items: center; gap: 6px 7px; overflow-x: auto; overflow-y: hidden; padding: 2px 0 6px; -webkit-overflow-scrolling: touch; }
   .admin-user-contact-column { min-width: 150px; }
   .admin-user-reassign-column { width: 104px; min-width: 104px; }
   .admin-user-reassign { width: 100%; max-width: 104px; padding: 4px 5px !important; font-size: 10px !important; }
