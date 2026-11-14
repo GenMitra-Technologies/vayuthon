@@ -288,8 +288,8 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   </section>
 
   <!-- What Can You Build? Open Innovation content -->
-  <section id="build-what" style="background: #FFFFFF; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);">
-    <div id="build-anything" class="build-what-content">
+  <section id="build-what">
+    <div id="build-anything" class="container">
       <div class="section-head">
         <span class="section-eyebrow">// Open Innovation</span>
         <h2 class="section-title">What Can You Build?</h2>
@@ -337,7 +337,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   </section>
 
   <!-- 24H Builder Journey -->
-  <section id="journey">
+  <section id="journey" style="background: #FFFFFF; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);">
     <div class="container">
       <div class="section-head">
         <span class="section-eyebrow">// The Sprint</span>
@@ -1291,7 +1291,6 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     gap: 14px;
     flex-wrap: wrap;
   }
-  .build-what-content { width: 100%; box-sizing: border-box; padding: 0 clamp(12px, 2.2vw, 28px); }
 
   /* Journey Steps */
   .journey-row {
