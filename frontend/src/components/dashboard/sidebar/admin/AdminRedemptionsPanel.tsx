@@ -179,7 +179,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
             </h2>
           </div>
           <p style={{ margin: 0, color: '#64748B', fontSize: '13.5px', maxWidth: '620px', lineHeight: 1.5 }}>
-            Manage meal timings, snacks, drinks, and welcome kits. You can customize items, quotas, and station names anytime.
+            Configure check-in redemptions. Meals are restricted to Team Pass + Meals registrations; Team Pass includes swag, while food is paid at on-site stalls.
           </p>
         </div>
 
@@ -274,6 +274,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                 <th style={{ padding: '10px 14px' }}>Item Key / Slug</th>
                 <th style={{ padding: '10px 14px' }}>Display Label</th>
                 <th style={{ padding: '10px 14px' }}>Category</th>
+                <th style={{ padding: '10px 14px' }}>Plan eligibility</th>
                 <th style={{ padding: '10px 14px' }}>Quota / Person</th>
                 <th style={{ padding: '10px 14px' }}>Station Counter</th>
                 <th style={{ padding: '10px 14px' }}>Status</th>
@@ -301,6 +302,9 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                     }}>
                       {it.category}
                     </span>
+                  </td>
+                  <td style={{ padding: '12px 14px', fontWeight: 700, color: it.category === 'meal' ? '#92400E' : '#475569' }}>
+                    {it.category === 'meal' ? 'Team Pass + Meals only' : 'All confirmed registrations'}
                   </td>
                   <td style={{ padding: '12px 14px', fontWeight: 700 }}>
                     {it.maxAllowed} per pass

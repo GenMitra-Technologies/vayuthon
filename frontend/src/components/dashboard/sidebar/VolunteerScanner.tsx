@@ -53,7 +53,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
             .filter((it: any) => it.isActive !== false)
             .map((it: any) => ({
               key: it.key,
-              label: `${getCategoryIcon(it.category, it.label)} ${it.label}`,
+              label: `${getCategoryIcon(it.category, it.label)} ${it.label}${it.category === 'meal' ? ' — Team Pass + Meals only' : ''}`,
             }));
           setStationModes([...DEFAULT_STATIONS, ...dynamicModes]);
           if (initialMode && initialMode !== 'checkin') {
@@ -105,7 +105,11 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
       }
       setScanSuccess(`Redemption Approved: ${data.participantName} (${data.squadName}) claimed ${data.itemType}`);
     } catch (err: any) {
-      setScanError(err.message || 'Redemption request failed.');
+      setScanError(
+        err.message === 'This registration plan does not include meals.'
+          ? 'Meal not included: this registration is Team Pass. Lunch and dinner are for Team Pass + Meals registrations.'
+          : err.message || 'Redemption request failed.'
+      );
     }
   };
 

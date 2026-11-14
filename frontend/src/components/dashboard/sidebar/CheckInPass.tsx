@@ -58,7 +58,7 @@ export default function CheckInPass({ pass, loading = false }: CheckInPassProps)
   if (!pass) {
     return (
       <section style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '16px', padding: '28px', boxShadow: '4px 4px 0 #0B0F19' }}>
-        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', fontWeight: 800, color: '#FF5500' }}>// CHECK-IN & MEAL PASS</div>
+        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', fontWeight: 800, color: '#FF5500' }}>// CHECK-IN PASS</div>
         <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '22px', margin: '6px 0 8px', color: '#0B0F19' }}>{loading ? 'Loading your event pass…' : 'Your event pass is not available yet'}</h1>
         <p style={{ margin: 0, color: '#64748B', fontSize: '13px', lineHeight: 1.55 }}>{loading ? 'Retrieving your secure personal QR pass.' : 'Your personal QR pass is issued only after your squad payment has been confirmed by the onboarding desk.'}</p>
       </section>
@@ -70,21 +70,21 @@ export default function CheckInPass({ pass, loading = false }: CheckInPassProps)
   return (
     <section style={{ background: checkedIn ? '#ECFDF5' : '#FFFFFF', border: `1px solid ${checkedIn ? '#86EFAC' : '#CBD5E1'}`, borderRadius: '16px', padding: '28px', boxShadow: '4px 4px 0 #0B0F19' }}>
       <div style={{ marginBottom: '22px' }}>
-        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', fontWeight: 800, color: checkedIn ? '#15803D' : '#FF5500' }}>// CHECK-IN & MEAL TOKENS</div>
+        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', fontWeight: 800, color: checkedIn ? '#15803D' : '#FF5500' }}>{pass.plan === 'team_pass_meals' ? '// CHECK-IN & MEALS' : '// CHECK-IN & SWAG'}</div>
         <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '22px', margin: '6px 0 0', color: '#0B0F19' }}>Your Personal Event Pass</h1>
       </div>
       <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
         {qrImage && <img src={qrImage} width="132" height="132" alt="Personal event check-in QR code" style={{ background: '#FFF', borderRadius: '8px', padding: '6px', border: '1px solid #CBD5E1' }} />}
         <div style={{ flex: 1, minWidth: 'min(210px, 100%)' }}>
           <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '16px', margin: '4px 0 6px' }}>{checkedIn ? 'You are checked in' : 'Show this QR at the welcome desk'}</h2>
-          <p style={{ color: '#64748B', fontSize: '12px', lineHeight: 1.5, margin: 0 }}>This single QR code serves as your check-in pass, meal tokens, and swag kit claim. Show it to volunteers at dining and distribution counters.</p>
+          <p style={{ color: '#64748B', fontSize: '12px', lineHeight: 1.5, margin: 0 }}>{pass.plan === 'team_pass_meals' ? 'Show this QR at the welcome desk for check-in, lunch and dinner tokens, and your swag kit.' : 'Show this QR at the welcome desk for check-in and your swag kit. Food is available from on-site stalls, paid separately.'}</p>
         </div>
       </div>
 
       {/* Meal & Swag Redemption Pills */}
       {redemptionItems.length > 0 && (
         <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid #E2E8F0' }}>
-          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '10px' }}>REDEMPTION STATUS</div>
+          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '10px' }}>{pass.plan === 'team_pass_meals' ? 'MEAL & SWAG STATUS' : 'SWAG STATUS'}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {redemptionItems.map((item) => {
               const claimedCount = redemptions.filter((k) => k === item.key).length;
