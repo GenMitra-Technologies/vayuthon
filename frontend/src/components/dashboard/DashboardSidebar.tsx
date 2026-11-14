@@ -306,6 +306,9 @@ export default function DashboardSidebar({
             {renderSectionBtn('mentorTickets', 'Ask a mentor', (
               <svg {...iconProps}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             ))}
+            {renderSectionBtn('complaints', 'Concerns & Help', (
+              <svg {...iconProps}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            ))}
             {renderSectionBtn('credentials', 'Certificates & Badges', (
               <svg {...iconProps}><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
             ))}
@@ -608,6 +611,17 @@ export default function DashboardSidebar({
               <div className="nav-btn-content">
                 <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 <span>Coordinator Tasks</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleAdminSubSelect('complaints')}
+              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'complaints' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span>Complaints & Triage</span>
               </div>
             </button>
 

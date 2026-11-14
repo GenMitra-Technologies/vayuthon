@@ -31,6 +31,7 @@ import SquadPresentationView from './dashboard/sidebar/SquadPresentationView';
 import JudgeDeliberationView from './dashboard/sidebar/JudgeDeliberationView';
 import ParticipantHelpDeskView from './dashboard/sidebar/ParticipantHelpDeskView';
 import ParticipantCredentialsView from './dashboard/sidebar/ParticipantCredentialsView';
+import SquadComplaintsView from './dashboard/sidebar/SquadComplaintsView';
 import StaffOverview from './dashboard/sidebar/StaffOverview';
 import OnboarderDesk from './dashboard/sidebar/OnboarderDesk';
 import OnboarderOverview from './dashboard/sidebar/OnboarderOverview';
@@ -50,6 +51,7 @@ const ALL_DASHBOARD_TABS: DashboardTab[] = [
   'payment',
   'referrals',
   'checkinPass',
+  'complaints',
   'register',
   'deliverables',
   'presentation',
@@ -78,8 +80,8 @@ const ALL_DASHBOARD_TABS: DashboardTab[] = [
 ];
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
-  captain: ['squad', 'team', 'profile', 'payment', 'referrals', 'checkinPass', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
-  participant: ['squad', 'team', 'profile', 'payment', 'referrals', 'checkinPass', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+  captain: ['squad', 'team', 'profile', 'payment', 'referrals', 'checkinPass', 'complaints', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+  participant: ['squad', 'team', 'profile', 'payment', 'referrals', 'checkinPass', 'complaints', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
   judge: ['profile', 'judge', 'judgeQueue', 'deliberation', 'presentation', 'network'],
   mentor: ['profile', 'mentor', 'mentorTeams', 'mentorTickets', 'presentation', 'network'],
   volunteer: ['profile', 'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
@@ -91,6 +93,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
     'admin',
     'presentation',
     'network',
+    'complaints',
     'judge', 'judgeQueue', 'deliberation',
     'mentor', 'mentorTeams', 'mentorTickets',
     'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster',
@@ -102,6 +105,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
     'admin',
     'presentation',
     'network',
+    'complaints',
     'judge', 'judgeQueue', 'deliberation',
     'mentor', 'mentorTeams', 'mentorTickets',
     'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster',
@@ -1011,6 +1015,11 @@ export default function DashboardApp() {
           {/* SIDEBAR VIEW 1E: VERIFIABLE DIGITAL CREDENTIALS & CERTIFICATES */}
           {effectiveTab === 'credentials' && (user?.role === 'captain' || user?.role === 'participant' || isAdminRole(user?.role)) && (
             <ParticipantCredentialsView apiBase={apiBase} team={team} user={user} />
+          )}
+
+          {/* SIDEBAR VIEW 1F: SQUAD COMPLAINTS & CONCERNS */}
+          {effectiveTab === 'complaints' && (user?.role === 'captain' || user?.role === 'participant' || isAdminRole(user?.role)) && (
+            <SquadComplaintsView apiBase={apiBase} team={team} user={user} token={token} />
           )}
 
           {/* SIDEBAR VIEW 1F: MEAL & SWAG VOLUNTEER STATION */}

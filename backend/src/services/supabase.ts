@@ -223,6 +223,8 @@ export const mockStorage = {
   podiumLocks: [] as Array<Record<string, unknown>>,
   coordinatorAssignments: [] as Array<Record<string, unknown>>,
   operationalIncidents: [] as Array<Record<string, unknown>>,
+  squadComplaints: [] as Array<Record<string, unknown>>,
+  coordinatorActions: [] as Array<Record<string, unknown>>,
   coordinatorCapabilities: {} as Record<string, { can_manage_operations: boolean; can_manage_content: boolean; updated_at: string }>,
   scheduleItems: [
     {
@@ -4334,6 +4336,250 @@ export class DatabaseService {
     const changes = { ...updates, updated_at: new Date().toISOString() };
     if (this.isLive && this.client) { const { data, error } = await this.client.from('operational_incidents').update(changes).eq('id', id).select().maybeSingle(); if (error) throw new Error(error.message); return data; }
     const incident = mockStorage.operationalIncidents.find((item: any) => item.id === id) as any; if (incident) Object.assign(incident, changes); return incident || null;
+  }
+
+  // ==========================================================================
+  // SQUAD COMPLAINTS & COORDINATOR DISCIPLINARY ACTIONS
+  // ==========================================================================
+
+  async createSquadComplaint(params: {
+    editionSlug: string;
+    teamId: string;
+    submittedBy: string;
+    category: string;
+    severity?: string;
+    title: string;
+    description: string;
+    zoneOrTable?: string;
+  }) {
+    this.assertCanExecute();
+    const record = {
+      edition_slug: params.editionSlug,
+      team_id: params.teamId,
+      submitted_by: params.submittedBy,
+      category: params.category,
+      severity: params.severity || 'medium',
+      title: params.title,
+      description: params.description,
+      zone_or_table: params.zoneOrTable || '',
+      status: 'open',
+    };
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('squad_complaints')
+        .insert(record)
+        .select()
+        .single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const complaint = {
+      id: `complaint_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      ...record,
+      assigned_coordinator_id: null,
+      coordinator_instructions: null,
+      action_taken_type: null,
+      resolution_note: null,
+      internal_admin_notes: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      resolved_at: null,
+    };
+    mockStorage.squadComplaints.push(complaint);
+    return complaint;
+  }
+
+  async getSquadComplaints(teamId: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('squad_complaints')
+        .select(`
+          id, category, severity, title, description, zone_or_table, status,
+          action_taken_type, resolution_note, created_at, updated_at, resolved_at,
+          assigned_coordinator:profiles!assigned_coordinator_id(id, full_name)
+        `)
+        .eq('team_id', teamId)
+        .order('created_at', { ascending: false });
+      if (error) throw new Error(error.message);
+      return data || [];
+    }
+    return mockStorage.squadComplaints
+      .filter((c: any) => c.team_id === teamId)
+      .map((c: any) => ({
+        id: c.id,
+        category: c.category,
+        severity: c.severity,
+        title: c.title,
+        description: c.description,
+        zone_or_table: c.zone_or_table,
+        status: c.status,
+        action_taken_type: c.action_taken_type,
+        resolution_note: c.resolution_note,
+        created_at: c.created_at,
+        updated_at: c.updated_at,
+        resolved_at: c.resolved_at,
+        assigned_coordinator: c.assigned_coordinator_id ? { id: c.assigned_coordinator_id, full_name: 'Assigned Coordinator' } : null,
+      }))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  async listAdminComplaints(editionSlug: string, filters?: { status?: string; category?: string; severity?: string }) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      let query = this.client
+        .from('squad_complaints')
+        .select(`
+          *,
+          team:teams(id, team_name, table_number),
+          complainant:profiles!submitted_by(id, full_name, email, phone),
+          coordinator:profiles!assigned_coordinator_id(id, full_name, email)
+        `)
+        .eq('edition_slug', editionSlug)
+        .order('created_at', { ascending: false });
+      if (filters?.status) query = query.eq('status', filters.status);
+      if (filters?.category) query = query.eq('category', filters.category);
+      if (filters?.severity) query = query.eq('severity', filters.severity);
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      return data || [];
+    }
+    return mockStorage.squadComplaints
+      .filter((c: any) => {
+        if (c.edition_slug !== editionSlug) return false;
+        if (filters?.status && c.status !== filters.status) return false;
+        if (filters?.category && c.category !== filters.category) return false;
+        if (filters?.severity && c.severity !== filters.severity) return false;
+        return true;
+      })
+      .map((c: any) => {
+        const team = (mockStorage as any).teams?.find?.((t: any) => t.id === c.team_id) || { id: c.team_id, team_name: 'Squad ' + c.team_id.slice(0, 4), table_number: c.zone_or_table };
+        return {
+          ...c,
+          team,
+          complainant: { id: c.submitted_by, full_name: 'Builder', email: 'builder@example.com' },
+          coordinator: c.assigned_coordinator_id ? { id: c.assigned_coordinator_id, full_name: 'Coordinator', email: 'coord@example.com' } : null,
+        };
+      })
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  async updateSquadComplaint(id: string, updates: {
+    status?: string;
+    assignedCoordinatorId?: string | null;
+    coordinatorInstructions?: string | null;
+    actionTakenType?: string;
+    resolutionNote?: string | null;
+    internalAdminNotes?: string | null;
+  }) {
+    this.assertCanExecute();
+    const changes: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (updates.status !== undefined) {
+      changes.status = updates.status;
+      if (updates.status === 'resolved') {
+        changes.resolved_at = new Date().toISOString();
+      }
+    }
+    if (updates.assignedCoordinatorId !== undefined) changes.assigned_coordinator_id = updates.assignedCoordinatorId;
+    if (updates.coordinatorInstructions !== undefined) changes.coordinator_instructions = updates.coordinatorInstructions;
+    if (updates.actionTakenType !== undefined) changes.action_taken_type = updates.actionTakenType;
+    if (updates.resolutionNote !== undefined) changes.resolution_note = updates.resolutionNote;
+    if (updates.internalAdminNotes !== undefined) changes.internal_admin_notes = updates.internalAdminNotes;
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('squad_complaints')
+        .update(changes)
+        .eq('id', id)
+        .select()
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const complaint = mockStorage.squadComplaints.find((c: any) => c.id === id) as any;
+    if (complaint) {
+      Object.assign(complaint, changes);
+    }
+    return complaint || null;
+  }
+
+  async recordCoordinatorAction(params: {
+    editionSlug: string;
+    coordinatorId: string;
+    adminId: string;
+    actionType: string;
+    reason: string;
+    complaintId?: string;
+    newZone?: string;
+    metadata?: Record<string, unknown>;
+  }) {
+    this.assertCanExecute();
+    const record = {
+      edition_slug: params.editionSlug,
+      coordinator_id: params.coordinatorId,
+      admin_id: params.adminId,
+      action_type: params.actionType,
+      reason: params.reason,
+      complaint_id: params.complaintId || null,
+      new_zone: params.newZone || null,
+      metadata: params.metadata || {},
+    };
+
+    if (params.actionType === 'revoke_operations') {
+      await this.setCoordinatorCapabilities(params.coordinatorId, { canManageOperations: false, canManageContent: false });
+    }
+
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client
+        .from('coordinator_actions')
+        .insert(record)
+        .select()
+        .single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const action = {
+      id: `coord_act_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      ...record,
+      created_at: new Date().toISOString(),
+    };
+    mockStorage.coordinatorActions.push(action);
+    return action;
+  }
+
+  async listCoordinatorActions(editionSlug: string, coordinatorId?: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      let query = this.client
+        .from('coordinator_actions')
+        .select(`
+          *,
+          coordinator:profiles!coordinator_id(id, full_name, email),
+          admin:profiles!admin_id(id, full_name, email),
+          complaint:squad_complaints!complaint_id(id, title, category, severity)
+        `)
+        .eq('edition_slug', editionSlug)
+        .order('created_at', { ascending: false });
+      if (coordinatorId) query = query.eq('coordinator_id', coordinatorId);
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      return data || [];
+    }
+    return mockStorage.coordinatorActions
+      .filter((a: any) => {
+        if (a.edition_slug !== editionSlug) return false;
+        if (coordinatorId && a.coordinator_id !== coordinatorId) return false;
+        return true;
+      })
+      .map((a: any) => ({
+        ...a,
+        coordinator: { id: a.coordinator_id, full_name: 'Coordinator', email: 'coord@example.com' },
+        admin: { id: a.admin_id, full_name: 'Admin', email: 'admin@example.com' },
+        complaint: a.complaint_id ? { id: a.complaint_id, title: 'Sample Complaint', category: 'coordinator_conduct', severity: 'high' } : null,
+      }))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
   }
 
   // ==========================================================================

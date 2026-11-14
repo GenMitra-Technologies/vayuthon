@@ -8,6 +8,7 @@ import {
   SubmitProjectInputSchema,
   SubmitPresentationRankingSchema,
   CreateMentorTicketSchema,
+  CreateSquadComplaintSchema,
   UpdateParticipantInputSchema,
   AddParticipantInputSchema,
 } from '../types/index.ts';
@@ -909,5 +910,48 @@ squadRouter.get('/receipt', async (c) => {
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);
   }
+});
+
+// --- Squad Complaints & Concerns ---
+squadRouter.post('/complaints', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const team = await db.getTeamForUser(user.id, user.email, 'id, team_name, table_number');
+  if (!team) return c.json({ success: false, error: 'You must be part of a registered squad to submit a concern.' }, 403);
+
+  let body: any;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const parsed = CreateSquadComplaintSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Invalid complaint details.' }, 400);
+  }
+
+  const complaint = await db.createSquadComplaint({
+    editionSlug: c.env.EDITION_SLUG || '2026',
+    teamId: team.id,
+    submittedBy: user.id,
+    category: parsed.data.category,
+    severity: parsed.data.severity,
+    title: parsed.data.title,
+    description: parsed.data.description,
+    zoneOrTable: parsed.data.zoneOrTable || team.table_number || '',
+  });
+
+  return c.json({ success: true, complaint }, 201);
+});
+
+squadRouter.get('/complaints', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const team = await db.getTeamForUser(user.id, user.email, 'id');
+  if (!team) return c.json({ success: false, error: 'Squad not found' }, 404);
+
+  const complaints = await db.getSquadComplaints(team.id);
+  return c.json({ success: true, complaints });
 });
 

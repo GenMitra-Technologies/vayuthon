@@ -16,6 +16,7 @@ import AdminRedemptionsPanel from './admin/AdminRedemptionsPanel';
 import AdminLeaderboardPanel from './admin/AdminLeaderboardPanel';
 import AdminFeedbackPanel from './admin/AdminFeedbackPanel';
 import AdminReferralsPanel from './admin/AdminReferralsPanel';
+import AdminComplaintsPanel from './admin/AdminComplaintsPanel';
 
 interface Participant {
   name: string;
@@ -361,6 +362,12 @@ export default function AdminPanel({
       tag: 'EVENT COORDINATION',
       title: 'Coordinator Tasks & Incidents',
       subtitle: 'Assign tasks to coordinators, check progress, and address issues on the floor.',
+      showExport: false,
+    },
+    complaints: {
+      tag: 'CONTROL DESK',
+      title: 'Squad Complaints & Coordinator Actions',
+      subtitle: 'Triage reported concerns, assign floor coordinators, and log administrative/disciplinary actions.',
       showExport: false,
     },
     schedule: {
@@ -1493,6 +1500,7 @@ export default function AdminPanel({
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'payments' && <AdminPaymentsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'coordinatorOps' && <AdminCoordinatorOperationsPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'complaints' && <AdminComplaintsPanel apiBase={apiBase} token={token || ''} />}
 
       {/* SUBVIEW 4: SCHEDULE ITINERARY */}
       {activeSubView === 'schedule' && <AdminSchedulePanel apiBase={apiBase} token={token || ''} />}

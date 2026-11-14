@@ -516,6 +516,74 @@ export const CertifyDeliberationSchema = z.object({
 export type CertifyDeliberationInput = z.infer<typeof CertifyDeliberationSchema>;
 
 // ============================================================================
+// Squad Complaints & Coordinator Actions Schemas
+// ============================================================================
+export const COMPLAINT_CATEGORIES = [
+  'facility_power',
+  'wifi_connectivity',
+  'mentorship',
+  'food_refreshments',
+  'coordinator_conduct',
+  'judging_schedule',
+  'safety_conduct',
+  'other',
+] as const;
+export type ComplaintCategory = typeof COMPLAINT_CATEGORIES[number];
+
+export const COMPLAINT_SEVERITIES = ['low', 'medium', 'high', 'critical'] as const;
+export type ComplaintSeverity = typeof COMPLAINT_SEVERITIES[number];
+
+export const COMPLAINT_STATUSES = ['open', 'assigned', 'in_progress', 'resolved', 'escalated'] as const;
+export type ComplaintStatus = typeof COMPLAINT_STATUSES[number];
+
+export const COMPLAINT_ACTION_TYPES = [
+  'none',
+  'issue_resolved',
+  'coordinator_warned',
+  'coordinator_reassigned',
+  'coordinator_privileges_revoked',
+  'false_alarm',
+] as const;
+export type ComplaintActionType = typeof COMPLAINT_ACTION_TYPES[number];
+
+export const CreateSquadComplaintSchema = z.object({
+  category: z.enum(COMPLAINT_CATEGORIES),
+  severity: z.enum(COMPLAINT_SEVERITIES).default('medium'),
+  title: z.string().trim().min(3).max(160),
+  description: z.string().trim().min(10).max(2000),
+  zoneOrTable: z.string().trim().max(100).optional().default(''),
+});
+export type CreateSquadComplaintInput = z.infer<typeof CreateSquadComplaintSchema>;
+
+export const UpdateSquadComplaintSchema = z.object({
+  status: z.enum(COMPLAINT_STATUSES).optional(),
+  assignedCoordinatorId: z.string().nullable().optional(),
+  coordinatorInstructions: z.string().trim().max(1500).nullable().optional(),
+  actionTakenType: z.enum(COMPLAINT_ACTION_TYPES).optional(),
+  resolutionNote: z.string().trim().max(1500).nullable().optional(),
+  internalAdminNotes: z.string().trim().max(2000).nullable().optional(),
+});
+export type UpdateSquadComplaintInput = z.infer<typeof UpdateSquadComplaintSchema>;
+
+export const COORDINATOR_ACTION_TYPES = [
+  'warning',
+  'reassign_zone',
+  'revoke_operations',
+  'role_downgrade',
+  'deactivate',
+] as const;
+export type CoordinatorActionType = typeof COORDINATOR_ACTION_TYPES[number];
+
+export const RecordCoordinatorActionSchema = z.object({
+  actionType: z.enum(COORDINATOR_ACTION_TYPES),
+  reason: z.string().trim().min(5).max(1500),
+  complaintId: z.string().optional(),
+  newZone: z.string().trim().max(100).optional(),
+  metadata: z.record(z.unknown()).optional(),
+});
+export type RecordCoordinatorActionInput = z.infer<typeof RecordCoordinatorActionSchema>;
+
+// ============================================================================
 // College vs College Leaderboard Schemas
 // ============================================================================
 

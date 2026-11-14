@@ -152,6 +152,7 @@ export type DashboardSection =
   | 'payment'
   | 'referrals'
   | 'checkinPass'
+  | 'complaints'
   | 'network'
   | 'register'
   | 'deliverables'
@@ -184,6 +185,7 @@ export type DashboardTab = DashboardSection; // Backwards-compatible alias
 export type AdminSubView =
   | 'dashboard'
   | 'squads'
+  | 'complaints'
   | 'feedback'
   | 'leaderboard'
   | 'users'
@@ -203,6 +205,67 @@ export type AdminSubView =
   | 'redemptions'
   | 'credentials'
   | 'referrals';
+
+export interface SquadComplaint {
+  id: string;
+  category: string;
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  title: string;
+  description: string;
+  zone_or_table: string;
+  status: 'open' | 'assigned' | 'in_progress' | 'resolved' | 'escalated';
+  action_taken_type?: string | null;
+  resolution_note?: string | null;
+  internal_admin_notes?: string | null;
+  coordinator_instructions?: string | null;
+  assigned_coordinator_id?: string | null;
+  created_at: string;
+  updated_at: string;
+  resolved_at?: string | null;
+  assigned_coordinator?: {
+    id: string;
+    full_name: string;
+    email?: string;
+  } | null;
+  team?: {
+    id: string;
+    team_name: string;
+    table_number?: string;
+  };
+  complainant?: {
+    id: string;
+    full_name: string;
+    email: string;
+    phone?: string;
+  };
+}
+
+export interface CoordinatorActionRecord {
+  id: string;
+  coordinator_id: string;
+  admin_id: string;
+  action_type: 'warning' | 'reassign_zone' | 'revoke_operations' | 'role_downgrade' | 'deactivate';
+  reason: string;
+  complaint_id?: string | null;
+  new_zone?: string | null;
+  created_at: string;
+  coordinator?: {
+    id: string;
+    full_name: string;
+    email: string;
+  };
+  admin?: {
+    id: string;
+    full_name: string;
+    email: string;
+  };
+  complaint?: {
+    id: string;
+    title: string;
+    category: string;
+    severity: string;
+  } | null;
+}
 
 export interface StatusNotification {
   type: 'success' | 'error';
