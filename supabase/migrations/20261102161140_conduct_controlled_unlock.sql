@@ -27,7 +27,6 @@ end $$;
 revoke all on function public.guard_conduct_settings_changes() from public,anon,authenticated;
 create trigger conduct_settings_controlled_changes before update on public.conduct_settings
 for each row execute function public.guard_conduct_settings_changes();
-
 create function public.unlock_conduct(p_edition text,p_actor uuid,p_reason text,p_revision integer)
 returns jsonb language plpgsql security invoker set search_path='' as $$
 declare s public.conduct_settings;
@@ -46,7 +45,6 @@ begin
 end $$;
 revoke all on function public.unlock_conduct(text,uuid,text,integer) from public,anon,authenticated;
 grant execute on function public.unlock_conduct(text,uuid,text,integer) to service_role;
-
 -- Use upserts so a permitted preview-weight edit cannot delete rubric rows
 -- referenced by existing marks. The trigger prevents retrospective score changes.
 -- Serialised automatic replays preserve the first recorded outcome.

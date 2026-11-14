@@ -6,7 +6,6 @@
 -- Enable required extensions
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
-
 -- ----------------------------------------------------------------------------
 -- 1. Operational Event Configuration
 -- All changeable operational parameters stored here (no hardcoded application logic)
@@ -46,7 +45,7 @@ CREATE TABLE IF NOT EXISTS public.event_config (
     eligibility_summary TEXT NOT NULL DEFAULT 'Open to undergraduate, postgraduate, and diploma students from recognized institutions across India. Inter-college teams permitted.',
     
     -- Fee Configuration (Configurable amount & unit)
-    registration_fee NUMERIC(10, 2) NOT NULL DEFAULT 499.00,
+    registration_fee NUMERIC(10, 2) NOT NULL DEFAULT 999.00,
     fee_unit TEXT NOT NULL DEFAULT 'per_team' CHECK (fee_unit IN ('per_team', 'per_participant')),
     currency TEXT NOT NULL DEFAULT 'INR',
     
@@ -70,7 +69,6 @@ CREATE TABLE IF NOT EXISTS public.event_config (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 -- ----------------------------------------------------------------------------
 -- 2. Optional Inspiration Areas
 -- Strictly optional exploration prompts, NOT mandatory tracks
@@ -86,7 +84,6 @@ CREATE TABLE IF NOT EXISTS public.inspiration_areas (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE(edition_slug, spark_number)
 );
-
 -- ----------------------------------------------------------------------------
 -- 3. Teams (Captain-Created Team Entity)
 -- ----------------------------------------------------------------------------
@@ -125,7 +122,6 @@ CREATE TABLE IF NOT EXISTS public.teams (
     
     UNIQUE(edition_slug, team_name)
 );
-
 -- ----------------------------------------------------------------------------
 -- 4. Participants (All Squad Members Created Atomically with Team)
 -- ----------------------------------------------------------------------------
@@ -150,7 +146,6 @@ CREATE TABLE IF NOT EXISTS public.participants (
     -- Prevent duplicate participants in the same edition
     UNIQUE(edition_slug, email)
 );
-
 -- ----------------------------------------------------------------------------
 -- 5. Payments (Idempotent Provider Transactions)
 -- ----------------------------------------------------------------------------
@@ -179,7 +174,6 @@ CREATE TABLE IF NOT EXISTS public.payments (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 -- ----------------------------------------------------------------------------
 -- 6. Indexes for High-Velocity Queries & Integrity
 -- ----------------------------------------------------------------------------
@@ -188,7 +182,6 @@ CREATE INDEX IF NOT EXISTS idx_participants_team ON public.participants(team_id)
 CREATE INDEX IF NOT EXISTS idx_participants_email ON public.participants(edition_slug, email);
 CREATE INDEX IF NOT EXISTS idx_payments_team ON public.payments(team_id);
 CREATE INDEX IF NOT EXISTS idx_payments_order ON public.payments(order_id);
-
 -- ----------------------------------------------------------------------------
 -- 7. Atomic Team & Participant Registration Function
 -- Ensures team, all 1-5 members, and pending payment are written atomically
@@ -357,7 +350,6 @@ BEGIN
     );
 END;
 $$;
-
 -- ----------------------------------------------------------------------------
 -- Explicit Function Permission Hardening:
 -- Revoke execution from anonymous/public users; restrict to service_role
@@ -365,7 +357,6 @@ $$;
 REVOKE ALL ON FUNCTION public.create_team_with_participants(
     TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, JSONB, NUMERIC, TEXT, TEXT
 ) FROM PUBLIC, anon, authenticated;
-
 -- Grant execution strictly to the backend service role
 DO $$
 BEGIN
@@ -373,7 +364,6 @@ BEGIN
         EXECUTE 'GRANT EXECUTE ON FUNCTION public.create_team_with_participants(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, JSONB, NUMERIC, TEXT, TEXT) TO service_role';
     END IF;
 END $$;
-
 -- ----------------------------------------------------------------------------
 -- 8. Row Level Security (RLS) & Grant Hardening
 -- ----------------------------------------------------------------------------
@@ -382,17 +372,14 @@ ALTER TABLE public.inspiration_areas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.participants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
-
 -- Revoke schema creation privileges from public and unprivileged roles
 REVOKE CREATE ON SCHEMA public FROM PUBLIC, anon, authenticated;
-
 -- Revoke default broad permissions
 REVOKE ALL ON public.event_config FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.inspiration_areas FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.teams FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.participants FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.payments FROM PUBLIC, anon, authenticated;
-
 -- ----------------------------------------------------------------------------
 -- Terminal State Protection Trigger
 -- Prevents refunded, cancelled, or failed payments from reverting to success
@@ -406,13 +393,11 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
-
 DROP TRIGGER IF EXISTS trg_protect_terminal_payment_state ON public.payments;
 CREATE TRIGGER trg_protect_terminal_payment_state
     BEFORE UPDATE OF status ON public.payments
     FOR EACH ROW
     EXECUTE FUNCTION public.protect_terminal_payment_state();
-
 -- Grant minimal necessary reads to public roles
 DO $$
 BEGIN
@@ -428,34 +413,27 @@ BEGIN
         EXECUTE 'GRANT ALL ON public.payments TO service_role';
     END IF;
 END $$;
-
 -- Public can read active event configuration and inspiration areas
 CREATE POLICY "Public read event_config" 
     ON public.event_config FOR SELECT 
     USING (true);
-
 CREATE POLICY "Public read inspiration_areas" 
     ON public.inspiration_areas FOR SELECT 
     USING (is_active = true);
-
 -- Captain can view their own team when authenticated
 CREATE POLICY "Captains view own team" 
     ON public.teams FOR SELECT 
     USING (captain_email = auth.jwt()->>'email');
-
 -- Service role full access for backend API
 CREATE POLICY "Service role full access teams" 
     ON public.teams FOR ALL 
     USING (auth.role() = 'service_role');
-
 CREATE POLICY "Service role full access participants" 
     ON public.participants FOR ALL 
     USING (auth.role() = 'service_role');
-
 CREATE POLICY "Service role full access payments" 
     ON public.payments FOR ALL 
     USING (auth.role() = 'service_role');
-
 CREATE POLICY "Service role full access config" 
     ON public.event_config FOR ALL 
     USING (auth.role() = 'service_role');

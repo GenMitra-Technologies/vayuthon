@@ -2,10 +2,8 @@
 ALTER TABLE public.event_config
   ADD COLUMN squad_registration_limit integer
   CONSTRAINT event_config_squad_registration_limit_positive CHECK (squad_registration_limit > 0);
-
 CREATE INDEX teams_confirmed_capacity_idx ON public.teams (edition_slug)
   WHERE status IN ('confirmed', 'checked_in');
-
 -- Check the current count inside the INSERT transaction, including direct/RPC writes.
 -- Confirmation updates intentionally remain valid for payments already in progress.
 CREATE FUNCTION public.guard_squad_registration_capacity() RETURNS trigger

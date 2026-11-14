@@ -1,5 +1,4 @@
 BEGIN;
-
 -- Accept the new complete rating set while retaining legacy records and clients.
 CREATE OR REPLACE FUNCTION public.is_valid_event_feedback_category_ratings(p_ratings jsonb)
 RETURNS boolean
@@ -22,7 +21,6 @@ LANGUAGE sql IMMUTABLE STRICT SECURITY INVOKER SET search_path = '' AS $$
 $$;
 REVOKE ALL ON FUNCTION public.is_valid_event_feedback_category_ratings(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.is_valid_event_feedback_category_ratings(jsonb) TO service_role;
-
 CREATE OR REPLACE FUNCTION public.event_feedback_stats(p_edition_slug text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
   WITH categories(key) AS (
@@ -54,5 +52,4 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
 $$;
 REVOKE ALL ON FUNCTION public.event_feedback_stats(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.event_feedback_stats(text) TO service_role;
-
 COMMIT;

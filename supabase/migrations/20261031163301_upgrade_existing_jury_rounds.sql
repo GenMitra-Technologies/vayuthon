@@ -86,7 +86,6 @@ GRANT SELECT,INSERT,DELETE ON public.jury_finalists TO service_role;
 GRANT SELECT,INSERT ON public.jury_round_events TO service_role;
 -- All score writes go through the Worker; old direct-client policies cannot bypass round controls.
 REVOKE ALL ON public.evaluations, public.jury_deliberations, public.jury_deliberation_votes, public.podium_locks FROM PUBLIC,anon,authenticated;
-
 CREATE OR REPLACE FUNCTION public.guard_round_evaluation() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE r public.jury_rounds; t public.teams; phase text;
 BEGIN
@@ -115,7 +114,6 @@ BEGIN
 END $$;
 DROP TRIGGER IF EXISTS guard_round_evaluation ON public.evaluations;
 CREATE TRIGGER guard_round_evaluation BEFORE INSERT OR UPDATE ON public.evaluations FOR EACH ROW EXECUTE FUNCTION public.guard_round_evaluation();
-
 CREATE OR REPLACE FUNCTION public.jury_round_action(p_edition text,p_actor text,p_action text,p_payload jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE f public.jury_rounds; fin public.jury_rounds; reason text:=btrim(coalesce(p_payload->>'reason','')); ids uuid[]; panel uuid[]; v_kind text:=p_payload->>'kind'; v_lock public.podium_locks; v_session public.jury_deliberations; v_expected jsonb; v_actor uuid; v_min integer:=coalesce((p_payload->>'minReviews')::int,2);
 BEGIN

@@ -1,5 +1,4 @@
 BEGIN;
-
 CREATE FUNCTION public.is_valid_event_feedback_category_ratings(p_ratings jsonb)
 RETURNS boolean
 LANGUAGE sql IMMUTABLE STRICT SECURITY INVOKER SET search_path = '' AS $$
@@ -16,21 +15,17 @@ LANGUAGE sql IMMUTABLE STRICT SECURITY INVOKER SET search_path = '' AS $$
 $$;
 REVOKE ALL ON FUNCTION public.is_valid_event_feedback_category_ratings(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.is_valid_event_feedback_category_ratings(jsonb) TO service_role;
-
 ALTER TABLE public.event_feedback
   ADD COLUMN category_ratings jsonb NOT NULL DEFAULT '{}'::jsonb;
-
 UPDATE public.event_feedback
 SET category_ratings = jsonb_build_object(category, rating)
 WHERE category <> 'all_categories';
-
 ALTER TABLE public.event_feedback
   DROP CONSTRAINT event_feedback_category_check,
   ADD CONSTRAINT event_feedback_category_check
     CHECK (category IN ('event_experience', 'registration', 'website_issue', 'suggestion', 'other', 'all_categories')),
   ADD CONSTRAINT event_feedback_category_ratings_check
     CHECK (public.is_valid_event_feedback_category_ratings(category_ratings));
-
 CREATE OR REPLACE FUNCTION public.event_feedback_stats(p_edition_slug text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
   WITH scores AS (
@@ -66,5 +61,4 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
 $$;
 REVOKE ALL ON FUNCTION public.event_feedback_stats(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.event_feedback_stats(text) TO service_role;
-
 COMMIT;

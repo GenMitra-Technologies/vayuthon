@@ -4,4 +4,4 @@ DROP TRIGGER IF EXISTS participants_enforce_minor_age ON public.participants;
 DROP FUNCTION IF EXISTS public.enforce_minor_age_on_event_date();
 ALTER TABLE public.participants ADD COLUMN IF NOT EXISTS under13_flagged_at timestamptz;
 ALTER TABLE public.participants ALTER COLUMN guardian_confirmation_status SET DEFAULT 'not_required';
--- Historical guardian columns intentionally remain for retention/purge; new code does not read or write them.
+-- Historical guardian columns intentionally remain for retention/purge; new code does not read or write them.;

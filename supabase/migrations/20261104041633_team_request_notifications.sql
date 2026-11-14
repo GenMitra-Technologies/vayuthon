@@ -69,6 +69,5 @@ BEGIN
 
   RETURN jsonb_build_object('notifications', result);
 END $$;
-
 REVOKE ALL ON FUNCTION public.team_pending_notifications(uuid,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.team_pending_notifications(uuid,text) TO service_role;

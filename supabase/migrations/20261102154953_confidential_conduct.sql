@@ -53,7 +53,6 @@ create table public.conduct_audit (
   details jsonb not null,
   created_at timestamptz not null default now()
 );
-
 alter table public.conduct_settings enable row level security;
 alter table public.conduct_rubric_items enable row level security;
 alter table public.conduct_reason_codes enable row level security;
@@ -62,7 +61,6 @@ alter table public.conduct_audit enable row level security;
 revoke all on public.conduct_settings,public.conduct_rubric_items,public.conduct_reason_codes,public.conduct_marks,public.conduct_audit from public,anon,authenticated;
 grant select,insert,update,delete on public.conduct_settings,public.conduct_rubric_items,public.conduct_reason_codes,public.conduct_marks,public.conduct_audit to service_role;
 grant usage,select on sequence public.conduct_audit_id_seq to service_role;
-
 -- Service-only, security invoker. A settings row lock serialises configuration,
 -- marking and corrections; void-and-replace commits as one transaction.
 create function public.write_conduct(p_edition text,p_actor text,p_action text,p_payload jsonb,p_revision integer)

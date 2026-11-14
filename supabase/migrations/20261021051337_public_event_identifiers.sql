@@ -7,15 +7,12 @@ CREATE TABLE IF NOT EXISTS public.event_identifier_sequences (
   last_number BIGINT NOT NULL DEFAULT 0 CHECK (last_number >= 0),
   PRIMARY KEY (edition_slug, entity_code)
 );
-
 ALTER TABLE public.event_identifier_sequences ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.event_identifier_sequences FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.event_identifier_sequences TO service_role;
-
 ALTER TABLE public.teams ADD COLUMN IF NOT EXISTS public_id TEXT;
 ALTER TABLE public.visitors ADD COLUMN IF NOT EXISTS public_id TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS public_id TEXT;
-
 CREATE OR REPLACE FUNCTION public.allocate_event_identifier(
   p_edition_slug TEXT,
   p_entity_code TEXT
@@ -45,7 +42,6 @@ BEGIN
   RETURN 'VAYU' || right(v_year::TEXT, 2) || '-' || p_entity_code || '-' || lpad(v_number::TEXT, 4, '0');
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.assign_team_public_id()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -58,7 +54,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.assign_visitor_public_id()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -71,7 +66,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.assign_profile_public_id()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -109,22 +103,18 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS assign_team_public_id ON public.teams;
 CREATE TRIGGER assign_team_public_id
   BEFORE INSERT ON public.teams
   FOR EACH ROW EXECUTE FUNCTION public.assign_team_public_id();
-
 DROP TRIGGER IF EXISTS assign_visitor_public_id ON public.visitors;
 CREATE TRIGGER assign_visitor_public_id
   BEFORE INSERT ON public.visitors
   FOR EACH ROW EXECUTE FUNCTION public.assign_visitor_public_id();
-
 DROP TRIGGER IF EXISTS assign_profile_public_id ON public.profiles;
 CREATE TRIGGER assign_profile_public_id
   BEFORE INSERT ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION public.assign_profile_public_id();
-
 -- Backfill existing records deterministically before enforcing uniqueness.
 WITH ranked AS (
   SELECT t.id, e.year, row_number() OVER (PARTITION BY t.edition_slug ORDER BY t.created_at, t.id) AS sequence_number
@@ -136,7 +126,6 @@ UPDATE public.teams t
 SET public_id = 'VAYU' || right(r.year::TEXT, 2) || '-SQ-' || lpad(r.sequence_number::TEXT, 4, '0')
 FROM ranked r
 WHERE t.id = r.id;
-
 WITH ranked AS (
   SELECT v.id, e.year, row_number() OVER (PARTITION BY v.edition_slug ORDER BY v.checked_in_at, v.id) AS sequence_number
   FROM public.visitors v
@@ -147,7 +136,6 @@ UPDATE public.visitors v
 SET public_id = 'VAYU' || right(r.year::TEXT, 2) || '-VS-' || lpad(r.sequence_number::TEXT, 4, '0')
 FROM ranked r
 WHERE v.id = r.id;
-
 WITH ranked AS (
   SELECT p.id, e.year,
     CASE p.role::TEXT
@@ -164,15 +152,12 @@ UPDATE public.profiles p
 SET public_id = 'VAYU' || right(r.year::TEXT, 2) || '-' || r.entity_code || '-' || lpad(r.sequence_number::TEXT, 4, '0')
 FROM ranked r
 WHERE p.id = r.id;
-
 INSERT INTO public.event_identifier_sequences (edition_slug, entity_code, last_number)
 SELECT edition_slug, 'SQ', count(*) FROM public.teams GROUP BY edition_slug
 ON CONFLICT (edition_slug, entity_code) DO UPDATE SET last_number = EXCLUDED.last_number;
-
 INSERT INTO public.event_identifier_sequences (edition_slug, entity_code, last_number)
 SELECT edition_slug, 'VS', count(*) FROM public.visitors GROUP BY edition_slug
 ON CONFLICT (edition_slug, entity_code) DO UPDATE SET last_number = EXCLUDED.last_number;
-
 INSERT INTO public.event_identifier_sequences (edition_slug, entity_code, last_number)
 SELECT e.edition_slug, r.entity_code, r.total
 FROM (
@@ -187,13 +172,11 @@ FROM (
 ) r
 CROSS JOIN LATERAL (SELECT edition_slug FROM public.event_config ORDER BY year DESC LIMIT 1) e
 ON CONFLICT (edition_slug, entity_code) DO UPDATE SET last_number = EXCLUDED.last_number;
-
 ALTER TABLE public.teams ALTER COLUMN public_id SET NOT NULL;
 ALTER TABLE public.visitors ALTER COLUMN public_id SET NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_public_id ON public.teams(public_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_visitors_public_id ON public.visitors(public_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_public_id ON public.profiles(public_id) WHERE public_id IS NOT NULL;
-
 -- The onboarder home receives only aggregate counters and two five-item lists.
 CREATE OR REPLACE FUNCTION public.get_onboarder_overview(p_edition_slug TEXT)
 RETURNS JSONB
@@ -225,7 +208,6 @@ AS $$
     ) v), '[]'::JSONB)
   );
 $$;
-
 REVOKE ALL ON FUNCTION public.allocate_event_identifier(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.assign_team_public_id() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.assign_visitor_public_id() FROM PUBLIC, anon, authenticated;

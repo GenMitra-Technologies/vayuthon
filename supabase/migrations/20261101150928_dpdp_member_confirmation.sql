@@ -9,7 +9,6 @@ ALTER TABLE public.participants
 ALTER TABLE public.teams ADD COLUMN captain_registration_ip_hash text, ADD COLUMN captain_registration_user_agent_hash text;
 -- Existing participants deliberately remain pending until they confirm current notice.
 CREATE INDEX participants_confirmation_pending ON public.participants(team_id) WHERE confirmation_status='pending';
-
 CREATE FUNCTION public.confirm_participant_consent(p_participant_id uuid,p_token_hash text,p_verification text,p_choices jsonb,p_method text,p_recorded_by uuid,p_user_id uuid,p_ip_hash text,p_user_agent_hash text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE p public.participants; squad public.teams; events jsonb; v_id uuid; BEGIN

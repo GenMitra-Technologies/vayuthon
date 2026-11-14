@@ -17,7 +17,6 @@ BEGIN
         );
     END IF;
 END $$;
-
 -- 2. User Profiles Table (Linked to Supabase auth.users)
 CREATE TABLE IF NOT EXISTS public.profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -31,21 +30,16 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 -- Index for high-speed role queries
 CREATE INDEX IF NOT EXISTS idx_profiles_role ON public.profiles(role);
 CREATE INDEX IF NOT EXISTS idx_profiles_email ON public.profiles(email);
-
 -- 3. Link Teams and Participants to Auth Profiles
 ALTER TABLE public.teams 
     ADD COLUMN IF NOT EXISTS captain_user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL;
-
 ALTER TABLE public.participants 
     ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL;
-
 CREATE INDEX IF NOT EXISTS idx_teams_captain_user ON public.teams(captain_user_id);
 CREATE INDEX IF NOT EXISTS idx_participants_user ON public.participants(user_id);
-
 -- 4. Project Submissions Table
 CREATE TABLE IF NOT EXISTS public.submissions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -70,10 +64,8 @@ CREATE TABLE IF NOT EXISTS public.submissions (
     
     UNIQUE(team_id)
 );
-
 CREATE INDEX IF NOT EXISTS idx_submissions_edition ON public.submissions(edition_slug);
 CREATE INDEX IF NOT EXISTS idx_submissions_status ON public.submissions(status);
-
 -- 5. Judge Evaluations & Scoring Table
 CREATE TABLE IF NOT EXISTS public.evaluations (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -100,10 +92,8 @@ CREATE TABLE IF NOT EXISTS public.evaluations (
     
     UNIQUE(team_id, judge_id)
 );
-
 CREATE INDEX IF NOT EXISTS idx_evaluations_team ON public.evaluations(team_id);
 CREATE INDEX IF NOT EXISTS idx_evaluations_judge ON public.evaluations(judge_id);
-
 -- 6. Trigger to automatically provision public.profiles upon auth.users signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
@@ -147,21 +137,17 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
-
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
     AFTER INSERT ON auth.users
     FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
-
 -- 7. Row Level Security (RLS) Configuration
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.submissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.evaluations ENABLE ROW LEVEL SECURITY;
-
 REVOKE ALL ON public.profiles FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.submissions FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.evaluations FROM PUBLIC, anon, authenticated;
-
 -- Service Role full access
 DO $$
 BEGIN
@@ -179,7 +165,6 @@ BEGIN
         EXECUTE 'GRANT SELECT ON public.profiles TO anon';
     END IF;
 END $$;
-
 -- Policies for Profiles:
 DROP POLICY IF EXISTS "Users can read own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
@@ -187,13 +172,11 @@ CREATE POLICY "Users can read own profile"
     ON public.profiles FOR SELECT
     TO authenticated
     USING (id = auth.uid());
-
 CREATE POLICY "Users can update own profile"
     ON public.profiles FOR UPDATE
     TO authenticated
     USING (id = auth.uid())
     WITH CHECK (id = auth.uid());
-
 -- Policies for Submissions:
 DROP POLICY IF EXISTS "Captains and members can view own submission" ON public.submissions;
 DROP POLICY IF EXISTS "Captains can create or update submission" ON public.submissions;
@@ -211,7 +194,6 @@ CREATE POLICY "Captains and members can view own submission"
             WHERE p.id = auth.uid() AND p.role IN ('admin', 'judge', 'mentor')
         )
     );
-
 CREATE POLICY "Captains can create or update submission"
     ON public.submissions FOR ALL
     TO authenticated
@@ -222,7 +204,6 @@ CREATE POLICY "Captains can create or update submission"
             AND (t.captain_user_id = auth.uid() OR t.captain_email = (SELECT email FROM public.profiles WHERE id = auth.uid()))
         )
     );
-
 -- Policies for Evaluations:
 DROP POLICY IF EXISTS "Judges can view and manage their evaluations" ON public.evaluations;
 CREATE POLICY "Judges can view and manage their evaluations"

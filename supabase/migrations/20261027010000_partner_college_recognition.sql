@@ -16,10 +16,8 @@ ALTER TABLE colleges
   ADD COLUMN IF NOT EXISTS circular_issued BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS kit_sent BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS coordinator_access_token TEXT DEFAULT gen_random_uuid()::text;
-
 CREATE INDEX IF NOT EXISTS idx_colleges_partner_status ON colleges(partner_status);
 CREATE INDEX IF NOT EXISTS idx_colleges_coordinator_token ON colleges(coordinator_access_token);
-
 -- 2. Extend leaderboard_config with recognition display mode & spotlight
 ALTER TABLE leaderboard_config
   ADD COLUMN IF NOT EXISTS public_display_mode TEXT NOT NULL DEFAULT 'recognition'
@@ -30,7 +28,6 @@ ALTER TABLE leaderboard_config
   ADD COLUMN IF NOT EXISTS spotlight_headline TEXT,
   ADD COLUMN IF NOT EXISTS spotlight_text TEXT,
   ADD COLUMN IF NOT EXISTS spotlight_image_url TEXT;
-
 -- 3. Create award_categories table
 CREATE TABLE IF NOT EXISTS award_categories (
   id TEXT PRIMARY KEY,
@@ -44,10 +41,8 @@ CREATE TABLE IF NOT EXISTS award_categories (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_award_categories_active ON award_categories(active);
 CREATE INDEX IF NOT EXISTS idx_award_categories_display_order ON award_categories(display_order);
-
 -- 4. Create awards table
 CREATE TABLE IF NOT EXISTS awards (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -61,11 +56,9 @@ CREATE TABLE IF NOT EXISTS awards (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE(category_id, college_id)
 );
-
 CREATE INDEX IF NOT EXISTS idx_awards_category ON awards(category_id);
 CREATE INDEX IF NOT EXISTS idx_awards_college ON awards(college_id);
 CREATE INDEX IF NOT EXISTS idx_awards_published ON awards(published);
-
 -- 5. Create event_credibility_content table
 CREATE TABLE IF NOT EXISTS event_credibility_content (
   key TEXT PRIMARY KEY,

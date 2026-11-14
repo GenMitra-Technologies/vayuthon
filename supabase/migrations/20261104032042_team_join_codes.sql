@@ -24,7 +24,6 @@ ALTER TABLE public.team_join_codes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.team_join_requests ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.team_join_codes,public.team_join_requests FROM PUBLIC,anon,authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.team_join_codes,public.team_join_requests TO service_role;
-
 -- All insertion paths (including captain additions and registration) take the
 -- same parent row lock, so simultaneous approvals cannot exceed roster capacity.
 CREATE FUNCTION public.guard_team_roster_capacity() RETURNS trigger
@@ -39,7 +38,6 @@ BEGIN
  RETURN NEW;
 END $$;
 CREATE TRIGGER team_roster_capacity BEFORE INSERT OR UPDATE OF team_id ON public.participants FOR EACH ROW EXECUTE FUNCTION public.guard_team_roster_capacity();
-
 CREATE FUNCTION public.team_join_command(p_actor uuid,p_edition text,p_action text,p_payload jsonb DEFAULT '{}') RETURNS jsonb
 LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE actor public.profiles; squad public.teams; cfg public.event_config; req public.team_join_requests; code_row public.team_join_codes; result jsonb; new_id uuid;

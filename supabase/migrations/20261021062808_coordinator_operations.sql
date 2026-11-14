@@ -18,7 +18,6 @@ CREATE INDEX IF NOT EXISTS idx_coordinator_assignments_assignee_status
   ON public.coordinator_assignments(coordinator_id, status, shift_start);
 CREATE INDEX IF NOT EXISTS idx_coordinator_assignments_edition_status
   ON public.coordinator_assignments(edition_slug, status, created_at DESC);
-
 CREATE TABLE IF NOT EXISTS public.operational_incidents (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   edition_slug TEXT NOT NULL REFERENCES public.event_config(edition_slug) ON DELETE CASCADE,
@@ -37,7 +36,6 @@ CREATE INDEX IF NOT EXISTS idx_operational_incidents_edition_status
   ON public.operational_incidents(edition_slug, status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_operational_incidents_assignee
   ON public.operational_incidents(assigned_to, status, created_at DESC);
-
 ALTER TABLE public.coordinator_assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.operational_incidents ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.coordinator_assignments, public.operational_incidents FROM PUBLIC, anon, authenticated;

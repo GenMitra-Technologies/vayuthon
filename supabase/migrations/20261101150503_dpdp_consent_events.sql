@@ -15,7 +15,6 @@ CREATE VIEW public.current_consent WITH (security_invoker = true) AS
  ORDER BY subject_email,edition_slug,purpose,created_at DESC,id DESC;
 REVOKE ALL ON public.current_consent FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public.current_consent TO service_role;
-
 -- Advisory count only; owner may run manually before applying:
 -- SELECT count(*) FROM public.profiles WHERE share_with_sponsors;
 -- SELECT count(*) FROM public.participants WHERE share_with_sponsors;
@@ -29,7 +28,6 @@ INSERT INTO public.consent_events(subject_email,user_id,edition_slug,purpose,gra
  AND NOT EXISTS(SELECT 1 FROM public.consent_events c WHERE c.subject_email=lower(btrim(p.email)) AND c.edition_slug=e.edition_slug);
 UPDATE public.profiles SET share_with_sponsors=false WHERE share_with_sponsors;
 UPDATE public.participants SET share_with_sponsors=false WHERE share_with_sponsors;
-
 CREATE FUNCTION public.record_consent_events(p_events jsonb) RETURNS void
 LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE e jsonb; v_email text; v_edition text; sharing boolean; BEGIN

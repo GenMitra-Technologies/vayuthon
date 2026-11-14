@@ -22,7 +22,6 @@ CREATE TABLE public.discount_coupons (
   CHECK (discount_type <> 'percent' OR discount_value <= 100),
   CHECK (expires_at IS NULL OR starts_at IS NULL OR expires_at > starts_at)
 );
-
 CREATE TABLE public.discount_coupon_redemptions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   coupon_id uuid NOT NULL REFERENCES public.discount_coupons(id) ON DELETE RESTRICT,
@@ -37,17 +36,14 @@ CREATE TABLE public.discount_coupon_redemptions (
   redeemed_at timestamptz,
   released_at timestamptz
 );
-
 CREATE INDEX discount_coupon_redemptions_coupon_status_idx
   ON public.discount_coupon_redemptions (coupon_id, status);
 CREATE UNIQUE INDEX discount_coupon_one_success_per_team_idx
   ON public.discount_coupon_redemptions (team_id) WHERE status = 'redeemed';
-
 ALTER TABLE public.discount_coupons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.discount_coupon_redemptions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.discount_coupons, public.discount_coupon_redemptions FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.discount_coupons, public.discount_coupon_redemptions TO service_role;
-
 CREATE OR REPLACE FUNCTION public.reserve_discount_coupon(
   p_edition_slug text, p_code text, p_email text, p_team_name text,
   p_order_id text, p_original_amount numeric, p_team_id uuid DEFAULT NULL, p_coupon_id uuid DEFAULT NULL
@@ -80,7 +76,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.reserve_discount_coupon(text,text,text,text,text,numeric,uuid,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reserve_discount_coupon(text,text,text,text,text,numeric,uuid,uuid) TO service_role;
-
 CREATE OR REPLACE FUNCTION public.attach_discount_coupon_reservation(p_reservation_id text, p_team_id uuid, p_order_id text)
 RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 BEGIN
@@ -91,7 +86,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.attach_discount_coupon_reservation(text,uuid,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.attach_discount_coupon_reservation(text,uuid,text) TO service_role;
-
 CREATE OR REPLACE FUNCTION public.redeem_discount_coupon_for_payment(p_order_id text)
 RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 BEGIN

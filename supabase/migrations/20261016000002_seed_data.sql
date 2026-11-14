@@ -55,7 +55,7 @@ INSERT INTO public.event_config (
     5,
     true,
     'Open to undergraduate, postgraduate, and diploma students from recognized universities across India. Inter-college and multidisciplinary squads encouraged.',
-    499.00, -- Confirmed: ₹499 per team (49900 paise)
+    999.00, -- Confirmed: ₹999 per team (99900 paise)
     'per_team',
     'INR',
     'in_person',
@@ -86,7 +86,6 @@ INSERT INTO public.event_config (
     total_prize_pool = EXCLUDED.total_prize_pool,
     prize_status = EXCLUDED.prize_status,
     updated_at = NOW();
-
 -- ----------------------------------------------------------------------------
 -- Seed the 10 Optional Inspiration Sparks
 -- Explicitly tagged as inspiration only, NOT mandatory tracks

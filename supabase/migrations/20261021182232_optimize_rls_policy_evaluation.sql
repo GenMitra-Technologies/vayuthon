@@ -4,13 +4,11 @@ CREATE POLICY "Captains view own team"
   ON public.teams FOR SELECT
   TO authenticated
   USING (captain_email = (SELECT (auth.jwt()->>'email')));
-
 -- The former FOR ALL policy also applied to SELECT, overlapping the richer
 -- read policy for captains, judges, mentors and administrators. Split writes
 -- into explicit actions to preserve ownership checks without duplicate SELECT
 -- policy evaluation.
 DROP POLICY IF EXISTS "Captains can create or update submission" ON public.submissions;
-
 CREATE POLICY "Captains can create submissions"
   ON public.submissions FOR INSERT
   TO authenticated
@@ -29,7 +27,6 @@ CREATE POLICY "Captains can create submissions"
         )
     )
   );
-
 CREATE POLICY "Captains can update own submission"
   ON public.submissions FOR UPDATE
   TO authenticated
@@ -63,7 +60,6 @@ CREATE POLICY "Captains can update own submission"
         )
     )
   );
-
 CREATE POLICY "Captains can delete own submission"
   ON public.submissions FOR DELETE
   TO authenticated

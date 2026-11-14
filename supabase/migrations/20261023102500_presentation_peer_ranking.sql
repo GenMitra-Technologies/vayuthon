@@ -16,7 +16,6 @@ ALTER TABLE public.event_config
       { "key": "overall", "label": "Overall Project Rating", "max": 10 }
     ]
   }'::jsonb;
-
 CREATE TABLE IF NOT EXISTS public.squad_presentation_rankings (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     edition_slug TEXT NOT NULL REFERENCES public.event_config(edition_slug) ON DELETE CASCADE,
@@ -34,14 +33,12 @@ CREATE TABLE IF NOT EXISTS public.squad_presentation_rankings (
     -- Participant cannot rank their own squad's project
     CONSTRAINT chk_no_self_ranking CHECK (presenting_team_id <> ranking_team_id)
 );
-
 CREATE INDEX IF NOT EXISTS idx_presentation_rankings_presenting 
   ON public.squad_presentation_rankings(presenting_team_id);
 CREATE INDEX IF NOT EXISTS idx_presentation_rankings_user 
   ON public.squad_presentation_rankings(ranking_user_id);
 CREATE INDEX IF NOT EXISTS idx_presentation_rankings_edition 
   ON public.squad_presentation_rankings(edition_slug);
-
 ALTER TABLE public.squad_presentation_rankings ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.squad_presentation_rankings FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.squad_presentation_rankings TO service_role;

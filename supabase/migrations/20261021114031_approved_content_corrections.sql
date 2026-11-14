@@ -7,7 +7,6 @@ ALTER TABLE public.event_config
     CHECK (date_status IN ('planned', 'confirmed')),
   ADD COLUMN IF NOT EXISTS venue_status TEXT NOT NULL DEFAULT 'proposed'
     CHECK (venue_status IN ('proposed', 'confirmed'));
-
 UPDATE public.event_config
 SET
   status = 'REGISTRATION_CLOSED',
@@ -22,7 +21,7 @@ SET
   min_team_size = 1,
   max_team_size = 5,
   allow_solo = true,
-  registration_fee = 499.00,
+  registration_fee = 999.00,
   fee_unit = 'per_team',
   currency = 'INR',
   venue_name = 'Chalapathi University',
@@ -33,13 +32,11 @@ SET
   prize_status = 'tba',
   updated_at = NOW()
 WHERE edition_slug = '2026';
-
 -- Preserve previous prize and internship commitments for internal review while
 -- ensuring no unsupported record is returned by the public active-content API.
 UPDATE public.prizes
 SET is_active = false, updated_at = NOW()
 WHERE edition_slug = '2026';
-
 INSERT INTO public.prizes (
   edition_slug, category, rank_or_title, cash_amount, perks, icon_or_emoji,
   sponsor_partner, is_spot_cheque, has_internship, display_order, is_active
@@ -47,25 +44,21 @@ INSERT INTO public.prizes (
   ('2026', 'podium', '1st Place', 'Funding pending — amount TBA', '["Overall placement under the common judging rubric", "Final award details will be published after funding is secured"]'::jsonb, '🥇', NULL, false, false, 1, true),
   ('2026', 'podium', '2nd Place', 'Funding pending — amount TBA', '["Overall placement under the common judging rubric", "Final award details will be published after funding is secured"]'::jsonb, '🥈', NULL, false, false, 2, true),
   ('2026', 'podium', '3rd Place', 'Funding pending — amount TBA', '["Overall placement under the common judging rubric", "Final award details will be published after funding is secured"]'::jsonb, '🥉', NULL, false, false, 3, true);
-
 -- Keep proposed timetable records for organizer review, but do not publish an
 -- exact schedule until the date, venue, safety, jury and catering plan is approved.
 UPDATE public.schedule_items
 SET is_active = false, updated_at = NOW()
 WHERE edition_slug = '2026';
-
 -- Placeholder categories are partnership opportunities, not confirmed sponsors.
 UPDATE public.sponsors
 SET is_active = false, updated_at = NOW()
 WHERE edition_slug = '2026'
   AND logo_url IS NULL;
-
 -- Remove unsafe registration/prize announcements from public publication and
 -- replace them with a neutral, non-actionable planning notice.
 UPDATE public.announcements
 SET is_active = false, updated_at = NOW()
 WHERE edition_slug = '2026';
-
 INSERT INTO public.announcements (
   edition_slug, message, type, severity, target_audience,
   action_url, action_text, is_active
@@ -79,7 +72,6 @@ INSERT INTO public.announcements (
   NULL,
   true
 );
-
 UPDATE public.rules
 SET bullet_points = '[
   "Innovation & Originality (25 marks): novelty, problem understanding, and creativity.",
@@ -90,7 +82,6 @@ SET bullet_points = '[
 ]'::jsonb,
 updated_at = NOW()
 WHERE edition_slug = '2026' AND category = 'evaluation';
-
 -- Persist public enquiries through the backend. This table is intentionally not
 -- readable or writable by browser roles; the Worker uses service_role only.
 CREATE TABLE IF NOT EXISTS public.public_inquiries (
@@ -107,10 +98,8 @@ CREATE TABLE IF NOT EXISTS public.public_inquiries (
   status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'in_review', 'resolved', 'spam')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_public_inquiries_edition_created
   ON public.public_inquiries (edition_slug, created_at DESC);
-
 ALTER TABLE public.public_inquiries ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.public_inquiries FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.public_inquiries TO service_role;

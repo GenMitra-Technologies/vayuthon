@@ -9,7 +9,6 @@ drop index if exists public.conduct_active_item;
 create unique index conduct_active_item on public.conduct_marks(
   edition_slug,team_id,coalesce(participant_id,'00000000-0000-0000-0000-000000000000'::uuid),item_id,round_id,coalesce(incident_key,'')
 ) where voided_at is null;
-
 create or replace function public.write_conduct(p_edition text,p_actor text,p_action text,p_payload jsonb,p_revision integer)
 returns jsonb language plpgsql security invoker set search_path = '' as $$
 declare s public.conduct_settings; m public.conduct_marks; old public.conduct_marks; item jsonb; entry jsonb; v_id uuid;

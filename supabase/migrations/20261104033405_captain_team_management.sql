@@ -32,7 +32,6 @@ ALTER TABLE public.team_change_audit ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.team_change_requests,public.team_change_audit FROM PUBLIC,anon,authenticated;
 GRANT SELECT,INSERT,UPDATE ON public.team_change_requests TO service_role;
 GRANT SELECT,INSERT ON public.team_change_audit TO service_role;
-
 CREATE FUNCTION public.guard_captain_team_change(p_team uuid) RETURNS void
 LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE cfg public.event_config; squad public.teams;
@@ -42,7 +41,6 @@ BEGIN
  IF squad.id IS NULL OR cfg.status<>'REGISTRATION_OPEN' OR (cfg.registration_open_at IS NOT NULL AND now()<cfg.registration_open_at) OR (cfg.registration_close_at IS NOT NULL AND now()>cfg.registration_close_at) THEN RAISE EXCEPTION 'Team changes are closed. Contact event staff'; END IF;
  IF squad.status IN ('checked_in','cancelled','waitlisted') OR EXISTS(SELECT 1 FROM public.participants WHERE team_id=p_team AND checked_in_at IS NOT NULL) OR EXISTS(SELECT 1 FROM public.evaluations WHERE team_id=p_team) OR EXISTS(SELECT 1 FROM public.submissions WHERE team_id=p_team) OR EXISTS(SELECT 1 FROM public.conduct_marks WHERE team_id=p_team) OR EXISTS(SELECT 1 FROM public.jury_finalists WHERE team_id=p_team) THEN RAISE EXCEPTION 'This team has event or competition records. Contact event staff for changes'; END IF;
 END $$;
-
 CREATE FUNCTION public.team_manage_command(p_actor uuid,p_edition text,p_action text,p_payload jsonb DEFAULT '{}') RETURNS jsonb
 LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE actor public.profiles; squad public.teams; destination public.teams; cfg public.event_config; member public.participants; subject public.profiles; req public.team_change_requests; rid uuid; changed boolean:=false; result jsonb;

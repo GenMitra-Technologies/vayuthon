@@ -1,6 +1,5 @@
 BEGIN;
 ALTER TABLE public.event_config ADD COLUMN event_feedback_enabled boolean NOT NULL DEFAULT false;
-
 CREATE TABLE public.event_feedback (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   edition_slug text NOT NULL REFERENCES public.event_config(edition_slug),
@@ -23,7 +22,6 @@ CREATE INDEX event_feedback_edition_status_idx ON public.event_feedback (edition
 ALTER TABLE public.event_feedback ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.event_feedback FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.event_feedback TO service_role;
-
 -- Invoker privileges and explicit grants keep aggregates private too.
 CREATE FUNCTION public.event_feedback_stats(p_edition_slug text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$

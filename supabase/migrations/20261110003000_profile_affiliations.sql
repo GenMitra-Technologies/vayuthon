@@ -8,8 +8,6 @@ ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS degree TEXT,
   ADD COLUMN IF NOT EXISTS graduation_year INTEGER,
   ADD COLUMN IF NOT EXISTS job_role TEXT;
-
 CREATE INDEX IF NOT EXISTS idx_profiles_college_id
   ON public.profiles(college_id)
   WHERE college_id IS NOT NULL;
-

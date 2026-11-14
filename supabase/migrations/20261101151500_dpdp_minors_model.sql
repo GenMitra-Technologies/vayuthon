@@ -14,14 +14,12 @@ ALTER TABLE public.participants
  ADD COLUMN guardian_verified_in_person_by uuid,
  ADD COLUMN guardian_id_type text,
  ADD COLUMN minor_data_delete_after date;
-
 ALTER TABLE public.participants
  ADD CONSTRAINT participants_minor_shape_check CHECK (
    (age_category = 'adult' AND guardian_confirmation_status = 'not_required')
    OR
    (age_category = 'minor' AND date_of_birth IS NOT NULL AND NOT is_captain AND guardian_confirmation_status IN ('pending','confirmed'))
  );
-
 -- A CHECK cannot query event_config. This trigger preserves the required age-on-event-date invariant.
 CREATE FUNCTION public.enforce_minor_age_on_event_date() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
@@ -42,7 +40,6 @@ END $$;
 CREATE TRIGGER participants_enforce_minor_age BEFORE INSERT OR UPDATE OF age_category,date_of_birth,is_captain,edition_slug,guardian_name,guardian_relationship,guardian_phone ON public.participants
 FOR EACH ROW EXECUTE FUNCTION public.enforce_minor_age_on_event_date();
 CREATE INDEX participants_minor_guardian_pending_idx ON public.participants(team_id) WHERE age_category='minor' AND guardian_confirmation_status='pending';
-
 ALTER TABLE public.consent_events ADD COLUMN given_by text NOT NULL DEFAULT 'self' CHECK (given_by IN ('self','guardian')),
  ADD COLUMN given_by_name text;
 ALTER TABLE public.consent_events DROP CONSTRAINT IF EXISTS consent_events_method_check;

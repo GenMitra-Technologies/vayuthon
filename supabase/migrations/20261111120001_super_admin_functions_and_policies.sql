@@ -39,7 +39,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.guard_conduct_settings_changes() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 BEGIN
@@ -63,7 +62,6 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-
 CREATE OR REPLACE FUNCTION public.unlock_conduct(p_edition text, p_actor uuid, p_reason text, p_revision integer)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 DECLARE s public.conduct_settings;
@@ -88,7 +86,6 @@ BEGIN
   PERFORM set_config('conduct.unlock_actor', '', true);
   RETURN jsonb_build_object('unlocked', true, 'revision', s.revision + 1);
 END $$;
-
 DO $$
 BEGIN
   IF to_regclass('public.jury_rounds') IS NOT NULL THEN
@@ -176,7 +173,6 @@ BEGIN
     $ddl$;
   END IF;
 END $$;
-
 -- Update RLS policies to permit both 'admin' and 'super_admin'
 
 DROP POLICY IF EXISTS "Captains and members can view own submission" ON public.submissions;
@@ -204,7 +200,6 @@ CREATE POLICY "Captains and members can view own submission"
         AND profile.role IN ('admin', 'super_admin', 'judge', 'mentor')
     )
   );
-
 DROP POLICY IF EXISTS "Judges can view and manage their evaluations" ON public.evaluations;
 CREATE POLICY "Judges can view and manage their evaluations"
   ON public.evaluations FOR ALL
@@ -227,7 +222,6 @@ CREATE POLICY "Judges can view and manage their evaluations"
         AND profile.role IN ('admin', 'super_admin')
     )
   );
-
 DROP POLICY IF EXISTS "Admins manage podium locks" ON public.podium_locks;
 CREATE POLICY "Admins manage podium locks"
 ON public.podium_locks FOR ALL
@@ -237,7 +231,6 @@ USING (
     WHERE profiles.id = auth.uid() AND profiles.role IN ('admin', 'super_admin')
   )
 );
-
 DROP POLICY IF EXISTS "Admins view all evaluation corrections" ON public.evaluation_corrections;
 CREATE POLICY "Admins view all evaluation corrections"
 ON public.evaluation_corrections FOR SELECT
@@ -247,7 +240,6 @@ USING (
     WHERE profiles.id = auth.uid() AND profiles.role IN ('admin', 'super_admin')
   )
 );
-
 DROP POLICY IF EXISTS "Squad members can view own tickets" ON public.mentor_tickets;
 CREATE POLICY "Squad members can view own tickets"
 ON public.mentor_tickets FOR SELECT
@@ -272,7 +264,6 @@ USING (
     AND profiles.role IN ('admin', 'super_admin', 'mentor', 'coordinator')
   )
 );
-
 DROP POLICY IF EXISTS "Mentors and admins can update tickets" ON public.mentor_tickets;
 CREATE POLICY "Mentors and admins can update tickets"
 ON public.mentor_tickets FOR UPDATE
@@ -297,7 +288,6 @@ USING (
     )
   )
 );
-
 DROP POLICY IF EXISTS "Participants view own redemptions" ON public.participant_redemptions;
 CREATE POLICY "Participants view own redemptions"
 ON public.participant_redemptions FOR SELECT
@@ -310,7 +300,6 @@ USING (
     AND profiles.role IN ('admin', 'super_admin', 'volunteer', 'coordinator', 'onboarder')
   )
 );
-
 DROP POLICY IF EXISTS "Volunteers and admins insert redemptions" ON public.participant_redemptions;
 CREATE POLICY "Volunteers and admins insert redemptions"
 ON public.participant_redemptions FOR INSERT
@@ -321,7 +310,6 @@ WITH CHECK (
     AND profiles.role IN ('admin', 'super_admin', 'volunteer', 'coordinator')
   )
 );
-
 DROP POLICY IF EXISTS "Jury & Admin access deliberations" ON public.jury_deliberations;
 CREATE POLICY "Jury & Admin access deliberations"
 ON public.jury_deliberations FOR SELECT
@@ -332,7 +320,6 @@ USING (
     AND profiles.role IN ('admin', 'super_admin', 'judge')
   )
 );
-
 DROP POLICY IF EXISTS "Judges cast deliberation votes" ON public.jury_deliberation_votes;
 CREATE POLICY "Judges cast deliberation votes"
 ON public.jury_deliberation_votes FOR INSERT

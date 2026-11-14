@@ -15,10 +15,8 @@ CREATE TABLE IF NOT EXISTS public.public_inquiries (
   status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'in_review', 'resolved', 'spam')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_public_inquiries_edition_created
   ON public.public_inquiries (edition_slug, created_at DESC);
-
 ALTER TABLE public.public_inquiries ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.public_inquiries FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.public_inquiries TO service_role;

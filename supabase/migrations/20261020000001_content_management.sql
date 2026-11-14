@@ -20,9 +20,7 @@ CREATE TABLE IF NOT EXISTS public.schedule_items (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_schedule_edition_order ON public.schedule_items(edition_slug, day_number, display_order);
-
 -- 2. Prizes
 CREATE TABLE IF NOT EXISTS public.prizes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -40,9 +38,7 @@ CREATE TABLE IF NOT EXISTS public.prizes (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_prizes_edition_order ON public.prizes(edition_slug, display_order);
-
 -- 3. Sponsors & Ecosystem Partners
 CREATE TABLE IF NOT EXISTS public.sponsors (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -57,9 +53,7 @@ CREATE TABLE IF NOT EXISTS public.sponsors (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_sponsors_edition_order ON public.sponsors(edition_slug, tier, display_order);
-
 -- 4. Rules & Guidelines Sections
 CREATE TABLE IF NOT EXISTS public.rules (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -74,9 +68,7 @@ CREATE TABLE IF NOT EXISTS public.rules (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_rules_edition_order ON public.rules(edition_slug, display_order);
-
 -- 5. Broadcast Announcements & Ticker
 CREATE TABLE IF NOT EXISTS public.announcements (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -91,16 +83,13 @@ CREATE TABLE IF NOT EXISTS public.announcements (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_announcements_edition_active ON public.announcements(edition_slug, is_active, type);
-
 -- 6. Enable RLS
 ALTER TABLE public.schedule_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.prizes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sponsors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
-
 -- Service Role full access
 DO $$
 BEGIN
@@ -126,7 +115,6 @@ BEGIN
         EXECUTE 'GRANT SELECT ON public.announcements TO authenticated';
     END IF;
 END $$;
-
 -- Public Read Policies for Active Content
 DROP POLICY IF EXISTS "Public can view active schedule items" ON public.schedule_items;
 DROP POLICY IF EXISTS "Public can view active prizes" ON public.prizes;
@@ -136,23 +124,18 @@ DROP POLICY IF EXISTS "Public can view active announcements" ON public.announcem
 CREATE POLICY "Public can view active schedule items"
     ON public.schedule_items FOR SELECT
     USING (is_active = true);
-
 CREATE POLICY "Public can view active prizes"
     ON public.prizes FOR SELECT
     USING (is_active = true);
-
 CREATE POLICY "Public can view active sponsors"
     ON public.sponsors FOR SELECT
     USING (is_active = true);
-
 CREATE POLICY "Public can view active rules"
     ON public.rules FOR SELECT
     USING (is_active = true);
-
 CREATE POLICY "Public can view active announcements"
     ON public.announcements FOR SELECT
     USING (is_active = true);
-
 -- 7. Seed Initial Data for Edition '2026'
 INSERT INTO public.schedule_items (edition_slug, day_number, day_label, time_slot, title, description, badge_text, badge_color, display_order)
 VALUES
@@ -166,7 +149,6 @@ VALUES
 ('2026', 2, 'DAY 02 // SUNDAY MORNING TO VALEDICTORY', '10:00 AM - 01:00 PM', 'Grand Jury Evaluations & Live Demonstrations', 'Squads pitch directly to industry jury panels with working hardware and live software tests. Strictly no mock slide decks.', 'STAGE JURY', 'indigo', 8),
 ('2026', 2, 'DAY 02 // SUNDAY MORNING TO VALEDICTORY', '01:30 PM - 02:30 PM', 'Valedictory & Spot Cheque Disbursement', 'Closing ceremony, grand prize announcements, on-stage Spot Cheque handover, and internship letter awards.', 'AWARDS CEREMONY', 'emerald', 9)
 ON CONFLICT DO NOTHING;
-
 INSERT INTO public.prizes (edition_slug, category, rank_or_title, cash_amount, perks, icon_or_emoji, is_spot_cheque, has_internship, display_order)
 VALUES
 ('2026', 'podium', '1st Place Champion', 'Spot Cheque Cash Prize', '["Guaranteed Spot Cheque on Stage", "Exclusive Paid Internship Letter", "Grand Champion Winner Trophy", "Merit Certificates & Exclusive Swag Kit"]'::jsonb, '🥇', true, true, 1),
@@ -174,7 +156,6 @@ VALUES
 ('2026', 'podium', '3rd Place Second Runner-Up', 'Spot Cheque Cash Prize', '["Guaranteed Spot Cheque on Stage", "Second Runner-Up Trophy", "Merit Certificates & Swag Kit", "Direct Fast-Track Interview Access"]'::jsonb, '🥉', true, false, 3),
 ('2026', 'special_award', 'Mystery Innovation Award', 'Revealed at Venue', '["Announced live on the grand stage", "Honoring the most audacious deep-tech prototype", "Presented by Guest of Honour"]'::jsonb, '🎁', true, false, 4)
 ON CONFLICT DO NOTHING;
-
 INSERT INTO public.sponsors (edition_slug, name, tier, subtitle, website_url, display_order)
 VALUES
 ('2026', 'Cloud & Compute Partner', 'diamond', 'Cloud Infrastructure & API Credits', 'https://vayuthon.genmitra.com', 1),
@@ -182,7 +163,6 @@ VALUES
 ('2026', 'Developer Tooling & SDKs', 'gold', 'Developer APIs & Production Tooling', 'https://vayuthon.genmitra.com', 3),
 ('2026', 'Student Tech Ecosystem', 'partner', 'Campus Outreach & Builder Community', 'https://vayuthon.genmitra.com', 4)
 ON CONFLICT DO NOTHING;
-
 INSERT INTO public.rules (edition_slug, section_number, section_title, category, accent_color, bullet_points, display_order)
 VALUES
 ('2026', '01', 'Eligibility & Squad Formation', 'eligibility', 'indigo', '[
@@ -210,7 +190,6 @@ VALUES
     "Integrity: Plagiarism or presenting pre-built finished products will result in instant disqualification."
 ]'::jsonb, 4)
 ON CONFLICT DO NOTHING;
-
 INSERT INTO public.announcements (edition_slug, message, type, severity, target_audience)
 VALUES
 ('2026', 'VAYUTHON 2026 // OPEN INNOVATION HACKATHON // CHALAPATHI UNIVERSITY, GUNTUR // 24-HOUR HARDWARE & SOFTWARE SPRINT // REGISTRATIONS OPEN // SPOT CHEQUES & PAID INTERNSHIP', 'ticker', 'info', 'all')

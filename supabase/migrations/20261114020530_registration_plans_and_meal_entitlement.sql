@@ -1,29 +1,21 @@
 ALTER TABLE public.event_config
   ADD COLUMN IF NOT EXISTS registration_plans jsonb NOT NULL DEFAULT '[{"id":"team_pass","name":"Team Pass","price":499,"mealsIncluded":false},{"id":"team_pass_meals","name":"Team Pass + Meals","price":1199,"mealsIncluded":true}]'::jsonb;
-
 ALTER TABLE public.teams
   ADD COLUMN IF NOT EXISTS registration_plan text CHECK (registration_plan IN ('team_pass','team_pass_meals')),
   ADD COLUMN IF NOT EXISTS original_price numeric(10,2) CHECK (original_price >= 0),
   ADD COLUMN IF NOT EXISTS coupon_discount numeric(10,2) NOT NULL DEFAULT 0 CHECK (coupon_discount >= 0),
   ADD COLUMN IF NOT EXISTS amount_paid numeric(10,2) NOT NULL DEFAULT 0 CHECK (amount_paid >= 0);
-
 ALTER TABLE public.payments
   ADD COLUMN IF NOT EXISTS registration_plan text CHECK (registration_plan IN ('team_pass','team_pass_meals')),
   ADD COLUMN IF NOT EXISTS original_amount numeric(10,2) CHECK (original_amount >= 0),
   ADD COLUMN IF NOT EXISTS discount_amount numeric(10,2) NOT NULL DEFAULT 0 CHECK (discount_amount >= 0);
-
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS upgrade_for_plan text CHECK (upgrade_for_plan IN ('team_pass_meals'));
-
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS collection_method text CHECK (collection_method IN ('cash','upi'));
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS collection_reference text;
-
 ALTER TABLE public.payments DROP CONSTRAINT IF EXISTS payments_provider_check;
 ALTER TABLE public.payments ADD CONSTRAINT payments_provider_check CHECK (provider IN ('razorpay','cashfree','free_exemption','cash_on_site'));
-
 ALTER TABLE public.payments ALTER COLUMN original_amount SET DEFAULT 0;
-
 UPDATE public.event_config SET registration_plans = '[{"id":"team_pass","name":"Team Pass","price":499,"mealsIncluded":false},{"id":"team_pass_meals","name":"Team Pass + Meals","price":1199,"mealsIncluded":true}]'::jsonb;
-
 WITH payment_totals AS (
   SELECT DISTINCT ON (team_id) team_id, amount, status FROM public.payments ORDER BY team_id, created_at DESC
 )
@@ -36,7 +28,6 @@ FROM payment_totals p
 LEFT JOIN public.discount_coupon_redemptions r ON r.team_id = p.team_id AND r.status = 'redeemed'
 WHERE t.id = p.team_id AND t.registration_plan IS NULL;
 UPDATE public.teams SET registration_plan='team_pass',original_price=499,amount_paid=0 WHERE registration_plan IS NULL;
-
 UPDATE public.payments p
 SET registration_plan = coalesce(t.registration_plan, 'team_pass'),
     original_amount = coalesce(r.original_amount, p.amount),
@@ -44,10 +35,8 @@ SET registration_plan = coalesce(t.registration_plan, 'team_pass'),
 FROM public.teams t
 LEFT JOIN public.discount_coupon_redemptions r ON r.team_id = t.id AND r.status IN ('reserved','redeemed')
 WHERE p.team_id = t.id AND p.registration_plan IS NULL;
-
 UPDATE public.event_config
 SET redemption_items = '[{"key":"swag_kit","label":"Welcome Swag & ID Kit","category":"swag","maxCount":1,"isActive":true},{"key":"meal_day1_lunch","label":"Lunch on 19 Dec","category":"meal","maxCount":1,"isActive":true,"registrationPlan":"team_pass_meals"},{"key":"meal_day1_dinner","label":"Dinner on 19 Dec","category":"meal","maxCount":1,"isActive":true,"registrationPlan":"team_pass_meals"}]'::jsonb;
-
 -- Extend the atomic registration RPC with the selected plan and its original price.
 -- The route passes the discounted price as p_fee; plan and original price are explicit.
 CREATE OR REPLACE FUNCTION public.create_team_with_participants(
@@ -96,7 +85,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.create_team_with_participants(text,text,text,text,text,text,text,boolean,jsonb,numeric,text,text,text,numeric,numeric) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.create_team_with_participants(text,text,text,text,text,text,text,boolean,jsonb,numeric,text,text,text,numeric,numeric) TO service_role;
-
 CREATE OR REPLACE FUNCTION public.upgrade_team_registration_plan(p_team_id uuid, p_actor_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_team public.teams; v_paid numeric; v_balance numeric; v_payment public.payments;
@@ -122,7 +110,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.upgrade_team_registration_plan(uuid,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.upgrade_team_registration_plan(uuid,uuid) TO service_role;
-
 -- Spot registrations use a separate trusted onboarder flow; keep its RPC signature
 -- and populate a plan only when the route explicitly supplies one in later work.
 

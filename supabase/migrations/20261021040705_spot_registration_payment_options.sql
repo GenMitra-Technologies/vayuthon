@@ -1,18 +1,14 @@
 -- Spot registration is restricted to captain accounts provisioned at the desk.
 ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS spot_registration_authorized BOOLEAN NOT NULL DEFAULT false;
-
 ALTER TABLE public.event_config
   ADD COLUMN IF NOT EXISTS spot_registration_payment_mode TEXT NOT NULL DEFAULT 'both'
     CHECK (spot_registration_payment_mode IN ('portal', 'cash', 'both'));
-
 ALTER TABLE public.payments
   DROP CONSTRAINT IF EXISTS payments_provider_check;
-
 ALTER TABLE public.payments
   ADD CONSTRAINT payments_provider_check
   CHECK (provider IN ('razorpay', 'cashfree', 'free_exemption', 'cash_on_site'));
-
 -- A separate, service-role-only function deliberately does not inspect the
 -- public registration window. Access to it is enforced by the API after it
 -- verifies the captain's desk-issued authorization.
@@ -77,6 +73,5 @@ BEGIN
   RETURN jsonb_build_object('team_id', v_team_id, 'status', v_status, 'participant_count', v_count);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.create_spot_team_with_participants(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, JSONB, NUMERIC, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_spot_team_with_participants(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, JSONB, NUMERIC, TEXT, TEXT) TO service_role;

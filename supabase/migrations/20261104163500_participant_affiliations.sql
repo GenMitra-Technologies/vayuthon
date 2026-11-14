@@ -16,7 +16,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.normalize_participant_affiliation() FROM PUBLIC,anon,authenticated;
 CREATE TRIGGER normalize_participant_affiliation BEFORE INSERT OR UPDATE ON public.participants FOR EACH ROW EXECUTE FUNCTION public.normalize_participant_affiliation();
-
 CREATE OR REPLACE FUNCTION public.create_team_with_participants(
     p_edition_slug TEXT,
     p_team_name TEXT,
@@ -180,7 +179,6 @@ BEGIN
     );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.create_spot_team_with_participants(
   p_edition_slug TEXT,
   p_team_name TEXT,
@@ -242,7 +240,6 @@ BEGIN
   RETURN jsonb_build_object('team_id', v_team_id, 'status', v_status, 'participant_count', v_count);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.team_join_command(p_actor uuid,p_edition text,p_action text,p_payload jsonb DEFAULT '{}') RETURNS jsonb
 LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE actor public.profiles; squad public.teams; cfg public.event_config; req public.team_join_requests; code_row public.team_join_codes; result jsonb; new_id uuid;

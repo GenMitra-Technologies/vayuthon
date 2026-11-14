@@ -39,7 +39,6 @@ DECLARE p public.participants; squad public.teams; events jsonb; v_id uuid; BEGI
  same_device_as_captain=(NOT p.is_captain AND squad.captain_registration_ip_hash IS NOT NULL AND squad.captain_registration_user_agent_hash IS NOT NULL AND squad.captain_registration_ip_hash=p_ip_hash AND squad.captain_registration_user_agent_hash=p_user_agent_hash) WHERE id=p.id;
  RETURN jsonb_build_object('success',true,'confirmationStatus','confirmed');
 END $$;
-
 CREATE OR REPLACE FUNCTION public.record_consent_events(p_events jsonb) RETURNS void
 LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE e jsonb; v_email text; v_edition text; sharing boolean; BEGIN
@@ -59,7 +58,6 @@ DECLARE e jsonb; v_email text; v_edition text; sharing boolean; BEGIN
    UPDATE public.participants SET share_with_sponsors=sharing WHERE lower(btrim(participants.email))=v_email AND edition_slug=v_edition;
  END LOOP;
 END $$;
-
 CREATE OR REPLACE FUNCTION public.record_minor_guardian_call(p_participant_id uuid,p_edition text,p_input jsonb,p_actor uuid,p_ip text,p_agent text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE p public.participants; r public.minor_guardian_calls; attempts integer; events jsonb;
@@ -91,7 +89,6 @@ BEGIN
  guardian_id_type=CASE WHEN v_method='paper' THEN p_input->>'idType' ELSE NULL END WHERE id=p.id;
  RETURN to_jsonb(r)-'parent_phone' || jsonb_build_object('has_phone',r.parent_phone IS NOT NULL);
 END $$;
-
 CREATE OR REPLACE FUNCTION public.set_minor_no_photo(p_participant_id uuid,p_edition text,p_actor uuid,p_ip text,p_agent text)
 RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE p public.participants; r public.minor_guardian_calls; BEGIN
@@ -103,7 +100,6 @@ DECLARE p public.participants; r public.minor_guardian_calls; BEGIN
  IF p.age_category<>'minor' OR p.under13_flagged_at IS NOT NULL OR r.outcome IS DISTINCT FROM 'agreed' THEN RAISE EXCEPTION 'Parent approval required before recording sticker'; END IF;
  PERFORM public.record_consent_events(jsonb_build_array(jsonb_build_object('subject_email',lower(btrim(p.email)),'participant_id',p.id,'edition_slug',p.edition_slug,'purpose','event_media','granted',false,'notice_version','v2-2026-11-conduct','method','onboarder_desk','recorded_by',p_actor,'given_by','guardian','given_by_name',r.parent_name,'ip_hash',p_ip,'user_agent_hash',p_agent)));
 END $$;
-
 CREATE OR REPLACE FUNCTION public.classify_minor_entrance(p_token uuid,p_classification text,p_actor uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE p public.participants; event_day date; events jsonb; BEGIN

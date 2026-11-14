@@ -18,12 +18,10 @@ CREATE TABLE IF NOT EXISTS public.colleges (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_colleges_normalized_name ON public.colleges(normalized_name);
 CREATE INDEX IF NOT EXISTS idx_colleges_status ON public.colleges(status);
 CREATE INDEX IF NOT EXISTS idx_colleges_size ON public.colleges(size_category);
 CREATE INDEX IF NOT EXISTS idx_colleges_state ON public.colleges(state);
-
 -- 2. Modify Participants (Registrations) Table
 ALTER TABLE public.participants
     ADD COLUMN IF NOT EXISTS college_id UUID REFERENCES public.colleges(id) ON DELETE SET NULL,
@@ -35,17 +33,14 @@ ALTER TABLE public.participants
     ADD COLUMN IF NOT EXISTS idea_submitted BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS idea_submitted_at TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS attendance_confirmed BOOLEAN NOT NULL DEFAULT false;
-
 CREATE INDEX IF NOT EXISTS idx_participants_college_id ON public.participants(college_id);
 CREATE INDEX IF NOT EXISTS idx_participants_verification ON public.participants(verification_status);
 CREATE INDEX IF NOT EXISTS idx_participants_theme ON public.participants(theme);
 CREATE INDEX IF NOT EXISTS idx_participants_referral ON public.participants(referral_code);
-
 -- 3. Modify Teams Table (Store team-level theme and referral code)
 ALTER TABLE public.teams
     ADD COLUMN IF NOT EXISTS theme TEXT DEFAULT 'Open Innovation',
     ADD COLUMN IF NOT EXISTS referral_code TEXT;
-
 -- 4. Leaderboard Configuration Table
 CREATE TABLE IF NOT EXISTS public.leaderboard_config (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -61,7 +56,6 @@ CREATE TABLE IF NOT EXISTS public.leaderboard_config (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 -- Seed initial leaderboard configuration for 2026 edition
 INSERT INTO public.leaderboard_config (
     edition_slug,
@@ -75,7 +69,6 @@ INSERT INTO public.leaderboard_config (
 )
 SELECT '2026', 2000, 1.00, 5.00, 3.00, 1, 500, false
 WHERE NOT EXISTS (SELECT 1 FROM public.leaderboard_config WHERE edition_slug = '2026');
-
 -- 5. Leaderboard Snapshots Table
 CREATE TABLE IF NOT EXISTS public.leaderboard_snapshots (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -87,10 +80,8 @@ CREATE TABLE IF NOT EXISTS public.leaderboard_snapshots (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE(edition_slug, snapshot_date, scope)
 );
-
 CREATE INDEX IF NOT EXISTS idx_leaderboard_snapshots_lookup 
     ON public.leaderboard_snapshots(edition_slug, snapshot_date, scope);
-
 -- 6. Audit Log Table
 CREATE TABLE IF NOT EXISTS public.leaderboard_audit_log (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -102,6 +93,5 @@ CREATE TABLE IF NOT EXISTS public.leaderboard_audit_log (
     details JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_audit_log_target ON public.leaderboard_audit_log(target_type, target_id);
 CREATE INDEX IF NOT EXISTS idx_audit_log_created ON public.leaderboard_audit_log(created_at DESC);

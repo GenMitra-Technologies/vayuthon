@@ -23,15 +23,12 @@ CREATE TABLE IF NOT EXISTS public.mentor_tickets (
     resolution_notes TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_mentor_tickets_squad ON public.mentor_tickets(squad_id);
 CREATE INDEX IF NOT EXISTS idx_mentor_tickets_status ON public.mentor_tickets(status);
 CREATE INDEX IF NOT EXISTS idx_mentor_tickets_domain ON public.mentor_tickets(domain);
-
 ALTER TABLE public.mentor_tickets ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON public.mentor_tickets TO service_role;
 GRANT SELECT, INSERT, UPDATE ON public.mentor_tickets TO authenticated;
-
 CREATE POLICY "Squad members can view own tickets"
 ON public.mentor_tickets FOR SELECT
 USING (
@@ -55,7 +52,6 @@ USING (
         AND profiles.role IN ('admin', 'mentor', 'coordinator')
     )
 );
-
 CREATE POLICY "Squad members can create tickets"
 ON public.mentor_tickets FOR INSERT
 WITH CHECK (
@@ -75,7 +71,6 @@ WITH CHECK (
         )
     )
 );
-
 CREATE POLICY "Mentors and admins can update tickets"
 ON public.mentor_tickets FOR UPDATE
 USING (
@@ -99,7 +94,6 @@ USING (
         )
     )
 );
-
 -- 2. MULTI-MEAL & SWAG REDEMPTIONS (CONFIGURABLE)
 ALTER TABLE public.event_config 
 ADD COLUMN IF NOT EXISTS redemption_items JSONB NOT NULL DEFAULT '[
@@ -109,7 +103,6 @@ ADD COLUMN IF NOT EXISTS redemption_items JSONB NOT NULL DEFAULT '[
     {"key": "meal_day2_breakfast", "label": "Day 2 Breakfast", "category": "meal", "max_count": 1, "is_active": true},
     {"key": "meal_day2_lunch", "label": "Day 2 Lunch", "category": "meal", "max_count": 1, "is_active": true}
 ]'::jsonb;
-
 CREATE TABLE IF NOT EXISTS public.participant_redemptions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     participant_id UUID NOT NULL REFERENCES public.participants(id) ON DELETE CASCADE,
@@ -120,14 +113,11 @@ CREATE TABLE IF NOT EXISTS public.participant_redemptions (
     notes TEXT,
     redeemed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE INDEX IF NOT EXISTS idx_redemptions_participant ON public.participant_redemptions(participant_id);
 CREATE INDEX IF NOT EXISTS idx_redemptions_item_type ON public.participant_redemptions(item_type);
-
 ALTER TABLE public.participant_redemptions ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON public.participant_redemptions TO service_role;
 GRANT SELECT ON public.participant_redemptions TO authenticated;
-
 CREATE POLICY "Participants view own redemptions"
 ON public.participant_redemptions FOR SELECT
 USING (
@@ -139,7 +129,6 @@ USING (
         AND profiles.role IN ('admin', 'volunteer', 'coordinator', 'onboarder')
     )
 );
-
 CREATE POLICY "Volunteers and admins insert redemptions"
 ON public.participant_redemptions FOR INSERT
 WITH CHECK (
@@ -149,7 +138,6 @@ WITH CHECK (
         AND profiles.role IN ('admin', 'volunteer', 'coordinator')
     )
 );
-
 -- 3. COMMUNITY CHOICE VOTES (EXPO SHOWCASE)
 CREATE TABLE IF NOT EXISTS public.community_votes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -160,14 +148,11 @@ CREATE TABLE IF NOT EXISTS public.community_votes (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_community_voter_edition UNIQUE (voter_token, edition_slug)
 );
-
 CREATE INDEX IF NOT EXISTS idx_community_votes_squad ON public.community_votes(squad_id);
 CREATE INDEX IF NOT EXISTS idx_community_votes_edition ON public.community_votes(edition_slug);
-
 ALTER TABLE public.community_votes ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON public.community_votes TO service_role;
 GRANT SELECT, INSERT ON public.community_votes TO authenticated, anon;
-
 -- 4. VERIFIABLE CREDENTIALS
 CREATE TABLE IF NOT EXISTS public.verifiable_credentials (
     id TEXT PRIMARY KEY, -- e.g. 'VAYU-2026-XXXX'
@@ -182,18 +167,14 @@ CREATE TABLE IF NOT EXISTS public.verifiable_credentials (
     verification_hash TEXT NOT NULL,
     metadata JSONB DEFAULT '{}'::jsonb
 );
-
 CREATE INDEX IF NOT EXISTS idx_credentials_email ON public.verifiable_credentials(recipient_email);
 CREATE INDEX IF NOT EXISTS idx_credentials_edition ON public.verifiable_credentials(edition_slug);
-
 ALTER TABLE public.verifiable_credentials ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON public.verifiable_credentials TO service_role;
 GRANT SELECT ON public.verifiable_credentials TO anon, authenticated;
-
 CREATE POLICY "Public read verifiable credentials"
 ON public.verifiable_credentials FOR SELECT
 USING (true);
-
 -- 5. FINAL STAGE DELIBERATION SESSIONS & HEAD-TO-HEAD VOTES
 CREATE TABLE IF NOT EXISTS public.jury_deliberations (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -207,7 +188,6 @@ CREATE TABLE IF NOT EXISTS public.jury_deliberations (
     certified_by UUID REFERENCES public.profiles(id),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 CREATE TABLE IF NOT EXISTS public.jury_deliberation_votes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     deliberation_id UUID NOT NULL REFERENCES public.jury_deliberations(id) ON DELETE CASCADE,
@@ -217,14 +197,12 @@ CREATE TABLE IF NOT EXISTS public.jury_deliberation_votes (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_judge_deliberation_vote UNIQUE (deliberation_id, judge_id)
 );
-
 ALTER TABLE public.jury_deliberations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.jury_deliberation_votes ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON public.jury_deliberations TO service_role;
 GRANT ALL ON public.jury_deliberation_votes TO service_role;
 GRANT SELECT ON public.jury_deliberations TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.jury_deliberation_votes TO authenticated;
-
 CREATE POLICY "Jury & Admin access deliberations"
 ON public.jury_deliberations FOR SELECT
 USING (
@@ -234,7 +212,6 @@ USING (
         AND profiles.role IN ('admin', 'judge')
     )
 );
-
 CREATE POLICY "Judges cast deliberation votes"
 ON public.jury_deliberation_votes FOR INSERT
 WITH CHECK (

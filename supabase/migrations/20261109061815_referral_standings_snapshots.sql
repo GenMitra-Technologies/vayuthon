@@ -7,10 +7,8 @@ CREATE TABLE IF NOT EXISTS public.referral_leaderboard_snapshots (
   category TEXT NOT NULL CHECK (category IN ('student_ambassador', 'influencer')),
   ranked_rows JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(ranked_rows) = 'array')
 );
-
 CREATE INDEX IF NOT EXISTS idx_referral_snapshots_latest
   ON public.referral_leaderboard_snapshots (edition_slug, category, taken_at DESC);
-
 ALTER TABLE public.referral_leaderboard_snapshots ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.referral_leaderboard_snapshots FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.referral_leaderboard_snapshots TO service_role;

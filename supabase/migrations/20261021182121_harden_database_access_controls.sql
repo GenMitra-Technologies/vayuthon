@@ -46,11 +46,9 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 -- This function is invoked only by the auth.users trigger. It must never be
 -- exposed as a PostgREST RPC endpoint.
 REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
-
 -- Trigger functions do not need a mutable search path.
 CREATE OR REPLACE FUNCTION public.protect_terminal_payment_state()
 RETURNS TRIGGER
@@ -64,14 +62,12 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 -- service_role bypasses RLS. These broad policies are redundant, evaluated
 -- for every role, and make policy intent harder to audit.
 DROP POLICY IF EXISTS "Service role full access teams" ON public.teams;
 DROP POLICY IF EXISTS "Service role full access participants" ON public.participants;
 DROP POLICY IF EXISTS "Service role full access payments" ON public.payments;
 DROP POLICY IF EXISTS "Service role full access config" ON public.event_config;
-
 -- Keep direct browser policies safe if a table grant is deliberately added in
 -- the future. The current application routes operational requests through the
 -- Worker, so these policies are defence in depth rather than a new access path.
@@ -80,20 +76,17 @@ CREATE POLICY "Captains view own team"
   ON public.teams FOR SELECT
   TO authenticated
   USING (captain_email = (SELECT auth.jwt()->>'email'));
-
 DROP POLICY IF EXISTS "Users can read own profile" ON public.profiles;
 CREATE POLICY "Users can read own profile"
   ON public.profiles FOR SELECT
   TO authenticated
   USING (id = (SELECT auth.uid()));
-
 DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
 CREATE POLICY "Users can update own profile"
   ON public.profiles FOR UPDATE
   TO authenticated
   USING (id = (SELECT auth.uid()))
   WITH CHECK (id = (SELECT auth.uid()));
-
 DROP POLICY IF EXISTS "Captains and members can view own submission" ON public.submissions;
 CREATE POLICY "Captains and members can view own submission"
   ON public.submissions FOR SELECT
@@ -119,7 +112,6 @@ CREATE POLICY "Captains and members can view own submission"
         AND profile.role IN ('admin', 'judge', 'mentor')
     )
   );
-
 DROP POLICY IF EXISTS "Captains can create or update submission" ON public.submissions;
 CREATE POLICY "Captains can create or update submission"
   ON public.submissions FOR ALL
@@ -154,7 +146,6 @@ CREATE POLICY "Captains can create or update submission"
         )
     )
   );
-
 DROP POLICY IF EXISTS "Judges can view and manage their evaluations" ON public.evaluations;
 CREATE POLICY "Judges can view and manage their evaluations"
   ON public.evaluations FOR ALL
