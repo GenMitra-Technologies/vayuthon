@@ -20,6 +20,70 @@ const offersSchema = [
     'url': 'https://vayuthon.genmitra.com/dashboard?action=register&plan=team_pass_meals',
   },
 ];
+const structuredData = [
+  ...offersSchema,
+  {
+    '@type': 'FAQPage',
+    'mainEntity': [
+      {
+        '@type': 'Question',
+        'name': 'Is the registration fee per person or per squad?',
+        'acceptedAnswer': {
+          '@type': 'Answer',
+          'text': 'The fee is strictly per squad. Whether your team has 1 member or 5 members, you pay the single flat fee of ₹499 (Team Pass) or ₹1,199 (Team Pass + Meals). Individual members are not charged separately.'
+        }
+      },
+      {
+        '@type': 'Question',
+        'name': 'What meals are included with Team Pass + Meals?',
+        'acceptedAnswer': {
+          '@type': 'Answer',
+          'text': 'Team Pass + Meals includes catered lunch and dinner on 19 December 2026 for all registered members of your squad (up to 5 members).'
+        }
+      },
+      {
+        '@type': 'Question',
+        'name': 'Do both plans include access to the Campfire and DJ session?',
+        'acceptedAnswer': {
+          '@type': 'Answer',
+          'text': 'Yes! Both Team Pass and Team Pass + Meals give all registered squad members full access to all night entertainment events, including the DJ session and the early-morning campfire recharge break.'
+        }
+      },
+      {
+        '@type': 'Question',
+        'name': 'What if our squad chooses Team Pass (₹499) and wants food?',
+        'acceptedAnswer': {
+          '@type': 'Answer',
+          'text': 'Food stalls and the campus cafeteria at Chalapathi University will be operational on-site during the event, where participants can purchase meals and refreshments directly at student-friendly prices.'
+        }
+      },
+      {
+        '@type': 'Question',
+        'name': 'Can outstation participants request accommodation?',
+        'acceptedAnswer': {
+          '@type': 'Answer',
+          'text': 'Yes, accommodation is available upon request exclusively for outstation participants. You can contact the helpdesk at vayuthon@genmitra.com to request it.'
+        }
+      },
+      {
+        '@type': 'Question',
+        'name': 'Can solo builders register?',
+        'acceptedAnswer': {
+          '@type': 'Answer',
+          'text': 'Yes! Solo builders are fully welcomed. You can register as a 1-person squad or invite teammates to join your squad roster later before the registration deadline.'
+        }
+      },
+      {
+        '@type': 'Question',
+        'name': 'Can we edit squad member details after registering?',
+        'acceptedAnswer': {
+          '@type': 'Answer',
+          'text': 'Yes. The squad captain can log in to the VAYUTHON Dashboard to invite teammates, update details, or substitute members until 48 hours prior to kickoff.'
+        }
+      }
+    ]
+  }
+];
 ---
 
 <Layout
@@ -27,7 +91,7 @@ const offersSchema = [
   description="Compare VAYUTHON 2026 squad registration plans: Team Pass (₹499) and Team Pass + Meals (₹1,199). Flat fee for 1–5 builders with full perks."
   image="/brand/og-home-v2.png"
   imageAlt="VAYUTHON 2026 Registration Plans and Benefits"
-  extraStructuredData={offersSchema}
+  extraStructuredData={structuredData}
 >
   <style>
     .plans-wrapper {
@@ -287,6 +351,10 @@ const offersSchema = [
               </li>
               <li class="feature-item">
                 <span class="feature-check">✓</span>
+                <span><strong>Campfire & DJ Session Access</strong> included for all squad members</span>
+              </li>
+              <li class="feature-item">
+                <span class="feature-check">✓</span>
                 <span><strong>Participation Certificates</strong> for all confirmed builders</span>
               </li>
               <li class="feature-item">
@@ -355,6 +423,10 @@ const offersSchema = [
               </li>
               <li class="feature-item">
                 <span class="feature-check">✓</span>
+                <span><strong>Campfire & DJ Session Access</strong> included for all squad members</span>
+              </li>
+              <li class="feature-item">
+                <span class="feature-check">✓</span>
                 <span><strong>Participation Certificates</strong> for all confirmed builders</span>
               </li>
               <li class="feature-item">
@@ -420,6 +492,11 @@ const offersSchema = [
                 <td style="background: #FFFDF9; color: #059669; font-weight: 700;">✓ All registered members</td>
               </tr>
               <tr>
+                <td style="font-weight: 700;">Campfire & DJ Session</td>
+                <td style="color: #059669; font-weight: 700;">✓ Included</td>
+                <td style="background: #FFFDF9; color: #059669; font-weight: 700;">✓ Included</td>
+              </tr>
+              <tr>
                 <td style="font-weight: 700;">Lunch on 19 Dec</td>
                 <td style="color: #64748B;">— Pay at stalls</td>
                 <td style="background: #FFFDF9; color: var(--brand-orange); font-weight: 800;">★ Included for whole squad</td>
@@ -466,6 +543,15 @@ const offersSchema = [
             </summary>
             <div class="accordion-content">
               Team Pass + Meals includes <strong>catered lunch and dinner on 19 December 2026</strong> for all registered members of your squad (up to 5 members).
+            </div>
+          </details>
+
+          <details class="accordion-item">
+            <summary class="accordion-summary">
+              <h4 class="faq-question">Do both plans include access to the Campfire and DJ session?</h4>
+            </summary>
+            <div class="accordion-content">
+              Yes! Both <strong>Team Pass</strong> and <strong>Team Pass + Meals</strong> give all registered squad members full access to all night entertainment events, including the DJ session and the early-morning campfire recharge break.
             </div>
           </details>
 
