@@ -409,7 +409,7 @@ export default function AdminPanel({
     redemptions: {
       tag: 'FOOD & SWAG DESK',
       title: 'Food & Swag Setup',
-      subtitle: 'Configure meal times, snack allowances, and swag limits, and check counter totals.',
+      subtitle: 'Configure meal and swag redemptions and check station totals.',
       showExport: false,
     },
     credentials: {
@@ -544,6 +544,7 @@ export default function AdminPanel({
               </button>
             </>
           )}
+          {activeSubView === 'redemptions' && <div id="admin-redemptions-header-actions" style={{ display: 'flex', gap: '8px', alignItems: 'center' }} />}
         </div>
       </div>
 

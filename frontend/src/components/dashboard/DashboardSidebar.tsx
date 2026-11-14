@@ -495,7 +495,38 @@ export default function DashboardSidebar({
               </div>
             </button>
 
-            {/* 2b. College Leaderboard */}
+            <button
+              type="button"
+              onClick={() => handleAdminSubSelect('visitors')}
+              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'visitors' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
+                <span>Visitors</span>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAdminSubSelect('collections')}
+              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'collections' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18" /><path d="m7 16 4-5 3 3 5-7" /></svg>
+                <span>Collections</span>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAdminSubSelect('redemptions')}
+              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'redemptions' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+                <span>Food & Swag Setup</span>
+              </div>
+            </button>
+            {deskConsentLink}
+            {/* Leaderboard */}
             <button
               type="button"
               onClick={() => handleAdminSubSelect('leaderboard')}
@@ -509,7 +540,7 @@ export default function DashboardSidebar({
               </div>
             </button>
 
-            {/* 2c. Referrals & Ambassadors */}
+            {/* Referrals & Ambassadors */}
             <button
               type="button"
               onClick={() => handleAdminSubSelect('referrals')}
@@ -526,7 +557,7 @@ export default function DashboardSidebar({
               </div>
             </button>
 
-            {/* 3. Users (Super Admin only) */}
+            {/* User administration (Super Admin only) */}
             {user?.role === 'super_admin' && (
               <button
                 type="button"
@@ -541,47 +572,6 @@ export default function DashboardSidebar({
                 </div>
               </button>
             )}
-
-            {/* 3b. Desk Consent */}
-            <a href="/desk/consent" className="dashboard-nav-btn" style={{ textDecoration: 'none' }}>
-              <div className="nav-btn-content">
-                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                <span>Desk Consent</span>
-              </div>
-            </a>
-
-            <button
-              type="button"
-              onClick={() => handleAdminSubSelect('visitors')}
-              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'visitors' ? 'active' : ''}`}
-            >
-              <div className="nav-btn-content">
-                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
-                <span>Visitors</span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAdminSubSelect('collections')}
-              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'collections' ? 'active' : ''}`}
-            >
-              <div className="nav-btn-content">
-                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18" /><path d="m7 16 4-5 3 3 5-7" /></svg>
-                <span>Collections</span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAdminSubSelect('redemptions')}
-              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'redemptions' ? 'active' : ''}`}
-            >
-              <div className="nav-btn-content">
-                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
-                <span>Food & Swag Setup</span>
-              </div>
-            </button>
 
             {/* 4. Event Config */}
             <div className="dash-nav-group-label">Event setup</div>

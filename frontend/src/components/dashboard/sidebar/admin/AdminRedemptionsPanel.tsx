@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import ModalPortal from '../../ModalPortal';
 
 interface AdminRedemptionsPanelProps {
@@ -29,6 +30,12 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
   const [newCategory, setNewCategory] = useState<'meal' | 'swag' | 'snack'>('meal');
   const [newMaxAllowed, setNewMaxAllowed] = useState(1);
   const [newStationName, setNewStationName] = useState('Dining Hall Gate A');
+  const [headerActionsHost, setHeaderActionsHost] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const host = document.getElementById('admin-redemptions-header-actions');
+    if (host) setHeaderActionsHost(host);
+  }, []);
 
   const loadData = () => {
     if (!token) return;
@@ -156,69 +163,31 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
     document.body.removeChild(link);
   };
 
+  const headerActions = headerActionsHost && createPortal(
+    <>
+      <button
+        type="button"
+        onClick={handleExportCSV}
+        className="btn-builder-white"
+        style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}
+      >
+        <span>⬇</span><span>Export CSV</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setShowAddModal(true)}
+        className="btn-builder"
+        style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}
+      >
+        <span>+</span><span>Add Food/Swag Item</span>
+      </button>
+    </>,
+    headerActionsHost,
+  );
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* Header Banner */}
-      <div style={{
-        background: '#FFFFFF',
-        border: '1px solid #CBD5E1',
-        borderRadius: '16px',
-        padding: '24px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '16px',
-      }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-            <span style={{ fontSize: '24px' }}>🍽️</span>
-            <h2 style={{ margin: 0, fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19' }}>
-              Food & Swag Setup
-            </h2>
-          </div>
-          <p style={{ margin: 0, color: '#64748B', fontSize: '13.5px', maxWidth: '620px', lineHeight: 1.5 }}>
-            Configure check-in redemptions. Meals are restricted to Team Pass + Meals registrations; Team Pass includes swag, while food is paid at on-site stalls.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            style={{
-              padding: '10px 16px',
-              background: '#FFFFFF',
-              border: '1px solid #CBD5E1',
-              borderRadius: '8px',
-              color: '#0B0F19',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            ⬇ Export CSV
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowAddModal(true)}
-            className="btn-builder"
-            style={{
-              padding: '10px 18px',
-              background: '#FF5500',
-              color: '#FFFFFF',
-              border: 'none',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 800,
-              cursor: 'pointer',
-            }}
-          >
-            + Add Food/Swag Item
-          </button>
-        </div>
-      </div>
+      {headerActions}
 
       {msg && (
         <div style={{
