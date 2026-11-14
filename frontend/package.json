@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "rm -rf node_modules/.vite .astro && astro dev --port 4321",
-    "build": "astro build",
+    "build": "astro build && node scripts/automatic-seo.mjs",
     "preview": "astro preview --port 4321",
     "check": "astro check",
     "test": "node --test test/*.test.mjs",

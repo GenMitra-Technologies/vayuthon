@@ -47,9 +47,13 @@ for (const url of urls) {
     assert.equal(node.startDate, eventData.dates.start);
     assert.equal(node.endDate, eventData.dates.end);
     assert.equal(Date.parse(node.endDate) - Date.parse(node.startDate), 24 * 60 * 60 * 1000);
-    assert.equal(node.offers.price, eventData.squad.fee);
-    assert.equal(node.offers.validThrough, eventData.registration.closesAt);
-    assert.equal(node.offers.url, new URL('/dashboard/?action=register', url).href);
+    const offers = Array.isArray(node.offers) ? node.offers : [node.offers];
+    assert.deepEqual(offers.map(({ name, price, priceCurrency }) => ({ name, price, priceCurrency })),
+      eventData.squad.plans.map(({ name, price }) => ({ name, price, priceCurrency: 'INR' })));
+    for (const offer of offers) {
+      assert.equal(offer.validThrough, eventData.registration.closesAt);
+      assert.equal(offer.url, new URL('/dashboard/?action=register', url).href);
+    }
   }
 }
 assert.equal(eventCount, 1, 'expected one main Event definition');

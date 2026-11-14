@@ -20,34 +20,22 @@ function getAllHtmlFiles(dir) {
 
 const allFiles = getAllHtmlFiles(distDir);
 console.log(`Found ${allFiles.length} HTML files to inspect.`);
+let errors = [];
+let warnings = [];
 
-// Private / Redirect routes to ignore for public content checks
-const redirectOrPrivate = [
-  '404.html',
-  'admin/index.html',
-  'confirm/member/index.html',
-  'connectivity/index.html',
-  'dashboard/index.html',
-  'desk/consent/index.html',
-  'email-preview/index.html',
-  'feedback/index.html',
-  'login/index.html',
-  'network/index.html',
-  'parent-form/index.html',
-  'college-portal/index.html',
-  'register/index.html',
-  'tracks/index.html',
-];
-
-const publicFiles = allFiles.filter(f => {
-  const rel = path.relative(distDir, f);
-  return !redirectOrPrivate.includes(rel);
+// Decide indexability from each generated page's actual robots directive so
+// newly added utility/private routes do not get audited as public SEO pages.
+const publicFiles = allFiles.filter((file) => {
+  const html = fs.readFileSync(file, 'utf8');
+  const robots = html.match(/<meta\b[^>]*name=["']robots["'][^>]*content=["']([^"']+)["']/i)?.[1];
+  if (!robots) {
+    errors.push(`[${path.relative(distDir, file)}] Missing robots indexing policy`);
+    return true;
+  }
+  return !/(?:^|[,\s])(?:noindex|none)(?:$|[,\s])/i.test(robots);
 });
 
 console.log(`Evaluating ${publicFiles.length} public indexable pages.`);
-
-let errors = [];
-let warnings = [];
 
 // 1. Check for forbidden strings in public pages
 const FORBIDDEN = [
@@ -236,3 +224,5 @@ if (brokenLinks.length > 0) {
 if (errors.length === 0 && warnings.length === 0 && brokenLinks.length === 0) {
   console.log('\n✅ ALL AUDIT CHECKS PASSED PERFECTLY!');
 }
+
+if (errors.length || brokenLinks.length) process.exitCode = 1;

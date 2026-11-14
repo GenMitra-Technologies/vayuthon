@@ -50,6 +50,7 @@ This document tracks open operational confirmations and owner decisions for **VA
 ## SEO implementation and release checklist
 
 ### Implemented locally (verified, pending deployment)
+- Generate `sitemap.xml` after each Astro build from the generated pages' canonical URLs and robots directives; validate indexable page metadata and JSON-LD as part of the build. New public routes enter the sitemap automatically, while `noindex` routes are excluded.
 - Correct the build window to 9 AM–9 AM across public copy and event data; use the shared registration deadline in the homepage countdown and Event offer.
 - Share the configured site origin between canonical URLs and sitemap; normalize canonical trailing slashes and add missing public-page redirect rules.
 - Respect custom `noindex` directives when emitting JSON-LD; exclude the feedback utility form from indexing and the sitemap.
