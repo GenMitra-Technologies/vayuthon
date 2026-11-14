@@ -190,7 +190,7 @@ export default function Step3Review({
             border: 'none',
           }}
         >
-          {loading ? 'Submitting Registration...' : 'Confirm & Register Squad →'}
+          {loading ? 'Submitting Registration...' : (plan === 'team_pass_meals' ? 'Confirm & Proceed to Payment (₹1,199) →' : 'Confirm & Proceed to Payment (₹499) →')}
         </button>
       </div>
     </div>

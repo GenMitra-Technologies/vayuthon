@@ -30,7 +30,7 @@ export default function StepTracker({ currentStep, participantsCount, onGoToStep
             STEP 1
           </div>
           <div className="step-tracker-name" style={{ fontWeight: currentStep === 1 ? 800 : 600, color: currentStep === 1 ? '#0B0F19' : '#64748B' }}>
-            <span className="step-name-full">Squad & Mission</span>
+            <span className="step-name-full">Plan & Squad</span>
             <span className="step-name-short">Squad</span>
           </div>
         </div>
@@ -62,8 +62,8 @@ export default function StepTracker({ currentStep, participantsCount, onGoToStep
             STEP 2
           </div>
           <div className="step-tracker-name" style={{ fontWeight: currentStep === 2 ? 800 : 600, color: currentStep === 2 ? '#0B0F19' : '#64748B' }}>
-            <span className="step-name-full">Squad Roster ({participantsCount})</span>
-            <span className="step-name-short">Roster ({participantsCount})</span>
+            <span className="step-name-full">Builder Details ({participantsCount})</span>
+            <span className="step-name-short">Builders ({participantsCount})</span>
           </div>
         </div>
       </button>
@@ -94,8 +94,8 @@ export default function StepTracker({ currentStep, participantsCount, onGoToStep
             STEP 3
           </div>
           <div className="step-tracker-name" style={{ fontWeight: currentStep === 3 ? 800 : 600, color: currentStep === 3 ? '#0B0F19' : '#64748B' }}>
-            <span className="step-name-full">Review & Finalize</span>
-            <span className="step-name-short">Review</span>
+            <span className="step-name-full">Review & Pay</span>
+            <span className="step-name-short">Pay</span>
           </div>
         </div>
       </button>

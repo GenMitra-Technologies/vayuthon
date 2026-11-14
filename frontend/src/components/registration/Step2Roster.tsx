@@ -30,18 +30,37 @@ export default function Step2Roster({
 
   return (
     <div>
+      {/* Friendly Solo / Team Notice */}
+      <div style={{
+        background: '#EFF6FF',
+        border: '1.5px solid #BFDBFE',
+        borderRadius: '10px',
+        padding: '14px 16px',
+        marginBottom: '20px',
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: '12px',
+      }}>
+        <span style={{ fontSize: '18px', lineHeight: 1 }}>💡</span>
+        <div style={{ fontSize: '13px', color: '#1E40AF', lineHeight: 1.5 }}>
+          <strong>Registering solo or teammates not finalized today?</strong>
+          <br />
+          You only need to enter <strong>Member 1 (Squad Captain)</strong> now to lock in your squad. You can invite or add your teammates (up to 5 total) via an instant join link from your dashboard anytime before kickoff.
+        </div>
+      </div>
+
       <div className="roster-intro">
         <p style={{ fontSize: '13px', color: '#64748B', margin: 0 }}>
-          Member 1 is designated as Squad Captain. Teams can consist of 1 to 5 builders.
+          Member 1 is designated as Squad Captain. You can add up to 4 more builders now or later.
         </p>
         {participants.length < 5 && (
           <button
             type="button"
             onClick={addParticipant}
             className="btn-builder-white"
-            style={{ fontSize: '12px', padding: '7px 14px', cursor: 'pointer' }}
+            style={{ fontSize: '12px', padding: '7px 14px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
           >
-            + Add Member
+            <span>+</span> Add Teammate Now
           </button>
         )}
       </div>

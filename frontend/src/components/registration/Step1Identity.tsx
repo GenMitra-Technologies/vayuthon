@@ -38,20 +38,103 @@ export default function Step1Identity({
 }: Step1IdentityProps) {
   return (
     <div>
-      <fieldset style={{ border: 0, padding: 0, margin: '0 0 20px' }}>
-        <legend className="form-label">CHOOSE ONE TEAM PASS *</legend>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 12 }}>
-          {[{ id: 'team_pass' as const, title: 'Team Pass', price: '₹499', details: 'Venue, Wi-Fi, power, mentors, swag', food: 'Stalls on-site, pay at stall' }, { id: 'team_pass_meals' as const, title: 'Team Pass + Meals', price: '₹1,199', details: 'Everything in Team Pass, plus lunch and dinner on 19 Dec for all registered members', food: 'Lunch and dinner included for the whole team', best: true }].map((item) => (
-            <label key={item.id} style={{ position: 'relative', display: 'block', border: plan === item.id ? '2px solid #FF5500' : '1px solid #CBD5E1', borderRadius: 12, padding: 16, cursor: 'pointer', background: plan === item.id ? '#FFF7F2' : '#fff' }}>
-              <input required type="radio" name="registration-plan" value={item.id} checked={plan === item.id} onChange={() => setPlan(item.id)} style={{ marginRight: 8 }} />
-              <strong>{item.title}</strong>{item.best && <span style={{ float: 'right', fontSize: 11, fontWeight: 800, color: '#9A3412' }}>Best Value</span>}
-              <div style={{ fontSize: 24, fontWeight: 900, margin: '10px 0' }}>{item.price} <span style={{ fontSize: 13, fontWeight: 700 }}>per team</span></div>
-              <div style={{ fontSize: 13, lineHeight: 1.5 }}>{item.details}</div>
-              <div style={{ fontSize: 12, marginTop: 8, color: '#475569' }}><strong>Food:</strong> {item.food}</div>
-            </label>
-          ))}
+      <fieldset style={{ border: 0, padding: 0, margin: '0 0 24px' }}>
+        <legend className="form-label" style={{ marginBottom: '10px' }}>
+          CHOOSE SQUAD PASS * (FLAT RATE FOR 1–5 BUILDERS)
+        </legend>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
+          {[
+            {
+              id: 'team_pass' as const,
+              title: 'Team Pass',
+              price: '₹499',
+              badge: 'STANDARD SPRINT',
+              badgeBg: '#EEF2FF',
+              badgeColor: '#4F46E5',
+              badgeBorder: '#C7D2FE',
+              details: 'Full 24h venue access, power desk, Wi-Fi, mentors, swag, certificates & DJ/Campfire',
+              food: 'Campus cafeteria & food stalls available on-site to pay as you eat',
+            },
+            {
+              id: 'team_pass_meals' as const,
+              title: 'Team Pass + Meals',
+              price: '₹1,199',
+              badge: '★ MEALS INCLUDED',
+              badgeBg: '#FFF7ED',
+              badgeColor: '#C2410C',
+              badgeBorder: '#FFEDD5',
+              details: 'Everything in Team Pass, plus lunch and dinner on 19 Dec for all registered members',
+              food: 'Lunch & dinner fully catered for all squad members (1 to 5)',
+              best: true,
+            },
+          ].map((item) => {
+            const isSelected = plan === item.id;
+            return (
+              <label
+                key={item.id}
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  border: isSelected ? '2px solid #0B0F19' : '1px solid #CBD5E1',
+                  borderRadius: 12,
+                  padding: '18px 16px',
+                  cursor: 'pointer',
+                  background: isSelected ? '#FFFFFF' : '#F8FAFC',
+                  boxShadow: isSelected ? '3px 3px 0 var(--brand-orange, #FF5500)' : 'none',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <span
+                      style={{
+                        fontFamily: "'JetBrains Mono', monospace",
+                        fontSize: '10.5px',
+                        fontWeight: 800,
+                        padding: '2px 7px',
+                        borderRadius: '4px',
+                        background: item.badgeBg,
+                        color: item.badgeColor,
+                        border: `1px solid ${item.badgeBorder}`,
+                      }}
+                    >
+                      {item.badge}
+                    </span>
+                    <input
+                      required
+                      type="radio"
+                      name="registration-plan"
+                      value={item.id}
+                      checked={isSelected}
+                      onChange={() => setPlan(item.id)}
+                      style={{ accentColor: '#FF5500', width: '16px', height: '16px', cursor: 'pointer' }}
+                    />
+                  </div>
+                  <strong style={{ fontSize: '17px', color: '#0B0F19', display: 'block', marginBottom: '4px' }}>
+                    {item.title}
+                  </strong>
+                  <div style={{ fontSize: '26px', fontWeight: 900, fontFamily: "'Space Grotesk', sans-serif", color: isSelected ? 'var(--brand-orange, #FF5500)' : '#0B0F19', margin: '4px 0 10px' }}>
+                    {item.price}{' '}
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', fontFamily: 'inherit' }}>
+                      / squad (1–5 builders)
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '12.5px', lineHeight: 1.5, color: '#334155', marginBottom: '8px' }}>
+                    {item.details}
+                  </div>
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#64748B', borderTop: '1px solid #E2E8F0', paddingTop: '8px', marginTop: '6px' }}>
+                  <strong>Catering:</strong> {item.food}
+                </div>
+              </label>
+            );
+          })}
         </div>
-        <p style={{ margin: '8px 0 0', fontSize: 13, color: '#475569' }}>Solo or a full team of 5, same price.</p>
+        <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#059669', fontWeight: 600 }}>
+          ✓ One flat squad fee covers 1 to 5 members. Solo builders or teams of 5 pay the exact same price.
+        </p>
       </fieldset>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '18px' }}>
         <div>

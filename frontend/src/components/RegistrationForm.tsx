@@ -596,9 +596,9 @@ export default function RegistrationForm({
             // {registrationLabel} • STEP {currentStep} OF 3
           </span>
           <h2 className="reg-title">
-            {currentStep === 1 && 'Squad Identity & Challenge'}
-            {currentStep === 2 && `Squad Roster (${participants.length} / 5)`}
-            {currentStep === 3 && 'Review & Finalize Squad'}
+            {currentStep === 1 && '1. Choose Pass & Name Your Squad'}
+            {currentStep === 2 && `2. Builder Details (${participants.length} of 5)`}
+            {currentStep === 3 && '3. Review & Confirm Squad'}
           </h2>
         </div>
         {onCancel && (
