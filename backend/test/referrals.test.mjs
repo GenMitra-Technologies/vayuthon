@@ -121,7 +121,7 @@ test('Part 1: Every squad gets a unique referral code and link at registration',
   const waMsg = buildWhatsAppShareMessage(stats.referralLink);
   assert.ok(waMsg.includes('VAYUTHON 2026'));
   assert.ok(waMsg.includes('19-20 Dec 2026'));
-  assert.ok(waMsg.includes('₹499 per squad (meals not included)'));
+  assert.ok(waMsg.includes('Team Pass ₹499 per team or Team Pass + Meals ₹1,199 per team'));
   assert.ok(waMsg.includes(stats.referralLink));
 
   const waUrl = buildWhatsAppShareUrl(stats.referralLink);

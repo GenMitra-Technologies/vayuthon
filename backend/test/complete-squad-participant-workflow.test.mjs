@@ -9,7 +9,6 @@ import { requiredConsents, consentTestSalt, grantFixtureConsent } from './fixtur
 test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
   const env = {
     USE_MOCK_STORAGE: 'true',
-    ALLOW_MOCK_FOR_TESTS: 'true',
     ENVIRONMENT: 'test',
     EDITION_SLUG: '2026',
     ADMIN_API_TOKEN: 'dev_secret_token_change_in_production_32chars_long_minimum',
@@ -20,15 +19,16 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
   const db = new DatabaseService(env);
 
   // Setup initial mock configuration
+  const previousConfigStatus = mockStorage.config.status;
   Object.assign(mockStorage.config, {
     status: 'REGISTRATION_OPEN',
     public_checkout_enabled: true,
-    registration_fee: 0,
+    registration_fee: 499,
     min_team_size: 1,
     max_team_size: 5,
     fee_unit: 'per_team',
     currency: 'INR',
-    enabled_payment_gateways: ['free_exemption'],
+    enabled_payment_gateways: ['razorpay', 'cashfree'],
     wifi_ssid: 'Chalapathi-Vayuthon-5G',
     wifi_password: 'innovate@vayu2026',
     venue_zone: 'Ground Floor Innovation Labs',
@@ -74,12 +74,17 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
   };
 
   mockStorage.profiles.push(
-    captainUser,
-    memberStudent,
-    memberAlumni,
-    memberProfessional,
-    memberIndependent,
+    { id: captainUser.id, email: captainUser.email, full_name: captainUser.fullName, role: captainUser.role },
+    { id: memberStudent.id, email: memberStudent.email, full_name: memberStudent.fullName, role: memberStudent.role },
+    { id: memberAlumni.id, email: memberAlumni.email, full_name: memberAlumni.fullName, role: memberAlumni.role },
+    { id: memberProfessional.id, email: memberProfessional.email, full_name: memberProfessional.fullName, role: memberProfessional.role },
+    { id: memberIndependent.id, email: memberIndependent.email, full_name: memberIndependent.fullName, role: memberIndependent.role },
   );
+  mockStorage.profiles.forEach((profile) => { if (profile.id === 'user-cap-suite') profile.email = captainUser.email; });
+  mockStorage.users.push(captainUser, memberStudent, memberAlumni, memberProfessional, memberIndependent);
+  // Link the registration captain to the already provisioned mock account.
+  const registeredCaptainProfile = mockStorage.profiles.find((profile) => profile.email === captainUser.email);
+  if (registeredCaptainProfile) registeredCaptainProfile.id = captainUser.id;
 
   const authHeader = (u) => ({
     Authorization: `Bearer mock-jwt-${u.id}`,
@@ -103,11 +108,12 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         teamName: 'Invalid Squad',
+        plan: 'team_pass',
         problemStatementTitle: 'An AI solution for traffic routing',
         solutionMedium: 'software',
         consents: requiredConsents,
         captainConsent: true,
-        preferredProvider: 'free_exemption',
+        preferredProvider: 'razorpay',
         participants: [
           {
             name: captainUser.fullName,
@@ -129,11 +135,12 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         teamName: 'Invalid Squad Pro',
+        plan: 'team_pass',
         problemStatementTitle: 'An AI solution for traffic routing',
         solutionMedium: 'software',
         consents: requiredConsents,
         captainConsent: true,
-        preferredProvider: 'free_exemption',
+        preferredProvider: 'razorpay',
         participants: [
           {
             name: captainUser.fullName,
@@ -155,6 +162,7 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         teamName: 'Duplicate Email Squad',
+        plan: 'team_pass',
         problemStatementTitle: 'An AI solution for traffic routing',
         solutionMedium: 'software',
         consents: requiredConsents,
@@ -190,6 +198,7 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         teamName: 'No Consent Squad',
+        plan: 'team_pass',
         problemStatementTitle: 'An AI solution for traffic routing',
         solutionMedium: 'software',
         consents: requiredConsents,
@@ -216,11 +225,12 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         teamName: 'Vayu Innovators Suite',
+        plan: 'team_pass',
         problemStatementTitle: 'Smart autonomous environmental monitoring UAV fleet',
         solutionMedium: 'hybrid',
         consents: requiredConsents,
         captainConsent: true,
-        preferredProvider: 'free_exemption',
+        preferredProvider: 'razorpay',
         participants: [
           {
             name: captainUser.fullName,
@@ -334,8 +344,7 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
     }, env);
     assert.equal(payRes.status, 200);
     const payData = await payRes.json();
-    // Free-exemption registrations have no payment order or payment row.
-    assert.equal(payData.team.payment ?? null, null);
+    assert.equal(payData.team.payment?.amount, 499);
 
     // 2.4: GET /api/squad/my-team
     const myTeamRes = await app.request('/api/squad/my-team', {
@@ -440,14 +449,19 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
   // -------------------------------------------------------------
   await t.test('4. Check-in Pass: Gating on payment/confirmation and pass generation', async () => {
     // 4.1: Confirmed squad member gets check-in pass
+    const testPayment = mockStorage.payments.find((payment) => payment.team_id === teamId);
+    if (testPayment) { testPayment.status = 'success'; testPayment.amount = 499; }
+    const testTeam = mockStorage.teams.find((team) => team.id === teamId);
+    if (testTeam) { testTeam.status = 'confirmed'; testTeam.amount_paid = 499; }
     const passRes = await app.request('/api/squad/checkin-pass', {
       headers: authHeader(captainUser),
     }, env);
-    assert.equal(passRes.status, 200);
+    assert.equal(passRes.status, 200, await passRes.clone().text());
     const passData = await passRes.json();
     assert.ok(passData.pass.token);
     assert.equal(passData.pass.name, captainUser.fullName);
     assert.equal(passData.pass.teamName, 'Vayu Innovators Suite');
+    mockStorage.config.status = 'REGISTRATION_OPEN';
 
     // 4.2: User without team gets 404
     mockStorage.profiles.push({
@@ -480,6 +494,13 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
     const earlyData = await earlyRes.json();
     assert.match(JSON.stringify(earlyData), /Deliverable submission has not opened yet|Validation failed/);
 
+    // Confirm the test checkout so the paid-team pass is available.
+    const storedPayment = mockStorage.payments.find((payment) => payment.team_id === teamId);
+    await db.markPaymentSuccess({ orderId: storedPayment.order_id, capturedAmountSubunits: 49900, capturedCurrency: 'INR' });
+    Object.assign(mockStorage.teams.find((team) => team.id === teamId), { status: 'confirmed', amount_paid: 499 });
+    mockStorage.config.status = 'REGISTRATION_OPEN';
+    const captainParticipant = mockStorage.participants.find((participant) => participant.team_id === teamId && participant.email === captainUser.email);
+    captainParticipant.user_id = captainUser.id;
     // Transition event stage to DEVELOPMENT (hacking sprint active)
     mockStorage.config.status = 'DEVELOPMENT';
 
@@ -824,6 +845,7 @@ test('COMPLETE SQL LIFECYCLE: Join Codes, Requests, Handover, Transfer, and Guar
     callManage(captain1, 'edit_team', {
       teamId: team1Id,
       teamName: 'Team One Alpha Renamed',
+      plan: 'team_pass',
       problemStatementTitle: 'Updated Problem Statement Title Long Enough',
       solutionMedium: 'hybrid',
     });

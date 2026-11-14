@@ -264,6 +264,7 @@ adminRouter.get('/registrations', async (c) => {
     teams: teams.map((t: any) => ({
       id: t.id,
       teamName: t.team_name,
+      captainName: t.captain_name,
       problemStatement: t.problem_statement_title,
       medium: t.solution_medium,
       captain: {
@@ -272,6 +273,10 @@ adminRouter.get('/registrations', async (c) => {
         phone: t.captain_phone,
       },
       status: t.status,
+      plan: t.registration_plan || null,
+      originalPrice: t.original_price ?? null,
+      amountPaid: t.amount_paid ?? t.payments?.find((payment: any) => payment.status === 'success')?.amount ?? 0,
+      couponDiscount: t.coupon_discount ?? 0,
       participantCount: t.participants?.length || 0,
       participants: t.participants?.map((p: any) => ({
         name: p.name,
@@ -288,6 +293,7 @@ adminRouter.get('/registrations', async (c) => {
           provider: t.payments[0].provider,
           amount: t.payments[0].amount,
           status: t.payments[0].status,
+          plan: t.payments[0].registration_plan || t.registration_plan || null,
         }
         : null,
       assignments: (t.team_staff_assignments || []).map((assignment: any) => ({
@@ -313,6 +319,15 @@ adminRouter.get('/registrations', async (c) => {
       createdAt: t.created_at,
     })),
   });
+});
+
+adminRouter.post('/registrations/:id/upgrade-meals', async (c) => {
+  try {
+    const result = await new DatabaseService(c.env).upgradeRegistrationPlan(c.req.param('id'), c.get('user').id);
+    return c.json({ success: true, upgrade: result });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Unable to upgrade this registration.' }, 400);
+  }
 });
 
 /**

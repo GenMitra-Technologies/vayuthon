@@ -564,6 +564,7 @@ test('POST /api/registrations rejects invalid payload without captain', async ()
       body: JSON.stringify({
         editionSlug: '2026',
         teamName: 'Innovators No Captain',
+        plan: 'team_pass',
         problemStatementTitle: 'Drone based irrigation',
         captainConsent: true, consents: requiredConsents,
         participants: [
@@ -593,6 +594,7 @@ test('POST /api/registrations rejects duplicate emails within same squad', async
       body: JSON.stringify({
         editionSlug: '2026',
         teamName: 'Duplicate Members Squad',
+        plan: 'team_pass',
         problemStatementTitle: 'Smart mesh network for rescue',
         captainConsent: true, consents: requiredConsents,
         participants: [
@@ -635,6 +637,7 @@ test('POST /api/registrations rejects registration when status is REGISTRATION_C
       body: JSON.stringify({
         editionSlug: '2026',
         teamName: 'Late Squad',
+        plan: 'team_pass',
         problemStatementTitle: 'Edge computing mesh network',
         captainConsent: true, consents: requiredConsents,
         participants: [
@@ -669,6 +672,7 @@ test('POST /api/registrations rejects checkout with 403 when public checkout is 
       body: JSON.stringify({
         editionSlug: '2026',
         teamName: 'Attempted Paid Squad',
+        plan: 'team_pass',
         problemStatementTitle: 'Smart drone sensor network',
         captainConsent: true, consents: requiredConsents,
         participants: [
@@ -709,6 +713,7 @@ test('POST /api/registrations rejects a gateway disabled by event administration
     body: JSON.stringify({
       editionSlug: '2026',
       teamName: 'Blocked Gateway Squad',
+      plan: 'team_pass',
       problemStatementTitle: 'Energy-efficient campus grid monitoring',
       captainConsent: true, consents: requiredConsents,
       preferredProvider: 'razorpay',
@@ -734,6 +739,7 @@ test('POST /api/registrations creates team atomically when public checkout is en
       body: JSON.stringify({
         editionSlug: '2026',
         teamName: 'AeroBuilders Beta',
+        plan: 'team_pass',
         problemStatementTitle: 'Autonomous high-voltage line inspection drone with edge vision',
         solutionMedium: 'hybrid',
         captainConsent: true, consents: requiredConsents,
@@ -778,6 +784,7 @@ test('POST /api/registrations rejects duplicate team name and duplicate particip
       body: JSON.stringify({
         editionSlug: '2026',
         teamName: 'AeroBuilders Beta', // Already registered above!
+        plan: 'team_pass',
         problemStatementTitle: 'Alternative problem statement',
         captainConsent: true, consents: requiredConsents,
         participants: [
@@ -806,6 +813,7 @@ test('POST /api/registrations rejects duplicate team name and duplicate particip
       body: JSON.stringify({
         editionSlug: '2026',
         teamName: 'Brand New Team Name',
+        plan: 'team_pass',
         problemStatementTitle: 'Alternative problem statement',
         captainConsent: true, consents: requiredConsents,
         participants: [
@@ -833,6 +841,7 @@ test('Payment-order creation charges ₹499 exactly once per team (49900 paise) 
   const payload = {
     editionSlug: '2026',
     teamName: 'MultiBuilder Squad',
+    plan: 'team_pass',
     problemStatementTitle: 'Decentralized Microgrid Controller',
     solutionMedium: 'hybrid',
     captainConsent: true, consents: requiredConsents,
@@ -920,6 +929,7 @@ test('POST /api/payments/verify validates Razorpay signature correctly and fails
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'PayVerify Team',
+    plan: 'team_pass',
     problemStatement: 'Solar smart inverter',
     solutionMedium: 'hardware',
     captainName: 'Pay Capt',
@@ -995,6 +1005,7 @@ test('POST /api/payments/webhook/razorpay rejects invalid signature and accepts 
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'Webhook Team',
+    plan: 'team_pass',
     problemStatement: 'Smart water quality buoy',
     solutionMedium: 'hardware',
     captainName: 'WH Capt',
@@ -1112,6 +1123,7 @@ test('POST /api/payments/webhook/razorpay rejects underpayment amount mismatch',
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'Underpay Team',
+    plan: 'team_pass',
     problemStatement: 'Smart buoy',
     solutionMedium: 'hardware',
     captainName: 'Underpay Capt',
@@ -1163,6 +1175,7 @@ test('POST /api/payments/webhook/cashfree validates timestamp replay and signatu
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'CF Webhook Team',
+    plan: 'team_pass',
     problemStatement: 'Smart buoy',
     solutionMedium: 'hardware',
     captainName: 'CF Capt',
@@ -1314,6 +1327,7 @@ test('POST /api/payments/verify supports Cashfree checkout server verification a
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'CF Checkout Squad',
+    plan: 'team_pass',
     problemStatement: 'Solar water purification',
     solutionMedium: 'hardware',
     captainName: 'CF Verify Capt',
@@ -1374,6 +1388,7 @@ test('Cashfree verification regression: rejects underpayment, overpayment, wrong
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'CF Reg Underpaid Squad',
+    plan: 'team_pass',
     problemStatement: 'Underpayment test',
     solutionMedium: 'software',
     captainName: 'Under Capt',
@@ -1404,6 +1419,7 @@ test('Cashfree verification regression: rejects underpayment, overpayment, wrong
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'CF Reg Overpaid Squad',
+    plan: 'team_pass',
     problemStatement: 'Overpayment test',
     solutionMedium: 'software',
     captainName: 'Over Capt',
@@ -1434,6 +1450,7 @@ test('Cashfree verification regression: rejects underpayment, overpayment, wrong
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'CF Reg Wrong Currency Squad',
+    plan: 'team_pass',
     problemStatement: 'Currency mismatch test',
     solutionMedium: 'software',
     captainName: 'Curr Capt',
@@ -1464,6 +1481,7 @@ test('Cashfree verification regression: rejects underpayment, overpayment, wrong
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'CF Reg Unpaid Squad',
+    plan: 'team_pass',
     problemStatement: 'Unpaid status test',
     solutionMedium: 'software',
     captainName: 'Unpaid Capt',
@@ -1494,6 +1512,7 @@ test('Cashfree verification regression: rejects underpayment, overpayment, wrong
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'CF Reg Valid Exact Squad',
+    plan: 'team_pass',
     problemStatement: 'Valid exact payment test',
     solutionMedium: 'software',
     captainName: 'Valid Capt',
@@ -1538,6 +1557,7 @@ test('Duplicate webhook event processes idempotently without error', async () =>
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'Dup Webhook Squad',
+    plan: 'team_pass',
     problemStatement: 'IoT Soil Sensor',
     solutionMedium: 'hardware',
     captainName: 'Dup Capt',
@@ -1601,6 +1621,7 @@ test('Refund webhook marks payment refunded and prevents out-of-order capture fr
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'Refund Test Squad',
+    plan: 'team_pass',
     problemStatement: 'Smart Grid Monitor',
     solutionMedium: 'software',
     captainName: 'Refund Capt',
@@ -1680,6 +1701,7 @@ test('Currency mismatch in webhook is rejected with 400', async () => {
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'Currency Mismatch Squad',
+    plan: 'team_pass',
     problemStatement: 'Wind Turbine Control',
     solutionMedium: 'hardware',
     captainName: 'Curr Capt',
@@ -1727,6 +1749,7 @@ test('Razorpay webhook: order.paid and payment.captured for the same order proce
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'Dup Pair Squad 1',
+    plan: 'team_pass',
     problemStatement: 'Solar Microgrid',
     solutionMedium: 'hardware',
     captainName: 'Pair Capt',
@@ -1840,6 +1863,7 @@ test('Razorpay webhook: payment.captured followed by order.paid for the same ord
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'Dup Pair Squad Reverse',
+    plan: 'team_pass',
     problemStatement: 'Solar Microgrid Reverse',
     solutionMedium: 'hardware',
     captainName: 'Pair Capt Rev',
@@ -1947,6 +1971,7 @@ test('Razorpay webhook: order.paid with ONLY order entity (no payment entity) pr
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'Order Entity Only Squad',
+    plan: 'team_pass',
     problemStatement: 'Wind Turbine',
     solutionMedium: 'software',
     captainName: 'Order Capt',
@@ -2003,6 +2028,7 @@ test('Razorpay webhook: payment.failed event followed by legitimate successful r
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'Retry Squad Phoenix',
+    plan: 'team_pass',
     problemStatement: 'Atmospheric sensor network',
     solutionMedium: 'hybrid',
     captainName: 'Retry Captain',
@@ -2140,6 +2166,7 @@ test('Razorpay webhook: delayed payment.failed on refunded order reflects refund
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'Refund Delayed Fail Squad',
+    plan: 'team_pass',
     problemStatement: 'Solar Grid',
     solutionMedium: 'hardware',
     captainName: 'Refund Capt',
@@ -2204,6 +2231,7 @@ test('Cashfree webhook: PAYMENT_FAILED_WEBHOOK leaves order retryable in process
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'CF Retry Squad',
+    plan: 'team_pass',
     problemStatement: 'Solar Grid',
     solutionMedium: 'hardware',
     captainName: 'CF Retry Capt',
@@ -2346,6 +2374,7 @@ test('Cashfree webhook: delayed PAYMENT_FAILED_WEBHOOK on refunded order reflect
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'CF Refund Delayed Squad',
+    plan: 'team_pass',
     problemStatement: 'Solar Grid',
     solutionMedium: 'hardware',
     captainName: 'CF Refund Capt',
@@ -2447,6 +2476,7 @@ test('Paid registration initialization with Cashfree returns paymentSessionId in
   const payload = {
     editionSlug: '2026',
     teamName: 'Cashfree Order Squad',
+    plan: 'team_pass',
     problemStatementTitle: 'Drone delivery network',
     solutionMedium: 'hybrid',
     captainConsent: true, consents: requiredConsents,
@@ -2482,13 +2512,13 @@ test('Paid registration initialization with Cashfree returns paymentSessionId in
   assert.equal(data.success, true);
   assert.equal(data.payment.required, true);
   assert.equal(data.payment.provider, 'cashfree');
-  assert.equal(data.payment.fee, 999);
-  assert.equal(data.payment.amountSubunits, 99900);
+  assert.equal(data.payment.fee, 499);
+  assert.equal(data.payment.amountSubunits, 49900);
   assert.ok(data.payment.orderId.startsWith('cf_sim_'));
   assert.ok(data.payment.paymentSessionId.startsWith('session_sim_'));
 
   // Reset config back to safe defaults (CLOSED, 999.00)
-  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED', public_checkout_enabled: false, registration_fee: 999.00 });
+  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED', public_checkout_enabled: false, registration_fee: 499.00 });
 });
 
 // ----------------------------------------------------------------------------
@@ -2555,6 +2585,7 @@ test('Simulation mode is strictly prohibited in staging and production even if m
     await cfProvider.createOrder({
       teamId: 'team_staging_1',
       teamName: 'Staging Team',
+      plan: 'team_pass',
       editionSlug: '2026',
       amount: 100,
       amountSubunits: 10000,
@@ -2572,6 +2603,7 @@ test('Simulation mode is strictly prohibited in staging and production even if m
     await rzpProvider.createOrder({
       teamId: 'team_staging_2',
       teamName: 'Staging Team 2',
+      plan: 'team_pass',
       editionSlug: '2026',
       amount: 100,
       amountSubunits: 10000,
@@ -2612,6 +2644,7 @@ test('GET /api/payments/status/:orderId rejects invalid format and never disclos
   await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: 'Status Privacy Squad',
+    plan: 'team_pass',
     problemStatement: 'Air quality mesh',
     solutionMedium: 'hardware',
     captainName: 'Secret Agent',
@@ -2655,6 +2688,7 @@ test('confirmed squad payment remains displayed when a newer checkout attempt is
   const created = await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: `Confirmed Payment Squad ${suffix}`,
+    plan: 'team_pass',
     problemStatement: 'Payment status consistency',
     solutionMedium: 'software',
     captainName: 'Paid Captain',
@@ -2696,6 +2730,7 @@ test('adding a captain account as a squad member demotes only its builder role',
   const team = await db.createTeamAtomic({
     editionSlug: '2026',
     teamName: `Roster Role Squad ${suffix}`,
+    plan: 'team_pass',
     problemStatement: 'Role integrity',
     solutionMedium: 'software',
     captainName: 'Roster Owner',
@@ -2925,6 +2960,7 @@ test('Cashfree createOrder passes dynamically configured return_url and notify_u
     await provider.createOrder({
       teamId: 'team_url_test_1',
       teamName: 'URL Squad',
+      plan: 'team_pass',
       editionSlug: '2026',
       amount: 999,
       amountSubunits: 99900,
@@ -2947,6 +2983,7 @@ test('Cashfree createOrder passes dynamically configured return_url and notify_u
     await overrideProvider.createOrder({
       teamId: 'team_url_test_2',
       teamName: 'Override Squad',
+      plan: 'team_pass',
       editionSlug: '2026',
       amount: 999,
       amountSubunits: 99900,

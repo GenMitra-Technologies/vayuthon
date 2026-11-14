@@ -914,19 +914,8 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                    Squad Registration Fee (₹ INR)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={registrationFee}
-                    onChange={(e) => setRegistrationFee(Number(e.target.value))}
-                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                    required
-                  />
-                  <span style={{ fontSize: '10px', color: '#64748B', marginTop: '2px', display: 'block' }}>Charged once per team (flat ₹499)</span>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>Registration Plans</label>
+                  <p style={{ fontSize: '12px', color: '#475569', margin: 0 }}>Team Pass: ₹499 per team · Team Pass + Meals: ₹1,199 per team. Fees are fixed by the selected plan.</p>
                 </div>
               </div>
             </div>

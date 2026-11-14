@@ -124,11 +124,12 @@ test('Leaderboard & Colleges Suite', async (t) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           teamName: 'Cross Campus Innovators',
+          plan: 'team_pass',
           problemStatementTitle: 'Multi-node telemetry mesh for agricultural sensing',
           solutionMedium: 'hybrid',
           theme: 'Agriculture & Rural Development',
           captainConsent: true, consents: requiredConsents,
-          preferredProvider: 'free_exemption',
+          preferredProvider: 'razorpay',
           participants: [
             {
               name: 'Anil Kumar',

@@ -129,7 +129,7 @@ export default function SquadHub({
                 1. Register Squad (Current)
               </span>
               <span style={{ color: '#94A3B8' }}>➔</span>
-              <span style={{ color: '#64748B', fontWeight: 600 }}>2. Complete Payment (₹499)</span>
+              <span style={{ color: '#64748B', fontWeight: 600 }}>2. Complete Payment (₹499 or ₹1,199)</span>
               <span style={{ color: '#94A3B8' }}>➔</span>
               <span style={{ color: '#94A3B8' }}>3. Full Event Access Unlocked 🔒</span>
             </div>

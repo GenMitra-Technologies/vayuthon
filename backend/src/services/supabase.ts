@@ -1,4 +1,5 @@
 import { capacityFromCount, CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
+import { REGISTRATION_PLANS } from '../../../shared/registration-plans.ts';
 import {
   generateSquadReferralCode,
   generateAmbassadorCode,
@@ -118,6 +119,7 @@ export const mockStorage = {
     allow_solo: true,
     eligibility_summary: 'Open to undergraduate, postgraduate, and diploma students from recognized universities across India. Inter-college and multidisciplinary squads encouraged.',
     registration_fee: 499.00,
+    registration_plans: Object.values(REGISTRATION_PLANS),
     show_partnership_categories_with_sponsors: false,
     public_checkout_enabled: false,
     spot_registration_enabled: false,
@@ -146,10 +148,8 @@ export const mockStorage = {
     },
     redemption_items: [
       { key: 'swag_kit', label: 'Welcome Swag & ID Kit', category: 'swag', maxCount: 1, isActive: true },
-      { key: 'meal_day1_dinner', label: 'Day 1 Dinner', category: 'meal', maxCount: 1, isActive: true },
-      { key: 'meal_midnight_snack', label: 'Midnight Snack & Coffee', category: 'meal', maxCount: 1, isActive: true },
-      { key: 'meal_day2_breakfast', label: 'Day 2 Breakfast', category: 'meal', maxCount: 1, isActive: true },
-      { key: 'meal_day2_lunch', label: 'Day 2 Lunch', category: 'meal', maxCount: 1, isActive: true },
+      { key: 'meal_day1_lunch', label: 'Lunch on 19 Dec', category: 'meal', maxCount: 1, isActive: true, registrationPlan: 'team_pass_meals' },
+      { key: 'meal_day1_dinner', label: 'Dinner on 19 Dec', category: 'meal', maxCount: 1, isActive: true, registrationPlan: 'team_pass_meals' },
     ],
     // Preserve the historical behaviour for local/dev environments: visitor
     // admissions remain available until an administrator explicitly closes them.
@@ -185,6 +185,7 @@ export const mockStorage = {
     { spark_number: 10, name: 'Self Innovation (Wildcard)', description: 'Original unconstrained creativity. Build any breakthrough software or hardware that creates genuine value.' },
   ],
   teams: [] as Array<Record<string, unknown>>,
+  teamChangeAudit: [] as Array<Record<string, unknown>>,
   participants: [] as Array<Record<string, unknown>>,
   payments: [] as Array<Record<string, unknown>>,
   profiles: [] as Array<Record<string, unknown>>,
@@ -1427,6 +1428,9 @@ export class DatabaseService {
     fee: number;
     orderId: string | null;
     provider: string;
+    plan?: string;
+    originalPrice?: number;
+    couponDiscount?: number;
     isSpotRegistration?: boolean;
   }) {
     this.assertCanExecute();
@@ -1445,6 +1449,9 @@ export class DatabaseService {
         p_fee: params.fee,
         p_order_id: params.orderId,
         p_provider: params.provider,
+        p_registration_plan: params.plan || 'team_pass',
+        p_original_price: params.originalPrice ?? params.fee,
+        p_coupon_discount: params.couponDiscount ?? 0,
       });
 
       if (error) throw new Error(error.message);
@@ -1581,6 +1588,10 @@ export class DatabaseService {
       public_id: `VAYU26-SQ-${String(mockStorage.teams.length + 1).padStart(4, '0')}`,
       edition_slug: params.editionSlug,
       team_name: params.teamName.trim(),
+      registration_plan: params.plan || null,
+      original_price: params.originalPrice ?? params.fee,
+      coupon_discount: params.couponDiscount ?? 0,
+      amount_paid: 0,
       problem_statement_title: params.problemStatement.trim(),
       solution_medium: params.solutionMedium,
       captain_name: params.captainName.trim(),
@@ -1648,6 +1659,9 @@ export class DatabaseService {
         order_id: params.orderId,
         provider: params.provider,
         amount: params.fee,
+        registration_plan: params.plan || null,
+        original_amount: params.originalPrice ?? params.fee,
+        discount_amount: params.couponDiscount ?? 0,
         amount_subunits: Math.round(params.fee * 100),
         currency: 'INR',
         status: params.fee <= 0 ? 'success' : 'created',
@@ -1682,6 +1696,15 @@ export class DatabaseService {
       if (error) throw new Error(`Database error looking up payment: ${error.message}`);
       if (!payment) throw new Error(`Payment order not found: ${orderId}`);
 
+      if (payment.team_id && payment.registration_plan) {
+        const { error: planBackfillError } = await this.client.from('teams').update({
+          registration_plan: payment.registration_plan,
+          original_price: payment.original_amount ?? payment.amount,
+          coupon_discount: payment.discount_amount ?? 0,
+        }).eq('id', payment.team_id).is('registration_plan', null);
+        if (planBackfillError) throw new Error(`Failed to apply stored plan to squad: ${planBackfillError.message}`);
+      }
+
       // 1. Idempotency check: Already marked as success?
       if (payment.status === 'success') {
         return { success: true, duplicate: true, teamId: payment.team_id };
@@ -1711,7 +1734,7 @@ export class DatabaseService {
 
       // 5. Confirm team registration
       if (payment.team_id) {
-        const { error: updateTeamError } = await this.client.from('teams').update({ status: 'confirmed', updated_at: new Date().toISOString() }).eq('id', payment.team_id);
+        const { error: updateTeamError } = await this.client.from('teams').update({ status: 'confirmed', amount_paid: payment.amount, updated_at: new Date().toISOString() }).eq('id', payment.team_id);
         if (updateTeamError) throw new Error(`Failed to confirm team: ${updateTeamError.message}`);
       }
       const { error: redemptionError } = await this.client.rpc('redeem_discount_coupon_for_payment', { p_order_id: orderId });
@@ -1742,7 +1765,7 @@ export class DatabaseService {
     pay.signature = signature;
     pay.verified_at = new Date().toISOString();
     const team = mockStorage.teams.find((t) => (t as any).id === pay.team_id) as any;
-    if (team) team.status = 'confirmed';
+    if (team) { team.status = 'confirmed'; team.amount_paid = pay.amount; }
     const redemption = mockStorage.couponRedemptions.find((r: any) => r.payment_order_id === orderId && r.status === 'reserved') as any;
     if (redemption) { redemption.status = 'redeemed'; redemption.redeemed_at = new Date().toISOString(); }
 
@@ -1770,7 +1793,7 @@ export class DatabaseService {
     const uses = (mockStorage.couponRedemptions as any[]).filter(r => r.coupon_id === coupon.id && ['reserved','redeemed'].includes(r.status));
     if (coupon.max_redemptions && uses.length >= coupon.max_redemptions) throw new Error('This coupon has reached its redemption limit.');
     const discountAmount = Math.min(params.originalAmount, coupon.discount_type === 'fixed' ? Number(coupon.discount_value) : Math.round(params.originalAmount * Number(coupon.discount_value) / 100 * 100) / 100);
-    const result = { couponId: coupon.id, code: coupon.code, discountAmount, finalAmount: params.originalAmount - discountAmount };
+    const result = { couponId: coupon.id, code: coupon.code, discountAmount, finalAmount: Math.max(0, params.originalAmount - discountAmount) };
     (mockStorage.couponRedemptions as any[]).push({ coupon_id: coupon.id, team_id: params.teamId || null, payment_order_id: params.orderId, captain_email: params.email.toLowerCase(), original_amount: params.originalAmount, discount_amount: discountAmount, final_amount: result.finalAmount, status: 'reserved' });
     return result;
   }
@@ -1939,15 +1962,19 @@ export class DatabaseService {
   async confirmCashPayment(orderId: string, confirmedBy: string, method: 'cash' | 'upi' = 'cash', reference?: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
-      const { data: payment, error } = await this.client.from('payments').select('id, team_id, provider, status').eq('order_id', orderId).maybeSingle();
+      const { data: payment, error } = await this.client.from('payments').select('id, team_id, provider, status, amount, upgrade_for_plan').eq('order_id', orderId).maybeSingle();
       if (error || !payment) throw new Error('Cash payment record was not found.');
       if (payment.provider !== 'cash_on_site') throw new Error('Only on-site cash payments can be confirmed here.');
       if (payment.status === 'success') return { success: true, duplicate: true, teamId: payment.team_id };
       const { error: paymentError } = await this.client.from('payments').update({ status: 'success', payment_id: reference || `cash_received_${confirmedBy}`, collection_method: method, collection_reference: reference || null, verified_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', payment.id);
       if (paymentError) throw new Error(paymentError.message);
-      const { error: teamError } = await this.client.from('teams').update({ status: 'confirmed', updated_at: new Date().toISOString() }).eq('id', payment.team_id);
+      const isPlanUpgrade = payment.upgrade_for_plan === 'team_pass_meals';
+      const teamUpdate = isPlanUpgrade
+        ? { registration_plan: 'team_pass_meals', original_price: 1199, coupon_discount: 0, amount_paid: 1199, updated_at: new Date().toISOString() }
+        : { status: 'confirmed', amount_paid: payment.amount, updated_at: new Date().toISOString() };
+      const { error: teamError } = await this.client.from('teams').update(teamUpdate).eq('id', payment.team_id);
       if (teamError) throw new Error(teamError.message);
-      return { success: true, duplicate: false, teamId: payment.team_id };
+      return { success: true, duplicate: false, teamId: payment.team_id, plan: isPlanUpgrade ? 'team_pass_meals' : undefined };
     }
     const payment = mockStorage.payments.find((item: any) => item.order_id === orderId) as any;
     if (!payment) throw new Error('Cash payment record was not found.');
@@ -1955,8 +1982,9 @@ export class DatabaseService {
     if (payment.status === 'success') return { success: true, duplicate: true, teamId: payment.team_id };
     payment.status = 'success'; payment.payment_id = reference || `cash_received_${confirmedBy}`; payment.collection_method = method; payment.collection_reference = reference || null; payment.verified_at = new Date().toISOString();
     const team = mockStorage.teams.find((item: any) => item.id === payment.team_id) as any;
-    if (team) team.status = 'confirmed';
-    return { success: true, duplicate: false, teamId: payment.team_id };
+    if (team && payment.upgrade_for_plan === 'team_pass_meals') { team.registration_plan = 'team_pass_meals'; team.original_price = 1199; team.coupon_discount = 0; team.amount_paid = 1199; }
+    else if (team) { team.status = 'confirmed'; team.amount_paid = payment.amount; }
+    return { success: true, duplicate: false, teamId: payment.team_id, plan: payment.upgrade_for_plan };
   }
 
   async findPaymentCollection(query: string) {
@@ -1967,7 +1995,7 @@ export class DatabaseService {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(q);
       let queryBuilder = this.client
         .from('teams')
-        .select('id, public_id, team_name, captain_name, captain_phone, status, payments(order_id, amount, status, provider, receipt)');
+        .select('id, public_id, team_name, captain_name, captain_phone, status, registration_plan, original_price, coupon_discount, amount_paid, payments(order_id, amount, status, provider, receipt, upgrade_for_plan, created_at)');
 
       if (isPublicId) {
         queryBuilder = queryBuilder.eq('public_id', q);
@@ -1979,6 +2007,11 @@ export class DatabaseService {
 
       const { data, error } = await queryBuilder.order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (error) throw new Error(error.message);
+      if (data?.payments) data.payments.sort((a: any, b: any) => {
+        const aPendingUpgrade = a.upgrade_for_plan === 'team_pass_meals' && a.status !== 'success';
+        const bPendingUpgrade = b.upgrade_for_plan === 'team_pass_meals' && b.status !== 'success';
+        return Number(bPendingUpgrade) - Number(aPendingUpgrade) || String(b.created_at || '').localeCompare(String(a.created_at || ''));
+      });
       return data;
     }
     const cleanQ = q.toLowerCase();
@@ -1990,7 +2023,12 @@ export class DatabaseService {
       (item.captain_phone && item.captain_phone.includes(q))
     ) as any;
     if (!team) return null;
-    return { ...team, payments: mockStorage.payments.filter((item: any) => item.team_id === team.id) };
+    const payments = mockStorage.payments.filter((item: any) => item.team_id === team.id).sort((a: any, b: any) => {
+      const aPendingUpgrade = a.upgrade_for_plan === 'team_pass_meals' && a.status !== 'success';
+      const bPendingUpgrade = b.upgrade_for_plan === 'team_pass_meals' && b.status !== 'success';
+      return Number(bPendingUpgrade) - Number(aPendingUpgrade) || String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    });
+    return { ...team, payments };
   }
 
   async recordVisitor(params: { editionSlug: string; fullName: string; phone?: string; email?: string; organization?: string; purpose?: string; recordedBy: string; fee: number; paymentStatus: 'not_required' | 'paid'; paymentMethod?: 'cash' | 'upi'; paymentReference?: string }) {
@@ -2267,8 +2305,9 @@ export class DatabaseService {
         .select(`
           id, team_name, problem_statement_title, solution_medium,
           captain_name, captain_email, captain_phone, status, created_at,
+          registration_plan, original_price, coupon_discount, amount_paid,
           participants(name, email, phone, college, degree, graduation_year, is_captain),
-          payments(order_id, provider, amount, status),
+          payments(order_id, provider, amount, status, registration_plan, upgrade_for_plan),
           team_staff_assignments(
             id, staff_id, assignment_type, created_at,
             staff:profiles!team_staff_assignments_staff_id_fkey(id, full_name, email, role)
@@ -2301,6 +2340,32 @@ export class DatabaseService {
           judge: mockStorage.profiles.find((profile: any) => profile.id === evaluation.judge_id) || null,
         })),
     }));
+  }
+
+  async upgradeRegistrationPlan(teamId: string, actorId: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.rpc('upgrade_team_registration_plan', { p_team_id: teamId, p_actor_id: actorId });
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const team = (mockStorage.teams as any[]).find((row) => row.id === teamId);
+    if (!team) throw new Error('Squad not found.');
+    if (team.registration_plan !== 'team_pass') throw new Error('Only Team Pass registrations can be upgraded.');
+    const paid = Number(team.amount_paid || 0);
+    const balance = Math.max(0, 1199 - paid);
+    const existing = (mockStorage.payments as any[]).find((row) => row.team_id === teamId && row.upgrade_for_plan === 'team_pass_meals' && ['created','processing'].includes(row.status));
+    if (existing) return { teamId, teamName: team.team_name, plan: 'team_pass_meals', originalPrice: 1199, amountPaid: paid, balanceDue: Number(existing.amount), paymentOrderId: existing.order_id, alreadyPending: true };
+    if (balance === 0) {
+      team.registration_plan = 'team_pass_meals'; team.original_price = 1199; team.coupon_discount = 0;
+      (mockStorage.teamChangeAudit as any[]).push({ id: crypto.randomUUID(), team_id: teamId, actor_id: actorId, action: 'registration_plan_upgraded', details: { from: 'team_pass', to: 'team_pass_meals', balancePaid: 0, originalPrice: Number(team.original_price || 499), amountPaid: paid, entitlementChange: true }, created_at: new Date().toISOString() });
+      return { teamId, teamName: team.team_name, plan: 'team_pass_meals', originalPrice: 1199, amountPaid: paid, balanceDue: 0, paymentOrderId: null };
+    }
+    const orderId = `cash_upgrade_${crypto.randomUUID()}`;
+    const payment = { id: crypto.randomUUID(), team_id: teamId, edition_slug: team.edition_slug || '2026', provider: 'cash_on_site', order_id: orderId, amount: balance, amount_subunits: balance * 100, currency: 'INR', status: 'created', receipt: `UPG-${teamId.slice(0, 8)}`, registration_plan: 'team_pass_meals', original_amount: balance, discount_amount: 0, upgrade_for_plan: 'team_pass_meals', created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    (mockStorage.payments as any[]).push(payment);
+    (mockStorage.teamChangeAudit as any[]).push({ id: crypto.randomUUID(), team_id: teamId, actor_id: actorId, action: 'registration_plan_upgrade_requested', details: { from: 'team_pass', to: 'team_pass_meals', balanceDue: balance, originalPrice: 1199, amountAlreadyPaid: paid, paymentOrderId: orderId }, created_at: new Date().toISOString() });
+    return { teamId, teamName: team.team_name, plan: 'team_pass_meals', originalPrice: 1199, amountPaid: paid, balanceDue: balance, paymentOrderId: orderId };
   }
 
   /**
@@ -3817,7 +3882,7 @@ export class DatabaseService {
     if (this.isLive && this.client) {
       const { data, error } = await this.client
         .from('participants')
-        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status)')
+        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status,registration_plan)')
         .eq('email', cleanEmail)
         .maybeSingle();
       if (error) throw new Error(`Database error fetching check-in pass: ${error.message}`);
@@ -3828,7 +3893,7 @@ export class DatabaseService {
     const team = mockStorage.teams.find((item: any) => item.id === participant.team_id) as any;
     return {
       ...participant,
-      teams: team ? { team_name: team.team_name, status: team.status } : null,
+      teams: team ? { team_name: team.team_name, status: team.status, registration_plan: team.registration_plan } : null,
     };
   }
 
@@ -3871,7 +3936,7 @@ export class DatabaseService {
     const participant = mockStorage.participants.find((p: any) => p.checkin_token === token) as any;
     if (!participant) return null;
     const team = mockStorage.teams.find((item: any) => item.id === participant.team_id) as any;
-    const payload = { ...participant, teams: team ? { team_name: team.team_name, status: team.status } : null };
+    const payload = { ...participant, teams: team ? { team_name: team.team_name, status: team.status, registration_plan: team.registration_plan } : null };
     if (participant.under13_flagged_at) return { participant: payload, eligible: false, error: 'Under 13 - not eligible.' };
     if (participant.age_category === 'minor') {
       const calls = mockStorage.minorGuardianCalls
@@ -6495,10 +6560,8 @@ export class DatabaseService {
 
     return [
       { key: 'swag_kit', label: 'Welcome Swag & ID Kit', category: 'swag', maxCount: 1, isActive: true },
-      { key: 'meal_day1_dinner', label: 'Day 1 Dinner', category: 'meal', maxCount: 1, isActive: true },
-      { key: 'meal_midnight_snack', label: 'Midnight Snack & Coffee', category: 'meal', maxCount: 1, isActive: true },
-      { key: 'meal_day2_breakfast', label: 'Day 2 Breakfast', category: 'meal', maxCount: 1, isActive: true },
-      { key: 'meal_day2_lunch', label: 'Day 2 Lunch', category: 'meal', maxCount: 1, isActive: true },
+      { key: 'meal_day1_lunch', label: 'Lunch on 19 Dec', category: 'meal', maxCount: 1, isActive: true, registrationPlan: 'team_pass_meals' },
+      { key: 'meal_day1_dinner', label: 'Dinner on 19 Dec', category: 'meal', maxCount: 1, isActive: true, registrationPlan: 'team_pass_meals' },
     ];
   }
 
@@ -6540,7 +6603,7 @@ export class DatabaseService {
       // Find participant
       const { data: pData, error: pError } = await this.client
         .from('participants')
-        .select('id, name, email, check_in_token, team_id, teams:team_id(id, name, status)')
+        .select('id, name, email, check_in_token, team_id, teams:team_id(id, team_name, status, registration_plan)')
         .or(`check_in_token.eq.${participantToken},id.eq.${participantToken}`)
         .single();
       if (pError || !pData) throw new Error('Invalid participant pass token.');
@@ -6548,6 +6611,9 @@ export class DatabaseService {
       const teamStatus = (pData.teams as any)?.status;
       if (teamStatus !== 'confirmed' && teamStatus !== 'checked_in') {
         throw new Error('Squad admission must be confirmed or checked in to redeem items.');
+      }
+      if (itemConfig.category === 'meal' && (pData.teams as any)?.registration_plan !== 'team_pass_meals') {
+        throw new Error('This registration plan does not include meals.');
       }
 
       // Check existing redemption count
@@ -6595,6 +6661,9 @@ export class DatabaseService {
     const team = (mockStorage.teams as any[]).find((t) => t.id === participant.team_id);
     if (!team || (team.status !== 'confirmed' && team.status !== 'checked_in')) {
       throw new Error('Squad admission must be confirmed or checked in to redeem items.');
+    }
+    if (itemConfig.category === 'meal' && team.registration_plan !== 'team_pass_meals') {
+      throw new Error('This registration plan does not include meals.');
     }
 
     const previousRedemptions = (mockStorage.participantRedemptions as any[]).filter(

@@ -2,6 +2,8 @@ import React from 'react';
 import type { SolutionMedium } from './types';
 
 interface Step1IdentityProps {
+  plan: 'team_pass' | 'team_pass_meals';
+  setPlan: (val: 'team_pass' | 'team_pass_meals') => void;
   teamName: string;
   setTeamName: (val: string) => void;
   solutionMedium: SolutionMedium;
@@ -18,6 +20,8 @@ interface Step1IdentityProps {
 }
 
 export default function Step1Identity({
+  plan,
+  setPlan,
   teamName,
   setTeamName,
   solutionMedium,
@@ -34,6 +38,21 @@ export default function Step1Identity({
 }: Step1IdentityProps) {
   return (
     <div>
+      <fieldset style={{ border: 0, padding: 0, margin: '0 0 20px' }}>
+        <legend className="form-label">CHOOSE ONE TEAM PASS *</legend>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 12 }}>
+          {[{ id: 'team_pass' as const, title: 'Team Pass', price: '₹499', details: 'Venue, Wi-Fi, power, mentors, swag', food: 'Stalls on-site, pay at stall' }, { id: 'team_pass_meals' as const, title: 'Team Pass + Meals', price: '₹1,199', details: 'Everything in Team Pass, plus lunch and dinner on 19 Dec for all registered members', food: 'Lunch and dinner included for the whole team', best: true }].map((item) => (
+            <label key={item.id} style={{ position: 'relative', display: 'block', border: plan === item.id ? '2px solid #FF5500' : '1px solid #CBD5E1', borderRadius: 12, padding: 16, cursor: 'pointer', background: plan === item.id ? '#FFF7F2' : '#fff' }}>
+              <input required type="radio" name="registration-plan" value={item.id} checked={plan === item.id} onChange={() => setPlan(item.id)} style={{ marginRight: 8 }} />
+              <strong>{item.title}</strong>{item.best && <span style={{ float: 'right', fontSize: 11, fontWeight: 800, color: '#9A3412' }}>Best Value</span>}
+              <div style={{ fontSize: 24, fontWeight: 900, margin: '10px 0' }}>{item.price} <span style={{ fontSize: 13, fontWeight: 700 }}>per team</span></div>
+              <div style={{ fontSize: 13, lineHeight: 1.5 }}>{item.details}</div>
+              <div style={{ fontSize: 12, marginTop: 8, color: '#475569' }}><strong>Food:</strong> {item.food}</div>
+            </label>
+          ))}
+        </div>
+        <p style={{ margin: '8px 0 0', fontSize: 13, color: '#475569' }}>Solo or a full team of 5, same price.</p>
+      </fieldset>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '18px' }}>
         <div>
           <label className="form-label">

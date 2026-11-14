@@ -64,6 +64,7 @@ export function validateParticipantAffiliation(value: any, ctx: z.RefinementCtx)
 export const ParticipantInputSchema = ParticipantBaseSchema.extend({ email: z.string().email('Invalid email address').toLowerCase().trim(), phone: z.string().min(10).max(15) }).superRefine(validateParticipantAffiliation).transform(normalizeAffiliation);
 
 export const RegisterTeamInputSchema = z.object({
+  plan: z.enum(['team_pass', 'team_pass_meals']).optional(),
   editionSlug: z.string().default('2026'),
   teamName: z.string().min(3, 'Team name must be at least 3 characters').max(60).trim(),
   problemStatementTitle: z.string().min(5, 'Problem statement must be at least 5 characters').max(250).trim(),

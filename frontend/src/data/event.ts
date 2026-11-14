@@ -29,8 +29,7 @@ export interface EventData {
   squad: {
     minSize: number;
     maxSize: number;
-    fee: number;
-    feeDisplay: string;
+    plans: Array<{ id: 'team_pass' | 'team_pass_meals'; name: string; price: number; mealsIncluded: boolean }>;
   };
   meals: {
     included: boolean;
@@ -103,20 +102,22 @@ export const eventData: EventData = {
   squad: {
     minSize: 1,
     maxSize: 5,
-    fee: 499,
-    feeDisplay: '₹499',
+    plans: [
+      { id: 'team_pass', name: 'Team Pass', price: 499, mealsIncluded: false },
+      { id: 'team_pass_meals', name: 'Team Pass + Meals', price: 1199, mealsIncluded: true },
+    ],
   },
   meals: {
-    included: false,
-    description: 'Meals are not included in the ₹499 squad registration fee. Participants can arrange their own food or buy from stalls.',
-    schedule: 'Meals not included (self-arranged / stalls)',
+    included: true,
+    description: 'Lunch and dinner on 19 Dec are included for all registered members with Team Pass + Meals.',
+    schedule: 'Lunch and dinner on 19 Dec for Team Pass + Meals teams.',
   },
   logistics: {
     accommodation: true,
     accommodationNotice: 'Available only for outstation participants; contact the helpdesk to request it.',
     shuttles: false,
   },
-  facilities: '24/7 power sockets, workbenches, and campus Wi-Fi (no LAN cables). Bring your own extension strip. Meals are not included in the registration fee.',
+  facilities: 'Venue, Wi-Fi, power, mentors, and swag are included with Team Pass. Team Pass + Meals also includes lunch and dinner on 19 Dec for all registered members.',
   registration: {
     status: 'REGISTRATION_OPEN',
     opensAt: '2026-11-01T00:00:00+05:30',

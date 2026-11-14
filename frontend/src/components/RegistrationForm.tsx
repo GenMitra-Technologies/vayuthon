@@ -47,6 +47,7 @@ export default function RegistrationForm({
   const [waitlistPhone, setWaitlistPhone] = useState(initialCaptain?.phone || '');
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [teamName, setTeamName] = useState('');
+  const [plan, setPlan] = useState<'team_pass' | 'team_pass_meals'>('team_pass');
   const [problemTitle, setProblemTitle] = useState('');
   const [solutionMedium, setSolutionMedium] = useState<SolutionMedium>('software');
   const [hardwareDetails, setHardwareDetails] = useState('');
@@ -325,6 +326,7 @@ export default function RegistrationForm({
       const token = authToken ?? (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
       const payload = {
+        plan,
         teamName: teamName.trim(),
         problemStatementTitle: problemTitle.trim(),
         solutionMedium,
@@ -652,6 +654,8 @@ export default function RegistrationForm({
 
       {currentStep === 1 && (
         <Step1Identity
+          plan={plan}
+          setPlan={setPlan}
           teamName={teamName}
           setTeamName={setTeamName}
           solutionMedium={solutionMedium}
@@ -685,6 +689,7 @@ export default function RegistrationForm({
 
       {currentStep === 3 && (
         <Step3Review
+          plan={plan}
           teamName={teamName}
           solutionMedium={solutionMedium}
           problemTitle={problemTitle}

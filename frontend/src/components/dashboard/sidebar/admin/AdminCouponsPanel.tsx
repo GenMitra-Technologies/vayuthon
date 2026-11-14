@@ -186,6 +186,9 @@ export default function AdminCouponsPanel({ apiBase, token }: { apiBase: string;
                       {' · '}
                       {coupon.eligibility === 'email' ? coupon.eligible_email : 'Anyone with the code'}
                     </p>
+                    {coupon.is_active && coupon.discount_type === 'percent' && Number(coupon.discount_value) >= 100 && <p role="alert" style={{ color: '#B91C1C', fontWeight: 800, margin: '6px 0' }}>Can provide free registration on either plan</p>}
+                    {coupon.is_active && coupon.discount_type === 'fixed' && Number(coupon.discount_value) >= 1199 && <p role="alert" style={{ color: '#B91C1C', fontWeight: 800, margin: '6px 0' }}>Can provide free Team Pass + Meals registration</p>}
+                    {coupon.is_active && coupon.discount_type === 'fixed' && Number(coupon.discount_value) >= 499 && Number(coupon.discount_value) < 1199 && <p role="alert" style={{ color: '#B91C1C', fontWeight: 800, margin: '6px 0' }}>Can provide free Team Pass registration</p>}
                     <div className="admin-coupon-row-meta">
                       <span>{redeemed} redeemed</span>
                       <span>{reserved} reserved</span>

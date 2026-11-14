@@ -63,11 +63,12 @@ onboarderRouter.post('/captains', async (c) => {
 
 onboarderRouter.post('/cash-payments/:orderId/confirm', async (c) => {
   const orderId = c.req.param('orderId');
-  if (!/^cash_[A-Za-z0-9_-]+$/.test(orderId)) return c.json({ success: false, error: 'Invalid cash receipt reference.' }, 400);
+  if (!/^(cash|cash_upgrade)_[A-Za-z0-9_-]+$/.test(orderId)) return c.json({ success: false, error: 'Invalid cash receipt reference.' }, 400);
   try {
     const body = await c.req.json().catch(() => ({}));
     const method = body.method === 'upi' ? 'upi' : 'cash';
     const reference = typeof body.reference === 'string' ? body.reference.trim() : '';
+    if (orderId.startsWith('cash_upgrade_') && method === 'upi' && reference.length < 6) return c.json({ success: false, error: 'Enter the UTR number for a UPI payment.' }, 400);
     if (method === 'upi' && reference.length < 6) return c.json({ success: false, error: 'Enter the UTR number for a UPI payment.' }, 400);
     const result = await new DatabaseService(c.env).confirmCashPayment(orderId, c.get('user').id, method, reference || undefined);
     return c.json({ message: result.duplicate ? 'Cash payment was already confirmed.' : 'Cash payment received and squad confirmed.', ...result });
@@ -79,7 +80,7 @@ onboarderRouter.post('/cash-payments/:orderId/confirm', async (c) => {
 onboarderRouter.get('/payments/:teamId', async (c) => {
   const team = await new DatabaseService(c.env).findPaymentCollection(c.req.param('teamId'));
   if (!team) return c.json({ success: false, error: 'No squad found for this team ID.' }, 404);
-  return c.json({ success: true, team: { id: team.id, publicId: team.public_id, teamName: team.team_name, captainName: team.captain_name, captainPhone: team.captain_phone, status: team.status, payment: team.payments?.[0] || null } });
+  return c.json({ success: true, team: { id: team.id, publicId: team.public_id, teamName: team.team_name, captainName: team.captain_name, captainPhone: team.captain_phone, status: team.status, registrationPlan: team.registration_plan, originalPrice: team.original_price, amountPaid: team.amount_paid, payment: team.payments?.[0] || null } });
 });
 
 onboarderRouter.post('/visitors', async (c) => {

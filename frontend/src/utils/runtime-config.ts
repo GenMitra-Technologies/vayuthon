@@ -7,7 +7,7 @@ import { capacityMessage, type RegistrationCapacity } from '../../../shared/regi
  * 
  * Invariants:
  * - Application timezone is strictly Asia/Kolkata (IST).
- * - Registration fee is ₹499 per team by default (never multiplied by squad count).
+ * - Both registration plans are fixed per-team prices, never multiplied by squad count.
  * - Registration never appears open on API failures, missing data, or errors.
  * - Meaningful static HTML fallbacks are preserved.
  * - Caching uses 'no-cache' so database updates reflect immediately without rebuild.
@@ -59,6 +59,7 @@ export interface EventConfigData {
   allowSolo?: boolean;
   eligibilitySummary?: string;
   registrationFee?: number;
+  registrationPlans?: Array<{ id: string; name: string; price: number; mealsIncluded: boolean }>;
   feeUnit?: string;
   currency?: string;
   eventFormat?: string;
@@ -113,14 +114,12 @@ export function parseEventConfig(payload: any): EventConfigResponse | null {
 /**
  * Format registration fee displays (strictly per squad / per team, never multiplied)
  */
-export function formatFeeDisplay(fee = 499, unit = 'per_team', currency = 'INR') {
-  const symbol = currency === 'INR' ? '₹' : currency;
-  const normalizedFee = Number.isFinite(fee) ? fee : 499;
+export function formatFeeDisplay(_fee?: number, _unit = 'per_team', _currency = 'INR') {
   return {
-    hero: `${symbol}${normalizedFee}`,
-    pill: `${symbol}${normalizedFee} / Team`,
-    workbench: `${symbol}${normalizedFee} (TEAM OR SOLO)`,
-    rulesText: `${symbol}${normalizedFee} per squad (team or solo, not per participant).`,
+    hero: '₹499 / ₹1,199 per team',
+    pill: '₹499 or ₹1,199 / Team',
+    workbench: '₹499 OR ₹1,199 PER TEAM',
+    rulesText: 'Team Pass ₹499 per team; Team Pass + Meals ₹1,199 per team.',
   };
 }
 
@@ -370,7 +369,7 @@ export function applyConfigToDOM(
   setText('[data-cfg="wb-start-end"]', timeInfo.workbench);
 
   // 4. Registration fee (strictly per team, invariant)
-  const feeInfo = formatFeeDisplay(cfg.registrationFee, cfg.feeUnit, cfg.currency);
+  const feeInfo = formatFeeDisplay();
   setText('[data-cfg="pill-fee"]', feeInfo.pill);
   setText('[data-cfg="hero-registration-fee"]', feeInfo.hero);
   setText('[data-cfg="wb-fee"]', feeInfo.workbench);

@@ -39,6 +39,7 @@ const patchConfig = (body, token = env.ADMIN_API_TOKEN) =>
 const teamParams = (name, fee = 999) => ({
   editionSlug: '2026',
   teamName: name,
+  plan: 'team_pass',
   problemStatement: 'Autonomous UAV telematics brief',
   solutionMedium: 'hardware',
   captainName: `Captain ${name}`,
@@ -266,6 +267,7 @@ test('Waitlist when full, raising limit notifies waitlist, and waitlist count in
         email: 'waitlist.builder@example.test',
         phone: '9876543210',
         squadDetails: { teamName: 'Waitlist Innovators', size: 4 },
+        plan: 'team_pass',
       }),
     }, env);
 

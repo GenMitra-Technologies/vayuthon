@@ -16,7 +16,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
 
 <Layout
   title="VAYUTHON 2026 | Hackathon in Guntur, 19–20 December"
-  description="24-hour hackathon at Chalapathi University, Guntur, 19–20 Dec 2026. ₹499 per squad. Spot cheques & Investor Connect. Registration open, closes 15 Dec."
+  description="24-hour hackathon at Chalapathi University, Guntur, 19–20 Dec 2026. Team Pass ₹499 per team or Team Pass + Meals ₹1,199 per team."
   image="/brand/og-home-v2.png"
   imageAlt="VAYUTHON 2026: 24-Hour Open Innovation Hackathon at Chalapathi University, Guntur"
   preloadImage="/banners/innovation-workbench-v4.webp"
@@ -39,12 +39,10 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
             <a href="/dashboard?action=register" class="banner-slide-link campaign campaign-build" aria-label="Register your squad">
               <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>24 HOURS. YOUR IDEAS.</span></div>
               <div class="campaign-copy"><span class="campaign-eyebrow">OPEN INNOVATION / 2026</span><h2>Your problem.<br />Your next big thing.</h2><p>Software, hardware, or both. Build something that matters.</p><p>Solo builders and teams of 1–5 welcome.</p><span class="campaign-cta">Register now <span aria-hidden="true">↗</span></span></div>
-              <div class="campaign-fee-card" aria-label="Registration fee for solo or squad entries">
-                <span class="campaign-fee-kicker">ONE FEE. UP TO 5 BUILDERS.</span>
-                <span class="campaign-fee-label">ENTRY FEE</span>
-                <strong class="campaign-fee-amount" data-cfg="hero-registration-fee">₹499</strong>
-                <span class="campaign-fee-detail">Solo entry or team of 1–5</span>
-                <span class="campaign-fee-action">Claim your spot <span aria-hidden="true">↗</span></span>
+              <div class="campaign-fee-card" aria-label="Choose Team Pass for ₹499 per team or Team Pass + Meals for ₹1,199 per team">
+                <span class="campaign-fee-label">TEAM PRICING</span>
+                <span class="campaign-fee-plan"><span>Team Pass</span><strong>₹499 <small>per team</small></strong></span>
+                <span class="campaign-fee-plan campaign-fee-plan-meals"><span>Team Pass + Meals <b>BEST VALUE</b></span><strong>₹1,199 <small>per team</small></strong></span>
               </div>
             </a>
           </div>
@@ -183,11 +181,11 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
           <span data-cfg="hero-tagline">Innovation at the speed of wind.</span>
           <span data-cfg="pill-date-duration">{eventDateShort} (24 Hours)</span>
           <span data-cfg="pill-venue">Chalapathi University, AP</span>
-          <span data-cfg="pill-fee">₹499 / Team</span>
+          <span data-cfg="pill-fee">₹499 or ₹1,199 / Team</span>
           <span data-cfg="pill-status">Registration: Open</span>
           <span data-cfg="wb-event-date">{eventDateDisplay.toUpperCase()}</span>
           <span data-cfg="wb-duration">24 HOURS NON-STOP</span>
-          <span data-cfg="wb-fee">₹499 (TEAM OR SOLO)</span>
+          <span data-cfg="wb-fee">₹499 OR ₹1,199 PER TEAM</span>
           <span data-cfg="wb-venue">CHALAPATHI UNIVERSITY, AP</span>
         </div>
       </div>
@@ -201,6 +199,29 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
       <div class="night-highlights-grid">
         <a class="night-highlight night-highlight-fire" href="/schedule/#night-events"><span class="night-highlight-icon" aria-hidden="true">🔥</span><div><span class="night-highlight-label">CONNECT & RECHARGE</span><h3>Campfire</h3><p>Connect beyond the code.</p></div><span class="night-highlight-arrow" aria-hidden="true">↗</span></a>
         <a class="night-highlight night-highlight-dj" href="/schedule/#night-events"><span class="night-highlight-icon" aria-hidden="true">🎧</span><div><span class="night-highlight-label">YOUR SQUAD. YOUR SOUNDTRACK.</span><h3>DJ session</h3><p>Celebrate VAYUTHON together.</p></div><span class="night-highlight-arrow" aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="container home-registration-plans" aria-labelledby="registrationPlansTitle">
+    <div class="home-registration-plans-inner">
+      <span class="section-eyebrow">// TEAM REGISTRATION</span>
+      <h2 id="registrationPlansTitle">Choose your team pass</h2>
+      <p class="home-registration-plans-intro">Solo or a full team of 5, same price.</p>
+      <div class="home-registration-plans-grid">
+        <article class="home-plan-card">
+          <div class="home-plan-heading"><h3>Team Pass</h3></div>
+          <div class="home-plan-price"><strong>₹499</strong><span>per team</span></div>
+          <p class="home-plan-includes">Venue, Wi-Fi, power, mentors, swag, Campfire, DJ session</p>
+          <p class="home-plan-food"><strong>Food</strong><span>Stalls on-site, pay at stall</span></p>
+        </article>
+        <article class="home-plan-card home-plan-card-best">
+          <span class="home-plan-best-value">Best Value</span>
+          <div class="home-plan-heading"><h3>Team Pass + Meals</h3></div>
+          <div class="home-plan-price"><strong>₹1,199</strong><span>per team</span></div>
+          <p class="home-plan-includes">Everything in Team Pass, plus lunch and dinner on 19 Dec for all registered members</p>
+          <p class="home-plan-food"><strong>Food</strong><span>Included for the whole team</span></p>
+        </article>
       </div>
     </div>
   </section>
@@ -266,99 +287,12 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     </div>
   </section>
 
-  <!-- What Can You Build -->
-  <section id="build-what">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-eyebrow">// Mediums & Tech</span>
-        <h2 class="section-title">What Can You Build?</h2>
-        <p class="section-desc">
-          Whatever solves a genuine problem. Code, solder, connect, or invent. Here are four exemplary disciplines:
-        </p>
-      </div>
-
-      <div class="build-domains">
-        <div class="domain-card">
-          <div>
-            <div class="domain-header">
-              <div class="domain-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-              </div>
-              <span class="domain-code">/dev/software</span>
-            </div>
-            <h4>Pure Software & AI</h4>
-            <p>Web applications, mobile tools, autonomous AI agents, developer tooling, distributed backends, analytics dashboards.</p>
-          </div>
-          <div class="domain-tags">
-            <span class="domain-tag">React / Next</span>
-            <span class="domain-tag">Python AI</span>
-            <span class="domain-tag">Node</span>
-          </div>
-        </div>
-
-        <div class="domain-card">
-          <div>
-            <div class="domain-header">
-              <div class="domain-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 7h.01M17 7h.01M7 17h.01M17 17h.01"/></svg>
-              </div>
-              <span class="domain-code">/dev/hardware</span>
-            </div>
-            <h4>Hardware & Robotics</h4>
-            <p>Drones, UAV flight controllers, rovers, microcontrollers (ESP32, STM32, Arduino), custom PCBs, sensor telemetry nodes.</p>
-          </div>
-          <div class="domain-tags">
-            <span class="domain-tag">Embedded C</span>
-            <span class="domain-tag">ROS2</span>
-            <span class="domain-tag">Edge AI</span>
-          </div>
-        </div>
-
-        <div class="domain-card">
-          <div>
-            <div class="domain-header">
-              <div class="domain-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>
-              </div>
-              <span class="domain-code">/dev/hybrid</span>
-            </div>
-            <h4>Connected Cyber-Physical</h4>
-            <p>Edge IoT communicating with cloud AI, smart energy monitors, automated irrigation rigs, remote medical tele-health devices.</p>
-          </div>
-          <div class="domain-tags">
-            <span class="domain-tag">MQTT</span>
-            <span class="domain-tag">Raspberry Pi</span>
-            <span class="domain-tag">WebSockets</span>
-          </div>
-        </div>
-
-        <div class="domain-card">
-          <div>
-            <div class="domain-header">
-              <div class="domain-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-              </div>
-              <span class="domain-code">/dev/wildcard</span>
-            </div>
-            <h4>Deep Tech & Wildcards</h4>
-            <p>Zero-knowledge cryptographic security, circular economy bio-reactors, accessibility hardware for independent living.</p>
-          </div>
-          <div class="domain-tags">
-            <span class="domain-tag">ZK Proofs</span>
-            <span class="domain-tag">BioTech</span>
-            <span class="domain-tag">CleanTech</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Build Anything Section (Open Innovation) -->
-  <section id="build-anything" style="background: #FFFFFF; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);">
-    <div class="container">
+  <!-- What Can You Build? Open Innovation content -->
+  <section id="build-what" style="background: #FFFFFF; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);">
+    <div id="build-anything" class="build-what-content">
       <div class="section-head">
         <span class="section-eyebrow">// Open Innovation</span>
-        <h2 class="section-title">Build anything</h2>
+        <h2 class="section-title">What Can You Build?</h2>
         <p class="section-desc">
           VAYUTHON has no predefined problem statements or locked tracks. Define your own real-world challenge and engineer a working solution across software, hardware, or hybrid systems.
         </p>
@@ -391,41 +325,6 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
           <span class="medium-card-code">/dev/hybrid</span>
           <h3 class="medium-card-title">Hybrid</h3>
           <p class="medium-card-desc">Physical hardware interfaces paired with live software, mobile apps, or cloud telemetry.</p>
-        </div>
-      </div>
-
-      <!-- How It Works Strip -->
-      <div class="how-it-works-strip">
-        <div class="how-step">
-          <span class="how-num">01</span>
-          <div class="how-body">
-            <strong>Register</strong>
-            <span>Register by 15 Dec</span>
-          </div>
-        </div>
-        <div class="how-divider" aria-hidden="true">&rarr;</div>
-        <div class="how-step">
-          <span class="how-num">02</span>
-          <div class="how-body">
-            <strong>24-Hour Build</strong>
-            <span>9 AM on 19 Dec to 9 AM on 20 Dec</span>
-          </div>
-        </div>
-        <div class="how-divider" aria-hidden="true">&rarr;</div>
-        <div class="how-step">
-          <span class="how-num">03</span>
-          <div class="how-body">
-            <strong>Submit & Present</strong>
-            <span>Working demonstration</span>
-          </div>
-        </div>
-        <div class="how-divider" aria-hidden="true">&rarr;</div>
-        <div class="how-step">
-          <span class="how-num">04</span>
-          <div class="how-body">
-            <strong>Awards</strong>
-            <span>Podium cheques & honours</span>
-          </div>
         </div>
       </div>
 
@@ -476,6 +375,27 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     </div>
   </section>
 
+  <!-- Official Prizes Spotlight / Link to Dedicated Page -->
+  <section id="prizes" style="padding: 40px 0;">
+    <div class="container">
+      <div class="prize-placeholder-box" style="text-align: center; max-width: 820px; margin: 0 auto;">
+        <span class="prize-tag" style="background: rgba(16, 185, 129, 0.12); color: #059669; border: 1px solid rgba(16, 185, 129, 0.25);">OFFICIAL AWARDS</span>
+        <h3 style="margin-top: 8px;">Prizes & Builder Recognition</h3>
+        <p style="margin-bottom: 22px;">
+          Spot Cheque cash awards for 1st, 2nd, and 3rd place winners, a Paid Internship for 1st place champions, Investor Connect support for high-potential startups, plus Special Prizes revealed live at the venue.
+        </p>
+        <a href="/prizes/" class="btn-builder-orange" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none; padding: 12px 26px; font-weight: 700; border-radius: 8px; font-size: 14px;">
+          <span>Explore Full Prize Details</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+        <!-- Hidden hooks for test compatibility -->
+        <span data-cfg="prize-tag" style="display: none;">Status: Announced</span>
+        <span data-cfg="prize-title" style="display: none;">Prizes & Builder Recognition</span>
+        <span data-cfg="prize-fact" style="display: none;">OFFICIAL FACT: SPOT CHEQUES & PAID INTERNSHIP</span>
+      </div>
+    </div>
+  </section>
+
   <!-- Rules & Safety -->
   <section id="rules" style="background: #FFFFFF; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light);">
     <div class="container">
@@ -507,7 +427,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
           </div>
           <div class="rule-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            <span data-cfg="rules-fee"><strong>Registration Fee:</strong> <span data-cfg="rules-fee-text">₹499 per squad (team or solo, not per participant).</span></span>
+            <span data-cfg="rules-fee"><strong>Registration Plans:</strong> <span data-cfg="rules-fee-text">Team Pass ₹499 per team; Team Pass + Meals ₹1,199 per team.</span></span>
           </div>
         </div>
 
@@ -533,27 +453,6 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
             <span><strong>Full IP Ownership:</strong> Your code and hardware belong 100% to you and your team.</span>
           </div>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Official Prizes Spotlight / Link to Dedicated Page -->
-  <section id="prizes" style="padding: 40px 0;">
-    <div class="container">
-      <div class="prize-placeholder-box" style="text-align: center; max-width: 820px; margin: 0 auto;">
-        <span class="prize-tag" style="background: rgba(16, 185, 129, 0.12); color: #059669; border: 1px solid rgba(16, 185, 129, 0.25);">OFFICIAL AWARDS</span>
-        <h3 style="margin-top: 8px;">Prizes & Builder Recognition</h3>
-        <p style="margin-bottom: 22px;">
-          Spot Cheque cash awards for 1st, 2nd, and 3rd place winners, a Paid Internship for 1st place champions, Investor Connect support for high-potential startups, plus Special Prizes revealed live at the venue.
-        </p>
-        <a href="/prizes/" class="btn-builder-orange" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none; padding: 12px 26px; font-weight: 700; border-radius: 8px; font-size: 14px;">
-          <span>Explore Full Prize Details</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-        </a>
-        <!-- Hidden hooks for test compatibility -->
-        <span data-cfg="prize-tag" style="display: none;">Status: Announced</span>
-        <span data-cfg="prize-title" style="display: none;">Prizes & Builder Recognition</span>
-        <span data-cfg="prize-fact" style="display: none;">OFFICIAL FACT: SPOT CHEQUES & PAID INTERNSHIP</span>
       </div>
     </div>
   </section>
@@ -931,12 +830,31 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   .campaign-build .campaign-copy { grid-column: 1; grid-row: 2; align-self: center; max-width: none; margin-top: 0; }
   .campaign-build .campaign-copy p { margin: 8px 0 10px; }
   .campaign-fee-card { position: relative; grid-column: 2; grid-row: 2; align-self: center; justify-self: center; display: flex; flex-direction: column; align-items: flex-start; width: min(100%, 340px); box-sizing: border-box; padding: clamp(16px, 2.2vw, 30px); border: 2px solid #172033; border-radius: 18px; background: linear-gradient(145deg, #fffdf8 0%, #ffe5c8 100%); color: #172033; box-shadow: 8px 9px 0 #ff6b21, 0 20px 45px #74300e26; }
-  .campaign-fee-kicker { align-self: flex-end; max-width: 100%; box-sizing: border-box; margin: -5px -4px 18px 0; padding: 6px 9px; border-radius: 4px; background: #ff5a16; color: white; font: 800 clamp(7px, .65vw, 10px)/1.3 var(--font-mono); letter-spacing: .06em; text-align: right; transform: rotate(-3deg); }
-  .campaign-fee-label { color: #a63a0b; font: 800 clamp(8px, .75vw, 11px) var(--font-mono); letter-spacing: .12em; }
-  .campaign-fee-amount { margin: 8px 0 12px; color: #a83200; font: 900 clamp(32px, 4.2vw, 56px)/1.05 var(--font-display); letter-spacing: -.05em; white-space: nowrap; }
-  .campaign-fee-detail { font-size: clamp(10px, .95vw, 13px); line-height: 1.5; }
-  .campaign-fee-action { display: flex; align-items: center; justify-content: space-between; width: 100%; box-sizing: border-box; margin-top: 20px; padding: 10px 12px; border-radius: 6px; background: #172033; color: white; font-size: clamp(10px, .95vw, 13px); font-weight: 800; }
-  .campaign-fee-action > span { color: #ff7b35; font-size: 17px; }
+  .campaign-fee-label { margin-bottom: 8px; color: #a63a0b; font: 800 clamp(8px, .75vw, 11px) var(--font-mono); letter-spacing: .12em; }
+  .campaign-fee-plan { display: block; width: 100%; box-sizing: border-box; padding: 9px; border: 1px solid #e8c7a9; border-radius: 7px; background: #fffaf4; color: #172033; font-size: clamp(9px, .82vw, 12px); font-weight: 800; line-height: 1.25; }
+  .campaign-fee-plan + .campaign-fee-plan { margin-top: 9px; }
+  .campaign-fee-plan > span { display: block; white-space: nowrap; }
+  .campaign-fee-plan > strong { display: block; margin-top: 4px; color: #a83200; font: 900 clamp(17px, 1.7vw, 23px)/1 var(--font-display); letter-spacing: -.035em; white-space: nowrap; }
+  .campaign-fee-plan > strong small { color: #475569; font: 700 clamp(8px, .68vw, 10px)/1.2 var(--font-sans); letter-spacing: 0; }
+  .campaign-fee-plan-meals { position: relative; margin-top: 13px !important; border-color: #ff9b63; background: #fff0e3; }
+  .campaign-fee-plan-meals > span { padding-right: 66px; }
+  .campaign-fee-plan-meals b { position: absolute; top: 7px; right: 8px; padding: 2px 4px; border-radius: 3px; background: #ff5a16; color: #fff; font: 800 7px/1.2 var(--font-mono); letter-spacing: .04em; }
+  .home-registration-plans { padding-top: 28px; padding-bottom: 42px; }
+  .home-registration-plans-inner { max-width: 980px; margin: 0 auto; }
+  .home-registration-plans h2 { margin: 6px 0 8px; font: 800 clamp(26px, 4vw, 38px)/1.1 var(--font-display); letter-spacing: -.035em; }
+  .home-registration-plans-intro { margin: 0 0 20px; color: var(--text-body); }
+  .home-registration-plans-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
+  .home-plan-card { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 23px; border: 1.5px solid #cbd5e1; border-radius: 16px; background: #fff; box-shadow: 3px 4px 0 #172033; }
+  .home-plan-card-best { border: 2px solid #ff5500; background: linear-gradient(145deg, #fffaf6, #fff0e5); box-shadow: 4px 5px 0 #ff8b50; }
+  .home-plan-heading { display: flex; align-items: center; min-height: 34px; }
+  .home-plan-heading h3 { margin: 0; font: 800 21px/1.2 var(--font-display); letter-spacing: -.025em; }
+  .home-plan-best-value { position: absolute; top: -11px; right: 16px; padding: 4px 9px; border-radius: 999px; background: #ff5500; color: #fff; font: 800 10px/1.2 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
+  .home-plan-price { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 11px; color: #a83200; }
+  .home-plan-price strong { font: 900 clamp(32px, 4vw, 42px)/1 var(--font-display); letter-spacing: -.045em; }
+  .home-plan-price span { color: #334155; font-size: 14px; font-weight: 700; }
+  .home-plan-includes { flex: 1; margin: 0; color: #334155; line-height: 1.55; }
+  .home-plan-food { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; margin: 18px 0 0; padding-top: 13px; border-top: 1px solid #e2e8f0; color: #334155; font-size: 13px; line-height: 1.45; }
+  .home-plan-food strong { color: #172033; }
   .campaign-night { color: #fff4e7; background: #241319; }
   .campaign-night::before { background: radial-gradient(ellipse at 85% 70%, #f76b233f, transparent 60%); }
   .campaign-night .campaign-top img { background: white; border-radius: 4px; padding: 3px; }
@@ -1006,12 +924,28 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     .campaign-build .campaign-copy { width: auto; }
     .campaign-build .campaign-copy p { margin: 5px 0 7px; }
     .campaign-fee-card { width: 100%; padding: 9px; border-width: 1px; border-radius: 11px; box-shadow: 4px 5px 0 #ff6b21, 0 10px 20px #74300e26; }
-    .campaign-fee-kicker { align-self: stretch; margin: 0 0 7px; padding: 4px 5px; font-size: 6px; text-align: center; transform: none; }
     .campaign-fee-label { font-size: 7px; }
-    .campaign-fee-amount { margin: 8px 0 10px; font-size: clamp(22px, 6vw, 30px); }
-    .campaign-fee-detail { font-size: 7px; }
-    .campaign-fee-action { margin-top: 14px; padding: 7px 8px; font-size: 8px; }
-    .campaign-fee-action > span { font-size: 11px; }
+    .campaign-fee-plan { padding: 6px 5px; font-size: clamp(6px, 1.55vw, 8px); }
+    .campaign-fee-plan > strong { margin-top: 3px; font-size: clamp(12px, 2.9vw, 15px); }
+    .campaign-fee-plan > strong small { font-size: 6px; }
+    .campaign-fee-plan-meals { margin-top: 11px !important; }
+    .campaign-fee-plan-meals > span { padding-right: 38px; }
+    .campaign-fee-plan-meals b { top: 5px; right: 4px; bottom: auto; font-size: 5px; }
+    .home-registration-plans { padding-top: 22px; padding-bottom: 32px; }
+    .home-registration-plans-grid { gap: 12px; }
+    .home-plan-card { padding: 18px 15px; border-radius: 13px; }
+    .home-plan-heading h3 { font-size: 18px; }
+    .home-plan-price { gap: 6px; margin: 12px 0 9px; }
+    .home-plan-price strong { font-size: clamp(27px, 6vw, 36px); }
+    .home-plan-price span { font-size: 12px; }
+    .home-plan-includes { font-size: 13px; }
+    .home-plan-food { grid-template-columns: 44px minmax(0, 1fr); gap: 5px; margin-top: 14px; font-size: 12px; }
+  }
+  @media (max-width: 520px) {
+    .home-registration-plans-grid { grid-template-columns: 1fr; gap: 16px; }
+    .home-plan-card { padding: 20px; }
+    .home-plan-heading h3 { font-size: 20px; }
+    .home-plan-price strong { font-size: 36px; }
   }
 
   .banner-full-img {
@@ -1350,57 +1284,6 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     margin: 0;
   }
 
-  .how-it-works-strip {
-    background: #FAFAFC;
-    border: 1px solid var(--border-dark);
-    border-radius: 14px;
-    padding: 20px 24px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 28px;
-  }
-  .how-step {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .how-num {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    background: var(--brand-orange);
-    color: #FFFFFF;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 800;
-    border-radius: 6px;
-    flex-shrink: 0;
-  }
-  .how-body {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .how-body strong {
-    font-size: 13px;
-    font-weight: 800;
-    color: var(--text-main);
-  }
-  .how-body span {
-    font-size: 11.5px;
-    color: var(--text-muted);
-  }
-  .how-divider {
-    font-size: 18px;
-    color: var(--border-dark);
-    user-select: none;
-    font-weight: 700;
-  }
   .build-anything-actions {
     display: flex;
     justify-content: center;
@@ -1408,6 +1291,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     gap: 14px;
     flex-wrap: wrap;
   }
+  .build-what-content { width: 100%; box-sizing: border-box; padding: 0 clamp(12px, 2.2vw, 28px); }
 
   /* Journey Steps */
   .journey-row {
@@ -1546,9 +1430,6 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     .domain-card { padding: 18px 16px; }
 
     .medium-cards-grid { grid-template-columns: 1fr; gap: 16px; }
-    .how-it-works-strip { flex-direction: column; align-items: stretch; gap: 14px; }
-    .how-divider { display: none; }
-
     .journey-row { grid-template-columns: 1fr; gap: 20px; }
     .journey-step { padding: 18px 14px; margin-top: 6px; }
 

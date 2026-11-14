@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 
 interface CheckInPassProps {
-  pass: { token: string; name: string; checkedInAt?: string | null; teamName?: string | null } | null;
+  pass: { token: string; name: string; checkedInAt?: string | null; teamName?: string | null; plan?: string | null } | null;
   loading?: boolean;
 }
 
@@ -12,6 +12,7 @@ interface ConfiguredRedemptionItem {
   category?: string;
   maxCount?: number;
   isActive?: boolean;
+  registrationPlan?: string;
 }
 
 export default function CheckInPass({ pass, loading = false }: CheckInPassProps) {
@@ -31,7 +32,7 @@ export default function CheckInPass({ pass, loading = false }: CheckInPassProps)
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.items)) {
-          setRedemptionItems(data.items.filter((it: any) => it.isActive !== false));
+          setRedemptionItems(data.items.filter((it: any) => it.isActive !== false && (it.category !== 'meal' || pass?.plan === 'team_pass_meals')));
         }
       })
       .catch(() => {});
@@ -52,7 +53,7 @@ export default function CheckInPass({ pass, loading = false }: CheckInPassProps)
         }
       })
       .catch(() => {});
-  }, [pass?.token, token]);
+  }, [pass?.token, pass?.plan, token]);
 
   if (!pass) {
     return (

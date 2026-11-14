@@ -24,9 +24,11 @@ export default function TeamManagement({
   apiBase: string;
   onUpdated?: () => void;
 }) {
+  const captainEmail = team.captain?.email?.trim().toLowerCase() || "";
   const captain = Boolean(
-    team.captain.isMe ||
-      user?.email?.toLowerCase() === team.captain.email.toLowerCase(),
+    team.captain?.isMe ||
+      (user?.email && captainEmail &&
+        user.email.trim().toLowerCase() === captainEmail),
   );
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
@@ -55,7 +57,8 @@ export default function TeamManagement({
     return data;
   }
   async function load() {
-    setRequests((await command("changes")).requests || []);
+    const result = await command("changes");
+    setRequests(Array.isArray(result.requests) ? result.requests : []);
   }
   useEffect(() => {
     setName(team.teamName);

@@ -23,7 +23,7 @@ test('confirmed-only capacity, admin validation, full registration rejection, di
   const full=(await (await app.request('/api/config',{},env)).json()).config.registrationCapacity;
   assert.deepEqual(full,{limit:1,confirmed:1,remaining:0,full:true});
   await assert.rejects(db.createTeamAtomic(parameters('capacity-c')),/registration is full/);
-  const res=await app.request('/api/registrations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({editionSlug:'2026',teamName:'Blocked Squad',problemStatementTitle:'A useful project',captainConsent:true,consents:requiredConsents,participants:[{name:'Captain',email:'blocked@example.test',phone:'9876543210',participantStatus:'independent',isCaptain:true}]})},env);
+  const res=await app.request('/api/registrations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({editionSlug:'2026',teamName:'Blocked Squad',plan:'team_pass',problemStatementTitle:'A useful project',captainConsent:true,consents:requiredConsents,participants:[{name:'Captain',email:'blocked@example.test',phone:'9876543210',participantStatus:'independent',isCaptain:true}]})},env);
   assert.equal(res.status,409);
   // A payment already in progress is still recorded and confirmed normally.
   await db.markPaymentSuccess({orderId:'order-capacity-b'});

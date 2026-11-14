@@ -1,4 +1,4 @@
--- Update default squad registration fee from ₹999 to ₹499 (meals not included).
+-- Update the legacy default squad registration fee to ₹499 per team.
 -- Only squad registration_fee is updated; spot_registration_fee and visitor_fee remain untouched.
 
 ALTER TABLE public.event_config

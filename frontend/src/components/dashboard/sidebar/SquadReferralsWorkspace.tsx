@@ -202,7 +202,7 @@ export default function SquadReferralsWorkspace({
               Invite Other Squads to VAYUTHON 2026
             </h2>
             <p className="dash-subtitle" style={{ margin: 0, maxWidth: '640px' }}>
-              Share your squad's invite link with fellow students and builders. Registration is ₹499 per squad (meals not included).
+              Share your squad's invite link with fellow students and builders. Registration is Team Pass ₹499 per team or Team Pass + Meals ₹1,199 per team.
             </p>
           </div>
 

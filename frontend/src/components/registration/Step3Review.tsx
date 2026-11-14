@@ -5,6 +5,7 @@ import React from 'react';
 import type { Participant, PaymentProvider, SolutionMedium } from './types';
 
 interface Step3ReviewProps {
+  plan: 'team_pass' | 'team_pass_meals';
   teamName: string;
   solutionMedium: SolutionMedium;
   problemTitle: string;
@@ -26,6 +27,7 @@ interface Step3ReviewProps {
 }
 
 export default function Step3Review({
+  plan,
   teamName,
   solutionMedium,
   problemTitle,
@@ -63,6 +65,7 @@ export default function Step3Review({
         marginBottom: '20px',
       }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '16px' }}>
+          <div><span style={{ fontSize: 11, color: '#64748B', fontWeight: 700 }}>SELECTED PLAN</span><div style={{ fontSize: 18, fontWeight: 800 }}>{plan === 'team_pass_meals' ? 'Team Pass + Meals — ₹1,199 per team' : 'Team Pass — ₹499 per team'}</div></div>
           <div>
             <span style={{ fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#64748B', fontWeight: 700 }}>
               SQUAD NAME

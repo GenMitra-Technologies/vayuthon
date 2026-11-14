@@ -29,6 +29,7 @@ test('New Features: Full Lifecycle Suite', async (t) => {
       name: 'AeroDrone Squad',
       edition_slug: '2026',
       status: 'confirmed',
+      registration_plan: 'team_pass_meals',
       table_number: 'Desk B-14',
       track: 'Robotics and Drones',
       captain_user_id: 'user-cap-1',

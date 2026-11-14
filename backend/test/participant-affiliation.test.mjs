@@ -18,6 +18,7 @@ test('status validation accepts professionals and independent builders without a
 test('team registration accepts an omitted hackathon theme and defaults it to Open Innovation', () => {
   const parsed = RegisterTeamInputSchema.parse({
     teamName: 'Open Builders',
+    plan: 'team_pass',
     problemStatementTitle: 'An accessible public transport application',
     solutionMedium: 'software',
     consents: { event_processing: true, age_18_declaration: true },
@@ -29,9 +30,9 @@ test('team registration accepts an omitted hackathon theme and defaults it to Op
 
 test('professional registration persists affiliation and returns it in the protected roster; edits preserve authorization', async () => {
   const env = { USE_MOCK_STORAGE: 'true', ENVIRONMENT: 'test', EDITION_SLUG: '2026', ALLOW_SIMULATED_PAYMENTS: 'true', CONSENT_HASH_SALT: consentTestSalt };
-  Object.assign(mockStorage.config, { status: 'REGISTRATION_OPEN', public_checkout_enabled: true, registration_fee: 0, enabled_payment_gateways: ['free_exemption'] });
+  Object.assign(mockStorage.config, { status: 'REGISTRATION_OPEN', public_checkout_enabled: true, registration_fee: 499, enabled_payment_gateways: ['razorpay', 'cashfree'] });
   mockStorage.profiles.push({ id: 'professional-user', email: identity.email, role: 'captain' });
-  const response = await app.request('/api/registrations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ teamName: 'Professional Builders', problemStatementTitle: 'An accessible public transport application', solutionMedium: 'software', consents: requiredConsents, captainConsent: true, preferredProvider: 'free_exemption', participants: [{ ...identity, participantStatus: 'professional', organization: 'Example Company', jobRole: 'Engineer' }] }) }, env);
+  const response = await app.request('/api/registrations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ teamName: 'Professional Builders', plan: 'team_pass', problemStatementTitle: 'An accessible public transport application', solutionMedium: 'software', consents: requiredConsents, captainConsent: true, preferredProvider: 'razorpay', participants: [{ ...identity, participantStatus: 'professional', organization: 'Example Company', jobRole: 'Engineer' }] }) }, env);
   assert.ok([200,201].includes(response.status), await response.clone().text());
   const member = mockStorage.participants.find(p => p.email === identity.email);
   assert.equal(member.participant_status, 'professional'); assert.equal(member.graduation_year, null); assert.equal(member.organization, 'Example Company');
@@ -72,6 +73,7 @@ test('100% coupon confirms a free squad and records the redeemed coupon', async 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         teamName: 'Fully Sponsored Squad',
+        plan: 'team_pass',
         problemStatementTitle: 'A useful public transport application',
         solutionMedium: 'software',
         consents: requiredConsents,
@@ -95,7 +97,16 @@ test('100% coupon confirms a free squad and records the redeemed coupon', async 
     assert.equal(result.payment.provider, 'free_exemption');
     const team = mockStorage.teams.find((item) => item.id === result.teamId);
     assert.equal(team.status, 'confirmed');
-    assert.equal(mockStorage.payments.some((item) => item.team_id === result.teamId), false);
+    assert.equal(team.registration_plan, 'team_pass');
+    assert.equal(team.original_price, 499);
+    assert.equal(team.coupon_discount, 499);
+    assert.equal(team.amount_paid, 0);
+    const payment = mockStorage.payments.find((item) => item.team_id === result.teamId);
+    assert.equal(payment.amount, 0);
+    assert.equal(payment.registration_plan, 'team_pass');
+    assert.equal(payment.original_amount, 499);
+    assert.equal(payment.discount_amount, 499);
+    assert.equal(payment.status, 'success');
     const redemption = mockStorage.couponRedemptions.find((item) => item.team_id === result.teamId);
     assert.equal(redemption.status, 'redeemed');
     assert.equal(redemption.original_amount, 499);

@@ -148,7 +148,7 @@ export default function RegistrationSuccess({
           ) : (
             <>
               <div style={{ fontSize: '13px', color: '#64748B', marginBottom: '8px' }}>
-                Registration Fee
+                {successData.payment.plan?.name || 'Registration Plan'} · price paid after coupon
               </div>
               {successData.payment.discount ? <div style={{ fontSize: 13, color: '#64748B', marginBottom: 4 }}>
                 ₹{successData.payment.originalFee} − coupon {successData.payment.couponCode} (−₹{successData.payment.discount})
@@ -189,7 +189,7 @@ export default function RegistrationSuccess({
             Share VAYUTHON 2026 With Peer Builders!
           </h4>
           <p style={{ fontSize: '13px', color: '#7C2D12', margin: '0 auto 16px', maxWidth: '540px', lineHeight: 1.5 }}>
-            Registration is ₹499 per squad (meals not included). Share your squad's link and challenge your friends to build alongside you on 19–20 Dec 2026.
+            Team Pass is ₹499 per team. Team Pass + Meals is ₹1,199 per team and includes lunch and dinner on 19 Dec for all registered members. Share your squad's link and challenge your friends to build alongside you.
           </p>
 
           {referralInfo?.referralLink && (

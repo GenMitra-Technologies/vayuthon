@@ -90,22 +90,22 @@ function createMockDocument(initialHtml = {}) {
 
 describe('VAYUTHON Runtime Database-Driven Frontend', () => {
   describe('Fee Display Invariants', () => {
-    it('always displays fee as ₹499 per team without multiplication by participant count', () => {
+    it('always displays both fixed per-team plan prices regardless of configuration', () => {
       const feeInfo = formatFeeDisplay(499, 'per_team', 'INR');
-      assert.equal(feeInfo.pill, '₹499 / Team');
-      assert.equal(feeInfo.workbench, '₹499 (TEAM OR SOLO)');
-      assert.ok(feeInfo.rulesText.includes('₹499 per squad (team or solo, not per participant)'));
+      assert.equal(feeInfo.pill, '₹499 or ₹1,199 / Team');
+      assert.equal(feeInfo.workbench, '₹499 OR ₹1,199 PER TEAM');
+      assert.ok(feeInfo.rulesText.includes('Team Pass ₹499 per team; Team Pass + Meals ₹1,199 per team.'));
 
       // Verify that even if squad sizes 1 through 5 exist, single squad fee remains ₹499
       for (let size = 1; size <= 5; size++) {
         const squadFee = feeInfo.pill;
-        assert.equal(squadFee, '₹499 / Team', `Fee altered for squad size ${size}`);
+        assert.equal(squadFee, '₹499 or ₹1,199 / Team', `Plan prices changed for squad size ${size}`);
       }
     });
 
-    it('handles numeric fee safely with non-INR or fallback currency', () => {
+    it('keeps the two fixed INR plan prices even if legacy fee fields differ', () => {
       const usdInfo = formatFeeDisplay(50, 'per_team', 'USD');
-      assert.equal(usdInfo.pill, 'USD50 / Team');
+      assert.equal(usdInfo.pill, '₹499 or ₹1,199 / Team');
     });
   });
 
@@ -344,14 +344,14 @@ describe('VAYUTHON Runtime Database-Driven Frontend', () => {
       assert.equal(mockDoc.querySelector('[data-cfg="pill-date-duration"]').textContent, '19–20 December 2026 (24 Hours)');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-time"]').textContent, 'Time: To be announced');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-venue"]').textContent, 'Chalapathi University, AP');
-      assert.equal(mockDoc.querySelector('[data-cfg="pill-fee"]').textContent, '₹499 / Team');
+      assert.equal(mockDoc.querySelector('[data-cfg="pill-fee"]').textContent, '₹499 or ₹1,199 / Team');
       assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Closed');
       assert.equal(mockDoc.querySelector('[data-cfg="reg-cta-text"]').textContent, 'Registration Closed');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-status"]').textContent, 'REGISTRATION_CLOSED');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-event-date"]').textContent, '19–20 DECEMBER 2026');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-timezone"]').textContent, 'ASIA/KOLKATA (IST, UTC+05:30)');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-duration"]').textContent, '24 HOURS NON-STOP');
-      assert.equal(mockDoc.querySelector('[data-cfg="wb-fee"]').textContent, '₹499 (TEAM OR SOLO)');
+      assert.equal(mockDoc.querySelector('[data-cfg="wb-fee"]').textContent, '₹499 OR ₹1,199 PER TEAM');
       assert.equal(mockDoc.querySelector('[data-cfg="wb-venue"]').textContent, 'CHALAPATHI UNIVERSITY, AP');
 
       // Verify contacts

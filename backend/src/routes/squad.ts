@@ -21,9 +21,9 @@ export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'super_admin', 'judge', 'mentor', 'coordinator', 'volunteer', 'onboarder']));
 
 const teamSelects = {
-  overview: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at',
-  team: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
-  payment: 'id, public_id, team_name, status, table_number, referral_code, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
+  overview: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at',
+  team: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
+  payment: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, status, table_number, referral_code, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
   submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, submissions(*)',
 } as const;
 
@@ -48,6 +48,7 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
     id: team.id,
     publicId: team.public_id,
     teamName: team.team_name,
+    plan: team.registration_plan || null,
     problemStatementTitle: team.problem_statement_title,
     solutionMedium: team.solution_medium,
     tableNumber: team.table_number || null,
@@ -58,6 +59,10 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
       isMe: team.captain_email === user.email || team.captain_user_id === user.id,
     },
     status: team.status,
+    registrationPlan: team.registration_plan || null,
+    originalPrice: team.original_price ?? null,
+    couponDiscount: team.coupon_discount ?? 0,
+    amountPaid: team.amount_paid ?? payment?.amount ?? 0,
     referralCode: referralStats?.referralCode || team.referral_code || null,
     referralLink: referralStats?.referralLink || null,
     paidReferralCount: referralStats?.paidReferralCount ?? 0,
@@ -123,7 +128,7 @@ squadRouter.patch('/referral-preference', async (c) => {
   let body: any;
   try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload' }, 400); }
   if (typeof body.showInTopReferrers !== 'boolean') return c.json({ success: false, error: 'showInTopReferrers must be true or false' }, 400);
-  const team = await db.getTeamForUser(user.id, user.email, 'id,edition_slug');
+  const team = await db.getTeamForUser(user.id, user.email, 'id,edition_slug,registration_plan');
   if (!team) return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
   try {
     const preference = await db.setSquadPublicReferralPreference(team.id, body.showInTopReferrers);
@@ -394,6 +399,8 @@ squadRouter.get('/checkin-pass', async (c) => {
         error: 'Your check-in pass will be available after payment is confirmed by the onboarding desk.',
       }, 403);
     }
+    const registrationPlan = (participant.teams as any)?.registration_plan || null;
+    const configuredItems = await db.getRedemptionItems(c.env.EDITION_SLUG || '2026');
     return c.json({
       success: true,
       pass: {
@@ -401,6 +408,8 @@ squadRouter.get('/checkin-pass', async (c) => {
         name: participant.name,
         checkedInAt: participant.checked_in_at,
         teamName: (participant.teams as any)?.team_name || null,
+        plan: (participant.teams as any)?.registration_plan || null,
+        mealEntitlement: registrationPlan === 'team_pass_meals' ? configuredItems.filter((item: any) => item.category === 'meal').map((item: any) => item.key) : [],
       },
     });
   } catch (err: any) {
@@ -755,7 +764,7 @@ squadRouter.patch('/participants/:id', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
-    const team = await db.getTeamForUser(user.id, user.email, 'id, captain_name, captain_email, captain_user_id, status, participants(*)');
+  const team = await db.getTeamForUser(user.id, user.email, 'id, registration_plan, captain_name, captain_email, captain_user_id, status, participants(*)');
     if (!team) {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
@@ -879,7 +888,10 @@ squadRouter.get('/receipt', async (c) => {
           status: payment?.status || (team.status === 'confirmed' ? 'success' : 'pending'),
           provider: payment?.provider || 'spot_or_online',
           transactionRef: payment?.order_id || `REF-${team.id.slice(0, 10).toUpperCase()}`,
-          amount: payment?.amount ?? (config?.registration_fee || 499),
+          amount: payment?.amount ?? team.amount_paid ?? 0,
+          plan: team.registration_plan || null,
+          originalPrice: team.original_price ?? null,
+          couponDiscount: team.coupon_discount ?? 0,
           currency: payment?.currency || config?.currency || 'INR',
           paidAt: payment?.verified_at || team.created_at,
         },

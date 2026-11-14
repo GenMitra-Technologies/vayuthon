@@ -7,6 +7,7 @@ import { DatabaseService } from '../services/supabase.ts';
 import { PaymentService } from '../services/payment-service.ts';
 import { ReminderService } from '../services/reminder-service.ts';
 import { formatDateTimeIST } from '../utils/timezone.ts';
+import { getRegistrationPlan } from '../../../shared/registration-plans.ts';
 
 export const registrationsRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -40,6 +41,9 @@ registrationsRouter.post('/', async (c) => {
 
   // 1. Fetch current event configuration
   const config = await db.getEventConfig(input.editionSlug);
+  if (!input.plan) return c.json({ success: false, error: 'A registration plan is required.' }, 400);
+  const selectedPlan = getRegistrationPlan(input.plan, config.registration_plans);
+  if (!selectedPlan) return c.json({ success: false, error: 'Select a valid registration plan.' }, 400);
 
   if ((await db.getRegistrationCapacity(input.editionSlug, config)).full) {
     return c.json({ success: false, error: CAPACITY_FULL_MESSAGE, full: true }, 409);
@@ -93,10 +97,9 @@ registrationsRouter.post('/', async (c) => {
     );
   }
 
-  // 4. Calculate fee based on configuration
-  const baseFee = Number(config.registration_fee || 0);
-  let totalFee = 0;
-  if (baseFee > 0) {
+  // Plan prices are fixed per team and are never multiplied by roster size.
+  let totalFee: number = selectedPlan.price;
+  {
     // Public checkout is controlled by the event administrator in event_config.
     if (config.public_checkout_enabled !== true) {
       return c.json(
@@ -108,13 +111,8 @@ registrationsRouter.post('/', async (c) => {
       );
     }
 
-    if (config.fee_unit === 'per_participant') {
-      totalFee = baseFee * input.participants.length;
-    } else {
-      totalFee = baseFee; // per_team
-    }
   }
-  const originalFee = totalFee;
+  const originalFee = selectedPlan.price;
 
   // Find captain
   const captain = input.participants.find((p) => p.isCaptain) || input.participants[0];
@@ -141,6 +139,7 @@ registrationsRouter.post('/', async (c) => {
       couponReservation = await db.reserveDiscountCoupon({ editionSlug: input.editionSlug, code: input.couponCode, email: captain.email!, teamName: input.teamName, orderId: orderIdForReservation, originalAmount: originalFee });
       if (couponReservation.discountAmount <= 0) throw new Error('This coupon does not reduce the registration fee.');
       totalFee = Number(couponReservation.finalAmount);
+      if (!Number.isFinite(totalFee) || totalFee < 0) throw new Error('Coupon discount cannot make the amount payable negative.');
       if (totalFee === 0) provider = 'free_exemption';
     }
     if (totalFee > 0) {
@@ -198,7 +197,10 @@ registrationsRouter.post('/', async (c) => {
         share_with_sponsors: false,
       })),
       fee: totalFee,
-      orderId: totalFee > 0 ? (orderResult?.orderId || null) : null,
+      plan: input.plan,
+      originalPrice: originalFee,
+      couponDiscount: couponReservation ? Number(couponReservation.discountAmount) : 0,
+      orderId: totalFee > 0 ? (orderResult?.orderId || null) : (couponReservation ? reservationOrderId : null),
       provider: provider,
     } as any);
 
@@ -211,6 +213,13 @@ registrationsRouter.post('/', async (c) => {
 
     await db.recordConsentEvents(modalConsentEvents(captain.email!, input.editionSlug, input.consents, 'self_web', evidence));
     const memberLinks = await db.confirmations().initialize(result.team_id, captain.email!, evidence);
+    if (totalFee === 0) {
+      const team = await db.getTeamById(result.team_id);
+      await new ReminderService(c.env).sendPaymentConfirmationEmail({
+        teamId: result.team_id, teamName: input.teamName, captainEmail: captain.email!, captainName: captain.name,
+        referralCode: team?.referral_code, fee: 0, plan: input.plan,
+      }).catch((err) => console.warn('[Registrations] Free coupon confirmation email failed:', err?.message || err));
+    }
     c.header('Cache-Control', 'no-store');
     return c.json(
       {
@@ -225,7 +234,8 @@ registrationsRouter.post('/', async (c) => {
         payment: {
           required: totalFee > 0,
           fee: totalFee,
-          feeUnit: config.fee_unit,
+          feeUnit: 'per_team',
+          plan: selectedPlan,
           currency: config.currency,
           provider: provider,
           orderId: orderResult?.orderId,

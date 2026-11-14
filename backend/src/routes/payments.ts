@@ -4,7 +4,7 @@ import { PaymentService } from '../services/payment-service.ts';
 import { ReminderService } from '../services/reminder-service.ts';
 import type { PaymentProviderName } from '../types/index.ts';
 
-async function dispatchConfirmationEmailSafe(env: any, db: DatabaseService, teamId?: string, fee: number = 499) {
+async function dispatchConfirmationEmailSafe(env: any, db: DatabaseService, teamId?: string, fee: number = 0) {
   if (!teamId) return;
   try {
     const team = await db.getTeamById(teamId);
@@ -16,7 +16,8 @@ async function dispatchConfirmationEmailSafe(env: any, db: DatabaseService, team
         captainEmail: team.captain_email,
         captainName: team.captain_name,
         referralCode: team.referral_code,
-        fee: fee > 0 ? fee : 499,
+        fee,
+        plan: team.registration_plan || 'team_pass',
       }).catch((err) => console.warn('[Payments] Confirmation email failed non-critically:', err));
       await reminderService.dispatchAmbassadorMilestones(team.id);
     }
@@ -99,7 +100,7 @@ paymentsRouter.post('/verify', async (c) => {
     });
 
     if (!result.duplicate) {
-      await dispatchConfirmationEmailSafe(c.env, db, result.teamId, Number(payment.amount) || 499);
+      await dispatchConfirmationEmailSafe(c.env, db, result.teamId, Number(payment.amount) || 0);
     }
 
     return c.json({
@@ -209,7 +210,7 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
         });
 
         if (!res.duplicate) {
-          await dispatchConfirmationEmailSafe(c.env, db, res.teamId, amountPaise ? Math.round(amountPaise / 100) : 499);
+          await dispatchConfirmationEmailSafe(c.env, db, res.teamId, amountPaise ? Math.round(amountPaise / 100) : 0);
         }
 
         return c.json({
@@ -275,7 +276,7 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
         });
 
         if (!res.duplicate) {
-          await dispatchConfirmationEmailSafe(c.env, db, res.teamId, orderAmount ? Number(orderAmount) : 499);
+          await dispatchConfirmationEmailSafe(c.env, db, res.teamId, orderAmount ? Number(orderAmount) : 0);
         }
 
         return c.json({

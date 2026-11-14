@@ -268,7 +268,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
       const res = await fetch(`${apiBase}/api/admin/registrations`, { headers: authHeaders });
       if (res.ok) {
         const data = await res.json();
-        const teams = data.registrations || [];
+        const teams = data.teams || [];
         const flattened: any[] = [];
         teams.forEach((t: any) => {
           (t.participants || []).forEach((p: any) => {

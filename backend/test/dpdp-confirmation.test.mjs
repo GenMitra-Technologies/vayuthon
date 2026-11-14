@@ -300,7 +300,7 @@ test("three-member HTTP flow: captain links, independent confirmation, withdrawa
     );
   }
   mockStorage.config.status = "REGISTRATION_OPEN";
-  mockStorage.config.registration_fee = 0;
+  Object.assign(mockStorage.config, { registration_fee: 499, public_checkout_enabled: true, enabled_payment_gateways: ['razorpay', 'cashfree'] });
   const account = await post("/api/auth/register", {
     email,
     password: "Password123!",
@@ -328,6 +328,7 @@ test("three-member HTTP flow: captain links, independent confirmation, withdrawa
     "/api/registrations",
     {
       teamName: `Squad ${suffix}`,
+      plan: 'team_pass',
       problemStatementTitle: "A consent-aware test project",
       participants: people,
       captainConsent: true,

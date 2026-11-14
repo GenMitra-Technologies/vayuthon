@@ -21,7 +21,7 @@ interface Props {
 
 const {
   title = 'VAYUTHON 2026 | Open Innovation Hackathon',
-  description = '24-hour hackathon at Chalapathi University, Guntur, 19–20 Dec 2026. Build hardware & software. ₹499 per squad. Registration open, closes 15 Dec.',
+  description = '24-hour hackathon at Chalapathi University, Guntur, 19–20 Dec 2026. Team Pass ₹499 per team or Team Pass + Meals ₹1,199 per team.',
   noindex = false,
   robots: robotsProp,
   privatePage = false,
@@ -105,7 +105,7 @@ const structuredData = {
       '@type': 'Event',
       '@id': `${siteUrl}/#event`,
       name: 'VAYUTHON 2026',
-      description: `${eventData.tagline} at ${eventData.venue.name}, ${eventData.venue.city}, ${eventData.dates.display}. Build hardware & software. ${eventData.squad.feeDisplay} per squad. Spot cheques, paid internship & Investor Connect.`,
+      description: `${eventData.tagline} at ${eventData.venue.name}, ${eventData.venue.city}, ${eventData.dates.display}. Team Pass ₹499 per team or Team Pass + Meals ₹1,199 per team.`,
       url: `${siteUrl}/`,
       image: `${siteUrl}/brand/og-home-v2.png`,
       startDate: eventData.dates.start,
@@ -124,16 +124,11 @@ const structuredData = {
           addressCountry: 'IN',
         },
       },
-      offers: {
-        '@type': 'Offer',
-        name: `Squad registration (${eventData.squad.minSize}–${eventData.squad.maxSize} participants)`,
-        url: `${siteUrl}/dashboard/?action=register`,
-        price: eventData.squad.fee,
-        priceCurrency: 'INR',
-        availability: eventData.registration.status === 'REGISTRATION_OPEN' && Date.now() < Date.parse(eventData.registration.closesAt)
-          ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
-        validThrough: eventData.registration.closesAt,
-      },
+      offers: eventData.squad.plans.map((plan) => ({
+        '@type': 'Offer', name: plan.name, url: `${siteUrl}/dashboard/?action=register`, price: plan.price,
+        priceCurrency: 'INR', availability: eventData.registration.status === 'REGISTRATION_OPEN' && Date.now() < Date.parse(eventData.registration.closesAt)
+          ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut', validThrough: eventData.registration.closesAt,
+      })),
       organizer: { '@id': `${siteUrl}/#organization` },
     }] : []),
     ...(extraStructuredData ? (Array.isArray(extraStructuredData) ? extraStructuredData : [extraStructuredData]) : []),

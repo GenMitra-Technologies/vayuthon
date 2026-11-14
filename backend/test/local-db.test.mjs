@@ -72,7 +72,7 @@ test('Disposable Local Database Security & Constraint Verification', async (t) =
              timezone
       FROM public.event_config WHERE edition_slug = '2026';
     `);
-    assert.ok(configOut.includes('999.00'), 'Expected registration fee of 999.00');
+    assert.ok(configOut.includes('499.00'), 'Expected legacy registration fee of 499.00; selected plan pricing is verified separately');
     assert.ok(configOut.includes('per_team'), 'Expected fee_unit per_team');
     assert.ok(configOut.includes('INR'), 'Expected currency INR');
     assert.ok(configOut.includes('REGISTRATION_CLOSED'), 'Expected initial status REGISTRATION_CLOSED');

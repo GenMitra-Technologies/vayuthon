@@ -172,7 +172,7 @@ export default function AmbassadorPortal() {
           fontWeight: 700,
         }}>
           <span>⚡</span>
-          <span>Flat ₹499 per squad &bull; Meals not included &bull; 19–20 Dec 2026</span>
+          <span>Team Pass ₹499 per team &bull; Team Pass + Meals ₹1,199 per team &bull; 19–20 Dec 2026</span>
         </div>
       </div>
 
