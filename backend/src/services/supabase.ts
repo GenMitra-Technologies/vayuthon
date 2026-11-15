@@ -1446,7 +1446,7 @@ export class DatabaseService {
         if (resolved) {
           p.college_id = resolved.collegeId;
           p.collegeId = resolved.collegeId;
-          p.college = resolved.collegeName;
+          if (!p.college) p.college = resolved.collegeName;
         }
       } else if (cId && !p.college_id) {
         p.college_id = cId;
@@ -3189,7 +3189,7 @@ export class DatabaseService {
       const resolved = await this.resolveOrCreateCollege({ collegeName: resolvedCollegeName });
       if (resolved) {
         resolvedCollegeId = resolved.collegeId;
-        resolvedCollegeName = resolved.collegeName;
+        if (!resolvedCollegeName) resolvedCollegeName = resolved.collegeName;
       }
     }
     const cleanUpdates: Record<string, unknown> = { participant_status: normalized.participantStatus,
@@ -3256,7 +3256,7 @@ export class DatabaseService {
         const resolved = await this.resolveOrCreateCollege({ collegeName: resolvedCollegeName });
         if (resolved) {
           resolvedCollegeId = resolved.collegeId;
-          resolvedCollegeName = resolved.collegeName;
+          if (!resolvedCollegeName) resolvedCollegeName = resolved.collegeName;
         }
       }
 
@@ -3313,7 +3313,7 @@ export class DatabaseService {
       const resolved = await this.resolveOrCreateCollege({ collegeName: resolvedMockCollegeName });
       if (resolved) {
         resolvedMockCollegeId = resolved.collegeId;
-        resolvedMockCollegeName = resolved.collegeName;
+        if (!resolvedMockCollegeName) resolvedMockCollegeName = resolved.collegeName;
       }
     }
 
