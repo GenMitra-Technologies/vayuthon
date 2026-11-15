@@ -76,7 +76,12 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
       let paymentId: string | undefined;
       let signature: string | undefined;
 
-      if (provider === 'razorpay') {
+      const isSimulated = orderId.startsWith('cf_sim_') || orderId.startsWith('order_sim_') || Boolean(retryData.payment?.paymentSessionId?.startsWith('session_sim_'));
+
+      if (isSimulated) {
+        paymentId = `sim_pay_${orderId}`;
+        signature = `sim_sig_${orderId}`;
+      } else if (provider === 'razorpay') {
         const checkoutKeyId = retryData.payment.checkoutKeyId;
         const amountSubunits = Number(retryData.payment.amountSubunits);
         if (!checkoutKeyId) throw new Error('Razorpay checkout is not configured. Contact event administration.');

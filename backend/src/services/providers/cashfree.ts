@@ -99,7 +99,7 @@ export class CashfreeProvider {
       if (this.isStagingOrProd) {
         throw new Error(`Simulated payment orders are strictly prohibited in ${this.environment} environment.`);
       }
-      const mockOrderId = `cf_sim_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const mockOrderId = `cf_sim_${params.amount}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       return {
         provider: this.name,
         orderId: mockOrderId,
@@ -218,10 +218,12 @@ export class CashfreeProvider {
         };
       }
       if (orderId.includes('sim') || orderId.startsWith('order_cf_') || orderId.startsWith('cf_')) {
+        const amountMatch = orderId.match(/cf_sim_(\d+)_/);
+        const amount = amountMatch ? Number(amountMatch[1]) : 499;
         return {
           orderId,
           status: 'PAID',
-          amount: 499,
+          amount,
           currency: 'INR',
           cfOrderId: `sim_cf_${orderId}`,
           paymentSessionId: `session_sim_${orderId}`,

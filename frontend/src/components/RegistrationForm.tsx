@@ -406,7 +406,12 @@ export default function RegistrationForm({
 
       if (!orderId) throw new Error('Payment order is missing. Please contact event administration.');
 
-      if (successData.payment.provider === 'razorpay') {
+      const isSimulated = orderId.startsWith('cf_sim_') || orderId.startsWith('order_sim_') || Boolean(successData.payment.paymentSessionId?.startsWith('session_sim_'));
+
+      if (isSimulated) {
+        paymentId = `sim_pay_${orderId}`;
+        signature = `sim_sig_${orderId}`;
+      } else if (successData.payment.provider === 'razorpay') {
         const checkoutKeyId = successData.payment.checkoutKeyId;
         if (!checkoutKeyId) throw new Error('Razorpay checkout is not configured. Please contact event administration.');
         const amountSubunits = Number(successData.payment.amountSubunits);
