@@ -689,6 +689,7 @@ export default function RegistrationForm({
           addParticipant={addParticipant}
           removeParticipant={removeParticipant}
           updateParticipant={updateParticipant}
+          apiBase={apiBase}
           onNext={() => {
             if (validateStep2()) setCurrentStep(3);
           }}

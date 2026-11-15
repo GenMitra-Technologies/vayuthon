@@ -51,8 +51,13 @@ export default function CollegeTypeahead({
   const baseUrl = (
     apiBase ||
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
+    (typeof window !== 'undefined' && (window.location.hostname.includes('staging') || window.location.hostname.endsWith('pages.dev'))
+      ? 'https://vayuthon-v2-api-staging.genmitratechnologies.workers.dev'
+      : (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
+        ? 'http://localhost:8787'
+        : '') ||
     import.meta.env.PUBLIC_API_URL ||
-    ''
+    'https://vayuthonapi.genmitra.com'
   ).replace(/\/+$/, '');
 
   // Synchronize input when value changes externally (e.g. from captain pre-fill)
@@ -196,10 +201,15 @@ export default function CollegeTypeahead({
     setIsOpen(false);
   };
 
-  const handleSubmitUnlisted = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!unlistedName.trim()) {
+  const handleSubmitUnlisted = async (e?: React.FormEvent | React.MouseEvent) => {
+    if (e && 'preventDefault' in e) e.preventDefault();
+    const trimmed = unlistedName.trim();
+    if (!trimmed) {
       setUnlistedError('College name is required');
+      return;
+    }
+    if (trimmed.length < 2) {
+      setUnlistedError('College name must be at least 2 characters');
       return;
     }
 
@@ -211,15 +221,15 @@ export default function CollegeTypeahead({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: unlistedName.trim(),
+          name: trimmed,
           city: unlistedCity.trim() || undefined,
           state: unlistedState.trim() || undefined,
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to register college.');
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || `Failed to submit college (status ${res.status}).`);
       }
 
       const created = data.college;
@@ -530,27 +540,59 @@ export default function CollegeTypeahead({
                   background: '#FEE2E2',
                   color: '#DC2626',
                   fontSize: '12px',
-                  padding: '8px 12px',
+                  padding: '10px 12px',
                   borderRadius: '6px',
                   border: '1px solid #FCA5A5',
                   marginBottom: '14px',
                 }}
               >
-                {unlistedError}
+                <div>{unlistedError}</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fallbackName = unlistedName.trim() || searchTerm.trim();
+                    if (fallbackName) {
+                      setSearchTerm(fallbackName);
+                      onChange(fallbackName, undefined);
+                      setShowUnlistedModal(false);
+                    }
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#C2410C',
+                    textDecoration: 'underline',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    padding: 0,
+                    marginTop: '6px',
+                    display: 'inline-block',
+                  }}
+                >
+                  ➔ Continue registration with "{unlistedName.trim() || searchTerm.trim()}" anyway
+                </button>
               </div>
             )}
 
-            <form onSubmit={handleSubmitUnlisted}>
+            <div>
               <div style={{ marginBottom: '12px' }}>
                 <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#334155', marginBottom: '4px' }}>
                   COLLEGE / INSTITUTION NAME *
                 </label>
                 <input
-                  maxLength={200} minLength={2}
+                  maxLength={200}
+                  minLength={2}
                   type="text"
                   required
                   value={unlistedName}
                   onChange={(e) => setUnlistedName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSubmitUnlisted();
+                    }
+                  }}
                   placeholder="e.g. Chalapathi Institute of Technology"
                   className="form-input"
                   style={{ width: '100%', padding: '8px 12px', fontSize: '13px' }}
@@ -567,6 +609,12 @@ export default function CollegeTypeahead({
                     type="text"
                     value={unlistedCity}
                     onChange={(e) => setUnlistedCity(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSubmitUnlisted();
+                      }
+                    }}
                     placeholder="e.g. Guntur"
                     className="form-input"
                     style={{ width: '100%', padding: '8px 12px', fontSize: '13px' }}
@@ -581,6 +629,12 @@ export default function CollegeTypeahead({
                     type="text"
                     value={unlistedState}
                     onChange={(e) => setUnlistedState(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSubmitUnlisted();
+                      }
+                    }}
                     placeholder="e.g. Andhra Pradesh"
                     className="form-input"
                     style={{ width: '100%', padding: '8px 12px', fontSize: '13px' }}
@@ -598,7 +652,8 @@ export default function CollegeTypeahead({
                   Cancel
                 </button>
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={() => handleSubmitUnlisted()}
                   disabled={submittingUnlisted}
                   className="btn-builder-orange"
                   style={{ padding: '8px 18px', fontSize: '12.5px', cursor: 'pointer', border: 'none' }}
@@ -606,7 +661,7 @@ export default function CollegeTypeahead({
                   {submittingUnlisted ? 'Submitting...' : 'Confirm & Select'}
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       )}

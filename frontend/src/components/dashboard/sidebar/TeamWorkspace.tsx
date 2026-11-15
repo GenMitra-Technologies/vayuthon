@@ -527,7 +527,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
                 />
               </div>
 
-              <AffiliationFields value={{ participantStatus: editStatus, college: editCollege, collegeId: editCollegeId, degree: editDegree, graduationYear: editGradYear, organization: editOrganization, jobRole: editJobRole }} onChange={changes => {
+              <AffiliationFields apiBase={apiBase} value={{ participantStatus: editStatus, college: editCollege, collegeId: editCollegeId, degree: editDegree, graduationYear: editGradYear, organization: editOrganization, jobRole: editJobRole }} onChange={changes => {
                 if (changes.participantStatus !== undefined) setEditStatus(changes.participantStatus);
                 if (changes.college !== undefined) setEditCollege(changes.college || '');
                 if ('collegeId' in changes) setEditCollegeId(changes.collegeId || undefined);
@@ -616,7 +616,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
                 />
               </div>
 
-              <AffiliationFields value={{ participantStatus: addStatus, college: addCollege, collegeId: addCollegeId, degree: addDegree, graduationYear: addGradYear, organization: addOrganization, jobRole: addJobRole }} onChange={changes => {
+              <AffiliationFields apiBase={apiBase} value={{ participantStatus: addStatus, college: addCollege, collegeId: addCollegeId, degree: addDegree, graduationYear: addGradYear, organization: addOrganization, jobRole: addJobRole }} onChange={changes => {
                 if (changes.participantStatus !== undefined) setAddStatus(changes.participantStatus);
                 if (changes.college !== undefined) setAddCollege(changes.college || '');
                 if ('collegeId' in changes) setAddCollegeId(changes.collegeId || undefined);

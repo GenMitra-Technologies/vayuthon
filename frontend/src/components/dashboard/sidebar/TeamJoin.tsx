@@ -465,7 +465,7 @@ export default function TeamJoin({
                     />
                   </label>
                 ))}
-                <AffiliationFields value={details} onChange={changes => setDetails(previous => ({ ...previous, ...changes, college: changes.college ?? previous.college, collegeId: changes.collegeId === null ? undefined : ('collegeId' in changes ? changes.collegeId : previous.collegeId), degree: changes.degree ?? previous.degree, organization: changes.organization ?? previous.organization, jobRole: changes.jobRole ?? previous.jobRole, graduationYear: changes.graduationYear === undefined ? previous.graduationYear : Number(changes.graduationYear) }))} />
+                <AffiliationFields value={details} apiBase={apiBase} onChange={changes => setDetails(previous => ({ ...previous, ...changes, college: changes.college ?? previous.college, collegeId: changes.collegeId === null ? undefined : ('collegeId' in changes ? changes.collegeId : previous.collegeId), degree: changes.degree ?? previous.degree, organization: changes.organization ?? previous.organization, jobRole: changes.jobRole ?? previous.jobRole, graduationYear: changes.graduationYear === undefined ? previous.graduationYear : Number(changes.graduationYear) }))} />
               </div>
               <button
                 type="submit"

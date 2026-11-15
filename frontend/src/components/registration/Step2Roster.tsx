@@ -10,6 +10,7 @@ interface Step2RosterProps {
   updateParticipant: (index: number, field: keyof Participant, value: any) => void;
   onNext: () => void;
   onBack: () => void;
+  apiBase?: string;
 }
 
 export default function Step2Roster({
@@ -19,6 +20,7 @@ export default function Step2Roster({
   updateParticipant,
   onNext,
   onBack,
+  apiBase,
 }: Step2RosterProps) {
   const handlePhoneInput = (index: number, raw: string) => {
     updateParticipant(index, 'phone', sanitizePhone(raw));
@@ -161,7 +163,7 @@ export default function Step2Roster({
                 </span>
               </div>
 
-              <AffiliationFields value={p} onChange={changes => Object.entries(changes).forEach(([key, value]) => updateParticipant(idx, key as keyof Participant, value))} />
+              <AffiliationFields value={p} apiBase={apiBase} onChange={changes => Object.entries(changes).forEach(([key, value]) => updateParticipant(idx, key as keyof Participant, value))} />
             </div>
           </div>
         ))}
