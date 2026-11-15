@@ -859,83 +859,132 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
       </div>
 
       {/* Sub-tab navigation */}
-      <div className="dashboard-tab-row admin-leaderboard-tabs" role="tablist" aria-label="Leaderboard sections" style={{ marginBottom: '22px', borderBottom: '1px solid #E2E8F0', paddingBottom: '12px' }}>
-        {[
-          { id: 'colleges', label: '🏛️ Colleges Directory', count: colleges.length },
-          { id: 'pipeline', label: '🤝 Partner Pipeline' },
-          { id: 'requests', label: '📬 College Contact & SPOC Change Requests', count: contactRequestsCount },
-          { id: 'awards', label: '🏆 Awards & 100% Coverage', count: awardsList.length },
-          { id: 'internal_rankings', label: '🔒 Internal Analytics' },
-          { id: 'registrations', label: '🛡️ Anti-Fraud & Registrations', count: participants.length },
-          { id: 'config', label: '⚙️ Settings & Spotlight' },
-          { id: 'audit', label: '📜 Audit Log', count: auditLogs.length },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
-            style={{
-              padding: '8px 16px',
-              fontSize: '13px',
-              fontWeight: 700,
-              borderRadius: '6px',
-              border: activeTab === tab.id ? '1.5px solid #0B0F19' : '1px solid #CBD5E1',
-              background: activeTab === tab.id ? '#0B0F19' : '#FFFFFF',
-              color: activeTab === tab.id ? '#FFFFFF' : '#334155',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            <span>{tab.label}</span>
-            {tab.count !== undefined && (
-              <span
+      {(() => {
+        const pendingCollegesCount = colleges.filter((c) => c.status === 'pending').length;
+        return (
+          <div className="dashboard-tab-row admin-leaderboard-tabs" role="tablist" aria-label="Leaderboard sections" style={{ marginBottom: '22px', borderBottom: '1px solid #E2E8F0', paddingBottom: '12px' }}>
+            {[
+              { id: 'colleges', label: '🏛️ Colleges Directory', count: pendingCollegesCount > 0 ? `${colleges.length} (${pendingCollegesCount} pending)` : colleges.length },
+              { id: 'pipeline', label: '🤝 Partner Pipeline' },
+              { id: 'requests', label: '📬 College Contact & SPOC Change Requests', count: contactRequestsCount },
+              { id: 'awards', label: '🏆 Awards & 100% Coverage', count: awardsList.length },
+              { id: 'internal_rankings', label: '🔒 Internal Analytics' },
+              { id: 'registrations', label: '🛡️ Anti-Fraud & Registrations', count: participants.length },
+              { id: 'config', label: '⚙️ Settings & Spotlight' },
+              { id: 'audit', label: '📜 Audit Log', count: auditLogs.length },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
                 style={{
-                  fontSize: '11px',
-                  padding: '1px 6px',
-                  borderRadius: '9999px',
-                  background: activeTab === tab.id ? '#FF5500' : '#F1F5F9',
-                  color: activeTab === tab.id ? '#FFFFFF' : '#475569',
+                  padding: '8px 16px',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  borderRadius: '6px',
+                  border: activeTab === tab.id ? '1.5px solid #0B0F19' : '1px solid #CBD5E1',
+                  background: activeTab === tab.id ? '#0B0F19' : '#FFFFFF',
+                  color: activeTab === tab.id ? '#FFFFFF' : '#334155',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
                 }}
               >
-                {tab.count}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+                <span>{tab.label}</span>
+                {tab.count !== undefined && (
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      padding: '1px 6px',
+                      borderRadius: '9999px',
+                      background: activeTab === tab.id ? '#FF5500' : (tab.id === 'colleges' && pendingCollegesCount > 0 ? '#FEF3C7' : '#F1F5F9'),
+                      color: activeTab === tab.id ? '#FFFFFF' : (tab.id === 'colleges' && pendingCollegesCount > 0 ? '#92400E' : '#475569'),
+                    }}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Tab 1: Colleges Directory */}
       {activeTab === 'colleges' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              {(['all', 'approved', 'pending'] as const).map((filter) => (
+          {(() => {
+            const pendingCollegesCount = colleges.filter((c) => c.status === 'pending').length;
+            if (pendingCollegesCount === 0 || collegeFilter === 'pending') return null;
+            return (
+              <div
+                style={{
+                  marginBottom: '16px',
+                  padding: '12px 16px',
+                  borderRadius: '8px',
+                  background: '#FEF3C7',
+                  border: '1.5px solid #F59E0B',
+                  color: '#92400E',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '13px' }}>
+                  <span>📬</span>
+                  <span>
+                    {pendingCollegesCount} {pendingCollegesCount === 1 ? 'New College Request is' : 'New College Requests are'} awaiting approval.
+                  </span>
+                </div>
                 <button
-                  key={filter}
                   type="button"
                   onClick={() => {
-                    setCollegeFilter(filter);
+                    setCollegeFilter('pending');
                     setCollegePage(1);
                   }}
-                  style={{
-                    padding: '6px 12px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    borderRadius: '6px',
-                    border: '1px solid #CBD5E1',
-                    background: collegeFilter === filter ? '#0B0F19' : '#FFFFFF',
-                    color: collegeFilter === filter ? '#FFFFFF' : '#0B0F19',
-                    cursor: 'pointer',
-                    textTransform: 'capitalize',
-                  }}
+                  className="btn-builder-orange"
+                  style={{ fontSize: '12px', padding: '5px 12px', cursor: 'pointer' }}
                 >
-                  {filter}
+                  Review Pending Colleges ({pendingCollegesCount}) →
                 </button>
-              ))}
+              </div>
+            );
+          })()}
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {(['all', 'approved', 'pending'] as const).map((filter) => {
+                const pendingCount = colleges.filter((c) => c.status === 'pending').length;
+                const countBadge = filter === 'pending' && pendingCount > 0 ? ` (${pendingCount})` : '';
+                return (
+                  <button
+                    key={filter}
+                    type="button"
+                    onClick={() => {
+                      setCollegeFilter(filter);
+                      setCollegePage(1);
+                    }}
+                    style={{
+                      padding: '6px 12px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      borderRadius: '6px',
+                      border: '1px solid #CBD5E1',
+                      background: collegeFilter === filter ? '#0B0F19' : (filter === 'pending' && pendingCount > 0 ? '#FEF3C7' : '#FFFFFF'),
+                      color: collegeFilter === filter ? '#FFFFFF' : (filter === 'pending' && pendingCount > 0 ? '#92400E' : '#0B0F19'),
+                      cursor: 'pointer',
+                      textTransform: 'capitalize',
+                    }}
+                  >
+                    {filter}{countBadge}
+                  </button>
+                );
+              })}
             </div>
 
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -1343,11 +1392,53 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
 
       {/* Tab: College Contact & SPOC Change Requests */}
       {activeTab === 'requests' && (
-        <AdminCollegeRequests
-          token={token}
-          apiBase={apiBase}
-          onPendingCountChange={(count) => setContactRequestsCount(count)}
-        />
+        <div>
+          {(() => {
+            const pendingCollegesCount = colleges.filter((c) => c.status === 'pending').length;
+            if (pendingCollegesCount === 0) return null;
+            return (
+              <div
+                style={{
+                  marginBottom: '16px',
+                  padding: '12px 16px',
+                  borderRadius: '8px',
+                  background: '#FEF3C7',
+                  border: '1.5px solid #F59E0B',
+                  color: '#92400E',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '13px' }}>
+                  <span>🏛️</span>
+                  <span>
+                    Looking for new college addition requests? There {pendingCollegesCount === 1 ? 'is' : 'are'} <strong>{pendingCollegesCount} pending college {pendingCollegesCount === 1 ? 'submission' : 'submissions'}</strong> awaiting review in the Directory.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('colleges');
+                    setCollegeFilter('pending');
+                    setCollegePage(1);
+                  }}
+                  className="btn-builder-orange"
+                  style={{ fontSize: '12px', padding: '5px 12px', cursor: 'pointer' }}
+                >
+                  Review New Colleges ({pendingCollegesCount}) →
+                </button>
+              </div>
+            );
+          })()}
+          <AdminCollegeRequests
+            token={token}
+            apiBase={apiBase}
+            onPendingCountChange={(count) => setContactRequestsCount(count)}
+          />
+        </div>
       )}
 
       {/* Tab 3: Awards Manager & Coverage Matrix */}

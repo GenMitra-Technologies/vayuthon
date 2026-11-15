@@ -2,7 +2,7 @@ import React from 'react';
 import CollegeTypeahead from './CollegeTypeahead';
 import { PARTICIPANT_STATUSES, PARTICIPANT_STATUS_LABELS, isInstitutionParticipant, type ParticipantAffiliation, type ParticipantStatus } from '../../../../shared/participant-affiliation';
 
-export default function AffiliationFields({ value, onChange }: { value: ParticipantAffiliation; onChange: (changes: ParticipantAffiliation) => void }) {
+export default function AffiliationFields({ value, onChange, apiBase }: { value: ParticipantAffiliation; onChange: (changes: ParticipantAffiliation) => void; apiBase?: string }) {
   const status = value.participantStatus || 'student';
   const academic = isInstitutionParticipant(status);
   return <>
@@ -13,7 +13,7 @@ export default function AffiliationFields({ value, onChange }: { value: Particip
     </label>
     {academic ? <>
       <div className="roster-field"><label className="roster-field-label">{status === 'alumni' ? 'Former institution' : 'Current institution'} *</label>
-        <CollegeTypeahead value={value.college || ''} collegeId={value.collegeId || undefined} onChange={(college, collegeId) => onChange({ college, collegeId })} />
+        <CollegeTypeahead value={value.college || ''} collegeId={value.collegeId || undefined} apiBase={apiBase} onChange={(college, collegeId) => onChange({ college, collegeId })} />
       </div>
       <label className="roster-field form-label">Degree program {status === 'student' ? '*' : '(Optional)'}
         <input className="form-input" required={status === 'student'} minLength={status === 'student' ? 2 : undefined} maxLength={100} value={value.degree || ''} onChange={event => onChange({ degree: event.target.value })} />

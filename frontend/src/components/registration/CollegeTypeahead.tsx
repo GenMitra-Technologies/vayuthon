@@ -48,11 +48,12 @@ export default function CollegeTypeahead({
 
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const baseUrl =
+  const baseUrl = (
     apiBase ||
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
     import.meta.env.PUBLIC_API_URL ||
-    'https://vayuthonapi.genmitra.com';
+    ''
+  ).replace(/\/+$/, '');
 
   // Synchronize input when value changes externally (e.g. from captain pre-fill)
   useEffect(() => {
@@ -277,6 +278,25 @@ export default function CollegeTypeahead({
           >
             ✓ Linked
           </span>
+        ) : searchTerm.trim().length >= 2 && !loading ? (
+          <span
+            style={{
+              position: 'absolute',
+              right: '34px',
+              fontSize: '10px',
+              fontFamily: "'JetBrains Mono', monospace",
+              fontWeight: 700,
+              color: '#D97706',
+              background: '#FFFBEB',
+              border: '1px solid #FCD34D',
+              padding: '2px 6px',
+              borderRadius: '4px',
+              pointerEvents: 'none',
+            }}
+            title="Custom institution: Will be auto-submitted as a new college request for admin review upon squad registration."
+          >
+            ✓ Custom
+          </span>
         ) : null}
 
         <button
@@ -427,8 +447,8 @@ export default function CollegeTypeahead({
             </div>
           )}
           {!loading && !searchError && searchComplete && results.length === 0 && searchTerm.trim().length > 0 && (
-            <div style={{ padding: '12px 14px', fontSize: '12.5px', color: '#64748B' }}>
-              No approved institution found matching <strong>"{searchTerm}"</strong>. Try the full institution name or city. Newly submitted institutions appear after admin approval.
+            <div style={{ padding: '12px 14px', fontSize: '12.5px', color: '#475569', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+              No approved institution found matching <strong>"{searchTerm}"</strong>. Don't worry! This custom institution will be <strong>automatically submitted for admin review and approval</strong> when your squad registers.
             </div>
           )}
 
@@ -456,7 +476,7 @@ export default function CollegeTypeahead({
                 textAlign: 'center',
               }}
             >
-              + My college isn't listed (Add unlisted)
+              + Add City & State details for unlisted college (optional)
             </button>
           </div>
         </div>

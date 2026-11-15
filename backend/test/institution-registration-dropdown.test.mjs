@@ -14,6 +14,7 @@ test('Registration Dropdown & Partner Isolation Suite', async (t) => {
     ENVIRONMENT: 'test',
     CONSENT_HASH_SALT: consentTestSalt,
     LEADERBOARD_DISABLED: 'false',
+    ADMIN_API_TOKEN: 'super_secret_admin_token_2026_xyz',
   };
 
   // Seed mockStorage with a mix of partner and non-partner colleges
@@ -152,5 +153,76 @@ test('Registration Dropdown & Partner Isolation Suite', async (t) => {
 
     const leak = data.partnerWall.some((p) => p.name.includes('Chalapathi Institute of Technology') || p.name.includes('IIT Madras'));
     assert.equal(leak, false, 'Seeded general institutions must never leak into leaderboard partnerWall');
+  });
+
+  await t.test('5. Unlisted custom college entered during squad registration creates a pending college record for admin review', async () => {
+    const db = new (await import('../src/services/supabase.ts')).DatabaseService(env);
+    await db.updateConfig('2026', {
+      status: 'REGISTRATION_OPEN',
+      public_checkout_enabled: true,
+      enabled_payment_gateways: ['razorpay', 'cashfree'],
+      registration_close_at: '2027-12-31T23:59:59Z',
+    });
+    const customCollegeName = 'New Pioneer Institute of Technology';
+    const regPayload = {
+      editionSlug: '2026',
+      teamName: 'Custom College Squad',
+      problemStatementTitle: 'Decentralized Solar Grid Monitoring',
+      solutionMedium: 'hardware',
+      captainConsent: true,
+      plan: 'team_pass',
+      participants: [
+        {
+          name: 'Captain Alex',
+          email: 'captain.alex@example.test',
+          phone: '9876543210',
+          isCaptain: true,
+          participantStatus: 'student',
+          college: customCollegeName,
+          // collegeId deliberately omitted / undefined to simulate custom unlisted entry
+          degree: 'B.Tech CSE',
+          graduationYear: 2026,
+        },
+      ],
+      consents: {
+        event_processing: true,
+        event_media: true,
+        age_18_declaration: true,
+      },
+    };
+
+    const regRes = await app.request('/api/registrations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(regPayload),
+    }, env);
+
+    const regData = await regRes.json();
+    if (regRes.status !== 201) console.log('regData error:', regData);
+    assert.equal(regRes.status, 201);
+    assert.equal(regData.success, true);
+
+    // Verify pending college was created in DatabaseService
+    const createdCollege = mockStorage.colleges.find((c) => c.name === customCollegeName);
+    assert.ok(createdCollege, 'Custom college should have been created in colleges table');
+    assert.equal(createdCollege.status, 'pending');
+    assert.equal(createdCollege.partner_status, 'interested');
+
+    // Verify participant was linked to this new pending college
+    const createdParticipant = mockStorage.participants.find((p) => p.email === 'captain.alex@example.test');
+    assert.ok(createdParticipant);
+    assert.equal(createdParticipant.college_id, createdCollege.id);
+
+    // Verify admin can see it under colleges endpoint with status=pending
+    const adminCollegesRes = await app.request('/api/admin/colleges?status=pending', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${env.ADMIN_API_TOKEN}` },
+    }, env);
+    assert.equal(adminCollegesRes.status, 200);
+    const adminData = await adminCollegesRes.json();
+    assert.ok(adminData.success);
+    const foundInAdmin = adminData.colleges.find((c) => c.name === customCollegeName);
+    assert.ok(foundInAdmin, 'Admin must see the newly requested custom college under pending colleges');
+    assert.equal(foundInAdmin.status, 'pending');
   });
 });

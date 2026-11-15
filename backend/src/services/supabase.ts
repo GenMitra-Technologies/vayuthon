@@ -1436,6 +1436,23 @@ export class DatabaseService {
     isSpotRegistration?: boolean;
   }) {
     this.assertCanExecute();
+
+    // Pre-resolve or auto-create pending college records for any unlisted/custom colleges
+    for (const p of params.participants) {
+      const rawCollege = (p.college as string) || '';
+      const cId = (p.college_id as string) || (p.collegeId as string);
+      if (rawCollege && (!cId || cId === 'null' || cId === 'undefined')) {
+        const resolved = await this.resolveOrCreateCollege({ collegeName: rawCollege });
+        if (resolved) {
+          p.college_id = resolved.collegeId;
+          p.collegeId = resolved.collegeId;
+          p.college = resolved.collegeName;
+        }
+      } else if (cId && !p.college_id) {
+        p.college_id = cId;
+      }
+    }
+
     if (this.isLive && this.client) {
       const { data, error } = await this.client.rpc(
         params.isSpotRegistration ? 'create_spot_team_with_participants' : 'create_team_with_participants', {
@@ -3166,8 +3183,17 @@ export class DatabaseService {
     const invalid = affiliationError(affiliation);
     if (invalid) throw new Error(invalid);
     const normalized = normalizeAffiliation(affiliation);
+    let resolvedCollegeId = normalized.collegeId || null;
+    let resolvedCollegeName = normalized.college;
+    if (resolvedCollegeName && (!resolvedCollegeId || resolvedCollegeId === 'null' || resolvedCollegeId === 'undefined')) {
+      const resolved = await this.resolveOrCreateCollege({ collegeName: resolvedCollegeName });
+      if (resolved) {
+        resolvedCollegeId = resolved.collegeId;
+        resolvedCollegeName = resolved.collegeName;
+      }
+    }
     const cleanUpdates: Record<string, unknown> = { participant_status: normalized.participantStatus,
-      college: normalized.college, college_id: normalized.collegeId || null, degree: normalized.degree,
+      college: resolvedCollegeName, college_id: resolvedCollegeId, degree: normalized.degree,
       graduation_year: normalized.graduationYear, organization: normalized.organization, job_role: normalized.jobRole };
     if (updates.name !== undefined) cleanUpdates.name = String(updates.name).trim();
     if (updates.phone !== undefined) cleanUpdates.phone = String(updates.phone).trim();
@@ -3224,6 +3250,16 @@ export class DatabaseService {
         throw new Error(`Participant with email '${email}' is already registered in a squad.`);
       }
 
+      let resolvedCollegeId = participantData.collegeId ? String(participantData.collegeId) : null;
+      let resolvedCollegeName = String(participantData.college || '').trim();
+      if (resolvedCollegeName && (!resolvedCollegeId || resolvedCollegeId === 'null' || resolvedCollegeId === 'undefined')) {
+        const resolved = await this.resolveOrCreateCollege({ collegeName: resolvedCollegeName });
+        if (resolved) {
+          resolvedCollegeId = resolved.collegeId;
+          resolvedCollegeName = resolved.collegeName;
+        }
+      }
+
       const newRecord = {
         team_id: teamId,
         edition_slug: editionSlug,
@@ -3231,10 +3267,10 @@ export class DatabaseService {
         email,
         phone: String(participantData.phone || '').trim(),
         participant_status: String(participantData.participantStatus || 'student'),
-      organization: String(participantData.organization || ''),
-      job_role: String(participantData.jobRole || ''),
-      college_id: participantData.collegeId ? String(participantData.collegeId) : null,
-      college: String(participantData.college || '').trim(),
+        organization: String(participantData.organization || ''),
+        job_role: String(participantData.jobRole || ''),
+        college_id: resolvedCollegeId,
+        college: resolvedCollegeName,
         degree: String(participantData.degree || '').trim(),
         graduation_year: participantData.graduationYear == null ? null : Number(participantData.graduationYear),
         is_captain: false,
@@ -3271,6 +3307,16 @@ export class DatabaseService {
       throw new Error(`Participant with email '${email}' is already registered in a squad.`);
     }
 
+    let resolvedMockCollegeId = participantData.collegeId ? String(participantData.collegeId) : null;
+    let resolvedMockCollegeName = String(participantData.college || '').trim();
+    if (resolvedMockCollegeName && (!resolvedMockCollegeId || resolvedMockCollegeId === 'null' || resolvedMockCollegeId === 'undefined')) {
+      const resolved = await this.resolveOrCreateCollege({ collegeName: resolvedMockCollegeName });
+      if (resolved) {
+        resolvedMockCollegeId = resolved.collegeId;
+        resolvedMockCollegeName = resolved.collegeName;
+      }
+    }
+
     const newParticipant = {
       id: `p_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       team_id: teamId,
@@ -3281,8 +3327,8 @@ export class DatabaseService {
       participant_status: String(participantData.participantStatus || 'student'),
       organization: String(participantData.organization || ''),
       job_role: String(participantData.jobRole || ''),
-      college_id: participantData.collegeId ? String(participantData.collegeId) : null,
-      college: String(participantData.college || '').trim(),
+      college_id: resolvedMockCollegeId,
+      college: resolvedMockCollegeName,
       degree: String(participantData.degree || '').trim(),
       graduation_year: participantData.graduationYear == null ? null : Number(participantData.graduationYear),
       is_captain: false,
@@ -7508,6 +7554,98 @@ export class DatabaseService {
       });
     }
     return newCollege;
+  }
+
+  async resolveOrCreateCollege(params: {
+    collegeName?: string;
+    collegeId?: string;
+    city?: string;
+    state?: string;
+  }): Promise<{ collegeId: string; collegeName: string; isNewPending: boolean } | null> {
+    const rawName = params.collegeName?.trim();
+    if (!rawName && !params.collegeId) return null;
+
+    // 1. If collegeId is given, verify it exists
+    if (params.collegeId) {
+      try {
+        const existing = await this.getCollegeById(params.collegeId);
+        if (existing) {
+          return { collegeId: existing.id, collegeName: existing.name, isNewPending: existing.status === 'pending' };
+        }
+      } catch {
+        // Fall through to resolve by name
+      }
+    }
+
+    if (!rawName) return null;
+
+    const norm = normalizeCollegeName(rawName);
+
+    if (this.isLive && this.client) {
+      try {
+        // 2. Look for matching college by normalized name
+        const { data: matched } = await this.client
+          .from('colleges')
+          .select('id, name, status')
+          .eq('normalized_name', norm)
+          .maybeSingle();
+
+        if (matched) {
+          return { collegeId: matched.id, collegeName: matched.name, isNewPending: matched.status === 'pending' };
+        }
+
+        // 3. Fallback: check exact name case-insensitive
+        const { data: ilikeMatches } = await this.client
+          .from('colleges')
+          .select('id, name, status')
+          .ilike('name', rawName)
+          .limit(1);
+
+        if (ilikeMatches && ilikeMatches.length > 0) {
+          const found = ilikeMatches[0];
+          return { collegeId: found.id, collegeName: found.name, isNewPending: found.status === 'pending' };
+        }
+
+        // 4. Not found: create a new college record with status 'pending'
+        const created = await this.createCollege({
+          name: rawName,
+          city: params.city?.trim() || undefined,
+          state: params.state?.trim() || undefined,
+          status: 'pending',
+          partnerStatus: 'interested',
+          aliases: [],
+          logoConsent: false,
+          milestoneTarget: 50,
+        });
+        return { collegeId: created.id, collegeName: created.name, isNewPending: true };
+      } catch (err: any) {
+        console.warn('[DatabaseService] Failed to auto-resolve or create college:', err?.message || err);
+        return null;
+      }
+    } else {
+      // Mock storage
+      const matched = (mockStorage.colleges as any[]).find(
+        (c) =>
+          c.normalized_name === norm ||
+          c.name.toLowerCase().trim() === rawName.toLowerCase() ||
+          (Array.isArray(c.aliases) && c.aliases.some((a: string) => normalizeCollegeName(a) === norm))
+      );
+      if (matched) {
+        return { collegeId: matched.id, collegeName: matched.name, isNewPending: matched.status === 'pending' };
+      }
+
+      const created = await this.createCollege({
+        name: rawName,
+        city: params.city?.trim() || undefined,
+        state: params.state?.trim() || undefined,
+        status: 'pending',
+        partnerStatus: 'interested',
+        aliases: [],
+        logoConsent: false,
+        milestoneTarget: 50,
+      });
+      return { collegeId: created.id, collegeName: created.name, isNewPending: true };
+    }
   }
 
   async updateCollege(id: string, updates: UpdateCollegeInput, actorId?: string): Promise<CollegeRecord> {
