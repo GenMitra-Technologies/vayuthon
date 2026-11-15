@@ -67,14 +67,14 @@
         "crons": []
       },
       "vars": {
+        "ALLOWED_ORIGINS": "https://vayuthon-v2-staging.pages.dev",
+        "ALLOW_SIMULATED_PAYMENTS": "true",
+        "API_BASE_URL": "https://vayuthon-v2-api-staging.genmitratechnologies.workers.dev",
+        "CASHFREE_API_VERSION": "2023-08-01",
+        "CONDUCT_SCORING_ENABLED": "true",
         "EDITION_SLUG": "2026",
         "ENVIRONMENT": "staging",
-        "ALLOW_SIMULATED_PAYMENTS": "false",
-        "CONDUCT_SCORING_ENABLED": "true",
-        "ALLOWED_ORIGINS": "https://vayuthon-v2-staging.pages.dev",
-        "CASHFREE_API_VERSION": "2023-08-01",
-        "PUBLIC_SITE_URL": "https://vayuthon-v2-staging.pages.dev",
-        "API_BASE_URL": "https://vayuthon-v2-api-staging.genmitratechnologies.workers.dev"
+        "PUBLIC_SITE_URL": "https://vayuthon-v2-staging.pages.dev"
       },
       "ratelimits": [
         {
