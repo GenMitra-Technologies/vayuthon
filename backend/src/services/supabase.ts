@@ -6751,13 +6751,32 @@ export class DatabaseService {
     if (this.client) {
       let query = this.client
         .from('mentor_tickets')
-        .select('*, teams:squad_id(name, track, table_number), profiles:claimed_by(name, email)')
+        .select('*, teams:squad_id(team_name, solution_medium, table_number), profiles:claimed_by(full_name, email)')
         .eq('edition_slug', editionSlug)
         .order('created_at', { ascending: false });
       if (squadId) query = query.eq('squad_id', squadId);
-      const { data, error } = await query;
-      if (error) throw new Error(`Failed to load mentor tickets: ${error.message}`);
-      return data || [];
+      let { data, error } = await query;
+      if (error) {
+        console.warn('[DatabaseService] getMentorTickets join failed, retrying without join:', error.message);
+        let fallbackQuery = this.client
+          .from('mentor_tickets')
+          .select('*')
+          .eq('edition_slug', editionSlug)
+          .order('created_at', { ascending: false });
+        if (squadId) fallbackQuery = fallbackQuery.eq('squad_id', squadId);
+        const fallbackRes = await fallbackQuery;
+        if (fallbackRes.error) {
+          throw new Error(`Failed to load mentor tickets: ${fallbackRes.error.message}`);
+        }
+        data = fallbackRes.data;
+      }
+      return (data || []).map((t: any) => ({
+        ...t,
+        squad_name: t.teams?.team_name || t.squad_name || 'Unknown Squad',
+        squad_track: t.teams?.solution_medium || t.squad_track || 'General',
+        table_number: t.table_number || t.teams?.table_number || 'Desk TBA',
+        claimed_by_name: t.profiles?.full_name || t.claimed_by_name || null,
+      }));
     }
 
     let tickets = (mockStorage.mentorTickets as any[]).filter(
@@ -6772,10 +6791,10 @@ export class DatabaseService {
       const mentor = t.claimed_by ? (mockStorage.profiles as any[]).find((p) => p.id === t.claimed_by) : null;
       return {
         ...t,
-        squad_name: team?.name || 'Unknown Squad',
-        squad_track: team?.track || 'General',
+        squad_name: team?.name || team?.team_name || 'Unknown Squad',
+        squad_track: team?.track || team?.solution_medium || 'General',
         table_number: t.table_number || team?.table_number || 'Desk TBA',
-        claimed_by_name: mentor?.name || null,
+        claimed_by_name: mentor?.name || mentor?.full_name || null,
       };
     });
   }
