@@ -38,7 +38,7 @@ analyticsRouter.post('/pageview', async (c) => {
   const db = new DatabaseService(c.env);
 
   // Infer device from User-Agent header if device was unknown
-  let device = input.device;
+  let device: 'mobile' | 'desktop' | 'tablet' | 'bot' | 'unknown' = input.device || 'unknown';
   if (!device || device === 'unknown') {
     const ua = (c.req.header('user-agent') || '').toLowerCase();
     if (/bot|crawl|spider|slurp|facebookexternalhit|bingbot|googlebot/i.test(ua)) {

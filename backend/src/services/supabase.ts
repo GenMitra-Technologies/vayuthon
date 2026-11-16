@@ -10276,7 +10276,7 @@ export class DatabaseService {
     metadata?: Record<string, unknown>;
     editionSlug?: string;
   }) {
-    const slug = pageview.editionSlug || this.env.EDITION_SLUG || '2026';
+    const slug = pageview.editionSlug || '2026';
     const payload = {
       edition_slug: slug,
       path: (pageview.path || '/').slice(0, 250),
