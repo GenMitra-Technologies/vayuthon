@@ -63,6 +63,35 @@ export function validateParticipantAffiliation(value: any, ctx: z.RefinementCtx)
 }
 export const ParticipantInputSchema = ParticipantBaseSchema.extend({ email: z.string().email('Invalid email address').toLowerCase().trim(), phone: z.string().min(10).max(15) }).superRefine(validateParticipantAffiliation).transform(normalizeAffiliation);
 
+export const AttributionInputSchema = z.object({
+  utmSource: z.string().trim().max(100).optional(),
+  utmMedium: z.string().trim().max(100).optional(),
+  utmCampaign: z.string().trim().max(100).optional(),
+  utmTerm: z.string().trim().max(100).optional(),
+  utmContent: z.string().trim().max(100).optional(),
+  referrer: z.string().trim().max(500).optional(),
+  landingPath: z.string().trim().max(250).optional(),
+  device: z.enum(['mobile', 'desktop', 'tablet', 'bot', 'unknown']).optional().default('unknown'),
+}).passthrough().optional();
+
+export type AttributionInput = z.infer<typeof AttributionInputSchema>;
+
+export const PageViewInputSchema = z.object({
+  path: z.string().min(1).max(250),
+  referrer: z.string().max(500).optional(),
+  utmSource: z.string().max(100).optional(),
+  utmMedium: z.string().max(100).optional(),
+  utmCampaign: z.string().max(100).optional(),
+  utmContent: z.string().max(100).optional(),
+  utmTerm: z.string().max(100).optional(),
+  device: z.enum(['mobile', 'desktop', 'tablet', 'bot', 'unknown']).optional().default('unknown'),
+  visitorId: z.string().max(100).optional(),
+  isLiveStream: z.boolean().optional().default(false),
+  metadata: z.record(z.unknown()).optional().default({}),
+});
+
+export type PageViewInput = z.infer<typeof PageViewInputSchema>;
+
 export const RegisterTeamInputSchema = z.object({
   plan: z.enum(['team_pass', 'team_pass_meals']).optional(),
   editionSlug: z.string().default('2026'),
@@ -71,6 +100,7 @@ export const RegisterTeamInputSchema = z.object({
   solutionMedium: z.enum(['software', 'hardware', 'hybrid', 'deeptech_other']).default('hybrid'),
   theme: z.string().optional().default('Open Innovation'),
   referralCode: z.string().max(50).optional(),
+  attribution: AttributionInputSchema,
   consents: RequiredConsentSchema,
   captainConsent: z.literal(true, {
     errorMap: () => ({ message: 'Captain must confirm accuracy and participant consent.' }),

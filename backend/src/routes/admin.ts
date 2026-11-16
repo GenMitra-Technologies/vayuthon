@@ -275,6 +275,15 @@ adminRouter.get('/registrations', async (c) => {
         phone: t.captain_phone,
       },
       status: t.status,
+      utmSource: t.utm_source || null,
+      utmMedium: t.utm_medium || null,
+      utmCampaign: t.utm_campaign || null,
+      utmTerm: t.utm_term || null,
+      utmContent: t.utm_content || null,
+      initialReferrer: t.initial_referrer || null,
+      landingPath: t.landing_path || null,
+      referredByCode: t.referred_by_code || null,
+      referrerType: t.referrer_type || null,
       plan: t.registration_plan || null,
       originalPrice: t.original_price ?? null,
       amountPaid: t.amount_paid ?? t.payments?.find((payment: any) => payment.status === 'success')?.amount ?? 0,
@@ -709,7 +718,7 @@ adminRouter.get('/export/csv', async (c) => {
   const teams = await db.listRegistrations();
 
   const rows = [
-    ['Team Name', 'Solution Medium', 'Team Status', 'Member Name', 'Member Email', 'Member Phone', 'College', 'Degree', 'Grad Year', 'Is Captain'].join(','),
+    ['Team Name', 'Solution Medium', 'Team Status', 'Member Name', 'Member Email', 'Member Phone', 'College', 'Degree', 'Grad Year', 'Is Captain', 'UTM Source', 'UTM Medium', 'UTM Campaign', 'Initial Referrer', 'Referred By Code'].join(','),
   ];
 
   for (const team of teams as any[]) {
@@ -725,6 +734,11 @@ adminRouter.get('/export/csv', async (c) => {
         `"${(p.degree || '').replace(/"/g, '""')}"`,
         p.graduation_year,
         p.is_captain ? 'YES' : 'NO',
+        `"${(team.utm_source || '').replace(/"/g, '""')}"`,
+        `"${(team.utm_medium || '').replace(/"/g, '""')}"`,
+        `"${(team.utm_campaign || '').replace(/"/g, '""')}"`,
+        `"${(team.initial_referrer || '').replace(/"/g, '""')}"`,
+        `"${(team.referred_by_code || '').replace(/"/g, '""')}"`,
       ].join(','));
     }
   }
@@ -733,6 +747,21 @@ adminRouter.get('/export/csv', async (c) => {
     'Content-Type': 'text/csv; charset=UTF-8',
     'Content-Disposition': 'attachment; filename="vayuthon_participants.csv"',
   });
+});
+
+/**
+ * Acquisition & Traffic Source Attribution Summary
+ * GET /api/admin/attribution/summary
+ */
+adminRouter.get('/attribution/summary', async (c) => {
+  try {
+    const db = new DatabaseService(c.env);
+    const editionSlug = c.req.query('editionSlug') || c.env.EDITION_SLUG || '2026';
+    const summary = await db.getAttributionSummary(editionSlug);
+    return c.json({ success: true, ...summary });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Unable to load attribution summary' }, 500);
+  }
 });
 
 /**

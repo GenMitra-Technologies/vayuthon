@@ -80,6 +80,7 @@ export const mockStorage = {
   sentEmails: [] as Array<Record<string, unknown>>,
   discountCoupons: [] as Array<Record<string, unknown>>,
   couponRedemptions: [] as Array<Record<string, unknown>>,
+  pageviews: [] as Array<Record<string, unknown>>,
   config: {
     edition_slug: '2026',
     year: 2026,
@@ -1434,6 +1435,7 @@ export class DatabaseService {
     originalPrice?: number;
     couponDiscount?: number;
     isSpotRegistration?: boolean;
+    attribution?: Record<string, unknown>;
   }) {
     this.assertCanExecute();
 
@@ -1515,6 +1517,15 @@ export class DatabaseService {
             }
           }
 
+          const attr = ((params as any).attribution || {}) as Record<string, unknown>;
+          const utmSource = typeof attr.utmSource === 'string' && attr.utmSource.trim() ? attr.utmSource.trim().slice(0, 100) : null;
+          const utmMedium = typeof attr.utmMedium === 'string' && attr.utmMedium.trim() ? attr.utmMedium.trim().slice(0, 100) : null;
+          const utmCampaign = typeof attr.utmCampaign === 'string' && attr.utmCampaign.trim() ? attr.utmCampaign.trim().slice(0, 100) : null;
+          const utmTerm = typeof attr.utmTerm === 'string' && attr.utmTerm.trim() ? attr.utmTerm.trim().slice(0, 100) : null;
+          const utmContent = typeof attr.utmContent === 'string' && attr.utmContent.trim() ? attr.utmContent.trim().slice(0, 100) : null;
+          const initialReferrer = typeof attr.referrer === 'string' && attr.referrer.trim() ? attr.referrer.trim().slice(0, 500) : null;
+          const landingPath = typeof attr.landingPath === 'string' && attr.landingPath.trim() ? attr.landingPath.trim().slice(0, 250) : null;
+
           await this.client
             .from('teams')
             .update({
@@ -1524,6 +1535,14 @@ export class DatabaseService {
               referrer_id: liveReferrerId,
               referred_at: liveReferredAt,
               show_in_top_referrers: Boolean((await this.getEventConfig(params.editionSlug).catch(() => null))?.public_top_referring_squads_enabled),
+              utm_source: utmSource,
+              utm_medium: utmMedium,
+              utm_campaign: utmCampaign,
+              utm_term: utmTerm,
+              utm_content: utmContent,
+              initial_referrer: initialReferrer,
+              landing_path: landingPath,
+              attribution_raw: attr,
             })
             .eq('id', data.team_id);
         }
@@ -1629,6 +1648,14 @@ export class DatabaseService {
       last_reminder_sent_at: null,
       reminders_sent_count: 0,
       unsubscribed_from_reminders: false,
+      utm_source: (params as any).attribution?.utmSource || null,
+      utm_medium: (params as any).attribution?.utmMedium || null,
+      utm_campaign: (params as any).attribution?.utmCampaign || null,
+      utm_term: (params as any).attribution?.utmTerm || null,
+      utm_content: (params as any).attribution?.utmContent || null,
+      initial_referrer: (params as any).attribution?.referrer || null,
+      landing_path: (params as any).attribution?.landingPath || null,
+      attribution_raw: (params as any).attribution || {},
     };
     mockStorage.teams.push(team);
 
@@ -2325,6 +2352,8 @@ export class DatabaseService {
           id, team_name, problem_statement_title, solution_medium,
           captain_name, captain_email, captain_phone, status, created_at,
           registration_plan, original_price, coupon_discount, amount_paid,
+          utm_source, utm_medium, utm_campaign, utm_term, utm_content,
+          initial_referrer, landing_path, referred_by_code, referrer_type,
           participants(name, email, phone, college, degree, graduation_year, is_captain),
           payments(order_id, provider, amount, status, registration_plan, upgrade_for_plan),
           team_staff_assignments(
@@ -10231,6 +10260,142 @@ export class DatabaseService {
 
     Object.assign(mockStorage.config, patch);
     return mockStorage.config;
+  }
+
+  async recordPageView(pageview: {
+    path: string;
+    referrer?: string;
+    utmSource?: string;
+    utmMedium?: string;
+    utmCampaign?: string;
+    utmContent?: string;
+    utmTerm?: string;
+    device?: string;
+    visitorId?: string;
+    isLiveStream?: boolean;
+    metadata?: Record<string, unknown>;
+    editionSlug?: string;
+  }) {
+    const slug = pageview.editionSlug || this.env.EDITION_SLUG || '2026';
+    const payload = {
+      edition_slug: slug,
+      path: (pageview.path || '/').slice(0, 250),
+      referrer: pageview.referrer ? pageview.referrer.slice(0, 500) : null,
+      utm_source: pageview.utmSource ? pageview.utmSource.slice(0, 100) : null,
+      utm_medium: pageview.utmMedium ? pageview.utmMedium.slice(0, 100) : null,
+      utm_campaign: pageview.utmCampaign ? pageview.utmCampaign.slice(0, 100) : null,
+      utm_content: pageview.utmContent ? pageview.utmContent.slice(0, 100) : null,
+      utm_term: pageview.utmTerm ? pageview.utmTerm.slice(0, 100) : null,
+      device_type: pageview.device || 'unknown',
+      visitor_id: pageview.visitorId ? pageview.visitorId.slice(0, 100) : null,
+      is_live_stream: Boolean(pageview.isLiveStream || (pageview.path && pageview.path.includes('/live'))),
+      metadata: pageview.metadata || {},
+      created_at: new Date().toISOString(),
+    };
+
+    if (this.isLive && this.client) {
+      try {
+        const { error } = await this.client.from('analytics_pageviews').insert(payload);
+        if (error) console.warn('[DatabaseService] Failed to record pageview:', error.message);
+        return { success: !error };
+      } catch (err: any) {
+        console.warn('[DatabaseService] Failed to record pageview exception:', err.message);
+        return { success: false };
+      }
+    }
+
+    mockStorage.pageviews.push(payload);
+    return { success: true };
+  }
+
+  async getAttributionSummary(editionSlug: string = '2026') {
+    let teams: any[] = [];
+    let pageviews: any[] = [];
+
+    if (this.isLive && this.client) {
+      const { data: teamData } = await this.client
+        .from('teams')
+        .select('id, team_name, status, utm_source, utm_medium, utm_campaign, initial_referrer, referred_by_code, referrer_type, created_at')
+        .eq('edition_slug', editionSlug);
+      teams = teamData || [];
+
+      const { data: pvData } = await this.client
+        .from('analytics_pageviews')
+        .select('path, referrer, utm_source, utm_medium, utm_campaign, is_live_stream, created_at')
+        .eq('edition_slug', editionSlug);
+      pageviews = pvData || [];
+    } else {
+      teams = mockStorage.teams.filter((t: any) => t.edition_slug === editionSlug);
+      pageviews = mockStorage.pageviews.filter((p: any) => p.edition_slug === editionSlug);
+    }
+
+    const countBy = (arr: any[], key: string, fallback: string = 'direct / untagged') => {
+      const counts: Record<string, { total: number; confirmed: number }> = {};
+      for (const item of arr) {
+        const val = (item[key] ? String(item[key]).trim().toLowerCase() : fallback) || fallback;
+        if (!counts[val]) counts[val] = { total: 0, confirmed: 0 };
+        counts[val].total += 1;
+        if (['confirmed', 'checked_in'].includes(item.status)) {
+          counts[val].confirmed += 1;
+        }
+      }
+      return counts;
+    };
+
+    const referrerDomains: Record<string, { total: number; confirmed: number }> = {};
+    for (const t of teams) {
+      let domain = 'direct / none';
+      if (t.initial_referrer) {
+        try {
+          domain = new URL(t.initial_referrer).hostname.replace(/^www\./, '');
+        } catch {
+          domain = t.initial_referrer.slice(0, 50);
+        }
+      }
+      if (!referrerDomains[domain]) referrerDomains[domain] = { total: 0, confirmed: 0 };
+      referrerDomains[domain].total += 1;
+      if (['confirmed', 'checked_in'].includes(t.status)) {
+        referrerDomains[domain].confirmed += 1;
+      }
+    }
+
+    const pageviewPaths: Record<string, number> = {};
+    const pageviewSources: Record<string, number> = {};
+    let liveStreamViews = 0;
+
+    for (const pv of pageviews) {
+      const p = pv.path || '/';
+      pageviewPaths[p] = (pageviewPaths[p] || 0) + 1;
+      const s = pv.utm_source ? String(pv.utm_source).trim().toLowerCase() : (pv.referrer ? 'referrer' : 'direct');
+      pageviewSources[s] = (pageviewSources[s] || 0) + 1;
+      if (pv.is_live_stream || p.includes('/live')) {
+        liveStreamViews += 1;
+      }
+    }
+
+    return {
+      registrations: {
+        total: teams.length,
+        confirmed: teams.filter((t) => ['confirmed', 'checked_in'].includes(t.status)).length,
+        bySource: countBy(teams, 'utm_source'),
+        byMedium: countBy(teams, 'utm_medium'),
+        byCampaign: countBy(teams, 'utm_campaign'),
+        byReferralCode: countBy(teams, 'referred_by_code', 'none'),
+        byReferrerDomain: referrerDomains,
+      },
+      viewers: {
+        totalViews: pageviews.length,
+        liveStreamViews,
+        topPages: Object.entries(pageviewPaths)
+          .map(([path, views]) => ({ path, views }))
+          .sort((a, b) => b.views - a.views)
+          .slice(0, 20),
+        topSources: Object.entries(pageviewSources)
+          .map(([source, views]) => ({ source, views }))
+          .sort((a, b) => b.views - a.views)
+          .slice(0, 20),
+      },
+    };
   }
 }
 

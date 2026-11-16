@@ -204,7 +204,8 @@ export type AdminSubView =
   | 'deliberation'
   | 'redemptions'
   | 'credentials'
-  | 'referrals';
+  | 'referrals'
+  | 'attribution';
 
 export interface SquadComplaint {
   id: string;

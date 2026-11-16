@@ -17,6 +17,7 @@ import AdminLeaderboardPanel from './admin/AdminLeaderboardPanel';
 import AdminFeedbackPanel from './admin/AdminFeedbackPanel';
 import AdminReferralsPanel from './admin/AdminReferralsPanel';
 import AdminComplaintsPanel from './admin/AdminComplaintsPanel';
+import AdminAttributionPanel from './admin/AdminAttributionPanel';
 
 interface Participant {
   name: string;
@@ -429,6 +430,12 @@ export default function AdminPanel({
       tag: 'OUTREACH & AMBASSADORS',
       title: 'Referrals & Ambassadors',
       subtitle: 'Manage student ambassadors, approve creator applications, and audit paid referral counts.',
+      showExport: false,
+    },
+    attribution: {
+      tag: 'TRAFFIC & CONVERSIONS',
+      title: 'Attribution & Sources',
+      subtitle: 'Analyze where registrations and website viewers are coming from across digital channels.',
       showExport: false,
     },
   };
@@ -1524,6 +1531,7 @@ export default function AdminPanel({
       {activeSubView === 'redemptions' && <AdminRedemptionsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'credentials' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="podium" viewMode="credentials" />}
       {activeSubView === 'referrals' && <AdminReferralsPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'attribution' && <AdminAttributionPanel apiBase={apiBase} token={token || ''} />}
     </div>
   );
 }

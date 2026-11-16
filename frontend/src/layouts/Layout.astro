@@ -189,13 +189,70 @@ const structuredData = {
       }
     } catch (_) {}
     try {
-      const urlParams = new URLSearchParams(window.location.search);
-      const ref = urlParams.get('ref');
+      var urlParams = new URLSearchParams(window.location.search);
+      var ref = urlParams.get('ref');
       if (ref && /^[a-zA-Z0-9_-]{3,50}$/.test(ref.trim())) {
-        const cleanRef = ref.trim().toUpperCase();
+        var cleanRef = ref.trim().toUpperCase();
         localStorage.setItem('vayuthon_ref', cleanRef);
         document.cookie = `vayuthon_ref=${encodeURIComponent(cleanRef)}; max-age=${30 * 24 * 60 * 60}; path=/; SameSite=Lax`;
       }
+
+      // Attribution & Traffic Source Capture (UTM + Referrer)
+      var utmSource = urlParams.get('utm_source');
+      var utmMedium = urlParams.get('utm_medium');
+      var utmCampaign = urlParams.get('utm_campaign');
+      var utmTerm = urlParams.get('utm_term');
+      var utmContent = urlParams.get('utm_content');
+      var referrer = document.referrer || '';
+      var landingPath = window.location.pathname;
+
+      var currentAttr = null;
+      try {
+        currentAttr = JSON.parse(localStorage.getItem('vayuthon_attribution') || 'null');
+      } catch (e) {}
+
+      // Preserve first touch, but update if new incoming campaign UTMs are present
+      var isNewCampaign = Boolean(utmSource || utmCampaign);
+      if (!currentAttr || isNewCampaign) {
+        var attrData = {
+          utmSource: utmSource || (currentAttr ? currentAttr.utmSource : null),
+          utmMedium: utmMedium || (currentAttr ? currentAttr.utmMedium : null),
+          utmCampaign: utmCampaign || (currentAttr ? currentAttr.utmCampaign : null),
+          utmTerm: utmTerm || (currentAttr ? currentAttr.utmTerm : null),
+          utmContent: utmContent || (currentAttr ? currentAttr.utmContent : null),
+          referrer: referrer || (currentAttr ? currentAttr.referrer : null),
+          landingPath: landingPath,
+          timestamp: new Date().toISOString(),
+        };
+        localStorage.setItem('vayuthon_attribution', JSON.stringify(attrData));
+        document.cookie = `vayuthon_attr=${encodeURIComponent(JSON.stringify(attrData))}; max-age=${30 * 24 * 60 * 60}; path=/; SameSite=Lax`;
+      }
+
+      // Privacy-friendly async pageview tracking for viewer analytics
+      window.addEventListener('load', function() {
+        try {
+          var apiEndpoint = (window.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com') + '/api/analytics/pageview';
+          var isLive = window.location.pathname.indexOf('/live') !== -1;
+          var pvPayload = JSON.stringify({
+            path: window.location.pathname,
+            referrer: document.referrer || undefined,
+            utmSource: utmSource || (currentAttr && currentAttr.utmSource) || undefined,
+            utmMedium: utmMedium || (currentAttr && currentAttr.utmMedium) || undefined,
+            utmCampaign: utmCampaign || (currentAttr && currentAttr.utmCampaign) || undefined,
+            isLiveStream: isLive,
+          });
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon(apiEndpoint, new Blob([pvPayload], { type: 'application/json' }));
+          } else {
+            fetch(apiEndpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: pvPayload,
+              keepalive: true,
+            }).catch(function() {});
+          }
+        } catch (_) {}
+      });
     } catch (_) {}
   </script>
 </head>

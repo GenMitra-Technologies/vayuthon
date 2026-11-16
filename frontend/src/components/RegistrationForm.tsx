@@ -329,6 +329,34 @@ export default function RegistrationForm({
 
       const token = authToken ?? (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
+      let attribution: Record<string, any> | undefined = undefined;
+      if (typeof window !== 'undefined') {
+        try {
+          const raw = localStorage.getItem('vayuthon_attribution');
+          if (raw) attribution = JSON.parse(raw);
+        } catch (_) {}
+        if (!attribution) {
+          const match = document.cookie.match(/(?:^|;\s*)vayuthon_attr=([^;]+)/);
+          if (match && match[1]) {
+            try {
+              attribution = JSON.parse(decodeURIComponent(match[1]));
+            } catch (_) {}
+          }
+        }
+        if (!attribution) {
+          const sp = new URLSearchParams(window.location.search);
+          if (sp.get('utm_source') || sp.get('utm_campaign')) {
+            attribution = {
+              utmSource: sp.get('utm_source') || undefined,
+              utmMedium: sp.get('utm_medium') || undefined,
+              utmCampaign: sp.get('utm_campaign') || undefined,
+              referrer: document.referrer || undefined,
+              landingPath: window.location.pathname,
+            };
+          }
+        }
+      }
+
       const payload = {
         plan,
         teamName: teamName.trim(),
@@ -341,6 +369,7 @@ export default function RegistrationForm({
         couponCode: couponCode.trim() || undefined,
         theme: theme.trim() || undefined,
         referralCode: referralCode.trim() || undefined,
+        attribution,
         participants: participants.map((p) => ({
           name: p.name.trim(),
           email: p.email.trim().toLowerCase(),

@@ -178,6 +178,7 @@ registrationsRouter.post('/', async (c) => {
       solutionMedium: input.solutionMedium,
       theme: input.theme || 'Open Innovation',
       referralCode: input.referralCode,
+      attribution: input.attribution,
       captainName: captain.name,
       captainEmail: captain.email!,
       captainPhone: captain.phone!,

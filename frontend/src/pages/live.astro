@@ -439,6 +439,18 @@ import Layout from '../layouts/Layout.astro';
           if (iframe) {
             if (iframe.src !== embedUrl) {
               iframe.src = embedUrl;
+              try {
+                fetch(`${getApiBase()}/api/analytics/pageview`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    path: '/live',
+                    referrer: document.referrer || undefined,
+                    isLiveStream: true,
+                    metadata: { event: 'stream_player_loaded' }
+                  }),
+                }).catch(() => {});
+              } catch (_) {}
             }
             iframe.style.display = 'block';
           }

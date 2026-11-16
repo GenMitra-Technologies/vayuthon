@@ -22,6 +22,7 @@ import { leaderboardRouter } from './routes/leaderboard.ts';
 import { collegesRouter } from './routes/colleges.ts';
 import { ambassadorsRouter } from './routes/ambassadors.ts';
 import { referralsRouter } from './routes/referrals.ts';
+import { analyticsRouter } from './routes/analytics.ts';
 import { rateLimiter } from './middleware/rate-limiter.ts';
 import { DatabaseService } from './services/supabase.ts';
 import { ReminderService } from './services/reminder-service.ts';
@@ -134,6 +135,7 @@ app.use('/api/leaderboard/*', rateLimiter({ limit: 120, windowSeconds: 60 }));
 app.use('/api/ambassadors/me', rateLimiter({ limit: 8, windowSeconds: 60 }));
 app.use('/api/ambassadors/*', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/referrals/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
+app.use('/api/analytics/*', rateLimiter({ limit: 120, windowSeconds: 60 }));
 
 // Health Check
 app.get('/api/health', (c) => {
@@ -168,6 +170,7 @@ app.route('/api/leaderboard', leaderboardRouter);
 app.route('/api/colleges', collegesRouter);
 app.route('/api/ambassadors', ambassadorsRouter);
 app.route('/api/referrals', referralsRouter);
+app.route('/api/analytics', analyticsRouter);
 
 // Global 404
 app.notFound((c) => {
