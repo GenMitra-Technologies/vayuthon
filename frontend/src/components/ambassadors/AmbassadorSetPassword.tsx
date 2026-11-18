@@ -8,6 +8,8 @@ export default function AmbassadorSetPassword() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [confirmError, setConfirmError] = useState('');
   const [done, setDone] = useState(false);
 
   useEffect(() => {
@@ -16,50 +18,227 @@ export default function AmbassadorSetPassword() {
     const token = hash.get('access_token') || query.get('access_token') || '';
     const authError = hash.get('error_description') || query.get('error_description');
     const authType = hash.get('type') || query.get('type');
-    if (authError) setError('This password setup link is invalid or has expired. Ask an administrator for a new link.');
-    else if (!token || (authType && authType !== 'recovery' && authType !== 'invite')) setError('Open the one-time password setup link from your email or ask an administrator to resend it.');
-    else setAccessToken(token);
+    if (authError) {
+      setError('This password setup link is invalid or has expired. Please ask an administrator for a new link.');
+    } else if (!token || (authType && authType !== 'recovery' && authType !== 'invite')) {
+      setError('Please open the password setup link from your official invitation email.');
+    } else {
+      setAccessToken(token);
+    }
     if (token) window.history.replaceState(null, '', window.location.pathname);
   }, []);
 
+  const validate = () => {
+    let valid = true;
+    if (password.length < 8) {
+      setPasswordError('Password must contain at least 8 characters.');
+      valid = false;
+    } else {
+      setPasswordError('');
+    }
+
+    if (password !== confirmPassword) {
+      setConfirmError('Passwords do not match.');
+      valid = false;
+    } else {
+      setConfirmError('');
+    }
+
+    return valid;
+  };
+
   const submit = async (event: React.FormEvent) => {
-    event.preventDefault(); setError('');
-    if (password.length < 8) { setError('Use a password with at least 8 characters.'); return; }
-    if (password !== confirmPassword) { setError('The passwords do not match.'); return; }
+    event.preventDefault();
+    setError('');
+    if (!validate()) return;
+
     setLoading(true);
     try {
       const response = await fetch(`${apiBase}/api/auth/reset-password`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({ password }),
       });
       const result = await response.json();
-      if (!response.ok || !result.success) throw new Error('This password setup link is invalid or has expired. Ask an administrator for a new link.');
+      if (!response.ok || !result.success) {
+        throw new Error('This password setup link is invalid or has expired. Please ask an administrator for a new link.');
+      }
       setDone(true);
       setAccessToken('');
-      setPassword(''); setConfirmPassword('');
+      setPassword('');
+      setConfirmPassword('');
     } catch (err: any) {
-      setError(err.message || 'Password could not be updated.');
-    } finally { setLoading(false); }
+      setError(err.message || 'Password could not be updated. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  return <main style={cardStyle}>
-    <span style={eyebrowStyle}>AMBASSADOR PORTAL</span>
-    <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", margin: '8px 0' }}>Set your password</h1>
-    {done ? <><p role="status" style={{ color: '#047857' }}>Password set. You can now sign in to your ambassador portal.</p><a href="/ambassadors/login" style={buttonStyle}>Go to sign in</a></> : <>
-      <p style={{ color: '#64748B', marginTop: 0 }}>Choose a password for your ambassador account. This one-time link expires after use.</p>
-      {error && <p role="alert" style={{ color: '#B91C1C' }}>{error}</p>}
-      {accessToken && <form onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
-        <label style={labelStyle}>New password<input type="password" autoComplete="new-password" minLength={8} maxLength={100} required value={password} onChange={(event) => setPassword(event.target.value)} style={inputStyle} /></label>
-        <label style={labelStyle}>Confirm password<input type="password" autoComplete="new-password" minLength={8} maxLength={100} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} style={inputStyle} /></label>
-        <button disabled={loading} style={buttonStyle}>{loading ? 'Saving…' : 'Set password'}</button>
-      </form>}
-      {!accessToken && <a href="/ambassadors/login" style={{ color: '#C2410C', fontWeight: 700 }}>Back to sign in</a>}
-    </>}
-  </main>;
+  return (
+    <main style={cardStyle}>
+      <span style={eyebrowStyle}>AMBASSADOR PORTAL</span>
+      <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", margin: '8px 0', fontSize: 24, fontWeight: 800 }}>
+        Set Ambassador Password
+      </h1>
+      {done ? (
+        <section role="status" aria-live="polite" style={{ textAlign: 'center', padding: '16px 0' }}>
+          <div
+            style={{
+              width: 50,
+              height: 50,
+              margin: '0 auto 12px',
+              display: 'grid',
+              placeItems: 'center',
+              borderRadius: '50%',
+              background: '#ECFDF5',
+              color: '#15803D',
+              fontSize: 24,
+              fontWeight: 800,
+            }}
+          >
+            ✓
+          </div>
+          <p role="status" style={{ color: '#047857', fontWeight: 700, fontSize: 15, margin: '0 0 16px' }}>
+            Password successfully set! You can now access your dashboard.
+          </p>
+          <a href="/ambassadors/login" style={buttonStyle}>
+            Proceed to Sign In →
+          </a>
+        </section>
+      ) : (
+        <>
+          <p style={{ color: '#64748B', marginTop: 0, fontSize: 13.5, lineHeight: 1.5 }}>
+            Create a secure password for your VAYUTHON ambassador account. This one-time link expires after use.
+          </p>
+          {error && (
+            <p role="alert" style={{ color: '#B91C1C', margin: '0 0 14px', fontSize: 13, background: '#FEF2F2', padding: '10px 12px', borderRadius: 8, border: '1px solid #FCA5A5' }}>
+              ⚠️ {error}
+            </p>
+          )}
+          {accessToken && (
+            <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 16 }}>
+              <div>
+                <label style={labelStyle}>
+                  New Password (min 8 characters)
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={100}
+                    required
+                    value={password}
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      if (passwordError) setPasswordError('');
+                    }}
+                    placeholder="••••••••"
+                    style={{
+                      ...inputStyle,
+                      borderColor: passwordError ? '#EF4444' : '#CBD5E1',
+                    }}
+                  />
+                </label>
+                {passwordError && <span style={errorTextStyle}>⚠️ {passwordError}</span>}
+              </div>
+
+              <div>
+                <label style={labelStyle}>
+                  Confirm New Password
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={100}
+                    required
+                    value={confirmPassword}
+                    onChange={(event) => {
+                      setConfirmPassword(event.target.value);
+                      if (confirmError) setConfirmError('');
+                    }}
+                    placeholder="••••••••"
+                    style={{
+                      ...inputStyle,
+                      borderColor: confirmError ? '#EF4444' : '#CBD5E1',
+                    }}
+                  />
+                </label>
+                {confirmError && <span style={errorTextStyle}>⚠️ {confirmError}</span>}
+              </div>
+
+              <button disabled={loading} style={buttonStyle}>
+                {loading ? 'Setting Password…' : 'Save Password & Enter Dashboard →'}
+              </button>
+            </form>
+          )}
+          {!accessToken && (
+            <div style={{ marginTop: 16 }}>
+              <a href="/ambassadors/login" style={{ color: '#FF5500', fontWeight: 700, textDecoration: 'none', fontSize: 13 }}>
+                ← Return to Sign In
+              </a>
+            </div>
+          )}
+        </>
+      )}
+    </main>
+  );
 }
 
-const cardStyle: React.CSSProperties = { maxWidth: 460, margin: '56px auto', padding: 26, border: '1px solid #E2E8F0', borderRadius: 16, background: '#FFFFFF', boxShadow: '0 12px 32px #0F172A0D', fontFamily: 'Inter, sans-serif', color: '#0B0F19' };
-const eyebrowStyle: React.CSSProperties = { color: '#C2410C', fontSize: 11, fontWeight: 800, letterSpacing: '.08em' };
-const labelStyle: React.CSSProperties = { display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 };
-const inputStyle: React.CSSProperties = { border: '1px solid #CBD5E1', borderRadius: 8, padding: '11px 12px', font: 'inherit' };
-const buttonStyle: React.CSSProperties = { display: 'inline-flex', justifyContent: 'center', border: 0, borderRadius: 8, padding: 12, background: '#FF5500', color: '#FFFFFF', fontWeight: 800, cursor: 'pointer', textDecoration: 'none' };
+const cardStyle: React.CSSProperties = {
+  maxWidth: 460,
+  margin: '40px auto 60px',
+  padding: 32,
+  border: '2px solid #0B0F19',
+  borderRadius: 16,
+  background: '#FFFFFF',
+  boxShadow: '4px 4px 0 #0B0F19',
+  fontFamily: 'Inter, sans-serif',
+  color: '#0B0F19',
+};
+const eyebrowStyle: React.CSSProperties = {
+  color: '#FF5500',
+  fontSize: 11,
+  fontWeight: 800,
+  letterSpacing: '.08em',
+  fontFamily: "'Space Grotesk', sans-serif",
+};
+const labelStyle: React.CSSProperties = {
+  display: 'grid',
+  gap: 6,
+  fontSize: 12.5,
+  fontWeight: 700,
+  fontFamily: "'Space Grotesk', sans-serif",
+  color: '#334155',
+  textTransform: 'uppercase',
+};
+const inputStyle: React.CSSProperties = {
+  border: '1.5px solid #CBD5E1',
+  borderRadius: 8,
+  padding: '11px 13px',
+  font: 'inherit',
+  fontSize: '14px',
+  outline: 'none',
+  width: '100%',
+  boxSizing: 'border-box',
+};
+const buttonStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  justifyContent: 'center',
+  border: 0,
+  borderRadius: 8,
+  padding: '13px 18px',
+  background: '#FF5500',
+  color: '#FFFFFF',
+  fontWeight: 800,
+  fontSize: '14px',
+  fontFamily: "'Space Grotesk', sans-serif",
+  cursor: 'pointer',
+  textDecoration: 'none',
+  boxShadow: '2px 2px 0 #0B0F19',
+};
+const errorTextStyle: React.CSSProperties = {
+  color: '#EF4444',
+  fontSize: '12px',
+  marginTop: '4px',
+  display: 'block',
+  fontWeight: 600,
+};
