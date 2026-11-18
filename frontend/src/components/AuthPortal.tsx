@@ -129,7 +129,10 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
         participant: '/dashboard#squad',
         ambassador: '/ambassadors/me',
       };
-      const dest = roleDestinations[role] || '/dashboard#squad';
+      // Honour explicit ?redirect= param (e.g. from /ambassadors/login → /login?redirect=/ambassadors/me)
+      const urlParams = new URLSearchParams(window.location.search);
+      const redirectOverride = urlParams.get('redirect');
+      const dest = redirectOverride || roleDestinations[role] || '/dashboard#squad';
 
       setSuccessMsg(`Welcome back, ${data.user.fullName}! Redirecting to your dashboard...`);
       setTimeout(() => {

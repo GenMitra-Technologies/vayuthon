@@ -126,7 +126,7 @@ export default function AmbassadorPortal() {
             Apply as Ambassador →
           </a>
           <a
-            href="/ambassadors/login/"
+            href="/login/"
             style={{
               display: 'inline-flex',
               alignItems: 'center',

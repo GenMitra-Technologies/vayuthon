@@ -247,6 +247,32 @@ export default function DashboardSidebar({
         </button>
       </div>
 
+      {/* Ambassador Hub quick-switch banner */}
+      {user?.role === 'ambassador' && (
+        <a
+          href="/ambassadors/me"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            margin: '0 12px 4px',
+            padding: '10px 14px',
+            background: '#FF5500',
+            color: '#FFFFFF',
+            borderRadius: 10,
+            border: '2px solid #0B0F19',
+            boxShadow: '3px 3px 0 #0B0F19',
+            textDecoration: 'none',
+            fontWeight: 800,
+            fontSize: 13,
+            fontFamily: "'Space Grotesk', sans-serif",
+          }}
+        >
+          <span style={{ fontSize: 16 }}>🏅</span>
+          <span>Open Ambassador Hub →</span>
+        </a>
+      )}
+
       {/* Navigation Links - Strictly scoped to user's assigned role */}
       <nav className="dash-nav-list">
         {/* Unregistered Builder: Onboarding, referrals, and profile */}

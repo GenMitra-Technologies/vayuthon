@@ -101,7 +101,7 @@ export default function AmbassadorSetPassword() {
           <p role="status" style={{ color: '#047857', fontWeight: 700, fontSize: 15, margin: '0 0 16px' }}>
             Password successfully set! You can now access your dashboard.
           </p>
-          <a href="/ambassadors/login" style={buttonStyle}>
+          <a href="/login" style={buttonStyle}>
             Proceed to Sign In →
           </a>
         </section>
@@ -172,7 +172,7 @@ export default function AmbassadorSetPassword() {
           )}
           {!accessToken && (
             <div style={{ marginTop: 16 }}>
-              <a href="/ambassadors/login" style={{ color: '#FF5500', fontWeight: 700, textDecoration: 'none', fontSize: 13 }}>
+              <a href="/login" style={{ color: '#FF5500', fontWeight: 700, textDecoration: 'none', fontSize: 13 }}>
                 ← Return to Sign In
               </a>
             </div>
