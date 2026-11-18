@@ -67,7 +67,7 @@ export default function AmbassadorSignupForm() {
 
   const inputStyle: React.CSSProperties = {
     width: '100%',
-    padding: '10px 14px',
+    padding: '11px 14px',
     border: '1.5px solid #CBD5E1',
     borderRadius: '8px',
     fontSize: '14px',
@@ -81,146 +81,177 @@ export default function AmbassadorSignupForm() {
   const labelStyle: React.CSSProperties = {
     display: 'block',
     fontSize: '11px',
-    fontWeight: 700,
-    color: '#64748B',
-    letterSpacing: '0.07em',
-    marginBottom: '5px',
+    fontWeight: 800,
+    color: '#475569',
+    letterSpacing: '0.06em',
+    marginBottom: '6px',
     textTransform: 'uppercase',
+    fontFamily: "'Space Grotesk', sans-serif",
   };
 
   if (submitSuccess) {
     return (
-      <div style={{
-        maxWidth: 560,
-        margin: '48px auto',
-        background: '#FFFFFF',
-        border: '2px solid #22C55E',
-        borderRadius: 16,
-        padding: '40px 32px',
-        textAlign: 'center',
-        boxShadow: '4px 4px 0 #0B0F19',
-      }}>
-        <div style={{ fontSize: 48, marginBottom: 12 }}>🎉</div>
-        <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 24, fontWeight: 800, color: '#0B0F19', margin: '0 0 10px' }}>
-          Application Received!
+      <div
+        style={{
+          background: '#FFFFFF',
+          border: '2px solid #16A34A',
+          borderRadius: 16,
+          padding: '40px 28px',
+          textAlign: 'center',
+          boxShadow: '4px 4px 0 #15803D',
+        }}
+      >
+        <div style={{ width: 56, height: 56, margin: '0 auto 16px', display: 'grid', placeItems: 'center', borderRadius: '50%', background: '#DCFCE7', color: '#15803D', fontSize: 26, fontWeight: 800 }}>
+          ✓
+        </div>
+        <span style={{ color: '#15803D', font: "800 11px 'JetBrains Mono', monospace", letterSpacing: '.08em' }}>
+          APPLICATION SUBMITTED SUCCESSFULLY
+        </span>
+        <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 24, fontWeight: 800, color: '#0B0F19', margin: '8px 0 10px' }}>
+          You're on the Radar!
         </h2>
-        <p style={{ color: '#334155', fontSize: 15, lineHeight: 1.6, margin: '0 0 20px' }}>
-          We've received your ambassador application for{' '}
-          <strong>{submittedEmail}</strong>. Our team will review it and
-          send your approval + referral link to that email within 24–48 hours.
+        <p style={{ color: '#475569', fontSize: 14.5, lineHeight: 1.6, margin: '0 auto 24px', maxWidth: 480 }}>
+          We have received your ambassador application for <strong>{submittedEmail}</strong>. Our operations team will review your application and send your personalized referral code and dashboard credentials within <strong>24–48 hours</strong>.
         </p>
-        <a
-          href="/ambassadors/rules/"
-          style={{
-            display: 'inline-block',
-            padding: '10px 22px',
-            background: '#FF5500',
-            color: '#FFFFFF',
-            borderRadius: 8,
-            fontWeight: 700,
-            fontSize: 14,
-            fontFamily: "'Space Grotesk', sans-serif",
-            textDecoration: 'none',
-          }}
-        >
-          Read Contest Rules →
-        </a>
+
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <a
+            href="/ambassadors/"
+            style={{
+              padding: '11px 22px',
+              background: '#FF5500',
+              color: '#FFFFFF',
+              borderRadius: 8,
+              fontWeight: 800,
+              fontSize: 13.5,
+              fontFamily: "'Space Grotesk', sans-serif",
+              textDecoration: 'none',
+              boxShadow: '2px 2px 0 #0B0F19',
+            }}
+          >
+            View Live Standings →
+          </a>
+          <a
+            href="/ambassadors/rules/"
+            style={{
+              padding: '11px 20px',
+              background: '#FFFFFF',
+              border: '1.5px solid #CBD5E1',
+              color: '#0B0F19',
+              borderRadius: 8,
+              fontWeight: 700,
+              fontSize: 13.5,
+              fontFamily: "'Space Grotesk', sans-serif",
+              textDecoration: 'none',
+            }}
+          >
+            Review Contest Rules
+          </a>
+        </div>
       </div>
     );
   }
 
   return (
-    <div style={{ maxWidth: 600, margin: '0 auto' }}>
-      {/* Type Toggle */}
-      <div style={{
-        display: 'flex',
-        gap: 8,
-        marginBottom: 28,
-        background: '#F1F5F9',
-        borderRadius: 10,
-        padding: 4,
-      }}>
-        {(['student_ambassador', 'influencer'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setType(t)}
-            style={{
-              flex: 1,
-              padding: '9px 0',
-              border: 'none',
-              borderRadius: 8,
-              fontWeight: 700,
-              fontSize: 13,
-              fontFamily: "'Space Grotesk', sans-serif",
-              cursor: 'pointer',
-              background: type === t ? '#FF5500' : 'transparent',
-              color: type === t ? '#FFFFFF' : '#64748B',
-              transition: 'background 0.15s, color 0.15s',
-            }}
-          >
-            {t === 'student_ambassador' ? '🎓 Student Ambassador' : '📣 Influencer'}
-          </button>
-        ))}
+    <div>
+      {/* Category Selection Tabs */}
+      <div style={{ marginBottom: 24 }}>
+        <span style={labelStyle}>SELECT AMBASSADOR TRACK *</span>
+        <div
+          style={{
+            display: 'flex',
+            gap: 8,
+            background: '#F1F5F9',
+            borderRadius: 10,
+            padding: 4,
+          }}
+        >
+          {(['student_ambassador', 'influencer'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setType(t)}
+              style={{
+                flex: 1,
+                padding: '11px 14px',
+                border: 'none',
+                borderRadius: 8,
+                fontWeight: 800,
+                fontSize: 13,
+                fontFamily: "'Space Grotesk', sans-serif",
+                cursor: 'pointer',
+                background: type === t ? '#0B0F19' : 'transparent',
+                color: type === t ? '#FFFFFF' : '#64748B',
+                transition: 'background 0.15s, color 0.15s',
+              }}
+            >
+              {t === 'student_ambassador' ? '🎓 Student Ambassador (Campus)' : '📣 Creator / Influencer (Online)'}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <p style={{ fontSize: 13, color: '#64748B', lineHeight: 1.6, marginBottom: 24 }}>
+      <div style={{ padding: '12px 16px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 13, color: '#475569', lineHeight: 1.5, marginBottom: 24 }}>
         {type === 'student_ambassador'
-          ? 'Spread the word at your college, earn referral credits, and unlock exclusive rewards. Perfect for student leaders, club heads, and campus reps.'
-          : 'Promote VAYUTHON 2026 to your audience and earn milestone rewards for every paid squad you refer.'}
-      </p>
+          ? 'Lead the hackathon movement at your university campus. Earn referral credits, milestone badges, and exclusive certificates for student leadership.'
+          : 'Share VAYUTHON with your tech community and followers. Track engagement, unlock milestone rewards, and earn recognition at India’s largest hardware sprint.'}
+      </div>
 
-      <form onSubmit={handleApply} style={{ display: 'grid', gap: 16 }}>
-        {/* Name */}
+      <form onSubmit={handleApply} style={{ display: 'grid', gap: 18 }}>
+        {/* Full Name */}
         <div>
           <label style={labelStyle}>Full Name *</label>
           <input
             type="text"
             required
+            minLength={2}
+            maxLength={100}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Your full name"
+            placeholder="e.g. Aarav Sharma"
             style={inputStyle}
           />
         </div>
 
-        {/* Email + Phone */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        {/* Email & Phone */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
           <div>
-            <label style={labelStyle}>Email *</label>
+            <label style={labelStyle}>Email Address *</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder="you@college.edu"
               style={inputStyle}
             />
           </div>
           <div>
-            <label style={labelStyle}>Phone *</label>
+            <label style={labelStyle}>WhatsApp / Phone Number *</label>
             <input
               type="tel"
               required
+              minLength={10}
+              maxLength={15}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+91 XXXXX XXXXX"
+              placeholder="+91 9876543210"
               style={inputStyle}
             />
           </div>
         </div>
 
-        {/* College + Year (student only) */}
+        {/* College & Year (Conditional) */}
         {type === 'student_ambassador' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 14 }}>
             <div>
-              <label style={labelStyle}>College / Institution *</label>
+              <label style={labelStyle}>College / University *</label>
               <input
                 type="text"
-                required
+                required={type === 'student_ambassador'}
                 value={college}
                 onChange={(e) => setCollege(e.target.value)}
-                placeholder="Name of your college"
+                placeholder="e.g. Chalapathi University"
                 style={inputStyle}
               />
             </div>
@@ -231,20 +262,20 @@ export default function AmbassadorSignupForm() {
                 onChange={(e) => setYear(e.target.value)}
                 style={{ ...inputStyle, cursor: 'pointer' }}
               >
-                <option>1st Year</option>
-                <option>2nd Year</option>
-                <option>3rd Year</option>
-                <option>4th Year</option>
-                <option>Postgraduate</option>
+                <option value="1st Year">1st Year</option>
+                <option value="2nd Year">2nd Year</option>
+                <option value="3rd Year">3rd Year</option>
+                <option value="4th Year">4th Year</option>
+                <option value="Postgraduate">Postgraduate</option>
               </select>
             </div>
           </div>
         )}
 
-        {/* Social handles */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        {/* Social Handles */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
           <div>
-            <label style={labelStyle}>Instagram Handle</label>
+            <label style={labelStyle}>Instagram Profile / Handle</label>
             <input
               type="text"
               value={instagram}
@@ -254,18 +285,18 @@ export default function AmbassadorSignupForm() {
             />
           </div>
           <div>
-            <label style={labelStyle}>LinkedIn Profile</label>
+            <label style={labelStyle}>LinkedIn Profile URL</label>
             <input
               type="text"
               value={linkedin}
               onChange={(e) => setLinkedin(e.target.value)}
-              placeholder="linkedin.com/in/..."
+              placeholder="linkedin.com/in/username"
               style={inputStyle}
             />
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
           <div>
             <label style={labelStyle}>X / Twitter Handle</label>
             <input
@@ -277,19 +308,33 @@ export default function AmbassadorSignupForm() {
             />
           </div>
           <div>
-            <label style={labelStyle}>Estimated Audience / Reach</label>
+            <label style={labelStyle}>Estimated Network / Audience Reach</label>
             <input
               type="text"
               value={audienceSize}
               onChange={(e) => setAudienceSize(e.target.value)}
-              placeholder="e.g. 500 peers, 10K followers"
+              placeholder="e.g. 500+ peers, 10K followers"
               style={inputStyle}
             />
           </div>
         </div>
 
-        {/* Terms */}
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, lineHeight: 1.6, color: '#334155', cursor: 'pointer' }}>
+        {/* Terms Agreement Checkbox */}
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 10,
+            fontSize: 13,
+            lineHeight: 1.6,
+            color: '#334155',
+            cursor: 'pointer',
+            padding: '12px 14px',
+            background: '#F8FAFC',
+            border: '1px solid #E2E8F0',
+            borderRadius: 8,
+          }}
+        >
           <input
             type="checkbox"
             required
@@ -298,25 +343,29 @@ export default function AmbassadorSignupForm() {
             style={{ marginTop: 3, accentColor: '#FF5500', flexShrink: 0 }}
           />
           <span>
-            I have read and accept the{' '}
-            <a href="/ambassadors/rules/" target="_blank" rel="noopener noreferrer" style={{ color: '#C2410C', fontWeight: 700 }}>
+            I have read and agree to the{' '}
+            <a href="/ambassadors/rules/" target="_blank" rel="noopener noreferrer" style={{ color: '#FF5500', fontWeight: 700, textDecoration: 'underline' }}>
               Contest Rules
             </a>
-            . I understand that approvals are at the organiser's discretion.
+            . I understand that approvals are at the discretion of VAYUTHON operations and self-referrals are strictly prohibited.
           </span>
         </label>
 
-        {/* Error */}
+        {/* Error message alert */}
         {errorMsg && (
-          <div style={{
-            padding: '12px 16px',
-            background: '#FEF2F2',
-            border: '1px solid #FCA5A5',
-            borderRadius: 8,
-            color: '#B91C1C',
-            fontSize: 13,
-          }}>
-            {errorMsg}
+          <div
+            role="alert"
+            style={{
+              padding: '12px 16px',
+              background: '#FEF2F2',
+              border: '1px solid #FCA5A5',
+              borderRadius: 8,
+              color: '#B91C1C',
+              fontSize: 13,
+              fontWeight: 600,
+            }}
+          >
+            ⚠️ {errorMsg}
           </div>
         )}
 
@@ -324,7 +373,7 @@ export default function AmbassadorSignupForm() {
           type="submit"
           disabled={submitting}
           style={{
-            padding: '13px 20px',
+            padding: '14px 24px',
             background: submitting ? '#94A3B8' : '#FF5500',
             color: '#FFFFFF',
             border: 'none',
@@ -334,7 +383,7 @@ export default function AmbassadorSignupForm() {
             fontFamily: "'Space Grotesk', sans-serif",
             cursor: submitting ? 'not-allowed' : 'pointer',
             boxShadow: submitting ? 'none' : '3px 3px 0 #0B0F19',
-            transition: 'background 0.15s, box-shadow 0.15s',
+            transition: 'all 0.15s ease',
           }}
         >
           {submitting ? 'Submitting Application…' : 'Submit Ambassador Application →'}

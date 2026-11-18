@@ -5,53 +5,141 @@ import AmbassadorSignupForm from '../../components/ambassadors/AmbassadorSignupF
 
 <Layout
   title="Become a VAYUTHON 2026 Ambassador | Apply Now"
-  description="Apply to become a VAYUTHON 2026 Student Ambassador or Influencer. Earn exclusive rewards for every squad you refer to India's premier student hardware hackathon."
+  description="Apply as a VAYUTHON 2026 Campus Ambassador or Creator. Earn milestone rewards, track confirmed squad registrations, and view the live outreach leaderboard."
 >
-  <main style="max-width: 720px; margin: 0 auto; padding: 48px 20px 80px;">
+  <!-- Page Hero -->
+  <section class="page-hero">
+    <div class="container">
+      <div class="page-hero-eyebrow">
+        <span>// OUTREACH &amp; CAMPUS NETWORK</span>
+      </div>
+      <h1 class="page-hero-title">Become a VAYUTHON 2026 Ambassador</h1>
+      <p class="page-hero-desc">
+        Join India’s premier 24-hour student hardware and robotics hackathon. Spread the word across your campus or social network, empower builder squads, and unlock exclusive rewards and recognition at Chalapathi University.
+      </p>
 
-    <!-- Header -->
-    <p style="color: #C2410C; font-weight: 800; letter-spacing: .08em; font-size: 11px; margin: 0 0 10px;">
-      VAYUTHON 2026 · AMBASSADOR PROGRAM
-    </p>
-    <h1 style="font-family: 'Space Grotesk', sans-serif; font-size: clamp(28px, 5vw, 40px); font-weight: 800; color: #0B0F19; margin: 0 0 12px; line-height: 1.15;">
-      Become an Ambassador
-    </h1>
-    <p style="font-size: 16px; color: #334155; line-height: 1.65; margin: 0 0 36px; max-width: 580px;">
-      Spread the word about VAYUTHON 2026, grow your network, and earn rewards
-      for every squad you refer. Apply as a <strong>Student Ambassador</strong> (college
-      campus rep) or an <strong>Influencer</strong> (social reach).
-    </p>
+      <div class="page-quick-stats">
+        <div class="stat-pill">🎓 Student &amp; Creator Tracks</div>
+        <div class="stat-pill">🏆 Tiered Milestone Rewards</div>
+        <div class="stat-pill">🔗 Instant Referral Tracking</div>
+        <div class="stat-pill">📅 Cutoff: 15 Dec 2026</div>
+      </div>
+    </div>
+  </section>
 
-    <!-- Perks strip -->
-    <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 40px;">
-      {[
-        ['🔗', 'Personal referral link & code'],
-        ['🏆', 'Milestone prizes & recognition'],
-        ['📊', 'Live leaderboard ranking'],
-        ['🎫', 'Exclusive ambassador perks at the event'],
-      ].map(([icon, label]) => (
-        <div style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 999px; font-size: 13px; color: #334155; font-weight: 600;">
-          <span>{icon}</span><span>{label}</span>
+  <!-- Main Application Content -->
+  <section style="padding: 48px 0 80px; background: #FAFAFC;">
+    <div class="container">
+      <div class="policy-page-layout">
+        
+        <!-- Left: Application Card -->
+        <div>
+          <div class="neo-card" style="box-shadow: 4px 4px 0 #0B0F19;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1.5px solid #E2E8F0;">
+              <div>
+                <span class="badge-tag badge-tag-orange" style="margin-bottom: 6px;">OFFICIAL APPLICATION</span>
+                <h2 style="font-family: var(--font-display); font-size: 22px; font-weight: 800; color: #0B0F19; margin: 0;">
+                  Ambassador Registration
+                </h2>
+              </div>
+              <span style="font-family: var(--font-mono); font-size: 12px; color: #64748B; font-weight: 700;">
+                Edition 2026
+              </span>
+            </div>
+
+            <!-- React Signup Form -->
+            <AmbassadorSignupForm client:only="react" />
+          </div>
         </div>
-      ))}
-    </div>
 
-    <!-- Card -->
-    <div style="background: #FFFFFF; border: 2px solid #0B0F19; border-radius: 16px; padding: 32px; box-shadow: 5px 5px 0 #0B0F19;">
-      <h2 style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 800; color: #0B0F19; margin: 0 0 24px;">
-        Apply Now
-      </h2>
-      <AmbassadorSignupForm client:only="react" />
-    </div>
+        <!-- Right: Perks & Quick Directory Sidebar -->
+        <div style="position: sticky; top: 100px; display: flex; flex-direction: column; gap: 20px;">
+          
+          <!-- Ambassador Perks Card -->
+          <div class="neo-card neo-card-accent-orange">
+            <span class="badge-tag badge-tag-orange" style="margin-bottom: 10px;">AMBASSADOR PRIVILEGES</span>
+            <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 12px; color: #0B0F19;">
+              Why Join the Program?
+            </h3>
+            <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: var(--text-body);">
+              <li style="display: flex; align-items: flex-start; gap: 8px;">
+                <span style="font-size: 15px;">🔗</span>
+                <div>
+                  <strong>Personal Link &amp; Code:</strong>
+                  <div>Track confirmed paid squad registrations in real time.</div>
+                </div>
+              </li>
+              <li style="display: flex; align-items: flex-start; gap: 8px;">
+                <span style="font-size: 15px;">🏆</span>
+                <div>
+                  <strong>Milestone Rewards:</strong>
+                  <div>Unlock tiered incentives for 5, 10, and 20 squad referrals.</div>
+                </div>
+              </li>
+              <li style="display: flex; align-items: flex-start; gap: 8px;">
+                <span style="font-size: 15px;">📜</span>
+                <div>
+                  <strong>Official Leadership Certificate:</strong>
+                  <div>Recognized leadership credentials from GenMitra Innovations.</div>
+                </div>
+              </li>
+              <li style="display: flex; align-items: flex-start; gap: 8px;">
+                <span style="font-size: 15px;">🎖️</span>
+                <div>
+                  <strong>Grand Stage Citation:</strong>
+                  <div>Top ambassadors are honored live at Chalapathi University.</div>
+                </div>
+              </li>
+            </ul>
+          </div>
 
-    <!-- Footer links -->
-    <div style="margin-top: 28px; display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px;">
-      <a href="/ambassadors/rules/" style="color: #C2410C; font-weight: 700; text-decoration: none;">
-        📄 Contest Rules
-      </a>
-      <a href="/ambassadors/login/" style="color: #64748B; font-weight: 600; text-decoration: none;">
-        Already approved? Sign in →
-      </a>
+          <!-- Program Directory Navigation -->
+          <div class="neo-card">
+            <span class="badge-tag badge-tag-indigo" style="margin-bottom: 10px;">PROGRAM HUB</span>
+            <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px; color: #0B0F19;">
+              Related Ambassador Links
+            </h3>
+            <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px;">
+              <li>
+                <a href="/ambassadors/" style="color: var(--text-body); text-decoration: none; display: flex; align-items: center; gap: 6px;">
+                  <span>🏅</span><span>Live Standings Leaderboard</span>
+                </a>
+              </li>
+              <li>
+                <a href="/ambassadors/rules/" style="color: var(--text-body); text-decoration: none; display: flex; align-items: center; gap: 6px;">
+                  <span>📜</span><span>Contest Rules &amp; Attribution</span>
+                </a>
+              </li>
+              <li>
+                <a href="/ambassadors/login/" style="color: var(--text-body); text-decoration: none; display: flex; align-items: center; gap: 6px;">
+                  <span>🔑</span><span>Ambassador Sign In</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Helpdesk Box -->
+          <div class="neo-card">
+            <span class="badge-tag badge-tag-indigo" style="margin-bottom: 8px;">COORDINATOR DESK</span>
+            <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 6px; color: #0B0F19;">
+              Have Questions?
+            </h4>
+            <p style="font-size: 12px; color: #64748B; line-height: 1.5; margin-bottom: 10px;">
+              Need college promotional materials or customized student invitations?
+            </p>
+            <div style="font-family: var(--font-mono); font-size: 11.5px; display: flex; flex-direction: column; gap: 4px;">
+              <a href="mailto:vayuthon@genmitra.com" style="color: #0B0F19; font-weight: 700; text-decoration: none;">
+                vayuthon@genmitra.com
+              </a>
+              <a href="tel:+917399994699" style="color: #FF5500; font-weight: 700; text-decoration: none;">
+                +91 7399994699
+              </a>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
     </div>
-  </main>
+  </section>
 </Layout>
