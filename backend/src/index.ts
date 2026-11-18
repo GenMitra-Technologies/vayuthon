@@ -114,6 +114,7 @@ app.use(
     // listed here so browser preflight succeeds before a protected mutation.
     allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-College-Token', 'x-webhook-signature', 'x-webhook-timestamp', 'x-razorpay-signature'],
+    credentials: true,
   })
 );
 

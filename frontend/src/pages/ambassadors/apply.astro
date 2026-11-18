@@ -1,0 +1,57 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import AmbassadorSignupForm from '../../components/ambassadors/AmbassadorSignupForm';
+---
+
+<Layout
+  title="Become a VAYUTHON 2026 Ambassador | Apply Now"
+  description="Apply to become a VAYUTHON 2026 Student Ambassador or Influencer. Earn exclusive rewards for every squad you refer to India's premier student hardware hackathon."
+>
+  <main style="max-width: 720px; margin: 0 auto; padding: 48px 20px 80px;">
+
+    <!-- Header -->
+    <p style="color: #C2410C; font-weight: 800; letter-spacing: .08em; font-size: 11px; margin: 0 0 10px;">
+      VAYUTHON 2026 · AMBASSADOR PROGRAM
+    </p>
+    <h1 style="font-family: 'Space Grotesk', sans-serif; font-size: clamp(28px, 5vw, 40px); font-weight: 800; color: #0B0F19; margin: 0 0 12px; line-height: 1.15;">
+      Become an Ambassador
+    </h1>
+    <p style="font-size: 16px; color: #334155; line-height: 1.65; margin: 0 0 36px; max-width: 580px;">
+      Spread the word about VAYUTHON 2026, grow your network, and earn rewards
+      for every squad you refer. Apply as a <strong>Student Ambassador</strong> (college
+      campus rep) or an <strong>Influencer</strong> (social reach).
+    </p>
+
+    <!-- Perks strip -->
+    <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 40px;">
+      {[
+        ['🔗', 'Personal referral link & code'],
+        ['🏆', 'Milestone prizes & recognition'],
+        ['📊', 'Live leaderboard ranking'],
+        ['🎫', 'Exclusive ambassador perks at the event'],
+      ].map(([icon, label]) => (
+        <div style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 999px; font-size: 13px; color: #334155; font-weight: 600;">
+          <span>{icon}</span><span>{label}</span>
+        </div>
+      ))}
+    </div>
+
+    <!-- Card -->
+    <div style="background: #FFFFFF; border: 2px solid #0B0F19; border-radius: 16px; padding: 32px; box-shadow: 5px 5px 0 #0B0F19;">
+      <h2 style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 800; color: #0B0F19; margin: 0 0 24px;">
+        Apply Now
+      </h2>
+      <AmbassadorSignupForm client:only="react" />
+    </div>
+
+    <!-- Footer links -->
+    <div style="margin-top: 28px; display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px;">
+      <a href="/ambassadors/rules/" style="color: #C2410C; font-weight: 700; text-decoration: none;">
+        📄 Contest Rules
+      </a>
+      <a href="/ambassadors/login/" style="color: #64748B; font-weight: 600; text-decoration: none;">
+        Already approved? Sign in →
+      </a>
+    </div>
+  </main>
+</Layout>
