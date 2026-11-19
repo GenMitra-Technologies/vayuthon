@@ -89,7 +89,6 @@ authRouter.post('/register', async (c) => {
           : 'Registration successful',
         user: result.user,
         session: {
-          expires_at: result.session?.expires_at,
           expires_in: result.session?.expires_in,
           // access_token intentionally omitted - it's in httpOnly cookie
         },
@@ -164,7 +163,6 @@ authRouter.post('/login', async (c) => {
       message: 'Authentication successful',
       user: result.user,
       session: {
-        expires_at: result.session.expires_at,
         expires_in: result.session.expires_in,
         // access_token intentionally omitted - it's in httpOnly cookie
       },
