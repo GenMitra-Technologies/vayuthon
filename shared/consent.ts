@@ -64,7 +64,7 @@ export function maskPhone(phone: string | null | undefined): string {
   const cleaned = phone.trim();
   const digits = cleaned.replace(/\D/g, "");
   const tenDigits = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
-  if (tenDigits.length < 4) return "••••";
+  if (tenDigits.length < 2) return "••";
   // SECURITY FIX #10: Only show last 2 digits (20% instead of 40%)
   const end = tenDigits.slice(-2);
   const bullets = "•".repeat(Math.max(6, tenDigits.length - 2));
