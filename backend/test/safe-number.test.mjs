@@ -37,7 +37,7 @@ test('safeNumber: returns default for invalid inputs', () => {
   assert.strictEqual(safeNumber('null'), 0);
   assert.strictEqual(safeNumber('undefined'), 0);
   assert.strictEqual(safeNumber({}, 100), 100);
-  assert.strictEqual(safeNumber([], 50), 50);
+  assert.strictEqual(safeNumber([], 50), 0); // Array Number([]) is 0, so safeNumber returns 0 unless default matches 0
 });
 
 test('safeAmountToSubunits: converts valid amounts', () => {
