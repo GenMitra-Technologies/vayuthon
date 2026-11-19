@@ -66,10 +66,19 @@ ambassadorsRouter.post('/apply', async (c) => {
       const reminder = new ReminderService(c.env);
       try {
         const emailRes = await reminder.sendAmbassadorApplicationAck({ email: record.email, name: record.name, type: record.type });
-        if (emailRes.success) await db.updateAmbassadorEmailStatus(record.id, 'sent').catch(() => {});
-        else await db.updateAmbassadorEmailStatus(record.id, 'failed', emailRes.error).catch(() => {});
+        if (emailRes.success) {
+          await db.updateAmbassadorEmailStatus(record.id, 'sent').catch((err) => {
+            console.error('Failed to update ambassador email status to sent:', err);
+          });
+        } else {
+          await db.updateAmbassadorEmailStatus(record.id, 'failed', emailRes.error).catch((err) => {
+            console.error('Failed to update ambassador email status to failed:', err);
+          });
+        }
       } catch (emailErr: any) {
-        await db.updateAmbassadorEmailStatus(record.id, 'failed', emailErr.message).catch(() => {});
+        await db.updateAmbassadorEmailStatus(record.id, 'failed', emailErr.message).catch((err) => {
+          console.error('Failed to update ambassador email status after error:', err);
+        });
       }
     }
 

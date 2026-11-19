@@ -113,7 +113,9 @@ const sponsorPayload = (body: Record<string, unknown>, partial = false) => {
   assignUrl('offer_url', 'Offer URL');
   ['is_active', 'is_confirmed', 'is_approved', 'is_featured', 'offer_is_approved'].forEach(assignBoolean);
   if (body.display_order !== undefined) {
+    // SECURITY FIX: Validate number is finite before checking integer
     const order = Number(body.display_order);
+    if (!Number.isFinite(order)) throw new Error('Display priority must be a valid number.');
     if (!Number.isInteger(order) || order < 0 || order > 100000) throw new Error('Display priority must be a whole number between 0 and 100000.');
     result.display_order = order;
   }
@@ -138,11 +140,17 @@ adminRouter.get('/coupons', async c => {
 adminRouter.post('/coupons', async c => {
   const body = await c.req.json().catch(() => null);
   if (!body || typeof body.code !== 'string' || !/^[A-Za-z0-9_-]{3,40}$/.test(body.code.trim()) || !['fixed','percent'].includes(body.discount_type) || !['anyone','email'].includes(body.eligibility)) return c.json({ success: false, error: 'Enter a valid code, discount type, and eligibility.' }, 400);
+
+  // SECURITY FIX: Validate number is finite first
   const value = Number(body.discount_value);
-  if (!Number.isFinite(value) || value <= 0 || (body.discount_type === 'percent' && value > 100)) return c.json({ success: false, error: 'Discount must be positive; percentage discounts cannot exceed 100%.' }, 400);
+  if (!Number.isFinite(value)) return c.json({ success: false, error: 'Discount value must be a valid number.' }, 400);
+  if (value <= 0 || (body.discount_type === 'percent' && value > 100)) return c.json({ success: false, error: 'Discount must be positive; percentage discounts cannot exceed 100%.' }, 400);
+
   if (body.eligibility === 'email' && (typeof body.eligible_email !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.eligible_email))) return c.json({ success: false, error: 'Enter the eligible captain email.' }, 400);
+
+  // SECURITY FIX: Validate maxUses is finite
   const maxUses = body.max_redemptions == null || body.max_redemptions === '' ? null : Number(body.max_redemptions);
-  if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1)) return c.json({ success: false, error: 'Maximum redemptions must be a positive whole number.' }, 400);
+  if (maxUses !== null && (!Number.isFinite(maxUses) || !Number.isInteger(maxUses) || maxUses < 1)) return c.json({ success: false, error: 'Maximum redemptions must be a positive whole number.' }, 400);
   if (body.expires_at && Number.isNaN(Date.parse(body.expires_at))) return c.json({ success: false, error: 'Expiry must be a valid date and time.' }, 400);
   const coupon = await new DatabaseService(c.env).saveDiscountCoupon({ edition_slug: body.edition_slug || c.env.EDITION_SLUG || '2026', code: body.code, discount_type: body.discount_type, discount_value: value, eligibility: body.eligibility, eligible_email: body.eligible_email, eligible_team_id: null, max_redemptions: maxUses, starts_at: body.starts_at || null, expires_at: body.expires_at || null, admin_note: typeof body.admin_note === 'string' ? body.admin_note.trim().slice(0, 300) : null }, c.get('user')?.id);
   return c.json({ success: true, coupon }, 201);

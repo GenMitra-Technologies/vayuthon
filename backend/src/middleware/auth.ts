@@ -86,17 +86,66 @@ export function requireAuth(allowedRoles?: AppRole[]) {
     const expectedAdminToken = c.env.ADMIN_API_TOKEN;
 
     if (isAdminOnly) {
-      if (
-        !expectedAdminToken ||
-        expectedAdminToken.trim().length < 32 ||
-        expectedAdminToken.toLowerCase().includes('placeholder') ||
-        expectedAdminToken.toLowerCase().includes('changeme')
-      ) {
-        console.error('CRITICAL: ADMIN_API_TOKEN is unconfigured or insecure (< 32 characters or default placeholder). Admin endpoints failing closed.');
+      // SECURITY FIX: Enhanced admin token validation
+      if (!expectedAdminToken || typeof expectedAdminToken !== 'string') {
+        console.error('CRITICAL: ADMIN_API_TOKEN is not configured. Admin endpoints failing closed.');
         return c.json(
-          { success: false, error: 'Server misconfiguration: Admin authentication credential is not configured or insecure (< 32 characters).' },
+          { success: false, error: 'Server misconfiguration: Admin authentication credential is not configured.' },
           500
         );
+      }
+
+      const trimmed = expectedAdminToken.trim();
+      const environment = (c.env.ENVIRONMENT || 'development').toLowerCase();
+      const isTestEnv = environment === 'test' || environment === 'development';
+
+      // Basic length check
+      if (trimmed.length < 32) {
+        console.error('CRITICAL: ADMIN_API_TOKEN is too short (< 32 characters). Admin endpoints failing closed.');
+        return c.json(
+          { success: false, error: 'Server misconfiguration: Admin authentication credential is insecure.' },
+          500
+        );
+      }
+
+      // SECURITY FIX: Apply strict validation only in staging/production
+      if (!isTestEnv) {
+        // Check for blocked terms
+        const lower = trimmed.toLowerCase();
+        const blockedTerms = ['placeholder', 'changeme', 'example'];
+        const hasBlockedTerm = blockedTerms.some(term => lower.includes(term));
+
+        if (hasBlockedTerm) {
+          console.error('CRITICAL: ADMIN_API_TOKEN contains blocked terms. Admin endpoints failing closed.');
+          return c.json(
+            { success: false, error: 'Server misconfiguration: Admin authentication credential is insecure.' },
+            500
+          );
+        }
+
+        // Check character diversity (at least 3 types)
+        const hasLower = /[a-z]/.test(trimmed);
+        const hasUpper = /[A-Z]/.test(trimmed);
+        const hasDigit = /[0-9]/.test(trimmed);
+        const hasSpecial = /[^a-zA-Z0-9]/.test(trimmed);
+        const charClasses = [hasLower, hasUpper, hasDigit, hasSpecial].filter(Boolean).length;
+
+        if (charClasses < 3) {
+          console.error('CRITICAL: ADMIN_API_TOKEN lacks sufficient entropy (needs 3+ character types). Admin endpoints failing closed.');
+          return c.json(
+            { success: false, error: 'Server misconfiguration: Admin authentication credential is insecure.' },
+            500
+          );
+        }
+
+        // Check for repetitive patterns
+        if (/(.)\1{5,}/.test(trimmed)) {
+          console.error('CRITICAL: ADMIN_API_TOKEN contains repetitive patterns. Admin endpoints failing closed.');
+          return c.json(
+            { success: false, error: 'Server misconfiguration: Admin authentication credential is insecure.' },
+            500
+          );
+        }
       }
 
       if (timingSafeEqual(token, expectedAdminToken)) {

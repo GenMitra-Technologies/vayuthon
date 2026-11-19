@@ -281,10 +281,13 @@ export class CashfreeProvider {
     }
 
     // Cashfree timestamps can be milliseconds (13 digits) or seconds (10 digits).
-    // Normalize to seconds for the 300-second (5-minute) clock-skew window.
+    // SECURITY FIX: Reduced from 300s (5 min) to 90s (1.5 min) to prevent replay attacks
     const tsSec = tsNum > 1e11 ? Math.floor(tsNum / 1000) : tsNum;
     const nowSec = Math.floor(Date.now() / 1000);
-    if (Math.abs(nowSec - tsSec) > 300) {
+    const skewSeconds = Math.abs(nowSec - tsSec);
+
+    if (skewSeconds > 90) {
+      console.warn(`Cashfree webhook timestamp skew exceeded: ${skewSeconds}s (max 90s)`);
       return false;
     }
 

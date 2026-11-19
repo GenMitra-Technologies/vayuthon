@@ -138,8 +138,17 @@ registrationsRouter.post('/', async (c) => {
       reservationOrderId = orderIdForReservation;
       couponReservation = await db.reserveDiscountCoupon({ editionSlug: input.editionSlug, code: input.couponCode, email: captain.email!, teamName: input.teamName, orderId: orderIdForReservation, originalAmount: originalFee });
       if (couponReservation.discountAmount <= 0) throw new Error('This coupon does not reduce the registration fee.');
-      totalFee = Number(couponReservation.finalAmount);
-      if (!Number.isFinite(totalFee) || totalFee < 0) throw new Error('Coupon discount cannot make the amount payable negative.');
+
+      // SECURITY FIX: Validate number before using it
+      const finalAmount = Number(couponReservation.finalAmount);
+      if (!Number.isFinite(finalAmount)) {
+        throw new Error('Invalid coupon discount amount received');
+      }
+      if (finalAmount < 0) {
+        throw new Error('Coupon discount cannot make the amount payable negative.');
+      }
+      totalFee = finalAmount;
+
       if (totalFee === 0) provider = 'free_exemption';
     }
     if (totalFee > 0) {
@@ -158,7 +167,11 @@ registrationsRouter.post('/', async (c) => {
     });
     } else orderResult = null;
   } catch (err: any) {
-    if (reservationOrderId) await db.releaseDiscountReservation(reservationOrderId).catch(() => {});
+    if (reservationOrderId) {
+      await db.releaseDiscountReservation(reservationOrderId).catch((releaseErr) => {
+        console.error('Failed to release discount reservation:', releaseErr);
+      });
+    }
     return c.json(
       {
         success: false,

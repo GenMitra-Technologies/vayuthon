@@ -113,10 +113,43 @@ app.use(
     // Admin content toggles and delete actions use PUT/DELETE. They must be
     // listed here so browser preflight succeeds before a protected mutation.
     allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization', 'X-College-Token', 'x-webhook-signature', 'x-webhook-timestamp', 'x-razorpay-signature'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-College-Token', 'X-Requested-With', 'x-webhook-signature', 'x-webhook-timestamp', 'x-razorpay-signature'],
     credentials: true,
+    maxAge: 86400, // Cache preflight for 24 hours
   })
 );
+
+// SECURITY FIX: CSRF Protection for state-changing operations
+app.use('/api/*', async (c, next) => {
+  const method = c.req.method;
+
+  // Only check CSRF for state-changing methods
+  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+    const path = c.req.path;
+
+    // Exclude webhook endpoints from CSRF (they use signature validation)
+    const isWebhook = path.includes('/webhook') || path.includes('/payments/verify-webhook');
+
+    // CSRF protection only in staging/production
+    const environment = (c.env.ENVIRONMENT || 'development').toLowerCase();
+    const isProductionEnv = environment === 'staging' || environment === 'production';
+
+    if (!isWebhook && isProductionEnv) {
+      // Require X-Requested-With header for AJAX requests (CSRF protection)
+      const requestedWith = c.req.header('X-Requested-With');
+
+      if (!requestedWith || requestedWith !== 'XMLHttpRequest') {
+        console.warn(`CSRF protection: Blocked request to ${path} without X-Requested-With header`);
+        return c.json({
+          success: false,
+          error: 'Invalid request origin. Please ensure requests include proper headers.'
+        }, 403);
+      }
+    }
+  }
+
+  await next();
+});
 
 // 4. Rate Limiting on sensitive mutation endpoints (30 req / min)
 app.use('/api/registrations', rateLimiter({ limit: 30, windowSeconds: 60 }));
