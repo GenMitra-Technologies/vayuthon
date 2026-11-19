@@ -108,22 +108,21 @@ export function requireAuth(allowedRoles?: AppRole[]) {
         );
       }
 
-      // SECURITY FIX: Apply strict validation only in staging/production
+      // Check for blocked terms (all environments)
+      const lower = trimmed.toLowerCase();
+      const blockedTerms = ['placeholder', 'changeme', 'example'];
+      const hasBlockedTerm = blockedTerms.some(term => lower.includes(term));
+
+      if (hasBlockedTerm) {
+        console.error('CRITICAL: ADMIN_API_TOKEN contains blocked terms. Admin endpoints failing closed.');
+        return c.json(
+          { success: false, error: 'Server misconfiguration: Admin authentication credential is insecure.' },
+          500
+        );
+      }
+
+      // Check character diversity and patterns only in staging/production
       if (!isTestEnv) {
-        // Check for blocked terms
-        const lower = trimmed.toLowerCase();
-        const blockedTerms = ['placeholder', 'changeme', 'example'];
-        const hasBlockedTerm = blockedTerms.some(term => lower.includes(term));
-
-        if (hasBlockedTerm) {
-          console.error('CRITICAL: ADMIN_API_TOKEN contains blocked terms. Admin endpoints failing closed.');
-          return c.json(
-            { success: false, error: 'Server misconfiguration: Admin authentication credential is insecure.' },
-            500
-          );
-        }
-
-        // Check character diversity (at least 3 types)
         const hasLower = /[a-z]/.test(trimmed);
         const hasUpper = /[A-Z]/.test(trimmed);
         const hasDigit = /[0-9]/.test(trimmed);

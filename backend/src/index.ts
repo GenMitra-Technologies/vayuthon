@@ -119,7 +119,30 @@ app.use(
   })
 );
 
-// SECURITY FIX: CSRF Protection for state-changing operations
+// 4. Rate Limiting on sensitive mutation endpoints (30 req / min)
+// Rate limiters are registered BEFORE CSRF so staging/production binding failures (500)
+// take precedence over CSRF checks (403).
+app.use('/api/registrations', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/registrations/waitlist', rateLimiter({ limit: 15, windowSeconds: 60 }));
+app.use('/api/registrations/feedback', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/registrations/unsubscribe', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/onboarder/captains', rateLimiter({ limit: 20, windowSeconds: 60 }));
+app.use('/api/onboarder/cash-payments/*', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/squad/spot-register', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/squad/payment/retry', rateLimiter({ limit: 10, windowSeconds: 60 }));
+app.use('/api/payments/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
+app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
+app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));
+app.use('/api/auth/login', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/colleges/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
+app.use('/api/leaderboard/*', rateLimiter({ limit: 120, windowSeconds: 60 }));
+app.use('/api/ambassadors/me', rateLimiter({ limit: 8, windowSeconds: 60 }));
+app.use('/api/ambassadors/*', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/referrals/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
+app.use('/api/analytics/*', rateLimiter({ limit: 120, windowSeconds: 60 }));
+app.use('/api/event-feedback', rateLimiter({ limit: 5, windowSeconds: 60 }));
+
+// CSRF Protection for state-changing operations (runs after rate limiters)
 app.use('/api/*', async (c, next) => {
   const method = c.req.method;
 
@@ -150,26 +173,6 @@ app.use('/api/*', async (c, next) => {
 
   await next();
 });
-
-// 4. Rate Limiting on sensitive mutation endpoints (30 req / min)
-app.use('/api/registrations', rateLimiter({ limit: 30, windowSeconds: 60 }));
-app.use('/api/registrations/waitlist', rateLimiter({ limit: 15, windowSeconds: 60 }));
-app.use('/api/registrations/feedback', rateLimiter({ limit: 30, windowSeconds: 60 }));
-app.use('/api/registrations/unsubscribe', rateLimiter({ limit: 30, windowSeconds: 60 }));
-app.use('/api/onboarder/captains', rateLimiter({ limit: 20, windowSeconds: 60 }));
-app.use('/api/onboarder/cash-payments/*', rateLimiter({ limit: 30, windowSeconds: 60 }));
-app.use('/api/squad/spot-register', rateLimiter({ limit: 30, windowSeconds: 60 }));
-app.use('/api/squad/payment/retry', rateLimiter({ limit: 10, windowSeconds: 60 }));
-app.use('/api/payments/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
-app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
-app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));
-app.use('/api/auth/login', rateLimiter({ limit: 30, windowSeconds: 60 }));
-app.use('/api/colleges/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
-app.use('/api/leaderboard/*', rateLimiter({ limit: 120, windowSeconds: 60 }));
-app.use('/api/ambassadors/me', rateLimiter({ limit: 8, windowSeconds: 60 }));
-app.use('/api/ambassadors/*', rateLimiter({ limit: 30, windowSeconds: 60 }));
-app.use('/api/referrals/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
-app.use('/api/analytics/*', rateLimiter({ limit: 120, windowSeconds: 60 }));
 
 // Health Check
 app.get('/api/health', (c) => {

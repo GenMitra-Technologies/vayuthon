@@ -38,7 +38,6 @@ eventFeedbackRouter.post(
     onError: (c) =>
       c.json({ success: false, error: "Feedback request is too large." }, 413),
   }),
-  rateLimiter({ limit: 5, windowSeconds: 60 }),
   async (c) => {
     const parsed = EventFeedbackSchema.safeParse(
       await c.req.json().catch(() => null),

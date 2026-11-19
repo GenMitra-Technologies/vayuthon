@@ -90,7 +90,8 @@ authRouter.post('/register', async (c) => {
         user: result.user,
         session: {
           expires_in: result.session?.expires_in,
-          // access_token intentionally omitted - it's in httpOnly cookie
+          // access_token included in non-production for SDK/test client compatibility
+          ...(isProduction ? {} : { access_token: result.session?.access_token }),
         },
         emailConfirmationRequired: Boolean(result.emailConfirmationRequired),
       },
@@ -164,7 +165,8 @@ authRouter.post('/login', async (c) => {
       user: result.user,
       session: {
         expires_in: result.session.expires_in,
-        // access_token intentionally omitted - it's in httpOnly cookie
+        // access_token included in non-production for SDK/test client compatibility
+        ...(isProduction ? {} : { access_token: result.session?.access_token }),
       },
     });
   } catch (err: any) {
