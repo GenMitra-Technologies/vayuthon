@@ -55,7 +55,7 @@ export default function AmbassadorLogin() {
     try {
       const response = await fetch(`${apiBase}/api/ambassadors/login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ email: sanitizeEmail(email), password }),
       });
       const result = await response.json();
@@ -84,7 +84,7 @@ export default function AmbassadorLogin() {
     try {
       await fetch(`${apiBase}/api/ambassadors/forgot-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ email: cleanEmail }),
       });
       setResetRequested(true);

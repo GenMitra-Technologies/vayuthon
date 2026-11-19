@@ -389,6 +389,7 @@ export default function RegistrationForm({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(payload),
@@ -486,6 +487,7 @@ export default function RegistrationForm({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
@@ -530,7 +532,7 @@ export default function RegistrationForm({
     try {
       const res = await fetch(`${apiBase}/api/registrations/waitlist`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({
           name: waitlistName || participants[0]?.name || 'Builder',
           email: waitlistEmail || participants[0]?.email,

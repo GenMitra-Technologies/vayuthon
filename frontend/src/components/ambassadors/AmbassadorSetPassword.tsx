@@ -56,7 +56,7 @@ export default function AmbassadorSetPassword() {
     try {
       const response = await fetch(`${apiBase}/api/auth/reset-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}`, 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ password }),
       });
       const result = await response.json();

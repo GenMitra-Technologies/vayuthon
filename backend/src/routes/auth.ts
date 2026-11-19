@@ -89,9 +89,8 @@ authRouter.post('/register', async (c) => {
           : 'Registration successful',
         user: result.user,
         session: {
+          access_token: result.session?.access_token,
           expires_in: result.session?.expires_in,
-          // access_token included in non-production for SDK/test client compatibility
-          ...(isProduction ? {} : { access_token: result.session?.access_token }),
         },
         emailConfirmationRequired: Boolean(result.emailConfirmationRequired),
       },
@@ -164,9 +163,8 @@ authRouter.post('/login', async (c) => {
       message: 'Authentication successful',
       user: result.user,
       session: {
+        access_token: result.session.access_token,
         expires_in: result.session.expires_in,
-        // access_token included in non-production for SDK/test client compatibility
-        ...(isProduction ? {} : { access_token: result.session?.access_token }),
       },
     });
   } catch (err: any) {

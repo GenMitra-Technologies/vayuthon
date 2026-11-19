@@ -56,7 +56,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
       const siteUrl = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
       const res = await fetch(`${apiBase}/api/auth/forgot-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({
           email: email.trim(),
           redirectTo: `${siteUrl}/login#recovery`,
@@ -99,7 +99,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     try {
       const res = await fetch(`${apiBase}/api/auth/login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ email: email.trim(), password }),
       });
 
@@ -222,7 +222,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     try {
       const res = await fetch(`${apiBase}/api/auth/register`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({
           email: email.trim(),
           password,
@@ -308,7 +308,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
                   try {
                     const res = await fetch(`${apiBase}/api/auth/resend-confirmation`, {
                       method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
+                      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                       body: JSON.stringify({ email: email.trim() }),
                     });
                     const data = await res.json();
@@ -372,7 +372,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
                   const isPasswordReset = emailNotice.kind === 'password-reset';
                   const res = await fetch(`${apiBase}/api/auth/${isPasswordReset ? 'forgot-password' : 'resend-confirmation'}`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                     body: JSON.stringify(isPasswordReset
                       ? { email: emailNotice.email, redirectTo: `${window.location.origin}/login#recovery` }
                       : { email: emailNotice.email }),

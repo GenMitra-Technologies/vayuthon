@@ -42,7 +42,7 @@ export default function CollegePrivatePortal() {
     setErrorMsg(null);
     try {
       const res = await fetch(`${apiBase}/api/auth/login`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
       });
       const data = await res.json();

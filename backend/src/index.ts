@@ -79,6 +79,40 @@ app.use(
   })
 );
 
+export function isAllowedOrigin(origin: string | undefined, env: Env): boolean {
+  if (!origin) return false;
+  const cleanOrigin = origin.trim().replace(/\/+$/, '');
+
+  const allowed = new Set<string>();
+
+  if (env.PUBLIC_SITE_URL) allowed.add(env.PUBLIC_SITE_URL.trim().replace(/\/+$/, ''));
+  if (env.API_BASE_URL) allowed.add(env.API_BASE_URL.trim().replace(/\/+$/, ''));
+  if (env.ALLOWED_ORIGINS) {
+    env.ALLOWED_ORIGINS.split(',').forEach((o: string) => allowed.add(o.trim().replace(/\/+$/, '')));
+  }
+
+  // Canonical production and staging domains
+  allowed.add('https://vayuthon.genmitra.com');
+  allowed.add('https://vayuthonapi.genmitra.com');
+  allowed.add('https://vayuthon-v2-staging.pages.dev');
+
+  // Allow staging Pages preview deployments in staging
+  const environment = (env.ENVIRONMENT || 'development').toLowerCase();
+  if (environment === 'staging' && cleanOrigin.endsWith('.vayuthon-v2-staging.pages.dev')) {
+    return true;
+  }
+
+  // Allow localhost in non-production environments
+  if (environment !== 'production') {
+    allowed.add('http://localhost:4321');
+    allowed.add('http://127.0.0.1:4321');
+    allowed.add('http://localhost:3000');
+    allowed.add('http://localhost:8787');
+  }
+
+  return allowed.has(cleanOrigin);
+}
+
 // 3. Restricted CORS Origin Policy
 app.use(
   '*',
@@ -86,29 +120,7 @@ app.use(
     origin: (origin, c) => {
       // Allow requests with no origin (e.g. server-to-server webhook, curl, health probes)
       if (!origin) return '*';
-
-      const allowed = new Set<string>();
-
-      // Configured site URL
-      if (c.env.PUBLIC_SITE_URL) allowed.add(c.env.PUBLIC_SITE_URL);
-      if (c.env.ALLOWED_ORIGINS) {
-        c.env.ALLOWED_ORIGINS.split(',').forEach((o: string) => allowed.add(o.trim()));
-      }
-
-      // Allow staging Pages preview deployments in staging
-      if (c.env.ENVIRONMENT === 'staging' && origin.endsWith('.vayuthon-v2-staging.pages.dev')) {
-        allowed.add(origin);
-      }
-
-      // Allow localhost in non-production environments
-      if (c.env.ENVIRONMENT !== 'production') {
-        allowed.add('http://localhost:4321');
-        allowed.add('http://127.0.0.1:4321');
-        allowed.add('http://localhost:3000');
-        allowed.add('http://localhost:8787');
-      }
-
-      return allowed.has(origin) ? origin : null;
+      return isAllowedOrigin(origin, c.env) ? origin : null;
     },
     // Admin content toggles and delete actions use PUT/DELETE. They must be
     // listed here so browser preflight succeeds before a protected mutation.
@@ -158,11 +170,43 @@ app.use('/api/*', async (c, next) => {
     const isProductionEnv = environment === 'staging' || environment === 'production';
 
     if (!isWebhook && isProductionEnv) {
-      // Require X-Requested-With header for AJAX requests (CSRF protection)
+      const origin = c.req.header('Origin');
+      const referer = c.req.header('Referer');
       const requestedWith = c.req.header('X-Requested-With');
+      const authHeader = c.req.header('Authorization');
+      const secFetchSite = c.req.header('Sec-Fetch-Site');
 
-      if (!requestedWith || requestedWith !== 'XMLHttpRequest') {
-        console.warn(`CSRF protection: Blocked request to ${path} without X-Requested-With header`);
+      // 1. Explicit AJAX header
+      const hasCustomHeader = requestedWith === 'XMLHttpRequest';
+
+      // 2. Authorization header (Bearer tokens cannot be forged by cross-site forms)
+      const hasAuthHeader = Boolean(authHeader && authHeader.startsWith('Bearer '));
+
+      // 3. Same-origin or same-site navigation
+      const isSameSite = secFetchSite === 'same-origin' || secFetchSite === 'same-site';
+
+      // 4. Validated Origin header
+      const isValidOrigin = Boolean(origin && isAllowedOrigin(origin, c.env));
+
+      // 5. Validated Referer header (fallback when Origin is omitted)
+      let isValidReferer = false;
+      if (!origin && referer) {
+        try {
+          const refererOrigin = new URL(referer).origin;
+          isValidReferer = isAllowedOrigin(refererOrigin, c.env);
+        } catch {
+          isValidReferer = false;
+        }
+      }
+
+      // Allow if request has custom header, valid origin/referer, Bearer auth, or is same-site
+      const isAllowed = hasCustomHeader || hasAuthHeader || isValidOrigin || isValidReferer || isSameSite;
+
+      // Also allow non-browser clients (no Origin, no Referer, and no Cookie)
+      const isNonBrowserClient = !origin && !referer && !c.req.header('Cookie');
+
+      if (!isAllowed && !isNonBrowserClient) {
+        console.warn(`CSRF protection: Blocked request to ${path} from origin: ${origin || referer || 'unknown'}`);
         return c.json({
           success: false,
           error: 'Invalid request origin. Please ensure requests include proper headers.'
