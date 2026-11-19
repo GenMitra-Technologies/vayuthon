@@ -1,0 +1,13 @@
+-- Add 'ambassador' role to public.app_role enum.
+-- Isolated in its own migration so PostgreSQL commits the new enum value
+-- before subsequent migrations reference 'ambassador' in functions or policies.
+--
+-- Context: Ambassadors are approved referral partners tracked in the
+-- public.ambassadors table. Their auth accounts receive role='ambassador'
+-- in public.profiles so the unified /api/auth/login endpoint routes them
+-- to the Ambassador Hub (/ambassadors/me) without a separate login page.
+--
+-- The assign_profile_public_id() trigger already maps 'ambassador' → 'AM'
+-- (added in 20261111120001_super_admin_functions_and_policies.sql), so no
+-- trigger changes are needed here — only the enum value itself.
+ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'ambassador';
