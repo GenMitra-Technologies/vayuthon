@@ -1027,8 +1027,8 @@ export class DatabaseService {
       if (submissions.error) throw new Error('Could not load submission timestamps');
       return { teams: teams.data || [], participants: participants.data || [], submissions: submissions.data || [] };
     }
-    const teams = mockStorage.teams.filter((t: any) => t.edition_slug === edition).map((t: any) => ({id:t.id,team_name:t.team_name,public_id:t.public_id,edition_slug:t.edition_slug}));
-    return { teams, participants: mockStorage.participants.filter((p: any) => teams.some(t => t.id === p.team_id)).map((p: any) => ({id:p.id,team_id:p.team_id,name:p.name,checked_in_at:p.checked_in_at})), submissions: (mockStorage.submissions as any[]).filter(s => teams.some(t => t.id === s.team_id)).map(s => ({team_id:s.team_id,submitted_at:s.submitted_at})) };
+    const teams = mockStorage.teams.filter((t: any) => t.edition_slug === edition).map((t: any) => ({ id: t.id, team_name: t.team_name, public_id: t.public_id, edition_slug: t.edition_slug }));
+    return { teams, participants: mockStorage.participants.filter((p: any) => teams.some(t => t.id === p.team_id)).map((p: any) => ({ id: p.id, team_id: p.team_id, name: p.name, checked_in_at: p.checked_in_at })), submissions: (mockStorage.submissions as any[]).filter(s => teams.some(t => t.id === s.team_id)).map(s => ({ team_id: s.team_id, submitted_at: s.submitted_at })) };
   }
 
   juryWorkflow() { this.assertCanExecute(); return new JuryRounds(this.client, mockStorage); }
@@ -1574,7 +1574,7 @@ export class DatabaseService {
     // 1. Enforce unique team_name
     const duplicateTeam = mockStorage.teams.find(
       (t) => (t as any).edition_slug === params.editionSlug &&
-             (t as any).team_name.toLowerCase() === params.teamName.toLowerCase().trim()
+        (t as any).team_name.toLowerCase() === params.teamName.toLowerCase().trim()
     );
     if (duplicateTeam) {
       throw new Error(`Team name '${params.teamName}' is already taken in edition ${params.editionSlug}.`);
@@ -1586,7 +1586,7 @@ export class DatabaseService {
       if (!cleanEmail) continue;
       const duplicateParticipant = mockStorage.participants.find(
         (existing) => (existing as any).edition_slug === params.editionSlug &&
-                      (existing as any).email.toLowerCase().trim() === cleanEmail
+          (existing as any).email.toLowerCase().trim() === cleanEmail
       );
       if (duplicateParticipant) {
         throw new Error(`Participant with email '${cleanEmail}' is already registered in edition ${params.editionSlug}.`);
@@ -1893,7 +1893,7 @@ export class DatabaseService {
     if (coupon.eligibility === 'email' && coupon.eligible_email.toLowerCase() !== params.email.toLowerCase()) throw new Error('This coupon is not eligible for this captain email.');
     if (coupon.eligibility === 'team' && coupon.eligible_team_id !== params.teamId) throw new Error('This coupon is not eligible for this squad.');
     for (const r of mockStorage.couponRedemptions as any[]) if (r.coupon_id === coupon.id && r.status === 'reserved' && Date.parse(r.reserved_at) <= Date.now() - 30 * 60 * 1000) r.status = 'released';
-    const uses = (mockStorage.couponRedemptions as any[]).filter(r => r.coupon_id === coupon.id && ['reserved','redeemed'].includes(r.status));
+    const uses = (mockStorage.couponRedemptions as any[]).filter(r => r.coupon_id === coupon.id && ['reserved', 'redeemed'].includes(r.status));
     if (coupon.max_redemptions && uses.length >= coupon.max_redemptions) throw new Error('This coupon has reached its redemption limit.');
     const discountAmount = Math.min(params.originalAmount, coupon.discount_type === 'fixed' ? Number(coupon.discount_value) : Math.round(params.originalAmount * Number(coupon.discount_value) / 100 * 100) / 100);
     const result = { couponId: coupon.id, code: coupon.code, discountAmount, finalAmount: Math.max(0, params.originalAmount - discountAmount) };
@@ -1942,11 +1942,11 @@ export class DatabaseService {
   async getDiscountReservationForTeam(teamId: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
-      const { data, error } = await this.client.from('discount_coupon_redemptions').select('payment_order_id').eq('team_id', teamId).in('status', ['reserved','redeemed']).maybeSingle();
+      const { data, error } = await this.client.from('discount_coupon_redemptions').select('payment_order_id').eq('team_id', teamId).in('status', ['reserved', 'redeemed']).maybeSingle();
       if (error) throw new Error(error.message);
       return data;
     }
-    return (mockStorage.couponRedemptions as any[]).find(r => r.team_id === teamId && ['reserved','redeemed'].includes(r.status)) || null;
+    return (mockStorage.couponRedemptions as any[]).find(r => r.team_id === teamId && ['reserved', 'redeemed'].includes(r.status)) || null;
   }
   async cloneDiscountReservationForPayment(teamId: string, previousOrderId: string, orderId: string) {
     this.assertCanExecute();
@@ -2459,7 +2459,7 @@ export class DatabaseService {
     if (team.registration_plan !== 'team_pass') throw new Error('Only Team Pass registrations can be upgraded.');
     const paid = Number(team.amount_paid || 0);
     const balance = Math.max(0, 1199 - paid);
-    const existing = (mockStorage.payments as any[]).find((row) => row.team_id === teamId && row.upgrade_for_plan === 'team_pass_meals' && ['created','processing'].includes(row.status));
+    const existing = (mockStorage.payments as any[]).find((row) => row.team_id === teamId && row.upgrade_for_plan === 'team_pass_meals' && ['created', 'processing'].includes(row.status));
     if (existing) return { teamId, teamName: team.team_name, plan: 'team_pass_meals', originalPrice: 1199, amountPaid: paid, balanceDue: Number(existing.amount), paymentOrderId: existing.order_id, alreadyPending: true };
     if (balance === 0) {
       team.registration_plan = 'team_pass_meals'; team.original_price = 1199; team.coupon_discount = 0;
@@ -2499,7 +2499,7 @@ export class DatabaseService {
       events = mockStorage.consentEvents;
     }
     const csv = (value: unknown) => '"' + String(value ?? '').replace(/^[=+@\-\t\r]/, "'$&").replace(/"/g, '""') + '"';
-    const rows = [['Candidate Name','Candidate Email','Phone Number','College / Institution','Degree','Graduation Year','LinkedIn Profile','GitHub Profile','Resume URL','Future Plan','Abroad Target Countries','Abroad Target Intake','Abroad Target Degree','Consent Status']];
+    const rows = [['Candidate Name', 'Candidate Email', 'Phone Number', 'College / Institution', 'Degree', 'Graduation Year', 'LinkedIn Profile', 'GitHub Profile', 'Resume URL', 'Future Plan', 'Abroad Target Countries', 'Abroad Target Intake', 'Abroad Target Degree', 'Consent Status']];
     for (const p of participants) {
       if (p.age_category === 'minor' || p.confirmation_status !== 'confirmed') continue;
       const current = currentConsent(events, p.email, editionSlug);
@@ -2510,7 +2510,7 @@ export class DatabaseService {
       const career = hasConsent(current, 'career_opportunities'), study = hasConsent(current, 'study_abroad_partners');
       if (!career && !study) continue;
       const profile = profiles.find(pr => pr.email.toLowerCase() === p.email.toLowerCase()) || {};
-      rows.push([p.name,p.email,p.phone,p.college,p.degree,p.graduation_year,profile.linkedin_url,profile.github_url,profile.resume_url,study ? profile.future_plan : '', study ? (profile.abroad_target_countries || []).join('; ') : '',study ? profile.abroad_target_intake : '',study ? profile.abroad_target_degree : '',[career && 'career_opportunities',study && 'study_abroad_partners'].filter(Boolean).join('; ')]);
+      rows.push([p.name, p.email, p.phone, p.college, p.degree, p.graduation_year, profile.linkedin_url, profile.github_url, profile.resume_url, study ? profile.future_plan : '', study ? (profile.abroad_target_countries || []).join('; ') : '', study ? profile.abroad_target_intake : '', study ? profile.abroad_target_degree : '', [career && 'career_opportunities', study && 'study_abroad_partners'].filter(Boolean).join('; ')]);
     }
     return rows.map(row => row.map(csv).join(',')).join('\n');
   }
@@ -2933,7 +2933,7 @@ export class DatabaseService {
       if (!profile && this.isLive && this.client) {
         try {
           profile = await this.getProfile(userId);
-        } catch {}
+        } catch { }
       }
       if (profile) {
         let userRole = profile.role || 'participant';
@@ -2994,6 +2994,23 @@ export class DatabaseService {
       ? user.user_metadata.full_name.trim()
       : email.split('@')[0] || 'Builder';
 
+    // Check if this user is an approved ambassador before creating profile
+    let initialRole: 'participant' | 'ambassador' = 'participant';
+    try {
+      const { data: ambassador } = await this.client
+        .from('ambassadors')
+        .select('id, status')
+        .ilike('email', email)
+        .eq('status', 'approved')
+        .maybeSingle();
+      if (ambassador) {
+        initialRole = 'ambassador';
+      }
+    } catch (ambassadorError) {
+      console.error('[SupabaseService] Ambassador check during profile restoration failed:', ambassadorError);
+      // Continue with default role if ambassador check fails
+    }
+
     const { data, error } = await this.client
       .from('profiles')
       .upsert(
@@ -3002,7 +3019,8 @@ export class DatabaseService {
           email,
           full_name: fullName,
           // Never copy a role from user_metadata: it is user-editable.
-          role: 'participant',
+          // Check ambassador status first to avoid creating participant profile for approved ambassadors
+          role: initialRole,
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'id', ignoreDuplicates: true }
@@ -3287,9 +3305,11 @@ export class DatabaseService {
       existing = data;
     } else existing = mockStorage.participants.find((p: any) => p.id === participantId);
     if (!existing) throw new Error('Participant not found.');
-    const affiliation = { participantStatus: existing.participant_status || 'student', college: existing.college,
+    const affiliation = {
+      participantStatus: existing.participant_status || 'student', college: existing.college,
       collegeId: existing.college_id, degree: existing.degree, graduationYear: existing.graduation_year,
-      organization: existing.organization, jobRole: existing.job_role, ...updates };
+      organization: existing.organization, jobRole: existing.job_role, ...updates
+    };
     const invalid = affiliationError(affiliation);
     if (invalid) throw new Error(invalid);
     const normalized = normalizeAffiliation(affiliation);
@@ -3302,9 +3322,11 @@ export class DatabaseService {
         if (!resolvedCollegeName) resolvedCollegeName = resolved.collegeName;
       }
     }
-    const cleanUpdates: Record<string, unknown> = { participant_status: normalized.participantStatus,
+    const cleanUpdates: Record<string, unknown> = {
+      participant_status: normalized.participantStatus,
       college: resolvedCollegeName, college_id: resolvedCollegeId, degree: normalized.degree,
-      graduation_year: normalized.graduationYear, organization: normalized.organization, job_role: normalized.jobRole };
+      graduation_year: normalized.graduationYear, organization: normalized.organization, job_role: normalized.jobRole
+    };
     if (updates.name !== undefined) cleanUpdates.name = String(updates.name).trim();
     if (updates.phone !== undefined) cleanUpdates.phone = String(updates.phone).trim();
 
@@ -3714,12 +3736,12 @@ export class DatabaseService {
     // Check if podium is locked for this edition
     const hasPodiumLock = this.isLive && this.client
       ? await this.client
-          .from('podium_locks')
-          .select('id')
-          .eq('edition_slug', editionSlug)
-          .limit(1)
-          .maybeSingle()
-          .then((r) => Boolean(r.data))
+        .from('podium_locks')
+        .select('id')
+        .eq('edition_slug', editionSlug)
+        .limit(1)
+        .maybeSingle()
+        .then((r) => Boolean(r.data))
       : mockStorage.podiumLocks.some((l: any) => l.edition_slug === editionSlug);
 
     if (existingEval && existingEval.status === 'submitted') {
@@ -3771,7 +3793,7 @@ export class DatabaseService {
           status: existingEval.status,
         },
         new_values: {
-          total_score: [input.scoreInnovation,input.scoreFeasibility,input.scorePresentation,input.scoreImpact].every(s => typeof s === 'number') ? input.scoreInnovation+input.scoreFeasibility+input.scorePresentation+input.scoreImpact : null,
+          total_score: [input.scoreInnovation, input.scoreFeasibility, input.scorePresentation, input.scoreImpact].every(s => typeof s === 'number') ? input.scoreInnovation + input.scoreFeasibility + input.scorePresentation + input.scoreImpact : null,
           private_feedback: input.privateFeedback || null,
           public_feedback: input.publicFeedback || null,
           stage_id: input.stageId || null,
@@ -3827,13 +3849,13 @@ export class DatabaseService {
 
     const total =
       input.scoreInnovation !== undefined &&
-      input.scoreFeasibility !== undefined &&
-      input.scoreImpact !== undefined &&
-      input.scorePresentation !== undefined
+        input.scoreFeasibility !== undefined &&
+        input.scoreImpact !== undefined &&
+        input.scorePresentation !== undefined
         ? Number(input.scoreInnovation) +
-          Number(input.scoreFeasibility) +
-          Number(input.scoreImpact) +
-          Number(input.scorePresentation)
+        Number(input.scoreFeasibility) +
+        Number(input.scoreImpact) +
+        Number(input.scorePresentation)
         : null;
 
     if (existingIdx >= 0) {
@@ -4005,11 +4027,11 @@ export class DatabaseService {
         ...p,
         teams: team
           ? {
-              id: team.id,
-              team_name: team.team_name,
-              solution_medium: team.solution_medium,
-              status: team.status,
-            }
+            id: team.id,
+            team_name: team.team_name,
+            solution_medium: team.solution_medium,
+            status: team.status,
+          }
           : null,
       };
     });
@@ -5741,10 +5763,10 @@ export class DatabaseService {
     const ballotCount = rankingsForCurrent.length;
     const avgScore = ballotCount > 0
       ? Number(
-          (
-            rankingsForCurrent.reduce((sum, r) => sum + Number(r.total_score), 0) / ballotCount
-          ).toFixed(2)
-        )
+        (
+          rankingsForCurrent.reduce((sum, r) => sum + Number(r.total_score), 0) / ballotCount
+        ).toFixed(2)
+      )
       : null;
 
     const criteriaAverages: Record<string, number> = {};
@@ -6547,11 +6569,11 @@ export class DatabaseService {
         finalJuryScore: squad.finalJuryScore,
         prize: matchedPrize
           ? {
-              id: matchedPrize.id,
-              rankOrTitle: matchedPrize.rank_or_title,
-              cashAmount: matchedPrize.cash_amount,
-              icon: matchedPrize.icon_or_emoji,
-            }
+            id: matchedPrize.id,
+            rankOrTitle: matchedPrize.rank_or_title,
+            cashAmount: matchedPrize.cash_amount,
+            icon: matchedPrize.icon_or_emoji,
+          }
           : null,
       };
     });
@@ -6641,10 +6663,10 @@ export class DatabaseService {
         finalJuryScore: Number(w.finalJuryScore || 0),
         prize: matchedPrize
           ? {
-              rankOrTitle: matchedPrize.rank_or_title,
-              cashAmount: matchedPrize.cash_amount,
-              icon: matchedPrize.icon_or_emoji,
-            }
+            rankOrTitle: matchedPrize.rank_or_title,
+            cashAmount: matchedPrize.cash_amount,
+            icon: matchedPrize.icon_or_emoji,
+          }
           : null,
       };
     });
@@ -7375,11 +7397,11 @@ export class DatabaseService {
 
     // Get all participants of confirmed teams
     const confirmedTeams = this.client
-      ? (await this.client.from('teams').select('id,team_name,theme').eq('edition_slug',editionSlug).in('status', ['confirmed', 'checked_in'])).data || []
+      ? (await this.client.from('teams').select('id,team_name,theme').eq('edition_slug', editionSlug).in('status', ['confirmed', 'checked_in'])).data || []
       : (mockStorage.teams as any[]).filter((t) => t.status === 'confirmed' || t.status === 'checked_in');
 
     const participants = this.client
-      ? (await this.client.from('participants').select('id,name,email,team_id,confirmation_status,age_category').eq('edition_slug',editionSlug)).data || []
+      ? (await this.client.from('participants').select('id,name,email,team_id,confirmation_status,age_category').eq('edition_slug', editionSlug)).data || []
       : (mockStorage.participants as any[]);
 
     for (const p of participants) {
@@ -7507,7 +7529,8 @@ export class DatabaseService {
     const ranking = await this.getGlobalLeaderboard(editionSlug, 'final');
     const topSquads = (session.top_squad_ids || []).map((squadId: string) => {
       const row = ranking.leaderboard.find(r => r.teamId === squadId);
-      return { id: squadId, name: row?.teamName || 'Finalist', tableNumber: row?.tableNumber || 'TBA', projectTitle: row?.teamName || 'Finalist', track: row?.domainTags.join(', ') || 'Open Innovation', headToHeadVotes: votes.filter(v => v.selected_squad_id === squadId).length,
+      return {
+        id: squadId, name: row?.teamName || 'Finalist', tableNumber: row?.tableNumber || 'TBA', projectTitle: row?.teamName || 'Finalist', track: row?.domainTags.join(', ') || 'Open Innovation', headToHeadVotes: votes.filter(v => v.selected_squad_id === squadId).length,
         metrics: row ? { innovation: row.subScores.domainInnovation / 2.5, technicalDepth: row.subScores.technicalDepth / 2.5, impact: row.subScores.realWorldImpact / 2.5, presentation: row.subScores.liveDemonstration / 2.5 } : null,
       };
     });
@@ -7530,7 +7553,7 @@ export class DatabaseService {
     const session = await this.getCurrentJuryDeliberation(editionSlug);
     const state = await this.juryWorkflow().state(editionSlug);
     const final = state.rounds.find(r => r.kind === 'final')!;
-    if (!session || session.id !== deliberationId || !['active','head_to_head'].includes(session.status) || state.podiumLock || final.status !== 'closed' || !final.judge_ids.includes(judgeId) || !session.top_squad_ids.includes(selectedSquadId) || !rationale || rationale.trim().length < 5) throw new Error('Voting is closed, unauthorized, or the candidate/rationale is invalid.');
+    if (!session || session.id !== deliberationId || !['active', 'head_to_head'].includes(session.status) || state.podiumLock || final.status !== 'closed' || !final.judge_ids.includes(judgeId) || !session.top_squad_ids.includes(selectedSquadId) || !rationale || rationale.trim().length < 5) throw new Error('Voting is closed, unauthorized, or the candidate/rationale is invalid.');
     const vote = {
       id: crypto.randomUUID(),
       deliberation_id: deliberationId,
@@ -8392,8 +8415,10 @@ export class DatabaseService {
     }
 
     if (targetCollege) {
-      const row = { id: crypto.randomUUID(), college_id: targetCollege.id,
-        proposed_fields: params, status: 'pending', created_at: new Date().toISOString(), reviewed_by: null, reviewed_at: null };
+      const row = {
+        id: crypto.randomUUID(), college_id: targetCollege.id,
+        proposed_fields: params, status: 'pending', created_at: new Date().toISOString(), reviewed_by: null, reviewed_at: null
+      };
       if (this.client) {
         const { error } = await this.client.from('college_contact_change_requests').insert(row);
         if (error) throw new Error('Unable to submit change request');
@@ -9255,8 +9280,9 @@ export class DatabaseService {
     let ambassador = mockStorage.ambassadors.find((item: any) => item.auth_user_id === authUserId) || null;
     if (!ambassador) {
       const profile = mockStorage.profiles.find((item: any) => item.id === authUserId);
-      if (profile?.email) {
-        const matched = mockStorage.ambassadors.find((item: any) => item.email?.toLowerCase() === profile.email.toLowerCase() && !item.auth_user_id);
+      const profileEmail = typeof profile?.email === 'string' ? profile.email.toLowerCase() : '';
+      if (profileEmail) {
+        const matched = mockStorage.ambassadors.find((item: any) => item.email?.toLowerCase() === profileEmail && !item.auth_user_id);
         if (matched) {
           matched.auth_user_id = authUserId;
           ambassador = matched;
@@ -9691,14 +9717,14 @@ export class DatabaseService {
           .in('team_id', teamIds);
 
         payments = payData || [];
-      const { data: excludedData, error: excludedError } = await this.client
-        .from('referral_exclusions')
-        .select('team_id')
-        .in('team_id', teamIds)
-        .is('restored_at', null);
-      if (excludedError) throw new Error(excludedError.message);
-      const excludedIds = new Set((excludedData || []).map((row: any) => row.team_id));
-      qualifyingTeams = qualifyingTeams.filter((team) => !excludedIds.has(team.id));
+        const { data: excludedData, error: excludedError } = await this.client
+          .from('referral_exclusions')
+          .select('team_id')
+          .in('team_id', teamIds)
+          .is('restored_at', null);
+        if (excludedError) throw new Error(excludedError.message);
+        const excludedIds = new Set((excludedData || []).map((row: any) => row.team_id));
+        qualifyingTeams = qualifyingTeams.filter((team) => !excludedIds.has(team.id));
       }
     } else {
       qualifyingTeams = mockStorage.teams.filter(
