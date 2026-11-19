@@ -17,6 +17,7 @@ export default function AmbassadorDashboard() {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
 
   useEffect(() => {
@@ -29,10 +30,16 @@ export default function AmbassadorDashboard() {
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok || !result.success) {
-          if (response.status === 401 || response.status === 403) {
+          if (response.status === 401) {
             localStorage.removeItem('vayuthon_token');
             localStorage.removeItem('vayuthon_user');
             window.location.replace('/login?redirect=/ambassadors/me');
+            return;
+          }
+          if (response.status === 403) {
+            setErrorMessage(result.error || 'Your ambassador profile is currently pending approval or not linked. Please contact the event team if your application was already approved.');
+            setError(true);
+            return;
           }
           throw new Error('not-found');
         }
@@ -72,8 +79,8 @@ export default function AmbassadorDashboard() {
         </div>
       </header>
       {loading ? <p role="status">Loading your dashboard…</p> : error || !data ? (
-        <div role="alert" style={{ padding: 20, border: '1px solid #FCA5A5', borderRadius: 12, background: '#FEF2F2', color: '#991B1B' }}>
-          Your ambassador session is unavailable. Sign in again or contact the event team if you think this is an error.
+        <div role="alert" style={{ padding: 20, border: '1px solid #FCA5A5', borderRadius: 12, background: '#FEF2F2', color: '#991B1B', lineHeight: 1.5 }}>
+          <strong>Ambassador Portal Unavailable:</strong> {errorMessage || 'Your ambassador session is unavailable. Sign in again or contact the event team if you think this is an error.'}
         </div>
       ) : <>
         <section style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 14, padding: 20, marginBottom: 16 }}>

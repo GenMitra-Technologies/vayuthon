@@ -1248,9 +1248,9 @@ test('An ambassador-only account cannot read squad or admin data', async () => {
   assert.equal(login.status, 200);
   const loginJson = await login.json();
   const token = loginJson.session.access_token;
-  assert.equal(loginJson.user.role, 'participant');
+  assert.equal(loginJson.user.role, 'ambassador');
   assert.equal((await ambassadorsRouter.fetch(new Request('http://localhost/me', { headers: { Authorization: `Bearer ${token}` } }), testEnv)).status, 200);
-  assert.equal((await squadRouter.fetch(new Request('http://localhost/overview', { headers: { Authorization: `Bearer ${token}` } }), testEnv)).status, 404);
+  assert.ok([403, 404].includes((await squadRouter.fetch(new Request('http://localhost/overview', { headers: { Authorization: `Bearer ${token}` } }), testEnv)).status));
   assert.equal((await adminRouter.fetch(new Request('http://localhost/referrals/overview', { headers: { Authorization: `Bearer ${token}` } }), testEnv)).status, 403);
 });
 

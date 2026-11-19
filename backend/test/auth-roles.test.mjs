@@ -1496,3 +1496,88 @@ test('Role-tailored profiles: non-builder roles do not default to student, suppo
   }, mockEnv);
   assert.equal(sysPatchRes.status, 401);
 });
+
+test('Approved ambassador login resolves role=ambassador and gains /api/ambassadors/me access with auto-linking', async () => {
+  const db = new DatabaseService(mockEnv);
+  const ambEmail = `approved_amb_${Date.now()}@example.com`;
+  const ambPass = 'AmbassadorPass123!';
+
+  // 1. Ambassador applies
+  const amb = await db.createAmbassadorApplication({
+    name: 'Top Ambassador',
+    email: ambEmail,
+    phone: '9876543210',
+    type: 'student_ambassador',
+    college: 'Vayuthon Tech',
+    termsAccepted: true,
+  });
+
+  // 2. Admin approves ambassador
+  await app.request(`/api/admin/referrals/ambassadors/${amb.id}`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ action: 'approved' }),
+  }, mockEnv);
+
+  // Set known password for login
+  const ambRecord = await db.getAmbassadorById(amb.id);
+  await db.updateUserPassword(ambRecord.auth_user_id, ambPass);
+
+  // 3. User logs in via unified /api/auth/login
+  const loginRes = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: ambEmail, password: ambPass }),
+  }, mockEnv);
+
+  assert.equal(loginRes.status, 200);
+  const loginJson = await loginRes.json();
+  assert.equal(loginJson.user.role, 'ambassador');
+  const token = loginJson.session.access_token;
+
+  // 4. Access /api/ambassadors/me
+  const dashRes = await app.request('/api/ambassadors/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  }, mockEnv);
+  assert.equal(dashRes.status, 200);
+  const dashJson = await dashRes.json();
+  assert.equal(dashJson.success, true);
+  assert.ok(dashJson.dashboard.referralCode);
+  assert.equal(dashJson.dashboard.category, 'student_ambassador');
+
+  // 5. Test auto-linking when auth_user_id was null (e.g. legacy/manual DB approval)
+  const legacyEmail = `legacy_amb_${Date.now()}@example.com`;
+  const legacySignup = await db.signUpUser({
+    email: legacyEmail,
+    password: 'LegacyPass123!',
+    fullName: 'Legacy Ambassador',
+    role: 'participant',
+    consents: requiredConsents,
+  });
+  // Insert unlinked approved ambassador
+  const unlinkedAmb = await db.createAmbassadorApplication({
+    name: 'Legacy Ambassador',
+    email: legacyEmail,
+    phone: '9876543211',
+    type: 'influencer',
+    termsAccepted: true,
+  });
+  await db.updateAmbassadorStatus(unlinkedAmb.id, 'approved');
+
+  // Query /api/ambassadors/me using user token
+  const legacyToken = legacySignup.session.access_token;
+  const legacyDashRes = await app.request('/api/ambassadors/me', {
+    headers: { Authorization: `Bearer ${legacyToken}` },
+  }, mockEnv);
+  assert.equal(legacyDashRes.status, 200);
+  const legacyDashJson = await legacyDashRes.json();
+  assert.equal(legacyDashJson.success, true);
+  assert.equal(legacyDashJson.dashboard.category, 'influencer');
+
+  // Verify ambassador record was auto-linked to the auth user ID
+  const linkedRecord = await db.getAmbassadorById(unlinkedAmb.id);
+  assert.equal(linkedRecord.auth_user_id, legacySignup.user.id);
+});

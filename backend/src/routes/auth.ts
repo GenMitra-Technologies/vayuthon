@@ -377,9 +377,7 @@ authRouter.get('/me', requireAuth(), async (c) => {
   }
   if (role === 'mentor') requiredProfileFields.push(Array.isArray((profile as any)?.expertise_domains) && (profile as any).expertise_domains.length > 0);
   const profileComplete = requiredProfileFields.every(Boolean);
-  const ambassadorRecord = user.role === 'ambassador'
-    ? await db.getAmbassadorForAuthUser(user.id).catch(() => null)
-    : null;
+  const ambassadorRecord = await db.getAmbassadorForAuthUser(user.id).catch(() => null);
 
   return c.json({
     success: true,

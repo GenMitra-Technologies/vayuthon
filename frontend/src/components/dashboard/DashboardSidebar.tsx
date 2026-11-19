@@ -248,7 +248,7 @@ export default function DashboardSidebar({
       </div>
 
       {/* Ambassador Hub quick-switch banner */}
-      {user?.role === 'ambassador' && (
+      {(user?.role === 'ambassador' || Boolean(user?.ambassadorProfile?.referralCode)) && (
         <a
           href="/ambassadors/me"
           style={{
