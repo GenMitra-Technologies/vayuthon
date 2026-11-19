@@ -157,7 +157,14 @@ registrationsRouter.post('/', async (c) => {
       teamName: input.teamName,
       editionSlug: input.editionSlug,
       amount: totalFee,
-      amountSubunits: Math.round(totalFee * 100),
+      // SECURITY FIX #8: Use safe conversion to prevent overflow
+      amountSubunits: (() => {
+        const subunits = Math.round(totalFee * 100);
+        if (!Number.isSafeInteger(subunits)) {
+          throw new Error(`Amount ${totalFee} results in unsafe integer when converted to subunits`);
+        }
+        return subunits;
+      })(),
       currency: config.currency || 'INR',
       customer: {
         name: captain.name,

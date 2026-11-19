@@ -212,15 +212,42 @@ squadRouter.post('/payment/retry', async (c) => {
   try {
     const targetPayment = payments.find((payment: any) => payment.provider === targetProvider);
     const amount = Number(current.amount);
-    const amountSubunits = Number(current.amount_subunits || Math.round(amount * 100));
-    const currency = String(current.currency || 'INR').toUpperCase();
-    if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(amountSubunits) || amountSubunits <= 0) {
+
+    // SECURITY FIX #1 & #8: Validate number and prevent overflow
+    if (!Number.isFinite(amount) || amount <= 0) {
       return c.json({ success: false, error: 'The stored payment amount is invalid. Contact event administration.' }, 409);
     }
 
+    const amountSubunits = current.amount_subunits ? Number(current.amount_subunits) : (() => {
+      const subunits = Math.round(amount * 100);
+      if (!Number.isSafeInteger(subunits)) {
+        throw new Error('Amount overflow when converting to subunits');
+      }
+      return subunits;
+    })();
+
+    if (!Number.isInteger(amountSubunits) || amountSubunits <= 0) {
+      return c.json({ success: false, error: 'The stored payment amount is invalid. Contact event administration.' }, 409);
+    }
+
+    const currency = String(current.currency || 'INR').toUpperCase();
+
     if (targetProvider === 'razorpay' && targetPayment) {
       const existingOrder = await paymentService.getRazorpayOrder(targetPayment.order_id);
-      const expectedAmount = Number(targetPayment.amount_subunits || Math.round(Number(targetPayment.amount) * 100));
+
+      // SECURITY FIX #1 & #8: Safe conversion
+      const expectedAmount = targetPayment.amount_subunits ? Number(targetPayment.amount_subunits) : (() => {
+        const amt = Number(targetPayment.amount);
+        if (!Number.isFinite(amt)) {
+          throw new Error('Invalid target payment amount');
+        }
+        const subunits = Math.round(amt * 100);
+        if (!Number.isSafeInteger(subunits)) {
+          throw new Error('Target amount overflow');
+        }
+        return subunits;
+      })();
+
       const expectedCurrency = String(targetPayment.currency || 'INR').toUpperCase();
       if (existingOrder.amountSubunits && existingOrder.amountSubunits !== expectedAmount) {
         return c.json({ success: false, error: 'The Razorpay order amount does not match the stored payment.' }, 409);

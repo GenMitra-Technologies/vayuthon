@@ -1733,25 +1733,20 @@ export class DatabaseService {
     const { orderId, paymentId, signature, capturedAmountSubunits, capturedCurrency } = params;
 
     if (this.isLive && this.client) {
-      const { data: payment, error } = await this.client
+      // SECURITY FIX #2: Use atomic update with optimistic locking to prevent race conditions
+      // This ensures only ONE concurrent request can successfully mark payment as success
+
+      // First, get payment details for validation
+      const { data: payment, error: fetchError } = await this.client
         .from('payments')
         .select('*')
         .eq('order_id', orderId)
         .maybeSingle();
 
-      if (error) throw new Error(`Database error looking up payment: ${error.message}`);
+      if (fetchError) throw new Error(`Database error looking up payment: ${fetchError.message}`);
       if (!payment) throw new Error(`Payment order not found: ${orderId}`);
 
-      if (payment.team_id && payment.registration_plan) {
-        const { error: planBackfillError } = await this.client.from('teams').update({
-          registration_plan: payment.registration_plan,
-          original_price: payment.original_amount ?? payment.amount,
-          coupon_discount: payment.discount_amount ?? 0,
-        }).eq('id', payment.team_id).is('registration_plan', null);
-        if (planBackfillError) throw new Error(`Failed to apply stored plan to squad: ${planBackfillError.message}`);
-      }
-
-      // 1. Idempotency check: Already marked as success?
+      // 1. Early idempotency check: Already marked as success?
       if (payment.status === 'success') {
         return { success: true, duplicate: true, teamId: payment.team_id };
       }
@@ -1761,30 +1756,69 @@ export class DatabaseService {
         throw new Error(`Cannot transition payment ${orderId} to success from terminal status: ${payment.status}`);
       }
 
-      // 3. Amount and currency verification
-      if (capturedAmountSubunits !== undefined && capturedAmountSubunits !== payment.amount_subunits) {
-        throw new Error(`Amount mismatch: expected ${payment.amount_subunits} paise, received ${capturedAmountSubunits} paise`);
+      // 3. Amount and currency verification (SECURITY FIX #1: validate numbers)
+      if (capturedAmountSubunits !== undefined) {
+        if (!Number.isFinite(capturedAmountSubunits)) {
+          throw new Error(`Invalid captured amount: ${capturedAmountSubunits}`);
+        }
+        if (capturedAmountSubunits !== payment.amount_subunits) {
+          throw new Error(`Amount mismatch: expected ${payment.amount_subunits} paise, received ${capturedAmountSubunits} paise`);
+        }
       }
       if (capturedCurrency !== undefined && capturedCurrency.toUpperCase() !== payment.currency.toUpperCase()) {
         throw new Error(`Currency mismatch: expected ${payment.currency}, received ${capturedCurrency}`);
       }
 
+      // SECURITY FIX #2: Atomic update - only succeeds if status is still in allowed states
+      // This prevents race conditions: if another request already updated, this will return 0 rows
       const { data: successRows, error: updatePayError } = await this.client
         .from('payments')
-        .update({ status: 'success', payment_id: paymentId, signature, verified_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .update({
+          status: 'success',
+          payment_id: paymentId,
+          signature,
+          verified_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
         .eq('order_id', orderId)
-        .in('status', ['created', 'processing', 'failed'])
+        .in('status', ['created', 'processing', 'failed']) // Only update if in these states
         .select('id');
+
       if (updatePayError) throw new Error(`Failed to update payment status: ${updatePayError.message}`);
-      if (!successRows?.length) return { success: true, duplicate: true, teamId: payment.team_id };
+
+      // If no rows updated, another request already processed it (race condition handled)
+      if (!successRows?.length) {
+        console.warn(`Payment ${orderId} already processed by concurrent request`);
+        return { success: true, duplicate: true, teamId: payment.team_id };
+      }
+
+      // Apply registration plan if exists
+      if (payment.team_id && payment.registration_plan) {
+        const { error: planBackfillError } = await this.client.from('teams').update({
+          registration_plan: payment.registration_plan,
+          original_price: payment.original_amount ?? payment.amount,
+          coupon_discount: payment.discount_amount ?? 0,
+        }).eq('id', payment.team_id).is('registration_plan', null);
+        if (planBackfillError) throw new Error(`Failed to apply stored plan to squad: ${planBackfillError.message}`);
+      }
 
       // 5. Confirm team registration
       if (payment.team_id) {
-        const { error: updateTeamError } = await this.client.from('teams').update({ status: 'confirmed', amount_paid: payment.amount, updated_at: new Date().toISOString() }).eq('id', payment.team_id);
+        const { error: updateTeamError } = await this.client
+          .from('teams')
+          .update({
+            status: 'confirmed',
+            amount_paid: payment.amount,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', payment.team_id);
         if (updateTeamError) throw new Error(`Failed to confirm team: ${updateTeamError.message}`);
       }
+
+      // Redeem coupon if applicable
       const { error: redemptionError } = await this.client.rpc('redeem_discount_coupon_for_payment', { p_order_id: orderId });
       if (redemptionError) throw new Error(`Failed to redeem coupon: ${redemptionError.message}`);
+
       return { success: true, duplicate: false, teamId: payment.team_id };
 
     }
@@ -1820,13 +1854,36 @@ export class DatabaseService {
 
   async reserveDiscountCoupon(params: { editionSlug: string; code: string; email: string; teamName: string; orderId: string; originalAmount: number; teamId?: string }) {
     this.assertCanExecute();
+
+    // SECURITY FIX #3: Validate numeric inputs before processing
+    if (!Number.isFinite(params.originalAmount) || params.originalAmount < 0) {
+      throw new Error('Invalid original amount for coupon reservation');
+    }
+
     if (this.isLive && this.client) {
+      // SECURITY FIX #3: Database-level atomicity via stored procedure
+      // The stored procedure handles coupon availability check and reservation atomically
       const { data, error } = await this.client.rpc('reserve_discount_coupon', {
         p_edition_slug: params.editionSlug, p_code: params.code, p_email: params.email,
         p_team_name: params.teamName, p_order_id: params.orderId, p_original_amount: params.originalAmount,
         p_team_id: params.teamId || null, p_coupon_id: null,
       });
       if (error) throw new Error(error.message);
+
+      // SECURITY FIX #1: Validate returned amounts are finite
+      if (data && typeof data === 'object') {
+        const discountAmt = Number((data as any).discountAmount);
+        const finalAmt = Number((data as any).finalAmount);
+
+        if (!Number.isFinite(discountAmt) || !Number.isFinite(finalAmt)) {
+          throw new Error('Invalid discount calculation returned from database');
+        }
+
+        if (finalAmt < 0) {
+          throw new Error('Coupon discount cannot make amount negative');
+        }
+      }
+
       return data as any;
     }
     const coupon = (mockStorage.discountCoupons as any[]).find(c => c.edition_slug === params.editionSlug && c.code === params.code.trim().toUpperCase() && c.is_active);

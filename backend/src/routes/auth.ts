@@ -65,6 +65,22 @@ authRouter.post('/register', async (c) => {
     });
 
     await db.recordConsentEvents(modalConsentEvents(input.email, c.env.EDITION_SLUG || '2026', input.consents, 'self_web', evidence, result.user.id));
+
+    // SECURITY FIX #7: Set JWT in httpOnly cookie for registration too
+    const environment = (c.env.ENVIRONMENT || 'development').toLowerCase();
+    const isProduction = environment === 'production';
+
+    if (result.session?.access_token) {
+      c.header('Set-Cookie',
+        `vayuthon_session=${result.session.access_token}; ` +
+        `HttpOnly; ` +
+        `SameSite=Strict; ` +
+        `Path=/; ` +
+        `Max-Age=${7 * 24 * 60 * 60}; ` + // 7 days
+        (isProduction ? 'Secure; ' : '')
+      );
+    }
+
     return c.json(
       {
         success: true,
@@ -72,7 +88,11 @@ authRouter.post('/register', async (c) => {
           ? 'Registration successful! A confirmation email has been dispatched. Please verify your email before logging in.'
           : 'Registration successful',
         user: result.user,
-        session: result.session,
+        session: {
+          expires_at: result.session?.expires_at,
+          expires_in: result.session?.expires_in,
+          // access_token intentionally omitted - it's in httpOnly cookie
+        },
         emailConfirmationRequired: Boolean(result.emailConfirmationRequired),
       },
       201
@@ -121,11 +141,33 @@ authRouter.post('/login', async (c) => {
       password: input.password,
     });
 
+    // SECURITY FIX #7: Set JWT in httpOnly cookie instead of returning in response
+    // This prevents XSS attacks from stealing the token
+    const environment = (c.env.ENVIRONMENT || 'development').toLowerCase();
+    const isProduction = environment === 'production';
+
+    if (result.session?.access_token) {
+      c.header('Set-Cookie',
+        `vayuthon_session=${result.session.access_token}; ` +
+        `HttpOnly; ` +
+        `SameSite=Strict; ` +
+        `Path=/; ` +
+        `Max-Age=${7 * 24 * 60 * 60}; ` + // 7 days
+        (isProduction ? 'Secure; ' : '')
+      );
+    }
+
+    // SECURITY FIX #7: Don't return access_token in JSON response
+    // Frontend will automatically send cookie with requests
     return c.json({
       success: true,
       message: 'Authentication successful',
       user: result.user,
-      session: result.session,
+      session: {
+        expires_at: result.session.expires_at,
+        expires_in: result.session.expires_in,
+        // access_token intentionally omitted - it's in httpOnly cookie
+      },
     });
   } catch (err: any) {
     console.warn('[AuthRoute] Login failed for email:', input.email.toLowerCase().trim(), 'Reason:', err.message);

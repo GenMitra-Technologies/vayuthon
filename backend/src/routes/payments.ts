@@ -266,7 +266,18 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
           return c.json({ success: false, error: 'Missing order_id in Cashfree payload' }, 400);
         }
 
-        const amountSubunits = orderAmount !== undefined ? Math.round(Number(orderAmount) * 100) : undefined;
+        // SECURITY FIX #8: Validate number and check for overflow
+        const amountSubunits = orderAmount !== undefined ? (() => {
+          const num = Number(orderAmount);
+          if (!Number.isFinite(num)) {
+            throw new Error('Invalid order amount');
+          }
+          const subunits = Math.round(num * 100);
+          if (!Number.isSafeInteger(subunits)) {
+            throw new Error('Amount too large for safe integer conversion');
+          }
+          return subunits;
+        })() : undefined;
 
         const res = await db.markPaymentSuccess({
           orderId,

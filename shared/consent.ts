@@ -55,7 +55,8 @@ export const CONSENT_MODAL_COPY = {
 } as const;
 
 /**
- * Masks parent phone numbers for privacy, e.g. "98••••••21".
+ * Masks parent phone numbers for privacy, e.g. "••••••7821".
+ * SECURITY FIX #10: Reduced from 40% (4/10 digits) to 20% (2/10 digits) revealed
  * Full phone numbers must never appear in unauthenticated views, URLs, or client logs.
  */
 export function maskPhone(phone: string | null | undefined): string {
@@ -64,9 +65,9 @@ export function maskPhone(phone: string | null | undefined): string {
   const digits = cleaned.replace(/\D/g, "");
   const tenDigits = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
   if (tenDigits.length < 4) return "••••";
-  const start = tenDigits.slice(0, 2);
+  // SECURITY FIX #10: Only show last 2 digits (20% instead of 40%)
   const end = tenDigits.slice(-2);
-  const bullets = "•".repeat(Math.max(4, tenDigits.length - 4));
-  return `${start}${bullets}${end}`;
+  const bullets = "•".repeat(Math.max(6, tenDigits.length - 2));
+  return `${bullets}${end}`;
 }
 
