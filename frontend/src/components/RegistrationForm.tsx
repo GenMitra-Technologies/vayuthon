@@ -409,6 +409,22 @@ export default function RegistrationForm({
           setRegistrationCapacity(prev => prev ? { ...prev, full: true } : { limit: null, confirmed: 0, remaining: 0, full: true });
           throw new Error('Registration full. Join the waitlist');
         }
+        // The registration API returns Zod's flattened validation errors. Keep
+        // those visible so a server-side rejection identifies the field the
+        // captain needs to correct instead of showing only "Validation failed".
+        const validationDetails = data.details;
+        if (data.error === 'Validation failed' && validationDetails) {
+          const fieldMessages = Object.entries(validationDetails.fieldErrors || {})
+            .flatMap(([field, messages]) => {
+              const label = field === 'participants' ? 'Member details' : field;
+              return Array.isArray(messages) ? messages.map((message) => `${label}: ${message}`) : [];
+            });
+          const formMessages = Array.isArray(validationDetails.formErrors)
+            ? validationDetails.formErrors
+            : [];
+          const messages = [...fieldMessages, ...formMessages];
+          if (messages.length) throw new Error(messages.join(' '));
+        }
         throw new Error(data.error || 'Failed to submit squad registration.');
       }
 
