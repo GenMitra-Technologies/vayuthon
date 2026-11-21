@@ -90,6 +90,7 @@ export default function DashboardHeader({ activeSection, activeTab, team, apiBas
           {currentSection === 'onboarderVisitors' && 'Visitor Registration'}
           {currentSection === 'onboarderVisitorList' && 'Visitor Directory'}
           {currentSection === 'onboarderCollections' && 'Visitor Payment Collections'}
+          {currentSection === 'helpdesk' && 'Squad Accounts & Payments'}
           {currentSection === 'coordinator' && 'Event Coordination'}
           {currentSection === 'coordinatorTasks' && 'Task List'}
           {currentSection === 'coordinatorIncidents' && 'Reported Issues'}
@@ -127,6 +128,7 @@ export default function DashboardHeader({ activeSection, activeTab, team, apiBas
           {currentSection === 'onboarderVisitors' && 'Register guests and issue visitor passes.'}
           {currentSection === 'onboarderVisitorList' && 'List of all registered visitors and guests.'}
           {currentSection === 'onboarderCollections' && 'Summary of cash and UPI payments collected from visitors.'}
+          {currentSection === 'helpdesk' && 'Find a squad, review registration and payment details, and send its lead a secure payment link.'}
           {currentSection === 'coordinator' && 'Monitor operations, manage staffing, and keep the event running smoothly.'}
           {currentSection === 'coordinatorTasks' && 'Check off daily event tasks and coordinate with the team.'}
           {currentSection === 'coordinatorIncidents' && 'Address on-ground questions, equipment needs, and urgent issues.'}

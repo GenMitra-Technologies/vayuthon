@@ -248,7 +248,7 @@ export interface EventConfigResponse {
 // Multi-Role & Auth Schemas
 // ============================================================================
 
-export const APP_ROLES = ['super_admin', 'admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'coordinator', 'ambassador'] as const;
+export const APP_ROLES = ['super_admin', 'admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador'] as const;
 export type AppRole = (typeof APP_ROLES)[number];
 
 export const RegisterUserInputSchema = z.object({

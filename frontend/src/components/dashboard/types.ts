@@ -4,7 +4,7 @@ export interface AuthUser {
   email: string;
   fullName: string;
   profileComplete?: boolean;
-  role: 'super_admin' | 'admin' | 'judge' | 'mentor' | 'captain' | 'participant' | 'volunteer' | 'onboarder' | 'coordinator' | 'ambassador';
+  role: 'super_admin' | 'admin' | 'judge' | 'mentor' | 'captain' | 'participant' | 'volunteer' | 'onboarder' | 'helpdesk' | 'coordinator' | 'ambassador';
   phone?: string;
   organization?: string;
   bio?: string;
@@ -175,6 +175,7 @@ export type DashboardSection =
   | 'onboarderVisitors'
   | 'onboarderVisitorList'
   | 'onboarderCollections'
+  | 'helpdesk'
   | 'coordinator'
   | 'coordinatorTasks'
   | 'coordinatorIncidents'

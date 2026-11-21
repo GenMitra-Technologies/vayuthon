@@ -108,7 +108,7 @@ export default function AdminPanel({
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
-  const [staffRole, setStaffRole] = useState<'super_admin' | 'admin' | 'judge' | 'mentor' | 'volunteer' | 'onboarder' | 'coordinator' | 'ambassador' | 'captain' | 'participant'>('mentor');
+  const [staffRole, setStaffRole] = useState<'super_admin' | 'admin' | 'judge' | 'mentor' | 'volunteer' | 'onboarder' | 'helpdesk' | 'coordinator' | 'ambassador' | 'captain' | 'participant'>('mentor');
   const [staffCoordinatorWorkstream, setStaffCoordinatorWorkstream] = useState<'operations' | 'content' | 'both'>('operations');
   const [addingStaff, setAddingStaff] = useState(false);
   const [addStaffOpen, setAddStaffOpen] = useState(false);
@@ -160,6 +160,7 @@ export default function AdminPanel({
     participant: { bg: '#F1F5F9', text: '#475569', border: '#CBD5E1' },
     volunteer: { bg: '#F3E8FF', text: '#9333EA', border: '#D8B4FE' },
     onboarder: { bg: '#DCFCE7', text: '#15803D', border: '#86EFAC' },
+    helpdesk: { bg: '#FFF7ED', text: '#C2410C', border: '#FDBA74' },
     coordinator: { bg: '#E0F2FE', text: '#0369A1', border: '#7DD3FC' },
     ambassador: { bg: '#FCE7F3', text: '#BE185D', border: '#F9A8D4' },
   };
@@ -1395,6 +1396,7 @@ export default function AdminPanel({
                 <option value="judge">Judge</option>
                 <option value="volunteer">Volunteer</option>
                 <option value="onboarder">Onboarder</option>
+                <option value="helpdesk">Helpdesk</option>
                 <option value="coordinator">Coordinator</option>
                 <option value="ambassador">Ambassador</option>
                 <option value="admin">Admin</option>
@@ -1442,13 +1444,13 @@ export default function AdminPanel({
               style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '12px', fontWeight: 700, flex: '0 0 180px' }}
             >
               <option value="all">All roles</option>
-              {(['super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'captain', 'participant'] as const).map((r) => (
+              {(['super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'captain', 'participant'] as const).map((r) => (
                 <option key={r} value={r}>{r.replace('_', ' ').toUpperCase()}</option>
               ))}
             </select>
           </div>
           <div className="admin-user-role-counts" aria-label="User counts by role">
-            {(['super_admin', 'admin', 'judge', 'mentor', 'captain', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'participant'] as const).map((role) => (
+            {(['super_admin', 'admin', 'judge', 'mentor', 'captain', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'participant'] as const).map((role) => (
               <span key={role} style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '5px 8px', border: `1px solid ${(roleColors[role] || roleColors.participant).border}`, borderRadius: '7px', background: (roleColors[role] || roleColors.participant).bg, color: (roleColors[role] || roleColors.participant).text, fontSize: '10px', fontWeight: 700, lineHeight: 1, flex: '0 0 auto' }}>
                 {role.replace('_', ' ').toUpperCase()}
                 <strong style={{ display: 'inline-grid', placeItems: 'center', minWidth: '19px', height: '19px', padding: '0 4px', borderRadius: '5px', background: '#FFFFFFB8', color: (roleColors[role] || roleColors.participant).text, fontSize: '10px' }}>{roleCounts[role] || 0}</strong>
@@ -1601,7 +1603,7 @@ export default function AdminPanel({
         <section className="admin-role-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-role-dialog-title">
           <div className="admin-role-dialog-head"><div><span>// ACCOUNT PERMISSIONS</span><h2 id="admin-role-dialog-title">Change user role</h2><p>Choose the access level for <strong>{roleDialogUser.fullName}</strong>.</p></div><button type="button" aria-label="Close dialog" onClick={() => setRoleDialogUser(null)}>×</button></div>
           <label className="admin-role-dialog-field">Role<select autoFocus value={roleDialogSelection} onChange={(event) => setRoleDialogSelection(event.target.value)}>
-            {(['participant', 'captain', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'admin', 'super_admin'] as const).map((role) => <option key={role} value={role}>{role.replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</option>)}
+            {(['participant', 'captain', 'judge', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'admin', 'super_admin'] as const).map((role) => <option key={role} value={role}>{role.replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</option>)}
           </select></label>
           <div className="admin-role-dialog-current">Current role: <strong>{String(roleDialogUser.role || '').replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</strong></div>
           <div className="admin-role-dialog-actions"><button type="button" className="btn-builder-white" onClick={() => setRoleDialogUser(null)}>Cancel</button><button type="button" className="btn-builder" disabled={!roleDialogSelection || roleDialogSelection === roleDialogUser.role} onClick={() => { onRoleChange(roleDialogUser.id, roleDialogSelection); setRoleDialogUser(null); }}>Save role</button></div>

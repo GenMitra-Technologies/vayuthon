@@ -4,7 +4,7 @@ import { PaymentService } from '../services/payment-service.ts';
 import { ReminderService } from '../services/reminder-service.ts';
 import type { PaymentProviderName } from '../types/index.ts';
 
-async function dispatchConfirmationEmailSafe(env: any, db: DatabaseService, teamId?: string, fee: number = 0) {
+export async function dispatchConfirmationEmailSafe(env: any, db: DatabaseService, teamId?: string, fee: number = 0) {
   if (!teamId) return;
   try {
     const team = await db.getTeamById(teamId);

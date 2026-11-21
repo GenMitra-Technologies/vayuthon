@@ -1,0 +1,168 @@
+import { Hono } from 'hono';
+import { DatabaseService } from '../services/supabase.ts';
+import { requireAuth } from '../middleware/auth.ts';
+import { PaymentService } from '../services/payment-service.ts';
+import { sha256 } from '../services/consent.ts';
+import { getRegistrationPlan } from '../../../shared/registration-plans.ts';
+import { dispatchConfirmationEmailSafe } from './payments.ts';
+
+export const helpdeskRouter = new Hono<{ Bindings: Record<string, string> }>();
+const staffOnly = requireAuth(['helpdesk', 'admin', 'super_admin']);
+
+helpdeskRouter.get('/payment-options', staffOnly, async (c) => {
+  try {
+    const config = await new DatabaseService(c.env).getEventConfig(c.env.EDITION_SLUG || '2026');
+    const gateways = config.public_checkout_enabled === true && Array.isArray(config.enabled_payment_gateways)
+      ? config.enabled_payment_gateways.filter((gateway: unknown): gateway is 'razorpay' | 'cashfree' => gateway === 'razorpay' || gateway === 'cashfree')
+      : [];
+    return c.json({ success: true, gateways });
+  } catch (error: any) {
+    return c.json({ success: false, error: error.message || 'Unable to load payment options.' }, 500);
+  }
+});
+
+helpdeskRouter.get('/squads/search', staffOnly, async (c) => {
+  const query = (c.req.query('q') || '').trim();
+  if (query.length < 2 || query.length > 120) return c.json({ success: false, error: 'Enter at least 2 characters to search.' }, 400);
+  try {
+    const editionSlug = c.env.EDITION_SLUG || '2026';
+    const squads = await new DatabaseService(c.env).searchHelpdeskSquads(query, editionSlug);
+    return c.json({ success: true, squads });
+  } catch (error: any) {
+    return c.json({ success: false, error: error.message || 'Unable to search squad accounts.' }, 500);
+  }
+});
+
+helpdeskRouter.post('/payment-links', staffOnly, async (c) => {
+  let body: any;
+  try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload.' }, 400); }
+  const teamId = typeof body.teamId === 'string' ? body.teamId.trim() : '';
+  const requestedProvider = body.provider === 'razorpay' || body.provider === 'cashfree' ? body.provider : undefined;
+  if (!teamId) return c.json({ success: false, error: 'Select a squad first.' }, 400);
+
+  const db = new DatabaseService(c.env);
+  try {
+    const matches = await db.searchHelpdeskSquads(teamId, c.env.EDITION_SLUG || '2026', 1);
+    const team = matches.find((item: any) => item.id === teamId);
+    if (!team) return c.json({ success: false, error: 'Squad not found in this event edition.' }, 404);
+    const payments = [...(team.payments || [])].sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    if (['confirmed', 'checked_in'].includes(team.status) || payments.some((payment: any) => payment.status === 'success')) {
+      return c.json({ success: false, error: 'This squad already has a successful payment.' }, 409);
+    }
+
+    const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
+    const gateways = config.public_checkout_enabled === true && Array.isArray(config.enabled_payment_gateways)
+      ? config.enabled_payment_gateways.filter((gateway: unknown): gateway is 'razorpay' | 'cashfree' => gateway === 'razorpay' || gateway === 'cashfree')
+      : [];
+    if (!gateways.length) return c.json({ success: false, error: 'Online checkout is not currently enabled.' }, 403);
+
+    const activeAttempt = payments.find((payment: any) => ['created', 'processing'].includes(payment.status));
+    let provider: 'razorpay' | 'cashfree';
+    let orderId: string;
+    let amount: number;
+    let currency: string;
+    if (activeAttempt) {
+      if (activeAttempt.provider !== 'razorpay' && activeAttempt.provider !== 'cashfree') {
+        return c.json({ success: false, error: 'This squad has an on-site collection pending. Record that collection instead of creating an online link.' }, 409);
+      }
+      if (requestedProvider && requestedProvider !== activeAttempt.provider) {
+        return c.json({ success: false, error: `A ${activeAttempt.provider === 'razorpay' ? 'Razorpay' : 'Cashfree'} payment is already pending. Reuse its order to avoid creating a second charge.` }, 409);
+      }
+      provider = activeAttempt.provider;
+      orderId = activeAttempt.order_id;
+      amount = Number(activeAttempt.amount);
+      currency = String(activeAttempt.currency || 'INR').toUpperCase();
+    } else {
+      provider = requestedProvider || gateways[0];
+      if (!gateways.includes(provider)) return c.json({ success: false, error: 'The selected payment gateway is not enabled.' }, 403);
+      const selectedPlan = getRegistrationPlan(team.registration_plan || 'team_pass', config.registration_plans);
+      const originalPrice = Number(team.original_price ?? selectedPlan?.price ?? 0);
+      const couponDiscount = Number(team.coupon_discount || 0);
+      const amountPaid = Number(team.amount_paid || 0);
+      amount = Math.max(0, originalPrice - couponDiscount - amountPaid);
+      currency = String(config.currency || 'INR').toUpperCase();
+      if (!Number.isFinite(amount) || amount <= 0) return c.json({ success: false, error: 'No valid outstanding payment balance was found.' }, 409);
+      const amountSubunits = Math.round(amount * 100);
+      if (!Number.isSafeInteger(amountSubunits) || amountSubunits <= 0) return c.json({ success: false, error: 'The outstanding balance is invalid.' }, 409);
+      const order = await new PaymentService(c.env).createOrder(provider, {
+        teamId: team.id, teamName: team.team_name, editionSlug: team.edition_slug,
+        amount, amountSubunits, currency,
+        customer: { name: team.captain_name, email: team.captain_email, phone: team.captain_phone },
+      });
+      orderId = order.orderId;
+      amount = Number(order.amountSubunits) / 100;
+      currency = String(order.currency || currency).toUpperCase();
+      await db.createPaymentAttempt({ teamId: team.id, editionSlug: team.edition_slug, provider, orderId, amount, amountSubunits: order.amountSubunits, currency, receipt: `HELP-${String(team.id).slice(0, 8)}` });
+    }
+
+    if (!Number.isFinite(amount) || amount <= 0) return c.json({ success: false, error: 'The payment order has an invalid amount.' }, 409);
+    const randomToken = new Uint8Array(32);
+    crypto.getRandomValues(randomToken);
+    const tokenValue = Array.from(randomToken, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString();
+    await db.createHelpdeskPaymentLink({ tokenHash: await sha256(tokenValue), teamId: team.id, orderId, createdBy: c.get('user').id, expiresAt });
+
+    let siteOrigin = c.env.PUBLIC_SITE_URL || ((c.env.ENVIRONMENT || 'development').toLowerCase() !== 'production' ? 'http://localhost:4321' : '');
+    try { siteOrigin = new URL(siteOrigin).origin; } catch { return c.json({ success: false, error: 'Set PUBLIC_SITE_URL before generating payment links.' }, 500); }
+    const paymentUrl = new URL('/pay', siteOrigin);
+    paymentUrl.searchParams.set('token', tokenValue);
+    return c.json({ success: true, teamId: team.id, teamName: team.team_name, captainName: team.captain_name, captainPhone: team.captain_phone, provider, orderId, amount, currency, paymentUrl: paymentUrl.toString(), expiresAt });
+  } catch (error: any) {
+    return c.json({ success: false, error: error.message || 'Unable to create a payment link.' }, 400);
+  }
+});
+
+helpdeskRouter.get('/payment-links/:token', async (c) => {
+  const token = c.req.param('token');
+  if (!/^[a-f0-9]{64}$/.test(token)) return c.json({ success: false, error: 'This payment link is invalid.' }, 404);
+  const db = new DatabaseService(c.env);
+  try {
+    const link = await db.getHelpdeskPaymentLink(await sha256(token));
+    if (!link || link.revoked_at || new Date(link.expires_at).getTime() <= Date.now()) return c.json({ success: false, error: 'This payment link has expired or is no longer available.' }, 410);
+    const [payment, team] = await Promise.all([db.getPayment(link.order_id), db.getTeamById(link.team_id)]);
+    if (!payment || !team || payment.team_id !== team.id) return c.json({ success: false, error: 'The payment request could not be found.' }, 404);
+    if (payment.status === 'success' || ['confirmed', 'checked_in'].includes(team.status)) return c.json({ success: true, status: 'paid', teamName: team.team_name });
+    if (!['created', 'processing'].includes(payment.status) || !['razorpay', 'cashfree'].includes(payment.provider)) return c.json({ success: false, error: 'This payment request is no longer active.' }, 410);
+
+    const payments = new PaymentService(c.env);
+    let checkout: any;
+    if (payment.provider === 'razorpay') {
+      const gatewayOrder = await payments.getRazorpayOrder(payment.order_id);
+      if (gatewayOrder.status === 'paid') {
+        const result = await db.markPaymentSuccess({ orderId: payment.order_id, capturedAmountSubunits: gatewayOrder.amountPaidSubunits || gatewayOrder.amountSubunits, capturedCurrency: gatewayOrder.currency });
+        if (!result.duplicate) await dispatchConfirmationEmailSafe(c.env, db, result.teamId, Number(payment.amount) || 0);
+        return c.json({ success: true, status: 'paid', teamName: team.team_name });
+      }
+      if (!['created', 'attempted'].includes(gatewayOrder.status)) return c.json({ success: false, error: 'This payment attempt has closed. Ask support for a new link.' }, 410);
+      if (gatewayOrder.amountSubunits && gatewayOrder.amountSubunits !== payment.amount_subunits) return c.json({ success: false, error: 'Payment amount does not match the squad record.' }, 409);
+      checkout = { checkoutKeyId: payments.getRazorpayCheckoutKeyId(), orderId: payment.order_id, amountSubunits: payment.amount_subunits, currency: payment.currency || 'INR' };
+    } else {
+      const gatewayOrder = await payments.getCashfreeOrder(payment.order_id);
+      if (gatewayOrder?.status === 'PAID') {
+        const result = await db.markPaymentSuccess({ orderId: payment.order_id, capturedAmountSubunits: gatewayOrder.amount ? Math.round(gatewayOrder.amount * 100) : undefined, capturedCurrency: gatewayOrder.currency || undefined });
+        if (!result.duplicate) await dispatchConfirmationEmailSafe(c.env, db, result.teamId, Number(payment.amount) || 0);
+        return c.json({ success: true, status: 'paid', teamName: team.team_name });
+      }
+      if (gatewayOrder?.status !== 'ACTIVE' || !gatewayOrder.paymentSessionId) return c.json({ success: false, error: 'This payment attempt has closed. Ask support for a new link.' }, 410);
+      checkout = { paymentSessionId: gatewayOrder.paymentSessionId, orderId: payment.order_id, currency: gatewayOrder.currency || 'INR' };
+    }
+    return c.json({ success: true, status: 'pending', teamName: team.team_name, amount: Number(payment.amount), currency: payment.currency || 'INR', provider: payment.provider, checkout });
+  } catch (error: any) {
+    return c.json({ success: false, error: error.message || 'Unable to load this payment request.' }, 500);
+  }
+});
+
+helpdeskRouter.post('/cash-payments/:orderId/confirm', staffOnly, async (c) => {
+  const orderId = c.req.param('orderId');
+  if (!/^(cash|cash_upgrade)_[A-Za-z0-9_-]+$/.test(orderId)) return c.json({ success: false, error: 'Invalid cash receipt reference.' }, 400);
+  const body: any = await c.req.json().catch(() => ({}));
+  const method = body.method === 'upi' ? 'upi' : 'cash';
+  const reference = typeof body.reference === 'string' ? body.reference.trim() : '';
+  if (method === 'upi' && reference.length < 6) return c.json({ success: false, error: 'Enter the UTR number for a UPI payment.' }, 400);
+  try {
+    const result = await new DatabaseService(c.env).confirmCashPayment(orderId, c.get('user').id, method, reference || undefined);
+    return c.json({ success: true, message: result.duplicate ? 'Payment was already confirmed.' : 'Payment recorded and squad confirmed.', ...result });
+  } catch (error: any) {
+    return c.json({ success: false, error: error.message || 'Unable to record this collection.' }, 400);
+  }
+});

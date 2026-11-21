@@ -70,6 +70,7 @@ export default function DashboardSidebar({
     participant: { bg: '#F1F5F9', text: '#475569', border: '#CBD5E1' },
     volunteer: { bg: '#F3E8FF', text: '#9333EA', border: '#D8B4FE' },
     onboarder: { bg: '#DCFCE7', text: '#15803D', border: '#86EFAC' },
+    helpdesk: { bg: '#FFF7ED', text: '#C2410C', border: '#FDBA74' },
     coordinator: { bg: '#E0F2FE', text: '#0369A1', border: '#7DD3FC' },
     ambassador: { bg: '#FCE7F3', text: '#BE185D', border: '#F9A8D4' },
   };
@@ -431,6 +432,16 @@ export default function DashboardSidebar({
             {presentationNavBtn}
             {networkNavBtn}
 
+            <div className="dash-nav-group-label">Account</div>
+            {profileNavBtn}
+          </>
+        )}
+
+        {/* Helpdesk workspace */}
+        {user?.role === 'helpdesk' && (
+          <>
+            <div className="dash-nav-group-label">Squad support</div>
+            {renderSectionBtn('helpdesk', 'Accounts & payments', icons.collections)}
             <div className="dash-nav-group-label">Account</div>
             {profileNavBtn}
           </>

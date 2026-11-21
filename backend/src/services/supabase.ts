@@ -2065,6 +2065,63 @@ export class DatabaseService {
     return payment;
   }
 
+  async createHelpdeskPaymentLink(params: { tokenHash: string; teamId: string; orderId: string; createdBy: string; expiresAt: string }) {
+    this.assertCanExecute();
+    const record = { token_hash: params.tokenHash, team_id: params.teamId, order_id: params.orderId, created_by: params.createdBy, expires_at: params.expiresAt };
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('helpdesk_payment_links').insert(record).select('id, team_id, order_id, expires_at, created_at').single();
+      if (error) throw new Error(`Unable to save payment link: ${error.message}`);
+      return data;
+    }
+    const links = ((mockStorage as any).helpdeskPaymentLinks ||= []);
+    const link = { id: crypto.randomUUID(), ...record, revoked_at: null, created_at: new Date().toISOString() };
+    links.push(link);
+    return link;
+  }
+
+  async getHelpdeskPaymentLink(tokenHash: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('helpdesk_payment_links')
+        .select('id, team_id, order_id, expires_at, revoked_at').eq('token_hash', tokenHash).maybeSingle();
+      if (error) throw new Error(`Unable to look up payment link: ${error.message}`);
+      return data;
+    }
+    return (((mockStorage as any).helpdeskPaymentLinks || []) as any[]).find((link) => link.token_hash === tokenHash) || null;
+  }
+
+  async searchHelpdeskSquads(query: string, editionSlug: string, limit = 25) {
+    this.assertCanExecute();
+    const clean = query.trim();
+    if (this.isLive && this.client) {
+      let builder = this.client.from('teams').select(
+        'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, original_price, coupon_discount, amount_paid, created_at, participants(id, name, email, phone, is_captain), payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method, collection_reference)'
+      ).eq('edition_slug', editionSlug);
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clean)) builder = builder.eq('id', clean);
+      else if (/^VAYU\d{2}-SQ-\d+$/i.test(clean)) builder = builder.ilike('public_id', clean);
+      else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) builder = builder.ilike('captain_email', clean);
+      else if (/^[+\d\s()-]{7,20}$/.test(clean)) builder = builder.eq('captain_phone', clean.replace(/\D/g, ''));
+      else {
+        const safe = clean.replace(/[%,()\\]/g, '').slice(0, 80);
+        builder = builder.ilike('team_name', `%${safe}%`);
+      }
+      const { data, error } = await builder.order('created_at', { ascending: false }).limit(limit);
+      if (error) throw new Error(`Unable to search squads: ${error.message}`);
+      return (data || []).map((team: any) => ({ ...team, payments: [...(team.payments || [])].sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || ''))) }));
+    }
+    const normalized = clean.toLowerCase();
+    return (mockStorage.teams as any[]).filter((team) => team.edition_slug === editionSlug && (
+      String(team.public_id || '').toLowerCase() === normalized ||
+      String(team.team_name || '').toLowerCase().includes(normalized) ||
+      String(team.captain_email || '').toLowerCase().includes(normalized) ||
+      String(team.captain_phone || '').replace(/\D/g, '').includes(clean.replace(/\D/g, ''))
+    )).slice(0, limit).map((team) => ({
+      ...team,
+      participants: (mockStorage.participants as any[]).filter((participant) => participant.team_id === team.id).map((participant) => ({ id: participant.id, name: participant.name, email: participant.email, phone: participant.phone, is_captain: participant.is_captain })),
+      payments: (mockStorage.payments as any[]).filter((payment) => payment.team_id === team.id).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))),
+    }));
+  }
+
   async confirmCashPayment(orderId: string, confirmedBy: string, method: 'cash' | 'upi' = 'cash', reference?: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {

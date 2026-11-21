@@ -36,6 +36,7 @@ import StaffOverview from './dashboard/sidebar/StaffOverview';
 import OnboarderDesk from './dashboard/sidebar/OnboarderDesk';
 import OnboarderOverview from './dashboard/sidebar/OnboarderOverview';
 import OnboarderPaymentDesk from './dashboard/sidebar/OnboarderPaymentDesk';
+import HelpdeskWorkspace from './dashboard/sidebar/HelpdeskWorkspace';
 import VisitorDesk from './dashboard/sidebar/VisitorDesk';
 import { OnboarderVisitorCollections, OnboarderVisitorList } from './dashboard/sidebar/VisitorReports';
 import ProfileWorkspace from './dashboard/sidebar/ProfileWorkspace';
@@ -73,6 +74,7 @@ const ALL_DASHBOARD_TABS: DashboardTab[] = [
   'onboarderVisitors',
   'onboarderVisitorList',
   'onboarderCollections',
+  'helpdesk',
   'coordinator',
   'coordinatorTasks',
   'coordinatorIncidents',
@@ -86,6 +88,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   mentor: ['profile', 'mentor', 'mentorTeams', 'mentorTickets', 'presentation', 'network'],
   volunteer: ['profile', 'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
   onboarder: ['profile', 'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
+  helpdesk: ['profile', 'helpdesk'],
   coordinator: ['profile', 'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
   ambassador: ['profile'],
   super_admin: [
@@ -121,6 +124,7 @@ export const getDefaultTabForRole = (role?: string): DashboardTab => {
   if (role === 'mentor') return 'mentor';
   if (role === 'volunteer') return 'volunteer';
   if (role === 'onboarder') return 'onboarderOverview';
+  if (role === 'helpdesk') return 'helpdesk';
   if (role === 'coordinator') return 'coordinator';
   if (role === 'ambassador') return 'profile';
   if (isAdminRole(role)) return 'admin';
@@ -1212,6 +1216,7 @@ export default function DashboardApp() {
           {effectiveTab === 'onboarderVisitors' && isTabAllowedForRole(user?.role, 'onboarderVisitors') && <VisitorDesk apiBase={apiBase} token={token} />}
           {effectiveTab === 'onboarderVisitorList' && isTabAllowedForRole(user?.role, 'onboarderVisitorList') && <OnboarderVisitorList apiBase={apiBase} token={token} />}
           {effectiveTab === 'onboarderCollections' && isTabAllowedForRole(user?.role, 'onboarderCollections') && <OnboarderVisitorCollections apiBase={apiBase} token={token} />}
+          {effectiveTab === 'helpdesk' && isTabAllowedForRole(user?.role, 'helpdesk') && <HelpdeskWorkspace apiBase={apiBase} token={token} />}
 
           {effectiveTab === 'coordinator' && isTabAllowedForRole(user?.role, 'coordinator') && <CoordinatorDesk apiBase={apiBase} token={token} view="overview" />}
           {effectiveTab === 'coordinatorTasks' && isTabAllowedForRole(user?.role, 'coordinatorTasks') && <CoordinatorDesk apiBase={apiBase} token={token} view="tasks" />}

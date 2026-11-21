@@ -1,0 +1,34 @@
+---
+import Layout from '../layouts/Layout.astro';
+import HelpdeskPaymentPage from '../components/HelpdeskPaymentPage';
+---
+<Layout title="Secure Squad Payment | VAYUTHON" description="Complete your squad registration payment securely." noindex={true} privatePage={true}>
+  <HelpdeskPaymentPage client:only="react" />
+</Layout>
+
+<style is:global>
+  .helpdesk-payment-page { min-height: 72vh; display: grid; place-items: center; padding: 44px 20px; background: #f8fafc; }
+  .helpdesk-payment-card { width: min(100%, 520px); padding: clamp(22px, 5vw, 38px); border: 1px solid #cbd5e1; border-radius: 18px; background: #fff; box-shadow: 5px 5px 0 #0b0f19; }
+  .helpdesk-payment-brand { display: flex; align-items: center; gap: 10px; padding-bottom: 24px; border-bottom: 1px solid #e2e8f0; color: #0b0f19; font-weight: 900; letter-spacing: .04em; }
+  .helpdesk-brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #ff5500; color: #fff; font: 900 20px sans-serif; }
+  .helpdesk-payment-brand small { display: block; margin-top: 2px; color: #64748b; font: 700 9px 'JetBrains Mono', monospace; }
+  .helpdesk-payment-card h1 { margin: 5px 0 8px; color: #0b0f19; font-size: clamp(25px, 5vw, 32px); line-height: 1.15; }
+  .helpdesk-payment-eyebrow { margin: 26px 0 6px; color: #5145ff; font: 700 12px 'JetBrains Mono', monospace; letter-spacing: .08em; }
+  .helpdesk-payment-team { margin: 0; color: #64748b; font-size: 16px; }
+  .helpdesk-payment-total { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 24px 0 14px; padding: 18px; border: 1px solid #fed7aa; border-radius: 12px; background: #fff7ed; }
+  .helpdesk-payment-total span { color: #64748b; font-size: 13px; }
+  .helpdesk-payment-total strong { color: #0b0f19; font-size: 25px; }
+  .helpdesk-payment-secure { color: #475569; font-size: 13px; line-height: 1.65; }
+  .helpdesk-pay-button { width: 100%; margin-top: 12px; padding: 14px; color: #fff; background: #ff5500; border: 0; border-radius: 10px; box-shadow: 3px 3px 0 #0b0f19; font-weight: 800; cursor: pointer; }
+  .helpdesk-pay-button:disabled { opacity: .65; cursor: wait; }
+  .helpdesk-payment-refresh { width: 100%; margin-top: 12px; padding: 10px; color: #475569; border: 0; background: transparent; font-weight: 700; cursor: pointer; }
+  .helpdesk-payment-card footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 11px; line-height: 1.5; text-align: center; }
+  .helpdesk-payment-state { padding: 48px 0 30px; text-align: center; }
+  .helpdesk-payment-state p { color: #64748b; line-height: 1.6; }
+  .helpdesk-payment-check { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; color: #15803d; background: #dcfce7; font-size: 32px; font-weight: 900; }
+  .helpdesk-spinner { display: inline-block; width: 28px; height: 28px; border: 3px solid #fed7aa; border-top-color: #ff5500; border-radius: 50%; animation: helpdesk-spin .8s linear infinite; }
+  .helpdesk-payment-error, .helpdesk-payment-notice { padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+  .helpdesk-payment-error { color: #b91c1c; background: #fef2f2; }
+  .helpdesk-payment-notice { color: #166534; background: #f0fdf4; }
+  @keyframes helpdesk-spin { to { transform: rotate(360deg); } }
+</style>

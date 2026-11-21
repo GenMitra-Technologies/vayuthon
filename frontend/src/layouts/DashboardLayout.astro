@@ -323,6 +323,14 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
               </div>
             </button>
 
+            <!-- Helpdesk Tabs -->
+            <button id="dashDropdownHelpdeskBtn" type="button" data-tab="helpdesk" class="dash-dropdown-nav-btn" style="display: none;">
+              <div class="nav-btn-content">
+                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 10h8M8 14h5"/></svg>
+                <span>Squad Accounts &amp; Payments</span>
+              </div>
+            </button>
+
             <!-- Coordinator Tabs -->
             <button id="dashDropdownCoordinatorBtn" type="button" data-tab="coordinator" class="dash-dropdown-nav-btn" style="display: none;">
               <div class="nav-btn-content">
@@ -463,6 +471,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     const onboarderVisitorsBtn = document.getElementById('dashDropdownOnboarderVisitorsBtn');
     const onboarderVisitorListBtn = document.getElementById('dashDropdownOnboarderVisitorListBtn');
     const onboarderCollectionsBtn = document.getElementById('dashDropdownOnboarderCollectionsBtn');
+    const helpdeskBtn = document.getElementById('dashDropdownHelpdeskBtn');
 
     // Coordinator nav elements
     const coordinatorBtn = document.getElementById('dashDropdownCoordinatorBtn');
@@ -488,6 +497,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       mentor: { label: 'MENTOR', bg: '#FEF3C7', color: '#D97706', border: '#FDE68A' },
       volunteer: { label: 'VOLUNTEER', bg: '#F3E8FF', color: '#9333EA', border: '#D8B4FE' },
       onboarder: { label: 'ONBOARDER', bg: '#DCFCE7', color: '#15803D', border: '#86EFAC' },
+      helpdesk: { label: 'HELPDESK', bg: '#FFF7ED', color: '#C2410C', border: '#FDBA74' },
       coordinator: { label: 'COORDINATOR', bg: '#E0F2FE', color: '#0369A1', border: '#7DD3FC' },
       captain: { label: 'CAPTAIN', bg: '#FFF1EB', color: '#FF5500', border: '#FFD9CC' },
       participant: { label: 'BUILDER', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
@@ -511,6 +521,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       mentorBtn, mentorTeamsBtn, mentorTicketsBtn,
       volunteerBtn, volunteerScanBtn, volunteerRedeemBtn, volunteerVisitorsBtn, volunteerRosterBtn,
       onboarderOverviewBtn, onboarderBtn, onboarderPaymentsBtn, onboarderVisitorsBtn, onboarderVisitorListBtn, onboarderCollectionsBtn,
+      helpdeskBtn,
       coordinatorBtn, coordinatorTasksBtn, coordinatorIncidentsBtn, coordinatorContentBtn,
       adminBtn, presentationBtn, networkBtn, profileDropdownBtn
     ];
@@ -568,6 +579,8 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (volunteerRosterBtn) volunteerRosterBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
         if (networkBtn) networkBtn.style.display = 'flex';
+      } else if (role === 'helpdesk') {
+        if (helpdeskBtn) helpdeskBtn.style.display = 'flex';
       } else if (role === 'coordinator') {
         if (coordinatorBtn) coordinatorBtn.style.display = 'flex';
         if (coordinatorTasksBtn) coordinatorTasksBtn.style.display = 'flex';
