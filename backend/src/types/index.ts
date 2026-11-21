@@ -63,14 +63,22 @@ export function validateParticipantAffiliation(value: any, ctx: z.RefinementCtx)
 }
 export const ParticipantInputSchema = ParticipantBaseSchema.extend({ email: z.string().email('Invalid email address').toLowerCase().trim(), phone: z.string().min(10).max(15) }).superRefine(validateParticipantAffiliation).transform(normalizeAffiliation);
 
+// Browser attribution storage uses null for unavailable UTM values. Treat null
+// as absent so optional analytics metadata cannot reject an otherwise valid
+// squad registration.
+const OptionalAttributionString = (max: number) => z.preprocess(
+  (value) => value === null ? undefined : value,
+  z.string().trim().max(max).optional(),
+);
+
 export const AttributionInputSchema = z.object({
-  utmSource: z.string().trim().max(100).optional(),
-  utmMedium: z.string().trim().max(100).optional(),
-  utmCampaign: z.string().trim().max(100).optional(),
-  utmTerm: z.string().trim().max(100).optional(),
-  utmContent: z.string().trim().max(100).optional(),
-  referrer: z.string().trim().max(500).optional(),
-  landingPath: z.string().trim().max(250).optional(),
+  utmSource: OptionalAttributionString(100),
+  utmMedium: OptionalAttributionString(100),
+  utmCampaign: OptionalAttributionString(100),
+  utmTerm: OptionalAttributionString(100),
+  utmContent: OptionalAttributionString(100),
+  referrer: OptionalAttributionString(500),
+  landingPath: OptionalAttributionString(250),
   device: z.enum(['mobile', 'desktop', 'tablet', 'bot', 'unknown']).optional().default('unknown'),
 }).passthrough().optional();
 
