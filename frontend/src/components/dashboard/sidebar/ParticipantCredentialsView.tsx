@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { TeamData, AuthUser } from '../types';
+import { createCertificateSvg } from '../../../utils/certificate-svg';
 
 interface ParticipantCredentialsViewProps {
   apiBase: string;
@@ -34,21 +35,13 @@ export default function ParticipantCredentialsView({ apiBase, team, user }: Part
   }, [apiBase]);
 
   const handleDownloadSVG = (cred: any) => {
-    const xmlEntities: Record<string, string> = { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' };
-    const escapeXml = (value: unknown) => String(value ?? '').replace(/[<>&"']/g, (character) => xmlEntities[character]);
-    const svgData = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
-      <rect width="800" height="500" fill="#0B0F19" rx="16"/>
-      <rect x="20" y="20" width="760" height="460" fill="#FAFAFC" rx="12" stroke="#FF5500" stroke-width="3"/>
-      <text x="400" y="80" font-family="'Space Grotesk', sans-serif" font-size="28" font-weight="bold" text-anchor="middle" fill="#0B0F19">VAYUTHON 2026</text>
-      <text x="400" y="110" font-family="'JetBrains Mono', monospace" font-size="12" text-anchor="middle" fill="#FF5500">// OFFICIAL VERIFIABLE CREDENTIAL</text>
-      <text x="400" y="175" font-family="'Inter', sans-serif" font-size="14" text-anchor="middle" fill="#64748B">THIS IS PRESENTED TO</text>
-      <text x="400" y="225" font-family="'Space Grotesk', sans-serif" font-size="32" font-weight="bold" text-anchor="middle" fill="#0B0F19">${escapeXml(cred.recipient_name || user?.fullName)}</text>
-      <text x="400" y="265" font-family="'Inter', sans-serif" font-size="15" text-anchor="middle" fill="#475569">Squad: ${escapeXml(cred.squad_name || team?.teamName || 'Builder')} • ${escapeXml(cred.track || team?.solutionMedium?.toUpperCase() || 'Open Innovation')}</text>
-      <text x="400" y="315" font-family="'Space Grotesk', sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#D97706">${escapeXml(cred.award_title || 'Certificate of Achievement')}</text>
-      <line x1="80" y1="370" x2="720" y2="370" stroke="#CBD5E1" stroke-width="1"/>
-      <text x="100" y="415" font-family="'JetBrains Mono', monospace" font-size="11" fill="#64748B">ID: ${escapeXml(cred.id)}</text>
-      <text x="700" y="415" font-family="'JetBrains Mono', monospace" font-size="11" text-anchor="end" fill="#15803D">✓ VERIFIED BY VAYUTHON LEDGER</text>
-    </svg>`;
+    const verifyUrl = new URL(`/verify?id=${encodeURIComponent(cred.id)}`, window.location.origin).toString();
+    const svgData = createCertificateSvg({
+      ...cred,
+      recipient_name: cred.recipient_name || user?.fullName,
+      squad_name: cred.squad_name || team?.teamName,
+      track: cred.track || team?.solutionMedium?.toUpperCase(),
+    }, verifyUrl);
     const blob = new Blob([svgData], { type: 'image/svg+xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
