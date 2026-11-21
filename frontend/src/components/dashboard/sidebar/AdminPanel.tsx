@@ -441,11 +441,11 @@ export default function AdminPanel({
       subtitle: 'Manage presentation queues, live audience votes, and final presentation tracks.',
       showExport: false,
     },
-    conduct: { tag: 'CONFIDENTIAL · ORGANISER ONLY', title: 'Conduct Evaluation', subtitle: 'Internal conduct assessments and recognition. Technical judging remains separate.', showExport: false },
+    conduct: { tag: 'CONFIDENTIAL · ORGANISER ONLY', title: 'Conduct Scoring & Recognition', subtitle: 'Review conduct and fair-play scores across rounds, team standings, and individual recognition. Separate from technical project judging.', showExport: false },
     deliberation: {
-      tag: 'JURY ROUNDS & RESULTS',
-      title: 'Jury Rounds & Winners',
-      subtitle: 'Run floor evaluation, confirm finalists, score the final, and publish verified winners.',
+      tag: 'FINAL JUDGING & RESULTS',
+      title: 'Final Judging & Results',
+      subtitle: 'Manage jury rounds and deliberation, lock the official podium, and publish the verified winners.',
       showExport: false,
     },
     redemptions: {

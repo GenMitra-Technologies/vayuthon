@@ -1525,7 +1525,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
 
       {panelTab === 'podium' && <div>
             <div role="note" style={{ margin: '0 0 12px', padding: '12px 14px', border: '1px solid #FCD34D', borderRadius: '9px', background: '#FFFBEB', color: '#78350F', fontSize: '12px', lineHeight: 1.55 }}>
-              <strong>Publish the official podium first.</strong> Confirm and publish winners in <a href="/dashboard#admin/deliberation" style={{ color: '#92400E', fontWeight: 800, textDecoration: 'underline' }}>Jury Rounds & Winners</a>. Certificate issuance stays blocked until the published results are available.
+              <strong>Publish the official podium first.</strong> Confirm and publish winners in <a href="/dashboard#admin/deliberation" style={{ color: '#92400E', fontWeight: 800, textDecoration: 'underline' }}>Final Judging & Results</a>. Certificate issuance stays blocked until the published results are available.
             </div>
             {/* Verifiable Credentials Generation */}
             <div style={{ background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '10px', padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>

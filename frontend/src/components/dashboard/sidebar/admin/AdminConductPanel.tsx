@@ -265,7 +265,7 @@ export default function AdminConductPanel({
       <div
         className="conduct-tabs"
         role="tablist"
-        aria-label="Conduct evaluation sections"
+        aria-label="Conduct scoring and recognition sections"
       >
         {tabs.map(([id, label], index) => (
           <button
