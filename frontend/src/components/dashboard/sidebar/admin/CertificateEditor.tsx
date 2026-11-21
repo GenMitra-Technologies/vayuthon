@@ -39,6 +39,9 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
   const [saving, setSaving] = useState(false);
   const [selectedKey, setSelectedKey] = useState('text:name');
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
+  const [showSafeArea, setShowSafeArea] = useState(true);
+  const [includeBleed, setIncludeBleed] = useState(true);
+  const [includeCropMarks, setIncludeCropMarks] = useState(true);
   const [openSections, setOpenSections] = useState({ layer: true, theme: true, colors: false, artwork: false });
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [dragMode, setDragMode] = useState<'move' | 'resize'>('move');
@@ -254,6 +257,61 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     ? { id: 'VAYU-2026-W1-DEMO', recipient_name: 'Aarav Kumar', award_title: '1st Place Winner · Grand Prize', track: 'Open Innovation', squad_name: 'The Builders', role: 'winner' }
     : { id: 'VAYU-2026-DEMO', recipient_name: 'Aarav Kumar', award_title: 'Official Participant & Solution Builder', track: 'Open Innovation', squad_name: 'The Builders', role: 'participant' };
   const preview = useMemo(() => createCertificateSvg(previewCredential, new URL(`/verify?id=${previewCredential.id}`, currentOrigin).toString(), template), [template, currentOrigin, activeRole]);
+  const createPrintSvg = (colorMode: 'rgb' | 'cmyk' = 'rgb') => createCertificateSvg(
+    previewCredential,
+    new URL(`/verify?id=${previewCredential.id}`, currentOrigin).toString(),
+    templateRef.current,
+    { printReady: true, bleed: includeBleed, cropMarks: includeCropMarks, colorMode },
+  );
+  const downloadPrintSvg = () => {
+    const blob = new Blob([createPrintSvg()], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `VAYUTHON-${activeRole}-certificate-print-3508x2480.svg`;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const downloadCmykSvg = () => {
+    const blob = new Blob([createPrintSvg('cmyk')], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `VAYUTHON-${activeRole}-certificate-print-CMYK.svg`;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const downloadOnlinePng = () => {
+    const sourceUrl = URL.createObjectURL(new Blob([preview], { type: 'image/svg+xml;charset=utf-8' }));
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200; canvas.height = 850;
+      canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(sourceUrl);
+      canvas.toBlob(blob => {
+        if (!blob) { setMessage('Could not create the online PNG preview.'); return; }
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `VAYUTHON-${activeRole}-certificate-online-1200x850.png`;
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }, 'image/png');
+    };
+    image.onerror = () => { URL.revokeObjectURL(sourceUrl); setMessage('Could not render the online PNG. Check that imported artwork is valid.'); };
+    image.src = sourceUrl;
+  };
+  const printPdf = () => {
+    const popup = window.open('', '_blank');
+    if (!popup) { setMessage('Allow pop-ups to open the print dialog, then choose Save as PDF.'); return; }
+    const pad = includeCropMarks ? 40 : includeBleed ? 12 : 0;
+    const pageWidthMm = ((1200 + pad * 2) * 297 / 1200).toFixed(2);
+    const pageHeightMm = ((850 + pad * 2) * 210 / 850).toFixed(2);
+    popup.document.open();
+    popup.document.write(`<!doctype html><html><head><title>VAYUTHON ${activeRole} certificate</title><style>@page{size:${pageWidthMm}mm ${pageHeightMm}mm;margin:0}html,body{width:100%;height:100%;margin:0}svg{display:block;width:100%;height:100%}</style></head><body>${createPrintSvg()}<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250))<\/script></body></html>`);
+    popup.document.close();
+  };
   const textBox = (item: CertificateTemplate['elements'][number]) => {
     const sample = (item.text || '').replace(/\{\{\s*(name|award|track|squad|id|date|edition|verifyUrl)\s*\}\}/gi, (_token, field: string) => ({ name: 'Aarav Kumar', award: 'Official Participant & Solution Builder', track: 'Open Innovation', squad: 'The Builders', id: 'VAYU-2026-DEMO', date: '19 December 2026', edition: '2026', verifyUrl: 'https://vayuthon.in/verify?id=VAYU-2026-DEMO' } as Record<string, string>)[field.toLowerCase()] || '');
     return certificateLayerBox(item, sample || defaultsByKey[item.key]?.text || '');
@@ -290,6 +348,18 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
       <span>{activeRole === 'winner' ? 'Issued to official podium winners with their rank and prize.' : 'Issued to eligible builders outside the official podium.'}</span>
     </div>
 
+    <div className="certificate-editor__print-tools" aria-label="Print setup">
+      <strong>PRINT SETUP</strong>
+      <label><input type="checkbox" checked={showSafeArea} onChange={event => setShowSafeArea(event.target.checked)} /> Show 10 mm safe area</label>
+      <label><input type="checkbox" checked={includeBleed} onChange={event => setIncludeBleed(event.target.checked)} /> 3 mm bleed</label>
+      <label><input type="checkbox" checked={includeCropMarks} onChange={event => setIncludeCropMarks(event.target.checked)} /> Crop marks</label>
+      <button type="button" className="certificate-editor__print-action" onClick={downloadOnlinePng}>Download online PNG · 1200 × 850</button>
+      <button type="button" className="certificate-editor__print-action" onClick={downloadPrintSvg}>Download print SVG · 3508 × 2480</button>
+      <button type="button" className="certificate-editor__print-action" onClick={downloadCmykSvg}>Download CMYK SVG</button>
+      <button type="button" className="certificate-editor__print-action" onClick={printPdf}>Print / Save PDF · RGB</button>
+      <small>CMYK SVG encodes vector colors as device-CMYK; imported PNG artwork and browser PDFs keep RGB. Use a CMYK-aware print app and the profile requested by your printer.</small>
+    </div>
+
     <div className={`certificate-editor__workspace ${inspectorCollapsed ? 'certificate-editor__workspace--collapsed' : ''}`}>
       <div className="certificate-editor__canvas-column">
         <div className="certificate-editor__toolbar">
@@ -308,11 +378,12 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
             {selected && <button type="button" aria-pressed={!!selected.autoExpand} title="Let this text box grow to fit its content" className={`certificate-editor__tool-button ${selected.autoExpand ? 'is-active' : ''}`} onClick={() => updateElement({ autoExpand: !selected.autoExpand })}><span className="certificate-editor__tool-icon">↕</span><span>Auto fit</span></button>}
             <button type="button" aria-expanded={!inspectorCollapsed} aria-controls="certificate-editor-inspector" title={inspectorCollapsed ? 'Show settings panel' : 'Hide settings panel'} className="certificate-editor__tool-button" onClick={() => setInspectorCollapsed(value => !value)}><span className="certificate-editor__tool-icon">{inspectorCollapsed ? '‹' : '›'}</span><span>{inspectorCollapsed ? 'Show settings' : 'Hide settings'}</span></button>
           </div>
-          <span className="certificate-editor__canvas-size">Canvas&nbsp; 1200 × 850</span>
+          <span className="certificate-editor__canvas-size">Master&nbsp; 3508 × 2480 px · A4 landscape</span>
         </div>
         <div className="certificate-editor__stage">
           <svg viewBox="0 0 1200 850" onMouseMove={event => { if (dragKey) move(event, dragKey); }} onMouseUp={endDrag} onMouseLeave={endDrag}>
             <image href={`data:image/svg+xml,${encodeURIComponent(preview)}`} width="1200" height="850" />
+            {showSafeArea && <rect x="41" y="41" width="1118" height="768" className="certificate-editor__safe-area" aria-label="10 millimetre print-safe area" />}
             {template.elements.map(item => { const box = textBox(item); return <rect key={item.key} {...box} className={selectedKey === `text:${item.key}` ? 'is-selected' : ''} onMouseDown={event => beginDrag(event, `text:${item.key}`, item.x, item.y)} />; })}
             {(template.images || []).map(item => <rect key={item.key} x={item.x} y={item.y} width={item.width} height={item.height} className={selectedKey === `image:${item.key}` ? 'is-selected' : ''} onMouseDown={event => beginDrag(event, `image:${item.key}`, item.x, item.y)} />)}
             {template.qrCode?.enabled && <rect x={template.qrCode.x} y={template.qrCode.y} width={template.qrCode.size} height={template.qrCode.size} className={selectedKey === 'qr:verify' ? 'is-selected' : ''} onMouseDown={event => beginDrag(event, 'qr:verify', template.qrCode!.x, template.qrCode!.y)} />}

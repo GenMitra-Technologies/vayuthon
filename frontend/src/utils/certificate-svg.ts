@@ -35,6 +35,13 @@ export interface CertificateTemplateSet {
   winner: CertificateTemplate;
 }
 
+export interface CertificateExportOptions {
+  printReady?: boolean;
+  bleed?: boolean;
+  cropMarks?: boolean;
+  colorMode?: 'rgb' | 'cmyk';
+}
+
 export function resolveCertificateTemplate(template: CertificateTemplate | CertificateTemplateSet | undefined, role?: string | null): CertificateTemplate | undefined {
   if (!template) return undefined;
   if ('participant' in template && 'winner' in template) return template[role === 'winner' ? 'winner' : 'participant'];
@@ -117,7 +124,38 @@ export function certificateLayerBox(item: CertificateTemplate['elements'][number
   return { x: item.align === 'middle' ? x - width / 2 : item.align === 'end' ? x - width : x, y: top, width, height };
 }
 
-export function createCertificateSvg(credential: CertificateData, verifyUrl: string, template?: CertificateTemplate | CertificateTemplateSet) {
+function prepareCertificateExport(svg: string, template: CertificateTemplate | undefined, options?: CertificateExportOptions) {
+  if (!options?.printReady) return svg;
+  const bleed = !!options.bleed;
+  const cropMarks = !!options.cropMarks;
+  const pad = cropMarks ? 40 : (bleed ? 12 : 0);
+  const viewX = -pad; const viewY = -pad;
+  const viewWidth = 1200 + pad * 2; const viewHeight = 850 + pad * 2;
+  const width = Math.round(viewWidth * (3508 / 1200));
+  const height = Math.round(viewHeight * (2480 / 850));
+  const frame = template?.frame || '#101d30';
+  const bleedRect = bleed ? `<rect x="-12" y="-12" width="1224" height="874" fill="${escapeXml(frame)}"/>` : '';
+  const marks = cropMarks ? [
+    `M-32 0h20 M-32 850h20 M1200 0h20 M1200 850h20`,
+    `M0 -32v20 M1200 -32v20 M0 850v20 M1200 850v20`,
+  ].map(d => `<path d="${d}" stroke="#111827" stroke-width="1" fill="none"/>`).join('') : '';
+  const inner = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+  const prepared = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${viewX} ${viewY} ${viewWidth} ${viewHeight}" role="img"><rect x="${viewX}" y="${viewY}" width="${viewWidth}" height="${viewHeight}" fill="#ffffff"/>${bleedRect}<g>${inner}</g>${marks}</svg>`;
+  if (options.colorMode !== 'cmyk') return prepared;
+  return prepared.replace(/\b(fill|stroke|stop-color|flood-color|lighting-color|color)="(#[0-9a-f]{6})"/gi, (_match, property: string, hex: string) => {
+    const red = parseInt(hex.slice(1, 3), 16) / 255;
+    const green = parseInt(hex.slice(3, 5), 16) / 255;
+    const blue = parseInt(hex.slice(5, 7), 16) / 255;
+    const black = 1 - Math.max(red, green, blue);
+    const cyan = black === 1 ? 0 : (1 - red - black) / (1 - black);
+    const magenta = black === 1 ? 0 : (1 - green - black) / (1 - black);
+    const yellow = black === 1 ? 0 : (1 - blue - black) / (1 - black);
+    const deviceColor = `device-cmyk(${[cyan, magenta, yellow, black].map(value => Math.max(0, Math.min(1, value)).toFixed(4)).join(' ')})`;
+    return `${property}="${hex}" style="${property}:${deviceColor}"`;
+  });
+}
+
+export function createCertificateSvg(credential: CertificateData, verifyUrl: string, template?: CertificateTemplate | CertificateTemplateSet, exportOptions?: CertificateExportOptions) {
   template = resolveCertificateTemplate(template, credential.role);
   const edition = credential.edition_slug || '2026';
   const name = credential.recipient_name || 'VAYUTHON Builder';
@@ -201,10 +239,11 @@ export function createCertificateSvg(credential: CertificateData, verifyUrl: str
       : template.borderStyle === 'single'
         ? `<rect x="25" y="25" width="1150" height="800" fill="${escapeXml(template.paper)}" stroke="${escapeXml(template.accent)}" stroke-width="5"/>`
         : `<rect x="25" y="25" width="1150" height="800" fill="${escapeXml(template.paper)}" stroke="${escapeXml(template.accent)}" stroke-width="4"/><rect x="45" y="45" width="1110" height="760" fill="none" stroke="${escapeXml(template.accent)}" stroke-width="1"/>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850" role="img"><defs>${textClips}</defs><rect width="1200" height="850" fill="${escapeXml(frame)}"/>${border}${image}${imageLayers}${qrElement}${elements}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850" role="img"><defs>${textClips}</defs><rect width="1200" height="850" fill="${escapeXml(frame)}"/>${border}${image}${imageLayers}${qrElement}${elements}</svg>`;
+    return prepareCertificateExport(svg, template, exportOptions);
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850" role="img" aria-labelledby="title description">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850" role="img" aria-labelledby="title description">
   <title id="title">VAYUTHON Certificate for ${escapeXml(name)}</title>
   <desc id="description">${escapeXml(certificateTitle)} for ${escapeXml(name)}. ${escapeXml(award)} certificate issued by GenMitra Innovations LLP.</desc>
   <defs>
@@ -243,4 +282,5 @@ export function createCertificateSvg(credential: CertificateData, verifyUrl: str
   <text x="600" y="755" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="1" fill="#596678">CREDENTIAL ID  ·  ${escapeXml(credential.id)}</text>
   <text x="600" y="779" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#87909b">Verify this certificate at  ${escapeXml(resolvedVerifyUrl)}</text>
 </svg>`;
+  return prepareCertificateExport(svg, undefined, exportOptions);
 }
