@@ -341,14 +341,17 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
 
   return <section className="certificate-editor">
     <header className="certificate-editor__header">
-      <div><div className="certificate-editor__eyebrow">// CERTIFICATE DESIGN STUDIO</div><h3>Design your certificate</h3><p>Drag elements on the canvas. Select a layer to edit its content, layout, and appearance.</p></div>
+      <div><div className="certificate-editor__eyebrow">// CERTIFICATE DESIGN STUDIO</div><h3>Certificate of Achievement &amp; Participation</h3><p>Create the participant and winner designs here. Choose a certificate type, then arrange and style its content directly on the canvas.</p></div>
       <button className="certificate-editor__save" type="button" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save design'}</button>
     </header>
 
-    <div className="dashboard-tab-row certificate-editor__role-tabs" role="tablist" aria-label="Certificate type">
-      <button type="button" role="tab" aria-selected={activeRole === 'participant'} className="btn-builder-white" onClick={() => selectRole('participant')}>Participant certificate</button>
-      <button type="button" role="tab" aria-selected={activeRole === 'winner'} className="btn-builder-white" onClick={() => selectRole('winner')}>Winner certificate</button>
-      <span>{activeRole === 'winner' ? 'Issued to official podium winners with their rank and prize.' : 'Issued to eligible builders outside the official podium.'}</span>
+    <div className="certificate-editor__role-tabs" role="tablist" aria-label="Certificate type">
+      <button type="button" role="tab" aria-selected={activeRole === 'participant'} onClick={() => selectRole('participant')}>
+        <span className="certificate-editor__role-icon" aria-hidden="true">◎</span><span className="certificate-editor__role-copy"><strong>Participation</strong><small>For eligible builders who are not on the official podium.</small></span><span className="certificate-editor__role-check" aria-hidden="true">{activeRole === 'participant' ? '✓' : ''}</span>
+      </button>
+      <button type="button" role="tab" aria-selected={activeRole === 'winner'} onClick={() => selectRole('winner')}>
+        <span className="certificate-editor__role-icon" aria-hidden="true">★</span><span className="certificate-editor__role-copy"><strong>Achievement</strong><small>For published podium winners; includes their rank and prize.</small></span><span className="certificate-editor__role-check" aria-hidden="true">{activeRole === 'winner' ? '✓' : ''}</span>
+      </button>
     </div>
 
     <div className="certificate-editor__print-tools" aria-label="Print setup">

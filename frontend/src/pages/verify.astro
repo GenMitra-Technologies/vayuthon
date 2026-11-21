@@ -54,28 +54,9 @@ import Layout from '../layouts/Layout.astro';
             </div>
           </div>
 
-          <!-- Main Certificate Body -->
-          <div style="text-align: center; padding: 20px 0;">
-            <div style="font-family: 'Space Grotesk', sans-serif; font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: #94A3B8; margin-bottom: 8px;">
-              This is proudly presented to
-            </div>
-            <h2 id="recipient-name" class="verify-recipient-name" style="font-family: 'Space Grotesk', sans-serif; font-weight: 800; color: #0B0F19; margin: 0 0 10px;">
-              Builder Name
-            </h2>
-            <div id="squad-info" style="font-size: 15px; color: #475569; margin-bottom: 20px;">
-              Track <strong id="squad-name" style="color: #0F172A;">Squad Name</strong>
-            </div>
-
-            <p style="font-size: 14px; color: #334155; max-width: 580px; margin: 0 auto 28px; line-height: 1.6;">
-              for outstanding engineering, design excellence, and innovative problem solving during the 24-hour sprint at VAYUTHON 2026.
-            </p>
-
-            <div style="display: inline-block; padding: 12px 24px; background: #FFF7ED; border: 1.5px solid #FFEDD5; border-radius: 12px; margin-bottom: 24px;">
-              <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #EA580C; font-weight: 800; text-transform: uppercase;">AWARD & RECOGNITION</div>
-              <div id="award-title" style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 800; color: #9A3412; margin-top: 2px;">
-                Official Participant & Solution Builder
-              </div>
-            </div>
+          <!-- Render the saved design used by certificate downloads. -->
+          <div class="verify-certificate-preview">
+            <img id="certificate-artwork" alt="Issued VAYUTHON certificate" />
           </div>
 
           <!-- Cryptographic Metadata Footer -->
@@ -94,7 +75,7 @@ import Layout from '../layouts/Layout.astro';
 
             <div style="display: flex; gap: 10px;">
               <button id="download-cert-btn" type="button" style="padding: 8px 16px; background: #0B0F19; color: #FFF; border: none; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 2px 2px 0 #FF5500;">
-                Download SVG Badge
+                Download certificate SVG
               </button>
             </div>
           </div>
@@ -132,6 +113,8 @@ import Layout from '../layouts/Layout.astro';
       background: #FFFFFF;
       box-shadow: 5px 5px 0 #0B0F19;
     }
+    .verify-certificate-preview { overflow: hidden; margin: 0 0 24px; border: 1px solid #E2E8F0; border-radius: 10px; background: #F8FAFC; box-shadow: 0 8px 24px rgb(15 23 42 / 8%); }
+    .verify-certificate-preview img { display: block; width: 100%; height: auto; }
     .verify-lookup-fields {
       display: flex;
       width: min(100%, 440px);
@@ -195,9 +178,7 @@ import Layout from '../layouts/Layout.astro';
             const cred = data.credential;
             byId('credential-content').style.display = 'block';
             byId('cert-id').textContent = certId;
-            byId('recipient-name').textContent = cred.recipient_name;
-            byId('squad-name').textContent = cred.track || 'Open Innovation';
-            byId('award-title').textContent = cred.award_title || 'Official Participant';
+            byId('cert-role').textContent = cred.role === 'winner' ? 'OFFICIAL ACHIEVEMENT CREDENTIAL' : 'OFFICIAL PARTICIPATION CREDENTIAL';
             byId('cert-hash').textContent = 'Verified';
             byId('issue-date').textContent = new Date(cred.issued_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
@@ -214,6 +195,18 @@ import Layout from '../layouts/Layout.astro';
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
               });
             };
+            fetch('/api/config').then(response => response.json()).then(config => {
+              const verificationUrl = new URL(`/verify?id=${encodeURIComponent(certId)}`, window.location.origin).toString();
+              const svgData = createCertificateSvg({ ...cred, id: certId }, verificationUrl, config.config?.certificateTemplate);
+              const artwork = byId<HTMLImageElement>('certificate-artwork');
+              const previousUrl = artwork.dataset.objectUrl;
+              if (previousUrl) URL.revokeObjectURL(previousUrl);
+              const imageUrl = URL.createObjectURL(new Blob([svgData], { type: 'image/svg+xml' }));
+              artwork.dataset.objectUrl = imageUrl;
+              artwork.src = imageUrl;
+            }).catch(() => {
+              byId('credential-error').style.display = 'block';
+            });
           } else {
             byId('credential-error').style.display = 'block';
           }
