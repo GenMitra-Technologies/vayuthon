@@ -542,7 +542,7 @@ export default function DashboardApp() {
 
   useEffect(() => {
     if (!token || !isAdminRole(user?.role) || activeTab !== 'admin') return;
-    if (adminSubView === 'squads' && adminRegistrations.length === 0) {
+    if ((adminSubView === 'squads' || adminSubView === 'users') && adminRegistrations.length === 0) {
       fetchAdminRegistrations(token);
     }
     if (user?.role === 'super_admin' && adminSubView === 'users' && adminUsers.length === 0) {

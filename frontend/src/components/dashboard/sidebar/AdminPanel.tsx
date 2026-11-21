@@ -97,6 +97,7 @@ export default function AdminPanel({
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchUser, setSearchUser] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [collapsedUserTeams, setCollapsedUserTeams] = useState<Set<string>>(() => new Set());
   const [viewingTeamId, setViewingTeamId] = useState<string | null>(null);
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
@@ -191,6 +192,39 @@ export default function AdminPanel({
     const matchesRole = roleFilter === 'all' || (u.role || '').toLowerCase() === roleFilter;
 
     return matchesSearch && matchesRole;
+  });
+
+  const teamsByUserEmail = new Map<string, SquadRegistration>();
+  adminRegistrations.forEach((team) => {
+    (team.participants || []).forEach((participant: any) => {
+      if (participant.email) teamsByUserEmail.set(participant.email.toLowerCase(), team);
+    });
+    if (team.captain?.email) teamsByUserEmail.set(team.captain.email.toLowerCase(), team);
+  });
+  const userGroups = new Map<string, { key: string; title?: string; team: SquadRegistration | null; users: any[] }>();
+  filteredUsers.forEach((u) => {
+    const role = (u.role || 'participant').toLowerCase();
+    const team = u.email ? teamsByUserEmail.get(u.email.toLowerCase()) || null : null;
+    const staffGroup = role === 'admin' || role === 'super_admin'
+      ? { key: 'staff:admins', title: 'Admins & Super Admins' }
+      : role === 'judge'
+        ? { key: 'staff:judges', title: 'Judges' }
+        : role === 'coordinator'
+          ? { key: 'staff:coordinators', title: 'Coordinators' }
+          : role !== 'captain' && role !== 'participant'
+            ? { key: `staff:${role}`, title: `${role.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}s` }
+            : null;
+    const standaloneParticipant = !team && (role === 'captain' || role === 'participant');
+    const key = standaloneParticipant
+      ? `individual-top:${u.id}`
+      : staffGroup?.key || (team ? `team:${team.id}` : `user:${u.id}`);
+    const group = userGroups.get(key) || { key, title: staffGroup?.title || (team ? team.teamName : undefined), team, users: [] };
+    group.users.push(u);
+    userGroups.set(key, group);
+  });
+  const groupedUsers = [...userGroups.values()].sort((a, b) => {
+    const order = (group: typeof a) => group.key.startsWith('individual-top:') ? 0 : group.key.startsWith('team:') ? 1 : group.key.startsWith('staff:') ? 2 : 3;
+    return order(a) - order(b);
   });
 
   const handleExportCsv = async () => {
@@ -1406,7 +1440,28 @@ export default function AdminPanel({
                       </td>
                     </tr>
                   ) : (
-                    filteredUsers.map((u) => {
+                    groupedUsers.flatMap(({ key, title, users }) => [
+                      ...(title ? [
+                        <tr key={`group-heading:${key}`} style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                          <td colSpan={5} style={{ padding: 0 }}>
+                            <button
+                              type="button"
+                              aria-expanded={!collapsedUserTeams.has(key)}
+                              onClick={() => setCollapsedUserTeams((current) => {
+                                const next = new Set(current);
+                                if (next.has(key)) next.delete(key);
+                                else next.add(key);
+                                return next;
+                              })}
+                              style={{ width: '100%', padding: '9px 14px', border: 0, background: 'transparent', color: '#0B0F19', fontSize: '11px', fontWeight: 800, textAlign: 'left', cursor: 'pointer' }}
+                            >
+                              <span aria-hidden="true" style={{ display: 'inline-block', width: 16, color: '#64748B' }}>{collapsedUserTeams.has(key) ? '▸' : '▾'}</span>
+                              {title} <span style={{ color: '#64748B', fontWeight: 600 }}>· {users.length} account{users.length === 1 ? '' : 's'}</span>
+                            </button>
+                          </td>
+                        </tr>,
+                      ] : []),
+                      ...((title && collapsedUserTeams.has(key)) ? [] : users.map((u) => {
                       const col = roleColors[u.role] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
                       return (
                         <tr key={u.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
@@ -1489,7 +1544,8 @@ export default function AdminPanel({
                           </td>
                         </tr>
                       );
-                    })
+                    })),
+                    ])
                   )}
                 </tbody>
               </table>
