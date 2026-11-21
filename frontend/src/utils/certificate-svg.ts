@@ -1,3 +1,5 @@
+import QRCode from 'qrcode';
+
 export interface CertificateData {
   id: string;
   recipient_name?: string | null;
@@ -6,7 +8,66 @@ export interface CertificateData {
   award_title?: string | null;
   edition_slug?: string | null;
   issued_at?: string | null;
+  role?: 'winner' | 'participant' | string | null;
 }
+
+export interface CertificateTemplate {
+  title: string;
+  subtitle: string;
+  description: string;
+  issuer: string;
+  primary: string;
+  accent: string;
+  paper: string;
+  frame?: string;
+  themeId?: string;
+  borderStyle?: 'double' | 'single' | 'minimal';
+  backgroundImage?: string;
+  backgroundMode?: 'overlay' | 'template';
+  backgroundImageRect?: { x: number; y: number; width: number; height: number; opacity: number };
+  images?: Array<{ key: string; label: string; kind: 'logo' | 'sponsor'; src: string; x: number; y: number; width: number; height: number; opacity: number }>;
+  qrCode?: { enabled: boolean; x: number; y: number; size: number; color: string; background: string; caption: boolean };
+  elements: Array<{ key: string; text?: string; x: number; y: number; size: number; width?: number; height?: number; autoExpand?: boolean; align: 'start' | 'middle' | 'end'; color?: string; fontFamily?: string; weight?: '400' | '700'; italic?: boolean; rotation?: number; letterSpacing?: number; lineHeight?: number; opacity?: number }>;
+}
+
+export interface CertificateTemplateSet {
+  participant: CertificateTemplate;
+  winner: CertificateTemplate;
+}
+
+export function resolveCertificateTemplate(template: CertificateTemplate | CertificateTemplateSet | undefined, role?: string | null): CertificateTemplate | undefined {
+  if (!template) return undefined;
+  if ('participant' in template && 'winner' in template) return template[role === 'winner' ? 'winner' : 'participant'];
+  if (role === 'winner') return {
+    ...template,
+    title: 'Certificate of Achievement',
+    subtitle: 'AWARDED FOR OUTSTANDING PERFORMANCE',
+    description: 'In recognition of an exceptional solution and a top-place finish at VAYUTHON.',
+    elements: template.elements.map(item => item.key === 'title'
+      ? { ...item, text: 'Certificate of Achievement' }
+      : item.key === 'subtitle' ? { ...item, text: 'AWARDED FOR OUTSTANDING PERFORMANCE' }
+        : item.key === 'description' ? { ...item, text: 'In recognition of an exceptional solution and a top-place finish at VAYUTHON.' } : item),
+  };
+  return template;
+}
+
+export const defaultCertificateTemplate: CertificateTemplate = {
+  title: 'Certificate of Participation', subtitle: 'PROUDLY PRESENTED TO',
+  description: 'For creativity, collaboration, and engineering excellence at the 24-hour build sprint.',
+  issuer: 'GenMitra Innovations LLP', primary: '#14243a', accent: '#a9823e', paper: '#fffefa', frame: '#101d30', themeId: 'vayuthon-classic', borderStyle: 'double',
+  elements: [
+    { key: 'brand', text: 'VAYUTHON', x: 600, y: 177, size: 27, width: 900, height: 42, align: 'middle', weight: '700' },
+    { key: 'edition', text: 'OPEN INNOVATION HACKATHON · {{edition}}', x: 600, y: 202, size: 10, width: 1000, height: 28, align: 'middle', weight: '700' },
+    { key: 'title', text: 'Certificate of Participation', x: 600, y: 278, size: 25, width: 900, height: 56, align: 'middle', italic: true },
+    { key: 'subtitle', text: 'PROUDLY PRESENTED TO', x: 600, y: 322, size: 11, width: 1000, height: 32, align: 'middle', weight: '700' },
+    { key: 'name', text: '{{name}}', x: 600, y: 395, size: 56, width: 1000, height: 65, align: 'middle', weight: '700' },
+    { key: 'award', text: '{{award}}', x: 600, y: 459, size: 20, width: 900, height: 55, align: 'middle', weight: '700' },
+    { key: 'description', text: 'For creativity, collaboration, and engineering excellence at the 24-hour build sprint.', x: 600, y: 496, size: 13, width: 720, height: 58, align: 'middle' },
+    { key: 'issuer', text: 'GenMitra Innovations LLP', x: 600, y: 660, size: 16, width: 700, height: 48, align: 'middle', italic: true },
+    { key: 'id', text: 'CREDENTIAL ID · {{id}}', x: 600, y: 755, size: 10, width: 1000, height: 26, align: 'middle' },
+    { key: 'verify', text: 'Verify this certificate at {{verifyUrl}}', x: 600, y: 779, size: 10, width: 1100, height: 26, align: 'middle' },
+  ],
+};
 
 const xmlEntities: Record<string, string> = {
   '<': '&lt;',
@@ -19,21 +80,133 @@ const escapeXml = (value: unknown) => String(value ?? '').replace(/[<>&"']/g, (c
 
 const fitNameSize = (name: string) => name.length > 42 ? 38 : name.length > 30 ? 46 : 56;
 
-export function createCertificateSvg(credential: CertificateData, verifyUrl: string) {
+function wrapCertificateText(value: string, width: number, fontSize: number) {
+  const maxChars = Math.max(1, Math.floor(width / Math.max(4, fontSize * 0.56)));
+  const lines: string[] = [];
+  for (const paragraph of value.split('\n')) {
+    let line = '';
+    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+      if (word.length > maxChars) {
+        if (line) { lines.push(line); line = ''; }
+        for (let index = 0; index < word.length; index += maxChars) lines.push(word.slice(index, index + maxChars));
+        continue;
+      }
+      if (line && `${line} ${word}`.length > maxChars) { lines.push(line); line = word; }
+      else line = line ? `${line} ${word}` : word;
+    }
+    lines.push(line);
+  }
+  return lines.length ? lines : [''];
+}
+
+function anchorWidth(align: 'start' | 'middle' | 'end', x: number) {
+  if (align === 'start') return Math.max(1, 1160 - x);
+  if (align === 'end') return Math.max(1, x - 40);
+  return Math.max(1, Math.min(x - 40, 1160 - x) * 2);
+}
+
+export function certificateLayerBox(item: CertificateTemplate['elements'][number], text = item.text || '') {
+  const x = Math.max(30, Math.min(1170, item.x));
+  const safeY = Math.max(50, Math.min(805, item.y));
+  const width = Math.min(item.width || 1100, anchorWidth(item.align, x));
+  const top = Math.max(40, safeY - item.size);
+  const lineHeight = item.lineHeight || item.size * 1.2;
+  const lineCount = wrapCertificateText(text, width, item.size).length;
+  const contentHeight = Math.max(item.height || Math.max(44, item.size * 3), lineCount * lineHeight + 4);
+  const height = Math.min(item.autoExpand ? contentHeight : (item.height || Math.max(44, item.size * 3)), Math.max(1, 810 - top));
+  return { x: item.align === 'middle' ? x - width / 2 : item.align === 'end' ? x - width : x, y: top, width, height };
+}
+
+export function createCertificateSvg(credential: CertificateData, verifyUrl: string, template?: CertificateTemplate | CertificateTemplateSet) {
+  template = resolveCertificateTemplate(template, credential.role);
   const edition = credential.edition_slug || '2026';
   const name = credential.recipient_name || 'VAYUTHON Builder';
   const award = credential.award_title || 'Official Participant & Solution Builder';
+  const certificateTitle = credential.role === 'winner' ? 'Certificate of Achievement' : 'Certificate of Participation';
+  const certificateDescription = credential.role === 'winner'
+    ? 'In recognition of an exceptional solution and a top-place finish at VAYUTHON.'
+    : 'For creativity, collaboration, and engineering excellence at the 24-hour build sprint.';
   const track = credential.track || 'Open Innovation';
   const squad = credential.squad_name;
   const issuedDate = credential.issued_at
     ? new Date(credential.issued_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
     : 'December 2026';
   const groupLine = squad ? `SQUAD  ·  ${squad}     /     TRACK  ·  ${track}` : `TRACK  ·  ${track}`;
-  const cleanVerifyUrl = verifyUrl.replace(/[&<>"']/g, '');
+  const baseOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.in';
+  let resolvedVerifyUrl = verifyUrl;
+  try { resolvedVerifyUrl = new URL(verifyUrl, baseOrigin).toString(); } catch { /* Keep the supplied URL if it cannot be normalized. */ }
+
+  if (template) {
+    const layout = template.elements?.length ? template.elements : defaultCertificateTemplate.elements;
+    const values: Record<string, string> = {
+      brand: 'VAYUTHON', edition,
+      title: template.title || 'Certificate of Participation', subtitle: template.subtitle || 'PROUDLY PRESENTED TO',
+      name, award, description: template.description || '', issuer: template.issuer || '',
+      id: credential.id, verify: resolvedVerifyUrl,
+    };
+    const resolveLayerText = (item: CertificateTemplate['elements'][number]) => (item.text ?? values[item.key] ?? '').replace(/\{\{\s*(name|award|track|squad|id|date|edition|verifyUrl)\s*\}\}/gi, (token) => {
+      const field = token.replace(/[{}\s]/g, '').toLowerCase();
+      const placeholders: Record<string, string> = { name, award, track, squad: squad || '', id: credential.id, date: issuedDate, edition, verifyurl: resolvedVerifyUrl };
+      return placeholders[field] || '';
+    });
+    const elements = layout.map((item) => {
+      const key = item.key;
+      const interpolatedText = resolveLayerText(item);
+      const safeX = Math.max(30, Math.min(1170, item.x));
+      const safeY = Math.max(50, Math.min(805, item.y));
+      const anchor = item.align === 'start' ? 'start' : item.align === 'end' ? 'end' : 'middle';
+      const availableWidth = anchorWidth(item.align, safeX);
+      const boxWidth = Math.min(item.width || 1100, availableWidth);
+      const box = certificateLayerBox(item, interpolatedText);
+      const boxHeight = box.height;
+      const clipId = `text-layer-clip-${layout.indexOf(item)}`;
+      const lines = wrapCertificateText(interpolatedText, boxWidth, item.size);
+      const lineHeight = item.lineHeight || item.size * 1.2;
+      const maxLines = Math.max(1, Math.floor(boxHeight / lineHeight));
+      if (lines.length > maxLines) {
+        lines.length = maxLines;
+        lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, Math.max(1, lines[maxLines - 1].length - 1))}…`;
+      }
+      const escapedLines = lines.map(escapeXml);
+      const text = escapedLines.length > 1 ? escapedLines.map((line, index) => `<tspan x="${safeX}" dy="${index === 0 ? 0 : lineHeight}">${line}</tspan>`).join('') : escapedLines[0];
+      const fill = item.color || (['brand', 'name', 'award', 'issuer'].includes(key) ? template.primary : template.accent);
+      const weight = item.weight || (['brand', 'edition', 'subtitle', 'award', 'id'].includes(key) ? '700' : '400');
+      const family = (item.fontFamily || 'Georgia').replace(/[^a-zA-Z0-9 ,'-]/g, '');
+      const transform = item.rotation ? ` transform="rotate(${Math.max(-180, Math.min(180, item.rotation))} ${safeX} ${safeY})"` : '';
+      return `<text x="${safeX}" y="${safeY}" text-anchor="${anchor}" clip-path="url(#${clipId})" font-family="${escapeXml(family)}" font-size="${item.size}" font-weight="${weight}" font-style="${item.italic ? 'italic' : 'normal'}" letter-spacing="${item.letterSpacing || 0}" opacity="${item.opacity ?? 1}" fill="${escapeXml(fill)}"${transform}>${text}</text>`;
+    }).join('\n');
+    const textClips = layout.map((item, index) => {
+      const x = Math.max(30, Math.min(1170, item.x)); const width = Math.min(item.width || 1100, anchorWidth(item.align, x));
+      const clipX = item.align === 'start' ? x : item.align === 'end' ? x - width : x - width / 2;
+      const box = certificateLayerBox(item, resolveLayerText(item));
+      const height = box.height;
+      return `<clipPath id="text-layer-clip-${index}" clipPathUnits="userSpaceOnUse"><rect x="${clipX}" y="${box.y}" width="${width}" height="${height}"/></clipPath>`;
+    }).join('');
+    const imageRect = template.backgroundImageRect || (template.backgroundMode === 'template' ? { x: 0, y: 0, width: 1200, height: 850, opacity: 1 } : { x: 25, y: 25, width: 1150, height: 800, opacity: 0.32 });
+    const image = template.backgroundImage ? `<image href="${escapeXml(template.backgroundImage)}" x="${imageRect.x}" y="${imageRect.y}" width="${imageRect.width}" height="${imageRect.height}" preserveAspectRatio="xMidYMid slice" opacity="${imageRect.opacity}"/>` : '';
+    const imageLayers = (template.images || []).map(item => `<image href="${escapeXml(item.src)}" x="${item.x}" y="${item.y}" width="${item.width}" height="${item.height}" preserveAspectRatio="xMidYMid meet" opacity="${item.opacity}"/>`).join('');
+    let qrElement = '';
+    if (template.qrCode?.enabled) {
+      const qr = QRCode.create(resolvedVerifyUrl, { errorCorrectionLevel: 'M' });
+      const moduleCount = qr.modules.size; const quietZone = 4; const unit = template.qrCode.size / (moduleCount + quietZone * 2);
+      let path = '';
+      for (let row = 0; row < moduleCount; row++) for (let col = 0; col < moduleCount; col++) {
+        if (qr.modules.get(row, col)) path += `M${template.qrCode.x + (col + quietZone) * unit} ${template.qrCode.y + (row + quietZone) * unit}h${unit}v${unit}h-${unit}z`;
+      }
+      qrElement = `<g aria-label="QR code for certificate verification"><rect x="${template.qrCode.x}" y="${template.qrCode.y}" width="${template.qrCode.size}" height="${template.qrCode.size}" rx="2" fill="${escapeXml(template.qrCode.background)}"/><path d="${path}" fill="${escapeXml(template.qrCode.color)}"/>${template.qrCode.caption ? `<text x="${template.qrCode.x + template.qrCode.size / 2}" y="${template.qrCode.y + template.qrCode.size + 18}" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="${escapeXml(template.qrCode.color)}">SCAN TO VERIFY</text>` : ''}</g>`;
+    }
+    const frame = template.frame || '#101d30';
+    const border = template.borderStyle === 'minimal'
+      ? `<rect x="25" y="25" width="1150" height="800" fill="${escapeXml(template.paper)}" stroke="${escapeXml(template.accent)}" stroke-width="1.5"/>`
+      : template.borderStyle === 'single'
+        ? `<rect x="25" y="25" width="1150" height="800" fill="${escapeXml(template.paper)}" stroke="${escapeXml(template.accent)}" stroke-width="5"/>`
+        : `<rect x="25" y="25" width="1150" height="800" fill="${escapeXml(template.paper)}" stroke="${escapeXml(template.accent)}" stroke-width="4"/><rect x="45" y="45" width="1110" height="760" fill="none" stroke="${escapeXml(template.accent)}" stroke-width="1"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850" role="img"><defs>${textClips}</defs><rect width="1200" height="850" fill="${escapeXml(frame)}"/>${border}${image}${imageLayers}${qrElement}${elements}</svg>`;
+  }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850" role="img" aria-labelledby="title description">
   <title id="title">VAYUTHON Certificate for ${escapeXml(name)}</title>
-  <desc id="description">${escapeXml(award)} certificate issued by GenMitra Innovations LLP.</desc>
+  <desc id="description">${escapeXml(certificateTitle)} for ${escapeXml(name)}. ${escapeXml(award)} certificate issued by GenMitra Innovations LLP.</desc>
   <defs>
     <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffefa"/><stop offset="1" stop-color="#f4f0e7"/></linearGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9bd78"/><stop offset=".5" stop-color="#a9823e"/><stop offset="1" stop-color="#e2cb91"/></linearGradient>
@@ -49,12 +222,12 @@ export function createCertificateSvg(credential: CertificateData, verifyUrl: str
   <text x="600" y="177" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="27" font-weight="700" letter-spacing="7" fill="#14243a">VAYUTHON</text>
   <text x="600" y="202" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="3.4" fill="#a9823e">OPEN INNOVATION HACKATHON  ·  ${escapeXml(edition)}</text>
   <line x1="415" y1="229" x2="785" y2="229" stroke="#d9cfb7" stroke-width="1"/>
-  <text x="600" y="278" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-style="italic" letter-spacing="1" fill="#6c7785">Certificate of Participation</text>
+  <text x="600" y="278" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-style="italic" letter-spacing="1" fill="#6c7785">${escapeXml(certificateTitle)}</text>
   <text x="600" y="322" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="3.5" fill="#a9823e">PROUDLY PRESENTED TO</text>
   <text x="600" y="395" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="${fitNameSize(name)}" font-weight="700" fill="#14243a">${escapeXml(name)}</text>
   <line x1="300" y1="416" x2="900" y2="416" stroke="url(#gold)" stroke-width="1.5"/>
   <text x="600" y="459" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#253850">${escapeXml(award)}</text>
-  <text x="600" y="496" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#667281">For creativity, collaboration, and engineering excellence at the 24-hour build sprint.</text>
+  <text x="600" y="496" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#667281">${escapeXml(certificateDescription)}</text>
   <rect x="220" y="527" width="760" height="44" rx="3" fill="#f0eadb"/>
   <text x="600" y="554" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing=".8" fill="#425267">${escapeXml(groupLine)}</text>
   <line x1="110" y1="625" x2="1090" y2="625" stroke="#ded6c6" stroke-width="1"/>
@@ -68,6 +241,6 @@ export function createCertificateSvg(credential: CertificateData, verifyUrl: str
   <path d="M1018 665l8 8 16-19" fill="none" stroke="#a9823e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="1030" y="711" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" font-weight="700" letter-spacing="1.2" fill="#7b8490">VERIFIED</text>
   <text x="600" y="755" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="1" fill="#596678">CREDENTIAL ID  ·  ${escapeXml(credential.id)}</text>
-  <text x="600" y="779" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#87909b">Verify this certificate at  ${escapeXml(cleanVerifyUrl)}</text>
+  <text x="600" y="779" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#87909b">Verify this certificate at  ${escapeXml(resolvedVerifyUrl)}</text>
 </svg>`;
 }

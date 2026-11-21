@@ -92,6 +92,7 @@ configRouter.get('/', async (c) => {
       liveStreamTitle: config.live_stream_title || '',
       liveStreamStatus: config.live_stream_status || 'standby',
       liveStreamDescription: config.live_stream_description || '',
+      certificateTemplate: config.certificate_template || null,
       enabledPaymentGateways: Array.isArray(config.enabled_payment_gateways)
         ? config.enabled_payment_gateways.filter((gateway: unknown) => gateway === 'razorpay' || gateway === 'cashfree')
         : [],

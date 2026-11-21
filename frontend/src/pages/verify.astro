@@ -203,14 +203,16 @@ import Layout from '../layouts/Layout.astro';
 
             byId<HTMLButtonElement>('download-cert-btn').onclick = () => {
               const verificationUrl = new URL(`/verify?id=${encodeURIComponent(certId)}`, window.location.origin).toString();
-              const svgData = createCertificateSvg({ ...cred, id: certId }, verificationUrl);
-              const blob = new Blob([svgData], { type: 'image/svg+xml' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `VAYUTHON-Certificate-${String(certId).replace(/[^a-zA-Z0-9._-]/g, '_')}.svg`;
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              fetch('/api/config').then(response => response.json()).then(config => {
+                const svgData = createCertificateSvg({ ...cred, id: certId }, verificationUrl, config.config?.certificateTemplate);
+                const blob = new Blob([svgData], { type: 'image/svg+xml' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `VAYUTHON-Certificate-${String(certId).replace(/[^a-zA-Z0-9._-]/g, '_')}.svg`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              });
             };
           } else {
             byId('credential-error').style.display = 'block';

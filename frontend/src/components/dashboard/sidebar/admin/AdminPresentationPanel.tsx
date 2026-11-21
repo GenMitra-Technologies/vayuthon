@@ -1,4 +1,5 @@
 import AdminJuryWorkflow from './AdminJuryWorkflow';
+import CertificateEditor from './CertificateEditor';
 import React, { useState, useEffect } from 'react';
 
 interface Criterion {
@@ -56,7 +57,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
 
   // Multi-Stage & Master Score Sheet State
   const defaultTab = initialTab || (viewMode === 'deliberation' ? 'deliberation' : viewMode === 'credentials' ? 'podium' : 'stages');
-  const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet' | 'matrix' | 'podium' | 'deliberation'>(defaultTab);
+  const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet' | 'matrix' | 'podium' | 'certificate-design' | 'deliberation'>(defaultTab);
   const [stages, setStages] = useState<any[]>([]);
   const [masterSheet, setMasterSheet] = useState<any[]>([]);
   const [loadingStages, setLoadingStages] = useState(false);
@@ -151,7 +152,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
       if (res.ok && data.success) {
         setGeneratedCredentials(Array.isArray(data.credentials) ? data.credentials : []);
         setCertResultMsg(data.issuedCount > 0
-          ? `✓ Successfully generated ${data.issuedCount} verifiable digital credentials!`
+          ? `✓ Issued ${data.issuedCount} certificates: ${data.winnerCount || 0} winner and ${data.participantCount || 0} participation.`
           : 'No eligible participants found. Certificates require a confirmed participant with event processing consent in a confirmed or checked-in squad.');
       } else {
         setCertResultMsg(`✕ Error: ${data.error || 'Failed to generate credentials'}`);
@@ -581,6 +582,26 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
               }}
             >
               🏆 Official Podium & Certificates
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={panelTab === 'certificate-design'}
+              onClick={() => setPanelTab('certificate-design')}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 800,
+                fontFamily: "'Space Grotesk', sans-serif",
+                cursor: 'pointer',
+                border: panelTab === 'certificate-design' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+                background: panelTab === 'certificate-design' ? '#0B0F19' : '#FFFFFF',
+                color: panelTab === 'certificate-design' ? '#FFFFFF' : '#475569',
+                boxShadow: panelTab === 'certificate-design' ? '2px 2px 0 #FF5500' : 'none',
+              }}
+            >
+              🎨 Certificate Design
             </button>
             <button
               type="button"
@@ -1502,7 +1523,8 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
         </div>
       )}
 
-      {panelTab === 'podium' && <div><p style={{ fontSize: 13 }}>Confirm and publish winners in <a href="/dashboard#admin/deliberation">Jury Rounds & Winners</a> before issuing winner credentials.</p>
+      {panelTab === 'podium' && <div>
+            <p style={{ fontSize: 13 }}>Confirm and publish winners in <a href="/dashboard#admin/deliberation">Jury Rounds & Winners</a> before issuing winner credentials.</p>
             {/* Verifiable Credentials Generation */}
             <div style={{ background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '10px', padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
               <div>
@@ -1513,7 +1535,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
                   </h4>
                 </div>
                 <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#4338CA' }}>
-                  Generate tamper-evident cryptographic credentials with public verification URLs for all participating builders.
+                  Mint one certificate per eligible builder. Official podium members receive a rank and prize winner certificate; everyone else receives a participation certificate.
                 </p>
                 {certResultMsg && (
                   <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 700, color: certResultMsg.startsWith('✓') ? '#15803D' : '#B91C1C' }}>
@@ -1551,6 +1573,8 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
               </button>
             </div>
       </div>}
+
+      {panelTab === 'certificate-design' && <CertificateEditor apiBase={apiBase} token={getAuthToken() || ''} />}
 
       {panelTab === 'deliberation' && <AdminJuryWorkflow apiBase={apiBase} token={token || ''} />}
     </div>

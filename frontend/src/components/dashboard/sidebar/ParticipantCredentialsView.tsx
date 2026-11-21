@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { TeamData, AuthUser } from '../types';
 import { createCertificateSvg } from '../../../utils/certificate-svg';
+import type { CertificateTemplate, CertificateTemplateSet } from '../../../utils/certificate-svg';
 
 interface ParticipantCredentialsViewProps {
   apiBase: string;
@@ -12,6 +13,7 @@ export default function ParticipantCredentialsView({ apiBase, team, user }: Part
   const [credentials, setCredentials] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [certificateTemplate, setCertificateTemplate] = useState<CertificateTemplate | CertificateTemplateSet | undefined>();
 
   const loadCredentials = () => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
@@ -32,6 +34,9 @@ export default function ParticipantCredentialsView({ apiBase, team, user }: Part
 
   useEffect(() => {
     loadCredentials();
+    fetch(`${apiBase}/api/config`).then(response => response.json()).then(data => {
+      if (data.config?.certificateTemplate) setCertificateTemplate(data.config.certificateTemplate);
+    }).catch(() => {});
   }, [apiBase]);
 
   const handleDownloadSVG = (cred: any) => {
@@ -41,7 +46,7 @@ export default function ParticipantCredentialsView({ apiBase, team, user }: Part
       recipient_name: cred.recipient_name || user?.fullName,
       squad_name: cred.squad_name || team?.teamName,
       track: cred.track || team?.solutionMedium?.toUpperCase(),
-    }, verifyUrl);
+    }, verifyUrl, certificateTemplate);
     const blob = new Blob([svgData], { type: 'image/svg+xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
