@@ -121,13 +121,13 @@ conductRouter.get("/", async (c) => {
     categories: CATEGORIES,
     uiCopy: {
       rubric:
-        "Configure exact allocations before locking: detailed 100, simple 60, individual 20; detailed bonus up to 5. Both team profiles must cover all seven categories.",
+        "Set up scoring before you begin: full team review is 100 points plus up to 5 bonus points, quick team review is 60 points, and individual recognition is 20 points. Both team reviews cover seven categories. Save the rules, then lock them before recording scores.",
       recognition:
-        "Maximum 20 points. Recognition only; excluded from team technical ranking.",
+        "Score each person out of 20. This is for individual recognition and is not added to the squad’s technical score or team ranking.",
       preview:
-        "Technical × (1 − conduct weight) + normalised conduct × conduct weight. Detailed bonus is capped at 100 after normalisation. No ranking, podium or judging records are changed.",
+        "This is an internal, read-only estimate that blends technical scores with normalized conduct scores using the configured weight. It does not change official rankings, podium results or judging records.",
       spirit:
-        "Spirit recommendations use teamwork, behaviour and respect, and fair play. Organiser review is required; no award is automatically issued.",
+        "These suggestions are based on teamwork, behaviour and respect, and fair play. An organiser must review and approve any recognition; no award is issued automatically.",
     },
     teams: subjects.teams,
     participants: subjects.participants.map((p) => ({

@@ -448,7 +448,7 @@ export default function AdminPanel({
       subtitle: 'Manage presentation queues, live audience votes, and final presentation tracks.',
       showExport: false,
     },
-    conduct: { tag: 'CONFIDENTIAL · ORGANISER ONLY', title: 'Conduct Scoring & Recognition', subtitle: 'Review conduct and fair-play scores across rounds, team standings, and individual recognition. Separate from technical project judging.', showExport: false },
+    conduct: { tag: 'CONFIDENTIAL · ORGANISER ONLY', title: 'Fair Play Assessments', subtitle: 'Record team conduct and individual recognition scores, then review internal suggestions. These records are separate from technical project judging.', showExport: false },
     deliberation: {
       tag: 'FINAL JUDGING & RESULTS',
       title: 'Final Judging & Results',

@@ -7,13 +7,23 @@ import {
 } from "../../../../utils/conduct-queue";
 import "../../../../styles/conduct.css";
 const tabs = [
-  ["evaluate", "Evaluate"],
-  ["standings", "Team standings"],
-  ["individuals", "Recognition"],
-  ["rubric", "Rubric & rounds"],
-  ["history", "Mark history"],
-  ["preview", "Combined preview"],
+  ["evaluate", "Record scores"],
+  ["standings", "Team scores"],
+  ["individuals", "Individual recognition"],
+  ["rubric", "Scoring setup"],
+  ["history", "History & corrections"],
+  ["preview", "Score preview"],
 ];
+const profileLabels: Record<string, string> = {
+  detailed: "Full team review",
+  simple: "Quick team review",
+  individual: "Individual recognition",
+};
+const modeLabels: Record<string, string> = {
+  award: "Award points",
+  deduct: "Deduct points",
+  bonus: "Bonus points",
+};
 export default function AdminConductPanel({
   apiBase,
   token,
@@ -145,7 +155,7 @@ export default function AdminConductPanel({
       }
       throw e;
     }
-    setNotice("Evaluation recorded.");
+    setNotice("Score saved.");
     setCorrection(null);
     setNote("");
     setCorrectionReason("");
@@ -165,7 +175,7 @@ export default function AdminConductPanel({
         },
       );
       await load();
-      setNotice("Pending evaluations synced.");
+      setNotice("Pending scores synced.");
     });
   }
   useEffect(() => {
@@ -251,8 +261,9 @@ export default function AdminConductPanel({
     <div className="conduct-workspace" aria-busy={busy}>
       <div className="conduct-toolbar">
         <p>
-          <strong>Organiser access only.</strong> Internal records and
-          recommendations. Technical judging remains unchanged.
+          <strong>Organiser-only tool.</strong> These scores help review fair play
+          and conduct. They do not change technical judging scores, and award
+          suggestions always need organiser approval.
         </p>
         <button
           className="btn-builder-white"
@@ -265,7 +276,7 @@ export default function AdminConductPanel({
       <div
         className="conduct-tabs"
         role="tablist"
-        aria-label="Conduct scoring and recognition sections"
+        aria-label="Fair play assessment steps"
       >
         {tabs.map(([id, label], index) => (
           <button
@@ -294,6 +305,14 @@ export default function AdminConductPanel({
           </button>
         ))}
       </div>
+      <div className="conduct-quick-guide">
+        <strong>How to use this page</strong>
+        <ol>
+          <li><b>Scoring setup:</b> review the criteria and rounds, save the rules, then lock them.</li>
+          <li><b>Record scores:</b> choose a team or person, select a round and criterion, then enter points with a note.</li>
+          <li><b>Review:</b> check team scores and recognition suggestions. Incomplete assessments are excluded; suggestions do not issue awards.</li>
+        </ol>
+      </div>
       {error && (
         <p className="conduct-error" role="alert">
           {error}
@@ -306,13 +325,13 @@ export default function AdminConductPanel({
       )}
       {!data.scoringEnabled && (
         <p className="conduct-pending" role="status">
-          Scoring is disabled pending release and approved rubric allocations.
-          Configuration and review remain available.
+          Scoring is temporarily unavailable while the scoring rules await
+          approval. You can still review the setup and existing scores.
         </p>
       )}
       {pending > 0 && (
         <div className="conduct-pending">
-          <strong>{pending} pending evaluation(s)</strong>
+          <strong>{pending} score(s) waiting to sync</strong>
           <p>
             Stored only in this browser tab for up to 12 hours. Sync before
             signing out or closing the tab. Validation conflicts remain pending
@@ -334,9 +353,12 @@ export default function AdminConductPanel({
         aria-labelledby="conduct-tab-evaluate"
         hidden={tab !== "evaluate"}
       >
-        <h3>Record an evaluation</h3>
+        <h3>Record a team or individual score</h3>
         {!data.settings.locked ? (
-          <p>Configure and lock the rubric before recording evaluations.</p>
+          <div className="conduct-next-step">
+            <p>Scoring rules are not locked yet. Review the criteria and rounds in Scoring setup, save them, then lock the rules before recording scores.</p>
+            <button type="button" className="btn-builder-white" onClick={() => setTab("rubric")}>Open scoring setup</button>
+          </div>
         ) : (
           <>
             <div className="conduct-grid">
@@ -380,7 +402,7 @@ export default function AdminConductPanel({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!selectedItem) {
-                  setError("Choose an evaluation criterion.");
+                  setError("Choose what you are assessing.");
                   return;
                 }
                 const safePoints = clampPoints(points, selectedItem.max);
@@ -415,12 +437,12 @@ export default function AdminConductPanel({
                 <div
                   className="conduct-profile-switch"
                   role="group"
-                  aria-label="Evaluation profile"
+                  aria-label="Score type"
                 >
                   {[
-                    ["detailed", "Detailed team"],
-                    ["simple", "Quick team"],
-                    ["individual", "Individual"],
+                    ["detailed", "Full team review · 100 pts"],
+                    ["simple", "Quick team review · 60 pts"],
+                    ["individual", "Individual · 20 pts"],
                   ].map(([id, label]) => (
                     <button
                       key={id}
@@ -442,7 +464,7 @@ export default function AdminConductPanel({
                 </div>
                 <div className="conduct-grid">
                   {field(
-                    "Team",
+                    "Squad",
                     <select
                       required
                       value={team}
@@ -468,7 +490,7 @@ export default function AdminConductPanel({
                     </select>,
                   )}
                   {field(
-                    "Round",
+                    "Assessment round",
                     <select
                       value={round}
                       disabled={Boolean(correction)}
@@ -490,7 +512,7 @@ export default function AdminConductPanel({
                     </select>,
                   )}
                   {field(
-                    "Evaluation item",
+                    "What are you assessing?",
                     <select
                       required
                       value={item}
@@ -615,7 +637,7 @@ export default function AdminConductPanel({
                   </p>
                 )}
                 {field(
-                  "Observation",
+                  "Evidence or observation",
                   <textarea
                     required={selectedItem?.mode === "deduct"}
                     minLength={selectedItem?.mode === "deduct" ? 5 : undefined}
@@ -643,8 +665,8 @@ export default function AdminConductPanel({
                     disabled={!team || !item || busy}
                   >
                     {correction
-                      ? "Void original & confirm replacement"
-                      : "Confirm evaluation"}
+                      ? "Save corrected score"
+                      : "Save score"}
                   </button>
                   {correction && (
                     <button
@@ -678,7 +700,7 @@ export default function AdminConductPanel({
                   })
                 }
               >
-                Apply submission deadline rules
+                Apply submission deadline deductions
               </button>
             </div>
             <details>
@@ -686,9 +708,9 @@ export default function AdminConductPanel({
                 Automatic scoring suggestions ({data.suggestions.length})
               </summary>
               <p>
-                Submission deadlines use recorded timestamps. Opening attendance
-                uses check-in as a suggestion and requires verification. Confirm
-                each suggestion; repeat processing is idempotent.
+                Deadline deductions use recorded submission times. Attendance
+                entries are suggestions and must be checked before they are
+                recorded. Re-running this step does not duplicate existing marks.
               </p>
               {data.suggestions.map((s: any) => (
                 <div key={s.key} className="conduct-suggestion">
@@ -732,17 +754,18 @@ export default function AdminConductPanel({
         aria-labelledby="conduct-tab-standings"
         hidden={tab !== "standings"}
       >
-        <h3>Internal team standings</h3>
+        <h3>Team conduct scores</h3>
         {field(
-          "Scoring profile",
+          "Score view",
           <select value={profile} onChange={(e) => setProfile(e.target.value)}>
-            <option value="detailed">Detailed</option>
-            <option value="simple">Simple</option>
+            <option value="detailed">Full team review</option>
+            <option value="simple">Quick team review</option>
           </select>,
         )}
         <p>
-          Incomplete assessments are excluded from award recommendations. These
-          standings never change technical rankings.
+          A squad appears in recommendations only after all required scores are
+          recorded. These are internal conduct scores; technical rankings stay
+          unchanged.
         </p>
         <div className="conduct-table">
           <table>
@@ -791,9 +814,9 @@ export default function AdminConductPanel({
           </table>
         </div>
         {!data.teams.length && <p>No teams available.</p>}
-        <h4>Internal award recommendations</h4>
+        <h4>Suggested team recognition</h4>
         <p>
-          Conduct recognition:{" "}
+          Top conduct scores:{" "}
           {data.recommendations?.team.map((r: any) => r.teamName).join(", ") ||
             "Awaiting complete assessments"}
         </p>
@@ -833,7 +856,7 @@ export default function AdminConductPanel({
         aria-labelledby="conduct-tab-individuals"
         hidden={tab !== "individuals"}
       >
-        <h3>Individual recognition</h3>
+        <h3>Individual recognition scores</h3>
         <p>{data.uiCopy.recognition}</p>
         {data.individuals.map((p: any) => (
           <div className="conduct-suggestion" key={p.id}>
@@ -859,10 +882,10 @@ export default function AdminConductPanel({
         aria-labelledby="conduct-tab-rubric"
         hidden={tab !== "rubric"}
       >
-        <h3>Rubric, weights & rounds</h3>
+        <h3>Scoring setup</h3>
         <p>
           {data.settings.locked
-            ? "Locked. Existing marks keep their rubric and allocations. Admin reopening requires an audited reason."
+            ? "Scoring rules are locked. Existing scores keep the rules they were recorded under. An admin can reopen setup with an audit reason."
             : data.uiCopy.rubric}
         </p>
         {data.settings.locked && data.canUnlockRubric && (
@@ -872,7 +895,7 @@ export default function AdminConductPanel({
               void run(async () => {
                 if (
                   !window.confirm(
-                    "Unlock this rubric and pause marking? The reason and current configuration will be audited.",
+                    "Reopen scoring setup and pause new scores? Your reason and the current rules will be recorded in the audit history.",
                   )
                 )
                   return;
@@ -888,11 +911,11 @@ export default function AdminConductPanel({
               });
             }}
           >
-            <h4>Admin unlock</h4>
+            <h4>Reopen scoring setup</h4>
             <p>
-              Provide the reason for reopening configuration. Recorded marks
-              freeze criteria, rounds and reason codes; only preview weight can
-              change after marking starts.
+              Explain why the rules need to change. Existing scores keep their
+              original criteria and rounds. Scoring pauses until the updated
+              rules are saved and locked again.
             </p>
             {field(
               "Unlock reason",
@@ -905,7 +928,7 @@ export default function AdminConductPanel({
               />,
             )}
             <button type="submit" className="btn-builder-white" disabled={busy}>
-              Unlock rubric and pause marking
+              Reopen setup and pause scoring
             </button>
           </form>
         )}
@@ -915,10 +938,10 @@ export default function AdminConductPanel({
           aria-label="Rubric editor sections"
         >
             {[
-              ["overview", "Overview"],
+              ["overview", "Summary"],
               ["rounds", `Rounds (${draft.rounds.length})`],
-              ["criteria", `Criteria (${draft.items.length})`],
-              ["reasons", `Reasons (${draft.reasons.length})`],
+              ["criteria", `Scoring items (${draft.items.length})`],
+              ["reasons", `Deduction reasons (${draft.reasons.length})`],
             ].map(([id, label]) => (
               <button
                 key={id}
@@ -936,7 +959,7 @@ export default function AdminConductPanel({
             <div className="conduct-rubric-section">
               <h4>Configuration overview</h4>
               {field(
-                "Conduct weight for read-only preview (0–1)",
+                "Influence of conduct in this private preview (0–1)",
                 <input
                   type="number"
                   min="0"
@@ -954,14 +977,14 @@ export default function AdminConductPanel({
                 <div><strong>{draft.reasons.length}</strong><span>Reason codes</span></div>
               </div>
               <p className="conduct-muted">
-                Use the sections above to edit one part at a time. Save after
-                reviewing all sections, then lock the rubric for evaluation.
+                Edit one part at a time. Save the scoring rules when finished,
+                then lock them to allow score entry.
               </p>
             </div>
           )}
           {rubricSection === "rounds" && (
             <div className="conduct-rubric-section">
-          <h4>Expected rounds</h4>
+          <h4>Assessment rounds</h4>
           {draft.rounds.map((r: any, index: number) => (
             <div className="conduct-grid" key={index}>
               {field(
@@ -1025,7 +1048,7 @@ export default function AdminConductPanel({
                 aria-pressed={rubricProfile === value}
                 onClick={() => setRubricProfile(value)}
               >
-                {value[0].toUpperCase() + value.slice(1)} ({draft.items.filter((item: any) => item.profile === value).length})
+                {profileLabels[value]} ({draft.items.filter((item: any) => item.profile === value).length})
               </button>
             ))}
           </div>
@@ -1061,7 +1084,7 @@ export default function AdminConductPanel({
                   <span>
                     <strong>{i.label || "Untitled criterion"}</strong>
                     <small>
-                      {i.category} · {i.profile}
+                      {i.category} · {profileLabels[i.profile] || i.profile}
                     </small>
                   </span>
                   <span className="conduct-rubric-meta">
@@ -1081,7 +1104,7 @@ export default function AdminConductPanel({
                     />,
                   )}
                   {field(
-                    "Label",
+                    "Criterion name",
                     <input
                       value={i.label}
                       onChange={(e) => update("label", e.target.value)}
@@ -1099,14 +1122,14 @@ export default function AdminConductPanel({
                     </select>,
                   )}
                   {field(
-                    "Profile",
+                    "Score type",
                     <select
                       value={i.profile}
                       onChange={(e) => update("profile", e.target.value)}
                     >
-                      {["detailed", "simple", "individual"].map((v) => (
-                        <option key={v}>{v}</option>
-                      ))}
+                      <option value="detailed">Full team review</option>
+                      <option value="simple">Quick team review</option>
+                      <option value="individual">Individual recognition</option>
                     </select>,
                   )}
                   {field(
@@ -1115,8 +1138,8 @@ export default function AdminConductPanel({
                       value={i.mode}
                       onChange={(e) => update("mode", e.target.value)}
                     >
-                      {["award", "deduct", "bonus"].map((v) => (
-                        <option key={v}>{v}</option>
+                      {Object.entries(modeLabels).map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
                       ))}
                     </select>,
                   )}
@@ -1318,11 +1341,11 @@ export default function AdminConductPanel({
                     payload: draft,
                   });
                   await load();
-                  setNotice("Rubric saved. Review before locking.");
+                  setNotice("Scoring setup saved. Review it, then lock it before recording scores.");
                 })
               }
             >
-              Save rubric
+              Save scoring setup
             </button>
             {data.settings.config && (
               <button
@@ -1331,7 +1354,7 @@ export default function AdminConductPanel({
                   void run(async () => {
                     if (
                       !window.confirm(
-                        "Lock the saved rubric? An admin can reopen it only with an audited reason. Recorded criteria remain immutable.",
+                        "Lock these scoring rules? Scores can then be recorded. Reopening requires an admin reason and creates an audit entry.",
                       )
                     )
                       return;
@@ -1341,11 +1364,11 @@ export default function AdminConductPanel({
                       payload: {},
                     });
                     await load();
-                    setNotice("Rubric locked. Evaluation is ready.");
+                    setNotice("Scoring setup locked. You can now record scores.");
                   })
                 }
               >
-                Lock saved rubric
+                Lock scoring setup
               </button>
             )}
           </div>
@@ -1358,7 +1381,7 @@ export default function AdminConductPanel({
         aria-labelledby="conduct-tab-history"
         hidden={tab !== "history"}
       >
-        <h3>Mark history & internal corrections</h3>
+        <h3>Score history & corrections</h3>
         <p>
           Corrections require a reason and create a replacement. Original marks
           remain in the audit trail.
@@ -1430,13 +1453,13 @@ export default function AdminConductPanel({
         aria-labelledby="conduct-tab-preview"
         hidden={tab !== "preview"}
       >
-        <h3>Read-only combined preview</h3>
+        <h3>Estimated combined score · Read only</h3>
         <p>{data.uiCopy.preview}</p>
         {field(
           "Preview profile",
           <select value={profile} onChange={(e) => setProfile(e.target.value)}>
-            <option value="detailed">Detailed</option>
-            <option value="simple">Simple</option>
+            <option value="detailed">Full team review</option>
+            <option value="simple">Quick team review</option>
           </select>,
         )}
         <button
@@ -1453,7 +1476,7 @@ export default function AdminConductPanel({
         {preview && (
           <>
             <p>
-              Profile: {preview.profile} · Conduct weight: {preview.weight ?? 0}
+            Score type: {profileLabels[preview.profile] || preview.profile} · Conduct influence: {preview.weight ?? 0}
             </p>
             {preview.rows.map((r: any) => (
               <div className="conduct-suggestion" key={r.teamId}>
