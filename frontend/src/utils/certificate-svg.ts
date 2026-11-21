@@ -25,7 +25,7 @@ export interface CertificateTemplate {
   backgroundImage?: string;
   backgroundMode?: 'overlay' | 'template';
   backgroundImageRect?: { x: number; y: number; width: number; height: number; opacity: number };
-  images?: Array<{ key: string; label: string; kind: 'logo' | 'sponsor'; src: string; x: number; y: number; width: number; height: number; opacity: number }>;
+  images?: Array<{ key: string; label: string; kind: 'logo' | 'sponsor' | 'signature'; src: string; x: number; y: number; width: number; height: number; opacity: number }>;
   qrCode?: { enabled: boolean; x: number; y: number; size: number; color: string; background: string; caption: boolean };
   elements: Array<{ key: string; text?: string; x: number; y: number; size: number; width?: number; height?: number; autoExpand?: boolean; align: 'start' | 'middle' | 'end'; color?: string; fontFamily?: string; weight?: '400' | '700'; italic?: boolean; rotation?: number; letterSpacing?: number; lineHeight?: number; opacity?: number }>;
 }

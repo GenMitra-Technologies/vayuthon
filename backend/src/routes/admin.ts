@@ -460,7 +460,7 @@ const handleUpdateEventConfig = async (c: any) => {
         }
         if (template.images !== undefined && (!Array.isArray(template.images) || template.images.length > 12 || template.images.some((image: any) =>
           !image || typeof image.key !== 'string' || typeof image.label !== 'string' || image.label.length > 100 ||
-          !['logo', 'sponsor'].includes(image.kind) || typeof image.src !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/i.test(image.src) ||
+          !['logo', 'sponsor', 'signature'].includes(image.kind) || typeof image.src !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/i.test(image.src) ||
           !Number.isFinite(image.x) || !Number.isFinite(image.y) || !Number.isFinite(image.width) || !Number.isFinite(image.height) ||
           !Number.isFinite(image.opacity) || image.x < 0 || image.x > 1200 || image.y < 0 || image.y > 850 ||
           image.width < 1 || image.width > 1200 || image.height < 1 || image.height > 850 || image.opacity < 0 || image.opacity > 1))) {

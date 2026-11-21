@@ -209,7 +209,7 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     patch({ elements: [...template.elements, { key, text: 'Your text', x: 600, y: 550, size: 24, width: 800, height: 100, align: 'middle', color: template.primary, fontFamily: 'Georgia', weight: '400', italic: false, rotation: 0 }] });
     setSelectedKey(`text:${key}`);
   };
-  const addImage = (kind: 'logo' | 'sponsor', file?: File) => {
+  const addImage = (kind: 'logo' | 'sponsor' | 'signature', file?: File) => {
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 750_000) { setMessage('Use a PNG, JPEG, or WebP image under 750 KB.'); return; }
     if ((template.images?.length || 0) >= 12) { setMessage('A certificate can contain up to 12 logo images.'); return; }
@@ -218,7 +218,10 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     const reader = new FileReader();
     reader.onload = () => {
       const key = `${kind}-${Date.now()}`;
-      const images = [...(template.images || []), { key, label: file.name.replace(/\.[^.]+$/, ''), kind, src: String(reader.result), x: kind === 'logo' ? 70 : 900, y: kind === 'logo' ? 70 : 700, width: 180, height: 90, opacity: 1 } as ImageLayer];
+      const position = kind === 'logo' ? { x: 70, y: 70, width: 180, height: 90 }
+        : kind === 'sponsor' ? { x: 900, y: 700, width: 180, height: 90 }
+          : { x: 820, y: 610, width: 220, height: 90 };
+      const images = [...(template.images || []), { key, label: file.name.replace(/\.[^.]+$/, ''), kind, src: String(reader.result), ...position, opacity: 1 } as ImageLayer];
       patch({ images }); setSelectedKey(`image:${key}`);
     };
     reader.readAsDataURL(file);
@@ -368,6 +371,7 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
             <button type="button" title="Add a text layer" className="certificate-editor__tool-button certificate-editor__tool-button--accent" onClick={addText}><span className="certificate-editor__tool-icon">T</span><span>Text</span></button>
             <label title="Upload an organization logo" className="certificate-editor__tool-button certificate-editor__file-button"><span className="certificate-editor__tool-icon">▧</span><span>Logo</span><input aria-label="Choose organization logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { addImage('logo', e.target.files?.[0]); e.currentTarget.value = ''; }} /></label>
             <label title="Upload a sponsor logo" className="certificate-editor__tool-button certificate-editor__file-button"><span className="certificate-editor__tool-icon">☆</span><span>Sponsor</span><input aria-label="Choose sponsor logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { addImage('sponsor', e.target.files?.[0]); e.currentTarget.value = ''; }} /></label>
+            <label title="Upload a signature image" className="certificate-editor__tool-button certificate-editor__file-button"><span className="certificate-editor__tool-icon">✍</span><span>Signature</span><input aria-label="Choose signature image" type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { addImage('signature', e.target.files?.[0]); e.currentTarget.value = ''; }} /></label>
             <button type="button" title={template.qrCode?.enabled ? 'Select the verification QR code' : 'Add a QR code linking to verification'} className={`certificate-editor__tool-button ${template.qrCode?.enabled ? 'is-active' : ''}`} onClick={addQrCode}><span className="certificate-editor__tool-icon">▦</span><span>{template.qrCode?.enabled ? 'QR code' : 'QR code'}</span></button>
           </div>
           <div className="certificate-editor__toolbar-group certificate-editor__toolbar-group--edit" aria-label="Edit selected layer">
@@ -398,7 +402,7 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
         <section className="certificate-editor__group">
           <div className="certificate-editor__group-heading"><button type="button" className="certificate-editor__section-toggle" aria-expanded={openSections.layer} onClick={() => toggleSection('layer')}><span>01</span><h4>Selected layer</h4><b>{openSections.layer ? '−' : '+'}</b></button><div className="certificate-editor__layer-actions"><button type="button" title="Move layer up" onClick={() => moveLayer(-1)}>↑</button><button type="button" title="Move layer down" onClick={() => moveLayer(1)}>↓</button><button type="button" title="Delete layer" disabled={!selected && !selectedImage && !selectedQr} onClick={removeSelected}>×</button></div></div>
           {openSections.layer && <div className="certificate-editor__group-content">
-          <label className="certificate-editor__field">Layer<select value={selectedKey} onChange={e => setSelectedKey(e.target.value)}><optgroup label="Text">{template.elements.map(item => <option key={item.key} value={`text:${item.key}`}>{item.key.startsWith('custom-') ? (item.text || 'Custom text') : item.key}</option>)}</optgroup><optgroup label="Logos and sponsors">{(template.images || []).map(item => <option key={item.key} value={`image:${item.key}`}>{item.kind === 'sponsor' ? 'Sponsor · ' : 'Logo · '}{item.label}</option>)}</optgroup>{template.qrCode?.enabled && <optgroup label="Verification"><option value="qr:verify">Certificate verification QR</option></optgroup>}</select></label>
+          <label className="certificate-editor__field">Layer<select value={selectedKey} onChange={e => setSelectedKey(e.target.value)}><optgroup label="Text">{template.elements.map(item => <option key={item.key} value={`text:${item.key}`}>{item.key.startsWith('custom-') ? (item.text || 'Custom text') : item.key}</option>)}</optgroup><optgroup label="Logos, sponsors and signatures">{(template.images || []).map(item => <option key={item.key} value={`image:${item.key}`}>{item.kind === 'sponsor' ? 'Sponsor · ' : item.kind === 'signature' ? 'Signature · ' : 'Logo · '}{item.label}</option>)}</optgroup>{template.qrCode?.enabled && <optgroup label="Verification"><option value="qr:verify">Certificate verification QR</option></optgroup>}</select></label>
           {selected && <>
             <label className="certificate-editor__field">Text<textarea rows={3} value={selected.text ?? defaultsByKey[selected.key]?.text ?? ''} onChange={e => updateElement({ text: e.target.value })} /></label>
             <div className="certificate-editor__field-grid">
@@ -430,7 +434,8 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
             <div className="certificate-editor__text-style"><label className="certificate-editor__swatch">QR color<input type="color" value={selectedQr.color} onChange={e => patch({ qrCode: { ...selectedQr, color: e.target.value } })} /></label><label className="certificate-editor__swatch">Paper<input type="color" value={selectedQr.background} onChange={e => patch({ qrCode: { ...selectedQr, background: e.target.value } })} /></label><label><input type="checkbox" checked={selectedQr.caption} onChange={e => patch({ qrCode: { ...selectedQr, caption: e.target.checked } })} /> Show scan caption</label></div>
           </>}
           {selectedImage && <>
-            <div className="certificate-editor__image-label">{selectedImage.kind === 'sponsor' ? 'Sponsor mark' : 'Organization logo'}</div>
+            <div className="certificate-editor__image-label">{selectedImage.kind === 'sponsor' ? 'Sponsor mark' : selectedImage.kind === 'signature' ? 'Signature' : 'Organization logo'}</div>
+            {selectedImage.kind === 'signature' && <div className="certificate-editor__hint">Transparent PNG works best for handwritten signatures. Drag or resize it on the canvas, or set exact position and size below.</div>}
             <label className="certificate-editor__field">Name<input value={selectedImage.label} maxLength={100} onChange={e => updateImage({ label: e.target.value })} /></label>
             <div className="certificate-editor__field-grid">{(['x', 'y', 'width', 'height', 'opacity'] as const).map(key => <label key={key} className="certificate-editor__field">{key === 'width' ? 'Width' : key === 'height' ? 'Height' : key.toUpperCase()}<input type="number" min="0" max={key === 'opacity' ? 1 : key === 'y' || key === 'height' ? 850 : 1200} step={key === 'opacity' ? .05 : 1} value={selectedImage[key]} onChange={e => updateImage({ [key]: Number(e.target.value) })} /></label>)}</div>
           </>}
