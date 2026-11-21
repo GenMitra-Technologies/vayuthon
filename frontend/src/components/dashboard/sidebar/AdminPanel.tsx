@@ -1,6 +1,7 @@
 import AdminConductPanel from './admin/AdminConductPanel';
 import AdminJuryWorkflow from './admin/AdminJuryWorkflow';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { AdminSubView, AuthUser } from '../types';
 import AdminConfigPanel from './admin/AdminConfigPanel';
 import AdminPaymentsPanel from './admin/AdminPaymentsPanel';
@@ -79,7 +80,6 @@ interface AdminPanelProps {
   setActiveSubView: (v: AdminSubView) => void;
 }
 
-
 export default function AdminPanel({
   adminUsers,
   adminRegistrations = [],
@@ -98,6 +98,10 @@ export default function AdminPanel({
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchUser, setSearchUser] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [openUserRoleMenu, setOpenUserRoleMenu] = useState<string | null>(null);
+  const [userRoleMenuPosition, setUserRoleMenuPosition] = useState({ top: 0, left: 0 });
+  const [roleDialogUser, setRoleDialogUser] = useState<any | null>(null);
+  const [roleDialogSelection, setRoleDialogSelection] = useState('');
   const [collapsedUserTeams, setCollapsedUserTeams] = useState<Set<string>>(() => new Set());
   const [viewingTeamId, setViewingTeamId] = useState<string | null>(null);
   const [staffName, setStaffName] = useState('');
@@ -115,6 +119,36 @@ export default function AdminPanel({
     (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
     import.meta.env.PUBLIC_API_URL ||
     'https://vayuthonapi.genmitra.com';
+
+  useEffect(() => {
+    if (!openUserRoleMenu) return;
+    const closeFromOutside = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && (target.closest('.admin-user-more') || target.closest('.admin-user-role-menu'))) return;
+      setOpenUserRoleMenu(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenUserRoleMenu(null); };
+    const closeOnScroll = () => setOpenUserRoleMenu(null);
+    document.addEventListener('pointerdown', closeFromOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    window.addEventListener('scroll', closeOnScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', closeFromOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('scroll', closeOnScroll, true);
+    };
+  }, [openUserRoleMenu]);
+
+  const toggleUserRoleMenu = (event: React.MouseEvent<HTMLButtonElement>, userId: string) => {
+    if (openUserRoleMenu === userId) { setOpenUserRoleMenu(null); return; }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuWidth = 174;
+    const menuHeight = 48;
+    const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
+    const top = rect.bottom + menuHeight + 8 <= window.innerHeight ? rect.bottom + 5 : Math.max(8, rect.top - menuHeight - 5);
+    setUserRoleMenuPosition({ top, left });
+    setOpenUserRoleMenu(userId);
+  };
 
   const roleColors: Record<string, { bg: string; text: string; border: string }> = {
     super_admin: { bg: '#FEE2E2', text: '#991B1B', border: '#F87171' },
@@ -1436,7 +1470,7 @@ export default function AdminPanel({
                     <th style={{ padding: '10px 14px' }}>CONTACT</th>
                     <th style={{ padding: '10px 14px' }}>ORGANIZATION</th>
                     <th style={{ padding: '10px 14px' }}>ROLE</th>
-                    <th style={{ padding: '10px 14px' }}>REASSIGN PRIVILEGES</th>
+                    <th style={{ padding: '10px 14px' }}>ACTIONS</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1470,6 +1504,9 @@ export default function AdminPanel({
                       ] : []),
                       ...((title && collapsedUserTeams.has(key)) ? [] : users.map((u) => {
                       const col = roleColors[u.role] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
+                      const digits = String(u.phone || '').replace(/\D/g, '').replace(/^0+/, '');
+                      const whatsappNumber = digits.length === 10 ? `91${digits}` : digits;
+                      const canWhatsApp = whatsappNumber.length >= 10;
                       return (
                         <tr key={u.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                           <td data-label="User identity" style={{ padding: '10px 14px', fontWeight: 700, color: '#0B0F19' }}>
@@ -1521,33 +1558,19 @@ export default function AdminPanel({
                             </span>
                           </td>
 
-                          <td data-label="Reassign" className="admin-user-reassign-column" style={{ padding: '10px 14px' }}>
-                            <select
-                              className="admin-user-reassign"
-                              value={u.role}
-                              onChange={(e) => onRoleChange(u.id, e.target.value)}
-                              style={{
-                                padding: '4px 8px',
-                                borderRadius: '5px',
-                                border: '1px solid #CBD5E1',
-                                fontSize: '11px',
-                                background: '#FFFFFF',
-                                fontFamily: 'inherit',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              <option value="participant">Participant</option>
-                              <option value="captain">Captain</option>
-                              <option value="judge">Judge</option>
-                              <option value="mentor">Mentor</option>
-                              <option value="volunteer">Volunteer</option>
-                              <option value="onboarder">Onboarder</option>
-                              <option value="coordinator">Coordinator</option>
-                              <option value="ambassador">Ambassador</option>
-                              <option value="admin">Admin</option>
-                              <option value="super_admin">Super Admin</option>
-                            </select>
+                          <td data-label="Actions" className="admin-user-reassign-column" style={{ padding: '10px 14px' }}>
+                            <div className="admin-user-actions">
+                              {canWhatsApp ? (
+                                <a className="admin-user-whatsapp" href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hi ${u.fullName || 'there'},`)}`} target="_blank" rel="noopener noreferrer" aria-label={`Message ${u.fullName} on WhatsApp`} title="Message on WhatsApp">
+                                  <img src="/brand/whatsapp.svg" alt="" aria-hidden="true" />
+                                </a>
+                              ) : (
+                                <button className="admin-user-whatsapp" type="button" disabled aria-label="No phone number available for WhatsApp" title="No usable phone number is recorded"><img src="/brand/whatsapp.svg" alt="" aria-hidden="true" /></button>
+                              )}
+                              <div className="admin-user-role-menu-wrap">
+                                <button className="admin-user-more" type="button" aria-label={`More actions for ${u.fullName}`} aria-expanded={openUserRoleMenu === u.id} aria-haspopup="menu" onClick={(event) => toggleUserRoleMenu(event, u.id)}>⋮</button>
+                              </div>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1560,6 +1583,28 @@ export default function AdminPanel({
           </div>
         </div>
       )}
+
+      {openUserRoleMenu && typeof document !== 'undefined' && createPortal(
+        <div className="admin-user-role-menu" role="menu" aria-label="User actions" style={{ position: 'fixed', top: userRoleMenuPosition.top, left: userRoleMenuPosition.left }}>
+          <button type="button" role="menuitem" onClick={() => {
+            const user = adminUsers.find((candidate) => candidate.id === openUserRoleMenu);
+            if (user) { setRoleDialogUser(user); setRoleDialogSelection(user.role); }
+            setOpenUserRoleMenu(null);
+          }}><span>Change role</span><span aria-hidden="true">›</span></button>
+        </div>,
+        document.body,
+      )}
+
+      {roleDialogUser && <div className="admin-role-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setRoleDialogUser(null); }}>
+        <section className="admin-role-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-role-dialog-title">
+          <div className="admin-role-dialog-head"><div><span>// ACCOUNT PERMISSIONS</span><h2 id="admin-role-dialog-title">Change user role</h2><p>Choose the access level for <strong>{roleDialogUser.fullName}</strong>.</p></div><button type="button" aria-label="Close dialog" onClick={() => setRoleDialogUser(null)}>×</button></div>
+          <label className="admin-role-dialog-field">Role<select autoFocus value={roleDialogSelection} onChange={(event) => setRoleDialogSelection(event.target.value)}>
+            {(['participant', 'captain', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'admin', 'super_admin'] as const).map((role) => <option key={role} value={role}>{role.replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</option>)}
+          </select></label>
+          <div className="admin-role-dialog-current">Current role: <strong>{String(roleDialogUser.role || '').replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</strong></div>
+          <div className="admin-role-dialog-actions"><button type="button" className="btn-builder-white" onClick={() => setRoleDialogUser(null)}>Cancel</button><button type="button" className="btn-builder" disabled={!roleDialogSelection || roleDialogSelection === roleDialogUser.role} onClick={() => { onRoleChange(roleDialogUser.id, roleDialogSelection); setRoleDialogUser(null); }}>Save role</button></div>
+        </section>
+      </div>}
 
       {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}
       {activeSubView === 'feedback' && <AdminFeedbackPanel apiBase={apiBase} token={token || ''} />}
