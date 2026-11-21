@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { TeamData, AuthUser } from '../types';
 
 interface ProjectDeliverablesProps {
@@ -6,6 +6,8 @@ interface ProjectDeliverablesProps {
   team: TeamData | null;
   isSprintActive: boolean;
   eventStatus?: string;
+  submissionStartAt?: string | null;
+  submissionDeadline?: string | null;
   onGoToSquadHub: () => void;
   onGoToRegister: () => void;
   subTitle: string;
@@ -29,6 +31,8 @@ export default function ProjectDeliverables({
   team,
   isSprintActive,
   eventStatus = 'REGISTRATION_OPEN',
+  submissionStartAt = null,
+  submissionDeadline = null,
   onGoToSquadHub,
   onGoToRegister,
   subTitle,
@@ -46,6 +50,23 @@ export default function ProjectDeliverables({
   submittingProject,
   onSubmitProject,
 }: ProjectDeliverablesProps) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const startMs = submissionStartAt ? new Date(submissionStartAt).getTime() : null;
+  const deadlineMs = submissionDeadline ? new Date(submissionDeadline).getTime() : null;
+  const windowNotOpen = startMs !== null && Number.isFinite(startMs) && now < startMs;
+  const deadlinePassed = deadlineMs !== null && Number.isFinite(deadlineMs) && now >= deadlineMs;
+  const windowClosed = windowNotOpen || deadlinePassed;
+  const countdownTarget = windowNotOpen ? startMs : deadlineMs;
+  const remainingMs = countdownTarget !== null && Number.isFinite(countdownTarget) ? Math.max(0, countdownTarget - now) : null;
+  const countdown = remainingMs === null ? '' : [
+    Math.floor(remainingMs / 3_600_000),
+    Math.floor((remainingMs % 3_600_000) / 60_000),
+    Math.floor((remainingMs % 60_000) / 1000),
+  ].map(value => String(value).padStart(2, '0')).join(':');
   // 1. Guard: User has no registered team
   if (!team) {
     return (
@@ -180,6 +201,10 @@ export default function ProjectDeliverables({
         )}
       </div>
 
+      <div role={windowClosed ? 'alert' : 'status'} style={{ padding: '11px 14px', borderRadius: 9, border: `1px solid ${windowClosed ? '#FECACA' : '#CBD5E1'}`, background: windowClosed ? '#FEF2F2' : '#F8FAFC', color: windowClosed ? '#991B1B' : '#475569', fontSize: 12 }}>
+        {windowNotOpen ? <><strong>Submissions are not open yet.</strong> Opens {new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(submissionStartAt!))} IST <span style={{ marginLeft: 8, fontFamily: "'JetBrains Mono', monospace", fontWeight: 800 }}>{countdown} remaining</span>.</> : deadlinePassed ? <><strong>Submissions are closed.</strong> The deadline has passed; submitted work remains available below.</> : submissionDeadline ? <><strong>Submission window closes:</strong> {new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(submissionDeadline))} IST <span style={{ marginLeft: 8, fontFamily: "'JetBrains Mono', monospace", fontWeight: 800 }}>{countdown} remaining</span></> : submissionStartAt ? <><strong>Submissions are open.</strong> The submission window has started; submissions close when event results are published.</> : <><strong>No separate submission window set.</strong> Submissions close when event results are published.</>}
+      </div>
+
       {/* Submission Review Card (If already submitted) */}
       {team.submission && (
         <div style={{
@@ -307,7 +332,8 @@ export default function ProjectDeliverables({
           </p>
         </div>
 
-        <form onSubmit={onSubmitProject} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <form onSubmit={onSubmitProject}>
+          <fieldset disabled={windowClosed || submittingProject} style={{ minWidth: 0, margin: 0, padding: 0, border: 0, display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
               PROJECT TITLE *
@@ -415,22 +441,23 @@ export default function ProjectDeliverables({
           <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: '8px' }}>
             <button
               type="submit"
-              disabled={submittingProject}
+              disabled={submittingProject || windowClosed}
               className="btn-builder"
               style={{
                 padding: '12px 26px',
                 fontSize: '13px',
-                cursor: submittingProject ? 'not-allowed' : 'pointer',
+                cursor: submittingProject || windowClosed ? 'not-allowed' : 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                opacity: submittingProject ? 0.7 : 1,
+                opacity: submittingProject || windowClosed ? 0.55 : 1,
               }}
             >
               <span>{submittingProject ? 'Submitting Deliverables...' : (team.submission ? 'Update Project Deliverables' : 'Submit Project for Evaluation')}</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
             </button>
           </div>
+          </fieldset>
         </form>
       </div>
     </div>

@@ -1725,14 +1725,14 @@ section[id], div[id] {
   overflow: visible;
 }
 .dashboard-section.dashboard-workspace-section {
-  padding: 12px 0 40px;
+  padding: 32px 0 40px;
 }
 @media (max-width: 768px) {
   .dashboard-section {
     padding: 16px 0 40px;
   }
   .dashboard-section.dashboard-workspace-section {
-    padding: 8px 0 28px;
+    padding: 16px 0 28px;
   }
 }
 

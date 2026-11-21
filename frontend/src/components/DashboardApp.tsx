@@ -234,6 +234,8 @@ export default function DashboardApp() {
   });
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
   const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
+  const [submissionDeadline, setSubmissionDeadline] = useState<string | null>(null);
+  const [submissionStartAt, setSubmissionStartAt] = useState<string | null>(null);
   const [spotPaymentMode, setSpotPaymentMode] = useState<'portal' | 'cash' | 'both'>('both');
   const [enabledGateways, setEnabledGateways] = useState<Array<'razorpay' | 'cashfree'>>(['razorpay', 'cashfree']);
   const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
@@ -343,6 +345,8 @@ export default function DashboardApp() {
         const data = await res.json();
         const st = data.config?.status || data.config?.currentPhase;
         if (st) setEventStatus(st);
+        setSubmissionDeadline(data.config?.submissionDeadline || null);
+        setSubmissionStartAt(data.config?.submissionStartAt || null);
         const paymentMode = data.config?.spotRegistrationPaymentMode;
         if (paymentMode === 'portal' || paymentMode === 'cash' || paymentMode === 'both') setSpotPaymentMode(paymentMode);
         if (Array.isArray(data.config?.enabledPaymentGateways)) {
@@ -678,6 +682,14 @@ export default function DashboardApp() {
       setStatusMsg({ type: 'error', text: validationRes.error || 'Please fill in all required project deliverables correctly.' });
       return;
     }
+    if (submissionStartAt && Date.now() < new Date(submissionStartAt).getTime()) {
+      setStatusMsg({ type: 'error', text: 'Project submissions are not open yet.' });
+      return;
+    }
+    if (submissionDeadline && Date.now() >= new Date(submissionDeadline).getTime()) {
+      setStatusMsg({ type: 'error', text: 'The project submission deadline has passed. Contact an event administrator if you need help.' });
+      return;
+    }
 
     setSubmittingProject(true);
 
@@ -969,6 +981,8 @@ export default function DashboardApp() {
               team={team}
               isSprintActive={isSprintActive}
               eventStatus={eventStatus}
+              submissionDeadline={submissionDeadline}
+              submissionStartAt={submissionStartAt}
               onGoToSquadHub={() => {
                 setActiveTab('squad');
                 window.location.hash = 'squad';

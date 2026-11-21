@@ -452,6 +452,7 @@
    these instead of inline fixed widths so cards and fields remain contained
    as the navigation rail changes between desktop and mobile layouts. */
 .dashboard-workspace { display: grid; gap: 16px; min-width: 0; }
+.admin-submission-content { margin-top: -70px; }
 .dashboard-form { width: min(100%, 840px); margin-top: 20px; }
 .dashboard-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
 .dashboard-field { display: grid; gap: 7px; min-width: 0; color: #334155; font: 700 11px 'JetBrains Mono', monospace; }
@@ -1148,6 +1149,8 @@
    ========================================================================== */
 
 @media (max-width: 960px) {
+  .admin-submission-content { margin-top: 0; }
+
   .dash-container {
     flex-direction: column;
     gap: 12px;

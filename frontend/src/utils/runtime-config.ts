@@ -52,6 +52,8 @@ export interface EventConfigData {
   registrationOpenAtDisplay?: string | null;
   registrationCloseAt?: string | null;
   registrationCloseAtDisplay?: string | null;
+  submissionStartAt?: string | null;
+  submissionStartAtDisplay?: string | null;
   submissionDeadline?: string | null;
   submissionDeadlineDisplay?: string | null;
   minTeamSize?: number;

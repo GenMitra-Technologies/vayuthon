@@ -567,7 +567,8 @@ squadRouter.post('/submit-project', requireAuth(['captain', 'admin', 'super_admi
     });
   } catch (err: any) {
     console.error('[SquadRoute] Submission error:', err.message);
-    return c.json({ success: false, error: err.message }, 500);
+    const status = /submission (?:window has not opened yet|deadline has passed)/i.test(err.message || '') ? 409 : 500;
+    return c.json({ success: false, error: err.message }, status);
   }
 });
 

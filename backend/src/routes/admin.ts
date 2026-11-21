@@ -340,6 +340,31 @@ adminRouter.get('/registrations', async (c) => {
   });
 });
 
+/**
+ * GET /api/admin/submissions
+ * Private workspace listing every confirmed squad and its current submission.
+ */
+adminRouter.get('/submissions', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const [squads, config] = await Promise.all([
+      db.listAdminSubmissions(editionSlug),
+      db.getEventConfig(editionSlug),
+    ]);
+    const submittedCount = squads.filter((squad: any) => Boolean(squad.submission)).length;
+    return c.json({
+      success: true,
+      squads,
+      summary: { totalSquads: squads.length, submittedCount, missingCount: squads.length - submittedCount },
+      submissionStartAt: config.submission_open_at || null,
+      submissionDeadline: config.submission_deadline || null,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Unable to load squad submissions.' }, 500);
+  }
+});
+
 adminRouter.post('/registrations/:id/upgrade-meals', async (c) => {
   try {
     const result = await new DatabaseService(c.env).upgradeRegistrationPlan(c.req.param('id'), c.get('user').id);
@@ -400,6 +425,7 @@ const handleUpdateEventConfig = async (c: any) => {
     'end_at',
     'registration_open_at',
     'registration_close_at',
+    'submission_open_at',
     'submission_deadline',
     'live_stream_url',
     'live_stream_title',
@@ -413,6 +439,7 @@ const handleUpdateEventConfig = async (c: any) => {
     'end_at',
     'registration_open_at',
     'registration_close_at',
+    'submission_open_at',
     'submission_deadline',
     'abandoned_reminders_enabled_at',
   ]);
@@ -512,6 +539,14 @@ const handleUpdateEventConfig = async (c: any) => {
 
   // Verify event-time invariants across current config and incoming updates
   const currentConfig = await db.getEventConfig(editionSlug);
+  const submissionStart = 'submission_open_at' in filteredUpdates ? filteredUpdates.submission_open_at : currentConfig.submission_open_at;
+  const submissionEnd = 'submission_deadline' in filteredUpdates ? filteredUpdates.submission_deadline : currentConfig.submission_deadline;
+  if (('submission_open_at' in filteredUpdates || 'submission_deadline' in filteredUpdates) && Boolean(submissionStart) !== Boolean(submissionEnd)) {
+    return c.json({ success: false, error: 'Set both the submission start and end times, or clear both.' }, 400);
+  }
+  if (submissionStart && submissionEnd && new Date(String(submissionStart)).getTime() >= new Date(String(submissionEnd)).getTime()) {
+    return c.json({ success: false, error: 'The submission end time must be later than the start time.' }, 400);
+  }
   if ('squad_registration_limit' in filteredUpdates && !('squad_registration_limit' in currentConfig)) {
     return c.json({ success: false, error: 'Apply the registration-capacity migration before updating this setting.' }, 503);
   }

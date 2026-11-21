@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS public.event_config (
     end_at TIMESTAMPTZ,
     registration_open_at TIMESTAMPTZ,
     registration_close_at TIMESTAMPTZ,
+    submission_open_at TIMESTAMPTZ,
     submission_deadline TIMESTAMPTZ,
     
     -- Event-time invariants:

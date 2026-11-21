@@ -96,6 +96,7 @@ export const mockStorage = {
     end_at: null,
     registration_open_at: null,
     registration_close_at: null,
+    submission_open_at: null,
     submission_deadline: null,
     squad_registration_limit: null,
     abandoned_reminders_enabled: false,
@@ -3484,11 +3485,17 @@ export class DatabaseService {
   async submitProject(teamId: string, editionSlug: string, input: any) {
     this.assertCanExecute();
     const config = await this.getEventConfig(editionSlug);
-    if (['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'DRAFT'].includes(config.status)) {
+    if (['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'DRAFT'].includes(config.status) && !config.submission_open_at) {
       throw new Error('Deliverable submission has not opened yet. Submissions open during the hacking sprint.');
     }
     if (['RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
       throw new Error(`Deliverable submissions are closed for edition ${editionSlug} because results have already been published.`);
+    }
+    if (config.submission_open_at && Date.now() < new Date(config.submission_open_at).getTime()) {
+      throw new Error('The project submission window has not opened yet.');
+    }
+    if (config.submission_deadline && Date.now() >= new Date(config.submission_deadline).getTime()) {
+      throw new Error('The project submission deadline has passed. Contact an event administrator if you need help.');
     }
     const submissionData = {
       team_id: teamId,
@@ -3545,6 +3552,37 @@ export class DatabaseService {
       return data;
     }
     return mockStorage.submissions.find((s: any) => s.team_id === teamId) || null;
+  }
+
+  async listAdminSubmissions(editionSlug: string) {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('teams').select(`
+        id, team_name, problem_statement_title, solution_medium, status, table_number,
+        captain_name, captain_email,
+        participants(name, email, is_captain),
+        submissions(id, title, summary, github_url, demo_video_url, live_demo_url, pitch_deck_url, tech_stack, status, submitted_at, updated_at)
+      `).eq('edition_slug', editionSlug).in('status', ['confirmed', 'checked_in']).order('team_name', { ascending: true });
+      if (error) throw new Error(`Failed to load squad submissions: ${error.message}`);
+      return (data || []).map((team: any) => ({ ...team, submission: Array.isArray(team.submissions) ? team.submissions[0] || null : team.submissions || null, submissions: undefined }));
+    }
+
+    const submissions = mockStorage.submissions as any[];
+    return (mockStorage.teams as any[])
+      .filter(team => (!team.edition_slug || team.edition_slug === editionSlug) && ['confirmed', 'checked_in'].includes(team.status))
+      .map(team => ({
+        id: team.id,
+        team_name: team.team_name,
+        problem_statement_title: team.problem_statement_title,
+        solution_medium: team.solution_medium,
+        status: team.status,
+        table_number: team.table_number || null,
+        captain_name: team.captain_name,
+        captain_email: team.captain_email,
+        participants: (mockStorage.participants as any[]).filter(person => person.team_id === team.id).map(person => ({ name: person.name, email: person.email, is_captain: person.is_captain })),
+        submission: submissions.find(submission => submission.team_id === team.id) || null,
+      }))
+      .sort((left, right) => String(left.team_name).localeCompare(String(right.team_name)));
   }
 
   async isJudgeConflictedWithSquad(judgeId: string, teamId: string): Promise<boolean> {

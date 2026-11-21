@@ -44,6 +44,8 @@ configRouter.get('/', async (c) => {
       registrationOpenAtDisplay: formatDateTimeIST(config.registration_open_at),
       registrationCloseAt: config.registration_close_at || null,
       registrationCloseAtDisplay: formatDateTimeIST(config.registration_close_at),
+      submissionStartAt: config.submission_open_at || null,
+      submissionStartAtDisplay: formatDateTimeIST(config.submission_open_at),
       submissionDeadline: config.submission_deadline || null,
       submissionDeadlineDisplay: formatDateTimeIST(config.submission_deadline),
       registrationCapacity,

@@ -18,6 +18,7 @@ import AdminFeedbackPanel from './admin/AdminFeedbackPanel';
 import AdminReferralsPanel from './admin/AdminReferralsPanel';
 import AdminComplaintsPanel from './admin/AdminComplaintsPanel';
 import AdminAttributionPanel from './admin/AdminAttributionPanel';
+import AdminSubmissionReviewPanel from './admin/AdminSubmissionReviewPanel';
 
 interface Participant {
   name: string;
@@ -355,6 +356,12 @@ export default function AdminPanel({
       title: 'Teams & Participants',
       subtitle: 'View registered teams, team members, payment status, and project submissions.',
       showExport: true,
+    },
+    submissions: {
+      tag: 'PRIVATE · ADMIN ONLY',
+      title: 'Project Submission Review',
+      subtitle: 'Review every confirmed squad’s submission, track missing work, and set the submission deadline.',
+      showExport: false,
     },
     feedback: { tag: 'EVENT FEEDBACK', title: 'Feedback Inbox', subtitle: 'Review event experiences, website issues, and suggestions.' },
     leaderboard: {
@@ -1588,6 +1595,7 @@ export default function AdminPanel({
       {activeSubView === 'credentials' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="podium" viewMode="credentials" />}
       {activeSubView === 'referrals' && <AdminReferralsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'attribution' && <AdminAttributionPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'submissions' && <AdminSubmissionReviewPanel apiBase={apiBase} token={token || ''} />}
     </div>
   );
 }
