@@ -1524,7 +1524,9 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
       )}
 
       {panelTab === 'podium' && <div>
-            <p style={{ fontSize: 13 }}>Confirm and publish winners in <a href="/dashboard#admin/deliberation">Jury Rounds & Winners</a> before issuing winner credentials.</p>
+            <div role="note" style={{ margin: '0 0 12px', padding: '12px 14px', border: '1px solid #FCD34D', borderRadius: '9px', background: '#FFFBEB', color: '#78350F', fontSize: '12px', lineHeight: 1.55 }}>
+              <strong>Publish the official podium first.</strong> Confirm and publish winners in <a href="/dashboard#admin/deliberation" style={{ color: '#92400E', fontWeight: 800, textDecoration: 'underline' }}>Jury Rounds & Winners</a>. Certificate issuance stays blocked until the published results are available.
+            </div>
             {/* Verifiable Credentials Generation */}
             <div style={{ background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '10px', padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
               <div>
@@ -1535,7 +1537,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
                   </h4>
                 </div>
                 <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#4338CA' }}>
-                  Mint one certificate per eligible builder. Official podium members receive a rank and prize winner certificate; everyone else receives a participation certificate.
+                  Each eligible builder receives exactly one certificate: a rank and prize winner certificate if their squad is on the published podium, or a participation certificate otherwise. Re-minting replaces that builder’s previous winner or participant certificate if their podium status changed.
                 </p>
                 {certResultMsg && (
                   <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 700, color: certResultMsg.startsWith('✓') ? '#15803D' : '#B91C1C' }}>

@@ -7390,8 +7390,8 @@ export class DatabaseService {
   // ==========================================
   async generateVerifiableCredentials(editionSlug: string, overwrite = false) {
     const config = await this.getEventConfig(editionSlug);
-    if (!['FINAL_JURY', 'RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
-      throw new Error(`Digital credentials cannot be generated during '${config.status}'. Event must be in FINAL_JURY or RESULTS_PUBLISHED stage.`);
+    if (!['RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
+      throw new Error(`Publish the official podium and event results before issuing certificates. Current event status: '${config.status}'.`);
     }
     const issuedList: Array<Record<string, unknown>> = [];
 
@@ -7427,6 +7427,10 @@ export class DatabaseService {
       podiumLock = (mockStorage.podiumLocks as any[]).filter(lock => lock.edition_slug === editionSlug)
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0] || null;
       podiumPrizes = (mockStorage.prizes as any[]).filter(prize => prize.edition_slug === editionSlug);
+    }
+
+    if (!podiumLock?.is_published) {
+      throw new Error('Publish the official podium in Jury Rounds & Winners before issuing certificates.');
     }
 
     const prizeById = new Map(podiumPrizes.map(prize => [prize.id, prize]));
@@ -7482,27 +7486,27 @@ export class DatabaseService {
       };
 
       if (this.client) {
-        if (winner && overwrite) {
-          const { error: staleParticipantError } = await this.client.from('verifiable_credentials').delete()
-            .eq('edition_slug', editionSlug).eq('recipient_email', p.email).eq('role', 'participant');
-          if (staleParticipantError) throw new Error(`Failed to replace participation certificate for winner ${p.email}: ${staleParticipantError.message}`);
-        }
+        let staleCertificates = this.client.from('verifiable_credentials').delete()
+          .eq('edition_slug', editionSlug).eq('recipient_email', p.email).in('role', ['participant', 'winner']);
+        if (!overwrite) staleCertificates = staleCertificates.neq('id', certId);
+        const { error: staleCertificateError } = await staleCertificates;
+        if (staleCertificateError) throw new Error(`Failed to replace stale certificate for ${p.email}: ${staleCertificateError.message}`);
         const { error } = await this.client
           .from('verifiable_credentials')
           .upsert(credential);
         if (error) throw new Error(`Failed to save certificate for ${p.email}: ${error.message}`);
       } else {
-        if (winner && overwrite) {
-          const oldParticipantCerts = mockStorage.verifiableCredentials as any[];
-          for (let index = oldParticipantCerts.length - 1; index >= 0; index--) {
-            if (oldParticipantCerts[index].edition_slug === editionSlug && oldParticipantCerts[index].recipient_email === p.email && oldParticipantCerts[index].role === 'participant') oldParticipantCerts.splice(index, 1);
-          }
+        const savedCredentials = mockStorage.verifiableCredentials as any[];
+        for (let index = savedCredentials.length - 1; index >= 0; index--) {
+          const old = savedCredentials[index];
+          const isBuilderCredential = old.edition_slug === editionSlug && old.recipient_email === p.email && ['participant', 'winner'].includes(old.role);
+          if (isBuilderCredential && (overwrite || old.id !== certId)) savedCredentials.splice(index, 1);
         }
-        const existingIdx = (mockStorage.verifiableCredentials as any[]).findIndex((c) => c.id === certId);
+        const existingIdx = savedCredentials.findIndex((c) => c.id === certId);
         if (existingIdx >= 0) {
-          if (overwrite) mockStorage.verifiableCredentials[existingIdx] = credential;
+          if (overwrite) savedCredentials[existingIdx] = credential;
         } else {
-          mockStorage.verifiableCredentials.push(credential);
+          savedCredentials.push(credential);
         }
       }
       issuedList.push(credential);
