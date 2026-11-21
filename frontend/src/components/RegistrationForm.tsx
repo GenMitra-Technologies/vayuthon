@@ -113,7 +113,7 @@ export default function RegistrationForm({
             }
           }
         }
-      } catch (err) {}
+      } catch (err) { }
     };
     loadConfig();
     window.addEventListener('focus', loadConfig);
@@ -239,6 +239,9 @@ export default function RegistrationForm({
         name: '',
         email: '',
         phone: '',
+        participantStatus: 'student',
+        organization: '',
+        jobRole: '',
         college: participants[0]?.college || '',
         collegeId: participants[0]?.collegeId,
         degree: 'B.Tech / B.E.',
@@ -334,13 +337,13 @@ export default function RegistrationForm({
         try {
           const raw = localStorage.getItem('vayuthon_attribution');
           if (raw) attribution = JSON.parse(raw);
-        } catch (_) {}
+        } catch (_) { }
         if (!attribution) {
           const match = document.cookie.match(/(?:^|;\s*)vayuthon_attr=([^;]+)/);
           if (match && match[1]) {
             try {
               attribution = JSON.parse(decodeURIComponent(match[1]));
-            } catch (_) {}
+            } catch (_) { }
           }
         }
         if (!attribution) {
@@ -374,6 +377,9 @@ export default function RegistrationForm({
           name: p.name.trim(),
           email: p.email.trim().toLowerCase(),
           phone: p.phone.trim(),
+          participantStatus: p.participantStatus || 'student',
+          organization: p.organization?.trim() || '',
+          jobRole: p.jobRole?.trim() || '',
           college: p.college.trim(),
           collegeId: p.collegeId || undefined,
           degree: p.degree.trim(),
@@ -621,9 +627,8 @@ export default function RegistrationForm({
 
   return (
     <div
-      className={`reg-card ${
-        isInsideDashboard ? 'reg-card-dashboard' : 'reg-card-standalone'
-      }`}
+      className={`reg-card ${isInsideDashboard ? 'reg-card-dashboard' : 'reg-card-standalone'
+        }`}
     >
       {/* Container Header */}
       <div className="reg-header">
