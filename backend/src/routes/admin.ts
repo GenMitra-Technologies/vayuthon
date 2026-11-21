@@ -359,6 +359,12 @@ adminRouter.get('/submissions', async (c) => {
       summary: { totalSquads: squads.length, submittedCount, missingCount: squads.length - submittedCount },
       submissionStartAt: config.submission_open_at || null,
       submissionDeadline: config.submission_deadline || null,
+      documentationSubmissionStartAt: config.documentation_submission_open_at || null,
+      documentationSubmissionDeadline: config.documentation_submission_deadline || null,
+      documentationSummary: {
+        submittedCount: squads.filter((squad: any) => Boolean(squad.documentationSubmission)).length,
+        missingCount: squads.filter((squad: any) => !squad.documentationSubmission).length,
+      },
     });
   } catch (err: any) {
     return c.json({ success: false, error: err.message || 'Unable to load squad submissions.' }, 500);
@@ -427,6 +433,8 @@ const handleUpdateEventConfig = async (c: any) => {
     'registration_close_at',
     'submission_open_at',
     'submission_deadline',
+    'documentation_submission_open_at',
+    'documentation_submission_deadline',
     'live_stream_url',
     'live_stream_title',
     'live_stream_status',
@@ -441,6 +449,8 @@ const handleUpdateEventConfig = async (c: any) => {
     'registration_close_at',
     'submission_open_at',
     'submission_deadline',
+    'documentation_submission_open_at',
+    'documentation_submission_deadline',
     'abandoned_reminders_enabled_at',
   ]);
 
@@ -546,6 +556,17 @@ const handleUpdateEventConfig = async (c: any) => {
   }
   if (submissionStart && submissionEnd && new Date(String(submissionStart)).getTime() >= new Date(String(submissionEnd)).getTime()) {
     return c.json({ success: false, error: 'The submission end time must be later than the start time.' }, 400);
+  }
+  const documentationStart = 'documentation_submission_open_at' in filteredUpdates ? filteredUpdates.documentation_submission_open_at : currentConfig.documentation_submission_open_at;
+  const documentationEnd = 'documentation_submission_deadline' in filteredUpdates ? filteredUpdates.documentation_submission_deadline : currentConfig.documentation_submission_deadline;
+  if (('documentation_submission_open_at' in filteredUpdates || 'documentation_submission_deadline' in filteredUpdates) && Boolean(documentationStart) !== Boolean(documentationEnd)) {
+    return c.json({ success: false, error: 'Set both documentation submission start and end times, or clear both.' }, 400);
+  }
+  if (documentationStart && documentationEnd && new Date(String(documentationStart)).getTime() >= new Date(String(documentationEnd)).getTime()) {
+    return c.json({ success: false, error: 'The documentation submission end time must be later than its start time.' }, 400);
+  }
+  if (documentationEnd && submissionStart && new Date(String(documentationEnd)).getTime() > new Date(String(submissionStart)).getTime()) {
+    return c.json({ success: false, error: 'Phase 1 documentation must end before Phase 2 project links begin.' }, 400);
   }
   if ('squad_registration_limit' in filteredUpdates && !('squad_registration_limit' in currentConfig)) {
     return c.json({ success: false, error: 'Apply the registration-capacity migration before updating this setting.' }, 503);

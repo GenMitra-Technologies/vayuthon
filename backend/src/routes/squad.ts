@@ -25,7 +25,7 @@ const teamSelects = {
   overview: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at',
   team: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
   payment: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, status, table_number, referral_code, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
-  submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, submissions(*)',
+  submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, submissions(*), documentationSubmission:project_documentation_submissions(*)',
 } as const;
 
 function displayedPayment(payments: any[] | undefined) {
@@ -97,6 +97,7 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
       createdAt: payment.created_at,
     } : undefined,
     submission: team.submissions?.[0] || undefined,
+    documentationSubmission: Array.isArray(team.documentationSubmission) ? team.documentationSubmission[0] || null : team.documentationSubmission || null,
     wifi: {
       ssid: config?.wifi_ssid || 'Chalapathi-Vayuthon-5G',
       password: config?.wifi_password || 'innovate@vayu2026',
@@ -569,6 +570,35 @@ squadRouter.post('/submit-project', requireAuth(['captain', 'admin', 'super_admi
     console.error('[SquadRoute] Submission error:', err.message);
     const status = /submission (?:window has not opened yet|deadline has passed)/i.test(err.message || '') ? 409 : 500;
     return c.json({ success: false, error: err.message }, status);
+  }
+});
+
+/** First-phase project documentation link submission. */
+squadRouter.post('/submit-documentation', requireAuth(['captain', 'admin', 'super_admin', 'participant']), async (c) => {
+  const user = c.get('user');
+  const body = await c.req.json().catch(() => null) as any;
+  if (!body || typeof body.teamId !== 'string' || typeof body.documentationUrl !== 'string') {
+    return c.json({ success: false, error: 'Squad and documentation URL are required.' }, 400);
+  }
+  const documentationUrl = body.documentationUrl.trim();
+  if (documentationUrl.length > 2000) return c.json({ success: false, error: 'Documentation URL must be 2,000 characters or fewer.' }, 400);
+  try {
+    const parsedUrl = new URL(documentationUrl);
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error('Use a public http or https documentation URL.');
+  } catch (error: any) {
+    return c.json({ success: false, error: error.message || 'Enter a valid documentation URL.' }, 400);
+  }
+  const db = new DatabaseService(c.env);
+  const team = await db.getTeamForUser(user.id, user.email);
+  if (!team || (team.id !== body.teamId && user.role !== 'admin' && user.role !== 'super_admin')) {
+    return c.json({ success: false, error: 'You can only submit documentation for your own squad.' }, 403);
+  }
+  try {
+    const documentationSubmission = await db.submitProjectDocumentation(team.id, c.env.EDITION_SLUG || '2026', documentationUrl);
+    return c.json({ success: true, message: 'Project documentation link submitted.', documentationSubmission });
+  } catch (error: any) {
+    const status = /window has not (?:been scheduled|opened)|deadline has passed|window is closed/i.test(error.message || '') ? 409 : 500;
+    return c.json({ success: false, error: error.message || 'Unable to submit documentation link.' }, status);
   }
 });
 

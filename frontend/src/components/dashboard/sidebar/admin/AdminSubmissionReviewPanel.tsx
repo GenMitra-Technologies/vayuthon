@@ -10,6 +10,7 @@ type SubmissionRow = {
   captain_name?: string | null;
   captain_email?: string | null;
   participants?: Array<{ name: string; email: string; is_captain?: boolean }>;
+  documentationSubmission?: { documentation_url?: string | null; submitted_at?: string | null; updated_at?: string | null; status?: string | null } | null;
   submission?: {
     title?: string | null;
     summary?: string | null;
@@ -60,10 +61,15 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
   const [deadline, setDeadline] = useState('');
   const [savedStartAt, setSavedStartAt] = useState<string | null>(null);
   const [savedDeadline, setSavedDeadline] = useState<string | null>(null);
+  const [documentationStartAt, setDocumentationStartAt] = useState('');
+  const [documentationDeadline, setDocumentationDeadline] = useState('');
+  const [savedDocumentationStartAt, setSavedDocumentationStartAt] = useState<string | null>(null);
+  const [savedDocumentationDeadline, setSavedDocumentationDeadline] = useState<string | null>(null);
   const [filter, setFilter] = useState<SubmissionFilter>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [savingDeadline, setSavingDeadline] = useState(false);
+  const [savingDocumentationWindow, setSavingDocumentationWindow] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -77,6 +83,10 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
       setSavedDeadline(data.submissionDeadline || null);
       setStartAt(toIstDateTimeLocal(data.submissionStartAt));
       setDeadline(toIstDateTimeLocal(data.submissionDeadline));
+      setSavedDocumentationStartAt(data.documentationSubmissionStartAt || null);
+      setSavedDocumentationDeadline(data.documentationSubmissionDeadline || null);
+      setDocumentationStartAt(toIstDateTimeLocal(data.documentationSubmissionStartAt));
+      setDocumentationDeadline(toIstDateTimeLocal(data.documentationSubmissionDeadline));
     } catch (error: any) {
       setNotice({ type: 'error', text: error.message || 'Could not load submissions.' });
     } finally { setLoading(false); }
@@ -85,6 +95,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
   useEffect(() => { void load(); }, [load]);
 
   const submittedCount = squads.filter(squad => Boolean(squad.submission)).length;
+  const documentationSubmittedCount = squads.filter(squad => Boolean(squad.documentationSubmission)).length;
   const visibleSquads = useMemo(() => {
     const query = search.trim().toLowerCase();
     return squads.filter(squad => {
@@ -92,7 +103,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
       if (filter === 'submitted' && !hasSubmission) return false;
       if (filter === 'missing' && hasSubmission) return false;
       if (!query) return true;
-      const fields = [squad.team_name, squad.captain_name, squad.captain_email, squad.problem_statement_title, squad.submission?.title, squad.submission?.summary, ...(squad.participants || []).map(person => `${person.name} ${person.email}`)];
+      const fields = [squad.team_name, squad.captain_name, squad.captain_email, squad.problem_statement_title, squad.submission?.title, squad.submission?.summary, squad.documentationSubmission?.documentation_url, ...(squad.participants || []).map(person => `${person.name} ${person.email}`)];
       return fields.some(value => String(value || '').toLowerCase().includes(query));
     });
   }, [squads, filter, search]);
@@ -141,6 +152,39 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
     } finally { setSavingDeadline(false); }
   };
 
+  const saveDocumentationWindow = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!documentationStartAt || !documentationDeadline) {
+      setNotice({ type: 'error', text: 'Set both documentation window start and end times.' });
+      return;
+    }
+    if (new Date(documentationStartAt).getTime() >= new Date(documentationDeadline).getTime()) {
+      setNotice({ type: 'error', text: 'The documentation window end must be later than its start.' });
+      return;
+    }
+    setSavingDocumentationWindow(true); setNotice(null);
+    try {
+      const response = await fetch(`${apiBase}/api/admin/config`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ documentation_submission_open_at: documentationStartAt, documentation_submission_deadline: documentationDeadline }) });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not save the documentation window.');
+      setNotice({ type: 'success', text: 'Phase 1 documentation window saved.' });
+      await load();
+    } catch (error: any) { setNotice({ type: 'error', text: error.message || 'Could not save the documentation window.' }); }
+    finally { setSavingDocumentationWindow(false); }
+  };
+
+  const removeDocumentationWindow = async () => {
+    setSavingDocumentationWindow(true); setNotice(null);
+    try {
+      const response = await fetch(`${apiBase}/api/admin/config`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ documentation_submission_open_at: null, documentation_submission_deadline: null }) });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not clear the documentation window.');
+      setDocumentationStartAt(''); setDocumentationDeadline(''); setSavedDocumentationStartAt(null); setSavedDocumentationDeadline(null);
+      setNotice({ type: 'success', text: 'Phase 1 documentation window cleared.' });
+    } catch (error: any) { setNotice({ type: 'error', text: error.message || 'Could not clear the documentation window.' }); }
+    finally { setSavingDocumentationWindow(false); }
+  };
+
   const filterButton = (value: SubmissionFilter, label: string, count: number) => (
     <button key={value} type="button" className="btn-builder-white" aria-pressed={filter === value} onClick={() => setFilter(value)} style={{ borderColor: filter === value ? '#F97316' : '#CBD5E1', background: filter === value ? '#FFF1EB' : '#FFFFFF', fontWeight: 800, padding: '6px 8px', fontSize: 10.5 }}>
       {label} <span style={{ color: '#64748B', marginLeft: 4 }}>{count}</span>
@@ -149,9 +193,22 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
 
   return <section className="dashboard-workspace admin-submission-content" aria-busy={loading} style={{ gap: 10 }}>
     <div className="dashboard-panel" style={{ padding: 16, borderRadius: 11, boxShadow: '2px 2px 0 #0B0F19' }}>
-      <div className="dashboard-eyebrow">// SUBMISSION WINDOW</div>
-      <h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 4px' }}>Set the submission start and end</h3>
-      <p className="dashboard-panel-copy" style={{ fontSize: 12, lineHeight: 1.4 }}>Set both times in India Standard Time. Squads can submit only between these times. Leave either time blank for no limit on that side.</p>
+      <div className="dashboard-eyebrow">// PHASE 1 · DOCUMENTATION LINK</div>
+      <h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 4px' }}>Schedule project documentation</h3>
+      <p className="dashboard-panel-copy" style={{ fontSize: 12, lineHeight: 1.4 }}>Squads submit one documentation URL during this window. It is separate from Phase 2 project links.</p>
+      <form onSubmit={saveDocumentationWindow} style={{ display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+        <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}><span>Start · IST</span><input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={documentationStartAt} max={documentationDeadline || undefined} onChange={event => setDocumentationStartAt(event.target.value)} /></label>
+        <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}><span>End · IST</span><input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={documentationDeadline} min={documentationStartAt || undefined} onChange={event => setDocumentationDeadline(event.target.value)} /></label>
+        <button type="submit" className="btn-builder-orange" style={{ padding: '8px 12px', fontSize: 12 }} disabled={savingDocumentationWindow}>{savingDocumentationWindow ? 'Saving…' : 'Save Phase 1 window'}</button>
+        <button type="button" className="btn-builder-white" style={{ padding: '8px 12px', fontSize: 12 }} disabled={(!savedDocumentationStartAt && !savedDocumentationDeadline) || savingDocumentationWindow} onClick={() => void removeDocumentationWindow()}>Clear window</button>
+      </form>
+      <p style={{ margin: '7px 0 0', color: '#475569', fontSize: 11 }}><strong>Phase 1 window:</strong> {formatIst(savedDocumentationStartAt)} → {formatIst(savedDocumentationDeadline)}</p>
+    </div>
+
+    <div className="dashboard-panel" style={{ padding: 16, borderRadius: 11, boxShadow: '2px 2px 0 #0B0F19' }}>
+      <div className="dashboard-eyebrow">// PHASE 2 · PROJECT LINKS</div>
+      <h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 4px' }}>Schedule repository and demo links</h3>
+      <p className="dashboard-panel-copy" style={{ fontSize: 12, lineHeight: 1.4 }}>This is the existing project submission with repository, live demo, video, project summary, and tech stack.</p>
       <form onSubmit={saveDeadline} style={{ display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
         <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}>
           <span>Start · IST</span>
@@ -175,9 +232,14 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
         {filterButton('all', 'All squads', squads.length)}
-        {filterButton('submitted', 'Submitted', submittedCount)}
-        {filterButton('missing', 'Not submitted', Math.max(0, squads.length - submittedCount))}
+        {filterButton('submitted', 'Phase 2 links submitted', submittedCount)}
+        {filterButton('missing', 'Phase 2 links missing', Math.max(0, squads.length - submittedCount))}
         <input aria-label="Search submissions" className="dashboard-control" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search squad, builder, or project" style={{ flex: '1 1 220px', maxWidth: 360, minHeight: 34, padding: '6px 9px' }} />
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, color: '#475569', fontSize: 11 }}>
+        <span><strong>Phase 1 documentation:</strong> {documentationSubmittedCount} submitted · {Math.max(0, squads.length - documentationSubmittedCount)} missing</span>
+        <span aria-hidden="true">•</span>
+        <span><strong>Phase 2 project links:</strong> {submittedCount} submitted · {Math.max(0, squads.length - submittedCount)} missing</span>
       </div>
       {notice?.type === 'error' && <p role="alert" style={{ color: '#B91C1C', fontWeight: 700 }}>{notice.text}</p>}
       {loading ? <p className="dashboard-empty">Loading squad submissions…</p> : visibleSquads.length === 0 ? <p className="dashboard-empty">No squads match this view.</p> : (
@@ -185,11 +247,13 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
           {visibleSquads.map(squad => {
             const submission = squad.submission;
             const links = [['Repository', submission?.github_url], ['Live demo', submission?.live_demo_url], ['Demo video', submission?.demo_video_url], ['Pitch deck', submission?.pitch_deck_url]] as const;
+            const documentationHref = safeUrl(squad.documentationSubmission?.documentation_url);
             return <article key={squad.id} style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '9px 11px', background: '#FFFFFF' }}>
               <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <div><strong style={{ fontSize: 13 }}>{squad.team_name}</strong><div style={{ color: '#64748B', fontSize: 10.5, marginTop: 2 }}>{squad.table_number ? `Table ${squad.table_number} · ` : ''}{squad.solution_medium || 'Open innovation'} · Captain: {squad.captain_name || '—'}{squad.captain_email ? ` (${squad.captain_email})` : ''}</div></div>
-                <span style={{ borderRadius: 999, padding: '3px 7px', background: submission ? '#ECFDF5' : '#FFF7ED', color: submission ? '#047857' : '#C2410C', fontSize: 9, fontWeight: 800 }}>{submission ? 'SUBMITTED' : 'NOT SUBMITTED'}</span>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}><span style={{ borderRadius: 999, padding: '3px 7px', background: squad.documentationSubmission ? '#ECFDF5' : '#FFF7ED', color: squad.documentationSubmission ? '#047857' : '#C2410C', fontSize: 9, fontWeight: 800 }}>PHASE 1 {squad.documentationSubmission ? 'SUBMITTED' : 'MISSING'}</span><span style={{ borderRadius: 999, padding: '3px 7px', background: submission ? '#ECFDF5' : '#FFF7ED', color: submission ? '#047857' : '#C2410C', fontSize: 9, fontWeight: 800 }}>PHASE 2 {submission ? 'SUBMITTED' : 'MISSING'}</span></div>
               </header>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 7, fontSize: 10.5 }}><strong style={{ color: '#475569' }}>Project documentation:</strong>{documentationHref ? <><a href={documentationHref} target="_blank" rel="noopener noreferrer" className="btn-builder-white" style={{ fontSize: 10, padding: '4px 7px' }}>Open documentation ↗</a><span style={{ color: '#64748B' }}>Submitted {formatIst(squad.documentationSubmission?.submitted_at)}</span></> : <span style={{ color: '#C2410C' }}>Not submitted</span>}</div>
               {submission ? <div style={{ marginTop: 7, borderTop: '1px solid #E2E8F0', paddingTop: 7 }}>
                 <h4 style={{ margin: '0 0 5px', fontSize: 13, color: '#0B0F19' }}>{submission.title || 'Untitled project'}</h4>
                 <details style={{ marginBottom: 6 }}><summary style={{ color: '#475569', fontSize: 10.5, cursor: 'pointer' }}>Project summary</summary><p style={{ margin: '5px 0 0', color: '#475569', fontSize: 11, lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{submission.summary || 'No project summary provided.'}</p></details>

@@ -405,7 +405,7 @@ export default function AdminPanel({
     submissions: {
       tag: 'PRIVATE · ADMIN ONLY',
       title: 'Project Submission Review',
-      subtitle: 'Review every confirmed squad’s submission, track missing work, and set the submission deadline.',
+      subtitle: 'Manage both timed phases: documentation URLs first, then project repository and demo links.',
       showExport: false,
     },
     feedback: { tag: 'EVENT FEEDBACK', title: 'Feedback Inbox', subtitle: 'Review event experiences, website issues, and suggestions.' },

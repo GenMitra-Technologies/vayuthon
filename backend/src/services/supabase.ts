@@ -98,6 +98,8 @@ export const mockStorage = {
     registration_close_at: null,
     submission_open_at: null,
     submission_deadline: null,
+    documentation_submission_open_at: null,
+    documentation_submission_deadline: null,
     squad_registration_limit: null,
     abandoned_reminders_enabled: false,
     abandoned_reminders_enabled_at: null,
@@ -193,6 +195,7 @@ export const mockStorage = {
   profiles: [] as Array<Record<string, unknown>>,
   users: [] as Array<Record<string, unknown>>,
   submissions: [] as Array<Record<string, unknown>>,
+  projectDocumentationSubmissions: [] as Array<Record<string, unknown>>,
   evaluations: [] as Array<Record<string, unknown>>,
   evaluationCorrections: [] as Array<Record<string, unknown>>,
   presentationRankings: [] as Array<Record<string, unknown>>,
@@ -3293,7 +3296,7 @@ export class DatabaseService {
   async getTeamForUser(
     userId: string,
     email: string,
-    select = '*, participants(*), payments(*), submissions(*)'
+    select = '*, participants(*), payments(*), submissions(*), documentationSubmission:project_documentation_submissions(*)'
   ) {
     this.assertCanExecute();
     const cleanEmail = email.toLowerCase().trim();
@@ -3353,6 +3356,7 @@ export class DatabaseService {
       participants: mockStorage.participants.filter((p: any) => p.team_id === team.id),
       payments: mockStorage.payments.filter((p: any) => p.team_id === team.id),
       submissions: mockStorage.submissions.filter((s: any) => s.team_id === team.id),
+      documentationSubmission: ((mockStorage as any).projectDocumentationSubmissions || []).filter((s: any) => s.team_id === team.id),
     };
   }
 
@@ -3599,6 +3603,44 @@ export class DatabaseService {
     }
   }
 
+  async submitProjectDocumentation(teamId: string, editionSlug: string, documentationUrl: string) {
+    this.assertCanExecute();
+    const config = await this.getEventConfig(editionSlug);
+    if (['RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
+      throw new Error('The documentation submission window is closed because event results have been published.');
+    }
+    const startAt = config.documentation_submission_open_at;
+    const deadline = config.documentation_submission_deadline;
+    if (!startAt || !deadline) throw new Error('The documentation submission window has not been scheduled by an admin yet.');
+    const now = Date.now();
+    if (now < new Date(startAt).getTime()) throw new Error('The documentation submission window has not opened yet.');
+    if (now >= new Date(deadline).getTime()) throw new Error('The documentation submission deadline has passed.');
+    const record = {
+      team_id: teamId,
+      edition_slug: editionSlug,
+      documentation_url: documentationUrl,
+      status: 'submitted',
+      updated_at: new Date().toISOString(),
+    };
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('project_documentation_submissions')
+        .upsert(record, { onConflict: 'team_id' })
+        .select('id, team_id, edition_slug, documentation_url, status, submitted_at, updated_at')
+        .single();
+      if (error) throw new Error(`Unable to save project documentation link: ${error.message}`);
+      return data;
+    }
+    const rows = ((mockStorage as any).projectDocumentationSubmissions ||= []) as any[];
+    const existing = rows.find((row) => row.team_id === teamId);
+    if (existing) {
+      Object.assign(existing, record);
+      return existing;
+    }
+    const inserted = { id: `doc_${crypto.randomUUID()}`, ...record, submitted_at: new Date().toISOString() };
+    rows.push(inserted);
+    return inserted;
+  }
+
   async getSubmission(teamId: string) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
@@ -3620,13 +3662,15 @@ export class DatabaseService {
         id, team_name, problem_statement_title, solution_medium, status, table_number,
         captain_name, captain_email,
         participants(name, email, is_captain),
-        submissions(id, title, summary, github_url, demo_video_url, live_demo_url, pitch_deck_url, tech_stack, status, submitted_at, updated_at)
+        submissions(id, title, summary, github_url, demo_video_url, live_demo_url, pitch_deck_url, tech_stack, status, submitted_at, updated_at),
+        documentationSubmission:project_documentation_submissions(id, documentation_url, status, submitted_at, updated_at)
       `).eq('edition_slug', editionSlug).in('status', ['confirmed', 'checked_in']).order('team_name', { ascending: true });
       if (error) throw new Error(`Failed to load squad submissions: ${error.message}`);
-      return (data || []).map((team: any) => ({ ...team, submission: Array.isArray(team.submissions) ? team.submissions[0] || null : team.submissions || null, submissions: undefined }));
+      return (data || []).map((team: any) => ({ ...team, submission: Array.isArray(team.submissions) ? team.submissions[0] || null : team.submissions || null, documentationSubmission: Array.isArray(team.documentationSubmission) ? team.documentationSubmission[0] || null : team.documentationSubmission || null, submissions: undefined }));
     }
 
     const submissions = mockStorage.submissions as any[];
+    const documentationSubmissions = ((mockStorage as any).projectDocumentationSubmissions || []) as any[];
     return (mockStorage.teams as any[])
       .filter(team => (!team.edition_slug || team.edition_slug === editionSlug) && ['confirmed', 'checked_in'].includes(team.status))
       .map(team => ({
@@ -3640,6 +3684,7 @@ export class DatabaseService {
         captain_email: team.captain_email,
         participants: (mockStorage.participants as any[]).filter(person => person.team_id === team.id).map(person => ({ name: person.name, email: person.email, is_captain: person.is_captain })),
         submission: submissions.find(submission => submission.team_id === team.id) || null,
+        documentationSubmission: documentationSubmissions.find(submission => submission.team_id === team.id) || null,
       }))
       .sort((left, right) => String(left.team_name).localeCompare(String(right.team_name)));
   }

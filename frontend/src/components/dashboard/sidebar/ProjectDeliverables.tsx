@@ -8,6 +8,12 @@ interface ProjectDeliverablesProps {
   eventStatus?: string;
   submissionStartAt?: string | null;
   submissionDeadline?: string | null;
+  documentationSubmissionStartAt?: string | null;
+  documentationSubmissionDeadline?: string | null;
+  documentationUrl: string;
+  setDocumentationUrl: (value: string) => void;
+  submittingDocumentation: boolean;
+  onSubmitDocumentation: (e: React.FormEvent) => void;
   onGoToSquadHub: () => void;
   onGoToRegister: () => void;
   subTitle: string;
@@ -33,6 +39,12 @@ export default function ProjectDeliverables({
   eventStatus = 'REGISTRATION_OPEN',
   submissionStartAt = null,
   submissionDeadline = null,
+  documentationSubmissionStartAt = null,
+  documentationSubmissionDeadline = null,
+  documentationUrl,
+  setDocumentationUrl,
+  submittingDocumentation,
+  onSubmitDocumentation,
   onGoToSquadHub,
   onGoToRegister,
   subTitle,
@@ -67,6 +79,34 @@ export default function ProjectDeliverables({
     Math.floor((remainingMs % 3_600_000) / 60_000),
     Math.floor((remainingMs % 60_000) / 1000),
   ].map(value => String(value).padStart(2, '0')).join(':');
+  const docStartMs = documentationSubmissionStartAt ? new Date(documentationSubmissionStartAt).getTime() : null;
+  const docDeadlineMs = documentationSubmissionDeadline ? new Date(documentationSubmissionDeadline).getTime() : null;
+  const docScheduled = docStartMs !== null && Number.isFinite(docStartMs) && docDeadlineMs !== null && Number.isFinite(docDeadlineMs);
+  const docNotOpen = docScheduled && now < docStartMs!;
+  const docClosed = docScheduled && now >= docDeadlineMs!;
+  const docWindowOpen = docScheduled && !docNotOpen && !docClosed;
+  const docCountdownTarget = docNotOpen ? docStartMs : docWindowOpen ? docDeadlineMs : null;
+  const docRemaining = docCountdownTarget === null ? '' : [
+    Math.floor(Math.max(0, docCountdownTarget - now) / 3_600_000),
+    Math.floor((Math.max(0, docCountdownTarget - now) % 3_600_000) / 60_000),
+    Math.floor((Math.max(0, docCountdownTarget - now) % 60_000) / 1000),
+  ].map(value => String(value).padStart(2, '0')).join(':');
+  const documentationCard = (
+    <section className="dash-card" style={{ borderLeft: '4px solid #4F46E5' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <div><p className="dash-eyebrow">// PHASE 1 · PROJECT DOCUMENTATION</p><h2 className="dash-panel-title" style={{ fontSize: 18, marginBottom: 5 }}>Submit your documentation URL</h2><p className="dash-subtitle">Share a link to your project documentation. This is separate from the repository, demo, and other links in Phase 2.</p></div>
+        {team?.documentationSubmission && <span style={{ padding: '5px 9px', borderRadius: 999, background: '#ECFDF5', color: '#047857', fontSize: 10, fontWeight: 800 }}>SUBMITTED</span>}
+      </div>
+      <div role={!docScheduled || docNotOpen || docClosed ? 'status' : 'timer'} style={{ margin: '12px 0', padding: '9px 11px', borderRadius: 8, background: docClosed ? '#FEF2F2' : '#F8FAFC', color: docClosed ? '#991B1B' : '#475569', fontSize: 12 }}>
+        {!docScheduled ? <><strong>Documentation window not scheduled.</strong> An admin must set its start and end times.</> : docNotOpen ? <><strong>Opens {new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(documentationSubmissionStartAt!))} IST.</strong> <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 800 }}>{docRemaining} until opening</span></> : docClosed ? <><strong>Documentation submissions are closed.</strong> The end time was {new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(documentationSubmissionDeadline!))} IST.</> : <><strong>Documentation submissions are open.</strong> Closes {new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(documentationSubmissionDeadline!))} IST <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 800 }}>{docRemaining} remaining</span>.</>}
+      </div>
+      {team?.documentationSubmission?.documentation_url && <p style={{ margin: '0 0 10px', fontSize: 12, color: '#475569' }}>Current link: <a href={team.documentationSubmission.documentation_url} target="_blank" rel="noopener noreferrer" style={{ color: '#4F46E5', fontWeight: 700, overflowWrap: 'anywhere' }}>{team.documentationSubmission.documentation_url} ↗</a><span style={{ marginLeft: 10, color: '#64748B' }}>Updated {new Date(team.documentationSubmission.updated_at || team.documentationSubmission.submitted_at).toLocaleString()}</span></p>}
+      <form onSubmit={onSubmitDocumentation} style={{ display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 9 }}>
+        <label style={{ display: 'grid', gap: 5, flex: '1 1 380px', color: '#334155', fontSize: 11, fontWeight: 800 }}>DOCUMENTATION URL<input type="url" required maxLength={2000} value={documentationUrl} onChange={(event) => setDocumentationUrl(event.target.value)} placeholder="https://docs.example.com/your-project" style={{ width: '100%', minHeight: 40, padding: '8px 11px', border: '1px solid #CBD5E1', borderRadius: 8, fontSize: 13, boxSizing: 'border-box' }} /></label>
+        <button type="submit" className="btn-builder" disabled={!docWindowOpen || submittingDocumentation} style={{ minHeight: 40, padding: '8px 14px', cursor: !docWindowOpen || submittingDocumentation ? 'not-allowed' : 'pointer', opacity: !docWindowOpen || submittingDocumentation ? .55 : 1 }}>{submittingDocumentation ? 'Submitting…' : team?.documentationSubmission ? 'Update documentation link' : 'Submit documentation URL'}</button>
+      </form>
+    </section>
+  );
   // 1. Guard: User has no registered team
   if (!team) {
     return (
@@ -92,9 +132,11 @@ export default function ProjectDeliverables({
     );
   }
 
-  // 2. Guard: Sprint is not active (locked mode)
+  // Documentation is Phase 1 and can be submitted independently of the sprint.
   if (!isSprintActive) {
     return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {documentationCard}
       <section className="dash-card" style={{ textAlign: 'center', padding: '48px 24px' }}>
         <div style={{
           width: '52px',
@@ -128,12 +170,14 @@ export default function ProjectDeliverables({
           </button>
         </div>
       </section>
+      </div>
     );
   }
 
   // 3. Sprint is in progress: Full submission interface
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {documentationCard}
       {/* Live Sprint Notice */}
       <div style={{
         background: '#FFF1EB',

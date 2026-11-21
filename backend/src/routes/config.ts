@@ -48,6 +48,8 @@ configRouter.get('/', async (c) => {
       submissionStartAtDisplay: formatDateTimeIST(config.submission_open_at),
       submissionDeadline: config.submission_deadline || null,
       submissionDeadlineDisplay: formatDateTimeIST(config.submission_deadline),
+      documentationSubmissionStartAt: config.documentation_submission_open_at || null,
+      documentationSubmissionDeadline: config.documentation_submission_deadline || null,
       registrationCapacity,
       completingPaymentSignalEnabled: Boolean(config.completing_payment_signal_enabled),
       completingPaymentCount,

@@ -216,6 +216,8 @@ export interface EventConfigResponse {
   submissionStartAtDisplay?: string | null;
   submissionDeadline: string | null;
   submissionDeadlineDisplay?: string | null;
+  documentationSubmissionStartAt?: string | null;
+  documentationSubmissionDeadline?: string | null;
   minTeamSize: number;
   maxTeamSize: number;
   allowSolo: boolean;

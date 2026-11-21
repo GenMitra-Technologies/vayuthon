@@ -240,6 +240,8 @@ export default function DashboardApp() {
   const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
   const [submissionDeadline, setSubmissionDeadline] = useState<string | null>(null);
   const [submissionStartAt, setSubmissionStartAt] = useState<string | null>(null);
+  const [documentationSubmissionDeadline, setDocumentationSubmissionDeadline] = useState<string | null>(null);
+  const [documentationSubmissionStartAt, setDocumentationSubmissionStartAt] = useState<string | null>(null);
   const [spotPaymentMode, setSpotPaymentMode] = useState<'portal' | 'cash' | 'both'>('both');
   const [enabledGateways, setEnabledGateways] = useState<Array<'razorpay' | 'cashfree'>>(['razorpay', 'cashfree']);
   const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
@@ -270,6 +272,8 @@ export default function DashboardApp() {
   const [subLiveDemo, setSubLiveDemo] = useState('');
   const [subTechStack, setSubTechStack] = useState('');
   const [submittingProject, setSubmittingProject] = useState(false);
+  const [documentationUrl, setDocumentationUrl] = useState('');
+  const [submittingDocumentation, setSubmittingDocumentation] = useState(false);
 
   // Judge scoring state
   const [evaluatingTeamId, setEvaluatingTeamId] = useState<string | null>(null);
@@ -351,6 +355,8 @@ export default function DashboardApp() {
         if (st) setEventStatus(st);
         setSubmissionDeadline(data.config?.submissionDeadline || null);
         setSubmissionStartAt(data.config?.submissionStartAt || null);
+        setDocumentationSubmissionDeadline(data.config?.documentationSubmissionDeadline || null);
+        setDocumentationSubmissionStartAt(data.config?.documentationSubmissionStartAt || null);
         const paymentMode = data.config?.spotRegistrationPaymentMode;
         if (paymentMode === 'portal' || paymentMode === 'cash' || paymentMode === 'both') setSpotPaymentMode(paymentMode);
         if (Array.isArray(data.config?.enabledPaymentGateways)) {
@@ -510,6 +516,7 @@ export default function DashboardApp() {
         } else {
           setSubTitle(data.team.problemStatementTitle || '');
         }
+        setDocumentationUrl(data.team.documentationSubmission?.documentation_url || '');
       } else if (scope === 'team' && activeTabRef.current === 'team' && res.status === 404) {
         setTeam(null);
       }
@@ -729,6 +736,33 @@ export default function DashboardApp() {
     } finally {
       setSubmittingProject(false);
     }
+  };
+
+  const handleSubmitDocumentation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!team || !token) return;
+    setStatusMsg(null);
+    let parsedUrl: URL;
+    try { parsedUrl = new URL(documentationUrl.trim()); }
+    catch { setStatusMsg({ type: 'error', text: 'Enter a valid documentation URL beginning with https://.' }); return; }
+    if (!['http:', 'https:'].includes(parsedUrl.protocol) || documentationUrl.trim().length > 2000) {
+      setStatusMsg({ type: 'error', text: 'Use a valid http or https documentation URL under 2,000 characters.' });
+      return;
+    }
+    setSubmittingDocumentation(true);
+    try {
+      const response = await fetch(`${apiBase}/api/squad/submit-documentation`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ teamId: team.id, documentationUrl: documentationUrl.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to submit your documentation link.');
+      setStatusMsg({ type: 'success', text: 'Project documentation link submitted.' });
+      await fetchMyTeam(token, 'submission');
+    } catch (error: any) {
+      setStatusMsg({ type: 'error', text: error.message || 'Unable to submit your documentation link.' });
+    } finally { setSubmittingDocumentation(false); }
   };
 
   const handleSaveEvaluation = async (input: JudgeSaveInput): Promise<JudgeSaveResult> => {
@@ -987,6 +1021,12 @@ export default function DashboardApp() {
               eventStatus={eventStatus}
               submissionDeadline={submissionDeadline}
               submissionStartAt={submissionStartAt}
+              documentationSubmissionDeadline={documentationSubmissionDeadline}
+              documentationSubmissionStartAt={documentationSubmissionStartAt}
+              documentationUrl={documentationUrl}
+              setDocumentationUrl={setDocumentationUrl}
+              submittingDocumentation={submittingDocumentation}
+              onSubmitDocumentation={handleSubmitDocumentation}
               onGoToSquadHub={() => {
                 setActiveTab('squad');
                 window.location.hash = 'squad';

@@ -70,6 +70,14 @@ export interface TeamSubmission {
   submitted_at: string;
 }
 
+export interface TeamDocumentationSubmission {
+  id: string;
+  documentation_url: string;
+  status: string;
+  submitted_at: string;
+  updated_at: string;
+}
+
 export interface TeamData {
   id: string;
   publicId?: string;
@@ -96,6 +104,7 @@ export interface TeamData {
   participants?: TeamParticipant[];
   payment?: TeamPayment | null;
   submission?: TeamSubmission | null;
+  documentationSubmission?: TeamDocumentationSubmission | null;
   referralCode?: string;
   referralLink?: string;
   paidReferralCount?: number;
