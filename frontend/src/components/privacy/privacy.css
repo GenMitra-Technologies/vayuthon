@@ -19,7 +19,7 @@
 .privacy-modal__title { margin: 6px 0 0; color: var(--text-main); font: 700 clamp(1.25rem, 3vw, 1.65rem)/1.3 var(--font-display); overflow-wrap: anywhere; }
 .privacy-modal__notice { flex: 0 0 auto; margin: 12px 24px 0; color: var(--text-muted); font: 500 11px/1.6 var(--font-mono); }
 .privacy-modal__reading { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; position: relative; }
-.privacy-modal__scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 12px 24px; padding: 4px 8px 12px 4px; scrollbar-color: var(--text-muted) transparent; }
+.privacy-modal__scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 12px 24px; padding: 4px 8px 12px 4px; scrollbar-color: #FF5500 transparent; }
 .privacy-modal__reading[data-unread='true']::after { content: ''; position: absolute; bottom: 32px; left: 24px; right: 24px; height: 32px; background: linear-gradient(transparent, var(--bg-white)); pointer-events: none; }
 .privacy-modal__cue { flex: 0 0 auto; text-align: center; margin: 0 16px 8px; color: var(--text-body); font-size: 12px; font-weight: 600; }
 .privacy-modal__section { padding: 14px 0; border-bottom: 1px solid var(--border-light); }

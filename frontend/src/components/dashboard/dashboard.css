@@ -33,9 +33,9 @@
   overscroll-behavior: contain;
 }
 
-.dash-sidebar::-webkit-scrollbar { width: 5px; }
+.dash-sidebar::-webkit-scrollbar { width: 4px; }
 .dash-sidebar::-webkit-scrollbar-track { margin: 8px 0; background: transparent; }
-.dash-sidebar::-webkit-scrollbar-thumb { border: 1px solid #FFFFFF; border-radius: 999px; background: repeating-linear-gradient(to bottom, #FF5500 0 5px, #FF9A5C 5px 7px); background-clip: padding-box; }
+.dash-sidebar::-webkit-scrollbar-thumb { border-radius: 999px; background: #FF5500; }
 .dash-sidebar::-webkit-scrollbar-thumb:hover { background: #E64A00; }
 
 /* Sidebar Header & User Profile */
@@ -303,7 +303,7 @@
 }
 
 .squad-journey-scroll::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #FF5500;
   border-radius: 999px;
 }
 
@@ -861,7 +861,7 @@
 }
 .dashboard-tab-row::-webkit-scrollbar { height: 5px; }
 .dashboard-tab-row::-webkit-scrollbar-track { background: transparent; }
-.dashboard-tab-row::-webkit-scrollbar-thumb { border-radius: 999px; background: #94A3B8; }
+.dashboard-tab-row::-webkit-scrollbar-thumb { border-radius: 999px; background: #FF5500; }
 .dashboard-tab-row > button { flex: 0 0 auto; max-width: none; white-space: nowrap; scroll-snap-align: start; }
 .dashboard-tab-row > button[aria-selected="true"] { border: 2px solid #0B0F19; box-shadow: 2px 2px 0 #CBD5E1; }
 .admin-leaderboard-tabs > button,
@@ -1132,14 +1132,14 @@
 .admin-squad-view-button:focus-visible { outline: 2px solid #FF5500; outline-offset: 2px; }
 .admin-user-table-scroll::-webkit-scrollbar { height: 6px; }
 .admin-user-table-scroll::-webkit-scrollbar-track { background: #F1F5F9; }
-.admin-user-table-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: #94A3B8; }
+.admin-user-table-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: #FF5500; }
 @supports (scrollbar-width: thin) {
   .dashboard-tab-row,
   .admin-user-table-scroll { scrollbar-width: thin; }
 }
-@supports (scrollbar-color: #94A3B8 transparent) {
-  .dashboard-tab-row { scrollbar-color: #94A3B8 transparent; }
-  .admin-user-table-scroll { scrollbar-color: #94A3B8 #F1F5F9; }
+@supports (scrollbar-color: #FF5500 transparent) {
+  .dashboard-tab-row { scrollbar-color: #FF5500 transparent; }
+  .admin-user-table-scroll { scrollbar-color: #FF5500 #F1F5F9; }
 }
 .admin-user-identity-copy { min-width: 0; }
 .admin-user-role-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 2px 0 6px; }
@@ -1196,7 +1196,7 @@
 
   .dash-nav-list::-webkit-scrollbar { height: 4px; }
   .dash-nav-list::-webkit-scrollbar-track { background: transparent; }
-  .dash-nav-list::-webkit-scrollbar-thumb { border-radius: 999px; background: repeating-linear-gradient(to right, #FF5500 0 5px, #FF9A5C 5px 7px); }
+  .dash-nav-list::-webkit-scrollbar-thumb { border-radius: 999px; background: #FF5500; }
 
   .dashboard-nav-btn {
     flex: 0 0 auto;
