@@ -212,7 +212,7 @@ export default function AdminPanel({
         : role === 'coordinator'
           ? { key: 'staff:coordinators', title: 'Coordinators' }
           : role !== 'captain' && role !== 'participant'
-            ? { key: `staff:${role}`, title: `${role.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}s` }
+            ? { key: `staff:${role}`, title: `${role.replace(/_/g, ' ').replace(/\b\w/g, (letter: string) => letter.toUpperCase())}s` }
             : null;
     const standaloneParticipant = !team && (role === 'captain' || role === 'participant');
     const key = standaloneParticipant

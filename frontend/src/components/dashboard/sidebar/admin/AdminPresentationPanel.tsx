@@ -71,6 +71,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
 
   const [generatingCerts, setGeneratingCerts] = useState(false);
   const [certResultMsg, setCertResultMsg] = useState('');
+  const [generatedCredentials, setGeneratedCredentials] = useState<any[]>([]);
 
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
@@ -135,6 +136,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
   const handleGenerateCredentials = async () => {
     setGeneratingCerts(true);
     setCertResultMsg('');
+    setGeneratedCredentials([]);
     const authToken = getAuthToken();
     try {
       const res = await fetch(`${apiBase}/api/admin/credentials/generate`, {
@@ -147,7 +149,10 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setCertResultMsg(`✓ Successfully generated ${data.issuedCount} verifiable digital credentials!`);
+        setGeneratedCredentials(Array.isArray(data.credentials) ? data.credentials : []);
+        setCertResultMsg(data.issuedCount > 0
+          ? `✓ Successfully generated ${data.issuedCount} verifiable digital credentials!`
+          : 'No eligible participants found. Certificates require a confirmed participant with event processing consent in a confirmed or checked-in squad.');
       } else {
         setCertResultMsg(`✕ Error: ${data.error || 'Failed to generate credentials'}`);
       }
@@ -1513,6 +1518,16 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
                 {certResultMsg && (
                   <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 700, color: certResultMsg.startsWith('✓') ? '#15803D' : '#B91C1C' }}>
                     {certResultMsg}
+                  </div>
+                )}
+                {generatedCredentials.length > 0 && (
+                  <div aria-label="Newly issued certificates" style={{ marginTop: '10px', maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    {generatedCredentials.map((credential) => (
+                      <div key={credential.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', fontSize: '12px' }}>
+                        <span style={{ color: '#312E81' }}>{credential.recipient_name} <span style={{ color: '#64748B' }}>({credential.id})</span></span>
+                        <a href={`/verify?id=${encodeURIComponent(credential.id)}`} target="_blank" rel="noopener noreferrer" style={{ color: '#4338CA', fontWeight: 700, whiteSpace: 'nowrap' }}>Verify ↗</a>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

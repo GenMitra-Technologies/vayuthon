@@ -7396,13 +7396,23 @@ export class DatabaseService {
     const issuedList: Array<Record<string, unknown>> = [];
 
     // Get all participants of confirmed teams
-    const confirmedTeams = this.client
-      ? (await this.client.from('teams').select('id,team_name,theme').eq('edition_slug', editionSlug).in('status', ['confirmed', 'checked_in'])).data || []
-      : (mockStorage.teams as any[]).filter((t) => t.status === 'confirmed' || t.status === 'checked_in');
+    let confirmedTeams: any[];
+    let participants: any[];
+    if (this.client) {
+      const teamsResult = await this.client.from('teams').select('id,team_name,theme')
+        .eq('edition_slug', editionSlug).in('status', ['confirmed', 'checked_in']);
+      if (teamsResult.error) throw new Error(`Failed to load confirmed squads for certificates: ${teamsResult.error.message}`);
+      confirmedTeams = teamsResult.data || [];
 
-    const participants = this.client
-      ? (await this.client.from('participants').select('id,name,email,team_id,confirmation_status,age_category').eq('edition_slug', editionSlug)).data || []
-      : (mockStorage.participants as any[]);
+      const participantsResult = await this.client.from('participants')
+        .select('id,name,email,team_id,confirmation_status,age_category')
+        .eq('edition_slug', editionSlug);
+      if (participantsResult.error) throw new Error(`Failed to load participants for certificates: ${participantsResult.error.message}`);
+      participants = participantsResult.data || [];
+    } else {
+      confirmedTeams = (mockStorage.teams as any[]).filter((t) => t.status === 'confirmed' || t.status === 'checked_in');
+      participants = mockStorage.participants as any[];
+    }
 
     for (const p of participants) {
       if (p.age_category === 'minor' || p.confirmation_status !== 'confirmed') continue;
@@ -7431,9 +7441,10 @@ export class DatabaseService {
       };
 
       if (this.client) {
-        await this.client
+        const { error } = await this.client
           .from('verifiable_credentials')
           .upsert(credential);
+        if (error) throw new Error(`Failed to save certificate for ${p.email}: ${error.message}`);
       } else {
         const existingIdx = (mockStorage.verifiableCredentials as any[]).findIndex((c) => c.id === certId);
         if (existingIdx >= 0) {
@@ -7466,11 +7477,12 @@ export class DatabaseService {
 
   async getParticipantCredentials(email: string, editionSlug: string) {
     if (this.client) {
-      const { data } = await this.client
+      const { data, error } = await this.client
         .from('verifiable_credentials')
         .select('*')
         .eq('recipient_email', email.toLowerCase())
         .eq('edition_slug', editionSlug);
+      if (error) throw new Error(`Failed to load your certificates: ${error.message}`);
       return data || [];
     }
 
