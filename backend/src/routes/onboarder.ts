@@ -1,6 +1,10 @@
 import { Hono } from 'hono';
 import { requireAuth } from '../middleware/auth.ts';
 import { DatabaseService } from '../services/supabase.ts';
+import { RegisterTeamInputSchema } from '../types/index.ts';
+import { consentEvidence, modalConsentEvents } from '../services/consent.ts';
+import { PaymentService } from '../services/payment-service.ts';
+import { getRegistrationPlan } from '../../../shared/registration-plans.ts';
 
 export const onboarderRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -16,14 +20,114 @@ onboarderRouter.get('/config', async (c) => {
     success: true,
     spotRegistration: {
       enabled: Boolean(config.spot_registration_enabled),
+      editionSlug: config.edition_slug || c.env.EDITION_SLUG || '2026',
       fee: Number(config.spot_registration_fee || 0),
       feeUnit: 'per_team',
+      paymentMode: config.spot_registration_payment_mode || 'both',
+      plans: ['team_pass', 'team_pass_meals'].map((id) => getRegistrationPlan(id, config.registration_plans)).filter(Boolean),
       currency: config.currency || 'INR',
       minTeamSize: config.min_team_size,
       maxTeamSize: config.max_team_size,
-      paymentMode: config.spot_registration_payment_mode || 'both',
+      portalCheckoutEnabled: config.public_checkout_enabled === true,
+      gateways: config.public_checkout_enabled === true && Array.isArray(config.enabled_payment_gateways)
+        ? config.enabled_payment_gateways.filter((gateway: unknown) => gateway === 'razorpay' || gateway === 'cashfree')
+        : [],
     },
   });
+});
+
+/** Admins can register a squad directly at any time after receiving the captain's
+ * confirmation. Cash/UPI collections use the verified payment ledger; portal
+ * payments still go through a configured gateway. */
+onboarderRouter.post('/squads/register', async (c) => {
+  const actor = c.get('user');
+  if (!['admin', 'super_admin'].includes(actor.role)) return c.json({ success: false, error: 'Only administrators can register a squad on behalf of its captain.' }, 403);
+  const body = await c.req.json().catch(() => null) as any;
+  if (!body || body.adminConsentAttestation !== true) return c.json({ success: false, error: 'Confirm the captain’s in-person consent before continuing.' }, 400);
+  const parsed = RegisterTeamInputSchema.safeParse(body);
+  if (!parsed.success) return c.json({ success: false, error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  const input = parsed.data;
+  const db = new DatabaseService(c.env);
+  const config = await db.getEventConfig(input.editionSlug);
+  const capacity = await db.getRegistrationCapacity(input.editionSlug, config);
+  if (capacity.full) return c.json({ success: false, error: 'Squad capacity has been reached.' }, 409);
+  if (input.participants.length < config.min_team_size || input.participants.length > config.max_team_size) {
+    return c.json({ success: false, error: `Squad size must be between ${config.min_team_size} and ${config.max_team_size} builders.` }, 400);
+  }
+
+  const selectedPlan = getRegistrationPlan(input.plan || 'team_pass', config.registration_plans);
+  if (!selectedPlan) return c.json({ success: false, error: 'Select a valid squad registration plan.' }, 400);
+  const fee = selectedPlan.price;
+  if (!Number.isFinite(fee) || fee < 0) return c.json({ success: false, error: 'The configured squad fee is invalid.' }, 409);
+  const provider = fee <= 0 ? 'free_exemption' : input.preferredProvider;
+  const isCashCollection = provider === 'cash_on_site';
+  if (!isCashCollection && fee > 0 && !['razorpay', 'cashfree'].includes(provider)) return c.json({ success: false, error: 'Select a valid payment method.' }, 400);
+  if (fee > 0 && !isCashCollection && (!config.public_checkout_enabled || !config.enabled_payment_gateways?.includes(provider))) {
+    return c.json({ success: false, error: 'The selected online payment gateway is not enabled.' }, 403);
+  }
+
+  const collectionMethod = body.collectionMethod === 'upi' ? 'upi' : 'cash';
+  const collectionReference = typeof body.collectionReference === 'string' ? body.collectionReference.trim() : '';
+  if (isCashCollection && collectionMethod === 'upi' && collectionReference.length < 6) return c.json({ success: false, error: 'Enter the UPI UTR number (at least 6 characters).' }, 400);
+  const captain = input.participants.find((participant) => participant.isCaptain)!;
+  const evidence = await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT);
+  let order: any = null;
+  let createdTeamId: string | null = null;
+  try {
+    if (fee > 0 && isCashCollection) {
+      order = { orderId: `cash_${crypto.randomUUID()}` };
+    } else if (fee > 0) {
+      order = await new PaymentService(c.env).createOrder(provider as 'razorpay' | 'cashfree', {
+        teamId: `admin_spot_draft_${crypto.randomUUID()}`,
+        teamName: input.teamName,
+        editionSlug: input.editionSlug,
+        amount: fee,
+        amountSubunits: Math.round(fee * 100),
+        currency: config.currency || 'INR',
+        customer: { name: captain.name, email: captain.email!, phone: captain.phone! },
+      });
+    }
+    const created = await db.createTeamAtomic({
+      editionSlug: input.editionSlug,
+      teamName: input.teamName,
+      problemStatement: input.problemStatementTitle,
+      solutionMedium: input.solutionMedium,
+      theme: input.theme,
+      captainName: captain.name,
+      captainEmail: captain.email!,
+      captainPhone: captain.phone!,
+      captainConsent: true,
+      participants: input.participants.map((participant) => ({
+        name: participant.name, email: participant.email, phone: participant.phone,
+        participant_status: participant.participantStatus, organization: participant.organization,
+        job_role: participant.jobRole, college_id: participant.collegeId || undefined,
+        college: participant.college, degree: participant.degree,
+        graduation_year: participant.graduationYear, is_captain: participant.isCaptain,
+      })),
+      fee,
+      orderId: order?.orderId || null,
+      provider,
+      plan: selectedPlan.id,
+      isAdminRegistration: true,
+      attribution: { ...(input.attribution || {}), source: 'admin_direct_registration', recordedBy: actor.id },
+    });
+    createdTeamId = created.team_id;
+    await db.recordConsentEvents(modalConsentEvents(captain.email!, input.editionSlug, input.consents, 'onboarder_desk', evidence, undefined, actor.id));
+    const memberLinks = await db.confirmations().initialize(created.team_id, captain.email!, evidence);
+    let paymentStatus = fee <= 0 ? 'success' : 'created';
+    if (isCashCollection && fee > 0) {
+      await db.confirmCashPayment(order.orderId, actor.id, collectionMethod, collectionReference || undefined);
+      paymentStatus = 'success';
+    }
+    return c.json({ success: true, teamId: created.team_id, teamName: input.teamName, status: paymentStatus === 'success' ? 'confirmed' : 'pending_payment', memberLinks, payment: {
+      required: fee > 0, fee, currency: config.currency || 'INR', provider, orderId: order?.orderId,
+      amountSubunits: order?.amountSubunits, paymentSessionId: order?.paymentSessionId,
+      checkoutKeyId: order?.checkoutKeyId, paymentStatus,
+      paymentId: order?.paymentId,
+    } }, 201);
+  } catch (error: any) {
+    return c.json({ success: false, error: error.message || 'Unable to register this squad.', teamId: createdTeamId }, createdTeamId ? 409 : 400);
+  }
 });
 
 onboarderRouter.get('/overview', async (c) => {

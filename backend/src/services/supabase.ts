@@ -1424,6 +1424,7 @@ export class DatabaseService {
     teamName: string;
     problemStatement: string;
     solutionMedium: string;
+    theme?: string;
     captainName: string;
     captainEmail: string;
     captainPhone: string;
@@ -1436,6 +1437,7 @@ export class DatabaseService {
     originalPrice?: number;
     couponDiscount?: number;
     isSpotRegistration?: boolean;
+    isAdminRegistration?: boolean;
     attribution?: Record<string, unknown>;
   }) {
     this.assertCanExecute();
@@ -1458,7 +1460,7 @@ export class DatabaseService {
 
     if (this.isLive && this.client) {
       const { data, error } = await this.client.rpc(
-        params.isSpotRegistration ? 'create_spot_team_with_participants' : 'create_team_with_participants', {
+        params.isAdminRegistration ? 'create_admin_team_with_participants' : params.isSpotRegistration ? 'create_spot_team_with_participants' : 'create_team_with_participants', {
         p_edition_slug: params.editionSlug,
         p_team_name: params.teamName,
         p_problem_statement: params.problemStatement,
@@ -1685,7 +1687,7 @@ export class DatabaseService {
         same_device_as_captain: false,
         ...p,
         college_id: collegeId || null,
-        theme: (p.theme as string) || (params as any).theme || 'Open Innovation',
+        theme: (p.theme as string) || params.theme || 'Open Innovation',
         referral_code: (p.referral_code as string) || (p.referralCode as string) || (params as any).referralCode || null,
         verification_status: verificationStatus,
         verified_at: verificationStatus === 'verified' ? new Date().toISOString() : null,
