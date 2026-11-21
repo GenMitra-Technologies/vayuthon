@@ -20,6 +20,7 @@ import AdminReferralsPanel from './admin/AdminReferralsPanel';
 import AdminComplaintsPanel from './admin/AdminComplaintsPanel';
 import AdminAttributionPanel from './admin/AdminAttributionPanel';
 import AdminSubmissionReviewPanel from './admin/AdminSubmissionReviewPanel';
+import AdminDirectSquadPanel from './admin/AdminDirectSquadPanel';
 
 interface Participant {
   name: string;
@@ -1048,6 +1049,7 @@ export default function AdminPanel({
       {/* ============================================================== */}
       {activeSubView === 'squads' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <AdminDirectSquadPanel apiBase={apiBase} token={token || ''} onCreated={onRefresh} />
           {/* Filter Bar */}
           <div style={{
             background: '#FFFFFF',
@@ -1561,11 +1563,11 @@ export default function AdminPanel({
                           <td data-label="Actions" className="admin-user-reassign-column" style={{ padding: '10px 14px' }}>
                             <div className="admin-user-actions">
                               {canWhatsApp ? (
-                                <a className="admin-user-whatsapp" href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hi ${u.fullName || 'there'},`)}`} target="_blank" rel="noopener noreferrer" aria-label={`Message ${u.fullName} on WhatsApp`} title="Message on WhatsApp">
+                                <a className="admin-user-whatsapp" href={`https://api.bwhatsapp.com/${whatsappNumber}`} target="_blank" rel="noopener noreferrer" aria-label={`Message ${u.fullName} on WhatsApp Business`} title="Message on WhatsApp Business">
                                   <img src="/brand/whatsapp.svg" alt="" aria-hidden="true" />
                                 </a>
                               ) : (
-                                <button className="admin-user-whatsapp" type="button" disabled aria-label="No phone number available for WhatsApp" title="No usable phone number is recorded"><img src="/brand/whatsapp.svg" alt="" aria-hidden="true" /></button>
+                                <button className="admin-user-whatsapp" type="button" disabled aria-label="No phone number available for WhatsApp Business" title="No usable phone number is recorded"><img src="/brand/whatsapp.svg" alt="" aria-hidden="true" /></button>
                               )}
                               <div className="admin-user-role-menu-wrap">
                                 <button className="admin-user-more" type="button" aria-label={`More actions for ${u.fullName}`} aria-expanded={openUserRoleMenu === u.id} aria-haspopup="menu" onClick={(event) => toggleUserRoleMenu(event, u.id)}>⋮</button>
