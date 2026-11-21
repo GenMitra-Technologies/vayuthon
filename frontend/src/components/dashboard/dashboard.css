@@ -1176,6 +1176,11 @@
 .admin-role-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
 .admin-role-dialog-actions button { min-height: 36px; padding: 7px 12px !important; cursor: pointer; }
 .admin-role-dialog-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.admin-add-account-dialog { width: min(100%, 520px); max-height: min(90vh, 760px); overflow-y: auto; }
+.admin-add-account-form { display: grid; gap: 13px; }
+.admin-add-account-form .admin-role-dialog-field input { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 7px; color: #0B0F19; background: #FFFFFF; font: 600 13px 'Inter', sans-serif; box-sizing: border-box; }
+.admin-add-account-form .admin-role-dialog-field input:focus, .admin-add-account-form .admin-role-dialog-field select:focus { outline: 2px solid #FF5500; outline-offset: 1px; }
+.admin-add-account-form .admin-role-dialog-actions { margin-top: 5px; }
 .admin-direct-squad__header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .admin-direct-squad__header .dashboard-panel-title { margin-bottom: 0; }
 .admin-direct-squad__header > button { flex: 0 0 auto; min-height: 36px; padding: 7px 12px !important; cursor: pointer; }

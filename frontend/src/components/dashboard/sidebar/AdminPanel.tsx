@@ -140,6 +140,15 @@ export default function AdminPanel({
     };
   }, [openUserRoleMenu]);
 
+  useEffect(() => {
+    if (!addStaffOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !addingStaff) setAddStaffOpen(false);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [addStaffOpen, addingStaff]);
+
   const toggleUserRoleMenu = (event: React.MouseEvent<HTMLButtonElement>, userId: string) => {
     if (openUserRoleMenu === userId) { setOpenUserRoleMenu(null); return; }
     const rect = event.currentTarget.getBoundingClientRect();
@@ -547,6 +556,7 @@ export default function AdminPanel({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {activeSubView === 'users' && isSuperAdmin && <button type="button" aria-haspopup="dialog" onClick={() => setAddStaffOpen(true)} className="btn-builder" style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}><span aria-hidden="true">＋</span><span>Add account</span></button>}
           {!['feedback', 'deliberation', 'conduct'].includes(activeSubView) && (
           <button
             type="button"
@@ -1382,32 +1392,6 @@ export default function AdminPanel({
       )}
       {activeSubView === 'users' && isSuperAdmin && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <button type="button" aria-expanded={addStaffOpen} onClick={() => setAddStaffOpen((open) => !open)} style={{ alignSelf: 'flex-start', border: '1px solid #FDBA74', background: addStaffOpen ? '#FFF7ED' : '#FFFFFF', color: '#9A3412', borderRadius: '8px', padding: '9px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}>
-            {addStaffOpen ? '− Close account form' : '+ Add account'}
-          </button>
-          {addStaffOpen && (
-            <form onSubmit={handleAddStaff} style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: '10px', padding: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'end' }}>
-              <div style={{ width: '100%', fontSize: '12px', fontWeight: 800, color: '#9A3412' }}>Create a user or staff account</div>
-              <input maxLength={100} minLength={2} required value={staffName} onChange={(e) => setStaffName(e.target.value)} placeholder="Full name" style={{ flex: '1 1 150px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
-              <input maxLength={150} required type="email" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} placeholder="Email" style={{ flex: '1 1 190px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
-              <input maxLength={100} required minLength={8} type="password" value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} placeholder="Temporary password" style={{ flex: '1 1 160px', padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }} />
-              <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as typeof staffRole)} style={{ padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }}>
-                <option value="mentor">Mentor</option>
-                <option value="judge">Judge</option>
-                <option value="volunteer">Volunteer</option>
-                <option value="onboarder">Onboarder</option>
-                <option value="helpdesk">Helpdesk</option>
-                <option value="coordinator">Coordinator</option>
-                <option value="ambassador">Ambassador</option>
-                <option value="admin">Admin</option>
-                <option value="super_admin">Super Admin</option>
-                <option value="captain">Captain</option>
-                <option value="participant">Participant</option>
-              </select>
-              {staffRole === 'coordinator' && <select value={staffCoordinatorWorkstream} onChange={(e) => setStaffCoordinatorWorkstream(e.target.value as typeof staffCoordinatorWorkstream)} aria-label="Coordinator workstream" style={{ padding: '7px', border: '1px solid #FDBA74', borderRadius: '6px' }}><option value="operations">Operations</option><option value="content">Content</option><option value="both">Operations + content</option></select>}
-              <button type="submit" className="btn-builder" disabled={addingStaff} style={{ padding: '8px 12px', cursor: 'pointer' }}>{addingStaff ? 'Adding…' : 'Create account'}</button>
-            </form>
-          )}
           {/* User Filter Bar */}
           <div style={{
             background: '#FFFFFF',
@@ -1609,6 +1593,28 @@ export default function AdminPanel({
           <div className="admin-role-dialog-actions"><button type="button" className="btn-builder-white" onClick={() => setRoleDialogUser(null)}>Cancel</button><button type="button" className="btn-builder" disabled={!roleDialogSelection || roleDialogSelection === roleDialogUser.role} onClick={() => { onRoleChange(roleDialogUser.id, roleDialogSelection); setRoleDialogUser(null); }}>Save role</button></div>
         </section>
       </div>}
+
+      {addStaffOpen && typeof document !== 'undefined' && createPortal(
+        <div className="admin-role-dialog-backdrop" onMouseDown={(event) => { if (!addingStaff && event.target === event.currentTarget) setAddStaffOpen(false); }}>
+          <section className="admin-role-dialog admin-add-account-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-add-account-title">
+            <div className="admin-role-dialog-head">
+              <div><span>// USER MANAGEMENT</span><h2 id="admin-add-account-title">Create an account</h2><p>Add a participant or staff member and assign their portal role.</p></div>
+              <button type="button" aria-label="Close dialog" disabled={addingStaff} onClick={() => setAddStaffOpen(false)}>×</button>
+            </div>
+            <form onSubmit={handleAddStaff} className="admin-add-account-form">
+              <label className="admin-role-dialog-field">Full name<input autoFocus maxLength={100} minLength={2} required value={staffName} onChange={(event) => setStaffName(event.target.value)} placeholder="Enter full name" /></label>
+              <label className="admin-role-dialog-field">Email address<input maxLength={150} required type="email" value={staffEmail} onChange={(event) => setStaffEmail(event.target.value)} placeholder="name@example.com" /></label>
+              <label className="admin-role-dialog-field">Temporary password<input maxLength={100} required minLength={8} type="password" value={staffPassword} onChange={(event) => setStaffPassword(event.target.value)} placeholder="At least 8 characters" /></label>
+              <label className="admin-role-dialog-field">Portal role<select value={staffRole} onChange={(event) => setStaffRole(event.target.value as typeof staffRole)}>
+                <option value="mentor">Mentor</option><option value="judge">Judge</option><option value="volunteer">Volunteer</option><option value="onboarder">Onboarder</option><option value="helpdesk">Helpdesk</option><option value="coordinator">Coordinator</option><option value="ambassador">Ambassador</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option><option value="captain">Captain</option><option value="participant">Participant</option>
+              </select></label>
+              {staffRole === 'coordinator' && <label className="admin-role-dialog-field">Coordinator access<select value={staffCoordinatorWorkstream} onChange={(event) => setStaffCoordinatorWorkstream(event.target.value as typeof staffCoordinatorWorkstream)}><option value="operations">Operations</option><option value="content">Content</option><option value="both">Operations + content</option></select></label>}
+              <div className="admin-role-dialog-actions"><button type="button" className="btn-builder-white" disabled={addingStaff} onClick={() => setAddStaffOpen(false)}>Cancel</button><button type="submit" className="btn-builder" disabled={addingStaff}>{addingStaff ? 'Creating account…' : 'Create account'}</button></div>
+            </form>
+          </section>
+        </div>,
+        document.body,
+      )}
 
       {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}
       {activeSubView === 'feedback' && <AdminFeedbackPanel apiBase={apiBase} token={token || ''} />}
