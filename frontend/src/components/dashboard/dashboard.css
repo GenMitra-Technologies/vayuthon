@@ -19,6 +19,10 @@
   align-self: start;
   max-height: calc(100vh - 104px);
   overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #FF5500 transparent;
   background: #FFFFFF;
   border: 1px solid #CBD5E1;
   border-radius: 14px;
@@ -29,8 +33,10 @@
   overscroll-behavior: contain;
 }
 
-.dash-sidebar::-webkit-scrollbar { width: 7px; }
-.dash-sidebar::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+.dash-sidebar::-webkit-scrollbar { width: 5px; }
+.dash-sidebar::-webkit-scrollbar-track { margin: 8px 0; background: transparent; }
+.dash-sidebar::-webkit-scrollbar-thumb { border: 1px solid #FFFFFF; border-radius: 999px; background: repeating-linear-gradient(to bottom, #FF5500 0 5px, #FF9A5C 5px 7px); background-clip: padding-box; }
+.dash-sidebar::-webkit-scrollbar-thumb:hover { background: #E64A00; }
 
 /* Sidebar Header & User Profile */
 .dash-sidebar-header {
@@ -1184,7 +1190,13 @@
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
     padding: 1px 1px 5px;
+    scrollbar-width: thin;
+    scrollbar-color: #FF5500 transparent;
   }
+
+  .dash-nav-list::-webkit-scrollbar { height: 4px; }
+  .dash-nav-list::-webkit-scrollbar-track { background: transparent; }
+  .dash-nav-list::-webkit-scrollbar-thumb { border-radius: 999px; background: repeating-linear-gradient(to right, #FF5500 0 5px, #FF9A5C 5px 7px); }
 
   .dashboard-nav-btn {
     flex: 0 0 auto;
