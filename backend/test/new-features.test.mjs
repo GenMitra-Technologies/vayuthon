@@ -178,15 +178,19 @@ test('New Features: Full Lifecycle Suite', async (t) => {
   });
 
   // 4. VERIFIABLE DIGITAL CREDENTIALS
-  await t.test('4. Verifiable Digital Credentials: Batch Generation and Public Verification', async () => {
+  await t.test('4. Verifiable Digital Credentials: Batch Generation and Public Verification', async (t) => {
     mockStorage.config.status = 'RESULTS_PUBLISHED';
     grantFixtureConsent(mockStorage);
-    mockStorage.podiumLocks.push({
+    const publishedPodium = {
       edition_slug: '2026',
       is_published: true,
       created_at: new Date().toISOString(),
       ranking_data: [{ teamId: squadId, teamName: 'AeroDrone Squad', rank: 1 }],
       prize_mappings: [{ teamId: squadId, rank: 1, prizeId: 'prz-1' }],
+    };
+    mockStorage.podiumLocks.push(publishedPodium);
+    t.after(() => {
+      mockStorage.podiumLocks = mockStorage.podiumLocks.filter((lock) => lock !== publishedPodium);
     });
     const genResult = await db.generateVerifiableCredentials('2026', true);
     assert.equal(genResult.success, true);

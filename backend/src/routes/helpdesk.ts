@@ -154,14 +154,14 @@ helpdeskRouter.get('/payment-links/:token', async (c) => {
 
 helpdeskRouter.post('/cash-payments/:orderId/confirm', staffOnly, async (c) => {
   const orderId = c.req.param('orderId');
-  if (!/^(cash|cash_upgrade)_[A-Za-z0-9_-]+$/.test(orderId)) return c.json({ success: false, error: 'Invalid cash receipt reference.' }, 400);
+  if (!orderId || !/^(cash|cash_upgrade)_[A-Za-z0-9_-]+$/.test(orderId)) return c.json({ success: false, error: 'Invalid cash receipt reference.' }, 400);
   const body: any = await c.req.json().catch(() => ({}));
   const method = body.method === 'upi' ? 'upi' : 'cash';
   const reference = typeof body.reference === 'string' ? body.reference.trim() : '';
   if (method === 'upi' && reference.length < 6) return c.json({ success: false, error: 'Enter the UTR number for a UPI payment.' }, 400);
   try {
     const result = await new DatabaseService(c.env).confirmCashPayment(orderId, c.get('user').id, method, reference || undefined);
-    return c.json({ success: true, message: result.duplicate ? 'Payment was already confirmed.' : 'Payment recorded and squad confirmed.', ...result });
+    return c.json({ ...result, message: result.duplicate ? 'Payment was already confirmed.' : 'Payment recorded and squad confirmed.' });
   } catch (error: any) {
     return c.json({ success: false, error: error.message || 'Unable to record this collection.' }, 400);
   }
