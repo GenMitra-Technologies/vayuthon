@@ -573,9 +573,12 @@ squadRouter.post('/submit-project', requireAuth(['captain', 'admin', 'super_admi
       submission,
     });
   } catch (err: any) {
-    console.error('[SquadRoute] Submission error:', err.message);
-    const status = /submission (?:window has not opened yet|deadline has passed)/i.test(err.message || '') ? 409 : 500;
-    return c.json({ success: false, error: err.message }, status);
+    const message = err.message || 'Unable to submit project deliverables.';
+    if (/Deliverable submissions? (?:are closed|has not opened yet)|submission (?:window has not opened yet|deadline has passed)/i.test(message)) {
+      return c.json({ success: false, error: message }, 409);
+    }
+    console.error('[SquadRoute] Submission error:', message);
+    return c.json({ success: false, error: message }, 500);
   }
 });
 

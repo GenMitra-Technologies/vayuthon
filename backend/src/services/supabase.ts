@@ -3548,16 +3548,17 @@ export class DatabaseService {
   async submitProject(teamId: string, editionSlug: string, input: any) {
     this.assertCanExecute();
     const config = await this.getEventConfig(editionSlug);
-    if (['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'DRAFT'].includes(config.status) && !config.submission_open_at) {
-      throw new Error('Deliverable submission has not opened yet. Submissions open during the hacking sprint.');
-    }
     if (['RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
       throw new Error(`Deliverable submissions are closed for edition ${editionSlug} because results have already been published.`);
     }
-    if (config.submission_open_at && Date.now() < new Date(config.submission_open_at).getTime()) {
-      throw new Error('The project submission window has not opened yet.');
+    const startsAt = Date.parse(config.submission_open_at || '');
+    const endsAt = Date.parse(config.submission_deadline || '');
+    if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt) || startsAt >= endsAt) {
+      throw new Error('Deliverable submission has not opened yet. An admin must schedule a start and end time.');
     }
-    if (config.submission_deadline && Date.now() >= new Date(config.submission_deadline).getTime()) {
+    const now = Date.now();
+    if (now < startsAt) throw new Error('The project submission window has not opened yet.');
+    if (now >= endsAt) {
       throw new Error('The project submission deadline has passed. Contact an event administrator if you need help.');
     }
     const submissionData = {

@@ -23,7 +23,7 @@ for (const { path, values, absent } of cases) {
       const url = new URL(route.request().url());
       if (!url.pathname.startsWith('/api/')) return url.origin === origin ? route.continue() : route.abort();
       if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
-      if (url.pathname === '/api/config') return route.fulfill({ json: { success: true, config: { status: 'DEVELOPMENT' } } });
+      if (url.pathname === '/api/config') return route.fulfill({ json: { success: true, config: { status: 'DEVELOPMENT', submissionStartAt: new Date(Date.now() - 60_000).toISOString(), submissionDeadline: new Date(Date.now() + 300_000).toISOString() } } });
       if (url.pathname === '/api/squad/submit-project') {
         const data = route.request().postDataJSON();
         submitted.push(data);

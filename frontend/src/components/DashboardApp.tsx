@@ -260,11 +260,6 @@ export default function DashboardApp() {
       })
       .catch(() => { });
   }, [apiBase]);
-  const isSprintActive =
-    eventStatus === 'DEVELOPMENT' ||
-    eventStatus === 'SPRINT_ACTIVE' ||
-    eventStatus === 'SPRINT_IN_PROGRESS';
-
   // Deliverables submission state
   const [subTitle, setSubTitle] = useState('');
   const [subSummary, setSubSummary] = useState('');
@@ -710,12 +705,11 @@ export default function DashboardApp() {
       setProjectSubmissionNotice({ type: 'error', text: artifactErrors.join(' ') });
       return;
     }
-    if (submissionStartAt && Date.now() < new Date(submissionStartAt).getTime()) {
-      setProjectSubmissionNotice({ type: 'error', text: 'Project submissions are not open yet.' });
-      return;
-    }
-    if (submissionDeadline && Date.now() >= new Date(submissionDeadline).getTime()) {
-      setProjectSubmissionNotice({ type: 'error', text: 'The project submission deadline has passed. Contact an event administrator if you need help.' });
+    const startsAt = submissionStartAt ? Date.parse(submissionStartAt) : NaN;
+    const endsAt = submissionDeadline ? Date.parse(submissionDeadline) : NaN;
+    const submittedAt = Date.now();
+    if (['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus) || !(submittedAt >= startsAt && submittedAt < endsAt)) {
+      setProjectSubmissionNotice({ type: 'error', text: 'The project submission window is closed.' });
       return;
     }
 
@@ -1043,7 +1037,6 @@ export default function DashboardApp() {
             ) : <ProjectDeliverables
               user={user}
               team={team}
-              isSprintActive={isSprintActive}
               eventStatus={eventStatus}
               submissionDeadline={submissionDeadline}
               submissionStartAt={submissionStartAt}

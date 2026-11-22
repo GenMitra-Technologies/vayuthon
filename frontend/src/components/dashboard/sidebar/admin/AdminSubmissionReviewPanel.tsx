@@ -128,7 +128,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not save the deadline.');
-      setNotice({ type: 'success', text: startAt || deadline ? 'Submission window saved.' : 'Submission window removed. Submissions will close when event results are published.' });
+      setNotice({ type: 'success', text: startAt || deadline ? 'Submission window saved.' : 'Submission window cleared. Squads cannot submit until a new window opens.' });
       await load();
     } catch (error: any) {
       setNotice({ type: 'error', text: error.message || 'Could not save the deadline.' });
@@ -150,7 +150,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
       setDeadline('');
       setSavedStartAt(null);
       setSavedDeadline(null);
-      setNotice({ type: 'success', text: 'Submission window removed. Submissions will close when event results are published.' });
+      setNotice({ type: 'success', text: 'Submission window cleared. Squads cannot submit until a new window opens.' });
     } catch (error: any) {
       setNotice({ type: 'error', text: error.message || 'Could not remove the deadline.' });
     } finally { setSavingDeadline(false); }

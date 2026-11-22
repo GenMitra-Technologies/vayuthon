@@ -40,7 +40,6 @@ const pathExamples = {
 interface ProjectDeliverablesProps {
   user: AuthUser | null;
   team: TeamData | null;
-  isSprintActive: boolean;
   eventStatus?: string;
   submissionStartAt?: string | null;
   submissionDeadline?: string | null;
@@ -68,7 +67,6 @@ interface ProjectDeliverablesProps {
 export default function ProjectDeliverables({
   user,
   team,
-  isSprintActive,
   eventStatus = 'REGISTRATION_OPEN',
   submissionStartAt = null,
   submissionDeadline = null,
@@ -103,6 +101,39 @@ export default function ProjectDeliverables({
     evidenceUrl: examples.evidence,
     resultsSummary: 'Example: Over three trials, the new design lowered peak temperature by 4 °C.',
   };
+  const optionalFields = submissionPathFields[path].filter(
+    field => !requirements.some(({ fields }) => fields.some(requiredField => requiredField === field)),
+  );
+
+  const renderArtifactField = (field: SubmissionField, required = false) => {
+    const { label, hint } = submissionFields[field];
+    const fieldLabel = field === 'evidenceUrl'
+      ? path === 'hardware' ? 'Build evidence' : path === 'deeptech_other' ? 'Primary project artifact' : label
+      : field === 'demoVideoUrl' && path === 'hybrid' ? 'Integrated prototype walkthrough' : label;
+    const fieldHint = field === 'evidenceUrl' && path === 'hardware'
+      ? 'Share photos, schematics, CAD files, or a bill of materials the jury can open.'
+      : field === 'evidenceUrl' && path === 'deeptech_other'
+        ? 'Share a notebook, simulation, design file, or experiment report.'
+        : hint;
+    const props = {
+      id: `submission-${field}`,
+      className: 'form-input',
+      required,
+      placeholder: artifactPlaceholders[field],
+      value: submissionArtifacts[field] || '',
+      'aria-describedby': `submission-${field}-hint`,
+    };
+    return (
+      <div key={field}>
+        <label className="form-label" htmlFor={props.id}>{fieldLabel}{required ? ' *' : ''}</label>
+        {field === 'resultsSummary'
+          ? <textarea {...props} rows={3} maxLength={1000} onChange={event => onArtifactChange(field, event.target.value)} />
+          : <input {...props} type="url" maxLength={2000} onChange={event => onArtifactChange(field, event.target.value)} />}
+        <p id={props['aria-describedby']} className="dash-subtitle">{fieldHint}</p>
+      </div>
+    );
+  };
+
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -110,19 +141,18 @@ export default function ProjectDeliverables({
   }, []);
   const startMs = submissionStartAt ? new Date(submissionStartAt).getTime() : null;
   const deadlineMs = submissionDeadline ? new Date(submissionDeadline).getTime() : null;
-  const windowNotOpen = startMs !== null && Number.isFinite(startMs) && now < startMs;
-  const deadlinePassed = deadlineMs !== null && Number.isFinite(deadlineMs) && now >= deadlineMs;
-  const windowClosed = windowNotOpen || deadlinePassed;
-  const countdownTarget = windowNotOpen ? startMs : deadlineMs;
-  const remainingMs = countdownTarget !== null && Number.isFinite(countdownTarget) ? Math.max(0, countdownTarget - now) : null;
-  const countdown = remainingMs === null ? '' : [
+  const submissionsEnded = ['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus);
+  const phaseTwoOpen = !submissionsEnded && startMs !== null && deadlineMs !== null
+    && now >= startMs && now < deadlineMs;
+  const remainingMs = phaseTwoOpen ? deadlineMs - now : 0;
+  const countdown = [
     Math.floor(remainingMs / 3_600_000),
     Math.floor((remainingMs % 3_600_000) / 60_000),
     Math.floor((remainingMs % 60_000) / 1000),
   ].map(value => String(value).padStart(2, '0')).join(':');
   const docStartMs = documentationSubmissionStartAt ? new Date(documentationSubmissionStartAt).getTime() : null;
   const docDeadlineMs = documentationSubmissionDeadline ? new Date(documentationSubmissionDeadline).getTime() : null;
-  const docWindowOpen = docStartMs !== null && docDeadlineMs !== null
+  const docWindowOpen = !submissionsEnded && docStartMs !== null && docDeadlineMs !== null
     && now >= docStartMs && now < docDeadlineMs;
   const docRemainingMs = docWindowOpen ? docDeadlineMs - now : 0;
   const docRemaining = [
@@ -189,7 +219,7 @@ export default function ProjectDeliverables({
 
   if (documentationCard) return documentationCard;
 
-  if (!isSprintActive) {
+  if (!phaseTwoOpen) {
     return (
       <section className="dash-card" style={{ textAlign: 'center', padding: '48px 24px' }}>
         <div style={{
@@ -208,10 +238,10 @@ export default function ProjectDeliverables({
         </div>
         <p className="dash-eyebrow" style={{ textAlign: 'center' }}>// SUBMISSIONS LOCKED</p>
         <h2 className="dash-panel-title" style={{ textAlign: 'center', marginBottom: '8px' }}>
-          Submissions Open During Sprint
+          Project submissions are closed
         </h2>
         <p className="dash-subtitle" style={{ textAlign: 'center', maxWidth: '420px', margin: '0 auto 20px' }}>
-          The project submission portal will unlock once the sprint officially begins.
+          The submission form will appear when a scheduled window opens.
         </p>
         <div>
           <button
@@ -227,7 +257,7 @@ export default function ProjectDeliverables({
     );
   }
 
-  // 3. Sprint is in progress: Full submission interface
+  // Phase 2 submission window is open.
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Live Sprint Notice */}
@@ -260,7 +290,7 @@ export default function ProjectDeliverables({
           </span>
           <div>
             <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '14.5px', fontWeight: 800, color: '#0B0F19' }}>
-              24-Hour Sprint Mode Active for "{team.teamName}"
+              Project submissions are open for {team.teamName}
             </div>
             <div style={{ fontSize: '12px', color: '#64748B' }}>
               Track: <strong style={{ color: '#FF5500' }}>{team.solutionMedium?.toUpperCase()}</strong> • Problem Statement: <em>{team.problemStatementTitle}</em>
@@ -297,8 +327,8 @@ export default function ProjectDeliverables({
         )}
       </div>
 
-      <div role={windowClosed ? 'alert' : 'status'} style={{ padding: '11px 14px', borderRadius: 9, border: `1px solid ${windowClosed ? '#FECACA' : '#CBD5E1'}`, background: windowClosed ? '#FEF2F2' : '#F8FAFC', color: windowClosed ? '#991B1B' : '#475569', fontSize: 12 }}>
-        {windowNotOpen ? <><strong>Submissions are not open yet.</strong> Opens {new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(submissionStartAt!))} IST <span style={{ marginLeft: 8, fontFamily: "'JetBrains Mono', monospace", fontWeight: 800 }}>{countdown} remaining</span>.</> : deadlinePassed ? <><strong>Submissions are closed.</strong> The deadline has passed; submitted work remains available below.</> : submissionDeadline ? <><strong>Submission window closes:</strong> {new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(submissionDeadline))} IST <span style={{ marginLeft: 8, fontFamily: "'JetBrains Mono', monospace", fontWeight: 800 }}>{countdown} remaining</span></> : submissionStartAt ? <><strong>Submissions are open.</strong> The submission window has started; submissions close when event results are published.</> : <><strong>No separate submission window set.</strong> Submissions close when event results are published.</>}
+      <div role="timer" style={{ padding: '11px 14px', borderRadius: 9, border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#475569', fontSize: 12 }}>
+        <strong>Submission window closes:</strong> {new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(deadlineMs)} IST <span style={{ marginLeft: 8, fontFamily: "'JetBrains Mono', monospace", fontWeight: 800 }}>{countdown} remaining</span>.
       </div>
 
       {/* Submission Review Card (If already submitted) */}
@@ -429,12 +459,12 @@ export default function ProjectDeliverables({
             {team.submission ? 'Update Project Deliverables' : 'Submit Project Deliverables'}
           </h3>
           <p style={{ fontSize: '12.5px', color: '#64748B', margin: 0 }}>
-            Submission path selected at registration: <strong>{examples.label}</strong>. Share links your mentors and judges can open.
+            <strong>{examples.label}</strong> submission. Use links your judges can open.
           </p>
         </div>
 
         <form onSubmit={onSubmitProject}>
-          <fieldset disabled={windowClosed || submittingProject} style={{ minWidth: 0, margin: 0, padding: 0, border: 0, display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <fieldset disabled={submittingProject} style={{ minWidth: 0, margin: 0, padding: 0, border: 0, display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
             <label htmlFor="project-title" style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
               PROJECT TITLE *
@@ -467,58 +497,39 @@ export default function ProjectDeliverables({
             />
           </div>
 
-          <div>
-            <p className="dash-subtitle"><strong>Required for this submission</strong></p>
-            <ul className="dash-subtitle">
-              {requirements.map(({ message }) => <li key={message}>{message}</li>)}
-            </ul>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
-            {submissionPathFields[path].map((field) => {
-              const { label, hint } = submissionFields[field];
-              const required = requirements.some(({ fields }) => fields.length === 1 && fields[0] === field);
-              const fieldLabel = field === 'evidenceUrl'
-                ? path === 'hardware' ? 'Build evidence' : path === 'deeptech_other' ? 'Primary project artifact' : label
-                : field === 'demoVideoUrl' && path === 'hybrid' ? 'Integrated prototype walkthrough' : label;
-              const fieldHint = field === 'evidenceUrl' && path === 'hardware'
-                ? 'Share photos, schematics, CAD files, or a bill of materials the jury can open.'
-                : field === 'evidenceUrl' && path === 'deeptech_other'
-                  ? 'Share a notebook, simulation, design file, or experiment report.'
-                  : hint;
-              const props = {
-                id: `submission-${field}`,
-                className: 'form-input',
-                required,
-                placeholder: artifactPlaceholders[field],
-                value: submissionArtifacts[field] || '',
-                'aria-describedby': `submission-${field}-hint`,
-              };
-              return (
-                <div key={field}>
-                  <label className="form-label" htmlFor={props.id}>{fieldLabel}{required ? ' *' : ''}</label>
-                  {field === 'resultsSummary'
-                    ? <textarea {...props} rows={3} maxLength={1000} onChange={event => onArtifactChange(field, event.target.value)} />
-                    : <input {...props} type="url" maxLength={2000} onChange={event => onArtifactChange(field, event.target.value)} />}
-                  <p id={props['aria-describedby']} className="dash-subtitle">{fieldHint}</p>
+          <div className="submission-artifact-groups">
+            {requirements.map(({ fields, message }) => fields.length === 1 ? (
+              renderArtifactField(fields[0], true)
+            ) : (
+              <fieldset key={message} className="submission-artifact-choice">
+                <legend>{message}</legend>
+                <div className="submission-artifact-fields">
+                  {fields.map(field => renderArtifactField(field))}
                 </div>
-              );
-            })}
-            <div>
-              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
-                TECH STACK TAGS (COMMA SEPARATED)
-              </label>
-              <input
-                type="text"
-                value={subTechStack}
-                onChange={(e) => setSubTechStack(e.target.value)}
-                placeholder={examples.stack}
-                style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
-              />
-              <span style={{ fontSize: '10px', color: '#64748B', marginTop: '3px', display: 'block' }}>
-                Helps mentors and judges review domain-specific architectures.
-              </span>
-            </div>
+              </fieldset>
+            ))}
           </div>
+
+          <details className="submission-extra-details">
+            <summary>Add more details (optional)</summary>
+            <div className="submission-artifact-fields" onInvalid={event => {
+              const details = event.currentTarget.closest('details');
+              if (details) details.open = true;
+            }}>
+              {optionalFields.map(field => renderArtifactField(field))}
+              <div>
+                <label className="form-label" htmlFor="submission-tech-stack">Tools and technologies</label>
+                <input
+                  id="submission-tech-stack"
+                  className="form-input"
+                  value={subTechStack}
+                  onChange={event => setSubTechStack(event.target.value)}
+                  placeholder={examples.stack}
+                />
+                <p className="dash-subtitle">Separate each item with a comma.</p>
+              </div>
+            </div>
+          </details>
 
           {projectSubmissionNotice && (
             <p className={projectSubmissionNotice.type === 'error' ? 'dash-alert-error' : 'dash-alert-success'}
@@ -529,16 +540,16 @@ export default function ProjectDeliverables({
           <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: '8px' }}>
             <button
               type="submit"
-              disabled={submittingProject || windowClosed}
+              disabled={submittingProject}
               className="btn-builder"
               style={{
                 padding: '12px 26px',
                 fontSize: '13px',
-                cursor: submittingProject || windowClosed ? 'not-allowed' : 'pointer',
+                cursor: submittingProject ? 'not-allowed' : 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                opacity: submittingProject || windowClosed ? 0.55 : 1,
+                opacity: submittingProject ? 0.55 : 1,
               }}
             >
               <span>{submittingProject ? 'Submitting Deliverables...' : (team.submission ? 'Update Project Deliverables' : 'Submit Project for Evaluation')}</span>

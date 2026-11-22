@@ -491,7 +491,7 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
         demoVideoUrl: 'https://example.com/integration',
       }),
     }, env);
-    assert.ok([400, 500].includes(earlyRes.status));
+    assert.equal(earlyRes.status, 409);
     const earlyData = await earlyRes.json();
     assert.match(JSON.stringify(earlyData), /Deliverable submission has not opened yet|Validation failed/);
 
@@ -521,6 +521,26 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
         ...artifacts,
       }),
     }, env);
+    const validHybridArtifacts = artifactCases.find(({ medium }) => medium === 'hybrid').valid;
+    const earlier = new Date(Date.now() - 120_000).toISOString();
+    const past = new Date(Date.now() - 60_000).toISOString();
+    const future = new Date(Date.now() + 60_000).toISOString();
+    const later = new Date(Date.now() + 120_000).toISOString();
+    for (const [start, end, message] of [
+      [null, null, /schedule a start and end time/],
+      [past, null, /schedule a start and end time/],
+      [future, later, /has not opened yet/],
+      [earlier, past, /deadline has passed/],
+    ]) {
+      mockStorage.config.submission_open_at = start;
+      mockStorage.config.submission_deadline = end;
+      const response = await submitArtifacts(validHybridArtifacts);
+      assert.equal(response.status, 409);
+      assert.match((await response.json()).error, message);
+    }
+    mockStorage.config.submission_open_at = past;
+    mockStorage.config.submission_deadline = later;
+
     const submissionTeam = mockStorage.teams.find((team) => team.id === teamId);
     const originalMedium = submissionTeam.solution_medium;
     try {
