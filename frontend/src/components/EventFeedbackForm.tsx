@@ -23,6 +23,7 @@ const feedbackCategories = [
     description: "Meals, snacks, and drinking water",
   },
 ] as const;
+const feedbackLoginUrl = "/login?redirect=%2Fdashboard%2F%23eventFeedback";
 const ratingLabels = ["Poor", "Needs improvement", "Okay", "Good", "Excellent"];
 type RatingCategory = (typeof feedbackCategories)[number]["value"];
 const emptyRatings = (): Record<RatingCategory, number | null> => ({
@@ -32,13 +33,14 @@ const emptyRatings = (): Record<RatingCategory, number | null> => ({
   food_refreshments: null,
 });
 
-export default function EventFeedbackForm() {
-  const api = (import.meta.env.PUBLIC_API_URL || "").replace(/\/$/, "");
+export default function EventFeedbackForm({ apiBase }: { apiBase: string }) {
+  const api = apiBase.replace(/\/$/, "");
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
-  const [signedIn, setSignedIn] = useState(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [shareIdentity, setShareIdentity] = useState(false);
   const [ratings, setRatings] = useState(emptyRatings);
   const [hoverRatings, setHoverRatings] = useState<Partial<Record<RatingCategory, number>>>({});
@@ -66,8 +68,9 @@ export default function EventFeedbackForm() {
   };
   useEffect(() => {
     const controller = new AbortController();
-    setSignedIn(Boolean(localStorage.getItem("vayuthon_token")));
-    void loadConfig(controller.signal);
+    const hasSession = Boolean(localStorage.getItem("vayuthon_token"));
+    setSignedIn(hasSession);
+    if (hasSession) void loadConfig(controller.signal);
     return () => controller.abort();
   }, []);
 
@@ -102,14 +105,16 @@ export default function EventFeedbackForm() {
     setBusy(true);
     setError("");
     try {
-      const token = shareIdentity
-        ? localStorage.getItem("vayuthon_token")
-        : null;
+      const token = localStorage.getItem("vayuthon_token");
+      if (!token) {
+        setSessionExpired(true);
+        throw new Error("Sign in to send event feedback.");
+      }
       const response = await fetch(`${api}/api/event-feedback`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           ...payload,
@@ -117,12 +122,14 @@ export default function EventFeedbackForm() {
         }),
       });
       const data = await response.json();
+      if (response.status === 401) setSessionExpired(true);
       if (!response.ok)
         throw new Error(
           response.status === 429
             ? "You have sent several requests. Please wait a minute before retrying."
             : data.error || "Could not send feedback. Please try again.",
         );
+      setSessionExpired(false);
       setSuccess(true);
     } catch (err) {
       setError(
@@ -137,12 +144,22 @@ export default function EventFeedbackForm() {
   }
 
   return (
-    <div className="feedback-card neo-card">
-      {success ? (
+    <section className="feedback-card dash-card" aria-labelledby="event-feedback-title">
+      <header className="feedback-form-header">
+        <h1 className="dash-panel-title" id="event-feedback-title">Event &amp; Website Feedback</h1>
+        <p className="dash-subtitle">Tell us about your experience and what we can improve.</p>
+      </header>
+      {signedIn === false ? (
+        <>
+          <h2>Sign in to share feedback</h2>
+          <p>You can choose whether to share your account details with the organizers.</p>
+          <a className="btn-builder-orange" href={feedbackLoginUrl}>Sign in</a>
+        </>
+      ) : success ? (
         <div role="status">
           <h2>Thank you for sharing.</h2>
           <p>Your feedback has been sent to the organizing team.</p>
-          <a href="/dashboard">Return to dashboard →</a>
+          <a href="/dashboard/">Return to dashboard →</a>
         </div>
       ) : (
         <>
@@ -159,6 +176,9 @@ export default function EventFeedbackForm() {
             <p className="feedback-error" role="alert">
               {error}
             </p>
+          )}
+          {sessionExpired && (
+            <p><a href={feedbackLoginUrl} target="_blank" rel="noopener noreferrer">Sign in again in a new tab</a>, then return here and retry.</p>
           )}
           {enabled === null && error && (
             <button
@@ -285,6 +305,6 @@ export default function EventFeedbackForm() {
           )}
         </>
       )}
-    </div>
+    </section>
   );
 }

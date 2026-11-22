@@ -1,3 +1,4 @@
+import EventFeedbackForm from './EventFeedbackForm';
 import { readSubmissionArtifacts, validateSubmissionArtifacts, type SubmissionArtifacts } from '../../../shared/submission-paths';
 import type { JudgeDrafts, JudgeSaveInput, JudgeSaveResult } from '../utils/judge-scorecard';
 import React, { useState, useEffect, useRef } from 'react';
@@ -50,6 +51,7 @@ const ALL_DASHBOARD_TABS: DashboardTab[] = [
   'team',
   'profile',
   'privacy',
+  'eventFeedback',
   'payment',
   'referrals',
   'checkinPass',
@@ -135,7 +137,7 @@ export const getDefaultTabForRole = (role?: string): DashboardTab => {
 export const isTabAllowedForRole = (role?: string, tab?: DashboardTab): boolean => {
   const effectiveRole = role || 'participant';
   const allowed = ROLE_ALLOWED_TABS[effectiveRole] || ['squad'];
-  return !!tab && allowed.includes(tab === 'privacy' ? 'profile' : tab);
+  return !!tab && allowed.includes(tab === 'privacy' || tab === 'eventFeedback' ? 'profile' : tab);
 };
 
 export const parseDashboardHash = (
@@ -402,7 +404,7 @@ export default function DashboardApp() {
     const isBuilder = user?.role === 'captain' || user?.role === 'participant';
     if (!loading && isBuilder) {
       if (!team) {
-        const allowedUnregisteredTabs: DashboardTab[] = ['squad', 'register', 'profile', 'privacy', 'referrals'];
+        const allowedUnregisteredTabs: DashboardTab[] = ['squad', 'register', 'profile', 'privacy', 'eventFeedback', 'referrals'];
         if (!allowedUnregisteredTabs.includes(activeTab)) {
           setLockedViewNotice('registration');
           setActiveTab('squad');
@@ -413,7 +415,7 @@ export default function DashboardApp() {
       } else {
         const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in';
         if (!isConfirmed) {
-          const allowedUnpaidTabs: DashboardTab[] = ['squad', 'team', 'profile', 'privacy', 'payment', 'referrals', 'register'];
+          const allowedUnpaidTabs: DashboardTab[] = ['squad', 'team', 'profile', 'privacy', 'eventFeedback', 'payment', 'referrals', 'register'];
           if (!allowedUnpaidTabs.includes(activeTab)) {
             setLockedViewNotice('payment');
             setActiveTab('payment');
@@ -492,7 +494,9 @@ export default function DashboardApp() {
       localStorage.removeItem('vayuthon_token');
       for (let queueIndex = sessionStorage.length - 1; queueIndex >= 0; queueIndex--) { const queueName = sessionStorage.key(queueIndex); if (queueName?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(queueName); }
       localStorage.removeItem('vayuthon_user');
-      window.location.href = '/login';
+      window.location.href = window.location.hash === '#eventFeedback'
+        ? '/login?redirect=%2Fdashboard%2F%23eventFeedback'
+        : '/login';
     } finally {
       setLoading(false);
     }
@@ -861,7 +865,7 @@ export default function DashboardApp() {
   };
 
   const showProfileReminder = !user?.isSystemToken && !profileCompletionLoading && !profileComplete;
-  const blurDashboardContent = showProfileReminder && activeTab !== 'profile';
+  const blurDashboardContent = showProfileReminder && activeTab !== 'profile' && activeTab !== 'eventFeedback';
   const effectiveTab = activeTab;
 
   if (loading) {
@@ -1028,6 +1032,8 @@ export default function DashboardApp() {
               }}
             />
           )}
+
+          {effectiveTab === 'eventFeedback' && user && <EventFeedbackForm apiBase={apiBase} />}
 
           {effectiveTab === 'privacy' && isTabAllowedForRole(user?.role, 'privacy') && (
             <section className="dash-card privacy-page" style={{ maxWidth: '960px' }}>

@@ -395,7 +395,7 @@ export default function AdminFeedbackPanel({
           </button>
           <a
             className="btn-builder-white"
-            href="/event-feedback"
+            href="/dashboard/#eventFeedback"
             target="_blank"
             rel="noreferrer"
           >
@@ -411,8 +411,8 @@ export default function AdminFeedbackPanel({
             </li>
             <li>
               <strong>Share the form</strong> using{" "}
-              <a href="/event-feedback" target="_blank" rel="noreferrer">
-                the feedback page
+              <a href="/dashboard/#eventFeedback" target="_blank" rel="noreferrer">
+                the dashboard feedback form
               </a>
               . Attendees can also find it in the footer and their dashboard.
             </li>

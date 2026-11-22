@@ -39,6 +39,14 @@ eventFeedbackRouter.post(
       c.json({ success: false, error: "Feedback request is too large." }, 413),
   }),
   async (c) => {
+    const db = new DatabaseService(c.env);
+    const authorization = c.req.header("Authorization");
+    const user = authorization?.startsWith("Bearer ")
+      ? await db.getUserByToken(authorization.slice(7).trim())
+      : null;
+    if (!user) {
+      return c.json({ success: false, error: "Sign in to send event feedback." }, 401);
+    }
     const parsed = EventFeedbackSchema.safeParse(
       await c.req.json().catch(() => null),
     );
@@ -51,7 +59,6 @@ eventFeedbackRouter.post(
         },
         400,
       );
-    const db = new DatabaseService(c.env);
     const edition = c.env.EDITION_SLUG || "2026";
     const config = await db.getEventConfig(edition);
     if (!config.event_feedback_enabled)
@@ -60,27 +67,6 @@ eventFeedbackRouter.post(
         403,
       );
     const input = parsed.data;
-    let userId: string | null = null;
-    let name = input.name || null;
-    let email = input.email || null;
-    if (input.shareIdentity) {
-      const authorization = c.req.header("Authorization");
-      const user = authorization?.startsWith("Bearer ")
-        ? await db.getUserByToken(authorization.slice(7).trim())
-        : null;
-      if (!user)
-        return c.json(
-          {
-            success: false,
-            error:
-              "Sign in again to share your profile, or submit without linking your account.",
-          },
-          401,
-        );
-      userId = user.id;
-      name = user.fullName;
-      email = user.email;
-    }
     const categoryRatings = input.categoryRatings || {
       [input.category!]: input.rating!,
     };
@@ -92,9 +78,9 @@ eventFeedbackRouter.post(
         : input.rating!,
       category_ratings: categoryRatings,
       message: input.message,
-      name,
-      email,
-      user_id: userId,
+      name: input.shareIdentity ? user.fullName : input.name || null,
+      email: input.shareIdentity ? user.email : input.email || null,
+      user_id: input.shareIdentity ? user.id : null,
     };
     const digest = await crypto.subtle.digest(
       "SHA-256",

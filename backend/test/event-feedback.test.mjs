@@ -13,6 +13,16 @@ const admin = {
   Authorization: `Bearer ${env.ADMIN_API_TOKEN}`,
   "Content-Type": "application/json",
 };
+const participantId = crypto.randomUUID();
+mockStorage.profiles.push({
+  id: participantId,
+  email: "builder@example.com",
+  full_name: "Builder",
+  role: "participant",
+});
+const participantHeaders = {
+  Authorization: `Bearer mock-jwt-${participantId}`,
+};
 let ip = 1;
 const payload = (extra = {}) => ({
   submissionId: crypto.randomUUID(),
@@ -34,6 +44,7 @@ const submit = (input, headers = {}, customEnv = env) =>
       headers: {
         "Content-Type": "application/json",
         "cf-connecting-ip": `feedback-test-${ip++}`,
+        ...participantHeaders,
         ...headers,
       },
       body: typeof input === "string" ? input : JSON.stringify(input),
@@ -50,16 +61,6 @@ test("Event feedback lifecycle, privacy, validation, isolation, and moderation",
   );
   assert.equal((await submit(payload())).status, 403);
   assert.equal((await app.request("/api/admin/feedback", {}, env)).status, 401);
-  const participantId = crypto.randomUUID();
-  mockStorage.profiles.push({
-    id: participantId,
-    email: "builder@example.com",
-    full_name: "Builder",
-    role: "participant",
-  });
-  const participantHeaders = {
-    Authorization: `Bearer mock-jwt-${participantId}`,
-  };
   assert.equal(
     (
       await app.request(
@@ -148,7 +149,9 @@ test("Event feedback lifecycle, privacy, validation, isolation, and moderation",
     ).status,
     409,
   );
-  assert.equal((await submit(payload({ shareIdentity: true }))).status, 401);
+  assert.equal((await submit(payload(), { Authorization: "" })).status, 401);
+  assert.equal((await submit(payload({ shareIdentity: true }), { Authorization: "" })).status, 401);
+  assert.equal((await submit(payload(), { Authorization: "Bearer invalid" })).status, 401);
   assert.equal(
     (
       await submit(

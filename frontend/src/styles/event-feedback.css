@@ -5,6 +5,7 @@
   min-width: 0;
   margin: 0 auto;
 }
+.feedback-form-header { margin-bottom: 16px; }
 .feedback-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

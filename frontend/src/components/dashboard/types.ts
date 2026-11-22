@@ -163,6 +163,7 @@ export type DashboardSection =
   | 'team'
   | 'profile'
   | 'privacy'
+  | 'eventFeedback'
   | 'payment'
   | 'referrals'
   | 'checkinPass'
