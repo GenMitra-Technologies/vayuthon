@@ -56,6 +56,7 @@ function safeUrl(value?: string | null) {
 }
 
 export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase: string; token: string }) {
+  const [activeView, setActiveView] = useState<'submissions' | 'settings'>('submissions');
   const [squads, setSquads] = useState<SubmissionRow[]>([]);
   const [startAt, setStartAt] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -192,82 +193,111 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
   );
 
   return <section className="dashboard-workspace admin-submission-content" aria-busy={loading} style={{ gap: 10 }}>
-    <div className="dashboard-panel" style={{ padding: 16, borderRadius: 11, boxShadow: '2px 2px 0 #0B0F19' }}>
-      <div className="dashboard-eyebrow">// PHASE 1 · DOCUMENTATION LINK</div>
-      <h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 4px' }}>Schedule project documentation</h3>
-      <p className="dashboard-panel-copy" style={{ fontSize: 12, lineHeight: 1.4 }}>Squads submit one documentation URL during this window. It is separate from Phase 2 project links.</p>
-      <form onSubmit={saveDocumentationWindow} style={{ display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-        <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}><span>Start · IST</span><input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={documentationStartAt} max={documentationDeadline || undefined} onChange={event => setDocumentationStartAt(event.target.value)} /></label>
-        <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}><span>End · IST</span><input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={documentationDeadline} min={documentationStartAt || undefined} onChange={event => setDocumentationDeadline(event.target.value)} /></label>
-        <button type="submit" className="btn-builder-orange" style={{ padding: '8px 12px', fontSize: 12 }} disabled={savingDocumentationWindow}>{savingDocumentationWindow ? 'Saving…' : 'Save Phase 1 window'}</button>
-        <button type="button" className="btn-builder-white" style={{ padding: '8px 12px', fontSize: 12 }} disabled={(!savedDocumentationStartAt && !savedDocumentationDeadline) || savingDocumentationWindow} onClick={() => void removeDocumentationWindow()}>Clear window</button>
-      </form>
-      <p style={{ margin: '7px 0 0', color: '#475569', fontSize: 11 }}><strong>Phase 1 window:</strong> {formatIst(savedDocumentationStartAt)} → {formatIst(savedDocumentationDeadline)}</p>
+    <div role="group" aria-label="Project submissions views" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      <button
+        type="button"
+        className={activeView === 'submissions' ? 'btn-builder-orange' : 'btn-builder-white'}
+        aria-pressed={activeView === 'submissions'}
+        onClick={() => setActiveView('submissions')}
+      >
+        Submissions
+      </button>
+      <button
+        type="button"
+        className={activeView === 'settings' ? 'btn-builder-orange' : 'btn-builder-white'}
+        aria-pressed={activeView === 'settings'}
+        onClick={() => setActiveView('settings')}
+      >
+        Settings
+      </button>
     </div>
-
-    <div className="dashboard-panel" style={{ padding: 16, borderRadius: 11, boxShadow: '2px 2px 0 #0B0F19' }}>
-      <div className="dashboard-eyebrow">// PHASE 2 · PROJECT LINKS</div>
-      <h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 4px' }}>Schedule repository and demo links</h3>
-      <p className="dashboard-panel-copy" style={{ fontSize: 12, lineHeight: 1.4 }}>This is the existing project submission with repository, live demo, video, project summary, and tech stack.</p>
-      <form onSubmit={saveDeadline} style={{ display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-        <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}>
-          <span>Start · IST</span>
-          <input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={startAt} max={deadline || undefined} onChange={event => setStartAt(event.target.value)} />
-        </label>
-        <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}>
-          <span>End · IST</span>
-          <input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={deadline} min={startAt || undefined} onChange={event => setDeadline(event.target.value)} />
-        </label>
-        <button type="submit" className="btn-builder-orange" style={{ padding: '8px 12px', fontSize: 12 }} disabled={savingDeadline}>{savingDeadline ? 'Saving…' : 'Save window'}</button>
-        <button type="button" className="btn-builder-white" style={{ padding: '8px 12px', fontSize: 12 }} disabled={(!savedStartAt && !savedDeadline) || savingDeadline} onClick={() => void removeDeadline()}>Clear window</button>
-      </form>
-      <p style={{ margin: '7px 0 0', color: '#475569', fontSize: 11 }}><strong>Current window:</strong> {formatIst(savedStartAt)} → {formatIst(savedDeadline)}</p>
-      {notice && <p role={notice.type === 'error' ? 'alert' : 'status'} style={{ margin: '6px 0 0', color: notice.type === 'error' ? '#B91C1C' : '#047857', fontSize: 11, fontWeight: 700 }}>{notice.text}</p>}
-    </div>
-
-    <div className="dashboard-panel" style={{ padding: 16, borderRadius: 11, boxShadow: '2px 2px 0 #0B0F19' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-        <div><div className="dashboard-eyebrow">// PRIVATE ADMIN REVIEW</div><h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 0' }}>All project submissions</h3></div>
-        <button type="button" className="btn-builder-white" style={{ padding: '7px 10px', fontSize: 11 }} onClick={() => void load()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh list'}</button>
-      </div>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-        {filterButton('all', 'All squads', squads.length)}
-        {filterButton('submitted', 'Phase 2 links submitted', submittedCount)}
-        {filterButton('missing', 'Phase 2 links missing', Math.max(0, squads.length - submittedCount))}
-        <input aria-label="Search submissions" className="dashboard-control" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search squad, builder, or project" style={{ flex: '1 1 220px', maxWidth: 360, minHeight: 34, padding: '6px 9px' }} />
-      </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, color: '#475569', fontSize: 11 }}>
-        <span><strong>Phase 1 documentation:</strong> {documentationSubmittedCount} submitted · {Math.max(0, squads.length - documentationSubmittedCount)} missing</span>
-        <span aria-hidden="true">•</span>
-        <span><strong>Phase 2 project links:</strong> {submittedCount} submitted · {Math.max(0, squads.length - submittedCount)} missing</span>
-      </div>
-      {notice?.type === 'error' && <p role="alert" style={{ color: '#B91C1C', fontWeight: 700 }}>{notice.text}</p>}
-      {loading ? <p className="dashboard-empty">Loading squad submissions…</p> : visibleSquads.length === 0 ? <p className="dashboard-empty">No squads match this view.</p> : (
-        <div style={{ display: 'grid', gap: 7 }}>
-          {visibleSquads.map(squad => {
-            const submission = squad.submission;
-            const links = [['Repository', submission?.github_url], ['Live demo', submission?.live_demo_url], ['Demo video', submission?.demo_video_url], ['Pitch deck', submission?.pitch_deck_url]] as const;
-            const documentationHref = safeUrl(squad.documentationSubmission?.documentation_url);
-            return <article key={squad.id} style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '9px 11px', background: '#FFFFFF' }}>
-              <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <div><strong style={{ fontSize: 13 }}>{squad.team_name}</strong><div style={{ color: '#64748B', fontSize: 10.5, marginTop: 2 }}>{squad.table_number ? `Table ${squad.table_number} · ` : ''}{squad.solution_medium || 'Open innovation'} · Captain: {squad.captain_name || '—'}{squad.captain_email ? ` (${squad.captain_email})` : ''}</div></div>
-                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}><span style={{ borderRadius: 999, padding: '3px 7px', background: squad.documentationSubmission ? '#ECFDF5' : '#FFF7ED', color: squad.documentationSubmission ? '#047857' : '#C2410C', fontSize: 9, fontWeight: 800 }}>PHASE 1 {squad.documentationSubmission ? 'SUBMITTED' : 'MISSING'}</span><span style={{ borderRadius: 999, padding: '3px 7px', background: submission ? '#ECFDF5' : '#FFF7ED', color: submission ? '#047857' : '#C2410C', fontSize: 9, fontWeight: 800 }}>PHASE 2 {submission ? 'SUBMITTED' : 'MISSING'}</span></div>
-              </header>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 7, fontSize: 10.5 }}><strong style={{ color: '#475569' }}>Project documentation:</strong>{documentationHref ? <><a href={documentationHref} target="_blank" rel="noopener noreferrer" className="btn-builder-white" style={{ fontSize: 10, padding: '4px 7px' }}>Open documentation ↗</a><span style={{ color: '#64748B' }}>Submitted {formatIst(squad.documentationSubmission?.submitted_at)}</span></> : <span style={{ color: '#C2410C' }}>Not submitted</span>}</div>
-              {submission ? <div style={{ marginTop: 7, borderTop: '1px solid #E2E8F0', paddingTop: 7 }}>
-                <h4 style={{ margin: '0 0 5px', fontSize: 13, color: '#0B0F19' }}>{submission.title || 'Untitled project'}</h4>
-                <details style={{ marginBottom: 6 }}><summary style={{ color: '#475569', fontSize: 10.5, cursor: 'pointer' }}>Project summary</summary><p style={{ margin: '5px 0 0', color: '#475569', fontSize: 11, lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{submission.summary || 'No project summary provided.'}</p></details>
-                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{links.map(([label, rawUrl]) => { const href = safeUrl(rawUrl); return href ? <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="btn-builder-white" style={{ fontSize: 10, padding: '4px 7px' }}>{label} ↗</a> : null; })}</div>
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 6, color: '#64748B', fontSize: 10 }}>
-                  {!!submission.tech_stack?.length && <span><strong>Tech:</strong> {submission.tech_stack.join(', ')}</span>}
-                  {!!squad.participants?.length && <span><strong>Squad:</strong> {squad.participants.map(person => person.name).join(', ')}</span>}
-                  <span>Updated {formatIst(submission.updated_at || submission.submitted_at)}</span>
-                </div>
-              </div> : <p style={{ margin: '6px 0 0', color: '#64748B', fontSize: 11 }}>{squad.problem_statement_title || 'This squad has not submitted deliverables yet.'}</p>}
-            </article>;
-          })}
+    {notice && (
+      <p
+        className={notice.type === 'error' ? 'dash-alert-error' : 'dash-alert-success'}
+        role={notice.type === 'error' ? 'alert' : 'status'}
+        style={{ margin: 0 }}
+      >
+        {notice.text}
+      </p>
+    )}
+    {activeView === 'settings' ? (
+      <>
+        <div className="dashboard-panel" style={{ padding: 16, borderRadius: 11, boxShadow: '2px 2px 0 #0B0F19' }}>
+          <div className="dashboard-eyebrow">// PHASE 1 · DOCUMENTATION LINK</div>
+          <h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 4px' }}>Schedule project documentation</h3>
+          <p className="dashboard-panel-copy" style={{ fontSize: 12, lineHeight: 1.4 }}>Squads submit one documentation URL during this window. It is separate from Phase 2 project links.</p>
+          <form onSubmit={saveDocumentationWindow} style={{ display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}><span>Start · IST</span><input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={documentationStartAt} max={documentationDeadline || undefined} onChange={event => setDocumentationStartAt(event.target.value)} /></label>
+            <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}><span>End · IST</span><input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={documentationDeadline} min={documentationStartAt || undefined} onChange={event => setDocumentationDeadline(event.target.value)} /></label>
+            <button type="submit" className="btn-builder-orange" style={{ padding: '8px 12px', fontSize: 12 }} disabled={savingDocumentationWindow}>{savingDocumentationWindow ? 'Saving…' : 'Save Phase 1 window'}</button>
+            <button type="button" className="btn-builder-white" style={{ padding: '8px 12px', fontSize: 12 }} disabled={(!savedDocumentationStartAt && !savedDocumentationDeadline) || savingDocumentationWindow} onClick={() => void removeDocumentationWindow()}>Clear window</button>
+          </form>
+          <p style={{ margin: '7px 0 0', color: '#475569', fontSize: 11 }}><strong>Phase 1 window:</strong> {formatIst(savedDocumentationStartAt)} → {formatIst(savedDocumentationDeadline)}</p>
         </div>
-      )}
-    </div>
+
+        <div className="dashboard-panel" style={{ padding: 16, borderRadius: 11, boxShadow: '2px 2px 0 #0B0F19' }}>
+          <div className="dashboard-eyebrow">// PHASE 2 · PROJECT LINKS</div>
+          <h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 4px' }}>Schedule repository and demo links</h3>
+          <p className="dashboard-panel-copy" style={{ fontSize: 12, lineHeight: 1.4 }}>This is the existing project submission with repository, live demo, video, project summary, and tech stack.</p>
+          <form onSubmit={saveDeadline} style={{ display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}>
+              <span>Start · IST</span>
+              <input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={startAt} max={deadline || undefined} onChange={event => setStartAt(event.target.value)} />
+            </label>
+            <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}>
+              <span>End · IST</span>
+              <input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={deadline} min={startAt || undefined} onChange={event => setDeadline(event.target.value)} />
+            </label>
+            <button type="submit" className="btn-builder-orange" style={{ padding: '8px 12px', fontSize: 12 }} disabled={savingDeadline}>{savingDeadline ? 'Saving…' : 'Save window'}</button>
+            <button type="button" className="btn-builder-white" style={{ padding: '8px 12px', fontSize: 12 }} disabled={(!savedStartAt && !savedDeadline) || savingDeadline} onClick={() => void removeDeadline()}>Clear window</button>
+          </form>
+          <p style={{ margin: '7px 0 0', color: '#475569', fontSize: 11 }}><strong>Current window:</strong> {formatIst(savedStartAt)} → {formatIst(savedDeadline)}</p>
+        </div>
+      </>
+    ) : (
+      <div className="dashboard-panel" style={{ padding: 16, borderRadius: 11, boxShadow: '2px 2px 0 #0B0F19' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+          <div><div className="dashboard-eyebrow">// PRIVATE ADMIN REVIEW</div><h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 0' }}>All project submissions</h3></div>
+          <button type="button" className="btn-builder-white" style={{ padding: '7px 10px', fontSize: 11 }} onClick={() => void load()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh list'}</button>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+          {filterButton('all', 'All squads', squads.length)}
+          {filterButton('submitted', 'Phase 2 links submitted', submittedCount)}
+          {filterButton('missing', 'Phase 2 links missing', Math.max(0, squads.length - submittedCount))}
+          <input aria-label="Search submissions" className="dashboard-control" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search squad, builder, or project" style={{ flex: '1 1 220px', maxWidth: 360, minHeight: 34, padding: '6px 9px' }} />
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, color: '#475569', fontSize: 11 }}>
+          <span><strong>Phase 1 documentation:</strong> {documentationSubmittedCount} submitted · {Math.max(0, squads.length - documentationSubmittedCount)} missing</span>
+          <span aria-hidden="true">•</span>
+          <span><strong>Phase 2 project links:</strong> {submittedCount} submitted · {Math.max(0, squads.length - submittedCount)} missing</span>
+        </div>
+        {loading ? <p className="dashboard-empty">Loading squad submissions…</p> : visibleSquads.length === 0 ? <p className="dashboard-empty">No squads match this view.</p> : (
+          <div style={{ display: 'grid', gap: 7 }}>
+            {visibleSquads.map(squad => {
+              const submission = squad.submission;
+              const links = [['Repository', submission?.github_url], ['Live demo', submission?.live_demo_url], ['Demo video', submission?.demo_video_url], ['Pitch deck', submission?.pitch_deck_url]] as const;
+              const documentationHref = safeUrl(squad.documentationSubmission?.documentation_url);
+              return <article key={squad.id} style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '9px 11px', background: '#FFFFFF' }}>
+                <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <div><strong style={{ fontSize: 13 }}>{squad.team_name}</strong><div style={{ color: '#64748B', fontSize: 10.5, marginTop: 2 }}>{squad.table_number ? `Table ${squad.table_number} · ` : ''}{squad.solution_medium || 'Open innovation'} · Captain: {squad.captain_name || '—'}{squad.captain_email ? ` (${squad.captain_email})` : ''}</div></div>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}><span style={{ borderRadius: 999, padding: '3px 7px', background: squad.documentationSubmission ? '#ECFDF5' : '#FFF7ED', color: squad.documentationSubmission ? '#047857' : '#C2410C', fontSize: 9, fontWeight: 800 }}>PHASE 1 {squad.documentationSubmission ? 'SUBMITTED' : 'MISSING'}</span><span style={{ borderRadius: 999, padding: '3px 7px', background: submission ? '#ECFDF5' : '#FFF7ED', color: submission ? '#047857' : '#C2410C', fontSize: 9, fontWeight: 800 }}>PHASE 2 {submission ? 'SUBMITTED' : 'MISSING'}</span></div>
+                </header>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 7, fontSize: 10.5 }}><strong style={{ color: '#475569' }}>Project documentation:</strong>{documentationHref ? <><a href={documentationHref} target="_blank" rel="noopener noreferrer" className="btn-builder-white" style={{ fontSize: 10, padding: '4px 7px' }}>Open documentation ↗</a><span style={{ color: '#64748B' }}>Submitted {formatIst(squad.documentationSubmission?.submitted_at)}</span></> : <span style={{ color: '#C2410C' }}>Not submitted</span>}</div>
+                {submission ? <div style={{ marginTop: 7, borderTop: '1px solid #E2E8F0', paddingTop: 7 }}>
+                  <h4 style={{ margin: '0 0 5px', fontSize: 13, color: '#0B0F19' }}>{submission.title || 'Untitled project'}</h4>
+                  <details style={{ marginBottom: 6 }}><summary style={{ color: '#475569', fontSize: 10.5, cursor: 'pointer' }}>Project summary</summary><p style={{ margin: '5px 0 0', color: '#475569', fontSize: 11, lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{submission.summary || 'No project summary provided.'}</p></details>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{links.map(([label, rawUrl]) => { const href = safeUrl(rawUrl); return href ? <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="btn-builder-white" style={{ fontSize: 10, padding: '4px 7px' }}>{label} ↗</a> : null; })}</div>
+                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 6, color: '#64748B', fontSize: 10 }}>
+                    {!!submission.tech_stack?.length && <span><strong>Tech:</strong> {submission.tech_stack.join(', ')}</span>}
+                    {!!squad.participants?.length && <span><strong>Squad:</strong> {squad.participants.map(person => person.name).join(', ')}</span>}
+                    <span>Updated {formatIst(submission.updated_at || submission.submitted_at)}</span>
+                  </div>
+                </div> : <p style={{ margin: '6px 0 0', color: '#64748B', fontSize: 11 }}>{squad.problem_statement_title || 'This squad has not submitted deliverables yet.'}</p>}
+              </article>;
+            })}
+          </div>
+        )}
+      </div>
+    )}
   </section>;
 }

@@ -1077,7 +1077,7 @@ export default function DashboardApp() {
 
           {/* SIDEBAR VIEW 1F: SQUAD COMPLAINTS & CONCERNS */}
           {effectiveTab === 'complaints' && (user?.role === 'captain' || user?.role === 'participant' || isAdminRole(user?.role)) && (
-            <SquadComplaintsView apiBase={apiBase} team={team} user={user} token={token} />
+            <SquadComplaintsView apiBase={apiBase} team={team} token={token} />
           )}
 
           {/* SIDEBAR VIEW 1F: MEAL & SWAG VOLUNTEER STATION */}

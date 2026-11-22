@@ -1726,6 +1726,104 @@
 .team-member-dialog label { display: grid; gap: 8px; font-size: 12px; }
 .team-member-dialog input { min-width: 0; width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #CBD5E1; border-radius: 6px; font: 14px var(--font-mono); }
 .team-member-dialog .team-management-actions { justify-content: flex-end; margin-top: 20px; }
+.documentation-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 6px;
+}
+
+.documentation-form-field { flex: 1 1 20rem; }
+
+.squad-concerns {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.squad-concerns-form,
+.squad-concerns-history {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.squad-concerns-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 14px;
+}
+
+.squad-concerns-form textarea {
+  max-height: 20rem;
+  resize: vertical;
+}
+
+/* The shared validation message sits inside a column-oriented field label. */
+.squad-concerns-form .field-validation-error { flex-basis: auto; }
+
+.squad-concerns-form > button { justify-self: end; }
+.squad-concerns-form > :is(.dash-alert-error, .dash-alert-success),
+.squad-concerns-resolution { margin: 0; }
+
+.squad-concerns-history-head,
+.squad-concerns-report-head,
+.squad-concerns-report-meta,
+.squad-concerns-description-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.squad-concerns-history-head,
+.squad-concerns-report-head,
+.squad-concerns-description-meta { justify-content: space-between; }
+
+.squad-concerns-description-meta,
+.squad-concerns-report-meta {
+  color: #64748B;
+  font-size: 0.8125rem;
+}
+
+.squad-concerns-description-meta { margin-top: -8px; }
+.squad-concerns-history-head + .dash-alert-error { margin: 14px 0 0; }
+
+.squad-concerns-report {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  background: #F8FAFC;
+}
+
+.squad-concerns-report h3 {
+  margin: 0;
+  color: #0B0F19;
+  font-size: 1rem;
+}
+
+.squad-concerns-report-text {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.squad-concerns-badge {
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+@media (max-width: 540px) {
+  .squad-concerns-form > button { justify-self: stretch; }
+}
+
 .helpdesk-workspace { display: grid; gap: 16px; }
 .helpdesk-search, .helpdesk-link, .helpdesk-actions, .helpdesk-collect { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
 .helpdesk-search { margin-top: 16px; }
