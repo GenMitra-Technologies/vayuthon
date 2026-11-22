@@ -17,7 +17,7 @@ import '../styles/experience.css';
     '.how-step', '.journey-step', '.rule-card', '.prize-placeholder-box',
     '.home-plan-card', '.plan-card', '.prize-cta', '.showcase-gallery__grid > *', 'article', 'details',
   ].join(', ');
-  const revealSelector = `#main-content :is(h2, h3, ${cardSelector}), .footer-grid-layout > *`;
+  const revealSelector = `#main-content :is(h2, h3, ${cardSelector}), .footer-overview > *, .footer-grid-layout > *, .footer-bottom-strip`;
   const excludedSelector = 'form, dialog, [role="dialog"], [hidden], [inert], [data-no-motion], .hero-banner-section, .page-hero, .coord-hero';
   let observer: IntersectionObserver | undefined;
   let contentObserver: MutationObserver | undefined;

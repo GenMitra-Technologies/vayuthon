@@ -651,30 +651,22 @@ const structuredData = {
     <slot />
   </main>
 
-  <!-- Modern 4-Column Responsive Footer (Col 1: Brand & Contact + 3 Navigation Columns) -->
+  <!-- Public site footer -->
   <footer class="site-footer">
-    <div class="container footer-container">
-      
-      <div class="footer-grid-layout">
-        
-        <!-- Column 1: Brand & Direct Contact -->
-        <div class="footer-brand-col">
-          <div class="footer-brand-header">
+    <div class="container">
+      <div class="footer-main">
+        <div class="footer-overview">
+          <div class="footer-brand-col">
             <a href="/" class="footer-logo-link" aria-label="VAYUTHON Home">
               <img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" class="footer-brand-logo" />
             </a>
-            <span class="footer-brand-tag">// 24H OPEN SPRINT</span>
+            <p class="footer-brand-desc">A 24-hour open innovation hackathon for software, hardware, and robotics builders.</p>
+            <p class="footer-event-meta">
+              <time datetime="2026-12-19">Dec 19</time>–<time datetime="2026-12-20">20, 2026</time>
+              <span aria-hidden="true">·</span>
+              <a href="/venue/">Guntur, Andhra Pradesh</a>
+            </p>
           </div>
-          
-          <p class="footer-brand-desc">
-            A 24-hour open innovation hackathon in Guntur. Software, hardware, and robotics innovation without restrictions.
-          </p>
-
-          <div class="footer-live-badge">
-            <span class="live-pulse-dot"></span>
-            <span>Dec 19–20, 2026 &bull; AP, India</span>
-          </div>
-
           <div class="footer-direct-contact">
             <span class="footer-contact-title">Direct Helpdesk:</span>
             <a href="mailto:vayuthon@genmitra.com" data-cfg="contact-email" class="footer-contact-link">
@@ -699,97 +691,86 @@ const structuredData = {
           </div>
         </div>
 
-        <!-- Column 2: Event Links (Expandable on Small & Medium) -->
-        <div class="footer-nav-col footer-accordion-item">
-          <button type="button" class="footer-accordion-header" aria-expanded="false" aria-controls="footerColEvent">
-            <div class="footer-col-title-wrap">
-              <span class="col-num">01</span>
+        <nav class="footer-grid-layout" aria-label="Footer navigation">
+          <div class="footer-nav-col">
+            <h2 class="footer-nav-heading">Event</h2>
+            <button type="button" class="footer-accordion-header" aria-expanded="false" aria-controls="footerColEvent">
               <span>Event</span>
+              <svg class="footer-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="footer-accordion-body" id="footerColEvent">
+              <ul class="footer-col-links">
+                <li><a href="/schedule/">Schedule</a></li>
+                <li><a href="/prizes/">Prizes</a></li>
+                <li><a href="/guidelines/">Guidelines</a></li>
+                <li><a href="/plans/">Plans & Perks (₹499 / ₹1,199)</a></li>
+                <li><a href="/live/">Live Stream (starts 19 Dec, 9 AM)</a></li>
+                <li><a href="/showcase/">Showcase & Expo</a></li>
+                {hasTracks && <li><a href="/tracks/">Tracks</a></li>}
+                <li><a href="/leaderboard/">Campus Spotlight</a></li>
+                <li><a href="/colleges/">Our Partner Colleges</a></li>
+                <li><a href="/partner-colleges/">Partner Programme</a></li>
+                <li><a href="/awards/">Institutional Awards</a></li>
+                <li><a href="/ambassadors/">Ambassador Leaderboard</a></li>
+                <li><a href="/ambassadors/apply/">Become an Ambassador</a></li>
+                <li><a href="/verify/">Verify Credentials</a></li>
+              </ul>
             </div>
-            <svg class="footer-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
-          </button>
-          <div class="footer-accordion-body" id="footerColEvent">
-            <ul class="footer-col-links">
-              {hasTracks && <li><a href="/tracks/">Tracks</a></li>}
-              <li><a href="/leaderboard/">Campus Spotlight</a></li>
-              <li><a href="/colleges/">Our Partner Colleges</a></li>
-              <li><a href="/partner-colleges/">Partner Programme</a></li>
-              <li><a href="/awards/">Institutional Awards</a></li>
-              <li><a href="/prizes/">Prizes</a></li>
-              <li><a href="/schedule/">Schedule</a></li>
-              <li><a href="/guidelines/">Guidelines</a></li>
-              <li><a href="/plans/">Plans & Perks (₹499 / ₹1,199)</a></li>
-              <li><a href="/ambassadors/">Ambassador Leaderboard</a></li>
-              <li><a href="/ambassadors/apply/">Become an Ambassador</a></li>
-              <li><a href="/showcase/">Showcase & Expo</a></li>
-              <li><a href="/live/">Live Stream (starts 19 Dec, 9 AM)</a></li>
-              <li><a href="/verify/">Verify Credentials</a></li>
-            </ul>
           </div>
-        </div>
 
-        <!-- Column 3: Information Links (Expandable on Small & Medium) -->
-        <div class="footer-nav-col footer-accordion-item">
-          <button type="button" class="footer-accordion-header" aria-expanded="false" aria-controls="footerColInfo">
-            <div class="footer-col-title-wrap">
-              <span class="col-num">02</span>
+          <div class="footer-nav-col">
+            <h2 class="footer-nav-heading">Information</h2>
+            <button type="button" class="footer-accordion-header" aria-expanded="false" aria-controls="footerColInfo">
               <span>Information</span>
+              <svg class="footer-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="footer-accordion-body" id="footerColInfo">
+              <ul class="footer-col-links">
+                <li><a href="/how-to-register/">How to Register Guide</a></li>
+                <li><a href="/venue/">Venue & Travel</a></li>
+                <li><a href="/what-to-bring/">What to Bring Checklist</a></li>
+                <li><a href="/faq/">FAQ</a></li>
+                <li><a href="/contact/">Contact Us</a></li>
+                <li><a href="/about-the-event/">Why Trust Us</a></li>
+                <li><a href="/sponsors/">Sponsors & Partners</a></li>
+                <li><a href="/about/">About VAYUTHON</a></li>
+                <li><a href="/coordinators/">Coordinators & Teams</a></li>
+                <li><a href="/dashboard/#eventFeedback">Share Feedback</a></li>
+                <li><a href="/hackathon-in-guntur/">Hackathon in Guntur</a></li>
+                <li><a href="/hardware-hackathon-india/">Hardware & Robotics Hackathon</a></li>
+              </ul>
             </div>
-            <svg class="footer-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
-          </button>
-          <div class="footer-accordion-body" id="footerColInfo">
-            <ul class="footer-col-links">
-              <li><a href="/about-the-event/">Why Trust Us</a></li>
-              <li><a href="/venue/">Venue & Travel</a></li>
-              <li><a href="/sponsors/">Sponsors & Partners</a></li>
-              <li><a href="/faq/">FAQ</a></li>
-              <li><a href="/about/">About VAYUTHON</a></li>
-              <li><a href="/coordinators/">Coordinators & Teams</a></li>
-              <li><a href="/contact/">Contact Us</a></li>
-              <li><a href="/dashboard/#eventFeedback">Share Feedback</a></li>
-              <li><a href="/hackathon-in-guntur/">Hackathon in Guntur</a></li>
-              <li><a href="/hardware-hackathon-india/">Hardware & Robotics Hackathon</a></li>
-              <li><a href="/how-to-register/">How to Register Guide</a></li>
-              <li><a href="/what-to-bring/">What to Bring Checklist</a></li>
-            </ul>
           </div>
-        </div>
 
-        <!-- Column 4: Legal & Policies (Expandable on Small & Medium) -->
-        <div class="footer-nav-col footer-accordion-item">
-          <button type="button" class="footer-accordion-header" aria-expanded="false" aria-controls="footerColPolicies">
-            <div class="footer-col-title-wrap">
-              <span class="col-num">03</span>
+          <div class="footer-nav-col">
+            <h2 class="footer-nav-heading">Policies</h2>
+            <button type="button" class="footer-accordion-header" aria-expanded="false" aria-controls="footerColPolicies">
               <span>Policies</span>
+              <svg class="footer-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="footer-accordion-body" id="footerColPolicies">
+              <ul class="footer-col-links">
+                <li><a href="/terms/">Terms & Conditions</a></li>
+                <li><a href="/privacy/">Privacy Policy</a></li>
+                <li><a href="/refunds/">Refunds & Cancellations</a></li>
+                <li><a href="/shipping/">Shipping Policy</a></li>
+                <li><a href="/ambassadors/rules/">Ambassador Contest Rules</a></li>
+              </ul>
             </div>
-            <svg class="footer-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
-          </button>
-          <div class="footer-accordion-body" id="footerColPolicies">
-            <ul class="footer-col-links">
-              <li><a href="/terms/">Terms & Conditions</a></li>
-              <li><a href="/privacy/">Privacy Policy</a></li>
-              <li><a href="/refunds/">Refunds & Cancellations</a></li>
-              <li><a href="/shipping/">Shipping Policy</a></li>
-              <li><a href="/ambassadors/rules/">Ambassador Contest Rules</a></li>
-            </ul>
           </div>
-        </div>
 
-        <!-- Hidden hook for runtime config test compatibility -->
-        <a href="https://vayuthon.genmitra.com" data-cfg="contact-website" style="display: none;" aria-hidden="true">vayuthon.genmitra.com</a>
-
+        </nav>
       </div>
 
-      <!-- Clean Bottom Strip -->
+      <a href="https://vayuthon.genmitra.com" data-cfg="contact-website" hidden>vayuthon.genmitra.com</a>
+
       <div class="footer-bottom-strip">
         <div class="footer-organizer-row">
           <img src="/genmitra-logo.png" alt="GenMitra Innovations LLP" class="footer-organizer-logo" />
           <span class="footer-organizer-text" data-cfg="footer-venue">Organized by GenMitra Innovations LLP</span>
         </div>
 
-        <div class="footer-bottom-right">
-          <span class="footer-copyright">&copy; 2026 VAYUTHON. All rights reserved.</span>
-        </div>
+        <span class="footer-copyright">&copy; 2026 VAYUTHON. All rights reserved.</span>
       </div>
 
     </div>
@@ -1156,15 +1137,12 @@ const structuredData = {
       window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
 
-    // 8. Footer Accordions for Small & Medium Screens (<= 1024px)
+    // 8. Footer navigation accordions
+    document.querySelector('.footer-grid-layout')?.setAttribute('data-enhanced', '');
     const footerAccordionHeaders = document.querySelectorAll('.footer-accordion-header');
     footerAccordionHeaders.forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (window.innerWidth <= 1024) {
-          const item = btn.closest('.footer-accordion-item');
-          const isOpen = item?.classList.toggle('open');
-          btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-        }
+        btn.setAttribute('aria-expanded', String(btn.getAttribute('aria-expanded') !== 'true'));
       });
     });
 
