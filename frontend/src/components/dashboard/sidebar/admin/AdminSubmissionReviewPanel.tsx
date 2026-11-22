@@ -16,6 +16,9 @@ type SubmissionRow = {
     summary?: string | null;
     github_url?: string | null;
     demo_video_url?: string | null;
+    source_archive_url?: string | null;
+    evidence_url?: string | null;
+    results_summary?: string | null;
     live_demo_url?: string | null;
     pitch_deck_url?: string | null;
     tech_stack?: string[] | null;
@@ -237,8 +240,8 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
 
         <div className="dashboard-panel" style={{ padding: 16, borderRadius: 11, boxShadow: '2px 2px 0 #0B0F19' }}>
           <div className="dashboard-eyebrow">// PHASE 2 · PROJECT LINKS</div>
-          <h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 4px' }}>Schedule repository and demo links</h3>
-          <p className="dashboard-panel-copy" style={{ fontSize: 12, lineHeight: 1.4 }}>This is the existing project submission with repository, live demo, video, project summary, and tech stack.</p>
+          <h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 4px' }}>Schedule project deliverables</h3>
+          <p className="dashboard-panel-copy" style={{ fontSize: 12, lineHeight: 1.4 }}>Squads submit project summaries and the artifacts required for their registered path.</p>
           <form onSubmit={saveDeadline} style={{ display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
             <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}>
               <span>Start · IST</span>
@@ -275,7 +278,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
           <div style={{ display: 'grid', gap: 7 }}>
             {visibleSquads.map(squad => {
               const submission = squad.submission;
-              const links = [['Repository', submission?.github_url], ['Live demo', submission?.live_demo_url], ['Demo video', submission?.demo_video_url], ['Pitch deck', submission?.pitch_deck_url]] as const;
+              const links = [['Repository', submission?.github_url], ['Source archive', submission?.source_archive_url], ['Project evidence', submission?.evidence_url], ['Live demo', submission?.live_demo_url], ['Demo video', submission?.demo_video_url], ['Pitch deck', submission?.pitch_deck_url]] as const;
               const documentationHref = safeUrl(squad.documentationSubmission?.documentation_url);
               return <article key={squad.id} style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '9px 11px', background: '#FFFFFF' }}>
                 <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -286,6 +289,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
                 {submission ? <div style={{ marginTop: 7, borderTop: '1px solid #E2E8F0', paddingTop: 7 }}>
                   <h4 style={{ margin: '0 0 5px', fontSize: 13, color: '#0B0F19' }}>{submission.title || 'Untitled project'}</h4>
                   <details style={{ marginBottom: 6 }}><summary style={{ color: '#475569', fontSize: 10.5, cursor: 'pointer' }}>Project summary</summary><p style={{ margin: '5px 0 0', color: '#475569', fontSize: 11, lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{submission.summary || 'No project summary provided.'}</p></details>
+                  {submission.results_summary && <details><summary>Results summary</summary><p style={{ whiteSpace: 'pre-wrap' }}>{submission.results_summary}</p></details>}
                   <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{links.map(([label, rawUrl]) => { const href = safeUrl(rawUrl); return href ? <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="btn-builder-white" style={{ fontSize: 10, padding: '4px 7px' }}>{label} ↗</a> : null; })}</div>
                   <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 6, color: '#64748B', fontSize: 10 }}>
                     {!!submission.tech_stack?.length && <span><strong>Tech:</strong> {submission.tech_stack.join(', ')}</span>}

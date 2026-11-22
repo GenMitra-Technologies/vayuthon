@@ -166,7 +166,8 @@ export function validateGraduationYear(year: number | string | undefined, label 
 export function validateProjectSubmission(
   title: string,
   summary: string,
-  githubUrl: string
+  githubUrl: string,
+  repositoryRequired = true
 ): ValidationResult {
   const cleanTitle = (title || '').trim();
   if (!cleanTitle || cleanTitle.length < 3) {
@@ -186,6 +187,7 @@ export function validateProjectSubmission(
 
   const cleanGit = (githubUrl || '').trim();
   if (!cleanGit) {
+    if (!repositoryRequired) return { valid: true };
     return { valid: false, error: 'GitHub / GitLab repository URL is required.' };
   }
   try {

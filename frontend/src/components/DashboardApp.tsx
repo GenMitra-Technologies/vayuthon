@@ -1,3 +1,4 @@
+import { readSubmissionArtifacts, validateSubmissionArtifacts, type SubmissionArtifacts } from '../../../shared/submission-paths';
 import type { JudgeDrafts, JudgeSaveInput, JudgeSaveResult } from '../utils/judge-scorecard';
 import React, { useState, useEffect, useRef } from 'react';
 import { validateProjectSubmission } from '../utils/validations';
@@ -267,10 +268,10 @@ export default function DashboardApp() {
   // Deliverables submission state
   const [subTitle, setSubTitle] = useState('');
   const [subSummary, setSubSummary] = useState('');
-  const [subGithub, setSubGithub] = useState('');
-  const [subDemoVideo, setSubDemoVideo] = useState('');
-  const [subLiveDemo, setSubLiveDemo] = useState('');
+  const [submissionLoadStatus, setSubmissionLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [submissionArtifacts, setSubmissionArtifacts] = useState<SubmissionArtifacts>({});
   const [subTechStack, setSubTechStack] = useState('');
+  const [projectSubmissionNotice, setProjectSubmissionNotice] = useState<StatusNotification | null>(null);
   const [submittingProject, setSubmittingProject] = useState(false);
   const [documentationUrl, setDocumentationUrl] = useState('');
   const [submittingDocumentation, setSubmittingDocumentation] = useState(false);
@@ -466,7 +467,7 @@ export default function DashboardApp() {
         // Event status only drives builder-only deliverables access. Avoid an
         // unnecessary public configuration request for every staff workspace.
         fetchEventConfig();
-        fetchMyTeam(authToken, 'overview');
+        await fetchMyTeam(authToken, 'overview');
       } else if (confirmedUser.role === 'coordinator') {
         try {
           const capabilityResponse = await fetch(`${apiBase}/api/coordinator/capabilities`, { headers: { Authorization: `Bearer ${authToken}` } });
@@ -498,6 +499,7 @@ export default function DashboardApp() {
 
   const fetchMyTeam = async (authToken: string, scope: 'overview' | 'team' | 'payment' | 'submission' = 'overview') => {
     if (scope === 'team') setTeamDetailsLoading(true);
+    if (scope === 'submission') setSubmissionLoadStatus('loading');
     try {
       const res = await fetch(`${apiBase}/api/squad/${scope}`, {
         headers: { Authorization: `Bearer ${authToken}` },
@@ -506,21 +508,31 @@ export default function DashboardApp() {
         const data = await res.json();
         if (scope === 'team' && activeTabRef.current !== 'team') return;
         if (data.team) setTeam((previous) => ({ ...previous, ...data.team }));
-        if (data.team.submission) {
-          setSubTitle(data.team.submission.title || '');
-          setSubSummary(data.team.submission.summary || '');
-          setSubGithub(data.team.submission.github_url || '');
-          setSubDemoVideo(data.team.submission.demo_video_url || '');
-          setSubLiveDemo(data.team.submission.live_demo_url || '');
-          setSubTechStack((data.team.submission.tech_stack || []).join(', '));
-        } else {
-          setSubTitle(data.team.problemStatementTitle || '');
+        if (scope === 'submission' && data.team) {
+          if (data.team.submission) {
+            setSubTitle(data.team.submission.title || '');
+            setSubSummary(data.team.submission.summary || '');
+            setSubmissionArtifacts(readSubmissionArtifacts(data.team.submission));
+            setSubTechStack((data.team.submission.tech_stack || []).join(', '));
+          } else {
+            setSubTitle(data.team.problemStatementTitle || '');
+            setSubSummary('');
+            setSubmissionArtifacts({});
+            setSubTechStack('');
+          }
+          setDocumentationUrl(data.team.documentationSubmission?.documentation_url || '');
+          setSubmissionLoadStatus('ready');
+        } else if (scope === 'submission') {
+          setSubmissionLoadStatus('error');
         }
-        setDocumentationUrl(data.team.documentationSubmission?.documentation_url || '');
+      } else if (scope === 'submission') {
+        setSubmissionLoadStatus('error');
       } else if (scope === 'team' && activeTabRef.current === 'team' && res.status === 404) {
         setTeam(null);
       }
-    } catch (e) { }
+    } catch {
+      if (scope === 'submission') setSubmissionLoadStatus('error');
+    }
     finally { if (scope === 'team' && activeTabRef.current === 'team') setTeamDetailsLoading(false); }
   };
 
@@ -686,19 +698,24 @@ export default function DashboardApp() {
   const handleSubmitProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!team || !token) return;
-    setStatusMsg(null);
+    setProjectSubmissionNotice(null);
 
-    const validationRes = validateProjectSubmission(subTitle, subSummary, subGithub);
+    const validationRes = validateProjectSubmission(subTitle, subSummary, submissionArtifacts.githubUrl || '', false);
     if (!validationRes.valid) {
-      setStatusMsg({ type: 'error', text: validationRes.error || 'Please fill in all required project deliverables correctly.' });
+      setProjectSubmissionNotice({ type: 'error', text: validationRes.error || 'Please fill in all required project deliverables correctly.' });
+      return;
+    }
+    const artifactErrors = validateSubmissionArtifacts(team.solutionMedium, submissionArtifacts);
+    if (artifactErrors.length) {
+      setProjectSubmissionNotice({ type: 'error', text: artifactErrors.join(' ') });
       return;
     }
     if (submissionStartAt && Date.now() < new Date(submissionStartAt).getTime()) {
-      setStatusMsg({ type: 'error', text: 'Project submissions are not open yet.' });
+      setProjectSubmissionNotice({ type: 'error', text: 'Project submissions are not open yet.' });
       return;
     }
     if (submissionDeadline && Date.now() >= new Date(submissionDeadline).getTime()) {
-      setStatusMsg({ type: 'error', text: 'The project submission deadline has passed. Contact an event administrator if you need help.' });
+      setProjectSubmissionNotice({ type: 'error', text: 'The project submission deadline has passed. Contact an event administrator if you need help.' });
       return;
     }
 
@@ -717,22 +734,20 @@ export default function DashboardApp() {
           teamId: team.id,
           title: subTitle.trim(),
           summary: subSummary.trim(),
-          githubUrl: subGithub.trim(),
-          demoVideoUrl: subDemoVideo.trim() || undefined,
-          liveDemoUrl: subLiveDemo.trim() || undefined,
+          ...Object.fromEntries(Object.entries(submissionArtifacts).map(([field, value]) => [field, value.trim()]).filter(([, value]) => value)),
           techStack: techArray,
         }),
       });
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to submit deliverables');
+        throw new Error(data.details?.map((detail: { message: string }) => detail.message).join(' ') || data.error || 'Failed to submit deliverables');
       }
 
-      setStatusMsg({ type: 'success', text: 'Project deliverables submitted successfully!' });
+      setProjectSubmissionNotice({ type: 'success', text: 'Project deliverables submitted successfully!' });
       fetchMyTeam(token, 'submission');
     } catch (err: any) {
-      setStatusMsg({ type: 'error', text: err.message || 'Submission error' });
+      setProjectSubmissionNotice({ type: 'error', text: err.message || 'Submission error' });
     } finally {
       setSubmittingProject(false);
     }
@@ -1014,7 +1029,18 @@ export default function DashboardApp() {
 
           {/* SIDEBAR VIEW 1B: PROJECT DELIVERABLES (Sprint Mode) */}
           {effectiveTab === 'deliverables' && (user?.role === 'captain' || user?.role === 'participant') && (
-            <ProjectDeliverables
+            team && submissionLoadStatus !== 'ready' ? (
+              <section className="dash-card">
+                {submissionLoadStatus === 'loading' ? (
+                  <p role="status">Loading project submissions…</p>
+                ) : (
+                  <>
+                    <p role="alert">Could not load your project submissions.</p>
+                    <button type="button" className="btn-builder-white" onClick={() => token && void fetchMyTeam(token, 'submission')}>Try again</button>
+                  </>
+                )}
+              </section>
+            ) : <ProjectDeliverables
               user={user}
               team={team}
               isSprintActive={isSprintActive}
@@ -1039,15 +1065,12 @@ export default function DashboardApp() {
               setSubTitle={setSubTitle}
               subSummary={subSummary}
               setSubSummary={setSubSummary}
-              subGithub={subGithub}
-              setSubGithub={setSubGithub}
-              subDemoVideo={subDemoVideo}
-              setSubDemoVideo={setSubDemoVideo}
-              subLiveDemo={subLiveDemo}
-              setSubLiveDemo={setSubLiveDemo}
+              submissionArtifacts={submissionArtifacts}
+              onArtifactChange={(field, value) => setSubmissionArtifacts(current => ({ ...current, [field]: value }))}
               subTechStack={subTechStack}
               setSubTechStack={setSubTechStack}
               submittingProject={submittingProject}
+              projectSubmissionNotice={projectSubmissionNotice}
               onSubmitProject={handleSubmitProject}
             />
           )}

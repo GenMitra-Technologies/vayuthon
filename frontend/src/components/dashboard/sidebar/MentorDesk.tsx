@@ -657,6 +657,9 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
                   <p style={{ margin: 0, fontSize: '13px', color: '#14532D', lineHeight: 1.5 }}>
                     {team.submission.summary}
                   </p>
+                  {team.submission.source_archive_url && <a href={team.submission.source_archive_url} target="_blank" rel="noopener noreferrer">Source archive</a>}
+                  {team.submission.evidence_url && <a href={team.submission.evidence_url} target="_blank" rel="noopener noreferrer">Project evidence</a>}
+                  {team.submission.results_summary && <p><strong>Results summary</strong> {team.submission.results_summary}</p>}
                   {team.submission.tech_stack && team.submission.tech_stack.length > 0 && (
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '2px' }}>
                       {team.submission.tech_stack.map((t, idx) => (

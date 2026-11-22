@@ -63,6 +63,9 @@ export interface TeamSubmission {
   summary: string;
   github_url: string;
   demo_video_url?: string;
+  source_archive_url?: string | null;
+  evidence_url?: string | null;
+  results_summary?: string | null;
   live_demo_url?: string;
   pitch_deck_url?: string;
   tech_stack: string[];

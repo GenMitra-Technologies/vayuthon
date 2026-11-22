@@ -590,7 +590,7 @@ export const mockStorage = {
         'Open Source Libraries & Packages: You are free and encouraged to use third-party open source frameworks, SDKs, npm packages, PyPI modules, and cloud APIs.',
         'Hardware & Devboards: Squads must bring their own target hardware (Arduinos, ESP32, Raspberry Pis, sensors, wiring, devboards). Wiring and assembly must be done during the sprint.',
         'Generative AI & Coding Tools: You may use AI coding tools (Copilot, ChatGPT, Claude, Cursor) for syntax assistance, boilerplate, or debugging. During evaluations, judges will verify that your squad understands the core architecture.',
-        'Version Control: Every squad must push regular git commits to a public or private GitHub repository throughout the hackathon.',
+        'Project Evidence: Software and hybrid squads submit a repository or source archive. Hardware squads provide a prototype video and build evidence. Deep tech and other squads provide a primary artifact and a walkthrough or results summary.',
       ],
       display_order: 2,
       is_active: true,
@@ -3565,9 +3565,12 @@ export class DatabaseService {
       edition_slug: editionSlug,
       title: input.title,
       summary: input.summary,
-      github_url: input.githubUrl,
+      github_url: input.githubUrl || '',
       demo_video_url: input.demoVideoUrl || null,
       live_demo_url: input.liveDemoUrl || null,
+      source_archive_url: input.sourceArchiveUrl || null,
+      evidence_url: input.evidenceUrl || null,
+      results_summary: input.resultsSummary || null,
       pitch_deck_url: input.pitchDeckUrl || null,
       tech_stack: input.techStack || [],
       hardware_bom: input.hardwareBom || [],
@@ -3662,7 +3665,7 @@ export class DatabaseService {
         id, team_name, problem_statement_title, solution_medium, status, table_number,
         captain_name, captain_email,
         participants(name, email, is_captain),
-        submissions(id, title, summary, github_url, demo_video_url, live_demo_url, pitch_deck_url, tech_stack, status, submitted_at, updated_at),
+        submissions(id, title, summary, github_url, demo_video_url, live_demo_url, source_archive_url, evidence_url, results_summary, pitch_deck_url, tech_stack, status, submitted_at, updated_at),
         documentationSubmission:project_documentation_submissions(id, documentation_url, status, submitted_at, updated_at)
       `).eq('edition_slug', editionSlug).in('status', ['confirmed', 'checked_in']).order('team_name', { ascending: true });
       if (error) throw new Error(`Failed to load squad submissions: ${error.message}`);
@@ -3762,7 +3765,7 @@ export class DatabaseService {
         .from('teams')
         .select(`
           id, team_name, problem_statement_title, solution_medium, status, table_number, domain_tags,
-          submissions(title, summary, github_url, demo_video_url, live_demo_url),
+          submissions(title, summary, github_url, demo_video_url, live_demo_url, source_archive_url, evidence_url, results_summary),
           evaluations(round_id, judge_id, total_score, score_innovation, score_feasibility, score_impact, score_presentation, private_feedback, public_feedback, feedback_strengths, feedback_improvements, feedback_next_steps, status)
         `)
         .eq('edition_slug', editionSlug)
@@ -4063,7 +4066,7 @@ export class DatabaseService {
         .select(`
           id, team_name, problem_statement_title, solution_medium, status,
           hardware_details, captain_name, captain_email,
-          submissions(title, summary, github_url, demo_video_url, live_demo_url, tech_stack),
+          submissions(title, summary, github_url, demo_video_url, live_demo_url, source_archive_url, evidence_url, results_summary, tech_stack),
           participants(name, email, college, is_captain)
         `)
         .in('id', teamIds)

@@ -1,3 +1,4 @@
+import { getSubmissionPath, getSubmissionRequirements, submissionFields, submissionPathFields, type SubmissionArtifacts, type SubmissionField } from '../../../../../shared/submission-paths';
 import React, { useEffect, useState } from 'react';
 import type { TeamData, AuthUser } from '../types';
 
@@ -20,15 +21,12 @@ interface ProjectDeliverablesProps {
   setSubTitle: (val: string) => void;
   subSummary: string;
   setSubSummary: (val: string) => void;
-  subGithub: string;
-  setSubGithub: (val: string) => void;
-  subDemoVideo: string;
-  setSubDemoVideo: (val: string) => void;
-  subLiveDemo: string;
-  setSubLiveDemo: (val: string) => void;
+  submissionArtifacts: SubmissionArtifacts;
+  onArtifactChange: (field: SubmissionField, value: string) => void;
   subTechStack: string;
   setSubTechStack: (val: string) => void;
   submittingProject: boolean;
+  projectSubmissionNotice: { type: 'success' | 'error'; text: string } | null;
   onSubmitProject: (e: React.FormEvent) => void;
 }
 
@@ -51,17 +49,16 @@ export default function ProjectDeliverables({
   setSubTitle,
   subSummary,
   setSubSummary,
-  subGithub,
-  setSubGithub,
-  subDemoVideo,
-  setSubDemoVideo,
-  subLiveDemo,
-  setSubLiveDemo,
+  submissionArtifacts,
+  onArtifactChange,
   subTechStack,
   setSubTechStack,
   submittingProject,
+  projectSubmissionNotice,
   onSubmitProject,
 }: ProjectDeliverablesProps) {
+  const path = getSubmissionPath(team?.solutionMedium);
+  const requirements = getSubmissionRequirements(path);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -288,22 +285,27 @@ export default function ProjectDeliverables({
               </div>
             </div>
 
-            <div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
-                CODE REPOSITORY
+            {team.submission.github_url && (
+              <div>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
+                  CODE REPOSITORY
+                </div>
+                <div style={{ marginTop: '3px' }}>
+                  <a
+                    href={team.submission.github_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: '#FF5500', fontWeight: 700, fontSize: '13px', textDecoration: 'underline', wordBreak: 'break-all' }}
+                  >
+                    {team.submission.github_url} ↗
+                  </a>
+                </div>
               </div>
-              <div style={{ marginTop: '3px' }}>
-                <a
-                  href={team.submission.github_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: '#FF5500', fontWeight: 700, fontSize: '13px', textDecoration: 'underline', wordBreak: 'break-all' }}
-                >
-                  {team.submission.github_url} ↗
-                </a>
-              </div>
-            </div>
+            )}
 
+            {team.submission.source_archive_url && <a href={team.submission.source_archive_url} target="_blank" rel="noopener noreferrer">Source archive</a>}
+            {team.submission.evidence_url && <a href={team.submission.evidence_url} target="_blank" rel="noopener noreferrer">Project evidence</a>}
+            {team.submission.results_summary && <p style={{ whiteSpace: 'pre-wrap' }}><strong>Results summary</strong><br />{team.submission.results_summary}</p>}
             {team.submission.demo_video_url && (
               <div>
                 <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
@@ -380,7 +382,7 @@ export default function ProjectDeliverables({
             // PHASE 2 DELIVERABLES ENTRY FORM
           </span>
           <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '17px', fontWeight: 800, margin: '2px 0 6px', color: '#0B0F19' }}>
-            {team.submission ? 'Update Project Deliverables & Repository' : 'Submit Project Deliverables & Repository'}
+            {team.submission ? 'Update Project Deliverables' : 'Submit Project Deliverables'}
           </h3>
           <p style={{ fontSize: '12.5px', color: '#64748B', margin: 0 }}>
             All fields are saved securely to your squad's profile and made accessible immediately to mentors and evaluation juries.
@@ -390,10 +392,10 @@ export default function ProjectDeliverables({
         <form onSubmit={onSubmitProject}>
           <fieldset disabled={windowClosed || submittingProject} style={{ minWidth: 0, margin: 0, padding: 0, border: 0, display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
+            <label htmlFor="project-title" style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
               PROJECT TITLE *
             </label>
-            <input
+            <input id="project-title"
               type="text"
               required
               minLength={3}
@@ -406,10 +408,10 @@ export default function ProjectDeliverables({
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
+            <label htmlFor="project-summary" style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
               SUMMARY & PROBLEM SOLVED (MIN 10 CHARS) *
             </label>
-            <textarea
+            <textarea id="project-summary"
               required
               minLength={10}
               maxLength={1000}
@@ -421,61 +423,41 @@ export default function ProjectDeliverables({
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
-                GITHUB REPOSITORY URL *
-              </label>
-              <input
-                type="url"
-                required
-                maxLength={300}
-                value={subGithub}
-                onChange={(e) => setSubGithub(e.target.value)}
-                placeholder="https://github.com/your-username/your-repo"
-                style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
-              />
-              <span style={{ fontSize: '10px', color: '#64748B', marginTop: '3px', display: 'block' }}>
-                Must be public or grant read access for jury code inspection.
-              </span>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
-                DEMO VIDEO URL (YOUTUBE / LOOM / DRIVE)
-              </label>
-              <input
-                type="url"
-                maxLength={300}
-                value={subDemoVideo}
-                onChange={(e) => setSubDemoVideo(e.target.value)}
-                placeholder="https://youtu.be/... or Loom link"
-                style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
-              />
-              <span style={{ fontSize: '10px', color: '#64748B', marginTop: '3px', display: 'block' }}>
-                2-3 minute walkthrough of working hardware or software.
-              </span>
-            </div>
+          <div>
+            <p className="dash-subtitle"><strong>Required for this submission</strong></p>
+            <ul className="dash-subtitle">
+              {requirements.map(({ message }) => <li key={message}>{message}</li>)}
+            </ul>
           </div>
-
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
-                LIVE DEPLOYED DEMO URL (OPTIONAL)
-              </label>
-              <input
-                type="url"
-                maxLength={300}
-                value={subLiveDemo}
-                onChange={(e) => setSubLiveDemo(e.target.value)}
-                placeholder="https://yourproject.pages.dev"
-                style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
-              />
-              <span style={{ fontSize: '10px', color: '#64748B', marginTop: '3px', display: 'block' }}>
-                Web app URL, Cloudflare Pages link, or hosted API endpoint.
-              </span>
-            </div>
-
+            {submissionPathFields[path].map((field) => {
+              const { label, hint } = submissionFields[field];
+              const required = requirements.some(({ fields }) => fields.length === 1 && fields[0] === field);
+              const fieldLabel = field === 'evidenceUrl'
+                ? path === 'hardware' ? 'Build evidence' : path === 'deeptech_other' ? 'Primary project artifact' : label
+                : field === 'demoVideoUrl' && path === 'hybrid' ? 'Integrated prototype walkthrough' : label;
+              const fieldHint = field === 'evidenceUrl' && path === 'hardware'
+                ? 'Share photos, schematics, CAD files, or a bill of materials the jury can open.'
+                : field === 'evidenceUrl' && path === 'deeptech_other'
+                  ? 'Share a notebook, simulation, design file, or experiment report.'
+                  : hint;
+              const props = {
+                id: `submission-${field}`,
+                className: 'form-input',
+                required,
+                value: submissionArtifacts[field] || '',
+                'aria-describedby': `submission-${field}-hint`,
+              };
+              return (
+                <div key={field}>
+                  <label className="form-label" htmlFor={props.id}>{fieldLabel}{required ? ' *' : ''}</label>
+                  {field === 'resultsSummary'
+                    ? <textarea {...props} rows={3} maxLength={1000} onChange={event => onArtifactChange(field, event.target.value)} />
+                    : <input {...props} type="url" maxLength={2000} onChange={event => onArtifactChange(field, event.target.value)} />}
+                  <p id={props['aria-describedby']} className="dash-subtitle">{fieldHint}</p>
+                </div>
+              );
+            })}
             <div>
               <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px', color: '#334155' }}>
                 TECH STACK TAGS (COMMA SEPARATED)
@@ -493,6 +475,12 @@ export default function ProjectDeliverables({
             </div>
           </div>
 
+          {projectSubmissionNotice && (
+            <p className={projectSubmissionNotice.type === 'error' ? 'dash-alert-error' : 'dash-alert-success'}
+              role={projectSubmissionNotice.type === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>
+              {projectSubmissionNotice.text}
+            </p>
+          )}
           <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: '8px' }}>
             <button
               type="submit"

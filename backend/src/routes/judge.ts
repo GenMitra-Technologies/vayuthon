@@ -47,7 +47,7 @@ judgeRouter.get('/teams', async (c) => {
         tableNumber: t.table_number || null,
         domainTags: t.domain_tags || [],
         matchedExpertise: t.matchedExpertise || [],
-        submission: t.submissions?.[0] || null,
+        submission: (Array.isArray(t.submissions) ? t.submissions[0] : t.submissions) || null,
         myEvaluation: t.myEvaluation || null,
         roundId: round.id,
         roundKind: round.kind,

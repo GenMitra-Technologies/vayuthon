@@ -279,14 +279,25 @@ export const ResetPasswordInputSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters').max(100),
 });
 
+const optionalArtifactUrl = z.string().trim().max(2000).url()
+  .refine(value => /^https?:\/\//i.test(value), 'Use an HTTP or HTTPS link.')
+  .optional().or(z.literal(''));
+
 export const SubmitProjectInputSchema = z.object({
   teamId: z.string().uuid('Invalid team ID'),
-  title: z.string().min(3, 'Project title required').max(150).trim(),
-  summary: z.string().min(10, 'Project summary required').max(1000).trim(),
-  githubUrl: z.string().url('Invalid GitHub URL').refine(u => u.includes('github.com') || u.includes('gitlab.com'), 'Must be a valid GitHub or GitLab URL'),
-  demoVideoUrl: z.string().url('Invalid video URL').optional().or(z.literal('')),
-  liveDemoUrl: z.string().url('Invalid live demo URL').optional().or(z.literal('')),
-  pitchDeckUrl: z.string().url('Invalid pitch deck URL').optional().or(z.literal('')),
+  title: z.string().trim().min(3, 'Project title required').max(150),
+  summary: z.string().trim().min(10, 'Project summary required').max(1000),
+  githubUrl: optionalArtifactUrl.refine(value => {
+    if (!value) return true;
+    try { return ['github.com', 'www.github.com', 'gitlab.com', 'www.gitlab.com'].includes(new URL(value).hostname); }
+    catch { return false; }
+  }, 'Use a GitHub or GitLab repository URL.'),
+  demoVideoUrl: optionalArtifactUrl,
+  liveDemoUrl: optionalArtifactUrl,
+  sourceArchiveUrl: optionalArtifactUrl,
+  evidenceUrl: optionalArtifactUrl,
+  resultsSummary: z.string().trim().max(1000).optional(),
+  pitchDeckUrl: optionalArtifactUrl,
   techStack: z.array(z.string()).default([]),
   hardwareBom: z.array(z.record(z.any())).default([]),
 });

@@ -32,6 +32,9 @@ interface JudgeTeam {
     title?: string;
     summary?: string;
     github_url?: string;
+    source_archive_url?: string | null;
+    evidence_url?: string | null;
+    results_summary?: string | null;
     live_demo_url?: string;
     demo_video_url?: string;
   } | null;
@@ -67,7 +70,7 @@ const feedbackFields = [
 function tableOrder(team: JudgeTeam) {
   return Number(team.tableNumber?.match(/\d+/)?.[0] || Number.MAX_SAFE_INTEGER);
 }
-function safeProjectUrl(url?: string) {
+function safeProjectUrl(url?: string | null) {
   try {
     const parsed = new URL(url || "");
     return ["https:", "http:"].includes(parsed.protocol) ? parsed.href : null;
@@ -476,9 +479,17 @@ export default function JudgeSuite({
                     <p>{selected.submission.summary}</p>
                   </details>
                 )}
+                {selected.submission?.results_summary && (
+                  <details>
+                    <summary>Results summary</summary>
+                    <p>{selected.submission.results_summary}</p>
+                  </details>
+                )}
                 <div className="judge-project-links">
                   {[
                     ["Repository", selected.submission?.github_url],
+                    ["Source archive", selected.submission?.source_archive_url],
+                    ["Project evidence", selected.submission?.evidence_url],
                     ["Live demo", selected.submission?.live_demo_url],
                     ["Demo video", selected.submission?.demo_video_url],
                   ].map(([label, url]) => {

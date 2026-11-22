@@ -1,3 +1,4 @@
+import { validateSubmissionArtifacts } from '../../../shared/submission-paths.ts';
 import { CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
 import { modalConsentEvents, consentEvidence } from '../services/consent.ts';
 import { allChoices } from '../../../shared/consent.ts';
@@ -96,7 +97,7 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
       verifiedAt: payment.verified_at,
       createdAt: payment.created_at,
     } : undefined,
-    submission: team.submissions?.[0] || undefined,
+    submission: (Array.isArray(team.submissions) ? team.submissions[0] : team.submissions) || undefined,
     documentationSubmission: Array.isArray(team.documentationSubmission) ? team.documentationSubmission[0] || null : team.documentationSubmission || null,
     wifi: {
       ssid: config?.wifi_ssid || 'Chalapathi-Vayuthon-5G',
@@ -509,7 +510,7 @@ squadRouter.get('/my-team', async (c) => {
           verifiedAt: payment.verified_at,
         }
         : null,
-      submission: team.submissions?.[0] || null,
+      submission: (Array.isArray(team.submissions) ? team.submissions[0] : team.submissions) || null,
       createdAt: team.created_at,
     },
   });
@@ -557,6 +558,11 @@ squadRouter.post('/submit-project', requireAuth(['captain', 'admin', 'super_admi
       },
       403
     );
+  }
+
+  const artifactErrors = validateSubmissionArtifacts(team.solution_medium, input);
+  if (artifactErrors.length) {
+    return c.json({ success: false, error: artifactErrors.join(' ') }, 400);
   }
 
   try {

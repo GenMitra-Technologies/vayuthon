@@ -488,6 +488,7 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
         title: 'Vayu-Autonomous UAV Fleet',
         summary: 'Decentralized mesh-networked autonomous drones for disaster and environmental telemetry',
         githubUrl: 'https://github.com/vayu-suite/fleet-os',
+        demoVideoUrl: 'https://example.com/integration',
       }),
     }, env);
     assert.ok([400, 500].includes(earlyRes.status));
@@ -503,6 +504,50 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
     captainParticipant.user_id = captainUser.id;
     // Transition event stage to DEVELOPMENT (hacking sprint active)
     mockStorage.config.status = 'DEVELOPMENT';
+
+    const artifactCases = [
+      { medium: 'software', valid: { sourceArchiveUrl: 'https://example.com/source.zip', liveDemoUrl: 'https://example.com/demo' }, missing: 'liveDemoUrl', error: /live demo or walkthrough/ },
+      { medium: 'hardware', valid: { demoVideoUrl: 'https://example.com/video', evidenceUrl: 'https://example.com/cad' }, missing: 'evidenceUrl', error: /hardware build evidence/ },
+      { medium: 'hybrid', valid: { sourceArchiveUrl: 'https://example.com/firmware.zip', demoVideoUrl: 'https://example.com/integration' }, missing: 'demoVideoUrl', error: /working together/ },
+      { medium: 'deeptech_other', valid: { evidenceUrl: 'https://example.com/report', resultsSummary: 'The prototype improved the baseline in two trials.' }, missing: 'resultsSummary', error: /walkthrough video or a results summary/ },
+    ];
+    const submitArtifacts = (artifacts) => app.request('/api/squad/submit-project', {
+      method: 'POST',
+      headers: authHeader(captainUser),
+      body: JSON.stringify({
+        teamId,
+        title: 'Autonomous UAV prototype',
+        summary: 'A working drone prototype for environmental telemetry.',
+        ...artifacts,
+      }),
+    }, env);
+    const submissionTeam = mockStorage.teams.find((team) => team.id === teamId);
+    const originalMedium = submissionTeam.solution_medium;
+    try {
+      for (const { medium, valid, missing, error } of artifactCases) {
+        submissionTeam.solution_medium = medium;
+        const rejected = await submitArtifacts({ ...valid, [missing]: '', solutionMedium: 'software' });
+        assert.equal(rejected.status, 400);
+        assert.match((await rejected.json()).error, error);
+
+        const accepted = await submitArtifacts(valid);
+        assert.equal(accepted.status, 200, await accepted.clone().text());
+        const { submission } = await accepted.json();
+        assert.equal(submission.github_url, '');
+        assert.equal(submission.source_archive_url, valid.sourceArchiveUrl || null);
+        assert.equal(submission.evidence_url, valid.evidenceUrl || null);
+        assert.equal(submission.results_summary, valid.resultsSummary || null);
+
+        const workspace = await app.request('/api/squad/submission', { headers: authHeader(captainUser) }, env);
+        assert.equal(workspace.status, 200);
+        assert.deepEqual((await workspace.json()).team.submission, submission);
+      }
+      const invalid = await submitArtifacts({ evidenceUrl: 'ftp://example.com/report', resultsSummary: 'Test results' });
+      assert.equal(invalid.status, 400);
+      assert.equal((await invalid.json()).details[0].field, 'evidenceUrl');
+    } finally {
+      submissionTeam.solution_medium = originalMedium;
+    }
 
     // 5.2: Captain submits project deliverables
     const subRes = await app.request('/api/squad/submit-project', {
@@ -529,6 +574,7 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
         teamId,
         title: 'Vayu-Autonomous UAV Fleet v2',
         summary: 'Updated documentation and field test metrics for telemetry',
+        demoVideoUrl: 'https://youtube.com/watch?v=vayuthon-demo',
         githubUrl: 'https://github.com/vayu-suite/fleet-os',
       }),
     }, env);

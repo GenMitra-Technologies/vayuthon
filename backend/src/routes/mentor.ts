@@ -41,7 +41,7 @@ mentorRouter.get('/teams', async (c) => {
           college: p.college,
           isCaptain: p.is_captain,
         })) || [],
-        submission: t.submissions?.[0] || null,
+        submission: (Array.isArray(t.submissions) ? t.submissions[0] : t.submissions) || null,
       })),
     });
   } catch (err: any) {
