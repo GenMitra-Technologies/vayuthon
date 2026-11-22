@@ -11,7 +11,7 @@
 .privacy-button--primary { color: var(--text-main); }
 .privacy-button:disabled { background: var(--border-light); border-color: var(--border-dark); color: var(--text-body); box-shadow: none; cursor: not-allowed; transform: none; }
 .privacy-modal :focus-visible, .privacy-workspace :focus-visible, .privacy-fieldset :focus-visible { outline: 3px solid var(--brand-indigo); outline-offset: 3px; }
-.privacy-modal { position: fixed; inset: 0; margin: auto; width: min(720px, calc(100% - 48px)); max-width: none; max-height: min(820px, calc(100dvh - 48px)); padding: 0; overflow: hidden; border: 2px solid var(--text-main); border-radius: 16px; background: var(--bg-white); box-shadow: 4px 4px 0 var(--text-main); }
+.privacy-modal:modal { width: min(720px, calc(100% - 48px)); max-height: min(820px, calc(100dvh - 48px)); padding: 0; overflow: hidden; border: 2px solid var(--text-main); border-radius: 16px; background: var(--bg-white); box-shadow: 4px 4px 0 var(--text-main); }
 .privacy-modal[open] { display: flex; flex-direction: column; }
 .privacy-modal::backdrop { background: color-mix(in srgb, var(--text-main) 68%, transparent); backdrop-filter: blur(4px); }
 .privacy-modal__header { position: static; flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 24px 16px; background: var(--bg-white); border-bottom: 1px solid var(--border-light); backdrop-filter: none; }

@@ -8,6 +8,8 @@ test.use({ launchOptions: { channel: 'chrome' } });
 
 for (const action of ['Not now', 'Escape']) {
   test(`${action} dismisses member consent without a write and leaves the original link usable`, async ({ page }) => {
+    const viewport = action === 'Escape' ? { width: 360, height: 600 } : { width: 1280, height: 800 };
+    await page.setViewportSize(viewport);
     const consentRequests = [];
     const mutations = [];
     await page.route('**/*', async route => {
@@ -32,6 +34,9 @@ for (const action of ['Not now', 'Escape']) {
     const modal = page.getByRole('dialog');
     const notNow = modal.getByRole('button', { name: 'Not now', exact: true });
     await expect(notNow).toBeVisible();
+    const box = await modal.boundingBox();
+    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(2);
+    expect(Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThan(2);
     await expect(notNow).toHaveClass(/btn-builder-white/);
     await expect(notNow).toBeEnabled();
     await expect(modal.getByRole('button', { name: 'I agree & continue' })).toBeDisabled();

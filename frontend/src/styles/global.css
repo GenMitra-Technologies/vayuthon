@@ -9,6 +9,20 @@
   padding: 0;
 }
 
+
+/* The global margin reset also overrides the browser’s dialog centering. */
+dialog:modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: start;
+}
+
 html {
   scroll-padding-top: 90px;
 }

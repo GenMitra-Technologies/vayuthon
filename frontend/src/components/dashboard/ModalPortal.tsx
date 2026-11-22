@@ -57,8 +57,6 @@ export default function ModalPortal({
       style={{
         position: 'fixed',
         inset: 0,
-        width: '100vw',
-        height: '100vh',
         background: 'rgba(11, 15, 25, 0.75)',
         backdropFilter: 'blur(4px)',
         WebkitBackdropFilter: 'blur(4px)',
@@ -79,7 +77,7 @@ export default function ModalPortal({
           boxShadow: '6px 6px 0 #0B0F19',
           maxWidth,
           width: '100%',
-          maxHeight: 'min(90vh, 850px)',
+          maxHeight: 'min(100%, 850px)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',

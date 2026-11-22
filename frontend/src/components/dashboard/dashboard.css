@@ -1163,7 +1163,7 @@
 .admin-user-role-menu button.is-current { color: #0B0F19; background: #F1F5F9; font-weight: 800; }
 .admin-user-role-menu button:disabled { cursor: default; }
 .admin-role-dialog-backdrop { position: fixed; z-index: 2000; inset: 0; display: grid; place-items: center; padding: 18px; background: rgb(11 15 25 / 48%); backdrop-filter: blur(2px); }
-.admin-role-dialog { width: min(100%, 440px); padding: 22px; border: 1px solid #CBD5E1; border-radius: 14px; background: #FFFFFF; box-shadow: 5px 5px 0 #0B0F19; }
+.admin-role-dialog { width: min(100%, 440px); max-height: calc(100dvh - 36px); overflow: auto; overscroll-behavior: contain; padding: 22px; border: 1px solid #CBD5E1; border-radius: 14px; background: #FFFFFF; box-shadow: 5px 5px 0 #0B0F19; }
 .admin-role-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .admin-role-dialog-head > div > span { color: #4F46E5; font: 800 9px 'JetBrains Mono', monospace; letter-spacing: .06em; }
 .admin-role-dialog-head h2 { margin: 5px 0; color: #0B0F19; font: 800 20px/1.2 'Space Grotesk', sans-serif; }
@@ -1719,7 +1719,7 @@
 .team-member-menu-options .team-member-remove:hover, .team-member-menu-options .team-member-remove:focus-visible { background: #FEF2F2 !important; color: #B91C1C !important; }
 .team-member-menu-options .team-member-remove:hover svg, .team-member-menu-options .team-member-remove:focus-visible svg { color: #B91C1C !important; }
 .team-member-error { flex-basis: 100%; max-width: 260px; color: #B91C1C; font-size: 12px; line-height: 1.5; }
-.team-member-dialog { width: min(460px,calc(100vw - 32px)); box-sizing: border-box; padding: 24px; border: 1px solid #0B0F19; border-radius: 12px; color: #0B0F19; background: #fff; }
+.team-member-dialog { width: min(460px, calc(100% - 32px)); padding: clamp(16px, 5vw, 24px); border: 1px solid #0B0F19; border-radius: 12px; color: #0B0F19; background: #fff; }
 .team-member-dialog::backdrop { background: #0B0F1999; }
 .team-member-dialog h3 { margin: 0 0 10px; font-size: 18px; }
 .team-member-dialog p { color: #64748B; font-size: 13px; line-height: 1.6; }
