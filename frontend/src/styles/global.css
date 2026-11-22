@@ -902,7 +902,9 @@ footer.site-footer {
 .footer-organizer-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  min-width: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--footer-line);
 }
 
 .footer-organizer-logo {
@@ -955,6 +957,7 @@ footer.site-footer {
   }
 
   .footer-brand-desc {
+    grid-column: 1 / -1;
     font-size: 14px;
   }
 
