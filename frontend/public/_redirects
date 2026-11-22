@@ -39,4 +39,5 @@
 /how-to-register             /how-to-register/  301
 /what-to-bring               /what-to-bring/  301
 
-/confirm/*      /confirm/member/index.html  200
+# Proxy to the public asset URL so Cloudflare preserves the token path.
+/confirm/*      /confirm/member/  200
