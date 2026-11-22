@@ -7533,7 +7533,7 @@ export class DatabaseService {
   async generateVerifiableCredentials(editionSlug: string, overwrite = false) {
     const config = await this.getEventConfig(editionSlug);
     if (!['RESULTS_PUBLISHED', 'ARCHIVED'].includes(config.status)) {
-      throw new Error(`Publish the official podium and event results before issuing certificates. Current event status: '${config.status}'.`);
+      throw new Error(`Digital credentials cannot be generated during '${config.status}'. Publish the official podium and event results before issuing certificates.`);
     }
     const issuedList: Array<Record<string, unknown>> = [];
 
