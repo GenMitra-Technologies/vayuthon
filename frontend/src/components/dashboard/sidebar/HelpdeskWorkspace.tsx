@@ -7,6 +7,27 @@ const money = (amount: unknown, currency = 'INR') => {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number.isFinite(value) ? value : 0);
 };
 
+function normalizeWhatsAppNumber(rawPhone: unknown): string {
+  let digits = String(rawPhone || '').replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  if (digits.length === 13 && digits.startsWith('091')) digits = digits.slice(1);
+  if (digits.length === 10) {
+    if (!/^[6-9]\d{9}$/.test(digits)) return '';
+    digits = `91${digits}`;
+  }
+  if (digits.length < 8 || digits.length > 15) return '';
+  return digits;
+}
+
+function getWhatsAppNumber(...candidates: unknown[]): string {
+  for (const candidate of candidates) {
+    const number = normalizeWhatsAppNumber(candidate);
+    if (number) return number;
+  }
+  return '';
+}
+
 export default function HelpdeskWorkspace({ apiBase, token }: Props) {
   const [query, setQuery] = useState('');
   const [squads, setSquads] = useState<any[]>([]);
@@ -14,6 +35,10 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [paymentUrl, setPaymentUrl] = useState('');
+  const [paymentRecipientNumber, setPaymentRecipientNumber] = useState('');
+  const [paymentAmount, setPaymentAmount] = useState<number | null>(null);
+  const [paymentCurrency, setPaymentCurrency] = useState('INR');
+  const [paymentExpiresAt, setPaymentExpiresAt] = useState('');
   const [provider, setProvider] = useState<'razorpay' | 'cashfree'>('razorpay');
   const [gateways, setGateways] = useState<Array<'razorpay' | 'cashfree'>>([]);
   const [method, setMethod] = useState<'cash' | 'upi'>('cash');
@@ -31,7 +56,7 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
   const search = async (event?: React.FormEvent) => {
     event?.preventDefault();
     if (query.trim().length < 2) { setMessage('Enter a squad name, squad ID, lead email, or phone number.'); return; }
-    setBusy(true); setMessage(''); setPaymentUrl('');
+    setBusy(true); setMessage(''); setPaymentUrl(''); setPaymentRecipientNumber(''); setPaymentAmount(null); setPaymentExpiresAt('');
     try {
       const response = await fetch(`${apiBase}/api/helpdesk/squads/search?q=${encodeURIComponent(query.trim())}`, { headers });
       const data = await response.json();
@@ -51,9 +76,17 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to create a payment link.');
       setPaymentUrl(data.paymentUrl);
+      setPaymentAmount(Number(data.amount));
+      setPaymentCurrency(data.currency || 'INR');
+      setPaymentExpiresAt(data.expiresAt || '');
+      const phone = getWhatsAppNumber(
+        data.captainPhone,
+        selected.captain_phone,
+        selected.participants?.find((member: any) => member.is_captain)?.phone,
+      );
+      setPaymentRecipientNumber(phone);
       setMessage(`Secure ${data.provider === 'razorpay' ? 'Razorpay' : 'Cashfree'} link created for ${money(data.amount, data.currency)}. Expires ${new Date(data.expiresAt).toLocaleString()}.`);
-      const phone = String(data.captainPhone || '').replace(/\D/g, '');
-      if (!phone) setMessage('Payment link created. No phone number is on file, so copy and share the link manually.');
+      if (!phone) setMessage('Payment link created. No valid squad lead phone number is on file, so copy and share the link manually.');
     } catch (error: any) { setMessage(error.message || 'Unable to create a payment link.'); }
     finally { setBusy(false); }
   };
@@ -73,10 +106,9 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
   };
 
   const payments = selected?.payments || [];
-  const whatsappPhone = String(selected?.captain_phone || '').replace(/\D/g, '');
-  const whatsappNumber = whatsappPhone.length === 10 ? `91${whatsappPhone}` : whatsappPhone;
+  const whatsappNumber = paymentRecipientNumber;
   const whatsappHref = whatsappNumber && paymentUrl
-    ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hello ${selected?.captain_name || 'Squad Lead'}, your ${selected?.team_name || 'squad'} registration has a pending balance. Please complete payment securely here: ${paymentUrl}`)}`
+    ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hello ${selected?.captain_name || 'Squad Lead'}, VAYUTHON support here. The ${selected?.team_name || 'squad'} registration has a pending balance of ${paymentAmount === null ? 'the amount shown on the payment page' : money(paymentAmount, paymentCurrency)}. Please pay securely using this link: ${paymentUrl}${paymentExpiresAt ? ` (link expires ${new Date(paymentExpiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST)` : ''}`)}`
     : '';
   const hasPaid = payments.some((payment: any) => payment.status === 'success');
   const activeOnline = payments.some((payment: any) => ['created', 'processing'].includes(payment.status) && ['razorpay', 'cashfree'].includes(payment.provider));
@@ -90,9 +122,9 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
         <input className="form-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Squad name, VAYU ID, lead email, or phone" aria-label="Search squad accounts" />
         <button className="btn-builder-orange" type="submit" disabled={busy}>{busy ? 'Working…' : 'Find squad'}</button>
       </form>
-      {squads.length > 1 && <div className="helpdesk-results" aria-label="Matching squads">{squads.map((squad) => <button key={squad.id} type="button" className="helpdesk-result" onClick={() => { setSelected(squad); setPaymentUrl(''); }}><strong>{squad.team_name}</strong><span>{squad.public_id || 'Squad'} · {squad.captain_name || 'No lead name'} · {squad.status}</span></button>)}</div>}
+      {squads.length > 1 && <div className="helpdesk-results" aria-label="Matching squads">{squads.map((squad) => <button key={squad.id} type="button" className="helpdesk-result" onClick={() => { setSelected(squad); setPaymentUrl(''); setPaymentRecipientNumber(''); setPaymentAmount(null); setPaymentExpiresAt(''); }}><strong>{squad.team_name}</strong><span>{squad.public_id || 'Squad'} · {squad.captain_name || 'No lead name'} · {squad.status}</span></button>)}</div>}
       {message && <p className="helpdesk-message" role="status">{message}</p>}
-      {paymentUrl && <div className="helpdesk-link"><input readOnly value={paymentUrl} aria-label="Secure payment link" /><button type="button" className="btn-builder-white" onClick={() => { navigator.clipboard?.writeText(paymentUrl); setMessage('Payment link copied.'); }}>Copy link</button>{whatsappHref && <a className="btn-builder-white" href={whatsappHref} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>}<a className="btn-builder-white" href={paymentUrl} target="_blank" rel="noreferrer">Preview</a></div>}
+      {paymentUrl && <div className="helpdesk-link"><input readOnly value={paymentUrl} aria-label="Secure payment link" /><button type="button" className="btn-builder-white" onClick={() => { navigator.clipboard?.writeText(paymentUrl); setMessage('Payment link copied.'); }}>Copy link</button>{whatsappHref && <a className="btn-builder-white" href={whatsappHref} target="_blank" rel="noopener noreferrer">WhatsApp · +{whatsappNumber}</a>}<a className="btn-builder-white" href={paymentUrl} target="_blank" rel="noreferrer">Preview</a></div>}
     </section>
 
     {selected && <>

@@ -22,6 +22,18 @@ import AdminAttributionPanel from './admin/AdminAttributionPanel';
 import AdminSubmissionReviewPanel from './admin/AdminSubmissionReviewPanel';
 import AdminDirectSquadPanel from './admin/AdminDirectSquadPanel';
 
+function normalizeWhatsAppNumber(rawPhone: unknown): string {
+  let digits = String(rawPhone || '').replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  if (digits.length === 13 && digits.startsWith('091')) digits = digits.slice(1);
+  if (digits.length === 10) {
+    if (!/^[6-9]\d{9}$/.test(digits)) return '';
+    digits = `91${digits}`;
+  }
+  return digits.length >= 8 && digits.length <= 15 ? digits : '';
+}
+
 interface Participant {
   name: string;
   email: string;
@@ -1492,9 +1504,9 @@ export default function AdminPanel({
                       ] : []),
                       ...((title && collapsedUserTeams.has(key)) ? [] : users.map((u) => {
                       const col = roleColors[u.role] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
-                      const digits = String(u.phone || '').replace(/\D/g, '').replace(/^0+/, '');
-                      const whatsappNumber = digits.length === 10 ? `91${digits}` : digits;
-                      const canWhatsApp = whatsappNumber.length >= 10;
+                      const whatsappNumber = normalizeWhatsAppNumber(u.phone);
+                      const canWhatsApp = Boolean(whatsappNumber);
+                      const whatsappMessage = `Hi ${u.fullName || 'there'}, VAYUTHON support is contacting you regarding your account.`;
                       return (
                         <tr key={u.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                           <td data-label="User identity" style={{ padding: '10px 14px', fontWeight: 700, color: '#0B0F19' }}>
@@ -1549,7 +1561,7 @@ export default function AdminPanel({
                           <td data-label="Actions" className="admin-user-reassign-column" style={{ padding: '10px 14px' }}>
                             <div className="admin-user-actions">
                               {canWhatsApp ? (
-                                <a className="admin-user-whatsapp" href={`https://api.bwhatsapp.com/${whatsappNumber}`} target="_blank" rel="noopener noreferrer" aria-label={`Message ${u.fullName} on WhatsApp Business`} title="Message on WhatsApp Business">
+                                <a className="admin-user-whatsapp" href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`} target="_blank" rel="noopener noreferrer" aria-label={`Message ${u.fullName} on WhatsApp`} title={`Message ${u.fullName} on WhatsApp (+${whatsappNumber})`}>
                                   <img src="/brand/whatsapp.svg" alt="" aria-hidden="true" />
                                 </a>
                               ) : (
