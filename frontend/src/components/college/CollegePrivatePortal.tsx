@@ -7,6 +7,7 @@ export default function CollegePrivatePortal() {
   const [showPassword, setShowPassword] = useState(false);
   const [activeToken, setActiveToken] = useState<string | null>(null);
   const [portalData, setPortalData] = useState<any | null>(null);
+  const [pendingAttendanceOnly, setPendingAttendanceOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
@@ -188,18 +189,30 @@ export default function CollegePrivatePortal() {
           <section className="faculty-roster" style={{ background: '#fff', padding: '20px', border: '2px solid #0B0F19', borderRadius: '12px' }}>
             <h2>Student Roster — {portalData.college.name}</h2>
             <p>Confirmed students who consented to college sharing. Minors are excluded.</p>
+            {portalData.roster?.length > 0 && (
+              <p><strong>{portalData.roster.length} students</strong> · {portalData.roster.filter((student: any) => !student.attendanceConfirmed).length} awaiting attendance confirmation</p>
+            )}
             <div className="roster-export-actions" style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
               <button onClick={exportCsv} disabled={!portalData.roster?.length}>Export CSV</button>
               <button onClick={() => window.print()} disabled={!portalData.roster?.length}>Print / Save PDF</button>
             </div>
+            {!!portalData.roster?.length && (
+              <label style={{ display: 'block', marginBottom: 12 }}>
+                <input type="checkbox" checked={pendingAttendanceOnly} onChange={event => setPendingAttendanceOnly(event.target.checked)} />
+                {' '}Show students awaiting attendance confirmation
+              </label>
+            )}
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', textAlign: 'left' }}>
                 <thead><tr>{['Student', 'Degree', 'Graduation', 'Team', 'Verification', 'Attendance'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-                <tbody>{portalData.roster?.map((p: any, i: number) => <tr key={i}>
+                <tbody>{portalData.roster?.filter((student: any) => !pendingAttendanceOnly || !student.attendanceConfirmed).map((p: any, i: number) => <tr key={i}>
                   <td>{p.name}</td><td>{p.degree || '—'}</td><td>{p.graduationYear || '—'}</td><td>{p.teamId}</td><td>{p.verificationStatus}</td><td>{p.attendanceConfirmed ? 'Confirmed' : 'Pending'}</td>
                 </tr>)}</tbody>
               </table>
             </div>
+            {pendingAttendanceOnly && portalData.roster?.length > 0 && portalData.roster.every((student: any) => student.attendanceConfirmed) && (
+              <p>Attendance is confirmed for everyone on this roster.</p>
+            )}
             {!portalData.roster?.length && <p>No students are currently eligible for college sharing.</p>}
           </section>
           {/* Top College Profile Bar */}

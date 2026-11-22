@@ -23,9 +23,9 @@ export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'super_admin', 'judge', 'mentor', 'coordinator', 'volunteer', 'onboarder']));
 
 const teamSelects = {
-  overview: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at',
+  overview: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at, finalProgress:submissions(id), documentationProgress:project_documentation_submissions(id), memberProgress:participants(is_captain,confirmation_status)',
   team: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
-  payment: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, status, table_number, referral_code, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
+  payment: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, status, table_number, captain_name, captain_email, captain_phone, captain_user_id, referral_code, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
   submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, submissions(*), documentationSubmission:project_documentation_submissions(*)',
 } as const;
 
@@ -40,6 +40,10 @@ function displayedPayment(payments: any[] | undefined) {
   return [...attempts].sort((left, right) =>
     String(right.created_at || '').localeCompare(String(left.created_at || ''))
   )[0];
+}
+
+function hasSubmission(record: unknown) {
+  return Array.isArray(record) ? record.length > 0 : Boolean(record);
 }
 
 function teamPayload(team: any, user: { id: string; email: string }, config?: any, referralStats?: any) {
@@ -98,7 +102,18 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
       createdAt: payment.created_at,
     } : undefined,
     submission: (Array.isArray(team.submissions) ? team.submissions[0] : team.submissions) || undefined,
-    documentationSubmission: Array.isArray(team.documentationSubmission) ? team.documentationSubmission[0] || null : team.documentationSubmission || null,
+    ...(team.documentationSubmission !== undefined && {
+      documentationSubmission: Array.isArray(team.documentationSubmission) ? team.documentationSubmission[0] || null : team.documentationSubmission || null,
+    }),
+    ...((team.finalProgress !== undefined || team.submissions !== undefined) && {
+      submissionProgress: {
+        documentation: hasSubmission(team.documentationProgress ?? team.documentationSubmission),
+        finalLinks: hasSubmission(team.finalProgress ?? team.submissions),
+      },
+    }),
+    ...(Array.isArray(team.memberProgress) && {
+      pendingConfirmations: team.memberProgress.filter((member: any) => !member.is_captain && member.confirmation_status === 'pending').length,
+    }),
     wifi: {
       ssid: config?.wifi_ssid || 'Chalapathi-Vayuthon-5G',
       password: config?.wifi_password || 'innovate@vayu2026',
@@ -107,17 +122,37 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
   };
 }
 
+async function loadWorkspaceTeam(db: DatabaseService, user: { id: string; email: string }, scope: keyof typeof teamSelects) {
+  const select = teamSelects[scope];
+  try {
+    return { team: await db.getTeamForUser(user.id, user.email, select), documentationAvailable: true };
+  } catch (error) {
+    if (!(error instanceof Error)
+      || !select.includes('project_documentation_submissions')
+      || !/could not find a relationship.*project_documentation_submissions|relation.*project_documentation_submissions.*does not exist/i.test(error.message)) {
+      throw error;
+    }
+    const withoutDocumentation = select.replace(/, (documentationProgress|documentationSubmission):project_documentation_submissions\([^)]*\)/, '');
+    return { team: await db.getTeamForUser(user.id, user.email, withoutDocumentation), documentationAvailable: false };
+  }
+}
+
 async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
   const editionSlug = c.env.EDITION_SLUG || '2026';
-  const [team, config] = await Promise.all([
-    db.getTeamForUser(user.id, user.email, teamSelects[scope]),
+  const [{ team, documentationAvailable }, config] = await Promise.all([
+    loadWorkspaceTeam(db, user, scope),
     db.getEventConfig(editionSlug).catch(() => null),
   ]);
   if (!team) return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
   const referralStats = await db.getSquadReferralStats(team.id, config?.edition_slug || team.edition_slug).catch(() => null);
-  return c.json({ success: true, team: teamPayload(team, user, config, referralStats) });
+  const payload = teamPayload(team, user, config, referralStats);
+  return c.json({
+    success: true,
+    ...(scope === 'submission' && { documentationAvailable }),
+    team: scope === 'payment' ? { ...payload, payment: payload.payment ?? null } : payload,
+  });
 }
 
 squadRouter.get('/overview', (c) => getWorkspaceTeam(c, 'overview'));
@@ -455,7 +490,7 @@ squadRouter.get('/my-team', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
 
-  const team = await db.getTeamForUser(user.id, user.email);
+  const team = await db.getTeamForUser(user.id, user.email, '*, participants(*), payments(*), submissions(*)');
   if (!team) {
     return c.json(
       {
@@ -549,7 +584,7 @@ squadRouter.post('/submit-project', requireAuth(['captain', 'admin', 'super_admi
   const editionSlug = c.env.EDITION_SLUG || '2026';
 
   // Verify ownership of the team
-  const team = await db.getTeamForUser(user.id, user.email);
+  const team = await db.getTeamForUser(user.id, user.email, 'id, solution_medium');
   if (!team || (team.id !== input.teamId && user.role !== 'admin' && user.role !== 'super_admin')) {
     return c.json(
       {
@@ -598,7 +633,7 @@ squadRouter.post('/submit-documentation', requireAuth(['captain', 'admin', 'supe
     return c.json({ success: false, error: error.message || 'Enter a valid documentation URL.' }, 400);
   }
   const db = new DatabaseService(c.env);
-  const team = await db.getTeamForUser(user.id, user.email);
+  const team = await db.getTeamForUser(user.id, user.email, 'id');
   if (!team || (team.id !== body.teamId && user.role !== 'admin' && user.role !== 'super_admin')) {
     return c.json({ success: false, error: 'You can only submit documentation for your own squad.' }, 403);
   }

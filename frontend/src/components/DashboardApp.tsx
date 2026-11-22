@@ -263,11 +263,14 @@ export default function DashboardApp() {
   // Deliverables submission state
   const [subTitle, setSubTitle] = useState('');
   const [subSummary, setSubSummary] = useState('');
+  const [documentationAvailable, setDocumentationAvailable] = useState(true);
+  const [submissionLoadError, setSubmissionLoadError] = useState('');
   const [submissionLoadStatus, setSubmissionLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [submissionArtifacts, setSubmissionArtifacts] = useState<SubmissionArtifacts>({});
   const [subTechStack, setSubTechStack] = useState('');
   const [projectSubmissionNotice, setProjectSubmissionNotice] = useState<StatusNotification | null>(null);
   const [submittingProject, setSubmittingProject] = useState(false);
+  const [lockedViewNotice, setLockedViewNotice] = useState<'registration' | 'payment' | null>(null);
   const [documentationUrl, setDocumentationUrl] = useState('');
   const [submittingDocumentation, setSubmittingDocumentation] = useState(false);
 
@@ -282,7 +285,8 @@ export default function DashboardApp() {
     const storedUser = localStorage.getItem('vayuthon_user');
 
     if (!storedToken) {
-      window.location.href = '/login';
+      const { pathname, search, hash } = window.location;
+      window.location.href = `/login?redirect=${encodeURIComponent(pathname + search + hash)}`;
       return;
     }
 
@@ -400,6 +404,7 @@ export default function DashboardApp() {
       if (!team) {
         const allowedUnregisteredTabs: DashboardTab[] = ['squad', 'register', 'profile', 'privacy', 'referrals'];
         if (!allowedUnregisteredTabs.includes(activeTab)) {
+          setLockedViewNotice('registration');
           setActiveTab('squad');
           if (typeof window !== 'undefined' && window.location.hash !== '#squad') {
             window.location.hash = 'squad';
@@ -410,6 +415,7 @@ export default function DashboardApp() {
         if (!isConfirmed) {
           const allowedUnpaidTabs: DashboardTab[] = ['squad', 'team', 'profile', 'privacy', 'payment', 'referrals', 'register'];
           if (!allowedUnpaidTabs.includes(activeTab)) {
+            setLockedViewNotice('payment');
             setActiveTab('payment');
             if (typeof window !== 'undefined' && window.location.hash !== '#payment') {
               window.location.hash = 'payment';
@@ -494,16 +500,29 @@ export default function DashboardApp() {
 
   const fetchMyTeam = async (authToken: string, scope: 'overview' | 'team' | 'payment' | 'submission' = 'overview') => {
     if (scope === 'team') setTeamDetailsLoading(true);
-    if (scope === 'submission') setSubmissionLoadStatus('loading');
+    if (scope === 'submission') {
+      setSubmissionLoadStatus('loading');
+      setSubmissionLoadError('');
+    }
     try {
-      const res = await fetch(`${apiBase}/api/squad/${scope}`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
+      const headers = { Authorization: `Bearer ${authToken}` };
+      let res = await fetch(`${apiBase}/api/squad/${scope}`, { headers });
+      let legacySubmission = false;
+      if (scope === 'submission' && res.status === 404) {
+        const body = await res.clone().text();
+        if (/route not found|^404 not found$/i.test(body.trim())) {
+          res = await fetch(`${apiBase}/api/squad/my-team`, { headers });
+          legacySubmission = true;
+        }
+      }
       if (res.ok) {
         const data = await res.json();
         if (scope === 'team' && activeTabRef.current !== 'team') return;
+        if (scope === 'payment' && !data.team) return false;
         if (data.team) setTeam((previous) => ({ ...previous, ...data.team }));
+        if (scope === 'payment') return ['confirmed', 'checked_in'].includes(data.team.status) ? 'confirmed' : 'pending';
         if (scope === 'submission' && data.team) {
+          setDocumentationAvailable(!legacySubmission && data.documentationAvailable !== false);
           if (data.team.submission) {
             setSubTitle(data.team.submission.title || '');
             setSubSummary(data.team.submission.summary || '');
@@ -520,12 +539,20 @@ export default function DashboardApp() {
         } else if (scope === 'submission') {
           setSubmissionLoadStatus('error');
         }
+      } else if (scope === 'payment') {
+        return false;
       } else if (scope === 'submission') {
+        if (res.status === 401 || res.status === 403) {
+          setSubmissionLoadError('Your session could not access project submissions. Sign in again and reopen this page.');
+        } else if (res.status === 404) {
+          setSubmissionLoadError('No team submission record was found for your account. Check your team registration and try again.');
+        }
         setSubmissionLoadStatus('error');
       } else if (scope === 'team' && activeTabRef.current === 'team' && res.status === 404) {
         setTeam(null);
       }
     } catch {
+      if (scope === 'payment') return false;
       if (scope === 'submission') setSubmissionLoadStatus('error');
     }
     finally { if (scope === 'team' && activeTabRef.current === 'team') setTeamDetailsLoading(false); }
@@ -935,6 +962,13 @@ export default function DashboardApp() {
 
           <div className={`dashboard-content-shell${blurDashboardContent ? ' has-profile-reminder' : ''}`}>
             <div className="dashboard-page-content" aria-hidden={blurDashboardContent} inert={blurDashboardContent}>
+          {((lockedViewNotice === 'registration' && effectiveTab === 'squad' && !team)
+            || (lockedViewNotice === 'payment' && effectiveTab === 'payment' && team && !['confirmed', 'checked_in'].includes(team.status))) && (
+            <div className="dash-card">
+              <p role="status">{lockedViewNotice === 'registration' ? 'Start or join a team to open that view.' : 'Confirm your team payment to open that view.'}</p>
+              <button className="btn-builder-white" type="button" onClick={() => setLockedViewNotice(null)}>Dismiss</button>
+            </div>
+          )}
           {/* SIDEBAR VIEW 1: SQUAD HUB (Strictly captain & participant) */}
 
           {effectiveTab === 'squad' && (user?.role === 'captain' || user?.role === 'participant') && (
@@ -943,6 +977,11 @@ export default function DashboardApp() {
               team={team}
               token={token}
               onTeamUpdated={() => token ? fetchMyTeam(token, 'overview') : undefined}
+              eventStatus={eventStatus}
+              documentationStart={documentationSubmissionStartAt}
+              documentationDeadline={documentationSubmissionDeadline}
+              submissionStart={submissionStartAt}
+              submissionDeadline={submissionDeadline}
               feedbackEnabled={projectFeedbackEnabled}
               apiBase={apiBase}
               onGoToRegister={() => setActiveTab('register')}
@@ -998,7 +1037,11 @@ export default function DashboardApp() {
           )}
 
           {effectiveTab === 'payment' && (user?.role === 'captain' || user?.role === 'participant') && (
-            <PaymentWorkspace team={team} apiBase={apiBase} onPaymentUpdated={() => token ? fetchMyTeam(token, 'payment') : undefined} />
+            <PaymentWorkspace team={team} apiBase={apiBase} onPaymentUpdated={async () => {
+              const status = token ? await fetchMyTeam(token, 'payment') : false;
+              if (!status) throw new Error('Unable to refresh payment status.');
+              return status;
+            }} />
           )}
 
           {effectiveTab === 'referrals' && (user?.role === 'captain' || user?.role === 'participant') && (
@@ -1029,7 +1072,7 @@ export default function DashboardApp() {
                   <p role="status">Loading project submissions…</p>
                 ) : (
                   <>
-                    <p role="alert">Could not load your project submissions.</p>
+                    <p role="alert">{submissionLoadError || 'Could not load your project submissions. Try again in a moment.'}</p>
                     <button type="button" className="btn-builder-white" onClick={() => token && void fetchMyTeam(token, 'submission')}>Try again</button>
                   </>
                 )}
@@ -1042,6 +1085,7 @@ export default function DashboardApp() {
               submissionStartAt={submissionStartAt}
               documentationSubmissionDeadline={documentationSubmissionDeadline}
               documentationSubmissionStartAt={documentationSubmissionStartAt}
+              documentationAvailable={documentationAvailable}
               documentationUrl={documentationUrl}
               setDocumentationUrl={setDocumentationUrl}
               submittingDocumentation={submittingDocumentation}

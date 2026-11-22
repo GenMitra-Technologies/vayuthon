@@ -276,79 +276,43 @@ export default function DashboardSidebar({
 
       {/* Navigation Links - Strictly scoped to user's assigned role */}
       <nav className="dash-nav-list">
-        {/* Unregistered Builder: Onboarding, referrals, and profile */}
-        {isBuilder && !hasRegisteredSquad && (
+        {isBuilder && (
           <>
-            <div className="dash-nav-group-label">Onboarding</div>
-            {renderSectionBtn('squad', 'Getting Started', icons.squad)}
-            {renderSectionBtn('register', 'Register Squad', (
-              <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>
-              </svg>
-            ), {
-              background: currentSection === 'register' ? '#0B0F19' : '#FFF1EB',
-              borderColor: currentSection === 'register' ? '#0B0F19' : '#FFD9CC',
-              color: currentSection === 'register' ? '#FFFFFF' : '#C2410C',
-              fontWeight: 800,
-            })}
-
-            <div className="dash-nav-group-label">Referrals & Account</div>
-            {referSquadNavBtn}
-            {profileNavBtn}
-            {guidelinesLink}
-          </>
-        )}
-
-        {/* State 2: Registered Squad, Payment Pending */}
-        {isBuilder && hasRegisteredSquad && !isPaymentConfirmed && (
-          <>
-            <div className="dash-nav-group-label">Squad workspace</div>
+            <div className="dash-nav-group-label">Team</div>
             {renderSectionBtn('squad', 'Overview', icons.squad)}
-            {renderSectionBtn('team', 'Team details', icons.team)}
-            {renderSectionBtn('payment', 'Payment status', icons.payment, {
-              background: currentSection === 'payment' ? '#0B0F19' : '#FFF7ED',
-              borderColor: currentSection === 'payment' ? '#0B0F19' : '#FED7AA',
-              color: currentSection === 'payment' ? '#FFFFFF' : '#C2410C',
-              fontWeight: 700,
-            })}
-            {referSquadNavBtn}
+            {hasRegisteredSquad ? (
+              <>
+                {renderSectionBtn('team', 'Team details', icons.team)}
+                {renderSectionBtn('payment', 'Payment status', icons.payment)}
+              </>
+            ) : renderSectionBtn('register', 'Register a team', icons.team)}
 
-            <div className="dash-nav-group-label">Account & Guides</div>
-            {profileNavBtn}
-            {guidelinesLink}
-          </>
-        )}
+            {isPaymentConfirmed && (
+              <>
+                <div className="dash-nav-group-label">Event & Passes</div>
+                {renderSectionBtn('checkinPass', 'Pass & Food tokens', icons.qrPass)}
+                {renderSectionBtn('mentorTickets', 'Ask a mentor', (
+                  <svg {...iconProps}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                ))}
+                {renderSectionBtn('complaints', 'Concerns & Help', (
+                  <svg {...iconProps}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                ))}
+                {renderSectionBtn('credentials', 'Certificates & Badges', (
+                  <svg {...iconProps}><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+                ))}
 
-        {/* State 3: Payment Confirmed - Full Workspace Access */}
-        {isBuilder && hasRegisteredSquad && isPaymentConfirmed && (
-          <>
-            <div className="dash-nav-group-label">Squad workspace</div>
-            {renderSectionBtn('squad', 'Overview', icons.squad)}
-            {renderSectionBtn('team', 'Team details', icons.team)}
-            {renderSectionBtn('payment', 'Payment status', icons.payment)}
-            {referSquadNavBtn}
-
-            <div className="dash-nav-group-label">Event & Passes</div>
-            {renderSectionBtn('checkinPass', 'Pass & Food tokens', icons.qrPass)}
-            {renderSectionBtn('mentorTickets', 'Ask a mentor', (
-              <svg {...iconProps}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            ))}
-            {renderSectionBtn('complaints', 'Concerns & Help', (
-              <svg {...iconProps}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            ))}
-            {renderSectionBtn('credentials', 'Certificates & Badges', (
-              <svg {...iconProps}><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
-            ))}
-
-            <div className="dash-nav-group-label">Sprint & Finale</div>
-            {renderSectionBtn('deliverables', 'Project submission', (
-              <svg {...iconProps}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-            ))}
-            {presentationNavBtn}
-            {networkNavBtn}
-
+                <div className="dash-nav-group-label">Project</div>
+                {renderSectionBtn('deliverables', 'Project submission', (
+                  <svg {...iconProps}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                ))}
+                {presentationNavBtn}
+                {networkNavBtn}
+              </>
+            )}
             <div className="dash-nav-group-label">Account</div>
             {profileNavBtn}
+            {referSquadNavBtn}
+            {guidelinesLink}
           </>
         )}
 
@@ -643,7 +607,7 @@ export default function DashboardSidebar({
             )}
 
             {/* 4. Event Config */}
-            <div className="dash-nav-group-label">Event setup</div>
+            <div className="dash-nav-group-label">Registration setup</div>
             <button
               type="button"
               onClick={() => handleAdminSubSelect('config')}
@@ -669,6 +633,7 @@ export default function DashboardSidebar({
               </div>
             </button>
 
+            <div className="dash-nav-group-label">During the event</div>
             <button
               type="button"
               onClick={() => handleAdminSubSelect('coordinatorOps')}
@@ -791,7 +756,7 @@ export default function DashboardSidebar({
               </div>
             </button>
             {/* 10. Judging & Finale */}
-            <div className="dash-nav-group-label">Judging & Finale</div>
+            <div className="dash-nav-group-label">Judging & results"</div>
             <button
               type="button"
               onClick={() => handleAdminSubSelect('deliberation')}

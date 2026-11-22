@@ -303,7 +303,7 @@ const structuredData = {
           <li><a href="/schedule/">Schedule</a></li>
           <li class="nav-dropdown-item">
             <button type="button" class="nav-dropdown-trigger" id="campusesDropdownTrigger" aria-expanded="false" aria-haspopup="true">
-              <span>Campuses</span>
+              <span>Partners</span>
               <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
             </button>
             <div class="nav-dropdown-menu campuses-dropdown-menu" id="campusesDropdownMenu" role="menu" style="left: -20px; right: auto; width: 310px;">
@@ -341,10 +341,26 @@ const structuredData = {
                   <div class="dropdown-link-desc">Private builder counts, OD notes & notice packs</div>
                 </div>
               </a>
+              <div class="nav-dropdown-divider"></div>
+              <div class="nav-dropdown-header">// AMBASSADOR PROGRAM</div>
+              <a href="/ambassadors/apply/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🚀</div>
+                <div>
+                  <div class="dropdown-link-title">Become an Ambassador</div>
+                  <div class="dropdown-link-desc">Apply as a student rep or influencer &amp; earn rewards</div>
+                </div>
+              </a>
+              <a href="/ambassadors/" class="dropdown-link" role="menuitem">
+                <div class="dropdown-icon-box">🏅</div>
+                <div>
+                  <div class="dropdown-link-title">Ambassador Leaderboard</div>
+                  <div class="dropdown-link-desc">Live referral standings &amp; milestone prizes</div>
+                </div>
+              </a>
             </div>
           </li>
           <li><a href="/guidelines/">Guidelines</a></li>
-          <li><a href="/plans/">Plans & Perks</a></li>
+          <li><a href="/how-to-register/">Registration</a></li>
           <li id="headerNavLiveItem">
             <a href="/live/" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--text-main);">
               <span id="headerNavLiveDot" style="display: none; width: 7px; height: 7px; border-radius: 50%; background: #DC2626; box-shadow: 0 0 8px rgba(220, 38, 38, 0.8); animation: footerDotPulse 1.8s infinite ease-in-out;"></span>
@@ -353,27 +369,18 @@ const structuredData = {
           </li>
           <li class="nav-dropdown-item">
             <button type="button" class="nav-dropdown-trigger" id="moreDropdownTrigger" aria-expanded="false" aria-haspopup="true">
-              <span>More</span>
+              <span>Event & Help</span>
               <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
             </button>
              <div class="nav-dropdown-menu" id="moreDropdownMenu" role="menu">
-               <div class="nav-dropdown-header">// AMBASSADOR PROGRAM</div>
-               <a href="/ambassadors/apply/" class="dropdown-link" role="menuitem">
-                 <div class="dropdown-icon-box">🚀</div>
-                 <div>
-                   <div class="dropdown-link-title">Become an Ambassador</div>
-                   <div class="dropdown-link-desc">Apply as a student rep or influencer &amp; earn rewards</div>
-                 </div>
-               </a>
-               <a href="/ambassadors/" class="dropdown-link" role="menuitem">
-                 <div class="dropdown-icon-box">🏅</div>
-                 <div>
-                   <div class="dropdown-link-title">Ambassador Leaderboard</div>
-                   <div class="dropdown-link-desc">Live referral standings &amp; milestone prizes</div>
-                 </div>
-               </a>
-               <div class="nav-dropdown-divider"></div>
                <div class="nav-dropdown-header">// EVENT INFORMATION</div>
+               <a href="/plans/" class="dropdown-link" role="menuitem">
+                 <div class="dropdown-icon-box">🎟️</div>
+                 <div>
+                   <div class="dropdown-link-title">Plans &amp; Perks</div>
+                   <div class="dropdown-link-desc">Compare team passes and included benefits</div>
+                 </div>
+               </a>
                <a href="/about-the-event/" class="dropdown-link" role="menuitem">
                  <div class="dropdown-icon-box">🛡️</div>
                  <div>
@@ -482,7 +489,7 @@ const structuredData = {
         <li class="mobile-drawer-accordion-item">
           <button type="button" id="mobileCampusesAccordionBtn" class="mobile-drawer-accordion-btn" aria-expanded="false" aria-controls="mobileCampusesAccordionPanel">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span>Campuses & Recognition</span>
+              <span>Partners & Recognition</span>
             </div>
             <svg class="mobile-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
           </button>
@@ -515,13 +522,25 @@ const structuredData = {
                   <span>Institution SPOC Portal</span>
                 </a>
               </li>
+              <li>
+                <a href="/ambassadors/apply/">
+                  <span class="sublink-icon">🚀</span>
+                  <span>Become an Ambassador</span>
+                </a>
+              </li>
+              <li>
+                <a href="/ambassadors/">
+                  <span class="sublink-icon">🏅</span>
+                  <span>Ambassador Leaderboard</span>
+                </a>
+              </li>
             </ul>
           </div>
         </li>
         <li><a href="/prizes/">Prizes</a></li>
         <li><a href="/schedule/">Schedule</a></li>
         <li><a href="/guidelines/">Guidelines</a></li>
-        <li><a href="/plans/">Plans & Perks</a></li>
+        <li><a href="/how-to-register/">Registration</a></li>
         <li id="mobileDrawerLiveItem">
           <a href="/live/" style="display: flex; align-items: center; justify-content: space-between;">
             <span id="mobileDrawerLiveText">Live Stream (starts 19 Dec, 9 AM)</span>
@@ -536,22 +555,16 @@ const structuredData = {
         <li class="mobile-drawer-accordion-item">
           <button type="button" id="mobileMoreAccordionBtn" class="mobile-drawer-accordion-btn" aria-expanded="false" aria-controls="mobileMoreAccordionPanel">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span>More Information</span>
+              <span>Event & Help</span>
             </div>
             <svg class="mobile-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
           </button>
           <div id="mobileMoreAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileMoreAccordionBtn">
             <ul class="mobile-drawer-sublinks">
               <li>
-                <a href="/ambassadors/apply/">
-                  <span class="sublink-icon">🚀</span>
-                  <span>Become an Ambassador</span>
-                </a>
-              </li>
-              <li>
-                <a href="/ambassadors/">
-                  <span class="sublink-icon">🏅</span>
-                  <span>Ambassador Leaderboard</span>
+                <a href="/plans/">
+                  <span class="sublink-icon">🎟️</span>
+                  <span>Plans &amp; Perks</span>
                 </a>
               </li>
               <li>
@@ -608,7 +621,7 @@ const structuredData = {
           </div>
           <span id="mobileDrawerRolePill" class="nav-role-pill">BUILDER</span>
         </div>
-        <a href="/dashboard?action=register" id="mobileDrawerRegBtn" class="btn-builder-orange" style="justify-content: center; text-align: center;">Register Squad</a>
+        <a href="/dashboard?action=register" id="mobileDrawerRegBtn" data-cfg="nav-reg-btn" class="btn-builder-orange" style="justify-content: center; text-align: center;">Register Squad</a>
         <a href="/login" id="mobileDrawerDashLink" class="btn-builder-white" style="justify-content: center; text-align: center;">
           <span id="mobileDrawerDashText">Portal Login</span>
         </a>
@@ -1194,6 +1207,38 @@ const structuredData = {
         }
       }
 
+      function updateRegistrationAction(config: { status?: string; registrationOpenAt?: string; registrationCloseAt?: string; registrationCapacity?: { full?: boolean } }) {
+        if (!config.status) return;
+        const now = Date.now();
+        const opens = Date.parse(config.registrationOpenAt || '');
+        const closes = Date.parse(config.registrationCloseAt || '');
+        const registrationOpen = config.status === 'REGISTRATION_OPEN' && !(now < opens || now >= closes);
+        const results = config.status === 'RESULTS_PUBLISHED' || config.status === 'ARCHIVED';
+        const href = registrationOpen ? '/dashboard?action=register' : results ? '/showcase/' : '/schedule/';
+        const label = registrationOpen
+          ? config.registrationCapacity?.full ? 'Join Waitlist' : 'Register Squad'
+          : results ? 'Project showcase' : 'Event schedule';
+
+        document.querySelectorAll<HTMLAnchorElement>('[data-cfg="nav-reg-btn"]').forEach((link) => {
+          link.href = href;
+          const full = link.querySelector('.nav-reg-text-full');
+          const compact = link.querySelector('.nav-reg-text-compact');
+          if (full && compact) {
+            full.textContent = label;
+            compact.textContent = registrationOpen ? config.registrationCapacity?.full ? 'Waitlist' : 'Register' : results ? 'Showcase' : 'Schedule';
+          } else {
+            link.textContent = label;
+          }
+        });
+        if (Number.isFinite(closes)) {
+          const deadline = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(closes);
+          document.querySelectorAll('[data-registration-deadline]').forEach((element) => {
+            element.textContent = registrationOpen ? `Registration closes ${deadline} IST` : 'Registration is closed';
+            element.removeAttribute('hidden');
+          });
+        }
+      }
+
       function syncLiveHeaderVisibility() {
         const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
 
@@ -1206,6 +1251,7 @@ const structuredData = {
             const url = String(cfg.live_stream_url || cfg.liveStreamUrl || '').trim();
             const isLive = status === 'live' && url.length > 0;
             updateLiveVisibility(isLive);
+            updateRegistrationAction(cfg);
           })
           .catch(() => {
             updateLiveVisibility(false);

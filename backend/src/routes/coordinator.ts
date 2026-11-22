@@ -31,8 +31,8 @@ coordinatorRouter.get('/capabilities', async (c) => {
 coordinatorRouter.get('/overview', async (c) => {
   const denied = await requireCapability(c, 'operations'); if (denied) return denied;
   try {
-    const counts = await new DatabaseService(c.env).getCoordinatorSummary(c.env.EDITION_SLUG || '2026');
-    return c.json({ success: true, counts });
+    const overview = await new DatabaseService(c.env).getCoordinatorOverview(c.get('user').id, c.env.EDITION_SLUG || '2026');
+    return c.json({ success: true, ...overview });
   } catch (err: any) { return c.json({ success: false, error: err.message || 'Unable to load coordinator operations.' }, 500); }
 });
 

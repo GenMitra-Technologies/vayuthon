@@ -22,10 +22,11 @@ export default function LoginForm({
   return (
     <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
       <div>
-        <label className="auth-label">
+        <label htmlFor="login-email" className="auth-label">
           EMAIL ADDRESS
         </label>
         <input
+          id="login-email"
           type="email"
           required
           maxLength={150}
@@ -39,7 +40,7 @@ export default function LoginForm({
 
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-          <label className="auth-label" style={{ marginBottom: 0 }}>
+          <label htmlFor="login-password" className="auth-label" style={{ marginBottom: 0 }}>
             PASSWORD
           </label>
           {onForgotPassword && (
@@ -62,6 +63,7 @@ export default function LoginForm({
           )}
         </div>
         <input
+          id="login-password"
           type="password"
           required
           minLength={6}

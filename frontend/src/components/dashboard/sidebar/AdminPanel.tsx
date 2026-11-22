@@ -108,6 +108,10 @@ export default function AdminPanel({
   const [exportingTalent, setExportingTalent] = useState(false);
   const [searchSquad, setSearchSquad] = useState('');
   const [mediumFilter, setMediumFilter] = useState<string>('all');
+  const [openCoordinatorIncidents, setOpenCoordinatorIncidents] = useState(false);
+  useEffect(() => {
+    if (activeSubView !== 'coordinatorOps') setOpenCoordinatorIncidents(false);
+  }, [activeSubView]);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchUser, setSearchUser] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
@@ -229,10 +233,8 @@ export default function AdminPanel({
       (t.captain?.email || '').toLowerCase().includes(q);
 
     const matchesMedium = mediumFilter === 'all' || (t.medium || '').toLowerCase() === mediumFilter;
-    const matchesStatus =
-      statusFilter === 'all' ||
-      (statusFilter === 'confirmed' && (t.status === 'confirmed' || t.payment?.status === 'captured')) ||
-      (statusFilter === 'pending' && t.status !== 'confirmed' && t.payment?.status !== 'captured');
+    const confirmed = ['confirmed', 'checked_in'].includes(t.status) || ['success', 'captured'].includes(t.payment?.status || '');
+    const matchesStatus = statusFilter === 'all' || (statusFilter === 'confirmed' ? confirmed : !confirmed);
 
     return matchesSearch && matchesMedium && matchesStatus;
   });
@@ -765,6 +767,25 @@ export default function AdminPanel({
       {/* ============================================================== */}
       {/* SUB-VIEW 0: DASHBOARD (MISSION CONTROL OVERVIEW & QUICK ACTIONS) */}
       {/* ============================================================== */}
+      {activeSubView === 'dashboard' && (
+        <section className="dash-card" aria-labelledby="admin-needs-attention">
+          <h2 id="admin-needs-attention" className="dash-panel-title">Needs attention</h2>
+          <div className="payment-workspace-actions">
+            <button type="button" className="btn-builder-white" onClick={() => {
+              setStatusFilter('pending');
+              setMediumFilter('all');
+              setSearchSquad('');
+              setActiveSubView('squads');
+            }}>Pending registrations</button>
+            <button type="button" className="btn-builder-white" onClick={() => setActiveSubView('submissions')}>Review submissions</button>
+            <button type="button" className="btn-builder-white" onClick={() => {
+              setOpenCoordinatorIncidents(true);
+              setActiveSubView('coordinatorOps');
+            }}>Open coordinator incidents</button>
+            <button type="button" className="btn-builder-white" onClick={() => setActiveSubView('deliberation')}>Judging and results</button>
+          </div>
+        </section>
+      )}
       {(activeSubView === 'dashboard' || !activeSubView) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {/* Quick Actions Shortcuts */}
@@ -1636,7 +1657,7 @@ export default function AdminPanel({
       {/* SUBVIEW 3: EVENT CONFIG */}
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'payments' && <AdminPaymentsPanel apiBase={apiBase} token={token || ''} />}
-      {activeSubView === 'coordinatorOps' && <AdminCoordinatorOperationsPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'coordinatorOps' && <AdminCoordinatorOperationsPanel apiBase={apiBase} token={token || ''} initialTab={openCoordinatorIncidents ? 'incidents' : 'tasks'} />}
       {activeSubView === 'complaints' && <AdminComplaintsPanel apiBase={apiBase} token={token || ''} />}
 
       {/* SUBVIEW 4: SCHEDULE ITINERARY */}

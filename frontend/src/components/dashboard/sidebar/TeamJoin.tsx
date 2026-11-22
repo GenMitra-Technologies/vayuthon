@@ -11,6 +11,7 @@ export default function TeamJoin({
   user,
   teamId,
   canManage = true,
+  defaultOpen = false,
   onUpdated,
 }: {
   apiBase: string;
@@ -18,6 +19,7 @@ export default function TeamJoin({
   user?: AuthUser | null;
   teamId?: string;
   canManage?: boolean;
+  defaultOpen?: boolean;
   onUpdated?: () => void;
 }) {
   const [code, setCode] = useState("");
@@ -157,13 +159,14 @@ export default function TeamJoin({
   );
   return (
     <details
+      open={defaultOpen || undefined}
       className="team-join-panel"
       aria-label={teamId ? "Team invitations" : "Join a team"}
     >
       <summary className="team-tool-summary">
         <span>
         <strong>
-          {teamId ? "Invite teammates" : "Have a team code?"}
+          {teamId ? "Invite teammates" : "I have a team code"}
         </strong>
         <p
           style={{

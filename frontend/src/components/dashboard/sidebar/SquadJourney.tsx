@@ -7,8 +7,8 @@ interface SquadJourneyProps {
 }
 
 export default function SquadJourney({ team, onNavigateTab }: SquadJourneyProps) {
-  const isPaymentComplete = team?.status === 'confirmed' || team?.payment?.status === 'success';
-  const isSubmissionComplete = Boolean(team?.submission);
+  const isPaymentComplete = team?.status === 'confirmed' || team?.status === 'checked_in';
+  const isSubmissionComplete = Boolean(team?.submissionProgress?.finalLinks || team?.submission);
 
   const steps = [
     {
@@ -39,10 +39,10 @@ export default function SquadJourney({ team, onNavigateTab }: SquadJourneyProps)
       title: 'Submission',
       circleState: isSubmissionComplete ? ('completed' as const) : ('upcoming' as const),
       badge: {
-        text: isSubmissionComplete ? 'Submitted' : 'Not Started',
+        text: isSubmissionComplete ? 'Submitted' : isPaymentComplete ? 'Not started' : 'Opens after payment',
         variant: isSubmissionComplete ? ('success' as const) : ('muted' as const),
       },
-      tab: 'deliverables' as DashboardTab,
+      tab: isPaymentComplete ? ('deliverables' as DashboardTab) : undefined,
     },
     {
       id: 'judging',

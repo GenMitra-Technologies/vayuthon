@@ -1,3 +1,4 @@
+import { formatEventTime, getSubmissionWindow } from '../submission-window';
 import { getSubmissionPath, getSubmissionRequirements, submissionFields, submissionPathFields, type SubmissionArtifacts, type SubmissionField } from '../../../../../shared/submission-paths';
 import React, { useEffect, useState } from 'react';
 import type { TeamData, AuthUser } from '../types';
@@ -45,6 +46,7 @@ interface ProjectDeliverablesProps {
   submissionDeadline?: string | null;
   documentationSubmissionStartAt?: string | null;
   documentationSubmissionDeadline?: string | null;
+  documentationAvailable?: boolean;
   documentationUrl: string;
   setDocumentationUrl: (value: string) => void;
   submittingDocumentation: boolean;
@@ -72,6 +74,7 @@ export default function ProjectDeliverables({
   submissionDeadline = null,
   documentationSubmissionStartAt = null,
   documentationSubmissionDeadline = null,
+  documentationAvailable = true,
   documentationUrl,
   setDocumentationUrl,
   submittingDocumentation,
@@ -139,37 +142,27 @@ export default function ProjectDeliverables({
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-  const startMs = submissionStartAt ? new Date(submissionStartAt).getTime() : null;
-  const deadlineMs = submissionDeadline ? new Date(submissionDeadline).getTime() : null;
   const submissionsEnded = ['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus);
-  const phaseTwoOpen = !submissionsEnded && startMs !== null && deadlineMs !== null
-    && now >= startMs && now < deadlineMs;
-  const remainingMs = phaseTwoOpen ? deadlineMs - now : 0;
-  const countdown = [
-    Math.floor(remainingMs / 3_600_000),
-    Math.floor((remainingMs % 3_600_000) / 60_000),
-    Math.floor((remainingMs % 60_000) / 1000),
-  ].map(value => String(value).padStart(2, '0')).join(':');
-  const docStartMs = documentationSubmissionStartAt ? new Date(documentationSubmissionStartAt).getTime() : null;
-  const docDeadlineMs = documentationSubmissionDeadline ? new Date(documentationSubmissionDeadline).getTime() : null;
-  const docWindowOpen = !submissionsEnded && docStartMs !== null && docDeadlineMs !== null
-    && now >= docStartMs && now < docDeadlineMs;
-  const docRemainingMs = docWindowOpen ? docDeadlineMs - now : 0;
-  const docRemaining = [
-    Math.floor(docRemainingMs / 3_600_000),
-    Math.floor((docRemainingMs % 3_600_000) / 60_000),
-    Math.floor((docRemainingMs % 60_000) / 1000),
-  ].map(value => String(value).padStart(2, '0')).join(':');
+  const documentationWindow = documentationAvailable
+    ? getSubmissionWindow(documentationSubmissionStartAt, documentationSubmissionDeadline, now, submissionsEnded)
+    : 'Unavailable';
+  const finalWindow = getSubmissionWindow(submissionStartAt, submissionDeadline, now, submissionsEnded);
+  const phaseTwoOpen = finalWindow === 'Open';
+  const docWindowOpen = documentationWindow === 'Open';
+  const countdown = (deadline: string | null) => {
+    const seconds = Math.max(0, Math.floor((Date.parse(deadline || '') - now) / 1000));
+    return [Math.floor(seconds / 3600), Math.floor((seconds % 3600) / 60), seconds % 60]
+      .map(value => String(value).padStart(2, '0')).join(':');
+  };
   const documentationCard = docWindowOpen ? (
-    <section className="dash-card" style={{ borderLeft: '4px solid #4F46E5' }}>
+    <section id="documentation-form" className="dash-card" style={{ borderLeft: '4px solid #4F46E5' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div><p className="dash-eyebrow">// PHASE 1 · PROJECT DOCUMENTATION</p><h2 className="dash-panel-title" style={{ fontSize: 18, marginBottom: 5 }}>Submit your documentation URL</h2><p className="dash-subtitle">Share a link to your project documentation. This is separate from the repository, demo, and other links in Phase 2.</p></div>
         {team?.documentationSubmission && <span style={{ padding: '5px 9px', borderRadius: 999, background: '#ECFDF5', color: '#047857', fontSize: 10, fontWeight: 800 }}>SUBMITTED</span>}
       </div>
       <div role="timer" style={{ margin: '12px 0', padding: '9px 11px', borderRadius: 8, background: '#F8FAFC', color: '#475569', fontSize: 12 }}>
-        <strong>Documentation submissions are open.</strong> Closes {new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(docDeadlineMs)} IST <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 800 }}>{docRemaining} remaining</span>.
+        <strong>Documentation submissions are open.</strong> Closes {formatEventTime(documentationSubmissionDeadline || '')} <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 800 }}>{countdown(documentationSubmissionDeadline)} remaining</span>.
       </div>
-      {team?.documentationSubmission?.documentation_url && <p style={{ margin: '0 0 10px', fontSize: 12, color: '#475569' }}>Current link: <a href={team.documentationSubmission.documentation_url} target="_blank" rel="noopener noreferrer" style={{ color: '#4F46E5', fontWeight: 700, overflowWrap: 'anywhere' }}>{team.documentationSubmission.documentation_url} ↗</a><span style={{ marginLeft: 10, color: '#64748B' }}>Updated {new Date(team.documentationSubmission.updated_at || team.documentationSubmission.submitted_at).toLocaleString()}</span></p>}
       <form onSubmit={onSubmitDocumentation}>
         <label className="form-label" htmlFor="project-documentation-url">Documentation URL</label>
         <div className="documentation-form-row">
@@ -217,120 +210,44 @@ export default function ProjectDeliverables({
     );
   }
 
-  if (documentationCard) return documentationCard;
+  const completedPhases = Number(Boolean(team.documentationSubmission)) + Number(Boolean(team.submission));
 
-  if (!phaseTwoOpen) {
-    return (
-      <section className="dash-card" style={{ textAlign: 'center', padding: '48px 24px' }}>
-        <div style={{
-          width: '52px',
-          height: '52px',
-          borderRadius: '12px',
-          background: '#F1F5F9',
-          border: '1px solid #CBD5E1',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          margin: '0 auto 16px',
-          fontSize: '22px',
-        }}>
-          🔒
-        </div>
-        <p className="dash-eyebrow" style={{ textAlign: 'center' }}>// SUBMISSIONS LOCKED</p>
-        <h2 className="dash-panel-title" style={{ textAlign: 'center', marginBottom: '8px' }}>
-          Project submissions are closed
-        </h2>
-        <p className="dash-subtitle" style={{ textAlign: 'center', maxWidth: '420px', margin: '0 auto 20px' }}>
-          The submission form will appear when a scheduled window opens.
-        </p>
-        <div>
-          <button
-            type="button"
-            onClick={onGoToSquadHub}
-            className="btn-builder-white"
-            style={{ padding: '8px 18px', fontSize: '12px', cursor: 'pointer' }}
-          >
-            ← Back to Overview
-          </button>
-        </div>
-      </section>
-    );
-  }
-
-  // Phase 2 submission window is open.
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Live Sprint Notice */}
-      <div style={{
-        background: '#FFF1EB',
-        border: '1.5px solid #FF5500',
-        borderRadius: '14px',
-        padding: '16px 20px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px',
-        boxShadow: '3px 3px 0 #0B0F19',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <span style={{
-            fontSize: '18px',
-            background: '#FF5500',
-            color: '#FFFFFF',
-            width: '34px',
-            height: '34px',
-            borderRadius: '8px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontWeight: 800,
-          }}>
-            ⚡
-          </span>
+    <div className="submission-workspace">
+      <section className="dash-card" aria-labelledby="submission-checklist">
+        <header className="submission-checklist-header">
           <div>
-            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '14.5px', fontWeight: 800, color: '#0B0F19' }}>
-              Project submissions are open for {team.teamName}
-            </div>
-            <div style={{ fontSize: '12px', color: '#64748B' }}>
-              Track: <strong style={{ color: '#FF5500' }}>{team.solutionMedium?.toUpperCase()}</strong> • Problem Statement: <em>{team.problemStatementTitle}</em>
-            </div>
+            <h2 id="submission-checklist" className="dash-panel-title">Project submission checklist</h2>
+            <p className="dash-subtitle">Any teammate can submit or update links while a phase is open.</p>
           </div>
-        </div>
-
-        {team.submission ? (
-          <span style={{
-            fontSize: '11px',
-            fontWeight: 800,
-            background: '#ECFDF5',
-            color: '#059669',
-            padding: '5px 12px',
-            borderRadius: '6px',
-            border: '1px solid #6EE7B7',
-            fontFamily: "'JetBrains Mono', monospace",
-          }}>
-            ✓ DELIVERABLES ON FILE
-          </span>
-        ) : (
-          <span style={{
-            fontSize: '11px',
-            fontWeight: 800,
-            background: '#FEF3C7',
-            color: '#D97706',
-            padding: '5px 12px',
-            borderRadius: '6px',
-            border: '1px solid #FDE68A',
-            fontFamily: "'JetBrains Mono', monospace",
-          }}>
-            ⏳ AWAITING FINAL SUBMISSION
-          </span>
+          <span className="submission-checklist-progress">{completedPhases} of 2 submitted</span>
+        </header>
+        <ol className="submission-checklist" role="list">
+          <SubmissionPhase phase="1" title="Documentation link" status={documentationWindow}
+            start={documentationSubmissionStartAt} deadline={documentationSubmissionDeadline}
+            submittedAt={team.documentationSubmission?.updated_at || team.documentationSubmission?.submitted_at}
+            documentationUrl={team.documentationSubmission?.documentation_url}
+            formId="documentation-form">
+            <p>{documentationAvailable
+              ? 'Share one link to your project documentation. Give the jury access before submitting.'
+              : 'Documentation submissions are temporarily unavailable. Final project submissions follow their usual schedule.'}</p>
+          </SubmissionPhase>
+          <SubmissionPhase phase="2" title="Final project links" status={finalWindow}
+            start={submissionStartAt} deadline={submissionDeadline}
+            submittedAt={team.submission?.submitted_at} formId="final-project-form">
+            <p><strong>{examples.label} requirements</strong></p>
+            <ul>
+              <li>Project title and summary</li>
+              {requirements.map(({ message }) => <li key={message}>{message}</li>)}
+            </ul>
+            {path === 'hardware' && <p>A code repository is optional for hardware-only teams.</p>}
+          </SubmissionPhase>
+        </ol>
+        {!docWindowOpen && !phaseTwoOpen && (
+          <button type="button" onClick={onGoToSquadHub} className="btn-builder-white">Back to overview</button>
         )}
-      </div>
-
-      <div role="timer" style={{ padding: '11px 14px', borderRadius: 9, border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#475569', fontSize: 12 }}>
-        <strong>Submission window closes:</strong> {new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(deadlineMs)} IST <span style={{ marginLeft: 8, fontFamily: "'JetBrains Mono', monospace", fontWeight: 800 }}>{countdown} remaining</span>.
-      </div>
-
+      </section>
+      {documentationCard}
       {/* Submission Review Card (If already submitted) */}
       {team.submission && (
         <div style={{
@@ -345,11 +262,11 @@ export default function ProjectDeliverables({
               Current Submission on Record
             </div>
             <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>
-              Submitted: {new Date(team.submission.submitted_at).toLocaleString()}
+              Submitted: {formatEventTime(team.submission.submitted_at)}
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '14px' }}>
             <div>
               <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
                 PROJECT TITLE
@@ -443,14 +360,14 @@ export default function ProjectDeliverables({
         </div>
       )}
 
-      {/* Main Deliverables Form Card */}
-      <div style={{
+      {phaseTwoOpen && <section id="final-project-form" style={{
         background: '#FFFFFF',
         border: '1px solid #CBD5E1',
         borderRadius: '16px',
         padding: '24px 26px',
         boxShadow: '4px 4px 0 #0B0F19',
       }}>
+        <p role="timer" className="dash-subtitle">{countdown(submissionDeadline)} remaining</p>
         <div style={{ marginBottom: '20px' }}>
           <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10.5px', color: '#FF5500', fontWeight: 700 }}>
             // PHASE 2 DELIVERABLES ENTRY FORM
@@ -558,7 +475,48 @@ export default function ProjectDeliverables({
           </div>
           </fieldset>
         </form>
-      </div>
+      </section>}
     </div>
+  );
+}
+
+function SubmissionPhase({ phase, title, status, start, deadline, submittedAt, documentationUrl, formId, children }: {
+  phase: string;
+  title: string;
+  status: ReturnType<typeof getSubmissionWindow> | 'Unavailable';
+  start: string | null;
+  deadline: string | null;
+  submittedAt?: string;
+  documentationUrl?: string;
+  formId: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className="submission-phase" data-window={status}>
+      <header className="submission-phase-header">
+        <div>
+          <p className="dash-eyebrow">Phase {phase}</p>
+          <h3>{title}</h3>
+        </div>
+        <span className="dashboard-status-pill submission-phase-status">{status}</span>
+      </header>
+      <div className="submission-phase-content">{children}</div>
+      <dl className="submission-phase-dates">
+        {status === 'Upcoming' && start && <div><dt>Opens</dt><dd><time dateTime={start}>{formatEventTime(start)}</time></dd></div>}
+        {deadline && <div><dt>Deadline</dt><dd><time dateTime={deadline}>{formatEventTime(deadline)}</time></dd></div>}
+        {submittedAt && <div><dt>On file</dt><dd><time dateTime={submittedAt}>{formatEventTime(submittedAt)}</time></dd></div>}
+      </dl>
+      {(status === 'Open' || documentationUrl) && (
+        <div className="submission-phase-actions">
+          {status === 'Open' && <a className={submittedAt ? 'btn-builder-white' : 'btn-builder-orange'} href={`#${formId}`} onClick={(event) => {
+            event.preventDefault();
+            const target = document.getElementById(formId);
+            target?.scrollIntoView({ block: 'start' });
+            target?.querySelector('input')?.focus({ preventScroll: true });
+          }}>{submittedAt ? 'Update submission' : 'Go to form'}</a>}
+          {documentationUrl && <a className="submission-saved-link" href={documentationUrl} target="_blank" rel="noopener noreferrer">Open submitted documentation ↗</a>}
+        </div>
+      )}
+    </li>
   );
 }

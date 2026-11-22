@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { TeamData, AuthUser, DashboardTab } from '../types';
 import SponsorZone from './SponsorZone';
+import { formatEventTime, getSubmissionWindow } from '../submission-window';
 import SquadJourney from './SquadJourney';
 
 interface SquadHubProps {
@@ -12,6 +13,11 @@ interface SquadHubProps {
   onGoToTeam?: () => void;
   onGoToPayment?: () => void;
   onGoToDeliverables?: () => void;
+  eventStatus: string;
+  documentationStart: string | null;
+  documentationDeadline: string | null;
+  submissionStart: string | null;
+  submissionDeadline: string | null;
   feedbackEnabled?: boolean;
   apiBase: string;
   token?: string | null;
@@ -25,11 +31,21 @@ export default function SquadHub({
   onGoToTeam,
   onGoToPayment,
   onGoToDeliverables,
+  eventStatus,
+  documentationStart,
+  documentationDeadline,
+  submissionStart,
+  submissionDeadline,
   feedbackEnabled = false,
   apiBase,
   token,
   onTeamUpdated,
 }: SquadHubProps) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [feedbackQr, setFeedbackQr] = useState('');
   const feedbackUrl = team?.feedbackToken && typeof window !== 'undefined' ? `${window.location.origin}/feedback?team=${team.feedbackToken}` : '';
   useEffect(() => {
@@ -58,91 +74,9 @@ export default function SquadHub({
     return (
       <SponsorZone apiBase={apiBase}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{
-            background: '#FFFFFF',
-            border: '1px solid #CBD5E1',
-            borderRadius: '16px',
-            padding: '24px 28px',
-            boxShadow: '3px 3px 0 #0B0F19',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '14px' }}>
-              <div>
-                <span style={{
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: '11px',
-                  fontWeight: 800,
-                  color: '#FF5500',
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                  display: 'block',
-                  marginBottom: '4px',
-                }}>
-                  // SQUAD ONBOARDING
-                </span>
-                <h2 style={{
-                  fontFamily: "'Space Grotesk', 'Inter', sans-serif",
-                  fontSize: '20px',
-                  fontWeight: 800,
-                  margin: '0 0 4px',
-                  color: '#0B0F19',
-                  letterSpacing: '-0.02em',
-                }}>
-                  Register Your Squad to Unlock Full Workspace
-                </h2>
-                <p style={{ color: '#64748B', fontSize: '13px', margin: 0, maxWidth: '620px', lineHeight: 1.45 }}>
-                  Signed in as <strong>{user?.email}</strong>. Form your squad (solo or 2–5 members) to proceed to payment and unlock passes, Wi-Fi, and mentor assistance.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={onGoToRegister}
-                className="btn-builder-orange"
-                style={{
-                  padding: '9px 20px',
-                  fontSize: '13px',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  border: 'none',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                + Register Squad Now →
-              </button>
-            </div>
-
-            {/* Compact 1-line Roadmap Breadcrumb */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '9px 12px',
-              background: '#F8FAFC',
-              border: '1px solid #E2E8F0',
-              borderRadius: '8px',
-              fontSize: '11.5px',
-              color: '#475569',
-              flexWrap: 'wrap',
-            }}>
-              <span style={{ fontWeight: 800, color: '#C2410C', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#FF5500', display: 'inline-block' }}></span>
-                1. Register Squad (Current)
-              </span>
-              <span style={{ color: '#94A3B8' }}>➔</span>
-              <span style={{ color: '#64748B', fontWeight: 600 }}>2. Complete Payment (₹499 or ₹1,199)</span>
-              <span style={{ color: '#94A3B8' }}>➔</span>
-              <span style={{ color: '#94A3B8' }}>3. Full Event Access Unlocked 🔒</span>
-            </div>
-
-            {/* Subtle Teammate Note */}
-            <div style={{ marginTop: '12px', fontSize: '11.5px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>💡</span>
-              <span>
-                Joining a friend's squad? Enter their team code below, or ask the captain to add your email (<strong style={{ color: '#0B0F19' }}>{user?.email}</strong>) under Team details.
-              </span>
-            </div>
-          </div>
-          <TeamJoin apiBase={apiBase} token={token} user={user} onUpdated={onTeamUpdated} />
+          <NextStep title="Start a team" description="Create your team and add your teammates. You can also register on your own." action="Register a team" onAction={onGoToRegister} />
+          <TeamJoin apiBase={apiBase} token={token} user={user} onUpdated={onTeamUpdated}
+            defaultOpen={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('action') === 'join'} />
         </div>
       </SponsorZone>
     );
@@ -150,45 +84,41 @@ export default function SquadHub({
 
   const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in';
   const displayStatus = isConfirmed ? 'CONFIRMED' : 'PAYMENT PENDING';
+  const eventDay = ['DEVELOPMENT', 'EVALUATION', 'FINAL_JURY'].includes(eventStatus);
+  const finished = ['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus);
+  const open = (start: string | null, end: string | null) => getSubmissionWindow(start, end, now, finished) === 'Open';
+  const documentationDue = !(team.submissionProgress?.documentation || team.documentationSubmission)
+    && open(documentationStart, documentationDeadline);
+  const finalLinksDue = !(team.submissionProgress?.finalLinks || team.submission)
+    && open(submissionStart, submissionDeadline);
+  const nextStep: { title: string; description: string; action: string; tab: DashboardTab; deadline?: string | null } = !isConfirmed
+    ? { title: 'Confirm your team registration', description: 'Payment confirmation unlocks the event pass and participant tools.', action: 'Open payment status', tab: 'payment' }
+    : documentationDue
+      ? { title: 'Submit your documentation link', description: 'Any signed-in teammate can submit it for the team.', action: 'Open project submission', tab: 'deliverables', deadline: documentationDeadline }
+      : finalLinksDue
+        ? { title: 'Submit your final project links', description: 'Check what the jury needs for your project type.', action: 'Open project submission', tab: 'deliverables', deadline: submissionDeadline }
+        : finished
+          ? { title: 'Find your event credentials', description: 'Check which certificates and badges are available for you.', action: 'Open certificates and badges', tab: 'credentials' }
+          : !eventDay && team.captain.isMe && Boolean(team.pendingConfirmations)
+            ? { title: 'Share teammate confirmation links', description: 'Some teammates still need to confirm their participation.', action: 'Open team details', tab: 'team' }
+            : { title: 'Find your event pass', description: 'Check pass availability and open your QR code when it is issued.', action: 'Open entry pass', tab: 'checkinPass' };
+
   const trackLabel = 'Open Innovation';
 
   return (
     <SponsorZone apiBase={apiBase}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        {/* Payment Required Warning Banner when team is registered but payment not confirmed */}
-        {!isConfirmed && (
-          <div style={{
-            background: '#FFF7ED',
-            border: '1.5px solid #F97316',
-            borderRadius: '12px',
-            padding: '14px 18px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '12px',
-            boxShadow: '0 2px 4px rgba(249, 115, 22, 0.08)',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '20px' }}>⚠️</span>
-              <div>
-                <strong style={{ fontSize: '13.5px', color: '#9A3412', display: 'block' }}>
-                  Squad Registered — Payment Required for Full Access
-                </strong>
-                <span style={{ fontSize: '12px', color: '#C2410C' }}>
-                  Full workspace access (passes, meal tokens, campus Wi-Fi, and mentor tickets) unlocks only after payment is confirmed.
-                </span>
-              </div>
+        <NextStep {...nextStep} onAction={() => handleNavigateTab(nextStep.tab)} />
+        {eventDay && isConfirmed && (
+          <section className="dash-card squad-shortcuts" aria-label="Event day shortcuts">
+            <div className="squad-shortcut-actions">
+              {nextStep.tab !== 'checkinPass' && <button type="button" className="btn-builder-white" onClick={() => handleNavigateTab('checkinPass')}>Entry pass</button>}
+              <a className="btn-builder-white" href="/schedule/">Event schedule</a>
+              <button type="button" className="btn-builder-white" onClick={() => handleNavigateTab('network')}>Wi-Fi</button>
+              <button type="button" className="btn-builder-white" onClick={() => handleNavigateTab('mentorTickets')}>Ask a mentor</button>
+              <button type="button" className="btn-builder-white" onClick={() => handleNavigateTab('complaints')}>Get help or report a concern</button>
             </div>
-            <button
-              type="button"
-              onClick={() => handleNavigateTab('payment')}
-              className="btn-builder-orange"
-              style={{ padding: '8px 18px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer', border: 'none' }}
-            >
-              Complete Payment Now →
-            </button>
-          </div>
+          </section>
         )}
         {/* Squad Status Overview Card */}
         <div style={{
@@ -199,7 +129,7 @@ export default function SquadHub({
           boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.04)',
         }}>
           <div className="squad-status-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-            <div className="squad-status-info" style={{ flex: 1, minWidth: '260px' }}>
+            <div className="squad-status-info" style={{ flex: '1 1 260px', minWidth: 0 }}>
               <span style={{
                 fontFamily: "'JetBrains Mono', monospace",
                 fontSize: '10.5px',
@@ -309,5 +239,25 @@ export default function SquadHub({
         <SquadJourney team={team} onNavigateTab={handleNavigateTab} />
       </div>
     </SponsorZone>
+  );
+}
+
+function NextStep({ title, description, action, deadline, onAction }: {
+  title: string;
+  description: string;
+  action: string;
+  deadline?: string | null;
+  onAction: () => void;
+}) {
+  return (
+    <section className="dash-card squad-next-step" aria-labelledby="team-next-step">
+      <div>
+        <p className="dash-eyebrow">Next step</p>
+        <h2 id="team-next-step" className="dash-panel-title">{title}</h2>
+        <p className="dash-subtitle">{description}</p>
+        {deadline && <p className="dash-subtitle">Due <time dateTime={deadline}>{formatEventTime(deadline)}</time></p>}
+      </div>
+      <button className="btn-builder-orange" type="button" onClick={onAction}>{action}</button>
+    </section>
   );
 }

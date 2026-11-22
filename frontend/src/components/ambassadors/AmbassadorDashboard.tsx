@@ -84,17 +84,17 @@ export default function AmbassadorDashboard() {
         </div>
       ) : <>
         <section style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 14, padding: 20, marginBottom: 16 }}>
-          <div style={{ fontSize: 12, color: '#9A3412', fontWeight: 700 }}>YOUR REFERRAL CODE</div>
+          <div style={{ fontSize: 12, color: '#9A3412', fontWeight: 700 }}>Share your referral link</div>
           <code style={{ display: 'block', fontSize: 20, fontWeight: 800, margin: '6px 0 12px' }}>{data.referralCode}</code>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button type="button" onClick={copyLink} style={buttonStyle}>{copied ? 'Copied' : 'Copy link'}</button>
             <a href={buildWhatsAppShareUrl(data.referralLink)} target="_blank" rel="noopener noreferrer" style={{ ...buttonStyle, textDecoration: 'none', background: '#16A34A', color: '#FFFFFF', borderColor: '#16A34A' }}>Share on WhatsApp</a>
           </div>
           <div style={{ marginTop: 12, padding: 10, background: '#FFFFFF', borderRadius: 8, overflowWrap: 'anywhere', fontSize: 13 }}>{data.referralLink}</div>
+          <p role="status">{data.paidCount} referred {data.paidCount === 1 ? 'team has' : 'teams have'} completed payment. Referrals count once payment is confirmed.</p>
         </section>
 
         <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
-          <Metric label="Confirmed paid squads" value={data.paidCount} />
           <Metric label="Category rank" value={data.rank ? `#${data.rank}` : '—'} />
           <Metric label="Contest ends" value={data.contestEndAt ? new Date(data.contestEndAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not set'} />
         </section>

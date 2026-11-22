@@ -108,6 +108,8 @@ export interface TeamData {
   payment?: TeamPayment | null;
   submission?: TeamSubmission | null;
   documentationSubmission?: TeamDocumentationSubmission | null;
+  pendingConfirmations?: number;
+  submissionProgress?: { documentation: boolean; finalLinks: boolean };
   referralCode?: string;
   referralLink?: string;
   paidReferralCount?: number;

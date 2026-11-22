@@ -13,6 +13,17 @@ interface AuthPortalProps {
   initialMode?: 'login' | 'register' | 'forgot';
 }
 
+function getRequestedDestination() {
+  const redirect = new URLSearchParams(window.location.search).get('redirect');
+  if (!redirect) return null;
+  try {
+    const destination = new URL(redirect, window.location.origin);
+    return destination.origin === window.location.origin ? destination.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(() => {
     const requested = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('mode') : null;
@@ -129,10 +140,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
         participant: '/dashboard#squad',
         ambassador: '/ambassadors/me',
       };
-      // Honour explicit ?redirect= param (e.g. from /ambassadors/login → /login?redirect=/ambassadors/me)
-      const urlParams = new URLSearchParams(window.location.search);
-      const redirectOverride = urlParams.get('redirect');
-      const dest = redirectOverride || roleDestinations[role] || '/dashboard#squad';
+      const dest = getRequestedDestination() || roleDestinations[role] || '/dashboard#squad';
 
       setSuccessMsg(`Welcome back, ${data.user.fullName}! Redirecting to your dashboard...`);
       setTimeout(() => {
@@ -247,7 +255,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
         }
         setSuccessMsg(`Account created for ${data.user.fullName}! Initializing dashboard...`);
         setTimeout(() => {
-          window.location.href = '/dashboard#squad';
+          window.location.href = getRequestedDestination() || '/dashboard#squad';
         }, 700);
       } else {
         setEmailNotice({ kind: 'account-created', email: data.user?.email || email.trim() });

@@ -58,7 +58,7 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
     if (query.trim().length < 2) { setMessage('Enter a squad name, squad ID, lead email, or phone number.'); return; }
     setBusy(true); setMessage(''); setPaymentUrl(''); setPaymentRecipientNumber(''); setPaymentAmount(null); setPaymentExpiresAt('');
     try {
-      const response = await fetch(`${apiBase}/api/helpdesk/squads/search?q=${encodeURIComponent(query.trim())}`, { headers });
+      const response = await fetch(`${apiBase}/api/helpdesk/squads/search?q=${encodeURIComponent(query.trim().replace(/^team:/i, ''))}`, { headers });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Squad search failed.');
       setSquads(data.squads || []);
@@ -110,7 +110,7 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
   const whatsappHref = whatsappNumber && paymentUrl
     ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hello ${selected?.captain_name || 'Squad Lead'}, VAYUTHON support here. The ${selected?.team_name || 'squad'} registration has a pending balance of ${paymentAmount === null ? 'the amount shown on the payment page' : money(paymentAmount, paymentCurrency)}. Please pay securely using this link: ${paymentUrl}${paymentExpiresAt ? ` (link expires ${new Date(paymentExpiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST)` : ''}`)}`
     : '';
-  const hasPaid = payments.some((payment: any) => payment.status === 'success');
+  const hasPaid = ['confirmed', 'checked_in'].includes(selected?.status) || payments.some((payment: any) => payment.status === 'success');
   const activeOnline = payments.some((payment: any) => ['created', 'processing'].includes(payment.status) && ['razorpay', 'cashfree'].includes(payment.provider));
 
   return <div className="helpdesk-workspace">
@@ -119,7 +119,7 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
       <h1 className="dash-panel-title">Squad accounts &amp; payments</h1>
       <p className="dash-subtitle">Find a squad, review its registration and payment history, then contact the lead with a secure checkout link.</p>
       <form onSubmit={search} className="helpdesk-search">
-        <input className="form-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Squad name, VAYU ID, lead email, or phone" aria-label="Search squad accounts" />
+        <input className="form-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Squad name, ID, QR text, email, or phone" aria-label="Search squad accounts" />
         <button className="btn-builder-orange" type="submit" disabled={busy}>{busy ? 'Working…' : 'Find squad'}</button>
       </form>
       {squads.length > 1 && <div className="helpdesk-results" aria-label="Matching squads">{squads.map((squad) => <button key={squad.id} type="button" className="helpdesk-result" onClick={() => { setSelected(squad); setPaymentUrl(''); setPaymentRecipientNumber(''); setPaymentAmount(null); setPaymentExpiresAt(''); }}><strong>{squad.team_name}</strong><span>{squad.public_id || 'Squad'} · {squad.captain_name || 'No lead name'} · {squad.status}</span></button>)}</div>}
@@ -137,6 +137,9 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
           <div><span>Registration plan</span><strong>{String(selected.registration_plan || 'team_pass').replaceAll('_', ' ')}</strong></div>
           <div><span>Paid so far</span><strong>{money(selected.amount_paid || 0)}</strong></div>
         </div>
+        <p className="dash-subtitle">{hasPaid
+          ? selected.status === 'checked_in' ? 'This squad has checked in.' : 'Registration is confirmed. Direct the squad to check-in.'
+          : 'Review the payment options and payment history below.'}</p>
         {!!selected.participants?.length && <div className="helpdesk-roster"><h3>Registered participants</h3><div>{selected.participants.map((member: any) => <p key={member.id}><strong>{member.name}</strong><span>{member.is_captain ? 'Lead · ' : ''}{member.email || member.phone || 'No contact on file'}</span></p>)}</div></div>}
         {!hasPaid && <div className="helpdesk-actions">{gateways.length > 1 && <label>Gateway<select className="form-input" value={provider} onChange={(event) => setProvider(event.target.value as typeof provider)}>{gateways.map((gateway) => <option key={gateway} value={gateway}>{gateway === 'razorpay' ? 'Razorpay' : 'Cashfree'}</option>)}</select></label>}<button type="button" className="btn-builder-orange" onClick={createLink} disabled={busy || !gateways.length}>{!gateways.length ? 'Online checkout unavailable' : activeOnline ? 'Create link for pending payment' : 'Create payment link'}</button></div>}
       </section>
