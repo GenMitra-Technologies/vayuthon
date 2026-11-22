@@ -137,19 +137,16 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
             <span class="enroll-heading-event">VAYUTHON 2026</span>
             <span class="enroll-heading-description">Open Innovation Hackathon</span>
           </h1>
-          <p class="enroll-subtext">
-            Form squads of 1–5 builders, define your own problem, and upload your architecture brief. Open to any software, hardware, or hybrid solution.
-          </p>
+          <p class="enroll-team-size">Enter solo or in a team of up to 5 people.</p>
           <p data-registration-capacity hidden aria-live="polite" style="margin: 10px 0 0; font-size: 13px; font-weight: 800; color: #9A3412;"></p>
           <p data-completing-payment hidden aria-live="polite" style="margin: 6px 0 0; font-size: 12.5px; font-weight: 700; color: #D97706;"></p>
-          <p style="margin: 8px 0 0; font-size: 12px; font-weight: 700; color: #475569;">Your place is confirmed only after payment.</p>
         </div>
 
         <div class="enroll-col-countdown">
           <div class="countdown-tagline">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            <span id="registrationCountdownLabel">CLOSES IN</span>
+            <span id="registrationCountdownLabel">Registration open</span>
           </div>
+          <span class="countdown-schedule" id="registrationCountdownSchedule">Register by 15 December 2026</span>
           <div class="countdown-display-boxes" id="heroCountdownTimer">
             <div class="cd-digit-box">
               <span class="cd-num" id="cdDays">{initialDays}</span>
@@ -171,8 +168,10 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
               <span class="cd-unit">SECONDS</span>
             </div>
           </div>
-          <span class="countdown-schedule" id="registrationCountdownSchedule">Registration open, closes 15 Dec 2026</span>
-          <span class="countdown-sub" style="font-size: 11px; opacity: 0.8; display: block; margin-top: 3px;">Event starts 9 AM, 19 Dec</span>
+          <div class="countdown-sub">
+            <span>Hackathon starts</span>
+            <time datetime={eventData.dates.start}>19 December at 9 AM IST</time>
+          </div>
         </div>
 
         <div class="enroll-col-actions">
@@ -181,10 +180,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
             <span data-cfg="reg-cta-text">Register Squad</span>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
           </a>
-          <a href="#open-mandate" class="btn-builder-white" style="padding: 13px 20px; font-size: 13.5px;">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-            <span>Explore Open Innovation</span>
-          </a>
+          <p class="enroll-payment-note">Complete payment to confirm your team’s spot.</p>
         </div>
 
         <!-- Hidden hooks to retain full runtime-config compatibility -->
@@ -1080,10 +1076,13 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   .enroll-heading-event {
     margin-bottom: 4px;
   }
-  .enroll-subtext {
-    font-size: 13px;
+  .enroll-team-size,
+  .enroll-payment-note {
+    margin: 8px 0 4px;
     color: var(--text-body);
-    line-height: 1.45;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
   }
 
   /* Countdown Display */
@@ -1092,22 +1091,27 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     flex-direction: column;
     align-items: center;
     text-align: center;
+    padding: 12px 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
   }
   .countdown-tagline {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-family: var(--font-mono);
-    font-size: 10.5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    font-size: 12px;
     font-weight: 700;
-    color: var(--text-muted);
-    letter-spacing: 0.08em;
+    color: var(--text-main);
     margin-bottom: 8px;
   }
   .countdown-display-boxes {
     display: flex;
     align-items: center;
     gap: 6px;
+    margin-top: 8px;
   }
   .cd-digit-box {
     background: #F1F5F9;
@@ -1145,12 +1149,24 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     margin-top: -12px;
   }
   .countdown-schedule {
-    min-height: 15px;
-    margin-top: 7px;
-    font-size: 10px;
+    font-size: 13px;
     line-height: 1.35;
-    color: var(--text-muted);
-    font-family: var(--font-mono);
+    color: var(--text-main);
+    font-weight: 700;
+  }
+  .countdown-sub {
+    align-self: stretch;
+    display: grid;
+    gap: 2px;
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 12px;
+    color: var(--text-body);
+  }
+  .countdown-sub time {
+    color: var(--text-main);
+    font-size: 13px;
     font-weight: 700;
   }
 
@@ -1158,6 +1174,9 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+  .enroll-payment-note {
+    margin: -4px 0 0;
   }
   .enroll-col-actions a {
     width: 100%;
@@ -1484,7 +1503,8 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
       box-shadow: 4px 4px 0 var(--text-main);
     }
     .enroll-col-actions { grid-column: span 1; flex-direction: column; }
-    .cd-digit-box { min-width: 44px; padding: 6px 8px; }
+    .countdown-display-boxes { gap: 3px; }
+    .cd-digit-box { min-width: 44px; padding: 6px; }
     .cd-num { font-size: 15px; }
 
     .comparison-box { gap: 16px; }
@@ -1584,7 +1604,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     if (cdSeconds) cdSeconds.textContent = typeof seconds === 'number' ? String(seconds).padStart(2, '0') : seconds;
   }
 
-  function applyRegistrationCountdown(config: any) {
+  function applyRegistrationCountdown(config?: EventConfigResponse['config']) {
     if (registrationCountdownTimer) clearInterval(registrationCountdownTimer);
     registrationCountdownTimer = null;
 
@@ -1595,29 +1615,28 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
 
     if (config?.registrationCapacity?.full) {
       if (timer) timer.style.display = 'none';
-      if (label) label.textContent = 'REGISTRATION FULL';
-      if (schedule) schedule.textContent = 'Confirmed-squad limit reached';
+      if (label) label.textContent = 'Registration full';
+      if (schedule) schedule.textContent = 'All team spots are taken';
       return;
     }
 
     const state = getRegistrationCountdownState(
-      config?.status,
+      config ? config.status : eventData.registration.status,
       opensAtTarget,
-      config?.registrationCloseAt,
+      config ? config.registrationCloseAt : eventData.registration.closesAt,
     );
-    if (label) label.textContent = state.label;
+    if (label) {
+      label.textContent = {
+        closing: 'Registration open',
+        'opens-on': 'Registration opens',
+        'open-no-deadline': 'Registration open',
+        closed: 'Registration closed',
+      }[state.mode];
+    }
 
     if (state.mode !== 'closing' || !state.targetAt) {
       if (timer) timer.style.display = 'none';
-      if (state.mode === 'opens-on') {
-        if (schedule) schedule.textContent = `Opens ${state.display}`;
-      } else if (state.mode === 'open-no-deadline') {
-        if (schedule) schedule.textContent = 'Registration is open';
-      } else {
-        const deadlinePassed = state.display === 'Registration deadline has passed';
-        if (label && !deadlinePassed) label.textContent = 'REGISTRATION STATUS';
-        if (schedule) schedule.textContent = deadlinePassed ? state.display : 'Registration open, closes 15 Dec 2026';
-      }
+      if (schedule) schedule.textContent = state.display;
       return;
     }
 
@@ -1629,7 +1648,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
         if (registrationCountdownTimer) clearInterval(registrationCountdownTimer);
         registrationCountdownTimer = null;
         if (timer) timer.style.display = 'none';
-        if (label) label.textContent = 'REGISTRATION CLOSED';
+        if (label) label.textContent = 'Registration closed';
         if (schedule) schedule.textContent = 'Registration deadline has passed';
         updateRegistrationAlert(config);
         return;
@@ -1641,7 +1660,12 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
       setCountdownDigits(days, hours, minutes, seconds);
     };
 
-    if (schedule) schedule.textContent = 'Registration deadline';
+    if (schedule) {
+      const deadline = new Intl.DateTimeFormat('en-GB', {
+        day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata',
+      }).format(targetDate);
+      schedule.textContent = `Register by ${deadline}`;
+    }
     if (timer) timer.setAttribute('aria-label', 'Registration closes in');
     updateCountdown();
     if (targetDate > Date.now()) registrationCountdownTimer = setInterval(updateCountdown, 1000);
