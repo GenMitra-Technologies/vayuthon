@@ -966,8 +966,8 @@ footer.site-footer {
   }
 
   .footer-direct-contact {
-    gap: 5px;
-    padding: 14px 0 16px;
+    gap: 2px 10px;
+    padding: 12px 0 14px;
     border: 0;
     border-radius: 0;
     background: transparent;
@@ -982,7 +982,8 @@ footer.site-footer {
   }
 
   .footer-social-links {
-    margin-top: 3px;
+    gap: 6px;
+    margin-top: 2px;
   }
 
   .footer-grid-layout[data-enhanced] {
@@ -1053,7 +1054,7 @@ footer.site-footer {
   }
 }
 
-@media (min-width: 440px) and (max-width: 680px) {
+@media (min-width: 375px) and (max-width: 680px) {
   .footer-direct-contact {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -1067,6 +1068,7 @@ footer.site-footer {
   .footer-social-links {
     grid-column: 2;
     grid-row: 1 / 4;
+    flex-wrap: nowrap;
     margin: 0;
   }
 }
