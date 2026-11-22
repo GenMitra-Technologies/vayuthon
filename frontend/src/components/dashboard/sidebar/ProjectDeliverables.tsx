@@ -2,6 +2,41 @@ import { getSubmissionPath, getSubmissionRequirements, submissionFields, submiss
 import React, { useEffect, useState } from 'react';
 import type { TeamData, AuthUser } from '../types';
 
+const pathExamples = {
+  software: {
+    label: 'Software',
+    title: 'Campus Shuttle Tracker',
+    summary: 'A web app that shows live shuttle locations and predicts arrival times.',
+    stack: 'React, Node.js, PostgreSQL',
+    evidence: 'https://example.com/architecture-and-tests',
+    video: 'https://example.com/app-walkthrough',
+  },
+  hardware: {
+    label: 'Hardware',
+    title: 'Low-Cost Water Quality Monitor',
+    summary: 'A battery-powered prototype that measures water quality and displays readings on-device.',
+    stack: 'ESP32, turbidity sensor, KiCad',
+    evidence: 'https://example.com/prototype-cad-and-bom',
+    video: 'https://example.com/prototype-walkthrough',
+  },
+  hybrid: {
+    label: 'Hybrid (Software + Hardware)',
+    title: 'Smart Irrigation Controller',
+    summary: 'Soil sensors report to a dashboard that adjusts irrigation and shows water usage.',
+    stack: 'ESP32, MQTT, Python, React',
+    evidence: 'https://example.com/wiring-and-integration-tests',
+    video: 'https://example.com/hardware-software-demo',
+  },
+  deeptech_other: {
+    label: 'Other',
+    title: 'Battery Thermal Simulation',
+    summary: 'A simulation comparing two cooling designs under the same battery load.',
+    stack: 'Python, NumPy, OpenFOAM',
+    evidence: 'https://example.com/simulation-notebook',
+    video: 'https://example.com/experiment-walkthrough',
+  },
+};
+
 interface ProjectDeliverablesProps {
   user: AuthUser | null;
   team: TeamData | null;
@@ -59,6 +94,15 @@ export default function ProjectDeliverables({
 }: ProjectDeliverablesProps) {
   const path = getSubmissionPath(team?.solutionMedium);
   const requirements = getSubmissionRequirements(path);
+  const examples = pathExamples[path];
+  const artifactPlaceholders: Record<SubmissionField, string> = {
+    githubUrl: 'https://github.com/your-squad/your-project',
+    sourceArchiveUrl: 'https://example.com/project-source.zip',
+    liveDemoUrl: 'https://your-project.example.com',
+    demoVideoUrl: examples.video,
+    evidenceUrl: examples.evidence,
+    resultsSummary: 'Example: Over three trials, the new design lowered peak temperature by 4 °C.',
+  };
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -385,7 +429,7 @@ export default function ProjectDeliverables({
             {team.submission ? 'Update Project Deliverables' : 'Submit Project Deliverables'}
           </h3>
           <p style={{ fontSize: '12.5px', color: '#64748B', margin: 0 }}>
-            All fields are saved securely to your squad's profile and made accessible immediately to mentors and evaluation juries.
+            Submission path selected at registration: <strong>{examples.label}</strong>. Share links your mentors and judges can open.
           </p>
         </div>
 
@@ -402,7 +446,7 @@ export default function ProjectDeliverables({
               maxLength={150}
               value={subTitle}
               onChange={(e) => setSubTitle(e.target.value)}
-              placeholder="e.g. AeroTelemetry: Real-time Agricultural Drone Mesh"
+              placeholder={`e.g. ${examples.title}`}
               style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
             />
           </div>
@@ -418,7 +462,7 @@ export default function ProjectDeliverables({
               rows={4}
               value={subSummary}
               onChange={(e) => setSubSummary(e.target.value)}
-              placeholder="Describe what your squad built during the sprint, how the architecture operates, key technical innovations, and real-world impact..."
+              placeholder={`e.g. ${examples.summary}`}
               style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px', fontFamily: 'inherit', boxSizing: 'border-box', resize: 'vertical' }}
             />
           </div>
@@ -445,6 +489,7 @@ export default function ProjectDeliverables({
                 id: `submission-${field}`,
                 className: 'form-input',
                 required,
+                placeholder: artifactPlaceholders[field],
                 value: submissionArtifacts[field] || '',
                 'aria-describedby': `submission-${field}-hint`,
               };
@@ -466,7 +511,7 @@ export default function ProjectDeliverables({
                 type="text"
                 value={subTechStack}
                 onChange={(e) => setSubTechStack(e.target.value)}
-                placeholder="React, Astro, ESP32, Python, PyTorch, LoRa"
+                placeholder={examples.stack}
                 style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }}
               />
               <span style={{ fontSize: '10px', color: '#64748B', marginTop: '3px', display: 'block' }}>
