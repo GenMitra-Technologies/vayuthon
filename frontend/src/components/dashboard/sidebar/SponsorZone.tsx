@@ -3,6 +3,14 @@ import React, { type ReactNode, useEffect, useMemo, useState } from 'react';
 interface Sponsor { id: string; name: string; tier: string; category?: string; subtitle?: string; logo_url?: string | null; website_url?: string | null; display_order?: number; is_featured?: boolean; featured_message?: string; banner_url?: string | null; offer_url?: string | null; offer_label?: string | null; offer_description?: string | null; offer_instructions?: string | null; }
 const safeUrl = (value?: string | null) => { if (!value || typeof window === 'undefined') return null; try { const url = new URL(value, window.location.origin); return url.protocol === 'https:' || (url.origin === window.location.origin && value.startsWith('/')) ? url.href : null; } catch { return null; } };
 
+function partnerLabel(sponsor: Sponsor) {
+  if (sponsor.is_featured) return 'Featured partner';
+  const tier = sponsor.tier?.trim();
+  if (!tier) return 'Partner';
+  const label = tier[0].toUpperCase() + tier.slice(1);
+  return /\bpartner$/i.test(tier) ? label : `${label} partner`;
+}
+
 export default function SponsorZone({ apiBase, children }: { apiBase: string; children?: ReactNode }) {
   const [sponsors, setSponsors] = useState<Sponsor[] | null>(null);
   useEffect(() => { let active = true; fetch(`${apiBase}/api/content/sponsors`, { cache: 'no-cache' }).then(async (response) => { if (!response.ok) throw new Error(); const data = await response.json(); if (active && data.success && Array.isArray(data.sponsors)) setSponsors(data.sponsors); }).catch(() => { if (active) setSponsors([]); }); return () => { active = false; }; }, [apiBase]);
@@ -23,7 +31,7 @@ export default function SponsorZone({ apiBase, children }: { apiBase: string; ch
         </section>
       </div>
       <aside className="sponsor-partner-rail" aria-label="Sponsor highlights">
-        {railSponsors.map((sponsor) => <article className="sponsor-rail-card" key={sponsor.id}><div className="sponsor-rail-heading"><span>{sponsor.is_featured ? 'Featured partner' : `${sponsor.tier} partner`}</span><em>SPONSORED</em></div>{logo(sponsor, 'sponsor-rail-logo')}<h2>{sponsor.name}</h2><p>{sponsor.featured_message || sponsor.offer_description || sponsor.subtitle || 'Supporting VAYUTHON participants.'}</p>{safeUrl(sponsor.offer_url || sponsor.website_url) && <a href={safeUrl(sponsor.offer_url || sponsor.website_url)!} target="_blank" rel="noopener noreferrer">{sponsor.offer_label || 'Explore benefits'} ↗</a>}</article>)}
+        {railSponsors.map((sponsor) => <article className="sponsor-rail-card" key={sponsor.id}><div className="sponsor-rail-heading"><span>{partnerLabel(sponsor)}</span><em>SPONSORED</em></div>{logo(sponsor, 'sponsor-rail-logo')}<h2>{sponsor.name}</h2><p>{sponsor.featured_message || sponsor.offer_description || sponsor.subtitle || 'Supporting VAYUTHON participants.'}</p>{safeUrl(sponsor.offer_url || sponsor.website_url) && <a href={safeUrl(sponsor.offer_url || sponsor.website_url)!} target="_blank" rel="noopener noreferrer">{sponsor.offer_label || 'Explore benefits'} ↗</a>}</article>)}
       </aside>
     </div>
   </section>;
