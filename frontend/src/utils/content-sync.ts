@@ -265,11 +265,14 @@ export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
       const tierLabel = s.subtitle || s.category || s.tier || 'Partner';
       const isVenueOrAcademic = (s.tier && s.tier.toLowerCase() === 'partner') || (s.category && s.category.toLowerCase().includes('venue'));
       const fallbackIcon = isVenueOrAcademic ? '🏛️' : '🤝';
+      const initials = String(s.name || '').trim().split(/\s+/).slice(0, 2)
+        .map((word) => word.charAt(0)).join('').toUpperCase() || fallbackIcon;
 
       singleSponsorSet += `
         <div class="sponsor-card">
-          <div class="sponsor-logo-box">
-            ${s.logo_url ? `<img src="${escapeHtml(s.logo_url)}" alt="${escapeHtml(s.name)}" style="max-height: 22px; max-width: 22px; object-fit: contain;" />` : `<span>${fallbackIcon}</span>`}
+          <div class="sponsor-logo-box" aria-hidden="true">
+            ${s.logo_url ? `<img src="${escapeHtml(s.logo_url)}" alt="" decoding="async" style="max-height: var(--sponsor-logo-height, 22px); max-width: var(--sponsor-logo-width, 22px);" />` : ''}
+            <span class="sponsor-logo-fallback"${s.logo_url ? ' hidden' : ''}>${escapeHtml(initials)}</span>
           </div>
           <div class="sponsor-info">
             <span class="sponsor-name">${escapeHtml(s.name)}</span>
@@ -292,6 +295,14 @@ export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
       const partnershipCards = includePartnershipCategories ? track.dataset.partnershipCards : '';
       const visibleCards = sponsorCards + partnershipCards;
       track.innerHTML = visibleCards + visibleCards;
+      track.querySelectorAll('img').forEach((logo) => {
+        const showFallback = () => {
+          logo.hidden = true;
+          logo.nextElementSibling?.removeAttribute('hidden');
+        };
+        logo.addEventListener('error', showFallback, { once: true });
+        if (logo.complete && !logo.naturalWidth) showFallback();
+      });
     });
   } catch {
     marqueeWrappers.forEach((w) => { w.style.display = 'none'; });

@@ -487,7 +487,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     </div>
   </section>
 
-  <!-- Sponsors & Partner Ecosystem Showcase (Smooth Scrolling Carousel) -->
+  <!-- Sponsors & Partner Ecosystem Showcase -->
   <section id="sponsors-showcase" class="sponsors-section">
     <div class="container">
       <div class="section-head" style="text-align: center; margin-bottom: 24px;">
@@ -503,7 +503,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     </div>
 
     <!-- Dual Scrolling Carousel Marquee (Only shown when sponsors or partners are added) -->
-    <div class="sponsors-showcase-wrapper" style="display: none;">
+    <div class="sponsors-showcase-wrapper home-sponsor-marquee" style="display: none;">
       <!-- Row 1: Leftward Scroll -->
       <div class="sponsors-marquee-container" aria-label="Partnership Tracks Row 1">
         <div class="sponsors-marquee-track track-left">
@@ -773,6 +773,37 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   /* ==========================================================================
      Hero Section: Scrolling Banner Placeholder & Enrollment Countdown Strip
      ========================================================================== */
+  .home-sponsor-marquee {
+    --sponsor-logo-width: 112px;
+    --sponsor-logo-height: 58px;
+  }
+
+  .home-sponsor-marquee :global(.sponsors-marquee-track) {
+    animation-duration: 60s;
+  }
+
+  .home-sponsor-marquee :global(.sponsor-logo-box) {
+    width: calc(var(--sponsor-logo-width) + 12px);
+    height: calc(var(--sponsor-logo-height) + 12px);
+    background: #fff;
+  }
+
+  .home-sponsor-marquee :global(.sponsor-card) {
+    gap: 12px;
+  }
+
+  .home-sponsor-marquee :global(.sponsor-info) {
+    max-width: 155px;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 600px) {
+    .home-sponsor-marquee {
+      --sponsor-logo-width: 88px;
+      --sponsor-logo-height: 48px;
+    }
+  }
+
   .hero-banner-section {
     padding: 24px 0 36px;
     position: relative;
