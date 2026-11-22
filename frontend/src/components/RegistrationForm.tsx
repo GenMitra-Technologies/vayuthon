@@ -1,6 +1,6 @@
 import { capacityMessage, CAPACITY_FULL_MESSAGE, type RegistrationCapacity } from '../../../shared/registration-capacity';
 import { allChoices, type ConsentChoices } from '../../../shared/consent';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import type {
   Participant,
   SolutionMedium,
@@ -228,6 +228,13 @@ export default function RegistrationForm({
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const fieldPrefix = useId();
+  const [errorField, setErrorField] = useState<string | null>(null);
+  const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (errorMsg) errorSummaryRef.current?.focus();
+  }, [errorMsg]);
   const [successData, setSuccessData] = useState<RegistrationSuccessData | null>(null);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
 
@@ -266,19 +273,23 @@ export default function RegistrationForm({
 
   const validateStep1 = () => {
     setErrorMsg(null);
+    setErrorField(null);
     const teamRes = validateTeamName(teamName);
     if (!teamRes.valid) {
+      setErrorField(`${fieldPrefix}-team-name`);
       setErrorMsg(teamRes.error || 'Invalid Squad Name.');
       return false;
     }
 
     const problemRes = validateProblemTitle(problemTitle);
     if (!problemRes.valid) {
+      setErrorField(`${fieldPrefix}-problem-title`);
       setErrorMsg(problemRes.error || 'Invalid Problem Statement.');
       return false;
     }
 
     if ((solutionMedium === 'hardware' || solutionMedium === 'hybrid') && hardwareDetails.trim().length > 1000) {
+      setErrorField(`${fieldPrefix}-hardware-details`);
       setErrorMsg('Hardware safety notes cannot exceed 1000 characters.');
       return false;
     }
@@ -288,8 +299,10 @@ export default function RegistrationForm({
 
   const validateStep2 = () => {
     setErrorMsg(null);
+    setErrorField(null);
     const rosterRes = validateSquadRoster(participants);
     if (!rosterRes.valid) {
+      setErrorField(`${fieldPrefix}-roster`);
       setErrorMsg(rosterRes.error || 'Invalid squad member details.');
       return false;
     }
@@ -445,6 +458,7 @@ export default function RegistrationForm({
     if (!successData?.payment) return;
     setVerifyingPayment(true);
     setErrorMsg(null);
+    setCheckoutNotice(null);
 
     try {
       const apiBase =
@@ -479,7 +493,10 @@ export default function RegistrationForm({
             phone: participants[0]?.phone,
           },
         });
-        if (!checkoutResult) return;
+        if (!checkoutResult) {
+          setCheckoutNotice('Checkout closed. Your registration is still saved and payment is pending.');
+          return;
+        }
         if (checkoutResult.razorpay_order_id !== orderId) throw new Error('Razorpay returned an unexpected order. Payment was not confirmed.');
         paymentId = checkoutResult.razorpay_payment_id;
         signature = checkoutResult.razorpay_signature;
@@ -501,7 +518,10 @@ export default function RegistrationForm({
 
         // Closing the modal or an incomplete attempt is not a successful
         // payment. Leave the squad pending and let the captain retry safely.
-        if (!checkoutResult.paymentDetails) return;
+        if (!checkoutResult.paymentDetails) {
+          setCheckoutNotice('Checkout closed. Your registration is still saved. Check your payment status if you already paid.');
+          return;
+        }
       }
 
       const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
@@ -542,6 +562,7 @@ export default function RegistrationForm({
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Payment processing error.');
+      setCheckoutNotice('Your registration is saved. If you completed payment, check its status before trying again.');
     } finally {
       setVerifyingPayment(false);
     }
@@ -585,6 +606,8 @@ export default function RegistrationForm({
         teamName={teamName}
         isInsideDashboard={isInsideDashboard}
         verifyingPayment={verifyingPayment}
+        paymentError={errorMsg}
+        checkoutNotice={checkoutNotice}
         onLaunchPayment={handleLaunchPayment}
         onSuccess={onSuccess}
         blockedAtCheckout={blockedAtCheckout}
@@ -690,7 +713,7 @@ export default function RegistrationForm({
       />
 
       {errorMsg && (
-        <div className="reg-error-box">
+        <div className="reg-error-box" ref={errorSummaryRef} tabIndex={-1} role="alert">
           <span
             style={{
               background: '#FEE2E2',
@@ -709,12 +732,21 @@ export default function RegistrationForm({
           >
             !
           </span>
-          <span>{errorMsg}</span>
+          <div>
+            <span>{errorMsg}</span>
+            {errorField && (
+              <>{' '}<a href={`#${errorField}`} onClick={(event) => {
+                event.preventDefault();
+                document.getElementById(errorField)?.focus();
+              }}>Go to field</a></>
+            )}
+          </div>
         </div>
       )}
 
       {currentStep === 1 && (
         <Step1Identity
+          fieldPrefix={fieldPrefix}
           plan={plan}
           setPlan={setPlan}
           teamName={teamName}
@@ -737,6 +769,7 @@ export default function RegistrationForm({
 
       {currentStep === 2 && (
         <Step2Roster
+          sectionId={`${fieldPrefix}-roster`}
           participants={participants}
           addParticipant={addParticipant}
           removeParticipant={removeParticipant}

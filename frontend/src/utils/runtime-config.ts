@@ -41,6 +41,10 @@ export interface EventConfigData {
   status?: string;
   currentPhase?: string;
   timezone?: string;
+  liveStreamStatus?: string | null;
+  liveStreamUrl?: string | null;
+  live_stream_status?: string | null;
+  live_stream_url?: string | null;
   eventDate?: string;
   eventDateDisplay?: string;
   durationHours?: number;

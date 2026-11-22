@@ -1,49 +1,53 @@
-import EventFeedbackForm from './EventFeedbackForm';
 import { readSubmissionArtifacts, validateSubmissionArtifacts, type SubmissionArtifacts } from '../../../shared/submission-paths';
 import type { JudgeDrafts, JudgeSaveInput, JudgeSaveResult } from '../utils/judge-scorecard';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { validateProjectSubmission } from '../utils/validations';
-import RegistrationForm from './RegistrationForm';
 import type {
   AuthUser,
   TeamData,
   DashboardTab,
   AdminSubView,
+  AdminRegistrationSummary,
   StatusNotification,
   MentorTeam,
   VolunteerParticipant,
 } from './dashboard/types';
 import DashboardSidebar from './dashboard/DashboardSidebar';
-import SquadHub from './dashboard/sidebar/SquadHub';
-import SquadReferralsWorkspace from './dashboard/sidebar/SquadReferralsWorkspace';
-import TeamWorkspace from './dashboard/sidebar/TeamWorkspace';
-import PaymentWorkspace from './dashboard/sidebar/PaymentWorkspace';
-import ProjectDeliverables from './dashboard/sidebar/ProjectDeliverables';
-import JudgeSuite from './dashboard/sidebar/JudgeSuite';
-import MentorDesk from './dashboard/sidebar/MentorDesk';
-import VolunteerOps from './dashboard/sidebar/VolunteerOps';
-import VolunteerScanner from './dashboard/sidebar/VolunteerScanner';
-import VisitorVerificationDesk from './dashboard/sidebar/VisitorVerificationDesk';
-import CoordinatorDesk from './dashboard/sidebar/CoordinatorDesk';
-import CoordinatorContentDesk from './dashboard/sidebar/CoordinatorContentDesk';
-import AdminPanel from './dashboard/sidebar/AdminPanel';
-import CheckInPass from './dashboard/sidebar/CheckInPass';
-import NetworkWorkspace from './dashboard/sidebar/NetworkWorkspace';
-import SquadPresentationView from './dashboard/sidebar/SquadPresentationView';
-import JudgeDeliberationView from './dashboard/sidebar/JudgeDeliberationView';
-import ParticipantHelpDeskView from './dashboard/sidebar/ParticipantHelpDeskView';
-import ParticipantCredentialsView from './dashboard/sidebar/ParticipantCredentialsView';
-import SquadComplaintsView from './dashboard/sidebar/SquadComplaintsView';
-import StaffOverview from './dashboard/sidebar/StaffOverview';
-import OnboarderDesk from './dashboard/sidebar/OnboarderDesk';
-import OnboarderOverview from './dashboard/sidebar/OnboarderOverview';
-import OnboarderPaymentDesk from './dashboard/sidebar/OnboarderPaymentDesk';
-import HelpdeskWorkspace from './dashboard/sidebar/HelpdeskWorkspace';
-import VisitorDesk from './dashboard/sidebar/VisitorDesk';
-import { OnboarderVisitorCollections, OnboarderVisitorList } from './dashboard/sidebar/VisitorReports';
-import ProfileWorkspace from './dashboard/sidebar/ProfileWorkspace';
-import MyPrivacy from './privacy/MyPrivacy';
+import WorkspaceBoundary from './dashboard/WorkspaceBoundary';
 import './dashboard/dashboard.css';
+
+const EventFeedbackForm = lazy(() => import('./EventFeedbackForm'));
+const RegistrationForm = lazy(() => import('./RegistrationForm'));
+const SquadHub = lazy(() => import('./dashboard/sidebar/SquadHub'));
+const SquadReferralsWorkspace = lazy(() => import('./dashboard/sidebar/SquadReferralsWorkspace'));
+const TeamWorkspace = lazy(() => import('./dashboard/sidebar/TeamWorkspace'));
+const PaymentWorkspace = lazy(() => import('./dashboard/sidebar/PaymentWorkspace'));
+const ProjectDeliverables = lazy(() => import('./dashboard/sidebar/ProjectDeliverables'));
+const JudgeSuite = lazy(() => import('./dashboard/sidebar/JudgeSuite'));
+const MentorDesk = lazy(() => import('./dashboard/sidebar/MentorDesk'));
+const VolunteerOps = lazy(() => import('./dashboard/sidebar/VolunteerOps'));
+const VolunteerScanner = lazy(() => import('./dashboard/sidebar/VolunteerScanner'));
+const VisitorVerificationDesk = lazy(() => import('./dashboard/sidebar/VisitorVerificationDesk'));
+const CoordinatorDesk = lazy(() => import('./dashboard/sidebar/CoordinatorDesk'));
+const CoordinatorContentDesk = lazy(() => import('./dashboard/sidebar/CoordinatorContentDesk'));
+const AdminPanel = lazy(() => import('./dashboard/sidebar/AdminPanel'));
+const CheckInPass = lazy(() => import('./dashboard/sidebar/CheckInPass'));
+const NetworkWorkspace = lazy(() => import('./dashboard/sidebar/NetworkWorkspace'));
+const SquadPresentationView = lazy(() => import('./dashboard/sidebar/SquadPresentationView'));
+const JudgeDeliberationView = lazy(() => import('./dashboard/sidebar/JudgeDeliberationView'));
+const ParticipantHelpDeskView = lazy(() => import('./dashboard/sidebar/ParticipantHelpDeskView'));
+const ParticipantCredentialsView = lazy(() => import('./dashboard/sidebar/ParticipantCredentialsView'));
+const SquadComplaintsView = lazy(() => import('./dashboard/sidebar/SquadComplaintsView'));
+const StaffOverview = lazy(() => import('./dashboard/sidebar/StaffOverview'));
+const OnboarderDesk = lazy(() => import('./dashboard/sidebar/OnboarderDesk'));
+const OnboarderOverview = lazy(() => import('./dashboard/sidebar/OnboarderOverview'));
+const OnboarderPaymentDesk = lazy(() => import('./dashboard/sidebar/OnboarderPaymentDesk'));
+const HelpdeskWorkspace = lazy(() => import('./dashboard/sidebar/HelpdeskWorkspace'));
+const VisitorDesk = lazy(() => import('./dashboard/sidebar/VisitorDesk'));
+const ProfileWorkspace = lazy(() => import('./dashboard/sidebar/ProfileWorkspace'));
+const MyPrivacy = lazy(() => import('./privacy/MyPrivacy'));
+const OnboarderVisitorCollections = lazy(() => import('./dashboard/sidebar/VisitorReports').then((module) => ({ default: module.OnboarderVisitorCollections })));
+const OnboarderVisitorList = lazy(() => import('./dashboard/sidebar/VisitorReports').then((module) => ({ default: module.OnboarderVisitorList })));
 
 const ALL_DASHBOARD_TABS: DashboardTab[] = [
   'admin',
@@ -208,6 +212,7 @@ export default function DashboardApp() {
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
   const [loading, setLoading] = useState(true);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [team, setTeam] = useState<TeamData | null>(null);
   const [profileComplete, setProfileComplete] = useState(false);
   const [profileCompletionLoading, setProfileCompletionLoading] = useState(true);
@@ -223,6 +228,14 @@ export default function DashboardApp() {
   const [volunteerSummary, setVolunteerSummary] = useState({ totalParticipants: 0, checkedInCount: 0, pendingCount: 0 });
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
   const [adminRegistrations, setAdminRegistrations] = useState<any[]>([]);
+  const [adminOverview, setAdminOverview] = useState<{
+    teams: typeof adminRegistrations;
+    users: typeof adminUsers;
+    summary: AdminRegistrationSummary;
+    totalUsers: number;
+  } | null>(null);
+  const [adminRequest, setAdminRequest] = useState<{ view: AdminSubView; status: 'loading' | 'ready' | 'error' } | null>(null);
+  const [adminRefresh, setAdminRefresh] = useState(0);
   const [adminSubView, setAdminSubView] = useState<AdminSubView>(() => {
     if (typeof window === 'undefined') return 'dashboard';
     try {
@@ -288,7 +301,7 @@ export default function DashboardApp() {
 
     if (!storedToken) {
       const { pathname, search, hash } = window.location;
-      window.location.href = `/login?redirect=${encodeURIComponent(pathname + search + hash)}`;
+      window.location.href = `/login/?redirect=${encodeURIComponent(pathname + search + hash)}`;
       return;
     }
 
@@ -429,11 +442,27 @@ export default function DashboardApp() {
   }, [loading, team, activeTab, user?.role]);
 
   const fetchMe = async (authToken: string) => {
+    setLoading(true);
+    setSessionUnavailable(false);
     try {
       const res = await fetch(`${apiBase}/api/auth/me`, {
+        signal: AbortSignal.timeout(10000),
         headers: { Authorization: `Bearer ${authToken}` },
       });
-      if (!res.ok) throw new Error('Session invalid');
+      if (res.status === 401) {
+        localStorage.removeItem('vayuthon_token');
+        localStorage.removeItem('vayuthon_user');
+        for (let index = sessionStorage.length - 1; index >= 0; index--) {
+          const key = sessionStorage.key(index);
+          if (key?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(key);
+        }
+        const { pathname, search, hash } = window.location;
+        setToken(null);
+        setUser(null);
+        window.location.replace(`/login/?redirect=${encodeURIComponent(pathname + search + hash)}`);
+        return;
+      }
+      if (!res.ok) throw new Error('Unable to verify session');
       const data = await res.json();
       const confirmedUser: AuthUser = data.user;
       currentRoleRef.current = confirmedUser.role;
@@ -490,13 +519,8 @@ export default function DashboardApp() {
           setCoordinatorCapabilities({ canManageOperations: true, canManageContent: false });
         }
       }
-    } catch (e) {
-      localStorage.removeItem('vayuthon_token');
-      for (let queueIndex = sessionStorage.length - 1; queueIndex >= 0; queueIndex--) { const queueName = sessionStorage.key(queueIndex); if (queueName?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(queueName); }
-      localStorage.removeItem('vayuthon_user');
-      window.location.href = window.location.hash === '#eventFeedback'
-        ? '/login?redirect=%2Fdashboard%2F%23eventFeedback'
-        : '/login';
+    } catch {
+      setSessionUnavailable(true);
     } finally {
       setLoading(false);
     }
@@ -546,7 +570,7 @@ export default function DashboardApp() {
       } else if (scope === 'payment') {
         return false;
       } else if (scope === 'submission') {
-        if (res.status === 401 || res.status === 403) {
+        if (res.status === 401) {
           setSubmissionLoadError('Your session could not access project submissions. Sign in again and reopen this page.');
         } else if (res.status === 404) {
           setSubmissionLoadError('No team submission record was found for your account. Check your team registration and try again.');
@@ -594,14 +618,50 @@ export default function DashboardApp() {
   }, [activeTab, token, user?.role, judgeTeams.length, mentorTeams.length, volunteerParticipants.length]);
 
   useEffect(() => {
-    if (!token || !isAdminRole(user?.role) || activeTab !== 'admin') return;
-    if ((adminSubView === 'squads' || adminSubView === 'users') && adminRegistrations.length === 0) {
-      fetchAdminRegistrations(token);
-    }
-    if (user?.role === 'super_admin' && adminSubView === 'users' && adminUsers.length === 0) {
-      fetchAdminUsers(token);
-    }
-  }, [activeTab, adminSubView, token, user?.role]);
+    if (loading || sessionUnavailable || !token || !isAdminRole(user?.role) || activeTab !== 'admin') return;
+    if (adminSubView !== 'dashboard' && adminSubView !== 'squads' && adminSubView !== 'users') return;
+    if (adminSubView === 'users' && user?.role !== 'super_admin') return;
+
+    const controller = new AbortController();
+    const request = async (path: string) => {
+      const response = await fetch(`${apiBase}/api/admin/${path}`, {
+        signal: controller.signal,
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error('Unable to load admin data');
+      return response.json();
+    };
+
+    setAdminRequest({ view: adminSubView, status: 'loading' });
+    const load = async () => {
+      if (adminSubView === 'dashboard') {
+        const [registrations, accounts] = await Promise.all([
+          request('registrations?view=overview'),
+          user?.role === 'super_admin' ? request('users?view=overview') : null,
+        ]);
+        if (controller.signal.aborted) return;
+        setAdminOverview({
+          teams: registrations.teams,
+          summary: registrations.summary,
+          users: accounts?.users ?? [],
+          totalUsers: accounts?.totalUsers ?? 0,
+        });
+      } else {
+        const [registrations, accounts] = await Promise.all([
+          request('registrations'),
+          adminSubView === 'users' ? request('users') : null,
+        ]);
+        if (controller.signal.aborted) return;
+        setAdminRegistrations(registrations.teams);
+        if (accounts) setAdminUsers(accounts.users);
+      }
+      setAdminRequest({ view: adminSubView, status: 'ready' });
+    };
+    void load().catch(() => {
+      if (!controller.signal.aborted) setAdminRequest({ view: adminSubView, status: 'error' });
+    });
+    return () => controller.abort();
+  }, [activeTab, adminSubView, adminRefresh, apiBase, loading, sessionUnavailable, token, user?.role]);
 
   const fetchJudgeTeams = async (authToken: string) => {
     try {
@@ -628,30 +688,6 @@ export default function DashboardApp() {
         const data = await res.json();
         setJudgeStageOpen(data.stageOpen !== false);
         setJudgeAssignmentCount(data.totalTeams || 0);
-      }
-    } catch (e) { }
-  };
-
-  const fetchAdminUsers = async (authToken: string) => {
-    try {
-      const res = await fetch(`${apiBase}/api/admin/users`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setAdminUsers(data.users || []);
-      }
-    } catch (e) { }
-  };
-
-  const fetchAdminRegistrations = async (authToken: string) => {
-    try {
-      const res = await fetch(`${apiBase}/api/admin/registrations`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setAdminRegistrations(data.teams || []);
       }
     } catch (e) { }
   };
@@ -839,7 +875,7 @@ export default function DashboardApp() {
 
       if (res.ok) {
         setStatusMsg({ type: 'success', text: `Role updated to ${newRole}` });
-        fetchAdminUsers(token);
+        setAdminRefresh((version) => version + 1);
       }
     } catch (e) { }
   };
@@ -868,7 +904,17 @@ export default function DashboardApp() {
   const blurDashboardContent = showProfileReminder && activeTab !== 'profile' && activeTab !== 'eventFeedback';
   const effectiveTab = activeTab;
 
-  if (loading) {
+  if (sessionUnavailable) {
+    return (
+      <section className="dash-card">
+        <h1>Couldn’t connect to your workspace</h1>
+        <p role="status">Your session is still saved. Try again when your connection is available.</p>
+        <button type="button" className="btn-builder-orange" onClick={() => { if (token) void fetchMe(token); }}>Try again</button>
+      </section>
+    );
+  }
+
+  if (loading || !token) {
     return (
       <div style={{ textAlign: 'center', padding: '80px 20px', fontFamily: "'JetBrains Mono', monospace" }}>
         <div style={{ fontSize: '16px', fontWeight: 700, color: '#0B0F19' }}>INITIALIZING VAYUTHON PORTAL...</div>
@@ -920,12 +966,14 @@ export default function DashboardApp() {
           onLogout={handleLogout}
           adminSubView={adminSubView}
           setAdminSubView={setAdminSubView}
-          adminRegistrationCount={adminRegistrations.length}
-          adminUserCount={adminUsers.length}
+          adminRegistrationCount={adminOverview?.summary.totalSquads ?? adminRegistrations.length}
+          adminUserCount={adminOverview?.totalUsers ?? adminUsers.length}
         />
 
         {/* Right Main Area */}
         <main className="dash-main-area">
+          <WorkspaceBoundary workspace={effectiveTab === 'admin' ? `admin:${adminSubView}` : effectiveTab}>
+          <Suspense fallback={<p className="workspace-loading" role="status">Loading workspace…</p>}>
           {!alertDismissed && urgentAlert && user && !isAdminRole(user.role) && activeTab !== 'admin' && (
             <div style={{
               padding: '12px 18px',
@@ -1332,15 +1380,16 @@ export default function DashboardApp() {
           {/* SIDEBAR VIEW 6: ADMIN PANEL & OPERATIONS CONSOLE (Admin & Super Admin) */}
           {effectiveTab === 'admin' && isAdminRole(user?.role) && (
             <AdminPanel
-              adminUsers={adminUsers}
-              adminRegistrations={adminRegistrations}
+              adminUsers={adminSubView === 'dashboard' ? adminOverview?.users ?? [] : adminUsers}
+              adminRegistrations={adminSubView === 'dashboard' ? adminOverview?.teams ?? [] : adminRegistrations}
+              registrationSummary={adminSubView === 'dashboard' ? adminOverview?.summary : undefined}
+              totalUserCount={adminOverview?.totalUsers}
+              dataStatus={adminSubView === 'dashboard' || adminSubView === 'squads' || (adminSubView === 'users' && user?.role === 'super_admin')
+                ? adminRequest?.view === adminSubView ? adminRequest.status : 'loading'
+                : 'ready'}
               userRole={user?.role}
               onRoleChange={handleRoleChange}
-              onRefresh={() => {
-                if (!token) return;
-                if (user?.role === 'super_admin' && adminSubView === 'users') fetchAdminUsers(token);
-                if (adminSubView === 'squads') fetchAdminRegistrations(token);
-              }}
+              onRefresh={() => setAdminRefresh((version) => version + 1)}
               token={token}
               activeSubView={adminSubView}
               setActiveSubView={setAdminSubView}
@@ -1408,6 +1457,8 @@ export default function DashboardApp() {
               </div>
             )}
           </div>
+          </Suspense>
+          </WorkspaceBoundary>
         </main>
       </div>
     </div>

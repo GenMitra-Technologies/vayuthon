@@ -1,26 +1,27 @@
-import AdminConductPanel from './admin/AdminConductPanel';
-import AdminJuryWorkflow from './admin/AdminJuryWorkflow';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, lazy } from 'react';
 import { createPortal } from 'react-dom';
-import type { AdminSubView, AuthUser } from '../types';
-import AdminConfigPanel from './admin/AdminConfigPanel';
-import AdminPaymentsPanel from './admin/AdminPaymentsPanel';
-import AdminCoordinatorOperationsPanel from './admin/AdminCoordinatorOperationsPanel';
-import AdminSchedulePanel from './admin/AdminSchedulePanel';
-import AdminPrizesPanel from './admin/AdminPrizesPanel';
-import AdminSponsorsPanel from './admin/AdminSponsorsPanel';
-import AdminRulesPanel from './admin/AdminRulesPanel';
-import AdminAnnouncementsPanel from './admin/AdminAnnouncementsPanel';
-import AdminVisitorPanel from './admin/AdminVisitorPanel';
-import AdminPresentationPanel from './admin/AdminPresentationPanel';
-import AdminRedemptionsPanel from './admin/AdminRedemptionsPanel';
-import AdminLeaderboardPanel from './admin/AdminLeaderboardPanel';
-import AdminFeedbackPanel from './admin/AdminFeedbackPanel';
-import AdminReferralsPanel from './admin/AdminReferralsPanel';
-import AdminComplaintsPanel from './admin/AdminComplaintsPanel';
-import AdminAttributionPanel from './admin/AdminAttributionPanel';
-import AdminSubmissionReviewPanel from './admin/AdminSubmissionReviewPanel';
-import AdminDirectSquadPanel from './admin/AdminDirectSquadPanel';
+import type { AdminSubView, AuthUser, AdminRegistrationSummary } from '../types';
+
+const AdminConductPanel = lazy(() => import('./admin/AdminConductPanel'));
+const AdminJuryWorkflow = lazy(() => import('./admin/AdminJuryWorkflow'));
+const AdminConfigPanel = lazy(() => import('./admin/AdminConfigPanel'));
+const AdminPaymentsPanel = lazy(() => import('./admin/AdminPaymentsPanel'));
+const AdminCoordinatorOperationsPanel = lazy(() => import('./admin/AdminCoordinatorOperationsPanel'));
+const AdminSchedulePanel = lazy(() => import('./admin/AdminSchedulePanel'));
+const AdminPrizesPanel = lazy(() => import('./admin/AdminPrizesPanel'));
+const AdminSponsorsPanel = lazy(() => import('./admin/AdminSponsorsPanel'));
+const AdminRulesPanel = lazy(() => import('./admin/AdminRulesPanel'));
+const AdminAnnouncementsPanel = lazy(() => import('./admin/AdminAnnouncementsPanel'));
+const AdminVisitorPanel = lazy(() => import('./admin/AdminVisitorPanel'));
+const AdminPresentationPanel = lazy(() => import('./admin/AdminPresentationPanel'));
+const AdminRedemptionsPanel = lazy(() => import('./admin/AdminRedemptionsPanel'));
+const AdminLeaderboardPanel = lazy(() => import('./admin/AdminLeaderboardPanel'));
+const AdminFeedbackPanel = lazy(() => import('./admin/AdminFeedbackPanel'));
+const AdminReferralsPanel = lazy(() => import('./admin/AdminReferralsPanel'));
+const AdminComplaintsPanel = lazy(() => import('./admin/AdminComplaintsPanel'));
+const AdminAttributionPanel = lazy(() => import('./admin/AdminAttributionPanel'));
+const AdminSubmissionReviewPanel = lazy(() => import('./admin/AdminSubmissionReviewPanel'));
+const AdminDirectSquadPanel = lazy(() => import('./admin/AdminDirectSquadPanel'));
 
 function normalizeWhatsAppNumber(rawPhone: unknown): string {
   let digits = String(rawPhone || '').replace(/\D/g, '');
@@ -85,6 +86,9 @@ interface SquadRegistration {
 interface AdminPanelProps {
   adminUsers: any[];
   adminRegistrations?: SquadRegistration[];
+  registrationSummary?: AdminRegistrationSummary;
+  totalUserCount?: number;
+  dataStatus: 'loading' | 'ready' | 'error';
   userRole?: AuthUser['role'];
   onRoleChange: (userId: string, newRole: string) => void;
   onRefresh?: () => void;
@@ -96,6 +100,9 @@ interface AdminPanelProps {
 export default function AdminPanel({
   adminUsers,
   adminRegistrations = [],
+  registrationSummary,
+  totalUserCount = adminUsers.length,
+  dataStatus,
   userRole,
   onRoleChange,
   onRefresh,
@@ -197,13 +204,15 @@ export default function AdminPanel({
   };
 
   // Calculations for Operations KPIs
-  const totalSquads = adminRegistrations.length;
+  const totalSquads = registrationSummary?.totalSquads ?? adminRegistrations.length;
   let totalBuilders = 0;
   let hardwareHybridCount = 0;
   let softwareCount = 0;
   let confirmedCount = 0;
 
-  adminRegistrations.forEach((team) => {
+  if (registrationSummary) {
+    ({ totalBuilders, hardwareHybridCount, softwareCount, confirmedCount } = registrationSummary);
+  } else adminRegistrations.forEach((team) => {
     totalBuilders += team.participantCount || team.participants?.length || 0;
     if (team.medium === 'hardware' || team.medium === 'hybrid') {
       hardwareHybridCount++;
@@ -211,7 +220,7 @@ export default function AdminPanel({
     if (team.medium === 'software') {
       softwareCount++;
     }
-    if (team.status === 'confirmed' || team.payment?.status === 'captured') {
+    if (['confirmed', 'checked_in'].includes(team.status) || ['success', 'paid', 'captured'].includes(team.payment?.status || '')) {
       confirmedCount++;
     }
   });
@@ -542,6 +551,19 @@ export default function AdminPanel({
 
   const currentHeader = subViewHeaders[activeSubView] || subViewHeaders.dashboard;
 
+  if (dataStatus !== 'ready') {
+    return (
+      <section className="dash-card">
+        {dataStatus === 'error' ? (
+          <>
+            <p role="alert">Couldn’t load admin records.</p>
+            <button type="button" className="btn-builder-orange" onClick={onRefresh}>Try again</button>
+          </>
+        ) : <p role="status">Loading admin records…</p>}
+      </section>
+    );
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {/* Unified Command & Operations Header Card (Single dynamic header, no duplicates) */}
@@ -736,7 +758,7 @@ export default function AdminPanel({
                 REGISTERED ACCOUNTS
               </div>
               <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, color: '#4F46E5', marginTop: '2px' }}>
-                {adminUsers.length}
+                {totalUserCount}
               </div>
               <div style={{ fontSize: '10.5px', color: '#64748B', marginTop: '2px' }}>
                 Platform users
@@ -837,7 +859,7 @@ export default function AdminPanel({
                   User Permissions
                 </div>
                 <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
-                  {adminUsers.length} platform user accounts →
+                  {totalUserCount} platform user accounts →
                 </div>
               </button>
             )}
@@ -1031,7 +1053,7 @@ export default function AdminPanel({
                       cursor: 'pointer',
                     }}
                   >
-                    Manage Users ({adminUsers.length}) →
+                    Manage Users ({totalUserCount}) →
                   </button>
                 </div>
 

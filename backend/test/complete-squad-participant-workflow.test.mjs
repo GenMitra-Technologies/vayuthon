@@ -826,7 +826,6 @@ test('COMPLETE SQL LIFECYCLE: Join Codes, Requests, Handover, Transfer, and Guar
         min_team_size = 1,
         max_team_size = 4,
         fee_unit = 'per_team',
-        registration_fee = 0,
         spot_registration_enabled = true
       WHERE edition_slug = '2026';
     `);
@@ -852,14 +851,14 @@ test('COMPLETE SQL LIFECYCLE: Join Codes, Requests, Handover, Transfer, and Guar
       { name: 'Captain One', email: 'cap1@sqlsuite.test', phone: '9876543210', college: 'Tech University', degree: 'BTech', graduation_year: 2026, is_captain: true, participant_status: 'student' },
       { name: 'Member One', email: 'mem1@sqlsuite.test', phone: '9876543211', college: 'Tech University', degree: 'BTech', graduation_year: 2026, is_captain: false, participant_status: 'student' },
     ];
-    const team1Res = JSON.parse(run(`SELECT public.create_team_with_participants('2026', 'Team One Alpha', 'Aero System', 'software', 'Captain One', 'cap1@sqlsuite.test', '9876543210', true, '${JSON.stringify(p1)}'::jsonb, 0, null, 'free_exemption');`));
+    const team1Res = JSON.parse(run(`SELECT public.create_team_with_participants('2026', 'Team One Alpha', 'Aero System', 'software', 'Captain One', 'cap1@sqlsuite.test', '9876543210', true, '${JSON.stringify(p1)}'::jsonb, 0, null, 'free_exemption', 'team_pass', 0, 0);`));
     const team1Id = team1Res.team_id;
 
     // Create Team 2 with captain2
     const p2 = [
       { name: 'Captain Two', email: 'cap2@sqlsuite.test', phone: '9876543220', college: 'Other Institute', degree: 'BTech', graduation_year: 2026, is_captain: true, participant_status: 'student' },
     ];
-    const team2Res = JSON.parse(run(`SELECT public.create_team_with_participants('2026', 'Team Two Beta', 'Bio Sensor', 'hardware', 'Captain Two', 'cap2@sqlsuite.test', '9876543220', true, '${JSON.stringify(p2)}'::jsonb, 0, null, 'free_exemption');`));
+    const team2Res = JSON.parse(run(`SELECT public.create_team_with_participants('2026', 'Team Two Beta', 'Bio Sensor', 'hardware', 'Captain Two', 'cap2@sqlsuite.test', '9876543220', true, '${JSON.stringify(p2)}'::jsonb, 0, null, 'free_exemption', 'team_pass', 0, 0);`));
     const team2Id = team2Res.team_id;
 
     // Link user IDs to participants

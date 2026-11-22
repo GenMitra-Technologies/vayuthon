@@ -72,7 +72,7 @@ test('Disposable Local Database Security & Constraint Verification', async (t) =
              timezone
       FROM public.event_config WHERE edition_slug = '2026';
     `);
-    assert.ok(configOut.includes('499.00'), 'Expected legacy registration fee of 499.00; selected plan pricing is verified separately');
+    assert.match(configOut, /^\s*999\.00\s*\|/m, 'The historical seed predates the ₹499 pricing migration');
     assert.ok(configOut.includes('per_team'), 'Expected fee_unit per_team');
     assert.ok(configOut.includes('INR'), 'Expected currency INR');
     assert.ok(configOut.includes('REGISTRATION_CLOSED'), 'Expected initial status REGISTRATION_CLOSED');
@@ -304,6 +304,11 @@ test('Disposable Local Database Security & Constraint Verification', async (t) =
       WHERE order_id = 'order_test_trigger_terminal';
     `, true);
     assert.ok(triggerRevertErr.includes('Cannot transition payment') && triggerRevertErr.includes('terminal status refunded'), 'Expected trigger to block reversion from refunded to success');
+
+    const pricingMigration = path.resolve(currentDir, '../../supabase/migrations/20261112183500_update_registration_fee_499.sql');
+    execSync(`${PSQL_BASE} -f ${pricingMigration}`, { stdio: 'pipe' });
+    const updatedFee = runPsql("SELECT registration_fee FROM public.event_config WHERE edition_slug = '2026';");
+    assert.match(updatedFee, /^\s*499\.00\s*$/m, 'The pricing migration updates the historical seed to ₹499');
 
   } finally {
     // 9. Teardown: Cleanly drop disposable test database

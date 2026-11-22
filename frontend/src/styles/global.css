@@ -2,7 +2,6 @@
    VAYUTHON — Concept B (Open Innovation / Builder Movement) Stylesheet
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -144,7 +143,7 @@ iframe {
 }
 .strip-badge {
   background: var(--brand-orange);
-  color: #FFFFFF;
+  color: #0B0F19;
   padding: 2px 8px;
   border-radius: 4px;
   font-weight: 600;
@@ -452,7 +451,7 @@ iframe {
 
 .btn-builder-orange {
   background: var(--brand-orange);
-  color: #FFFFFF;
+  color: var(--text-main);
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 700;
@@ -517,7 +516,7 @@ section {
 .section-eyebrow {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--brand-orange);
+  color: #A83200;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -2573,7 +2572,7 @@ body[data-role="super_admin"] #appHeaderNotifDropdown {
   max-width: 920px;
   margin: 0 auto;
 }
-.sponsors-cta-text h4 {
+.sponsors-cta-text h3 {
   font-size: 16px;
   font-weight: 800;
   margin: 0 0 4px;

@@ -133,13 +133,14 @@ paymentsRouter.get('/status/:orderId', async (c) => {
     return c.json({ success: false, error: 'Order not found' }, 404);
   }
 
-  // Zero-PII Policy: Strictly returns minimal boolean verification status.
+  // Return only payment metadata required by the status page.
   // Never returns team_id, participant names, emails, phone numbers, or internal database keys.
   // This endpoint is read-only and cannot authorize or confirm registrations independently.
   return c.json({
     success: true,
     orderId: payment.order_id,
     status: payment.status,
+    provider: payment.provider,
     verified: payment.status === 'success',
   });
 });

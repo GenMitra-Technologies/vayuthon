@@ -1,17 +1,9 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import HomeCarousel from '../components/home/HomeCarousel.astro';
+import HomeEnrollment from '../components/home/HomeEnrollment.astro';
 import { eventData } from '../data/event';
 
-const eventDateDisplay = eventData.dates.display;
-const eventDateShort = eventData.dates.display;
-
-const closesAt = new Date(eventData.registration.closesAt);
-const now = new Date();
-const diffMs = Math.max(0, closesAt.getTime() - now.getTime());
-const initialDays = String(Math.floor(diffMs / (1000 * 60 * 60 * 24))).padStart(2, '0');
-const initialHours = String(Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))).padStart(2, '0');
-const initialMinutes = String(Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60))).padStart(2, '0');
-const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStart(2, '0');
 ---
 
 <Layout
@@ -25,180 +17,9 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   <section class="hero-banner-section">
     <div class="container">
       <div class="hero-refresh-grid">
-      <!-- Branded editorial carousel; text and logos remain crisp at every size. -->
-      <div class="hero-scroll-banner" id="heroScrollBanner" tabindex="0" role="region" aria-roledescription="carousel" aria-label="VAYUTHON highlights">
-        <div class="banner-track" id="bannerTrack">
-          <div class="banner-slide active" data-index="0">
-            <a href="/prizes/" class="banner-slide-link campaign campaign-prizes" aria-label="View prizes">
-              <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>BUILD. DEMO. SHINE.</span></div>
-              <div class="campaign-copy"><span class="campaign-eyebrow">MAKE YOUR WORK COUNT</span><h2>Build something<br />worth celebrating.</h2><p>Spot cheques. Winner certificates.<br />Paid internship opportunities.</p><span class="campaign-cta">View prizes <span aria-hidden="true">↗</span></span></div>
-              <div class="campaign-award" aria-hidden="true"><span>V</span><small>IDEAS INTO IMPACT</small></div>
-            </a>
-          </div>
-          <div class="banner-slide" data-index="1" aria-hidden="true" inert>
-            <a href="/dashboard?action=register" class="banner-slide-link campaign campaign-build" aria-label="Register your squad">
-              <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>24 HOURS. YOUR IDEAS.</span></div>
-              <div class="campaign-copy"><span class="campaign-eyebrow">OPEN INNOVATION / 2026</span><h2>Your problem.<br />Your next big thing.</h2><p>Software, hardware, or both. Build something that matters.</p><p>Solo builders and teams of 1–5 welcome.</p><span class="campaign-cta">Register now <span aria-hidden="true">↗</span></span></div>
-              <div class="campaign-fee-card" aria-label="Choose Team Pass for ₹499 per team or Team Pass + Meals for ₹1,199 per team">
-                <span class="campaign-fee-label">TEAM PRICING</span>
-                <span class="campaign-fee-plan"><span>Team Pass</span><strong>₹499 <small>per team</small></strong></span>
-                <span class="campaign-fee-plan campaign-fee-plan-meals"><span>Team Pass + Meals <b>BEST VALUE</b></span><strong>₹1,199 <small>per team</small></strong></span>
-              </div>
-            </a>
-          </div>
-          <div class="banner-slide" data-index="2" aria-hidden="true" inert>
-            <a href="/schedule/#night-events" class="banner-slide-link campaign campaign-night campaign-fire" aria-label="Campfire — explore the event schedule">
-              <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>BEYOND THE BUILD</span></div>
-              <div class="campaign-copy"><span class="campaign-eyebrow">VAYUTHON AFTER HOURS</span><h2>CAMPFIRE</h2><p>Gather around the fire.<br />Share stories with your squad.</p><span class="campaign-cta">Campfire details <span aria-hidden="true">↗</span></span></div>
-              <svg class="night-art" viewBox="0 0 280 260" fill="none" aria-hidden="true">
-                <ellipse cx="140" cy="211" rx="126" ry="34" fill="#ff7438" opacity=".12"/>
-                <circle cx="140" cy="123" r="83" stroke="#ffba7d" opacity=".18"/>
-                <path d="M142 65C158 104 186 111 186 148C186 174 165 190 140 190C111 190 94 173 94 151C94 132 108 118 118 99C117 124 128 127 134 138C143 122 152 105 142 65Z" fill="#ff7438"/>
-                <path d="M142 137C155 154 164 165 157 177C150 193 124 192 122 175C119 161 136 152 142 137Z" fill="#ffe2a1"/>
-                <path d="M108 208L174 190M108 190L174 208" stroke="#cb8b60" stroke-width="10" stroke-linecap="round"/>
-                <g fill="#ffcc9e"><circle cx="47" cy="119" r="15"/><circle cx="233" cy="119" r="15"/><circle cx="90" cy="69" r="12"/><circle cx="191" cy="69" r="12"/></g>
-                <g stroke="#ffcc9e" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M45 144L39 179L72 181L82 212M48 151L74 158M235 144L241 179L208 181L198 212M232 151L206 158"/><path d="M88 91L78 122M193 91L203 122" stroke-width="9"/></g>
-                <path d="M22 198H57M223 198H258" stroke="#a36950" stroke-width="10" stroke-linecap="round"/>
-                <path d="M131 44L135 31M164 59L174 46M119 83L110 72" stroke="#ffda9a" stroke-width="3" stroke-linecap="round"/>
-              </svg>
-            </a>
-          </div>
-          <div class="banner-slide" data-index="3" aria-hidden="true" inert>
-            <a href="/schedule/#night-events" class="banner-slide-link campaign campaign-night campaign-dj" aria-label="DJ session — explore the event schedule">
-              <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>CODE. CONNECT. CELEBRATE.</span></div>
-              <div class="campaign-copy"><span class="campaign-eyebrow">MUSIC BREAK / VAYUTHON 2026</span><h2>DJ<br />SESSION</h2><p>Music on. Screens off.<br />A DJ session with your squad.</p><span class="campaign-cta">DJ session details <span aria-hidden="true">↗</span></span></div>
-              <svg class="night-art" viewBox="0 0 280 260" fill="none" aria-hidden="true">
-                <path d="M47 23L110 144H18L47 23ZM233 23L170 144H262L233 23Z" fill="#a78bfa" opacity=".17"/>
-                <path d="M53 26L98 126M227 26L182 126" stroke="#c4b5fd" opacity=".4"/>
-                <circle cx="140" cy="78" r="22" fill="#e0ceff"/>
-                <path d="M116 79C113 47 167 47 164 79M115 77V88M165 77V88" stroke="#ff9367" stroke-width="8" stroke-linecap="round"/>
-                <path d="M116 109H164L184 151H96L116 109Z" fill="#a78bfa"/>
-                <path d="M120 120L108 145M161 119L174 145" stroke="#e0ceff" stroke-width="9" stroke-linecap="round"/>
-                <rect x="57" y="145" width="166" height="56" rx="8" fill="#39305c" stroke="#c4b5fd" stroke-width="3"/>
-                <ellipse cx="103" cy="160" rx="23" ry="8" fill="#151025" stroke="#c4b5fd" stroke-width="2"/><ellipse cx="177" cy="160" rx="23" ry="8" fill="#151025" stroke="#c4b5fd" stroke-width="2"/>
-                <path d="M133 155V171M141 155V171M149 155V171" stroke="#ff9367" stroke-width="3"/>
-                <rect x="12" y="134" width="32" height="71" rx="5" fill="#39305c" stroke="#a78bfa" stroke-width="2"/><rect x="236" y="134" width="32" height="71" rx="5" fill="#39305c" stroke="#a78bfa" stroke-width="2"/>
-                <g fill="#171126" stroke="#c4b5fd" stroke-width="2"><circle cx="28" cy="154" r="7"/><circle cx="28" cy="184" r="11"/><circle cx="252" cy="154" r="7"/><circle cx="252" cy="184" r="11"/></g>
-                <g fill="#c4b5fd"><circle cx="75" cy="228" r="11"/><circle cx="119" cy="233" r="11"/><circle cx="163" cy="233" r="11"/><circle cx="207" cy="228" r="11"/></g>
-                <path d="M60 258V250M91 254L102 215M191 254L180 214M222 258V250" stroke="#c4b5fd" stroke-width="8" stroke-linecap="round"/>
-              </svg>
-            </a>
-          </div>
-          <div class="banner-slide" data-index="4" aria-hidden="true" inert>
-            <a href="/prizes/#investor-connect" class="banner-slide-link campaign campaign-investor" aria-label="Investor Connect — explore startup and investor support">
-              <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>PITCH. CONNECT. SCALE.</span></div>
-              <div class="campaign-copy"><span class="campaign-eyebrow">STARTUP LAUNCHPAD / 2026</span><h2>Investor<br /> Connect.</h2><p>Turn your 24-hour prototype into a funded venture.<br />Direct investor introductions for standout squads.</p><span class="campaign-cta">Explore Investor Connect <span aria-hidden="true">↗</span></span></div>
-              <svg class="investor-art" viewBox="0 0 260 240" fill="none" aria-hidden="true">
-                <circle cx="130" cy="120" r="92" fill="#10b981" opacity=".12"/>
-                <circle cx="130" cy="120" r="64" stroke="#34d399" stroke-width="1.5" stroke-dasharray="6 6" opacity=".45"/>
-                <path d="M44 166L92 124L130 144L198 72" stroke="#34d399" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M168 70H202V104" stroke="#34d399" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-                <circle cx="44" cy="166" r="9" fill="#a7f3d0"/>
-                <circle cx="92" cy="124" r="9" fill="#a7f3d0"/>
-                <circle cx="130" cy="144" r="9" fill="#a7f3d0"/>
-                <circle cx="198" cy="72" r="11" fill="#fde68a"/>
-                <rect x="44" y="186" width="172" height="12" rx="6" fill="#065f46" opacity=".6"/>
-              </svg>
-            </a>
-          </div>
-          <div class="banner-slide" data-index="5" aria-hidden="true" inert>
-            <a href="/venue/" class="banner-slide-link campaign campaign-venue" aria-label="Venue and travel">
-              <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>19–20 DEC 2026</span></div>
-              <div class="campaign-copy"><span class="campaign-eyebrow">THE PLACE TO BUILD</span><h2>Big ideas.<br /> One campus.</h2><img class="campaign-university" src="/chalapathi-university-logo.png" alt="Chalapathi University" width="200" height="90" /><p>Official venue partner · Mothadaka, Guntur</p><span class="campaign-cta">Venue and travel <span aria-hidden="true">↗</span></span></div>
-            </a>
-          </div>
-          <div class="banner-slide" data-index="6" aria-hidden="true" inert>
-            <a href="/ambassadors/apply/" class="banner-slide-link campaign campaign-ambassadors">
-              <div class="campaign-top">
-                <img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" />
-                <span class="campaign-cash-prize"><span aria-hidden="true">₹</span> Cash prizes</span>
-              </div>
-              <div class="campaign-copy">
-                <h2>Campus Ambassador<br />&amp; Creator Program</h2>
-                <p>Bring squads to VAYUTHON and earn milestone rewards for confirmed referrals.</p>
-                <span class="campaign-cta">Apply to join <span aria-hidden="true">↗</span></span>
-              </div>
-            </a>
-          </div>
-        </div>
-        <div class="campaign-controls" aria-label="Choose a banner">
-          <button type="button" data-banner-index="0" aria-label="Rewards banner" aria-pressed="true"></button>
-          <button type="button" data-banner-index="1" aria-label="Registration banner" aria-pressed="false"></button>
-          <button type="button" data-banner-index="2" aria-label="Campfire banner" aria-pressed="false"></button>
-          <button type="button" data-banner-index="3" aria-label="DJ session banner" aria-pressed="false"></button>
-          <button type="button" data-banner-index="4" aria-label="Investor Connect banner" aria-pressed="false"></button>
-          <button type="button" data-banner-index="5" aria-label="Venue banner" aria-pressed="false"></button>
-          <button type="button" data-banner-index="6" aria-label="Ambassador program banner" aria-pressed="false"></button>
-        </div>
-      </div>
+        <HomeCarousel />
 
-      <!-- 2. Registration & Squad Enrollment Action Bar (matching reference screenshot) -->
-      <div class="hero-enrollment-card">
-        <div class="enroll-col-info">
-          <span data-cfg="wb-status" style="display: none;"></span>
-          <h1 class="enroll-heading">
-            <span class="enroll-heading-event">VAYUTHON 2026</span>
-            <span class="enroll-heading-description">Open Innovation Hackathon</span>
-          </h1>
-          <p class="enroll-team-size">Enter solo or in a team of up to 5 people.</p>
-          <p data-registration-capacity hidden aria-live="polite" style="margin: 10px 0 0; font-size: 13px; font-weight: 800; color: #9A3412;"></p>
-          <p data-completing-payment hidden aria-live="polite" style="margin: 6px 0 0; font-size: 12.5px; font-weight: 700; color: #D97706;"></p>
-        </div>
-
-        <div class="enroll-col-countdown">
-          <div class="countdown-tagline">
-            <span id="registrationCountdownLabel">Registration open</span>
-          </div>
-          <span class="countdown-schedule" id="registrationCountdownSchedule">Register by 15 December 2026</span>
-          <div class="countdown-display-boxes" id="heroCountdownTimer">
-            <div class="cd-digit-box">
-              <span class="cd-num" id="cdDays">{initialDays}</span>
-              <span class="cd-unit">DAYS</span>
-            </div>
-            <span class="cd-colon">:</span>
-            <div class="cd-digit-box">
-              <span class="cd-num" id="cdHours">{initialHours}</span>
-              <span class="cd-unit">HOURS</span>
-            </div>
-            <span class="cd-colon">:</span>
-            <div class="cd-digit-box">
-              <span class="cd-num" id="cdMinutes">{initialMinutes}</span>
-              <span class="cd-unit">MINUTES</span>
-            </div>
-            <span class="cd-colon">:</span>
-            <div class="cd-digit-box">
-              <span class="cd-num" id="cdSeconds">{initialSeconds}</span>
-              <span class="cd-unit">SECONDS</span>
-            </div>
-          </div>
-          <div class="countdown-sub">
-            <span>Hackathon starts</span>
-            <time datetime={eventData.dates.start}>19 December at 9 AM IST</time>
-          </div>
-        </div>
-
-        <div class="enroll-col-actions">
-          <a href="/dashboard?action=register" class="btn-builder" data-cfg="reg-cta" style="padding: 13px 22px; font-size: 13.5px;">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            <span data-cfg="reg-cta-text">Register Squad</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </a>
-          <p class="enroll-payment-note">Complete payment to confirm your team’s spot.</p>
-        </div>
-
-        <!-- Hidden hooks to retain full runtime-config compatibility -->
-        <div style="display: none;" aria-hidden="true">
-          <span data-cfg="hero-tagline">Innovation at the speed of wind.</span>
-          <span data-cfg="pill-date-duration">{eventDateShort} (24 Hours)</span>
-          <span data-cfg="pill-venue">Chalapathi University, AP</span>
-          <span data-cfg="pill-fee">₹499 or ₹1,199 / Team</span>
-          <span data-cfg="pill-status">Registration: Open</span>
-          <span data-cfg="wb-event-date">{eventDateDisplay.toUpperCase()}</span>
-          <span data-cfg="wb-duration">24 HOURS NON-STOP</span>
-          <span data-cfg="wb-fee">₹499 OR ₹1,199 PER TEAM</span>
-          <span data-cfg="wb-venue">CHALAPATHI UNIVERSITY, AP</span>
-        </div>
-      </div>
+        <HomeEnrollment />
       </div>
     </div>
     <aside class="container" aria-label="Registration and event announcements">
@@ -383,25 +204,25 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
       <div class="journey-row">
         <div class="journey-step">
           <span class="journey-step-num">STEP 01</span>
-          <h4>Squad Formation</h4>
+          <h3>Squad Formation</h3>
           <p>Register solo or form a squad of up to 5 members. Lock in your core hypothesis and technical stack.</p>
         </div>
 
         <div class="journey-step">
           <span class="journey-step-num">STEP 02</span>
-          <h4>Campus Check-in</h4>
+          <h3>Campus Check-in</h3>
           <p data-cfg="sprint-venue">Arrive at Chalapathi University, Mothadaka (AP). Grab your workbench, bring your extension strip, and connect to campus Wi-Fi.</p>
         </div>
 
         <div class="journey-step">
           <span class="journey-step-num">STEP 03</span>
-          <h4>24-Hour Rapid Sprint</h4>
+          <h3>24-Hour Rapid Sprint</h3>
           <p>Build without interruption (9 AM on 19 Dec to 9 AM on 20 Dec), followed by finale and awards. Access on-site technical mentors for hardware debugging, architecture, and code reviews.</p>
         </div>
 
         <div class="journey-step">
           <span class="journey-step-num">STEP 04</span>
-          <h4>Stage Demos & Jury</h4>
+          <h3>Stage Demos & Jury</h3>
           <p>Demonstrate your working software or physical hardware prototype live to our industry jury.</p>
         </div>
       </div>
@@ -412,7 +233,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   <section id="prizes" style="padding: 40px 0;">
     <div class="container">
       <div class="prize-placeholder-box" style="text-align: center; max-width: 820px; margin: 0 auto;">
-        <span class="prize-tag" style="background: rgba(16, 185, 129, 0.12); color: #059669; border: 1px solid rgba(16, 185, 129, 0.25);">OFFICIAL AWARDS</span>
+        <span class="prize-tag" style="background: rgba(16, 185, 129, 0.12); color: #047857; border: 1px solid rgba(16, 185, 129, 0.25);">OFFICIAL AWARDS</span>
         <h3 style="margin-top: 8px;">Prizes & Builder Recognition</h3>
         <p style="margin-bottom: 22px;">
           Spot Cheque cash awards for 1st, 2nd, and 3rd place winners, a Paid Internship for 1st place champions, Investor Connect support for high-potential startups, plus Special Prizes revealed live at the venue.
@@ -442,10 +263,10 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
 
       <div class="rules-row">
         <div class="rule-card">
-          <h4 class="rule-card-title">
+          <h3 class="rule-card-title">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span>Squads & Eligibility</span>
-          </h4>
+          </h3>
           <div class="rule-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
             <span><strong>Squad Size:</strong> 1 to 5 members. Solo builders and squads are both eligible.</span>
@@ -465,10 +286,10 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
         </div>
 
         <div class="rule-card">
-          <h4 class="rule-card-title">
+          <h3 class="rule-card-title">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             <span>Hardware & Safety Rules</span>
-          </h4>
+          </h3>
           <div class="rule-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
             <span data-cfg="rules-venue"><strong>Hardware Workspace:</strong> <span data-cfg="rules-venue-text">Power outlets at squad tables (bring your own extension strip), campus Wi-Fi only, and workspace seating at Chalapathi University.</span></span>
@@ -746,7 +567,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     <div class="container" style="margin-top: 32px;">
       <div class="sponsors-cta-bar">
         <div class="sponsors-cta-text">
-          <h4>Looking to recruit top engineers or launch a track bounty?</h4>
+          <h3>Looking to recruit top engineers or launch a track bounty?</h3>
           <p>Partner with VAYUTHON 2026 to engage hundreds of student builders, review live prototypes, and recruit verified talent.</p>
         </div>
         <a href="/sponsors" class="sponsors-cta-btn">
@@ -818,127 +639,6 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     gap: 24px;
     align-items: stretch;
   }
-
-  /* 1. Large Rounded Scroll Banner Billboard */
-  .hero-scroll-banner {
-    position: relative;
-    border-radius: 16px;
-    border: 1px solid var(--border-light);
-    box-shadow: 0 8px 24px rgb(11 15 25 / 8%);
-    overflow: hidden;
-    background: #0B0F19;
-    width: 100%;
-    aspect-ratio: 1672 / 941;
-    min-height: 0;
-    align-self: start;
-  }
-
-  .banner-track {
-    position: relative;
-    width: 100%;
-    height: 100%;
-  }
-
-  .banner-slide {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 480ms ease, visibility 0s 480ms;
-    pointer-events: none;
-  }
-
-  .banner-slide.active {
-    opacity: 1;
-    visibility: visible;
-    transition-delay: 0s;
-    pointer-events: auto;
-    z-index: 1;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .hero-scroll-banner.has-switched .banner-slide {
-      transition: opacity 140ms linear 820ms, visibility 0s 960ms;
-    }
-    .hero-scroll-banner.has-switched .banner-slide.active {
-      transition: none;
-      animation: campaign-wipe 820ms cubic-bezier(.22, .8, .24, 1) both;
-    }
-    .banner-slide.active .campaign-copy {
-      animation: campaign-copy-in 920ms var(--motion-ease) 160ms backwards;
-    }
-    .banner-slide.active :is(.campaign-award, .campaign-fee-card, .night-art, .campaign-university) {
-      animation: campaign-art-in 1250ms var(--motion-ease) 220ms backwards;
-    }
-    .campaign-cta > span { transition: translate 180ms var(--motion-ease); }
-    .campaign:is(:hover, :focus-visible) .campaign-cta > span { translate: 3px -2px; }
-  }
-
-  @keyframes campaign-wipe {
-    from { clip-path: inset(0 0 0 100%); }
-    to { clip-path: inset(0); }
-  }
-  @keyframes campaign-copy-in {
-    from { opacity: .2; translate: 0 36px; }
-    to { opacity: 1; translate: 0 0; }
-  }
-  @keyframes campaign-art-in {
-    from { opacity: .25; translate: 50px 0; scale: .82; }
-  }
-
-  .banner-slide-link {
-    display: block;
-    width: 100%;
-    height: 100%;
-    text-decoration: none;
-    cursor: pointer;
-    overflow: hidden;
-  }
-
-  .campaign { position: relative; padding: 5%; box-sizing: border-box; color: #101827; background: #f5f2eb; isolation: isolate; }
-  .campaign::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('/banners/innovation-workbench-v4.webp') center / cover; }
-  .campaign-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .campaign-top img { width: 20%; height: auto; }
-  .campaign-top > span { font: 700 clamp(7px, .7vw, 10px) var(--font-mono); letter-spacing: .08em; }
-  .campaign-copy { position: relative; margin-top: 5%; max-width: 70%; }
-  .campaign-eyebrow { font: 800 clamp(7px, .75vw, 11px) var(--font-mono); color: #b73a00; letter-spacing: .12em; }
-  .campaign h2 { margin: 10px 0 12px; font: 800 clamp(22px, 3.05vw, 44px)/1.03 var(--font-display); letter-spacing: -.045em; }
-  .campaign p { font-size: clamp(9px, 1vw, 14px); line-height: 1.55; margin: 8px 0 14px; }
-  .campaign-university { display: block; width: 43%; height: auto; mix-blend-mode: multiply; }
-  .campaign-cta { display: inline-flex; gap: 16px; align-items: center; padding: 9px 13px; background: #101827; color: white; border-radius: 5px; font-size: clamp(9px, .9vw, 13px); font-weight: 700; }
-  .campaign-cta > span { color: #ff7b35; }
-  .campaign-ambassadors { background: #302052; color: #fff; }
-  .campaign-ambassadors::before {
-    background: linear-gradient(90deg, #302052 22%, #30205255), url('/banners/innovation-workbench-v4.webp') right center / cover;
-  }
-  .campaign-ambassadors .campaign-top img { background: #fff; border-radius: 4px; padding: 3px; }
-  .campaign-top > .campaign-cash-prize {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 8px 3px 3px;
-    border-radius: 999px;
-    background: #ffdf8c;
-    color: #302052;
-    font-size: clamp(10px, 2.6vw, 13px);
-    letter-spacing: 0;
-  }
-  .campaign-cash-prize > span {
-    display: grid;
-    place-items: center;
-    width: 20px;
-    aspect-ratio: 1;
-    border: 1px solid #a65b0c;
-    border-radius: 50%;
-    background: #ffc454;
-    font-size: 13px;
-  }
-  .campaign-ambassadors .campaign-copy { max-width: 88%; }
-  .campaign-ambassadors p { max-width: 35ch; }
-  .campaign-ambassadors .campaign-cta { background: #fff; color: #302052; }
-  .campaign-ambassadors .campaign-cta > span { color: #633ca0; }
   .home-announcement {
     display: flex;
     flex-wrap: wrap;
@@ -962,31 +662,6 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   .home-announcement-checklist { border-color: #a7f3d0; background: #ecfdf5; color: #064e3b; }
   .home-announcement-checklist .home-announcement-actions a { color: #065f46; }
   .home-announcement-checklist .home-announcement-actions a:first-child { background: #065f46; color: #fff; }
-  .campaign-edition { position: absolute; bottom: 5%; font: 700 clamp(7px, .65vw, 10px) var(--font-mono); letter-spacing: .1em; color: #5c6470; }
-  .campaign-prizes { background: #111c32; color: #fff; }
-  .campaign-prizes::before { opacity: .12; filter: grayscale(1); }
-  .campaign-prizes .campaign-top img { background: #fff; border-radius: 4px; padding: 3px; }
-  .campaign-prizes .campaign-eyebrow, .campaign-prizes .campaign-edition { color: #ffae7d; }
-  .campaign-prizes .campaign-cta { background: #ff5500; }
-  .campaign-prizes .campaign-cta > span { color: white; }
-  .campaign-award { position: absolute; right: 6%; top: 34%; width: 23%; aspect-ratio: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 1px solid #ffb16c; border-radius: 50%; background: linear-gradient(135deg, #ffce93, #e6641b); color: #20283b; box-shadow: 0 15px 50px #0004; transform: rotate(-10deg); }
-  .campaign-award > span { font: 900 clamp(32px, 5vw, 72px) var(--font-display); }
-  .campaign-award small { font: 800 clamp(5px, .5vw, 8px) var(--font-mono); }
-  .campaign-build::before { transform: scaleX(-1); opacity: .22; }
-  .campaign-build { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 4%; padding-bottom: 10%; background: #fff0df; }
-  .campaign-build .campaign-top { grid-column: 1 / -1; }
-  .campaign-build .campaign-copy { grid-column: 1; grid-row: 2; align-self: center; max-width: none; margin-top: 0; }
-  .campaign-build .campaign-copy p { margin: 8px 0 10px; }
-  .campaign-fee-card { position: relative; grid-column: 2; grid-row: 2; align-self: center; justify-self: center; display: flex; flex-direction: column; align-items: flex-start; width: min(100%, 340px); box-sizing: border-box; padding: clamp(16px, 2.2vw, 30px); border: 2px solid #172033; border-radius: 18px; background: linear-gradient(145deg, #fffdf8 0%, #ffe5c8 100%); color: #172033; box-shadow: 8px 9px 0 #ff6b21, 0 20px 45px #74300e26; }
-  .campaign-fee-label { margin-bottom: 8px; color: #a63a0b; font: 800 clamp(8px, .75vw, 11px) var(--font-mono); letter-spacing: .12em; }
-  .campaign-fee-plan { display: block; width: 100%; box-sizing: border-box; padding: 9px; border: 1px solid #e8c7a9; border-radius: 7px; background: #fffaf4; color: #172033; font-size: clamp(9px, .82vw, 12px); font-weight: 800; line-height: 1.25; }
-  .campaign-fee-plan + .campaign-fee-plan { margin-top: 9px; }
-  .campaign-fee-plan > span { display: block; white-space: nowrap; }
-  .campaign-fee-plan > strong { display: block; margin-top: 4px; color: #a83200; font: 900 clamp(17px, 1.7vw, 23px)/1 var(--font-display); letter-spacing: -.035em; white-space: nowrap; }
-  .campaign-fee-plan > strong small { color: #475569; font: 700 clamp(8px, .68vw, 10px)/1.2 var(--font-sans); letter-spacing: 0; }
-  .campaign-fee-plan-meals { position: relative; margin-top: 13px !important; border-color: #ff9b63; background: #fff0e3; }
-  .campaign-fee-plan-meals > span { padding-right: 66px; }
-  .campaign-fee-plan-meals b { position: absolute; top: 7px; right: 8px; padding: 2px 4px; border-radius: 3px; background: #ff5a16; color: #fff; font: 800 7px/1.2 var(--font-mono); letter-spacing: .04em; }
   .home-registration-plans { padding-top: 28px; padding-bottom: 42px; }
   .home-registration-plans-inner { max-width: 980px; margin: 0 auto; }
   .home-registration-plans h2 { margin: 6px 0 8px; font: 800 clamp(26px, 4vw, 38px)/1.1 var(--font-display); letter-spacing: -.035em; }
@@ -996,34 +671,13 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   .home-plan-card-best { border: 2px solid #ff5500; background: linear-gradient(145deg, #fffaf6, #fff0e5); box-shadow: 4px 5px 0 #ff8b50; }
   .home-plan-heading { display: flex; align-items: center; min-height: 34px; }
   .home-plan-heading h3 { margin: 0; font: 800 21px/1.2 var(--font-display); letter-spacing: -.025em; }
-  .home-plan-best-value { position: absolute; top: -11px; right: 16px; padding: 4px 9px; border-radius: 999px; background: #ff5500; color: #fff; font: 800 10px/1.2 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
+  .home-plan-best-value { position: absolute; top: -11px; right: 16px; padding: 4px 9px; border-radius: 999px; background: #ff5500; color: #0b0f19; font: 800 10px/1.2 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
   .home-plan-price { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 11px; color: #a83200; }
   .home-plan-price strong { font: 900 clamp(32px, 4vw, 42px)/1 var(--font-display); letter-spacing: -.045em; }
   .home-plan-price span { color: #334155; font-size: 14px; font-weight: 700; }
   .home-plan-includes { flex: 1; margin: 0; color: #334155; line-height: 1.55; }
   .home-plan-food { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; margin: 18px 0 0; padding-top: 13px; border-top: 1px solid #e2e8f0; color: #334155; font-size: 13px; line-height: 1.45; }
   .home-plan-food strong { color: #172033; }
-  .campaign-night { color: #fff4e7; background: #241319; }
-  .campaign-night::before { background: radial-gradient(ellipse at 85% 70%, #f76b233f, transparent 60%); }
-  .campaign-night .campaign-top img { background: white; border-radius: 4px; padding: 3px; }
-  .campaign-night .campaign-copy { max-width: 67%; z-index: 1; }
-  .campaign-night .campaign-eyebrow { color: #ffbf88; }
-  .campaign-night .campaign-cta { background: #ff6b29; color: #170f17; }
-  .campaign-night .campaign-cta > span { color: #170f17; }
-  .night-art { position: absolute; width: 35%; right: 2%; top: 27%; color: #ffba7d; }
-  .campaign.campaign-night h2 { font-size: clamp(30px, 5.8vw, 76px); line-height: .95; letter-spacing: -.04em; }
-  .campaign-dj { background: #1b1534; color: #f4efff; }
-  .campaign-dj::before { background: radial-gradient(ellipse at 85% 60%, #8b5cf650, transparent 65%); }
-  .campaign-dj .campaign-eyebrow { color: #d4c4ff; }
-  .campaign-dj .campaign-cta { background: #d4c4ff; }
-  .campaign-investor { background: linear-gradient(135deg, #06281e 0%, #0b1628 100%); color: #ecfdf5; }
-  .campaign-investor::before { opacity: .08; filter: grayscale(1); }
-  .campaign-investor .campaign-top img { background: #fff; border-radius: 4px; padding: 3px; }
-  .campaign-investor .campaign-eyebrow { color: #6ee7b7; }
-  .campaign-investor .campaign-copy { max-width: 66%; z-index: 1; }
-  .campaign-investor .campaign-cta { background: #10b981; color: #052e16; }
-  .campaign-investor .campaign-cta > span { color: #052e16; }
-  .investor-art { position: absolute; width: 34%; right: 3%; top: 28%; }
   .night-highlights { padding: 8px 0 40px; }
   .night-highlights-heading { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 16px; }
   .night-highlights-heading h2 { font: 800 clamp(22px, 3vw, 30px)/1.15 var(--font-display); margin: 8px 0 0; letter-spacing: -.035em; }
@@ -1048,52 +702,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     .night-highlight-icon { font-size: 27px; }
     .night-highlight h3 { font-size: 22px; }
   }
-  .campaign-controls { position: absolute; z-index: 3; right: 5%; bottom: 5%; display: flex; gap: 5px; }
-  .campaign-controls button { cursor: pointer; border: 0; background: #9098a8; width: 24px; height: 20px; border-radius: 4px; padding: 0; background-clip: content-box; padding-block: 8px; }
-  .campaign-controls button[aria-pressed='true'] { background-color: #ff5500; }
-  .campaign-controls button:focus-visible { outline: 2px solid #ff5500; outline-offset: 2px; }
   @media (max-width: 767px) {
-    .hero-scroll-banner { aspect-ratio: 1.5; }
-    .campaign {
-      display: grid;
-      grid-template-rows: auto 1fr;
-      row-gap: clamp(4px, 1.5vw, 12px);
-      padding: 4% 5% clamp(28px, 6vw, 44px);
-    }
-    .campaign-controls { inset-inline: 5%; bottom: 4px; justify-content: center; }
-    .campaign-controls button { width: clamp(24px, 7vw, 44px); }
-    .campaign-top img { width: 18%; }
-    .campaign-copy { align-self: center; margin-top: 0; line-height: 1.25; }
-    .campaign h2 { font-size: clamp(20px, 6.2vw, 44px); margin: 5px 0; }
-    .campaign.campaign-night h2 { font-size: clamp(24px, 7vw, 48px); }
-    .night-art, .investor-art { width: 30%; right: 4%; top: auto; bottom: 20%; }
-    .campaign-award { top: auto; bottom: 22%; }
-    .campaign-university { width: 34%; }
-    .campaign p { font-size: clamp(11px, 3.1vw, 17px); line-height: 1.35; margin: 3px 0 clamp(6px, 1.8vw, 14px); }
-    .campaign-cta { padding: clamp(5px, 1.4vw, 10px) clamp(8px, 2vw, 15px); font-size: clamp(10px, 2.8vw, 15px); gap: clamp(6px, 2vw, 16px); }
-    .campaign-ambassadors::before {
-      background: linear-gradient(90deg, #302052 22%, #302052e6 58%, #30205270), url('/banners/innovation-workbench-v4.webp') right center / cover;
-    }
-    .campaign-ambassadors .campaign-copy { max-width: 100%; }
-    .campaign-ambassadors h2 { font-size: clamp(20px, 6vw, 44px); line-height: 1.1; }
-    .campaign-ambassadors p {
-      max-width: 32ch;
-      margin-block: clamp(6px, 1.5vw, 12px) clamp(9px, 2.2vw, 17px);
-    }
-    .campaign-edition { bottom: 4%; font-size: 6px; }
-    .campaign-venue::before { background-image: linear-gradient(90deg, #f5f2eb 15%, #f5f2ebdb 55%, transparent 100%), url('/banners/innovation-workbench-v4.webp'); }
-    .campaign-build { grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); column-gap: 4%; }
-    .campaign-build h2 { font-size: clamp(16px, 4.6vw, 34px); }
-    .campaign-build .campaign-copy p { margin: 3px 0 5px; }
-    .campaign-fee-card { width: 100%; padding: 6px; border-width: 1px; border-radius: 11px; box-shadow: 4px 4px 0 #ff6b21, 0 10px 20px #74300e26; }
-    .campaign-fee-label { margin-bottom: 4px; font-size: 8px; }
-    .campaign-fee-plan { padding: 4px 5px; font-size: clamp(8px, 1.55vw, 11px); }
-    .campaign-fee-plan > span, .campaign-fee-plan > strong { white-space: normal; }
-    .campaign-fee-plan > strong { margin-top: 3px; font-size: clamp(12px, 2.9vw, 15px); }
-    .campaign-fee-plan > strong small { font-size: 6px; }
-    .campaign-fee-plan-meals { margin-top: 5px !important; }
-    .campaign-fee-plan-meals > span { padding-right: 0; }
-    .campaign-fee-plan-meals b { position: static; display: inline-block; font-size: 6px; }
     .home-registration-plans { padding-top: 22px; padding-bottom: 32px; }
     .home-registration-plans-grid { gap: 12px; }
     .home-plan-card { padding: 18px 15px; border-radius: 13px; }
@@ -1104,66 +713,11 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     .home-plan-includes { font-size: 13px; }
     .home-plan-food { grid-template-columns: 44px minmax(0, 1fr); gap: 5px; margin-top: 14px; font-size: 12px; }
   }
-  @media (max-width: 480px) {
-    .campaign-top img { max-height: 26px; object-fit: contain; object-position: left; }
-    .campaign-build .campaign-copy p { margin: 2px 0 3px; }
-    .campaign-build h2 { margin: 3px 0; }
-    :is(.campaign-investor, .campaign-venue) h2 br { display: none; }
-    .campaign-venue .campaign-copy { max-width: 90%; }
-    .campaign-university { max-height: 32px; object-fit: contain; object-position: left; }
-  }
-  @media (max-width: 350px) {
-    :is(.campaign-dj, .campaign-investor) h2 { margin-block: 2px; }
-    :is(.campaign-dj, .campaign-investor) p { margin-block: 2px 4px; }
-    :is(.campaign-dj, .campaign-investor) .campaign-cta { padding-block: 4px; }
-    .campaign-build { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 3px 4%; }
-    .campaign-build h2 { font-size: 15px; }
-    .campaign-build .campaign-copy p { font-size: 10px; line-height: 1.2; }
-    .campaign-build .campaign-eyebrow { display: block; }
-  }
   @media (max-width: 520px) {
     .home-registration-plans-grid { grid-template-columns: 1fr; gap: 16px; }
     .home-plan-card { padding: 20px; }
     .home-plan-heading h3 { font-size: 20px; }
     .home-plan-price strong { font-size: 36px; }
-  }
-
-  .banner-full-img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    display: block;
-  }
-
-
-  /* 2. Registration & Squad Enrollment Action Bar */
-  .hero-enrollment-card {
-    background: var(--bg-white);
-    border: 2px solid var(--text-main);
-    border-radius: 20px;
-    box-shadow: 4px 4px 0 var(--brand-orange);
-    padding: 24px;
-    margin-top: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-    align-content: center;
-  }
-
-  .enroll-status-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(16, 185, 129, 0.1);
-    border: 1px solid rgba(16, 185, 129, 0.3);
-    color: #059669;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    padding: 4px 10px;
-    border-radius: 999px;
-    margin-bottom: 8px;
-    letter-spacing: 0.05em;
   }
   .status-pulse-dot {
     width: 7px;
@@ -1178,143 +732,9 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     50% { opacity: 0.4; transform: scale(0.85); }
   }
 
-  .enroll-heading {
-    text-align: center;
-    font-family: var(--font-display);
-    font-size: 20px;
-    font-weight: 800;
-    color: var(--text-main);
-    margin-bottom: 6px;
-    line-height: 1.25;
-  }
-  .enroll-heading-event,
-  .enroll-heading-description {
-    display: block;
-  }
-  .enroll-heading-event {
-    margin-bottom: 4px;
-  }
-  .enroll-team-size,
-  .enroll-payment-note {
-    margin: 8px 0 4px;
-    color: var(--text-body);
-    font-size: 12px;
-    font-weight: 700;
-    text-align: center;
-  }
-
-  /* Countdown Display */
-  .enroll-col-countdown {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: 12px 8px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-  }
-  .countdown-tagline {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: #e2e8f0;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--text-main);
-    margin-bottom: 8px;
-  }
-  .countdown-display-boxes {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 8px;
-  }
-  .cd-digit-box {
-    background: #F1F5F9;
-    border: 1px solid var(--border-dark);
-    border-radius: 10px;
-    padding: 8px 12px;
-    min-width: 54px;
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
-  }
-  .cd-num {
-    font-family: var(--font-mono);
-    font-size: 22px;
-    font-weight: 800;
-    color: var(--text-main);
-    line-height: 1.1;
-  }
-  .cd-unit {
-    font-family: var(--font-mono);
-    font-size: 9px;
-    font-weight: 700;
-    color: var(--text-muted);
-    letter-spacing: 0.05em;
-    margin-top: 2px;
-  }
-  .cd-colon {
-    font-family: var(--font-mono);
-    font-size: 18px;
-    font-weight: 800;
-    color: var(--text-muted);
-    line-height: 1;
-    margin-top: -12px;
-  }
-  .countdown-schedule {
-    font-size: 13px;
-    line-height: 1.35;
-    color: var(--text-main);
-    font-weight: 700;
-  }
-  .countdown-sub {
-    align-self: stretch;
-    display: grid;
-    gap: 2px;
-    margin-top: 12px;
-    padding-top: 8px;
-    border-top: 1px solid #e2e8f0;
-    font-size: 12px;
-    color: var(--text-body);
-  }
-  .countdown-sub time {
-    color: var(--text-main);
-    font-size: 13px;
-    font-weight: 700;
-  }
-
-  .enroll-col-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .enroll-payment-note {
-    margin: -4px 0 0;
-  }
-  .enroll-col-actions a {
-    width: 100%;
-    justify-content: center;
-    text-align: center;
-  }
-
   @media (max-width: 1080px) {
     .hero-refresh-grid {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .hero-scroll-banner {
-      min-height: 0;
-    }
-    .hero-enrollment-card {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
-    .enroll-col-actions {
-      grid-column: 1 / -1;
-      flex-direction: row;
     }
   }
 
@@ -1352,7 +772,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   }
   .comp-card-old .comp-badge {
     background: #E2E8F0;
-    color: #64748B;
+    color: #475569;
   }
   .comp-card-new .comp-badge {
     background: var(--brand-indigo-light);
@@ -1514,7 +934,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     top: -12px;
     left: 20px;
     background: var(--brand-orange);
-    color: #FFFFFF;
+    color: var(--text-main);
     font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 700;
@@ -1522,7 +942,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     border-radius: 4px;
     border: 1px solid var(--text-main);
   }
-  .journey-step h4 { font-size: 16px; font-weight: 800; margin-top: 6px; margin-bottom: 8px; }
+  .journey-step h3 { font-size: 16px; font-weight: 800; margin-top: 6px; margin-bottom: 8px; }
   .journey-step p { font-size: 12px; color: var(--text-body); line-height: 1.55; }
 
   /* Rules & Safety */
@@ -1599,8 +1019,6 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
 
   /* Media Queries */
   @media (max-width: 1024px) {
-    .hero-enrollment-card { grid-template-columns: 1fr 1fr; }
-    .enroll-col-actions { grid-column: span 2; flex-direction: row; }
     
     .build-domains { grid-template-columns: repeat(2, 1fr); }
     .medium-cards-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; }
@@ -1612,18 +1030,6 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
 
   @media (max-width: 768px) {
     .hero-banner-section { padding: 16px 0 24px; }
-    .hero-scroll-banner { border-radius: 12px; box-shadow: 0 8px 24px rgb(11 15 25 / 8%); }
-    .hero-enrollment-card {
-      grid-template-columns: 1fr;
-      padding: 20px 16px;
-      gap: 20px;
-      border-radius: 16px;
-      box-shadow: 4px 4px 0 var(--text-main);
-    }
-    .enroll-col-actions { grid-column: span 1; flex-direction: column; }
-    .countdown-display-boxes { gap: 3px; }
-    .cd-digit-box { min-width: 44px; padding: 6px; }
-    .cd-num { font-size: 15px; }
 
     .comparison-box { gap: 16px; }
     .comp-card { padding: 18px 14px; }
@@ -1650,7 +1056,8 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
 </style>
 
 <script>
-  import { fetchAndApplyRuntimeConfig, getRegistrationCountdownState, type EventConfigResponse } from '../utils/runtime-config';
+  import { applyConfigToDOM, getRegistrationCountdownState, type EventConfigResponse } from '../utils/runtime-config';
+  import { subscribeToLiveConfig } from '../utils/live-config';
   import { formatDateTimeIST } from '../utils/timezone';
   import { capacityPercentFilled } from '../../../shared/registration-capacity';
   import { syncSponsorsMarquee } from '../utils/content-sync';
@@ -1659,61 +1066,6 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
 
   // Synchronize live partner and sponsor cards from the database
   syncSponsorsMarquee(apiUrl);
-
-  // Automatic Rolling Billboard Controller
-  const slides = document.querySelectorAll('.banner-slide');
-  let currentSlide = 0;
-  let bannerTimer: ReturnType<typeof setInterval> | null = null;
-  const bannerEl = document.getElementById('heroScrollBanner');
-  const bannerMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const bannerHover = window.matchMedia('(hover: hover)');
-
-  function showSlide(index: number) {
-    if (!slides.length) return;
-    const nextIndex = (index + slides.length) % slides.length;
-    if (nextIndex === currentSlide) return;
-    const previous = slides[currentSlide];
-    previous.classList.remove('active');
-    previous.setAttribute('aria-hidden', 'true');
-    previous.setAttribute('inert', '');
-    currentSlide = nextIndex;
-    bannerEl?.classList.add('has-switched');
-    slides[currentSlide]?.classList.add('active');
-    slides[currentSlide]?.removeAttribute('inert');
-    slides[currentSlide]?.removeAttribute('aria-hidden');
-    document.querySelectorAll('[data-banner-index]').forEach((button, i) => button.setAttribute('aria-pressed', String(i === currentSlide)));
-  }
-
-  function nextSlide() {
-    showSlide(currentSlide + 1);
-  }
-
-  function startAutoPlay() {
-    stopAutoPlay();
-    if (!bannerMotion.matches && slides.length > 1 &&
-        !bannerEl?.contains(document.activeElement) &&
-        !(bannerHover.matches && bannerEl?.matches(':hover'))) {
-      bannerTimer = setInterval(nextSlide, 5000);
-    }
-  }
-
-  function stopAutoPlay() {
-    if (bannerTimer !== null) clearInterval(bannerTimer);
-    bannerTimer = null;
-  }
-
-  bannerEl?.addEventListener('mouseenter', stopAutoPlay);
-  bannerEl?.addEventListener('mouseleave', startAutoPlay);
-  bannerEl?.addEventListener('focusin', stopAutoPlay);
-  bannerEl?.addEventListener('focusout', () => queueMicrotask(startAutoPlay));
-  bannerEl?.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-      event.preventDefault(); stopAutoPlay(); showSlide(currentSlide + (event.key === 'ArrowRight' ? 1 : -1));
-    }
-  });
-  document.querySelectorAll<HTMLButtonElement>('[data-banner-index]').forEach(button => button.addEventListener('click', () => { stopAutoPlay(); showSlide(Number(button.dataset.bannerIndex)); }));
-  bannerMotion.addEventListener('change', startAutoPlay);
-  startAutoPlay();
 
   let registrationCountdownTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -1842,16 +1194,12 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     alert.hidden = !description;
   }
 
-  const refreshRegistrationConfig = async () => {
-    updateEventChecklist();
-    const result = await fetchAndApplyRuntimeConfig(apiUrl);
-    applyRegistrationCountdown(result.data?.config);
-    updateRegistrationAlert(result.data?.config);
-  };
-  void refreshRegistrationConfig();
-  window.addEventListener('focus', () => { void refreshRegistrationConfig(); });
-  setInterval(() => {
-    if (document.visibilityState === 'visible') void refreshRegistrationConfig();
-  }, 30000);
+  updateEventChecklist();
+  window.setInterval(updateEventChecklist, 60000);
+  subscribeToLiveConfig(apiUrl, (data) => {
+    if (data) applyConfigToDOM(data, document);
+    applyRegistrationCountdown(data?.config);
+    updateRegistrationAlert(data?.config);
+  });
 
 </script>

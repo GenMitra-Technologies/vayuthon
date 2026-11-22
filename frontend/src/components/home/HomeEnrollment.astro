@@ -1,0 +1,261 @@
+---
+import { eventData } from '../../data/event';
+
+const eventDateDisplay = eventData.dates.display;
+const eventDateShort = eventData.dates.display;
+
+const closesAt = new Date(eventData.registration.closesAt);
+const now = new Date();
+const diffMs = Math.max(0, closesAt.getTime() - now.getTime());
+const initialDays = String(Math.floor(diffMs / (1000 * 60 * 60 * 24))).padStart(2, '0');
+const initialHours = String(Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))).padStart(2, '0');
+const initialMinutes = String(Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60))).padStart(2, '0');
+const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStart(2, '0');
+---
+
+<div class="hero-enrollment-card">
+  <div class="enroll-col-info">
+    <span data-cfg="wb-status" style="display: none;"></span>
+    <h1 class="enroll-heading">
+      <span class="enroll-heading-event">VAYUTHON 2026</span>
+      <span class="enroll-heading-description">Open Innovation Hackathon</span>
+    </h1>
+    <p class="enroll-team-size">Enter solo or in a team of up to 5 people.</p>
+    <p data-registration-capacity hidden aria-live="polite" style="margin: 10px 0 0; font-size: 13px; font-weight: 800; color: #9A3412;"></p>
+    <p data-completing-payment hidden aria-live="polite" style="margin: 6px 0 0; font-size: 12.5px; font-weight: 700; color: #D97706;"></p>
+  </div>
+
+  <div class="enroll-col-countdown">
+    <div class="countdown-tagline">
+      <span id="registrationCountdownLabel">Registration open</span>
+    </div>
+    <span class="countdown-schedule" id="registrationCountdownSchedule">Register by 15 December 2026</span>
+    <div class="countdown-display-boxes" id="heroCountdownTimer">
+      <div class="cd-digit-box">
+        <span class="cd-num" id="cdDays">{initialDays}</span>
+        <span class="cd-unit">DAYS</span>
+      </div>
+      <span class="cd-colon">:</span>
+      <div class="cd-digit-box">
+        <span class="cd-num" id="cdHours">{initialHours}</span>
+        <span class="cd-unit">HOURS</span>
+      </div>
+      <span class="cd-colon">:</span>
+      <div class="cd-digit-box">
+        <span class="cd-num" id="cdMinutes">{initialMinutes}</span>
+        <span class="cd-unit">MINUTES</span>
+      </div>
+      <span class="cd-colon">:</span>
+      <div class="cd-digit-box">
+        <span class="cd-num" id="cdSeconds">{initialSeconds}</span>
+        <span class="cd-unit">SECONDS</span>
+      </div>
+    </div>
+    <div class="countdown-sub">
+      <span>Hackathon starts</span>
+      <time datetime={eventData.dates.start}>19 December at 9 AM IST</time>
+    </div>
+  </div>
+
+  <div class="enroll-col-actions">
+    <a href="/dashboard?action=register" class="btn-builder" data-cfg="reg-cta" style="padding: 13px 22px; font-size: 13.5px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span data-cfg="reg-cta-text">Register Squad</span>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    </a>
+    <p class="enroll-payment-note">Complete payment to confirm your team’s spot.</p>
+  </div>
+
+  <!-- Hidden hooks to retain full runtime-config compatibility -->
+  <div style="display: none;" aria-hidden="true">
+    <span data-cfg="hero-tagline">Innovation at the speed of wind.</span>
+    <span data-cfg="pill-date-duration">{eventDateShort} (24 Hours)</span>
+    <span data-cfg="pill-venue">Chalapathi University, AP</span>
+    <span data-cfg="pill-fee">₹499 or ₹1,199 / Team</span>
+    <span data-cfg="pill-status">Registration: Open</span>
+    <span data-cfg="wb-event-date">{eventDateDisplay.toUpperCase()}</span>
+    <span data-cfg="wb-duration">24 HOURS NON-STOP</span>
+    <span data-cfg="wb-fee">₹499 OR ₹1,199 PER TEAM</span>
+    <span data-cfg="wb-venue">CHALAPATHI UNIVERSITY, AP</span>
+  </div>
+</div>
+
+<style>
+  .hero-enrollment-card {
+    background: var(--bg-white);
+    border: 2px solid var(--text-main);
+    border-radius: 20px;
+    box-shadow: 4px 4px 0 var(--brand-orange);
+    padding: 24px;
+    margin-top: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    align-content: center;
+  }
+
+  .enroll-heading {
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text-main);
+    margin-bottom: 6px;
+    line-height: 1.25;
+  }
+
+  .enroll-heading-event,
+  .enroll-heading-description {
+    display: block;
+  }
+
+  .enroll-heading-event {
+    margin-bottom: 4px;
+  }
+
+  .enroll-team-size,
+  .enroll-payment-note {
+    margin: 8px 0 4px;
+    color: var(--text-body);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .enroll-col-countdown {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 12px 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+  }
+
+  .countdown-tagline {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 8px;
+  }
+
+  .countdown-display-boxes {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .cd-digit-box {
+    background: #F1F5F9;
+    border: 1px solid var(--border-dark);
+    border-radius: 10px;
+    padding: 8px 12px;
+    min-width: 54px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+  }
+
+  .cd-num {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.1;
+  }
+
+  .cd-unit {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--text-body);
+    letter-spacing: 0.05em;
+    margin-top: 2px;
+  }
+
+  .cd-colon {
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text-muted);
+    line-height: 1;
+    margin-top: -12px;
+  }
+
+  .countdown-schedule {
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--text-main);
+    font-weight: 700;
+  }
+
+  .countdown-sub {
+    align-self: stretch;
+    display: grid;
+    gap: 2px;
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 12px;
+    color: var(--text-body);
+  }
+
+  .countdown-sub time {
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .enroll-col-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .enroll-payment-note {
+    margin: -4px 0 0;
+  }
+
+  .enroll-col-actions a {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+
+  @media (max-width: 1080px) {
+    .hero-enrollment-card {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .enroll-col-actions {
+      grid-column: 1 / -1;
+      flex-direction: row;
+    }
+  }
+  @media (max-width: 1024px) {
+    .hero-enrollment-card { grid-template-columns: 1fr 1fr; }
+    .enroll-col-actions { grid-column: span 2; flex-direction: row; }
+  }
+
+  @media (max-width: 768px) {
+    .hero-enrollment-card {
+      grid-template-columns: 1fr;
+      padding: 20px 16px;
+      gap: 20px;
+      border-radius: 16px;
+      box-shadow: 4px 4px 0 var(--text-main);
+    }
+    .enroll-col-actions { grid-column: span 1; flex-direction: column; }
+    .countdown-display-boxes { gap: 3px; }
+    .cd-digit-box { min-width: 44px; padding: 6px; }
+    .cd-num { font-size: 15px; }
+  }
+</style>

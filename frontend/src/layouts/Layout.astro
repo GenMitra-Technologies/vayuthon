@@ -174,7 +174,7 @@ const structuredData = {
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script is:inline>
+  <script is:inline define:vars={{ privatePage }}>
     try {
       if (!window.PUBLIC_API_URL) {
         var h = window.location.hostname;
@@ -188,7 +188,7 @@ const structuredData = {
         document.documentElement.classList.add('user-logged-in');
       }
     } catch (_) {}
-    try {
+    if (!privatePage) try {
       var urlParams = new URLSearchParams(window.location.search);
       var ref = urlParams.get('ref');
       if (ref && /^[a-zA-Z0-9_-]{3,50}$/.test(ref.trim())) {
@@ -818,6 +818,9 @@ const structuredData = {
   </button>
 
   <script>
+    import { subscribeToLiveConfig } from '../utils/live-config';
+    import type { EventConfigData } from '../utils/runtime-config';
+
     // 1. Supabase Auth Hash & Notice Handler (loaded dynamically on auth callbacks)
     try {
       if (window.location.hash.includes("access_token") || window.location.hash.includes("error") || window.location.search.includes("error")) {
@@ -1251,7 +1254,7 @@ const structuredData = {
         }
       }
 
-      function updateRegistrationAction(config: { status?: string; registrationOpenAt?: string; registrationCloseAt?: string; registrationCapacity?: { full?: boolean } }) {
+      function updateRegistrationAction(config: EventConfigData) {
         if (!config.status) return;
         const now = Date.now();
         const opens = Date.parse(config.registrationOpenAt || '');
@@ -1283,29 +1286,16 @@ const structuredData = {
         }
       }
 
-      function syncLiveHeaderVisibility() {
-        const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
-
-        fetch(`${apiBase}/api/config`, { cache: 'no-cache' })
-          .catch(() => fetch('/api/content/config', { cache: 'no-cache' }))
-          .then((res) => (res && res.ok ? res.json() : null))
-          .then((data) => {
-            const cfg = data?.config || {};
-            const status = String(cfg.live_stream_status || cfg.liveStreamStatus || '').toLowerCase().trim();
-            const url = String(cfg.live_stream_url || cfg.liveStreamUrl || '').trim();
-            const isLive = status === 'live' && url.length > 0;
-            updateLiveVisibility(isLive);
-            updateRegistrationAction(cfg);
-          })
-          .catch(() => {
-            updateLiveVisibility(false);
-          });
-      }
-
-      // Initial check
+      const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
       updateLiveVisibility(false);
-      syncLiveHeaderVisibility();
-      setInterval(syncLiveHeaderVisibility, 20000);
+      subscribeToLiveConfig(apiBase, (data) => {
+        const cfg = data?.config;
+        if (!cfg) return;
+        const status = String(cfg.live_stream_status || cfg.liveStreamStatus || '').toLowerCase().trim();
+        const url = String(cfg.live_stream_url || cfg.liveStreamUrl || '').trim();
+        updateLiveVisibility(status === 'live' && url.length > 0);
+        updateRegistrationAction(cfg);
+      });
     } catch (e) {
       // safe fallback
     }

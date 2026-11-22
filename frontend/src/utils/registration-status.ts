@@ -3,6 +3,7 @@ export type OrderVerificationState =
   | 'confirmed'
   | 'pending'
   | 'refunded'
+  | 'failed'
   | 'not_found'
   | 'invalid'
   | 'error';
@@ -16,7 +17,7 @@ export interface OrderVerificationResult {
 const ORDER_ID_PATTERN = /^[a-zA-Z0-9_-]{8,64}$/;
 
 /**
- * Verifies a Cashfree return order reference strictly on the backend before
+ * Verifies a payment order reference strictly on the backend before
  * presenting registration confirmation to the user.
  */
 export async function verifyOrderStatusOnServer(
@@ -40,6 +41,7 @@ export async function verifyOrderStatusOnServer(
     success?: boolean;
     orderId?: string;
     status?: string;
+    provider?: string;
     verified?: boolean;
     error?: string;
   } | null;
@@ -73,6 +75,22 @@ export async function verifyOrderStatusOnServer(
       state: 'refunded',
       orderId: statusData.orderId || orderId,
       message: 'This payment order was refunded, so the squad registration is not active.',
+    };
+  }
+
+  if (statusData.status === 'failed' || statusData.status === 'cancelled') {
+    return {
+      state: 'failed',
+      orderId,
+      message: 'This payment did not complete. Open your dashboard to review the existing registration.',
+    };
+  }
+
+  if (statusData.provider && statusData.provider !== 'cashfree') {
+    return {
+      state: 'pending',
+      orderId,
+      message: 'Payment confirmation is still pending. Check again in a moment or open your dashboard to review the registration.',
     };
   }
 

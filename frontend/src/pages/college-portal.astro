@@ -9,6 +9,8 @@ import CollegePrivatePortal from '../components/college/CollegePrivatePortal';
   image="/brand/og-campus-v2.png"
 >
   <div style="background: #FAFAFC; min-height: 85vh;">
-    <CollegePrivatePortal client:load />
+    <CollegePrivatePortal client:only="react">
+      <p slot="fallback" role="status">Loading college portal…</p>
+    </CollegePrivatePortal>
   </div>
 </Layout>

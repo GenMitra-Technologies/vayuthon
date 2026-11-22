@@ -8,7 +8,7 @@ import {
 export default function RegistrationStatus() {
   const [result, setResult] = useState<OrderVerificationResult>({
     state: 'checking',
-    message: 'Verifying your payment with Cashfree…',
+    message: 'Verifying your payment…',
   });
 
   const apiBase =
@@ -55,6 +55,7 @@ export default function RegistrationStatus() {
     checking: { bg: '#F8FAFC', border: '#CBD5E1', text: '#334155', label: 'VERIFYING PAYMENT' },
     confirmed: { bg: '#ECFDF5', border: '#86EFAC', text: '#065F46', label: 'SQUAD CONFIRMED' },
     pending: { bg: '#FFFBEB', border: '#FCD34D', text: '#92400E', label: 'PAYMENT PENDING' },
+    failed: { bg: '#FEF2F2', border: '#FCA5A5', text: '#991B1B', label: 'PAYMENT NOT COMPLETED' },
     refunded: { bg: '#FEF2F2', border: '#FCA5A5', text: '#991B1B', label: 'PAYMENT REFUNDED' },
     not_found: { bg: '#FEF2F2', border: '#FCA5A5', text: '#991B1B', label: 'ORDER NOT FOUND' },
     invalid: { bg: '#FEF2F2', border: '#FCA5A5', text: '#991B1B', label: 'INVALID ORDER LINK' },
@@ -62,7 +63,7 @@ export default function RegistrationStatus() {
   };
 
   const badge = badgeStyles[result.state];
-  const isErrorLike = ['refunded', 'not_found', 'invalid', 'error'].includes(result.state);
+  const isErrorLike = ['failed', 'refunded', 'not_found', 'invalid', 'error'].includes(result.state);
 
   return (
     <section
@@ -222,7 +223,7 @@ export default function RegistrationStatus() {
                   padding: '10px 18px',
                   borderRadius: '8px',
                   background: '#FF5500',
-                  color: '#FFFFFF',
+                  color: '#0B0F19',
                   fontWeight: 800,
                   fontSize: '13px',
                   textDecoration: 'none',

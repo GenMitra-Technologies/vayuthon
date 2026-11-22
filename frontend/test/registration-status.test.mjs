@@ -102,7 +102,7 @@ test('Astro return page, redirects, and modal checkout configuration align with 
 
   assert.match(pageSource, /noindex/);
   assert.match(pageSource, /privatePage/);
-  assert.match(pageSource, /<RegistrationStatus client:only="react" \/>/);
+  assert.match(pageSource, /<RegistrationStatus client:load \/>/);
   assert.match(redirectsSource, /\/registration\/status\s+\/registration\/status\/\s+301/);
 
   // Existing modal checkout behavior remains intact
@@ -111,4 +111,14 @@ test('Astro return page, redirects, and modal checkout configuration align with 
 
   // CashfreeProvider points returnUrl to /registration/status
   assert.match(providerSource, /\$\{siteUrl\}\/registration\/status\?order_id=\{order_id\}/);
+});
+
+test('a pending Razorpay order waits for confirmation without calling Cashfree verification', async () => {
+  const calls = [];
+  const result = await verifyOrderStatusOnServer('order_12345678', 'https://api.example.com', async (url) => {
+    calls.push(String(url));
+    return Response.json({ success: true, status: 'processing', provider: 'razorpay' });
+  });
+  assert.equal(result.state, 'pending');
+  assert.equal(calls.length, 1);
 });

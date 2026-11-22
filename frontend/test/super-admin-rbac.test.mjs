@@ -19,7 +19,7 @@ test('Frontend RBAC: super_admin has full access while regular admin excludes Us
   const app = read('src/components/DashboardApp.tsx');
   assert.ok(app.includes('super_admin: ['), 'ROLE_ALLOWED_TABS includes super_admin');
   assert.ok(app.includes("export const isAdminRole = (role?: string): boolean => role === 'admin' || role === 'super_admin';"), 'DashboardApp shares isAdminRole helper');
-  assert.ok(app.includes("if (user?.role === 'super_admin' && adminSubView === 'users' && adminUsers.length === 0)"), 'DashboardApp only loads adminUsers for super_admin');
+  assert.ok(app.includes("if (adminSubView === 'users' && user?.role !== 'super_admin') return;"), 'DashboardApp only loads adminUsers for super_admin');
   assert.ok(app.includes('userRole={user?.role}'), 'DashboardApp passes userRole to AdminPanel');
 
   const adminPanel = read('src/components/dashboard/sidebar/AdminPanel.tsx');

@@ -55,7 +55,7 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
         return route.fulfill({
           json: {
             success: true,
-            user: { id: 'staff-1', role: currentRole, fullName: 'Staff User', email: 'staff@test.local' },
+            user: { id: 'staff-1', role: currentRole, profileComplete: true, fullName: 'Staff User', email: 'staff@test.local' },
           },
         });
       }

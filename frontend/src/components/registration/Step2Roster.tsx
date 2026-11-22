@@ -4,6 +4,7 @@ import { sanitizePhone } from '../../utils/validations';
 import AffiliationFields from './AffiliationFields';
 
 interface Step2RosterProps {
+  sectionId: string;
   participants: Participant[];
   addParticipant: () => void;
   removeParticipant: (index: number) => void;
@@ -14,6 +15,7 @@ interface Step2RosterProps {
 }
 
 export default function Step2Roster({
+  sectionId,
   participants,
   addParticipant,
   removeParticipant,
@@ -31,7 +33,7 @@ export default function Step2Roster({
   };
 
   return (
-    <div>
+    <div id={sectionId} tabIndex={-1}>
       {/* Friendly Solo / Team Notice */}
       <div style={{
         background: '#EFF6FF',

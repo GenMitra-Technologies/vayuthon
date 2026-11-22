@@ -77,8 +77,12 @@ v2/
 
 ### Prerequisites
 
-- **Node.js**: v20+ (v22 or v24 recommended)
-- **pnpm**: v9+ (or `npm`)
+- **Node.js** 22.22.0 or newer
+- **pnpm** 9.10.0
+
+Run `pnpm install --frozen-lockfile` from the repository root. Run `pnpm check` for the Worker type check, production frontend build, SEO validation, Astro diagnostics, and Node test suites. Run `pnpm test:browser` with Chrome installed for the Playwright suite. It starts a local Astro server on port 4321 and mocks API responses in browser workflows.
+
+Run `pnpm test:db` with a disposable PostgreSQL cluster listening on the `/tmp` socket. The local PostgreSQL role needs permission to create test databases and roles. This command checks that PostgreSQL is reachable before running the migration suites.
 
 ### 1. Backend Setup
 

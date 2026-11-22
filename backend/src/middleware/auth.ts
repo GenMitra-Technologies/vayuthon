@@ -44,6 +44,7 @@ export function requireAuth(allowedRoles?: AppRole[]) {
     // 1. Primary: Validate user session token against DatabaseService (Supabase Auth / Mock)
     const db = new DatabaseService(c.env);
     let user: AuthUser | null = null;
+    let sessionLookupFailed = false;
     try {
       const u = await db.getUserByToken(token);
       if (u) {
@@ -55,6 +56,7 @@ export function requireAuth(allowedRoles?: AppRole[]) {
         };
       }
     } catch (err: any) {
+      sessionLookupFailed = true;
       console.error('[AuthMiddleware] Error validating session token:', err.message);
     }
 
@@ -159,10 +161,18 @@ export function requireAuth(allowedRoles?: AppRole[]) {
         return await next();
       }
 
+      if (sessionLookupFailed) {
+        return c.json({ success: false, error: 'Session verification is temporarily unavailable.' }, 503);
+      }
+
       return c.json(
         { success: false, error: 'Forbidden: Invalid admin token or session.' },
         403
       );
+    }
+
+    if (sessionLookupFailed) {
+      return c.json({ success: false, error: 'Session verification is temporarily unavailable.' }, 503);
     }
 
     // 4. Default for non-admin endpoints with unresolvable session

@@ -1,3 +1,6 @@
+import { listAdminRegistrations, type AdminRegistrationView } from './admin-roster.ts';
+import { readAllPages } from './paged-query.ts';
+import { csvCell } from '../utils/csv.ts';
 import { capacityFromCount, CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
 import { REGISTRATION_PLANS } from '../../../shared/registration-plans.ts';
 import {
@@ -1462,8 +1465,11 @@ export class DatabaseService {
     }
 
     if (this.isLive && this.client) {
-      const { data, error } = await this.client.rpc(
-        params.isAdminRegistration ? 'create_admin_team_with_participants' : params.isSpotRegistration ? 'create_spot_team_with_participants' : 'create_team_with_participants', {
+      const isSpotRegistration = params.isSpotRegistration && !params.isAdminRegistration;
+      const functionName = params.isAdminRegistration
+        ? 'create_admin_team_with_participants'
+        : isSpotRegistration ? 'create_spot_team_with_participants' : 'create_team_with_participants';
+      const registration = {
         p_edition_slug: params.editionSlug,
         p_team_name: params.teamName,
         p_problem_statement: params.problemStatement,
@@ -1476,6 +1482,10 @@ export class DatabaseService {
         p_fee: params.fee,
         p_order_id: params.orderId,
         p_provider: params.provider,
+      };
+      // The spot RPC has a separate signature and does not accept squad plans.
+      const { data, error } = await this.client.rpc(functionName, isSpotRegistration ? registration : {
+        ...registration,
         p_registration_plan: params.plan || 'team_pass',
         p_original_price: params.originalPrice ?? params.fee,
         p_coupon_discount: params.couponDiscount ?? 0,
@@ -2463,50 +2473,30 @@ export class DatabaseService {
     return this.markPaymentFailed(orderId);
   }
 
-  async listRegistrations() {
+  async listRegistrations(editionSlug = '2026', view: AdminRegistrationView = 'full') {
     this.assertCanExecute();
-    if (this.isLive && this.client) {
-      const { data, error } = await this.client
-        .from('teams')
-        .select(`
-          id, team_name, problem_statement_title, solution_medium,
-          captain_name, captain_email, captain_phone, status, created_at,
-          registration_plan, original_price, coupon_discount, amount_paid,
-          utm_source, utm_medium, utm_campaign, utm_term, utm_content,
-          initial_referrer, landing_path, referred_by_code, referrer_type,
-          participants(name, email, phone, college, degree, graduation_year, is_captain),
-          payments(order_id, provider, amount, status, registration_plan, upgrade_for_plan),
-          team_staff_assignments(
-            id, staff_id, assignment_type, created_at,
-            staff:profiles!team_staff_assignments_staff_id_fkey(id, full_name, email, role)
-          ),
-          evaluations(
-            id, judge_id, round_id, total_score, status, updated_at,
-            round:jury_rounds(kind),
-            judge:profiles!evaluations_judge_id_fkey(id, full_name, email)
-          )
-        `)
-        .order('created_at', { ascending: false });
-      if (error) throw new Error(`Database error listing registrations: ${error.message}`);
-      return data || [];
-    }
-    return mockStorage.teams.map((t) => ({
-      ...t,
-      participants: mockStorage.participants.filter((p) => p.team_id === (t as any).id),
-      payments: mockStorage.payments.filter((p) => p.team_id === (t as any).id),
-      team_staff_assignments: mockStorage.staffAssignments
-        .filter((assignment: any) => assignment.team_id === (t as any).id)
-        .map((assignment: any) => ({
-          ...assignment,
-          staff: mockStorage.profiles.find((profile: any) => profile.id === assignment.staff_id) || null,
-        })),
-      evaluations: mockStorage.evaluations
-        .filter((evaluation: any) => evaluation.team_id === (t as any).id)
-        .map((evaluation: any) => ({
-          ...evaluation,
-          round: (mockStorage as any).juryRounds?.find((r: any) => r.id === evaluation.round_id) || { kind: 'legacy' },
-          judge: mockStorage.profiles.find((profile: any) => profile.id === evaluation.judge_id) || null,
-        })),
+    if (this.isLive && this.client) return listAdminRegistrations(this.client, editionSlug, view);
+    return mockStorage.teams
+      .filter((team: any) => (team.edition_slug || '2026') === editionSlug)
+      .slice()
+      .sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || String(b.id).localeCompare(String(a.id)))
+      .map((t) => ({
+        ...t,
+        participants: mockStorage.participants.filter((p) => p.team_id === (t as any).id),
+        payments: mockStorage.payments.filter((p) => p.team_id === (t as any).id),
+        team_staff_assignments: mockStorage.staffAssignments
+          .filter((assignment: any) => assignment.team_id === (t as any).id)
+          .map((assignment: any) => ({
+            ...assignment,
+            staff: mockStorage.profiles.find((profile: any) => profile.id === assignment.staff_id) || null,
+          })),
+        evaluations: mockStorage.evaluations
+          .filter((evaluation: any) => evaluation.team_id === (t as any).id)
+          .map((evaluation: any) => ({
+            ...evaluation,
+            round: (mockStorage as any).juryRounds?.find((r: any) => r.id === evaluation.round_id) || { kind: 'legacy' },
+            judge: mockStorage.profiles.find((profile: any) => profile.id === evaluation.judge_id) || null,
+          })),
     }));
   }
 
@@ -2561,7 +2551,6 @@ export class DatabaseService {
       profiles = mockStorage.profiles;
       events = mockStorage.consentEvents;
     }
-    const csv = (value: unknown) => '"' + String(value ?? '').replace(/^[=+@\-\t\r]/, "'$&").replace(/"/g, '""') + '"';
     const rows = [['Candidate Name', 'Candidate Email', 'Phone Number', 'College / Institution', 'Degree', 'Graduation Year', 'LinkedIn Profile', 'GitHub Profile', 'Resume URL', 'Future Plan', 'Abroad Target Countries', 'Abroad Target Intake', 'Abroad Target Degree', 'Consent Status']];
     for (const p of participants) {
       if (p.age_category === 'minor' || p.confirmation_status !== 'confirmed') continue;
@@ -2575,7 +2564,7 @@ export class DatabaseService {
       const profile = profiles.find(pr => pr.email.toLowerCase() === p.email.toLowerCase()) || {};
       rows.push([p.name, p.email, p.phone, p.college, p.degree, p.graduation_year, profile.linkedin_url, profile.github_url, profile.resume_url, study ? profile.future_plan : '', study ? (profile.abroad_target_countries || []).join('; ') : '', study ? profile.abroad_target_intake : '', study ? profile.abroad_target_degree : '', [career && 'career_opportunities', study && 'study_abroad_partners'].filter(Boolean).join('; ')]);
     }
-    return rows.map(row => row.map(csv).join(',')).join('\n');
+    return rows.map(row => row.map(csvCell).join(',')).join('\n');
   }
 
   async updateConfig(editionSlug: string, updates: Record<string, unknown>) {
@@ -3016,6 +3005,7 @@ export class DatabaseService {
     // 2. Supabase Auth live JWT parser
     if (this.isLive && this.client) {
       const { data: { user }, error } = await this.client.auth.getUser(token);
+      if (error && (!error.status || error.status === 429 || error.status >= 500)) throw error;
       if (!error && user) {
         const profile = await this.getOrRestoreProfile(user);
         let userRole = profile?.role || 'participant';
@@ -4026,14 +4016,29 @@ export class DatabaseService {
   async listAllUsers() {
     this.assertCanExecute();
     if (this.isLive && this.client) {
-      const { data, error } = await this.client
+      return readAllPages<any>(async (from, to) => this.client!
         .from('profiles')
-        .select('id, email, full_name, role, phone, organization, created_at')
-        .order('created_at', { ascending: false });
-      if (error) throw new Error(`Database error listing profiles: ${error.message}`);
-      return data || [];
+        .select('id, email, full_name, role, phone, organization, created_at', from === 0 ? { count: 'exact' } : undefined)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to), 'profiles');
     }
     return mockStorage.profiles;
+  }
+
+  async getAdminUserOverview() {
+    this.assertCanExecute();
+    if (this.isLive && this.client) {
+      const { data, count, error } = await this.client.from('profiles')
+        .select('id, email, full_name, role, created_at', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(4);
+      if (error) throw new Error(`Database error summarizing profiles: ${error.message}`);
+      return { users: data || [], totalUsers: count ?? 0 };
+    }
+    const profiles = [...mockStorage.profiles].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    return { users: profiles.slice(0, 4), totalUsers: profiles.length };
   }
 
   async updateUserRole(userId: string, newRole: string) {
@@ -9903,96 +9908,70 @@ export class DatabaseService {
     return null;
   }
 
-  async getQualifiedReferrals(
-    code: string,
-    contestEndAt?: string | null,
-    editionSlug: string = '2026'
-  ): Promise<Array<{ team: any; payment: any; paymentTimestamp: string }>> {
-    if (!code) return [];
-    const cleanCode = code.trim().toUpperCase();
+  async getQualifiedReferrals(code: string, contestEndAt?: string | null, editionSlug = '2026') {
+    const normalized = code.trim().toUpperCase();
+    if (!normalized) return [];
+    const referrals = await this.getQualifiedReferralsByCode([normalized], contestEndAt, editionSlug);
+    return referrals.get(normalized) || [];
+  }
 
-    let qualifyingTeams: any[] = [];
-    let payments: any[] = [];
+  private async getQualifiedReferralsByCode(codes: string[], contestEndAt: string | null | undefined, editionSlug: string) {
+    const results = new Map<string, Array<{ team: any; payment: any; paymentTimestamp: string }>>();
+    const normalizedCodes = [...new Set(codes.map((code) => code.trim().toUpperCase()).filter(Boolean))];
+    if (!normalizedCodes.length) return results;
 
+    let teams: any[];
     if (this.isLive && this.client) {
-      const { data: teamsData } = await this.client
-        .from('teams')
-        .select('id, public_id, team_name, captain_name, captain_email, captain_phone, status, referred_by_code, created_at')
-        .eq('edition_slug', editionSlug)
-        .eq('referred_by_code', cleanCode)
-        .in('status', ['confirmed', 'checked_in']);
-
-      qualifyingTeams = teamsData || [];
-
-      if (qualifyingTeams.length > 0) {
-        const teamIds = qualifyingTeams.map((t) => t.id);
-        const { data: payData } = await this.client
-          .from('payments')
-          .select('id, team_id, amount, status, provider, verified_at, created_at')
-          .in('team_id', teamIds);
-
-        payments = payData || [];
-        const { data: excludedData, error: excludedError } = await this.client
-          .from('referral_exclusions')
-          .select('team_id')
-          .in('team_id', teamIds)
-          .is('restored_at', null);
-        if (excludedError) throw new Error(excludedError.message);
-        const excludedIds = new Set((excludedData || []).map((row: any) => row.team_id));
-        qualifyingTeams = qualifyingTeams.filter((team) => !excludedIds.has(team.id));
+      teams = [];
+      // Bound the query URL while loading all relevant squads and their qualifying data in batches.
+      for (let offset = 0; offset < normalizedCodes.length; offset += 100) {
+        const batch = normalizedCodes.slice(offset, offset + 100);
+        const rows = await readAllPages<any>(async (from, to) => this.client!
+          .from('teams')
+          .select(`id, public_id, team_name, captain_name, captain_email, captain_phone, status, referred_by_code, created_at,
+                   payments(id, team_id, amount, status, provider, verified_at, created_at), referral_exclusions(restored_at)`, from === 0 ? { count: 'exact' } : undefined)
+          .eq('edition_slug', editionSlug)
+          .in('referred_by_code', batch)
+          .in('status', ['confirmed', 'checked_in'])
+          .order('id')
+          .order('created_at', { referencedTable: 'payments' })
+          .order('id', { referencedTable: 'payments' })
+          .range(from, to), 'referred squads');
+        teams.push(...rows);
       }
     } else {
-      qualifyingTeams = mockStorage.teams.filter(
-        (t: any) =>
-          t.edition_slug === editionSlug &&
-          (t.referred_by_code || '').toUpperCase() === cleanCode &&
-          ['confirmed', 'checked_in'].includes(t.status)
-      );
-
-      const teamIds = new Set(qualifyingTeams.map((t: any) => t.id));
-      const excludedIds = new Set(mockStorage.referralExclusions.filter((row: any) => !row.restored_at && teamIds.has(row.team_id)).map((row: any) => row.team_id));
-      qualifyingTeams = qualifyingTeams.filter((team: any) => !excludedIds.has(team.id));
-      const eligibleTeamIds = new Set(qualifyingTeams.map((t: any) => t.id));
-      payments = mockStorage.payments.filter((p: any) => eligibleTeamIds.has(p.team_id));
-    }
-
-    const contestEndTime = contestEndAt ? new Date(contestEndAt).getTime() : null;
-    const results: Array<{ team: any; payment: any; paymentTimestamp: string }> = [];
-
-    for (const team of qualifyingTeams) {
-      if (!['confirmed', 'checked_in'].includes(team.status)) continue;
-
-      const teamPayments = payments.filter((p: any) => p.team_id === team.id);
-
-      // Exclude squads with ANY refunded, cancelled, or chargebacked payment
-      const isRefundedOrCancelled = teamPayments.some(
-        (p: any) => p.status === 'refunded' || p.status === 'cancelled' || p.refunded === true
-      );
-      if (isRefundedOrCancelled) continue;
-
-      // Must have an active successful payment with amount > 0
-      const validPayment = teamPayments.find(
-        (p: any) => p.status === 'success' && Number(p.amount) > 0
-      );
-      if (!validPayment) continue;
-
-      const paymentTimestamp = validPayment.verified_at || validPayment.created_at || team.created_at;
-      const paymentTime = new Date(paymentTimestamp).getTime();
-
-      // If contestEndAt is set, only count payments confirmed before the contest end time
-      if (contestEndTime !== null && !isNaN(contestEndTime) && paymentTime > contestEndTime) {
-        continue;
+      const codeSet = new Set(normalizedCodes);
+      const exclusions = new Set(mockStorage.referralExclusions.filter((row: any) => !row.restored_at).map((row: any) => row.team_id));
+      const paymentsByTeam = new Map<string, any[]>();
+      for (const payment of mockStorage.payments) {
+        const teamId = String(payment.team_id);
+        const payments = paymentsByTeam.get(teamId) || [];
+        payments.push(payment);
+        paymentsByTeam.set(teamId, payments);
       }
-
-      results.push({
-        team,
-        payment: validPayment,
-        paymentTimestamp,
-      });
+      teams = mockStorage.teams
+        .filter((team) => team.edition_slug === editionSlug && codeSet.has(String(team.referred_by_code || '').toUpperCase())
+          && ['confirmed', 'checked_in'].includes(String(team.status)) && !exclusions.has(String(team.id)))
+        .map((team) => ({ ...team, payments: paymentsByTeam.get(String(team.id)) || [] }));
     }
 
-    // Sort by paymentTimestamp ascending for tie-breaker calculation
-    results.sort((a, b) => new Date(a.paymentTimestamp).getTime() - new Date(b.paymentTimestamp).getTime());
+    const cutoff = contestEndAt ? Date.parse(contestEndAt) : NaN;
+    for (const { payments, referral_exclusions: exclusions, ...team } of teams) {
+      // PostgREST can embed the unique exclusion as an object or an array.
+      if (Array.isArray(exclusions) ? exclusions.some((row) => !row.restored_at) : exclusions && !exclusions.restored_at) continue;
+      if (payments.some((payment: any) => ['refunded', 'cancelled'].includes(payment.status) || payment.refunded === true)) continue;
+      const payment = payments.find((row: any) => row.status === 'success' && Number(row.amount) > 0);
+      if (!payment) continue;
+      const paymentTimestamp = payment.verified_at || payment.created_at || team.created_at;
+      if (Date.parse(paymentTimestamp) > cutoff) continue;
+      const code = team.referred_by_code.toUpperCase();
+      const qualified = results.get(code) || [];
+      qualified.push({ team, payment, paymentTimestamp });
+      results.set(code, qualified);
+    }
+    for (const qualified of results.values()) {
+      qualified.sort((a, b) => Date.parse(a.paymentTimestamp) - Date.parse(b.paymentTimestamp));
+    }
     return results;
   }
 
@@ -10155,37 +10134,39 @@ export class DatabaseService {
 
     let ambassadors: any[] = [];
     if (this.isLive && this.client) {
-      const { data } = await this.client
+      ambassadors = await readAllPages(async (from, to) => this.client!
         .from('ambassadors')
-        .select('id,name,college,type,referral_code,created_at')
+        .select('id,name,college,type,referral_code,created_at', from === 0 ? { count: 'exact' } : undefined)
         .eq('edition_slug', editionSlug)
-        .eq('status', 'approved');
-      ambassadors = data || [];
+        .eq('status', 'approved')
+        .order('id')
+        .range(from, to), 'approved ambassadors');
     } else {
       ambassadors = mockStorage.ambassadors.filter(
         (a: any) => a.edition_slug === editionSlug && a.status === 'approved'
       );
     }
 
-    // For each ambassador, compute paidCount and nthPaymentAt
-    const scoredAmbassadors = await Promise.all(
-      ambassadors.map(async (amb: any) => {
-        const qualified = await this.getQualifiedReferrals(amb.referral_code || '', contestEndAt, editionSlug);
-        const paidCount = qualified.length;
-        const nthPaymentAt = paidCount > 0 ? qualified[paidCount - 1].paymentTimestamp : null;
-        return {
-          id: amb.id,
-          name: amb.name,
-          college: amb.college || null,
-          type: amb.type as 'student_ambassador' | 'influencer',
-          referralCode: amb.referral_code,
-          paidCount,
-          nthPaymentAt,
-          createdAt: amb.created_at,
-          milestoneBadges: milestones.filter((milestone) => paidCount >= milestone.threshold).map((milestone) => ({ threshold: milestone.threshold, rewardLabel: milestone.reward_label })),
-        };
-      })
+    const referrals = await this.getQualifiedReferralsByCode(
+      ambassadors.map((ambassador) => ambassador.referral_code || ''),
+      contestEndAt,
+      editionSlug,
     );
+    const scoredAmbassadors = ambassadors.map((ambassador) => {
+      const qualified = referrals.get((ambassador.referral_code || '').trim().toUpperCase()) || [];
+      const paidCount = qualified.length;
+      return {
+        id: ambassador.id,
+        name: ambassador.name,
+        college: ambassador.college || null,
+        type: ambassador.type as 'student_ambassador' | 'influencer',
+        referralCode: ambassador.referral_code,
+        paidCount,
+        nthPaymentAt: qualified.at(-1)?.paymentTimestamp ?? null,
+        createdAt: ambassador.created_at,
+        milestoneBadges: milestones.filter((milestone) => paidCount >= milestone.threshold).map((milestone) => ({ threshold: milestone.threshold, rewardLabel: milestone.reward_label })),
+      };
+    });
 
     const sortAmbassadors = (list: typeof scoredAmbassadors) => {
       return [...list].sort((a, b) => {

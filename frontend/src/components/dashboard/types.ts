@@ -289,3 +289,11 @@ export interface StatusNotification {
   type: 'success' | 'error';
   text: string;
 }
+
+export interface AdminRegistrationSummary {
+  totalSquads: number;
+  totalBuilders: number;
+  hardwareHybridCount: number;
+  softwareCount: number;
+  confirmedCount: number;
+}

@@ -70,8 +70,11 @@ for (const freshUpgrade of [false, true])
         ),
         "utf8",
       );
-      // Simulate an earlier installed version, then apply the forward upgrade.
-      run("ALTER TABLE jury_rounds DROP COLUMN revision;");
+      if (!freshUpgrade) {
+        // The original migration already represents the pre-revision schema.
+        assert.equal(run("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='jury_rounds' AND column_name='revision';").trim(), "0");
+      }
+      // The standalone path also exercises a repeat application.
       run(upgrade);
       assert.equal(
         run(

@@ -2,6 +2,8 @@ import { registrationLimitError, capacityPercentFilled } from '../../../shared/r
 import { conductRouter } from './conduct.ts';
 import { juryWorkflowRouter } from './jury-workflow.ts';
 import { Hono } from 'hono';
+import { csvCell } from '../utils/csv.ts';
+import { adminRosterRouter } from './admin-roster.ts';
 import { adminFeedbackRouter } from './event-feedback.ts';
 import { DatabaseService } from '../services/supabase.ts';
 import { ReminderService } from '../services/reminder-service.ts';
@@ -133,6 +135,7 @@ const sponsorPayload = (body: Record<string, unknown>, partial = false) => {
 
 // Strict Bearer Auth middleware for admin endpoints (supports Supabase admin/super_admin JWT and ADMIN_API_TOKEN)
 adminRouter.use('*', requireAuth(['admin', 'super_admin']));
+adminRouter.route('/', adminRosterRouter);
 adminRouter.get('/coupons', async c => {
   const edition = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
   return c.json({ success: true, coupons: await new DatabaseService(c.env).listDiscountCoupons(edition) });
@@ -259,85 +262,6 @@ adminRouter.get('/visitors', async (c) => {
   } catch (err: any) {
     return c.json({ success: false, error: err.message || 'Unable to load the visitor register.' }, 500);
   }
-});
-
-/**
- * List all registrations with participant breakdowns
- */
-adminRouter.get('/registrations', async (c) => {
-  const db = new DatabaseService(c.env);
-  const teams = await db.listRegistrations();
-
-  return c.json({
-    success: true,
-    totalTeams: teams.length,
-    teams: teams.map((t: any) => ({
-      id: t.id,
-      teamName: t.team_name,
-      captainName: t.captain_name,
-      problemStatement: t.problem_statement_title,
-      medium: t.solution_medium,
-      captain: {
-        name: t.captain_name,
-        email: t.captain_email,
-        phone: t.captain_phone,
-      },
-      status: t.status,
-      utmSource: t.utm_source || null,
-      utmMedium: t.utm_medium || null,
-      utmCampaign: t.utm_campaign || null,
-      utmTerm: t.utm_term || null,
-      utmContent: t.utm_content || null,
-      initialReferrer: t.initial_referrer || null,
-      landingPath: t.landing_path || null,
-      referredByCode: t.referred_by_code || null,
-      referrerType: t.referrer_type || null,
-      plan: t.registration_plan || null,
-      originalPrice: t.original_price ?? null,
-      amountPaid: t.amount_paid ?? t.payments?.find((payment: any) => payment.status === 'success')?.amount ?? 0,
-      couponDiscount: t.coupon_discount ?? 0,
-      participantCount: t.participants?.length || 0,
-      participants: t.participants?.map((p: any) => ({
-        name: p.name,
-        email: p.email,
-        phone: p.phone,
-        college: p.college,
-        degree: p.degree,
-        graduationYear: p.graduation_year,
-        isCaptain: p.is_captain,
-      })),
-      payment: t.payments?.[0]
-        ? {
-          orderId: t.payments[0].order_id,
-          provider: t.payments[0].provider,
-          amount: t.payments[0].amount,
-          status: t.payments[0].status,
-          plan: t.payments[0].registration_plan || t.registration_plan || null,
-        }
-        : null,
-      assignments: (t.team_staff_assignments || []).map((assignment: any) => ({
-        id: assignment.id,
-        staffId: assignment.staff_id,
-        assignmentType: assignment.assignment_type,
-        createdAt: assignment.created_at,
-        staff: assignment.staff
-          ? { id: assignment.staff.id, fullName: assignment.staff.full_name, email: assignment.staff.email, role: assignment.staff.role }
-          : null,
-      })),
-      evaluations: (t.evaluations || []).map((evaluation: any) => ({
-        id: evaluation.id,
-        judgeId: evaluation.judge_id,
-        roundKind: evaluation.round?.kind || 'legacy',
-        totalScore: evaluation.total_score,
-        status: evaluation.status,
-        updatedAt: evaluation.updated_at,
-        judge: evaluation.judge
-          ? { id: evaluation.judge.id, fullName: evaluation.judge.full_name, email: evaluation.judge.email }
-          : null,
-      })),
-      createdAt: t.created_at,
-    })),
-  });
 });
 
 /**
@@ -840,45 +764,6 @@ adminRouter.post('/reminders/include-existing', async (c) => {
 });
 
 /**
- * Export participant directory as CSV
- */
-adminRouter.get('/export/csv', async (c) => {
-  const db = new DatabaseService(c.env);
-  const teams = await db.listRegistrations();
-
-  const rows = [
-    ['Team Name', 'Solution Medium', 'Team Status', 'Member Name', 'Member Email', 'Member Phone', 'College', 'Degree', 'Grad Year', 'Is Captain', 'UTM Source', 'UTM Medium', 'UTM Campaign', 'Initial Referrer', 'Referred By Code'].join(','),
-  ];
-
-  for (const team of teams as any[]) {
-    for (const p of team.participants || []) {
-      rows.push([
-        `"${team.team_name.replace(/"/g, '""')}"`,
-        `"${team.solution_medium}"`,
-        `"${team.status}"`,
-        `"${p.name.replace(/"/g, '""')}"`,
-        `"${p.email}"`,
-        `"${p.phone}"`,
-        `"${(p.college || '').replace(/"/g, '""')}"`,
-        `"${(p.degree || '').replace(/"/g, '""')}"`,
-        p.graduation_year,
-        p.is_captain ? 'YES' : 'NO',
-        `"${(team.utm_source || '').replace(/"/g, '""')}"`,
-        `"${(team.utm_medium || '').replace(/"/g, '""')}"`,
-        `"${(team.utm_campaign || '').replace(/"/g, '""')}"`,
-        `"${(team.initial_referrer || '').replace(/"/g, '""')}"`,
-        `"${(team.referred_by_code || '').replace(/"/g, '""')}"`,
-      ].join(','));
-    }
-  }
-
-  return c.text(rows.join('\n'), 200, {
-    'Content-Type': 'text/csv; charset=UTF-8',
-    'Content-Disposition': 'attachment; filename="vayuthon_participants.csv"',
-  });
-});
-
-/**
  * Acquisition & Traffic Source Attribution Summary
  * GET /api/admin/attribution/summary
  */
@@ -907,29 +792,6 @@ adminRouter.get('/export/sponsor-talent/csv', async (c) => {
     'Content-Type': 'text/csv; charset=UTF-8',
     'Content-Disposition': 'attachment; filename="vayuthon_2026_talent_directory.csv"',
     'Cache-Control': 'no-store, no-cache, must-revalidate',
-  });
-});
-
-/**
- * List all users with role assignments
- * GET /api/admin/users
- */
-adminRouter.get('/users', requireAuth(['super_admin']), async (c) => {
-  const db = new DatabaseService(c.env);
-  const profiles = await db.listAllUsers();
-
-  return c.json({
-    success: true,
-    totalUsers: profiles.length,
-    users: profiles.map((p: any) => ({
-      id: p.id,
-      email: p.email,
-      fullName: p.full_name,
-      role: p.role,
-      phone: p.phone,
-      organization: p.organization,
-      createdAt: p.created_at,
-    })),
   });
 });
 
@@ -2952,12 +2814,6 @@ adminRouter.get('/referrals/export', async (c) => {
   const db = new DatabaseService(c.env);
   try {
     const ambassadors = await db.getAllAmbassadors(editionSlug);
-    const escapeCsv = (val: unknown) => {
-      if (val === null || val === undefined) return '""';
-      const str = String(val).replace(/"/g, '""');
-      return `"${str}"`;
-    };
-
     const headers = [
       'Ambassador ID',
       'Name',
@@ -2983,23 +2839,23 @@ adminRouter.get('/referrals/export', async (c) => {
       const squadNames = (amb.referredSquads || []).map((s: any) => s.teamName).join('; ');
       const flags = (amb.suspiciousFlags || []).join('; ');
       lines.push([
-        escapeCsv(amb.id),
-        escapeCsv(amb.name),
-        escapeCsv(amb.email),
-        escapeCsv(amb.phone),
-        escapeCsv(amb.college),
-        escapeCsv(amb.year),
-        escapeCsv(amb.type),
-        escapeCsv(amb.status),
-        escapeCsv(amb.email_status || 'pending'),
-        escapeCsv(amb.referral_code),
-        escapeCsv(amb.referralLink),
-        escapeCsv(amb.paidCount),
-        escapeCsv(squadNames),
-        escapeCsv(flags),
-        escapeCsv(amb.created_at),
-        escapeCsv(amb.reviewed_at),
-        escapeCsv(amb.notes),
+        csvCell(amb.id),
+        csvCell(amb.name),
+        csvCell(amb.email),
+        csvCell(amb.phone),
+        csvCell(amb.college),
+        csvCell(amb.year),
+        csvCell(amb.type),
+        csvCell(amb.status),
+        csvCell(amb.email_status || 'pending'),
+        csvCell(amb.referral_code),
+        csvCell(amb.referralLink),
+        csvCell(amb.paidCount),
+        csvCell(squadNames),
+        csvCell(flags),
+        csvCell(amb.created_at),
+        csvCell(amb.reviewed_at),
+        csvCell(amb.notes),
       ].join(','));
     }
 

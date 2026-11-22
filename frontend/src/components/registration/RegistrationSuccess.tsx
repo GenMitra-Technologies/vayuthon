@@ -8,6 +8,8 @@ interface RegistrationSuccessProps {
   teamName: string;
   isInsideDashboard?: boolean;
   verifyingPayment: boolean;
+  paymentError?: string | null;
+  checkoutNotice?: string | null;
   onLaunchPayment: () => void;
   onSuccess?: (teamData: any) => void;
   blockedAtCheckout?: boolean;
@@ -19,6 +21,8 @@ export default function RegistrationSuccess({
   teamName,
   isInsideDashboard,
   verifyingPayment,
+  paymentError,
+  checkoutNotice,
   onLaunchPayment,
   onSuccess,
   blockedAtCheckout,
@@ -116,6 +120,12 @@ export default function RegistrationSuccess({
           }}>
             Your place is confirmed only after payment.
           </p>
+
+          {paymentError && <p className="reg-error-box" role="alert">{paymentError}</p>}
+          {checkoutNotice && <p role="status">{checkoutNotice}</p>}
+          {successData.payment.orderId && successData.payment.provider !== 'cash_on_site' && (
+            <p><a href={`/registration/status/?order_id=${encodeURIComponent(successData.payment.orderId)}`}>Check payment status</a></p>
+          )}
 
           {blockedAtCheckout ? (
             <div style={{

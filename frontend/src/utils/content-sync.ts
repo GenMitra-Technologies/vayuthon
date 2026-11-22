@@ -141,7 +141,7 @@ export async function syncScheduleTimeline(containerId: string = 'schedule-timel
               <span class="badge-tag ${badgeModifier}">${escapeHtml(String(item.time_slot || (dayNumber === 1 ? '19 DEC' : '20 DEC MORNING')))}</span>
               <span class="schedule-event-label${isCodeFreeze ? ' schedule-event-label--critical' : ''}">${escapeHtml(badgeText)}</span>
             </div>
-            <h3>${escapeHtml(title)}</h3>
+            <h2>${escapeHtml(title)}</h2>
             <p>${escapeHtml(String(item.description || ''))}</p>
           </div>
         `;
@@ -276,7 +276,7 @@ export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
           </div>
           <div class="sponsor-info">
             <span class="sponsor-name">${escapeHtml(s.name)}</span>
-            <span class="sponsor-tier" style="color: var(--brand-orange);">${escapeHtml(tierLabel)}</span>
+            <span class="sponsor-tier">${escapeHtml(tierLabel)}</span>
           </div>
         </div>
       `;

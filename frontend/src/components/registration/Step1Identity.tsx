@@ -2,6 +2,7 @@ import React from 'react';
 import type { SolutionMedium } from './types';
 
 interface Step1IdentityProps {
+  fieldPrefix: string;
   plan: 'team_pass' | 'team_pass_meals';
   setPlan: (val: 'team_pass' | 'team_pass_meals') => void;
   teamName: string;
@@ -20,6 +21,7 @@ interface Step1IdentityProps {
 }
 
 export default function Step1Identity({
+  fieldPrefix,
   plan,
   setPlan,
   teamName,
@@ -138,10 +140,11 @@ export default function Step1Identity({
       </fieldset>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '18px' }}>
         <div>
-          <label className="form-label">
+          <label className="form-label" htmlFor={`${fieldPrefix}-team-name`}>
             TEAM / SQUAD NAME *
           </label>
           <input
+            id={`${fieldPrefix}-team-name`}
             type="text"
             required
             minLength={3}
@@ -154,10 +157,11 @@ export default function Step1Identity({
         </div>
 
         <div>
-          <label className="form-label">
+          <label className="form-label" htmlFor={`${fieldPrefix}-solution-medium`}>
             SOLUTION MEDIUM *
           </label>
           <select
+            id={`${fieldPrefix}-solution-medium`}
             required
             value={solutionMedium}
             onChange={(e) => setSolutionMedium(e.target.value as SolutionMedium)}
@@ -172,10 +176,11 @@ export default function Step1Identity({
         </div>
 
         <div>
-          <label className="form-label">
+          <label className="form-label" htmlFor={`${fieldPrefix}-referral-code`}>
             REFERRAL CODE (OPTIONAL)
           </label>
           <input
+            id={`${fieldPrefix}-referral-code`}
             type="text"
             maxLength={50}
             placeholder="e.g. AMB-AP-01 or SQ-ABC123"
@@ -192,10 +197,11 @@ export default function Step1Identity({
         </div>
 
         <div style={{ gridColumn: '1 / -1' }}>
-          <label className="form-label">
+          <label className="form-label" htmlFor={`${fieldPrefix}-problem-title`}>
             PROBLEM STATEMENT / PROJECT TITLE *
           </label>
           <input
+            id={`${fieldPrefix}-problem-title`}
             type="text"
             required
             minLength={5}
@@ -212,10 +218,11 @@ export default function Step1Identity({
 
         {(solutionMedium === 'hardware' || solutionMedium === 'hybrid') && (
           <div style={{ gridColumn: '1 / -1' }}>
-            <label className="form-label">
+            <label className="form-label" htmlFor={`${fieldPrefix}-hardware-details`}>
               HARDWARE / ROBOTICS / DRONE DETAILS (FOR ON-SITE SAFETY BENCH)
             </label>
             <textarea
+              id={`${fieldPrefix}-hardware-details`}
               placeholder="Mention key microcontrollers, batteries, drone propellers, or sensor shields you plan to bring..."
               value={hardwareDetails}
               onChange={(e) => setHardwareDetails(e.target.value)}
