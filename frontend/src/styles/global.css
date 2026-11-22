@@ -637,6 +637,18 @@ footer.site-footer {
   gap: 12px 18px;
 }
 
+.footer-logo-pair {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2.5vw, 14px);
+}
+
+.footer-logo-separator {
+  color: var(--footer-text);
+  font-size: 20px;
+  line-height: 1;
+}
+
 .footer-logo-link {
   display: inline-flex;
 }
@@ -645,6 +657,8 @@ footer.site-footer {
   display: block;
   width: 146px;
   height: auto;
+  aspect-ratio: 2.45;
+  object-fit: contain;
   padding: 6px 9px;
   border-radius: 7px;
   background: #fff;
@@ -899,21 +913,6 @@ footer.site-footer {
   padding-top: 18px;
 }
 
-.footer-organizer-row {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding-inline-start: 12px;
-  border-inline-start: 1px solid var(--footer-line);
-}
-
-.footer-organizer-logo {
-  height: 21px;
-  width: auto;
-  object-fit: contain;
-  filter: brightness(0) invert(1);
-}
-
 .footer-organizer-text,
 .footer-copyright {
   color: var(--footer-text);
@@ -937,6 +936,7 @@ footer.site-footer {
 
   .footer-event-banner {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     padding: 0 0 16px;
     border: 0;
@@ -947,8 +947,11 @@ footer.site-footer {
 
   .footer-brand-col {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
     gap: 11px;
+  }
+
+  .footer-logo-pair {
+    justify-content: center;
   }
 
   .footer-brand-logo {
@@ -957,15 +960,26 @@ footer.site-footer {
   }
 
   .footer-brand-desc {
-    grid-column: 1 / -1;
-    font-size: 14px;
+    justify-self: center;
+    max-width: 100%;
+    padding: 5px 12px;
+    border: 1px solid var(--footer-line);
+    border-radius: 10px;
+    background: #172134;
+    color: var(--footer-heading);
+    font-size: clamp(14px, 3.8vw, 17px);
+    font-weight: 700;
+    text-align: center;
+    text-wrap: balance;
   }
 
   .footer-event-meta {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
+    justify-content: center;
     gap: 4px 14px;
+    text-align: center;
   }
 
   .footer-direct-contact {
@@ -1051,9 +1065,11 @@ footer.site-footer {
 
   .footer-bottom-strip {
     display: grid;
-    justify-content: start;
-    gap: 8px;
-    padding-inline-end: 52px;
+    justify-items: center;
+    gap: 5px;
+    padding-inline: 54px;
+    text-align: center;
+    text-wrap: balance;
   }
 }
 
