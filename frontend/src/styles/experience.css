@@ -90,11 +90,86 @@ main :where(h1, h2, h3, [id]) { scroll-margin-top: 12px; }
 @keyframes workspace-loading { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes workspace-arrive { from { opacity: .7; } to { opacity: 1; } }
 
-/* Applied by JS only below the initial viewport; removed permanently on reveal.
-   Reduced motion and keyboard focus always leave content immediately readable. */
-@media (prefers-reduced-motion: no-preference) {
-  .scroll-reveal-pending { opacity: 0; translate: 0 24px; }
-  .scroll-reveal-pending:focus-within { opacity: 1; translate: none; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-public-motion] #main-content :where(h1, .page-hero-eyebrow, .page-hero-desc, .page-quick-stats, .enroll-col-countdown, .enroll-col-actions):not(:focus-within) {
+    animation: public-arrive 920ms var(--motion-ease) backwards;
+  }
+
+  [data-public-motion] #main-content :where(.page-hero-title, .enroll-heading, .enroll-col-countdown, .enroll-col-actions) {
+    animation-delay: 125ms;
+  }
+
+  [data-public-motion] #main-content .page-hero-desc { animation-delay: 225ms; }
+  [data-public-motion] #main-content .page-quick-stats { animation-delay: 325ms; }
+
+  [data-public-motion] .hero-scroll-banner:not(:focus-within) {
+    animation: public-banner-in 1100ms cubic-bezier(.22, .8, .24, 1) backwards;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-public-motion] .nav-dropdown-menu.open .dropdown-link,
+  [data-public-motion] .mobile-drawer.open .mobile-drawer-links > li,
+  [data-public-motion] .mobile-drawer-accordion-panel.open .mobile-drawer-sublinks > li {
+    animation: public-menu-in 300ms var(--motion-ease) backwards;
+  }
+  [data-public-motion] .mobile-drawer.open .mobile-drawer-links > li:nth-child(2n) {
+    animation-delay: 40ms;
+  }
+  [data-public-motion] .mobile-drawer.open .mobile-drawer-links > li:nth-child(n + 5) {
+    animation-delay: 80ms;
+  }
+
+  [data-public-motion] details[open] > .accordion-content {
+    animation: public-arrive 320ms var(--motion-ease);
+  }
+  [data-public-motion] .nav-dropdown-menu :focus-within,
+  [data-public-motion] .mobile-drawer :focus-within {
+    animation-delay: 0s;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    [data-public-motion] .site-header::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 -3px;
+      height: 3px;
+      pointer-events: none;
+      background: linear-gradient(90deg, var(--brand-orange, #ff5500), var(--brand-indigo, #4f46e5));
+      transform-origin: left;
+      animation: public-reading-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
+@keyframes public-reading-progress {
+  from { scale: 0 1; }
+  to { scale: 1 1; }
+}
+
+@keyframes public-menu-in {
+  from { opacity: .4; translate: -9px 0; }
+}
+
+@keyframes public-banner-in {
+  from { opacity: .4; translate: 0 36px; scale: .93; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+@keyframes public-arrive {
+  from { opacity: .3; translate: 0 38px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  [data-public-motion] :where(.home-plan-card, .plan-card) {
+    transition: translate var(--motion-normal) var(--motion-ease);
+  }
+
+  [data-public-motion] :where(.home-plan-card, .plan-card):hover { translate: 0 -3px; }
 }
 
 /* Shared form feedback for public pages and dynamically mounted dashboard forms. */

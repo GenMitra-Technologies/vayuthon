@@ -812,15 +812,46 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     height: 100%;
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.6s ease-in-out;
+    transition: opacity 480ms ease, visibility 0s 480ms;
     pointer-events: none;
   }
 
   .banner-slide.active {
     opacity: 1;
     visibility: visible;
+    transition-delay: 0s;
     pointer-events: auto;
     z-index: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-scroll-banner.has-switched .banner-slide {
+      transition: opacity 140ms linear 820ms, visibility 0s 960ms;
+    }
+    .hero-scroll-banner.has-switched .banner-slide.active {
+      transition: none;
+      animation: campaign-wipe 820ms cubic-bezier(.22, .8, .24, 1) both;
+    }
+    .banner-slide.active .campaign-copy {
+      animation: campaign-copy-in 920ms var(--motion-ease) 160ms backwards;
+    }
+    .banner-slide.active :is(.campaign-award, .campaign-fee-card, .night-art, .campaign-university) {
+      animation: campaign-art-in 1250ms var(--motion-ease) 220ms backwards;
+    }
+    .campaign-cta > span { transition: translate 180ms var(--motion-ease); }
+    .campaign:is(:hover, :focus-visible) .campaign-cta > span { translate: 3px -2px; }
+  }
+
+  @keyframes campaign-wipe {
+    from { clip-path: inset(0 0 0 100%); }
+    to { clip-path: inset(0); }
+  }
+  @keyframes campaign-copy-in {
+    from { opacity: .2; translate: 0 36px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes campaign-art-in {
+    from { opacity: .25; translate: 50px 0; scale: .82; }
   }
 
   .banner-slide-link {
@@ -1546,11 +1577,20 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   const slides = document.querySelectorAll('.banner-slide');
   let currentSlide = 0;
   let bannerTimer: ReturnType<typeof setInterval> | null = null;
+  const bannerEl = document.getElementById('heroScrollBanner');
+  const bannerMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const bannerHover = window.matchMedia('(hover: hover)');
 
   function showSlide(index: number) {
     if (!slides.length) return;
-    slides.forEach((s) => { s.classList.remove('active'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('inert', ''); });
-    currentSlide = (index + slides.length) % slides.length;
+    const nextIndex = (index + slides.length) % slides.length;
+    if (nextIndex === currentSlide) return;
+    const previous = slides[currentSlide];
+    previous.classList.remove('active');
+    previous.setAttribute('aria-hidden', 'true');
+    previous.setAttribute('inert', '');
+    currentSlide = nextIndex;
+    bannerEl?.classList.add('has-switched');
     slides[currentSlide]?.classList.add('active');
     slides[currentSlide]?.removeAttribute('inert');
     slides[currentSlide]?.removeAttribute('aria-hidden');
@@ -1563,32 +1603,30 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
 
   function startAutoPlay() {
     stopAutoPlay();
-    if (slides.length > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!bannerMotion.matches && slides.length > 1 &&
+        !bannerEl?.contains(document.activeElement) &&
+        !(bannerHover.matches && bannerEl?.matches(':hover'))) {
       bannerTimer = setInterval(nextSlide, 5000);
     }
   }
 
   function stopAutoPlay() {
-    if (bannerTimer) clearInterval(bannerTimer);
+    if (bannerTimer !== null) clearInterval(bannerTimer);
+    bannerTimer = null;
   }
 
-  const bannerEl = document.getElementById('heroScrollBanner');
   bannerEl?.addEventListener('mouseenter', stopAutoPlay);
   bannerEl?.addEventListener('mouseleave', startAutoPlay);
   bannerEl?.addEventListener('focusin', stopAutoPlay);
-  bannerEl?.addEventListener('focusout', startAutoPlay);
+  bannerEl?.addEventListener('focusout', () => queueMicrotask(startAutoPlay));
   bannerEl?.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault(); stopAutoPlay(); showSlide(currentSlide + (event.key === 'ArrowRight' ? 1 : -1));
     }
   });
   document.querySelectorAll<HTMLButtonElement>('[data-banner-index]').forEach(button => button.addEventListener('click', () => { stopAutoPlay(); showSlide(Number(button.dataset.bannerIndex)); }));
-  const bannerMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  bannerMotion.addEventListener('change', () => {
-    if (bannerMotion.matches) stopAutoPlay();
-    else if (!bannerEl?.contains(document.activeElement) && !bannerEl?.matches(':hover')) startAutoPlay();
-  });
-  if (!bannerMotion.matches) startAutoPlay();
+  bannerMotion.addEventListener('change', startAutoPlay);
+  startAutoPlay();
 
   let registrationCountdownTimer: ReturnType<typeof setInterval> | null = null;
 

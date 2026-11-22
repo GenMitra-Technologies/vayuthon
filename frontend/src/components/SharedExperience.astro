@@ -10,65 +10,89 @@ import '../styles/experience.css';
   installFormValidation();
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const running = new Map<Element, Animation>();
-  const pending = new Set<HTMLElement>();
   const revealed = new WeakSet<Element>();
+  const publicPage = document.querySelector('body[data-public-motion]');
+  const cardSelector = [
+    '.night-highlight', '.neo-card', '.comp-card', '.domain-card', '.medium-card',
+    '.how-step', '.journey-step', '.rule-card', '.prize-placeholder-box',
+    '.home-plan-card', '.plan-card', '.prize-cta', '.showcase-gallery__grid > *', 'article', 'details',
+  ].join(', ');
+  const revealSelector = `#main-content :is(h2, h3, ${cardSelector}), .footer-grid-layout > *`;
+  const excludedSelector = 'form, dialog, [role="dialog"], [hidden], [inert], [data-no-motion], .hero-banner-section, .page-hero, .coord-hero';
   let observer: IntersectionObserver | undefined;
-  const revealSelector = '.page-hero, .section-head, .night-highlights-heading, .night-highlight, .neo-card, .comp-card, .domain-card, .medium-card, .how-step, .journey-step, .rule-card, .prize-placeholder-box';
+  let contentObserver: MutationObserver | undefined;
+  const observed = new Set<Element>();
+
+  function observeReveal(element: Element) {
+    if (observed.has(element) || revealed.has(element) || element.closest(excludedSelector) ||
+        element.parentElement?.closest(cardSelector)) return;
+    observed.add(element);
+    observer?.observe(element);
+  }
 
   function stopMotion() {
     observer?.disconnect();
-    pending.forEach((element) => element.classList.remove('scroll-reveal-pending'));
-    pending.clear();
+    contentObserver?.disconnect();
+    observed.clear();
     running.forEach((animation) => animation.cancel());
     running.clear();
   }
 
-  function reveal(element: HTMLElement, delay = 0, animate = true) {
-    // Stop observing before movement can affect the intersection boundary.
-    observer?.unobserve(element);
-    pending.delete(element);
-    revealed.add(element);
-    element.classList.remove('scroll-reveal-pending');
-    if (!animate || motion.matches) return;
-    const animation = element.animate([
-      { opacity: 0, translate: '0 24px' },
-      { opacity: 1, translate: '0 0' },
-    ], { duration: 560, delay, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'backwards' });
-    animation.id = 'scroll-reveal';
-    running.set(element, animation);
-    animation.finished.catch(() => {}).finally(() => {
-      if (running.get(element) === animation) running.delete(element);
-    });
-  }
-
   function startMotion() {
     stopMotion();
-    if (motion.matches || !('IntersectionObserver' in window) || !Element.prototype.animate) return;
+    if (!publicPage || motion.matches || !('IntersectionObserver' in window) || !Element.prototype.animate) return;
+
     observer = new IntersectionObserver((entries) => {
       let order = 0;
-      for (const entry of entries) {
-        if (!entry.isIntersecting || revealed.has(entry.target)) continue;
-        const element = entry.target as HTMLElement;
-        reveal(element, (order++ % 4) * 45, !element.contains(document.activeElement));
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting || revealed.has(target)) continue;
+        observer?.unobserve(target);
+        observed.delete(target);
+        revealed.add(target);
+        if (motion.matches || target.contains(document.activeElement) || target.closest(excludedSelector)) continue;
+
+        const animation = target.animate([
+          { opacity: .2, translate: '0 42px' },
+          { opacity: 1, translate: '0 0' },
+        ], {
+          duration: 850,
+          delay: Math.min(order++, 4) * 95,
+          easing: 'cubic-bezier(.2, .7, .2, 1)',
+          fill: 'backwards',
+        });
+        running.set(target, animation);
+        animation.onfinish = () => running.delete(target);
       }
-    }, { threshold: 0.01, rootMargin: '0px 0px -32px 0px' });
-    document.querySelectorAll<HTMLElement>(`body:not(.dashboard-body) main :is(${revealSelector})`).forEach((element) => {
-      if (revealed.has(element) || element.parentElement?.closest(`${revealSelector}, [role="dialog"], astro-island, [data-no-motion]`)) return;
-      // Never hide content the user can already see, including restored scroll positions.
-      if (element.getBoundingClientRect().top < window.innerHeight || element.contains(document.activeElement)) {
-        revealed.add(element);
-        return;
-      }
-      element.classList.add('scroll-reveal-pending');
-      pending.add(element);
-      observer?.observe(element);
     });
+    publicPage.querySelectorAll(revealSelector).forEach(observeReveal);
+
+    const mainContent = publicPage.querySelector('#main-content');
+    if (!mainContent) return;
+    contentObserver = new MutationObserver((changes) => {
+      for (const element of observed) {
+        if (element.isConnected) continue;
+        observer?.unobserve(element);
+        observed.delete(element);
+      }
+      for (const { addedNodes } of changes) {
+        for (const node of addedNodes) {
+          if (!(node instanceof Element) || !node.isConnected) continue;
+          if (node.matches(revealSelector)) observeReveal(node);
+          node.querySelectorAll(revealSelector).forEach(observeReveal);
+        }
+      }
+    });
+    contentObserver.observe(mainContent, { childList: true, subtree: true });
   }
   startMotion();
   motion.addEventListener('change', startMotion);
-  document.addEventListener('focusin', (event) => {
-    const element = (event.target as Element)?.closest<HTMLElement>('.scroll-reveal-pending');
-    if (element) reveal(element, 0, false);
+  document.addEventListener('focusin', ({ target }) => {
+    if (!(target instanceof Element)) return;
+    for (const [element, animation] of running) {
+      if (!element.contains(target)) continue;
+      animation.cancel();
+      running.delete(element);
+    }
   });
 
   const currentPath = location.pathname.replace(/\/+$/, '') || '/';
