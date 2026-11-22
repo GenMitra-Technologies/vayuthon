@@ -202,15 +202,26 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
       </div>
       </div>
     </div>
-    <aside class="container" aria-label="Ambassador program">
-      <div class="ambassador-banner">
+    <aside class="container" aria-label="Registration and event announcements">
+      <div class="home-announcement home-announcement-registration" id="registration-alert" hidden>
         <div>
-          <strong>Represent your campus or creator community</strong>
-          <p>Join the VAYUTHON Ambassador Program. The referral contest runs through 15 December, subject to venue capacity.</p>
+          <strong id="registration-alert-title">Squad registration</strong>
+          <p id="registration-alert-message" aria-live="polite"></p>
         </div>
-        <div class="ambassador-banner-actions">
-          <a href="/ambassadors/apply/">Apply to join</a>
-          <a href="/ambassadors/">View leaderboard</a>
+        <div class="home-announcement-actions" id="registration-alert-actions">
+          <a href="/dashboard?action=register">Register your squad</a>
+        </div>
+      </div>
+      <div class="home-announcement home-announcement-checklist" id="event-week-checklist" hidden>
+        <div>
+          <strong>Event-day checklist</strong>
+          <p>Squad check-in is on 19 December in the morning at {eventData.venue.name}, Mothadaka, Guntur.</p>
+          <p>Participants under 18 must bring a signed parent or guardian permission form.</p>
+        </div>
+        <div class="home-announcement-actions">
+          <a href="/what-to-bring/">What to bring</a>
+          <a href="/schedule/">Check-in schedule</a>
+          <a href="/parent-form/">Parent permission form</a>
         </div>
       </div>
     </aside>
@@ -846,7 +857,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   .campaign-ambassadors p { max-width: 35ch; }
   .campaign-ambassadors .campaign-cta { background: #fff; color: #302052; }
   .campaign-ambassadors .campaign-cta > span { color: #633ca0; }
-  .ambassador-banner {
+  .home-announcement {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -859,10 +870,16 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     background: #f7f3ff;
     color: #302052;
   }
-  .ambassador-banner p { margin: 4px 0 0; font-size: 13px; }
-  .ambassador-banner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-  .ambassador-banner-actions a { padding: 8px 0; color: #4d297e; font-size: 13px; font-weight: 800; }
-  .ambassador-banner-actions a:first-child { padding-inline: 12px; border-radius: 5px; background: #4d297e; color: #fff; text-decoration: none; }
+  .home-announcement p { margin: 4px 0 0; font-size: 13px; }
+  .home-announcement-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .home-announcement-actions a { padding: 8px 0; color: #4d297e; font-size: 13px; font-weight: 800; }
+  .home-announcement-actions a:first-child { padding-inline: 12px; border-radius: 5px; background: #4d297e; color: #fff; text-decoration: none; }
+  .home-announcement[hidden], .home-announcement-actions[hidden] { display: none; }
+  .home-announcement-registration { border-color: #fdba74; background: #fff7ed; color: #7c2d12; }
+  .home-announcement-registration .home-announcement-actions a:first-child { background: #9a3412; }
+  .home-announcement-checklist { border-color: #a7f3d0; background: #ecfdf5; color: #064e3b; }
+  .home-announcement-checklist .home-announcement-actions a { color: #065f46; }
+  .home-announcement-checklist .home-announcement-actions a:first-child { background: #065f46; color: #fff; }
   .campaign-edition { position: absolute; bottom: 5%; font: 700 clamp(7px, .65vw, 10px) var(--font-mono); letter-spacing: .1em; color: #5c6470; }
   .campaign-prizes { background: #111c32; color: #fff; }
   .campaign-prizes::before { opacity: .12; filter: grayscale(1); }
@@ -1495,7 +1512,9 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
 </style>
 
 <script>
-  import { fetchAndApplyRuntimeConfig, getRegistrationCountdownState } from '../utils/runtime-config';
+  import { fetchAndApplyRuntimeConfig, getRegistrationCountdownState, type EventConfigResponse } from '../utils/runtime-config';
+  import { formatDateTimeIST } from '../utils/timezone';
+  import { capacityPercentFilled } from '../../../shared/registration-capacity';
   import { syncSponsorsMarquee } from '../utils/content-sync';
   import { eventData } from '../data/event';
   const apiUrl = import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
@@ -1612,6 +1631,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
         if (timer) timer.style.display = 'none';
         if (label) label.textContent = 'REGISTRATION CLOSED';
         if (schedule) schedule.textContent = 'Registration deadline has passed';
+        updateRegistrationAlert(config);
         return;
       }
       const days = Math.floor(diff / (1000 * 60 * 60 * 24));
@@ -1627,9 +1647,57 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     if (targetDate > Date.now()) registrationCountdownTimer = setInterval(updateCountdown, 1000);
   }
 
+  const dayMs = 24 * 60 * 60 * 1000;
+  const eventChecklist = document.getElementById('event-week-checklist');
+  const eventWeekStarts = Date.parse(eventData.dates.start.slice(0, 10) + 'T00:00:00+05:30') - 7 * dayMs;
+  const eventEnds = Date.parse(eventData.dates.end);
+
+  function updateEventChecklist() {
+    const now = Date.now();
+    if (eventChecklist) eventChecklist.hidden = now < eventWeekStarts || now >= eventEnds;
+  }
+
+  function updateRegistrationAlert(config?: EventConfigResponse['config']) {
+    const alert = document.getElementById('registration-alert');
+    const title = document.getElementById('registration-alert-title');
+    const message = document.getElementById('registration-alert-message');
+    const actions = document.getElementById('registration-alert-actions');
+    if (!alert || !title || !message || !actions) return;
+
+    const state = getRegistrationCountdownState(
+      config?.status,
+      config?.registrationOpenAt ?? eventData.registration.opensAt,
+      config?.registrationCloseAt,
+    );
+    const capacity = config?.registrationCapacity;
+    const remaining = capacity?.remaining;
+    const nearCapacity = capacity && (capacityPercentFilled(capacity) ?? 0) >= 90;
+    const deadline = state.targetAt && Date.parse(state.targetAt) - Date.now() <= 7 * dayMs
+      ? formatDateTimeIST(state.targetAt)
+      : null;
+    const details: string[] = [];
+
+    if (capacity?.full) {
+      details.push('The confirmed-squad limit has been reached.');
+    } else if (state.mode === 'closing' || state.mode === 'open-no-deadline') {
+      if (deadline) details.push(`Registration closes ${deadline}.`);
+      if (nearCapacity && remaining != null && remaining > 0) {
+        details.push(`${remaining} squad ${remaining === 1 ? 'spot remains' : 'spots remain'}.`);
+      }
+    }
+
+    title.textContent = capacity?.full ? 'Squad registration is full' : 'Squad registration update';
+    const description = details.join(' ');
+    if (message.textContent !== description) message.textContent = description;
+    actions.hidden = Boolean(capacity?.full);
+    alert.hidden = !description;
+  }
+
   const refreshRegistrationConfig = async () => {
+    updateEventChecklist();
     const result = await fetchAndApplyRuntimeConfig(apiUrl);
     applyRegistrationCountdown(result.data?.config);
+    updateRegistrationAlert(result.data?.config);
   };
   void refreshRegistrationConfig();
   window.addEventListener('focus', () => { void refreshRegistrationConfig(); });
