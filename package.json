@@ -13,7 +13,8 @@
     "indexnow": "pnpm --filter vayuthon-frontend indexnow",
     "check": "pnpm build && pnpm --filter vayuthon-frontend check && pnpm test",
     "test:browser": "playwright test",
-    "test:db": "pg_isready -h /tmp && node --test --test-concurrency=1 backend/test/*-db.test.mjs backend/test/complete-squad-participant-workflow.test.mjs"
+    "test:db": "pg_isready -h /tmp && node --test --test-concurrency=1 backend/test/*-db.test.mjs backend/test/complete-squad-participant-workflow.test.mjs",
+    "test:db:isolated": "bash scripts/test-db-isolated.sh"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

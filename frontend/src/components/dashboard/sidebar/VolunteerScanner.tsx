@@ -1,6 +1,7 @@
+import { resolveApiBase } from '../../../utils/api-base';
 import "../../privacy/privacy.css";
-import React, { useEffect, useRef, useState } from 'react';
-import type { Html5Qrcode } from 'html5-qrcode';
+import React, { useEffect, useState } from 'react';
+import { useQrCamera } from '../useQrCamera';
 
 interface VolunteerScannerProps {
   onCheckInToken: (token: string, ageDecision?: 'adult' | 'minor' | 'under13') => Promise<{ confirmationStatus?: string }>;
@@ -28,19 +29,12 @@ function getCategoryIcon(category?: string, label?: string) {
 export default function VolunteerScanner({ onCheckInToken, initialMode }: VolunteerScannerProps) {
   const [stationModes, setStationModes] = useState<ScanStationMode[]>(DEFAULT_STATIONS);
   const [scanMode, setScanMode] = useState<string>(initialMode || 'checkin');
-  const [cameraOpen, setCameraOpen] = useState(false);
-  const [cameraLoading, setCameraLoading] = useState(false);
   const [scanError, setScanError] = useState('');
   const [scanSuccess, setScanSuccess] = useState<string>('');
   const [blockedParticipantId, setBlockedParticipantId] = useState<string | null>(null);
   const [pendingToken, setPendingToken] = useState<string>('');
-  const scannerRef = useRef<Html5Qrcode | null>(null);
-  const scanningRef = useRef(false);
 
-  const apiBase =
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    '';
+  const apiBase = resolveApiBase();
   const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
 
   useEffect(() => {
@@ -69,18 +63,6 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
       })
       .catch(() => {});
   }, [initialMode, apiBase]);
-
-  const stopCamera = async () => {
-    const scanner = scannerRef.current;
-    scannerRef.current = null;
-    scanningRef.current = false;
-    if (scanner) {
-      try { await scanner.stop(); } catch (_) {}
-      try { await scanner.clear(); } catch (_) {}
-    }
-    setCameraOpen(false);
-    setCameraLoading(false);
-  };
 
   const handleScan = async (decodedText: string) => {
     setScanError('');
@@ -113,36 +95,17 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
     }
   };
 
-  const startCamera = async () => {
+  const camera = useQrCamera(
+    'volunteer-qr-camera',
+    (text) => { void handleScan(text); },
+    () => setScanError('Camera access was unavailable. Allow camera permission and try again.'),
+  );
+
+  const startCamera = () => {
     setScanError('');
     setScanSuccess('');
-    setCameraOpen(true);
-    setCameraLoading(true);
-    window.setTimeout(async () => {
-      try {
-        const { Html5Qrcode } = await import('html5-qrcode');
-        const scanner = new Html5Qrcode('volunteer-qr-camera');
-        scannerRef.current = scanner;
-        await scanner.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
-          async (decodedText) => {
-            if (scanningRef.current) return;
-            scanningRef.current = true;
-            await stopCamera();
-            await handleScan(decodedText);
-          },
-          () => undefined,
-        );
-        setCameraLoading(false);
-      } catch (error: any) {
-        setScanError(error?.message || 'Camera access was unavailable. Allow camera permission and try again.');
-        await stopCamera();
-      }
-    }, 0);
+    camera.start();
   };
-
-  useEffect(() => () => { void stopCamera(); }, []);
 
   return (
     <section style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '16px', padding: '28px', boxShadow: '4px 4px 0 #0B0F19' }}>
@@ -185,8 +148,8 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
       </div>
 
       <div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid #E2E8F0' }}>
-        <button type="button" onClick={cameraOpen ? stopCamera : startCamera} disabled={cameraLoading} className="btn-builder" style={{ padding: '10px 18px', fontSize: '13px', cursor: cameraLoading ? 'wait' : 'pointer' }}>
-          {cameraLoading ? 'Opening camera…' : cameraOpen ? 'Close scanner' : `Open QR scanner (${stationModes.find(m => m.key === scanMode)?.label.split(' ')[1] || 'Check-In'})`}
+        <button type="button" onClick={camera.open ? camera.close : startCamera} className="btn-builder" style={{ padding: '10px 18px', fontSize: '13px', cursor: 'pointer' }}>
+          {camera.open ? 'Close scanner' : `Open QR scanner (${stationModes.find(m => m.key === scanMode)?.label.split(' ')[1] || 'Check-In'})`}
         </button>
         {pendingToken && (
           <div role="region" aria-label="Entrance age check" style={{ marginTop: 14, padding: 14, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 8 }}>
@@ -284,8 +247,9 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
           </div>
         )}
 
-        {cameraOpen && (
+        {camera.open && (
           <div style={{ width: '100%', maxWidth: '420px', marginTop: '16px', border: '1px solid #CBD5E1', borderRadius: '10px', padding: '10px', overflow: 'hidden' }}>
+            {camera.loading && <p role="status">Opening camera…</p>}
             <div id="volunteer-qr-camera" />
           </div>
         )}

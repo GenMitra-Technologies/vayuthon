@@ -1,3 +1,4 @@
+import { REGISTRATION_PLANS } from '../../../shared/registration-plans.ts';
 import { DatabaseService, mockStorage, type SupabaseEnv } from './supabase.ts';
 import { generateHmacSha256Hex } from '../utils/crypto.ts';
 import {
@@ -143,7 +144,7 @@ export class ReminderService {
         result = { success: false, error: err.message };
       }
     } else if (this.env.ALLOW_SIMULATED_EMAILS === 'true' && !isProduction) {
-      console.log(`[ReminderService] Dispatched (simulated) ${payload.templateType} to ${payload.to}: ${payload.subject}`);
+      console.log(`[ReminderService] Simulated delivery: ${payload.templateType}`);
       result = { success: true, id: 'simulated-id' };
     } else {
       console.warn(`[ReminderService] Email delivery skipped: No email API key (RESEND_API_KEY or SENDGRID_API_KEY) configured${isProduction ? ' (simulated emails disallowed in production)' : ''}.`);
@@ -459,7 +460,7 @@ export class ReminderService {
       });
 
       if (!sendResult.success) {
-        console.warn(`[ReminderService] Skipping reminder counter increment for squad ${team.id} (${team.captain_email}): delivery failed (${sendResult.error})`);
+        console.warn('[ReminderService] Abandoned-registration reminder delivery failed');
         skipped++;
         continue;
       }
@@ -587,7 +588,7 @@ export class ReminderService {
         await this.db.markWaitlistNotified(entry.id);
         notifiedCount++;
       } else {
-        console.warn(`[ReminderService] Failed to deliver waitlist notification to ${entry.email}: ${sendResult.error}`);
+        console.warn('[ReminderService] Waitlist notification delivery failed');
       }
     }
 
@@ -610,7 +611,9 @@ export class ReminderService {
 
     const subject = `Payment Confirmed: ${params.teamName} is locked in for ${EVENT_NAME}!`;
     const hasMeals = params.plan === 'team_pass_meals';
-    const planName = hasMeals ? 'Team Pass + Meals' : 'Team Pass';
+    const { team_pass: regular, team_pass_meals: meals } = REGISTRATION_PLANS;
+    const planName = hasMeals ? meals.name : regular.name;
+    const price = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
     const mealText = hasMeals ? 'Lunch and dinner on 19 Dec are included for all registered members.' : 'Food stalls on-site, pay at stall.';
     const text = `Hi ${params.captainName},\n\n` +
       `Your payment of ₹${params.fee} for squad "${params.teamName}" has been confirmed! Welcome to ${EVENT_NAME} (${EVENT_DATES}) at Chalapathi University, Guntur.\n\n` +
@@ -632,7 +635,7 @@ export class ReminderService {
       `<div style="background: #FFF7ED; border: 1.5px solid #F97316; border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center;">` +
       `<h3 style="margin: 0 0 8px; color: #9A3412;">Share Your Referral Link</h3>` +
       `<p style="font-size: 13px; color: #7C2D12; margin: 0 0 16px;">` +
-      `Choose Team Pass at ₹499 per team or Team Pass + Meals at ₹1,199 per team. Team Pass + Meals includes lunch and dinner on 19 Dec for all registered members.` +
+      `Choose ${regular.name} at ${price.format(regular.price)} per team or ${meals.name} at ${price.format(meals.price)} per team. ${meals.name} includes lunch and dinner on 19 Dec for all registered members.` +
       `</p>` +
       `<div style="font-family: monospace; font-size: 16px; font-weight: bold; background: #FFFFFF; border: 1px dashed #F97316; border-radius: 6px; padding: 10px; margin-bottom: 16px; word-break: break-all;">` +
       `${referralLink}` +

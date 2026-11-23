@@ -1,3 +1,5 @@
+import { useQrCamera } from '../dashboard/useQrCamera';
+import { resolveApiBase } from '../../utils/api-base';
 import React, { useState, useEffect, useRef } from "react";
 import ConsentFields from "./ConsentFields";
 import { allChoices, type ConsentChoices } from "../../../../shared/consent";
@@ -24,10 +26,7 @@ const defaultCallForm: CallFormState = {
 const ALLOWED_ROLES = ["onboarder", "coordinator", "admin", "super_admin"];
 
 export default function DeskConsentStation() {
-  const apiBase =
-    (typeof window !== "undefined" && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    "";
+  const apiBase = resolveApiBase();
 
   const [token, setToken] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
@@ -69,12 +68,6 @@ export default function DeskConsentStation() {
   const [minorFilter, setMinorFilter] = useState<string>("all");
   const [revealedPhones, setRevealedPhones] = useState<Record<string, string>>({});
   const [revealingCallId, setRevealingCallId] = useState<string | null>(null);
-
-  // Camera QR scanner state
-  const [cameraOpen, setCameraOpen] = useState(false);
-  const [cameraLoading, setCameraLoading] = useState(false);
-  const scannerRef = useRef<any>(null);
-  const scanningRef = useRef(false);
 
   // Read URL query parameter for preselection
   const preselectedIdRef = useRef<string | null>(null);
@@ -338,22 +331,7 @@ export default function DeskConsentStation() {
     }
   }
 
-  // Camera QR scanner logic
-  const stopCamera = async () => {
-    scanningRef.current = false;
-    if (scannerRef.current) {
-      try {
-        await scannerRef.current.stop();
-        scannerRef.current.clear();
-      } catch {}
-      scannerRef.current = null;
-    }
-    setCameraOpen(false);
-    setCameraLoading(false);
-  };
-
-  const handleQrScanned = async (decodedText: string) => {
-    await stopCamera();
+  const handleQrScanned = (decodedText: string) => {
     const clean = decodedText.trim();
     setSearch(clean);
     // Try to find matching member
@@ -375,35 +353,17 @@ export default function DeskConsentStation() {
     }
   };
 
-  const startCamera = async () => {
+  const camera = useQrCamera(
+    "desk-qr-camera",
+    handleQrScanned,
+    () => setError("Camera access was unavailable. Allow camera permission and try again."),
+  );
+
+  const startCamera = () => {
     setError("");
     setMessage("");
-    setCameraOpen(true);
-    setCameraLoading(true);
-    window.setTimeout(async () => {
-      try {
-        const { Html5Qrcode } = await import("html5-qrcode");
-        const scanner = new Html5Qrcode("desk-qr-camera");
-        scannerRef.current = scanner;
-        await scanner.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
-          async (text) => {
-            if (scanningRef.current) return;
-            scanningRef.current = true;
-            await handleQrScanned(text);
-          },
-          () => undefined
-        );
-        setCameraLoading(false);
-      } catch (err: any) {
-        setError(err?.message || "Camera access was unavailable. Allow camera permission and try again.");
-        await stopCamera();
-      }
-    }, 0);
+    camera.start();
   };
-
-  useEffect(() => () => { void stopCamera(); }, []);
 
   // M2: Compute staff counts and filters
   const counts = minorCounts || {
@@ -681,19 +641,18 @@ export default function DeskConsentStation() {
           <div style={{ display: "flex", gap: "10px", alignItems: "flex-end" }}>
             <button
               type="button"
-              onClick={cameraOpen ? stopCamera : startCamera}
-              disabled={cameraLoading}
+              onClick={camera.open ? camera.close : startCamera}
               className="btn-builder"
               style={{
                 padding: "10px 18px",
                 minHeight: "42px",
                 fontSize: "13px",
                 fontWeight: 700,
-                cursor: cameraLoading ? "wait" : "pointer",
+                cursor: "pointer",
                 borderRadius: "8px",
               }}
             >
-              {cameraLoading ? "Opening camera…" : cameraOpen ? "Close QR scanner" : "Scan builder QR pass"}
+              {camera.open ? "Close QR scanner" : "Scan builder QR pass"}
             </button>
             {search && (
               <button
@@ -712,8 +671,9 @@ export default function DeskConsentStation() {
           </div>
         </div>
 
-        {cameraOpen && (
+        {camera.open && (
           <div style={{ width: "100%", maxWidth: "420px", marginTop: "16px", border: "1px solid #CBD5E1", borderRadius: "10px", padding: "10px", overflow: "hidden" }}>
+            {camera.loading && <p role="status">Opening camera…</p>}
             <div id="desk-qr-camera" />
           </div>
         )}

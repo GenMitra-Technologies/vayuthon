@@ -60,3 +60,60 @@ test('admin overview retries a failed summary and keeps full lists off the initi
   await expect(page.getByText('View All (98)', { exact: false })).toBeVisible();
   expect(requests.every((request) => request.endsWith('?view=overview'))).toBe(true);
 });
+
+test('payment desk clears the selected squad before a failed lookup', async ({ page }) => {
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname.endsWith('/payments/VAYU26-SQ-1001')) {
+      return route.fulfill({ json: { success: true, team: {
+        id: 'squad-1', publicId: 'VAYU26-SQ-1001', teamName: 'First Squad',
+        registrationPlan: 'team_pass',
+        payment: { order_id: 'cash_first', status: 'created', provider: 'cash_on_site', amount: 499 },
+      } } });
+    }
+    if (url.pathname.endsWith('/payments/VAYU26-SQ-1002')) return route.abort();
+    if (url.pathname.endsWith('/payments/VAYU26-SQ-1003')) {
+      return route.fulfill({ json: { success: true, team: {
+        id: 'squad-3', teamName: 'Third Squad', registrationPlan: 'team_pass', payment: null,
+      } } });
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${origin}/dashboard/#onboarderPayments`);
+  const input = page.getByRole('textbox', { name: 'Squad ID' });
+  const confirm = page.getByRole('button', { name: 'Confirm collection' });
+  await input.fill('VAYU26-SQ-1001');
+  await input.press('Enter');
+  await expect(confirm).toBeVisible();
+  await input.fill('VAYU26-SQ-1002');
+  await expect(confirm).toHaveCount(0);
+  await input.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('Could not reach the server');
+  await expect(page.getByText('First Squad', { exact: true })).toHaveCount(0);
+  await input.fill('VAYU26-SQ-1003');
+  await input.press('Enter');
+  await expect(page.getByText('Third Squad', { exact: true })).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+});
+
+test('admin registration modal keeps keyboard focus inside and restores the opener', async ({ page }) => {
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: { success: true, teams: [], summary: {} } });
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/squads`);
+  const opener = page.getByRole('button', { name: 'Register squad', exact: true });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Register a squad' });
+  await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeFocused();
+  for (const key of ['Shift+Tab', 'Tab', 'Tab']) {
+    await page.keyboard.press(key);
+    expect(await dialog.evaluate((element) => {
+      return element.contains(document.activeElement) || document.activeElement === document.body;
+    })).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});

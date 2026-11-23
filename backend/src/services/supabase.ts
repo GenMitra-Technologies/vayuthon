@@ -1,3 +1,4 @@
+import { confirmGatewayPayment, confirmOnSitePayment, PaymentCaptureRejected, type PaymentCapture } from './payment-capture.ts';
 import { listAdminRegistrations, type AdminRegistrationView } from './admin-roster.ts';
 import { readAllPages } from './paged-query.ts';
 import { csvCell } from '../utils/csv.ts';
@@ -1738,107 +1739,11 @@ export class DatabaseService {
     };
   }
 
-  async markPaymentSuccess(params: {
-    orderId: string;
-    paymentId?: string;
-    signature?: string;
-    capturedAmountSubunits?: number;
-    capturedCurrency?: string;
-  }) {
+  async markPaymentSuccess(params: PaymentCapture) {
     this.assertCanExecute();
+    if (this.isLive && this.client) return confirmGatewayPayment(this.client, params);
+
     const { orderId, paymentId, signature, capturedAmountSubunits, capturedCurrency } = params;
-
-    if (this.isLive && this.client) {
-      // SECURITY FIX #2: Use atomic update with optimistic locking to prevent race conditions
-      // This ensures only ONE concurrent request can successfully mark payment as success
-
-      // First, get payment details for validation
-      const { data: payment, error: fetchError } = await this.client
-        .from('payments')
-        .select('*')
-        .eq('order_id', orderId)
-        .maybeSingle();
-
-      if (fetchError) throw new Error(`Database error looking up payment: ${fetchError.message}`);
-      if (!payment) throw new Error(`Payment order not found: ${orderId}`);
-
-      // 1. Early idempotency check: Already marked as success?
-      if (payment.status === 'success') {
-        return { success: true, duplicate: true, teamId: payment.team_id };
-      }
-
-      // 2. Terminal state protection: Cannot transition from refunded
-      if (payment.status === 'refunded') {
-        throw new Error(`Cannot transition payment ${orderId} to success from terminal status: ${payment.status}`);
-      }
-
-      // 3. Amount and currency verification (SECURITY FIX #1: validate numbers)
-      if (capturedAmountSubunits !== undefined) {
-        if (!Number.isFinite(capturedAmountSubunits)) {
-          throw new Error(`Invalid captured amount: ${capturedAmountSubunits}`);
-        }
-        if (capturedAmountSubunits !== payment.amount_subunits) {
-          throw new Error(`Amount mismatch: expected ${payment.amount_subunits} paise, received ${capturedAmountSubunits} paise`);
-        }
-      }
-      if (capturedCurrency !== undefined && capturedCurrency.toUpperCase() !== payment.currency.toUpperCase()) {
-        throw new Error(`Currency mismatch: expected ${payment.currency}, received ${capturedCurrency}`);
-      }
-
-      // SECURITY FIX #2: Atomic update - only succeeds if status is still in allowed states
-      // This prevents race conditions: if another request already updated, this will return 0 rows
-      const { data: successRows, error: updatePayError } = await this.client
-        .from('payments')
-        .update({
-          status: 'success',
-          payment_id: paymentId,
-          signature,
-          verified_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        })
-        .eq('order_id', orderId)
-        .in('status', ['created', 'processing', 'failed']) // Only update if in these states
-        .select('id');
-
-      if (updatePayError) throw new Error(`Failed to update payment status: ${updatePayError.message}`);
-
-      // If no rows updated, another request already processed it (race condition handled)
-      if (!successRows?.length) {
-        console.warn(`Payment ${orderId} already processed by concurrent request`);
-        return { success: true, duplicate: true, teamId: payment.team_id };
-      }
-
-      // Apply registration plan if exists
-      if (payment.team_id && payment.registration_plan) {
-        const { error: planBackfillError } = await this.client.from('teams').update({
-          registration_plan: payment.registration_plan,
-          original_price: payment.original_amount ?? payment.amount,
-          coupon_discount: payment.discount_amount ?? 0,
-        }).eq('id', payment.team_id).is('registration_plan', null);
-        if (planBackfillError) throw new Error(`Failed to apply stored plan to squad: ${planBackfillError.message}`);
-      }
-
-      // 5. Confirm team registration
-      if (payment.team_id) {
-        const { error: updateTeamError } = await this.client
-          .from('teams')
-          .update({
-            status: 'confirmed',
-            amount_paid: payment.amount,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', payment.team_id);
-        if (updateTeamError) throw new Error(`Failed to confirm team: ${updateTeamError.message}`);
-      }
-
-      // Redeem coupon if applicable
-      const { error: redemptionError } = await this.client.rpc('redeem_discount_coupon_for_payment', { p_order_id: orderId });
-      if (redemptionError) throw new Error(`Failed to redeem coupon: ${redemptionError.message}`);
-
-      return { success: true, duplicate: false, teamId: payment.team_id };
-
-    }
-
     // In-memory simulation
     const pay = mockStorage.payments.find((p) => (p as any).order_id === orderId) as any;
     if (!pay) throw new Error(`Payment order not found: ${orderId}`);
@@ -1847,13 +1752,13 @@ export class DatabaseService {
       return { success: true, duplicate: true, teamId: pay.team_id };
     }
     if (pay.status === 'refunded') {
-      throw new Error(`Cannot transition payment ${orderId} to success from terminal status: ${pay.status}`);
+      throw new PaymentCaptureRejected('Cannot transition payment from a terminal status.');
     }
     if (capturedAmountSubunits !== undefined && capturedAmountSubunits !== pay.amount_subunits && pay.amount_subunits !== undefined) {
-      throw new Error(`Amount mismatch: expected ${pay.amount_subunits} paise, received ${capturedAmountSubunits} paise`);
+      throw new PaymentCaptureRejected('Amount mismatch for this payment.');
     }
     if (capturedCurrency !== undefined && capturedCurrency.toUpperCase() !== (pay.currency || 'INR').toUpperCase()) {
-      throw new Error(`Currency mismatch: expected ${pay.currency}, received ${capturedCurrency}`);
+      throw new PaymentCaptureRejected('Currency mismatch for this payment.');
     }
 
     pay.status = 'success';
@@ -1861,7 +1766,7 @@ export class DatabaseService {
     pay.signature = signature;
     pay.verified_at = new Date().toISOString();
     const team = mockStorage.teams.find((t) => (t as any).id === pay.team_id) as any;
-    if (team) { team.status = 'confirmed'; team.amount_paid = pay.amount; }
+    if (team) { if (team.status !== 'checked_in') team.status = 'confirmed'; team.amount_paid = pay.amount; }
     const redemption = mockStorage.couponRedemptions.find((r: any) => r.payment_order_id === orderId && r.status === 'reserved') as any;
     if (redemption) { redemption.status = 'redeemed'; redemption.redeemed_at = new Date().toISOString(); }
 
@@ -2137,74 +2042,72 @@ export class DatabaseService {
 
   async confirmCashPayment(orderId: string, confirmedBy: string, method: 'cash' | 'upi' = 'cash', reference?: string) {
     this.assertCanExecute();
-    if (this.isLive && this.client) {
-      const { data: payment, error } = await this.client.from('payments').select('id, team_id, provider, status, amount, upgrade_for_plan').eq('order_id', orderId).maybeSingle();
-      if (error || !payment) throw new Error('Cash payment record was not found.');
-      if (payment.provider !== 'cash_on_site') throw new Error('Only on-site cash payments can be confirmed here.');
-      if (payment.status === 'success') return { success: true, duplicate: true, teamId: payment.team_id };
-      const { error: paymentError } = await this.client.from('payments').update({ status: 'success', payment_id: reference || `cash_received_${confirmedBy}`, collection_method: method, collection_reference: reference || null, verified_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', payment.id);
-      if (paymentError) throw new Error(paymentError.message);
-      const isPlanUpgrade = payment.upgrade_for_plan === 'team_pass_meals';
-      const teamUpdate = isPlanUpgrade
-        ? { registration_plan: 'team_pass_meals', original_price: 1199, coupon_discount: 0, amount_paid: 1199, updated_at: new Date().toISOString() }
-        : { status: 'confirmed', amount_paid: payment.amount, updated_at: new Date().toISOString() };
-      const { error: teamError } = await this.client.from('teams').update(teamUpdate).eq('id', payment.team_id);
-      if (teamError) throw new Error(teamError.message);
-      return { success: true, duplicate: false, teamId: payment.team_id, plan: isPlanUpgrade ? 'team_pass_meals' : undefined };
-    }
+    if (this.isLive && this.client) return confirmOnSitePayment(this.client, orderId, confirmedBy, method, reference);
+
     const payment = mockStorage.payments.find((item: any) => item.order_id === orderId) as any;
     if (!payment) throw new Error('Cash payment record was not found.');
     if (payment.provider !== 'cash_on_site') throw new Error('Only on-site cash payments can be confirmed here.');
     if (payment.status === 'success') return { success: true, duplicate: true, teamId: payment.team_id };
-    payment.status = 'success'; payment.payment_id = reference || `cash_received_${confirmedBy}`; payment.collection_method = method; payment.collection_reference = reference || null; payment.verified_at = new Date().toISOString();
+    if (!['created', 'processing'].includes(payment.status)) throw new Error('This payment can no longer be confirmed.');
     const team = mockStorage.teams.find((item: any) => item.id === payment.team_id) as any;
-    if (team && payment.upgrade_for_plan === 'team_pass_meals') { team.registration_plan = 'team_pass_meals'; team.original_price = 1199; team.coupon_discount = 0; team.amount_paid = 1199; }
-    else if (team) { team.status = 'confirmed'; team.amount_paid = payment.amount; }
+    if (!team) throw new Error('Payment squad was not found.');
+    payment.status = 'success';
+    payment.payment_id = reference || `cash_received_${confirmedBy}`;
+    payment.collection_method = method;
+    payment.collection_reference = reference || null;
+    payment.verified_at = new Date().toISOString();
+    if (payment.upgrade_for_plan === 'team_pass_meals') {
+      team.registration_plan = 'team_pass_meals';
+      team.original_price = REGISTRATION_PLANS.team_pass_meals.price;
+      team.coupon_discount = 0;
+      team.amount_paid = REGISTRATION_PLANS.team_pass_meals.price;
+    } else {
+      if (team.status !== 'checked_in') team.status = 'confirmed';
+      team.amount_paid = payment.amount;
+    }
     return { success: true, duplicate: false, teamId: payment.team_id, plan: payment.upgrade_for_plan };
   }
 
   async findPaymentCollection(query: string) {
     this.assertCanExecute();
-    const q = query.trim();
+    const id = query.trim();
+    const isPublicId = /^VAYU\d{2}-SQ-\d+$/i.test(id);
+    const isUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+    if (!isPublicId && !isUuid) return null;
+    const pendingUpgrade = (payment: Record<string, unknown>) =>
+      payment.upgrade_for_plan === 'team_pass_meals' &&
+      (payment.status === 'created' || payment.status === 'processing');
+    const rankPayments = (first: Record<string, unknown>, second: Record<string, unknown>) =>
+      Number(pendingUpgrade(second)) - Number(pendingUpgrade(first)) ||
+      String(second.created_at ?? '').localeCompare(String(first.created_at ?? ''));
+
     if (this.isLive && this.client) {
-      const isPublicId = /^VAYU\d{2}-SQ-\d+$/i.test(q);
-      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(q);
-      let queryBuilder = this.client
+      const { data, error } = await this.client
         .from('teams')
-        .select('id, public_id, team_name, captain_name, captain_phone, status, registration_plan, original_price, coupon_discount, amount_paid, payments(order_id, amount, status, provider, receipt, upgrade_for_plan, created_at)');
-
-      if (isPublicId) {
-        queryBuilder = queryBuilder.eq('public_id', q);
-      } else if (isUuid) {
-        queryBuilder = queryBuilder.eq('id', q);
-      } else {
-        queryBuilder = queryBuilder.or(`team_name.ilike.%${q}%,captain_email.ilike.%${q}%,captain_phone.eq.${q}`);
-      }
-
-      const { data, error } = await queryBuilder.order('created_at', { ascending: false }).limit(1).maybeSingle();
+        .select('id, public_id, team_name, captain_name, captain_phone, status, registration_plan, original_price, coupon_discount, amount_paid, payments(order_id, amount, status, provider, receipt, upgrade_for_plan, created_at)')
+        .eq(isPublicId ? 'public_id' : 'id', isPublicId ? id.toUpperCase() : id)
+        .maybeSingle();
       if (error) throw new Error(error.message);
-      if (data?.payments) data.payments.sort((a: any, b: any) => {
-        const aPendingUpgrade = a.upgrade_for_plan === 'team_pass_meals' && a.status !== 'success';
-        const bPendingUpgrade = b.upgrade_for_plan === 'team_pass_meals' && b.status !== 'success';
-        return Number(bPendingUpgrade) - Number(aPendingUpgrade) || String(b.created_at || '').localeCompare(String(a.created_at || ''));
-      });
+      data?.payments?.sort(rankPayments);
       return data;
     }
-    const cleanQ = q.toLowerCase();
-    const team = mockStorage.teams.find((item: any) =>
-      item.id === q ||
-      item.public_id === q ||
-      (item.team_name && item.team_name.toLowerCase().includes(cleanQ)) ||
-      (item.captain_email && item.captain_email.toLowerCase().includes(cleanQ)) ||
-      (item.captain_phone && item.captain_phone.includes(q))
-    ) as any;
+    const team = mockStorage.teams.find((candidate) => isPublicId
+      ? candidate.public_id === id.toUpperCase()
+      : candidate.id === id.toLowerCase());
     if (!team) return null;
-    const payments = mockStorage.payments.filter((item: any) => item.team_id === team.id).sort((a: any, b: any) => {
-      const aPendingUpgrade = a.upgrade_for_plan === 'team_pass_meals' && a.status !== 'success';
-      const bPendingUpgrade = b.upgrade_for_plan === 'team_pass_meals' && b.status !== 'success';
-      return Number(bPendingUpgrade) - Number(aPendingUpgrade) || String(b.created_at || '').localeCompare(String(a.created_at || ''));
-    });
-    return { ...team, payments };
+    const payments = mockStorage.payments.filter((payment) => payment.team_id === team.id).sort(rankPayments);
+    return {
+      id: team.id,
+      public_id: team.public_id,
+      team_name: team.team_name,
+      captain_name: team.captain_name,
+      captain_phone: team.captain_phone,
+      status: team.status,
+      registration_plan: team.registration_plan,
+      original_price: team.original_price,
+      amount_paid: team.amount_paid,
+      payments,
+    };
   }
 
   async recordVisitor(params: { editionSlug: string; fullName: string; phone?: string; email?: string; organization?: string; purpose?: string; recordedBy: string; fee: number; paymentStatus: 'not_required' | 'paid'; paymentMethod?: 'cash' | 'upi'; paymentReference?: string }) {
@@ -4163,13 +4066,13 @@ export class DatabaseService {
   async listParticipantsForVolunteer() {
     this.assertCanExecute();
     if (this.isLive && this.client) {
-      const { data, error } = await this.client
+      const client = this.client;
+      return readAllPages((from, to) => client
         .from('participants')
         .select('id, name, email, phone, college, degree, graduation_year, is_captain, checked_in_at, team_id, teams(id, team_name, solution_medium, status)')
-        .order('name', { ascending: true });
-
-      if (error) throw new Error(`Database error listing participants for volunteer: ${error.message}`);
-      return data || [];
+        .order('name', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to), 'volunteer roster');
     }
 
     return mockStorage.participants.map((p: any) => {

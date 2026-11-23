@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../utils/api-base';
 import React, { useState, useEffect } from 'react';
 
 export default function PartnerOnboardingForm() {
@@ -22,10 +23,7 @@ export default function PartnerOnboardingForm() {
   const [successData, setSuccessData] = useState<any | null>(null);
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
 
-  const apiBase =
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    'https://vayuthonapi.genmitra.com';
+  const apiBase = resolveApiBase();
 
   useEffect(() => {
     if (!collegeSearch.trim() || selectedCollege) {

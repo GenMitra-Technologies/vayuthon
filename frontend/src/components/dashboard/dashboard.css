@@ -1993,3 +1993,11 @@
   .squad-next-step .btn-builder-orange { width: 100%; }
   .squad-shortcut-actions > * { flex: 1 1 130px; text-align: center; }
 }
+
+.dashboard-modal::backdrop {
+  background: transparent;
+}
+
+body:has(.dashboard-modal[open]) {
+  overflow: hidden;
+}

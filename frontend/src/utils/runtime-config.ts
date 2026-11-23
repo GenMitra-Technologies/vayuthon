@@ -1,3 +1,4 @@
+import { REGISTRATION_PLANS } from '../../../shared/registration-plans.ts';
 import { capacityMessage, type RegistrationCapacity } from '../../../shared/registration-capacity.ts';
 /**
  * VAYUTHON Runtime Database-Driven Configuration
@@ -121,11 +122,16 @@ export function parseEventConfig(payload: any): EventConfigResponse | null {
  * Format registration fee displays (strictly per squad / per team, never multiplied)
  */
 export function formatFeeDisplay(_fee?: number, _unit = 'per_team', _currency = 'INR') {
+  const regular = REGISTRATION_PLANS.team_pass;
+  const meals = REGISTRATION_PLANS.team_pass_meals;
+  const format = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+  const regularPrice = format.format(regular.price);
+  const mealsPrice = format.format(meals.price);
   return {
-    hero: '₹499 / ₹1,199 per team',
-    pill: '₹499 or ₹1,199 / Team',
-    workbench: '₹499 OR ₹1,199 PER TEAM',
-    rulesText: 'Team Pass ₹499 per team; Team Pass + Meals ₹1,199 per team.',
+    hero: `${regularPrice} / ${mealsPrice} per team`,
+    pill: `${regularPrice} or ${mealsPrice} / Team`,
+    workbench: `${regularPrice} OR ${mealsPrice} PER TEAM`,
+    rulesText: `${regular.name} ${regularPrice} per team; ${meals.name} ${mealsPrice} per team.`,
   };
 }
 

@@ -3030,3 +3030,34 @@ test('Cashfree getOrder returns the reusable checkout session for an active orde
     globalThis.fetch = originalFetch;
   }
 });
+
+test('payment webhook reports a temporary processing failure and accepts a later retry', async (t) => {
+  const orderId = 'order_retryable_webhook';
+  const original = DatabaseService.prototype.markPaymentSuccess;
+  let attempts = 0;
+  t.mock.method(DatabaseService.prototype, 'markPaymentSuccess', async function (capture) {
+    if (capture.orderId !== orderId) return original.call(this, capture);
+    if (++attempts === 1) throw new Error('Internal detail must not reach the gateway');
+    return { success: true, duplicate: true };
+  });
+
+  const body = JSON.stringify({
+    event: 'payment.captured',
+    payload: { payment: { entity: { order_id: orderId, amount: 49900, currency: 'INR' } } },
+  });
+  const signature = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, body);
+  const deliver = () => app.request('/api/payments/webhook/razorpay', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': signature },
+    body,
+  }, mockEnv);
+
+  const failure = await deliver();
+  assert.equal(failure.status, 503);
+  const response = await failure.json();
+  assert.equal(response.error, 'Payment processing temporarily unavailable');
+  assert.match(response.reference, /^[a-f0-9-]{36}$/);
+  const retry = await deliver();
+  assert.equal(retry.status, 200);
+  assert.equal((await retry.json()).duplicate, true);
+});

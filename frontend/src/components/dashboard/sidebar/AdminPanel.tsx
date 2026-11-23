@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../../utils/api-base';
 import React, { useEffect, useState, lazy } from 'react';
 import { createPortal } from 'react-dom';
 import type { AdminSubView, AuthUser, AdminRegistrationSummary } from '../types';
@@ -139,10 +140,7 @@ export default function AdminPanel({
   const [assignmentType, setAssignmentType] = useState<'mentor' | 'jury'>('mentor');
   const [assigningTeamId, setAssigningTeamId] = useState<string | null>(null);
   const [removingAssignmentId, setRemovingAssignmentId] = useState<string | null>(null);
-  const apiBase =
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    'https://vayuthonapi.genmitra.com';
+  const apiBase = resolveApiBase();
 
   useEffect(() => {
     if (!openUserRoleMenu) return;

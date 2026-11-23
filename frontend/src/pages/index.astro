@@ -1056,13 +1056,14 @@ import { eventData } from '../data/event';
 </style>
 
 <script>
+  import { resolveApiBase } from '../utils/api-base';
   import { applyConfigToDOM, getRegistrationCountdownState, type EventConfigResponse } from '../utils/runtime-config';
   import { subscribeToLiveConfig } from '../utils/live-config';
   import { formatDateTimeIST } from '../utils/timezone';
   import { capacityPercentFilled } from '../../../shared/registration-capacity';
   import { syncSponsorsMarquee } from '../utils/content-sync';
   import { eventData } from '../data/event';
-  const apiUrl = import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+  const apiUrl = resolveApiBase();
 
   // Synchronize live partner and sponsor cards from the database
   syncSponsorsMarquee(apiUrl);

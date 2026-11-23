@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../utils/api-base';
 import React, { useEffect, useState } from 'react';
 import { buildWhatsAppShareUrl } from '../../../../shared/referrals';
 
@@ -18,7 +19,7 @@ export default function AmbassadorDashboard() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+  const apiBase = resolveApiBase();
 
   useEffect(() => {
     const token = localStorage.getItem('vayuthon_token') || '';

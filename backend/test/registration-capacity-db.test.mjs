@@ -29,5 +29,43 @@ test('database capacity guard counts confirmed and checked-in, ignores pending, 
  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
  assert.equal(run(`SELECT count(*) FROM teams WHERE status='confirmed'`), '1');
 
+
+ await t.test('payment confirmations are atomic and idempotent', async () => {
+   run("UPDATE public.event_config SET squad_registration_limit = NULL WHERE edition_slug = '2026';");
+   run(insert('gateway-capture') + insert('onsite-capture'));
+   run(`INSERT INTO public.payments(team_id, edition_slug, provider, order_id, amount, amount_subunits, currency, receipt)
+     SELECT id, edition_slug, 'razorpay', 'atomic-gateway', 499, 49900, 'INR', 'atomic-gateway'
+     FROM public.teams WHERE team_name = 'gateway-capture';
+     INSERT INTO public.payments(team_id, edition_slug, provider, order_id, amount, amount_subunits, currency, receipt)
+     SELECT id, edition_slug, 'cash_on_site', 'cash_atomic', 499, 49900, 'INR', 'cash_atomic'
+     FROM public.teams WHERE team_name = 'onsite-capture';`);
+   for (const name of ['confirm_gateway_payment(text,text,text,bigint,text)', 'confirm_on_site_payment(text,text,text,text)']) {
+     assert.equal(run(`SELECT has_function_privilege('anon', '${name}', 'EXECUTE')`), 'f');
+   }
+
+   const gateway = `SET ROLE service_role; SELECT public.confirm_gateway_payment('atomic-gateway', 'payment', NULL, 49900, 'INR');`;
+   run(`CREATE FUNCTION public.reject_test_confirmation() RETURNS trigger LANGUAGE plpgsql AS $$
+     BEGIN
+       IF NEW.team_name = 'gateway-capture' THEN RAISE EXCEPTION 'Test confirmation failure'; END IF;
+       RETURN NEW;
+     END;
+     $$;
+     CREATE TRIGGER reject_test_confirmation BEFORE UPDATE ON public.teams
+       FOR EACH ROW EXECUTE FUNCTION public.reject_test_confirmation();`);
+   assert.throws(() => run(gateway), /Test confirmation failure/);
+   assert.equal(run(`SELECT status FROM public.payments WHERE order_id = 'atomic-gateway'`), 'created');
+   run('DROP TRIGGER reject_test_confirmation ON public.teams;');
+
+   const confirmations = await Promise.all([1, 2].map(() => asyncExec('psql', [...args, '-c', gateway])));
+   assert.deepEqual(confirmations.map(({ stdout }) => JSON.parse(stdout).duplicate).sort(), [false, true]);
+   assert.equal(run(`SELECT status FROM public.teams WHERE team_name = 'gateway-capture'`), 'confirmed');
+
+   const cash = (reference) => `SET ROLE service_role; SELECT public.confirm_on_site_payment('cash_atomic', 'staff', 'upi', '${reference}');`;
+   assert.equal(JSON.parse(run(cash('UTR123456'))).duplicate, false);
+   assert.equal(JSON.parse(run(cash('UTR654321'))).duplicate, true);
+   assert.equal(run(`SELECT collection_reference FROM public.payments WHERE order_id = 'cash_atomic'`), 'UTR123456');
+   assert.equal(run(`SELECT status FROM public.teams WHERE team_name = 'onsite-capture'`), 'confirmed');
+ });
+
  }finally{execFileSync('dropdb',['-h','/tmp',database],{stdio:'pipe'});}
 });

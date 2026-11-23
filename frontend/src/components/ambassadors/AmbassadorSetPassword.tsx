@@ -1,6 +1,7 @@
+import { resolveApiBase } from '../../utils/api-base';
 import React, { useEffect, useState } from 'react';
 
-const apiBase = import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+const apiBase = resolveApiBase();
 
 export default function AmbassadorSetPassword() {
   const [accessToken, setAccessToken] = useState('');

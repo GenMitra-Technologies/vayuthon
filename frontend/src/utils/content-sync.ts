@@ -4,13 +4,9 @@
  * Preserves static offline fallbacks if the API is unreachable.
  */
 
-export function getApiBase(customBase?: string): string {
-  if (customBase) return customBase.replace(/\/+$/, '');
-  if (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) {
-    return String((window as any).PUBLIC_API_URL).replace(/\/+$/, '');
-  }
-  return (import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com').replace(/\/+$/, '');
-}
+import { resolveApiBase as getApiBase } from './api-base';
+
+export { getApiBase };
 
 /**
  * Escapes text to safely set inner HTML when needed

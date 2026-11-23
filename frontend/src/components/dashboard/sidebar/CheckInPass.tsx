@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../../utils/api-base';
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 
@@ -20,10 +21,7 @@ export default function CheckInPass({ pass, loading = false }: CheckInPassProps)
   const [redemptionItems, setRedemptionItems] = useState<ConfiguredRedemptionItem[]>([]);
   const [redemptions, setRedemptions] = useState<string[]>([]);
 
-  const apiBase =
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    '';
+  const apiBase = resolveApiBase();
   const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
 
   useEffect(() => {

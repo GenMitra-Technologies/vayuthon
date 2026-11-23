@@ -1,3 +1,4 @@
+import { PaymentCaptureRejected } from '../services/payment-capture.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { PaymentService } from '../services/payment-service.ts';
@@ -18,11 +19,11 @@ export async function dispatchConfirmationEmailSafe(env: any, db: DatabaseServic
         referralCode: team.referral_code,
         fee,
         plan: team.registration_plan || 'team_pass',
-      }).catch((err) => console.warn('[Payments] Confirmation email failed non-critically:', err));
+      }).catch(() => console.warn('[Payments] Confirmation email delivery failed'));
       await reminderService.dispatchAmbassadorMilestones(team.id);
     }
-  } catch (err) {
-    console.warn('[Payments] Confirmation email dispatch failed non-critically:', err);
+  } catch {
+    console.warn('[Payments] Confirmation email dispatch failed');
   }
 }
 
@@ -160,35 +161,24 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
   // Enforce webhook signature validation in EVERY environment (fails closed if secret missing or signature invalid)
   const isValid = await paymentService.verifyWebhook(provider, headers, rawBody);
   if (!isValid) {
-    // Keep failed gateway tests observable without logging a signature, payment
-    // details, or the webhook body. This distinguishes an unreachable endpoint
-    // from an unsigned request, a missing binding, or a clock/signature mismatch.
-    let eventType: string | undefined;
-    try {
-      const payload = JSON.parse(rawBody) as { type?: unknown; event?: unknown };
-      const candidate = provider === 'cashfree' ? payload.type : payload.event;
-      eventType = typeof candidate === 'string' ? candidate : undefined;
-    } catch {
-      // An invalid body remains a rejected webhook; there is nothing else to log.
-    }
-
-    const header = (name: string): string | undefined => {
-      const expected = name.toLowerCase();
-      return Object.entries(headers).find(([key]) => key.toLowerCase() === expected)?.[1];
-    };
     console.warn('Rejected payment webhook', {
-      provider,
-      eventType: eventType || 'unknown',
-      bodyBytes: rawBody.length,
-      hasSignature: Boolean(header(provider === 'cashfree' ? 'x-webhook-signature' : 'x-razorpay-signature')),
-      hasTimestamp: provider === 'cashfree' ? Boolean(header('x-webhook-timestamp')) : undefined,
+      provider: provider === 'cashfree' || provider === 'razorpay' ? provider : 'unknown',
     });
     return c.json({ success: false, error: 'Invalid or unverified webhook signature' }, 401);
   }
 
+  let payload;
   try {
-    const payload = JSON.parse(rawBody);
+    payload = JSON.parse(rawBody);
+  } catch {
+    return c.json({ success: false, error: 'Malformed webhook payload' }, 400);
+  }
+  const eventType = provider === 'razorpay' ? payload?.event : payload?.type;
+  if (typeof eventType !== 'string' || !eventType.trim()) {
+    return c.json({ success: false, error: 'Missing webhook event type' }, 400);
+  }
 
+  try {
     if (provider === 'razorpay') {
       const event = payload.event;
       if (event === 'payment.captured' || event === 'order.paid') {
@@ -271,14 +261,17 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
         const amountSubunits = orderAmount !== undefined ? (() => {
           const num = Number(orderAmount);
           if (!Number.isFinite(num)) {
-            throw new Error('Invalid order amount');
+            return null;
           }
           const subunits = Math.round(num * 100);
           if (!Number.isSafeInteger(subunits)) {
-            throw new Error('Amount too large for safe integer conversion');
+            return null;
           }
           return subunits;
         })() : undefined;
+        if (amountSubunits === null) {
+          return c.json({ success: false, error: 'Invalid order amount' }, 400);
+        }
 
         const res = await db.markPaymentSuccess({
           orderId,
@@ -332,7 +325,12 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
 
     // Return 200 acknowledging unhandled/informational event types
     return c.json({ success: true, processed: false, ignored: true }, 200);
-  } catch (err: any) {
-    return c.json({ success: false, error: err.message || 'Malformed webhook payload' }, 400);
+  } catch (error) {
+    if (error instanceof PaymentCaptureRejected) {
+      return c.json({ success: false, error: error.message }, 400);
+    }
+    const reference = crypto.randomUUID();
+    console.error('Payment webhook processing failed', { provider, reference });
+    return c.json({ success: false, error: 'Payment processing temporarily unavailable', reference }, 503);
   }
 });

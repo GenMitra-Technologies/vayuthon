@@ -428,6 +428,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
   </footer>
 
   <script>
+    import { resolveApiBase } from '../utils/api-base';
     // Elements
     const hamburgerBtn = document.getElementById('appHeaderHamburgerBtn');
     const dropdownMenu = document.getElementById('appHeaderDropdown');
@@ -851,7 +852,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
           return;
         }
 
-        const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+        const apiBase = resolveApiBase();
         const token = localStorage.getItem('vayuthon_token');
         const isBuilder = role === 'captain' || role === 'participant';
         const [announcementResult, requestResult] = await Promise.all([

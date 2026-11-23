@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../utils/api-base';
 import React, { useState, useEffect } from 'react';
 
 interface LeaderboardItem {
@@ -27,10 +28,7 @@ export default function AmbassadorPortal() {
   const [totalPaidReferrals, setTotalPaidReferrals] = useState(0);
   const [topReferringSquads, setTopReferringSquads] = useState<Array<{ teamName: string; paidCount: number }> | null>(null);
 
-  const apiBase =
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    'https://vayuthonapi.genmitra.com';
+  const apiBase = resolveApiBase();
 
   useEffect(() => {
     fetchLeaderboard();

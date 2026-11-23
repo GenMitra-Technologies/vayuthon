@@ -80,20 +80,17 @@ v2/
 - **Node.js** 22.22.0 or newer
 - **pnpm** 9.10.0
 
-Run `pnpm install --frozen-lockfile` from the repository root. Run `pnpm check` for the Worker type check, production frontend build, SEO validation, Astro diagnostics, and Node test suites. Run `pnpm test:browser` with Chrome installed for the Playwright suite. It starts a local Astro server on port 4321 and mocks API responses in browser workflows.
+Run `pnpm install --frozen-lockfile` from the repository root. Run `pnpm check` for the Worker type check, production frontend build, SEO validation, Astro diagnostics, and Node test suites. Run `pnpm test:browser` with Chrome installed for the Playwright suite. It starts a local Astro server on port 4321 and mocks API responses in browser workflows. Run `pnpm test:db:isolated` with PostgreSQL installed to run the full SQL suite against a disposable local cluster with Supabase test roles. Use `VAYUTHON_TEST_PGPORT` if port 55432 is already in use.
 
 Run `pnpm test:db` with a disposable PostgreSQL cluster listening on the `/tmp` socket. The local PostgreSQL role needs permission to create test databases and roles. This command checks that PostgreSQL is reachable before running the migration suites.
 
 ### 1. Backend Setup
 
 ```bash
-cd v2/backend
+cd backend
 
 # Copy environment template
 cp .env.example .env
-
-# Install dependencies
-pnpm install
 
 # Run static type checking
 pnpm run typecheck
@@ -109,13 +106,10 @@ pnpm run dev
 ### 2. Frontend Setup
 
 ```bash
-cd v2/frontend
+cd frontend
 
 # Copy environment template
 cp .env.example .env
-
-# Install dependencies
-pnpm install
 
 # Start local development server
 pnpm run dev
@@ -133,7 +127,7 @@ pnpm run preview
 The V2 test suite validates all core registration logic, permission boundaries, duplicate submissions, signature verification, and admin authorization:
 
 ```bash
-cd v2/backend
+cd backend
 node --test test/backend.test.mjs
 ```
 
@@ -237,3 +231,5 @@ Release prerequisite: apply `supabase/migrations/20261104033405_captain_team_man
 ### Notify search engines of public page updates
 
 IndexNow is available through `pnpm indexnow`. Preview changed paths with `pnpm indexnow /leaderboard/ /colleges/`; after deploying those changes, add `--submit` to notify search engines. See [IndexNow setup and usage](docs/indexnow.md).
+
+Apply `supabase/migrations/20261123000001_atomic_payment_confirmation.sql` before deploying the Worker that uses atomic gateway and on-site payment confirmation.

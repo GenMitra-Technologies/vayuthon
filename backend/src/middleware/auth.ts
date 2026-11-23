@@ -57,7 +57,7 @@ export function requireAuth(allowedRoles?: AppRole[]) {
       }
     } catch (err: any) {
       sessionLookupFailed = true;
-      console.error('[AuthMiddleware] Error validating session token:', err.message);
+      console.error('[AuthMiddleware] Session validation failed');
     }
 
     // 2. If user session is valid, enforce role-based access control (RBAC)

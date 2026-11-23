@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { resolveApiBase } from '../../utils/api-base';
+import React, { useState, useEffect, useId, useRef } from 'react';
 
 export interface CollegeOption {
   id: string;
@@ -27,6 +28,8 @@ export default function CollegeTypeahead({
   apiBase,
 }: CollegeTypeaheadProps) {
   const [searchTerm, setSearchTerm] = useState(value);
+  const listboxId = useId();
+  const [resultsQuery, setResultsQuery] = useState<string | null>(null);
   const [results, setResults] = useState<CollegeOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -35,6 +38,9 @@ export default function CollegeTypeahead({
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [showUnlistedModal, setShowUnlistedModal] = useState(false);
+
+  const hasCurrentResults = !loading && !searchError && resultsQuery === searchTerm.trim();
+  const hasOptions = isOpen && hasCurrentResults && results.length > 0;
 
   // Cache for default / initial colleges list
   const defaultCollegesRef = useRef<CollegeOption[] | null>(null);
@@ -48,17 +54,7 @@ export default function CollegeTypeahead({
 
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const baseUrl = (
-    apiBase ||
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    (typeof window !== 'undefined' && (window.location.hostname.includes('staging') || window.location.hostname.endsWith('pages.dev'))
-      ? 'https://vayuthon-v2-api-staging.genmitratechnologies.workers.dev'
-      : (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
-        ? 'http://localhost:8787'
-        : '') ||
-    import.meta.env.PUBLIC_API_URL ||
-    'https://vayuthonapi.genmitra.com'
-  ).replace(/\/+$/, '');
+  const baseUrl = resolveApiBase(apiBase);
 
   // Synchronize input when value changes externally (e.g. from captain pre-fill)
   useEffect(() => {
@@ -86,12 +82,14 @@ export default function CollegeTypeahead({
     }
 
     const query = searchTerm.trim();
+    setResultsQuery(null);
     const controller = new AbortController();
 
     // When dropdown is opened without query, show initial catalog of approved institutions
     if (!query) {
       if (defaultCollegesRef.current && defaultCollegesRef.current.length > 0) {
         setResults(defaultCollegesRef.current);
+        setResultsQuery(query);
         setSearchComplete(true);
         setLoading(false);
         return;
@@ -105,6 +103,7 @@ export default function CollegeTypeahead({
             if (data.success && Array.isArray(data.colleges)) {
               defaultCollegesRef.current = data.colleges;
               setResults(data.colleges);
+              setResultsQuery(query);
               setSearchComplete(true);
             } else {
               throw new Error('Failed to load institutions');
@@ -135,6 +134,7 @@ export default function CollegeTypeahead({
         }
         if (!controller.signal.aborted) {
           setResults(data.colleges);
+          setResultsQuery(query);
           setSearchComplete(true);
         }
       } catch {
@@ -176,6 +176,14 @@ export default function CollegeTypeahead({
       return;
     }
 
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsOpen(false);
+      return;
+    }
+
+    if (!hasOptions) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setHighlightedIndex((prev) => (prev < results.length - 1 ? prev + 1 : 0));
@@ -187,8 +195,6 @@ export default function CollegeTypeahead({
         e.preventDefault();
         handleSelectCollege(results[highlightedIndex]);
       }
-    } else if (e.key === 'Escape') {
-      setIsOpen(false);
     }
   };
 
@@ -251,7 +257,8 @@ export default function CollegeTypeahead({
           role="combobox"
           aria-expanded={isOpen}
           aria-autocomplete="list"
-          aria-controls="college-listbox"
+          aria-controls={hasOptions ? listboxId : undefined}
+          aria-activedescendant={hasOptions && highlightedIndex >= 0 ? `${listboxId}-${highlightedIndex}` : undefined}
           required={required}
           minLength={2}
           maxLength={200}
@@ -369,7 +376,7 @@ export default function CollegeTypeahead({
             </div>
           )}
 
-          {!loading && results.length > 0 && (
+          {hasOptions && (
             <div>
               <div
                 style={{
@@ -389,13 +396,15 @@ export default function CollegeTypeahead({
                 <span>{searchTerm.trim() ? 'Matching Institutions' : 'Select Institution'}</span>
                 <span>{results.length} available</span>
               </div>
-              <div role="listbox" id="college-listbox">
+              <div role="listbox" id={listboxId}>
                 {results.map((col, idx) => {
                   const isSelected = collegeId === col.id;
                   const isHighlighted = highlightedIndex === idx;
                   return (
                     <button
                       key={col.id}
+                      id={`${listboxId}-${idx}`}
+                      tabIndex={-1}
                       type="button"
                       role="option"
                       aria-selected={isSelected}

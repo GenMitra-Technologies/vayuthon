@@ -818,6 +818,7 @@ const structuredData = {
   </button>
 
   <script>
+    import { resolveApiBase } from '../utils/api-base';
     import { subscribeToLiveConfig } from '../utils/live-config';
     import type { EventConfigData } from '../utils/runtime-config';
 
@@ -1286,7 +1287,7 @@ const structuredData = {
         }
       }
 
-      const apiBase = (window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+      const apiBase = resolveApiBase();
       updateLiveVisibility(false);
       subscribeToLiveConfig(apiBase, (data) => {
         const cfg = data?.config;

@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../utils/api-base';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   verifyOrderStatusOnServer,
@@ -11,10 +12,7 @@ export default function RegistrationStatus() {
     message: 'Verifying your payment…',
   });
 
-  const apiBase =
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    'https://vayuthonapi.genmitra.com';
+  const apiBase = resolveApiBase();
 
   const runVerification = useCallback(async () => {
     if (typeof window === 'undefined') return;

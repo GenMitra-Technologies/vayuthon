@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../utils/api-base';
 import React, { useCallback, useEffect, useState } from 'react';
 import { openRazorpayCheckout } from '../utils/razorpay';
 import { getCashfreeMode, loadCashfreeCheckout } from '../utils/cashfree';
@@ -5,7 +6,7 @@ import { getCashfreeMode, loadCashfreeCheckout } from '../utils/cashfree';
 type PaymentLink = { status: 'pending' | 'paid'; teamName?: string; amount?: number; currency?: string; provider?: 'razorpay' | 'cashfree'; checkout?: any };
 
 export default function HelpdeskPaymentPage() {
-  const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+  const apiBase = resolveApiBase();
   const [token, setToken] = useState('');
   const [link, setLink] = useState<PaymentLink | null>(null);
   const [loading, setLoading] = useState(true);

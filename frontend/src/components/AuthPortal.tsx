@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../utils/api-base';
 import { allChoices, type ConsentChoices } from '../../../shared/consent';
 import React, { useState } from 'react';
 import {
@@ -45,10 +46,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
   const [canResendConfirm, setCanResendConfirm] = useState(false);
   const [resending, setResending] = useState(false);
 
-  const apiBase =
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    'https://vayuthonapi.genmitra.com';
+  const apiBase = resolveApiBase();
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();

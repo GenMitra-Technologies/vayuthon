@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../utils/api-base';
 import CollegePagination from './CollegePagination';
 import './spotlight.css';
 import React, { useState, useEffect, useMemo, useRef, Component, type ReactNode } from 'react';
@@ -106,11 +107,7 @@ function LeaderboardViewContent() {
   const [copiedCollegeId, setCopiedCollegeId] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
 
-  const apiBase = (
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    ''
-  ).replace(/\/+$/, '');
+  const apiBase = resolveApiBase();
 
   const fetchRankings = async () => {
     rankingsRequest.current?.abort();

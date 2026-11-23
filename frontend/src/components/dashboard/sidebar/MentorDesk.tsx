@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../../utils/api-base';
 import React, { useState, useEffect } from 'react';
 import type { MentorTeam } from '../types';
 
@@ -21,10 +22,7 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
   const [resolvingTicketId, setResolvingTicketId] = useState<string | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState<string>('');
 
-  const apiBase =
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    '';
+  const apiBase = resolveApiBase();
   const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
 
   const loadTickets = () => {

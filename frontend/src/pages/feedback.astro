@@ -179,7 +179,8 @@ import '../styles/global.css';
 </style>
 
 <script>
-  const api = (((window as any).PUBLIC_API_URL) || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com').replace(/\/$/, '');
+  import { resolveApiBase } from '../utils/api-base';
+  const api = resolveApiBase();
   const token = new URLSearchParams(location.search).get('team');
   const title = document.querySelector<HTMLElement>('#title');
   const project = document.querySelector<HTMLElement>('#project');

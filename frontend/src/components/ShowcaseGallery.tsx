@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../utils/api-base';
 import React, { useState, useEffect } from 'react';
 
 interface ShowcaseSquad {
@@ -26,10 +27,7 @@ export default function ShowcaseGallery() {
   const [voteMsg, setVoteMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [hasVotedLocally, setHasVotedLocally] = useState<string | null>(null);
 
-  const apiBase =
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    'https://vayuthonapi.genmitra.com';
+  const apiBase = resolveApiBase();
 
   useEffect(() => {
     // Check if voter token exists in localStorage

@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../utils/api-base';
 import { capacityMessage, CAPACITY_FULL_MESSAGE, type RegistrationCapacity } from '../../../shared/registration-capacity';
 import { allChoices, type ConsentChoices } from '../../../shared/consent';
 import React, { useState, useEffect, useRef, useId } from 'react';
@@ -62,7 +63,7 @@ export default function RegistrationForm({
     propGateways || ['razorpay', 'cashfree']
   );
 
-  const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+  const apiBase = resolveApiBase();
 
   useEffect(() => {
     const code = referralCode.trim().toUpperCase();
@@ -338,11 +339,6 @@ export default function RegistrationForm({
     setLoading(true);
 
     try {
-      const apiBase =
-        (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-        import.meta.env.PUBLIC_API_URL ||
-        'https://vayuthonapi.genmitra.com';
-
       const token = authToken ?? (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
       let attribution: Record<string, any> | undefined = undefined;
@@ -461,11 +457,6 @@ export default function RegistrationForm({
     setCheckoutNotice(null);
 
     try {
-      const apiBase =
-        (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-        import.meta.env.PUBLIC_API_URL ||
-        'https://vayuthonapi.genmitra.com';
-
       const orderId = successData.payment.orderId;
       let paymentId: string | undefined;
       let signature: string | undefined;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface ModalPortalProps {
@@ -6,7 +6,6 @@ export interface ModalPortalProps {
   onClose: () => void;
   children: React.ReactNode;
   maxWidth?: string;
-  zIndex?: number;
   ariaLabel?: string;
 }
 
@@ -15,7 +14,6 @@ export default function ModalPortal({
   onClose,
   children,
   maxWidth = '640px',
-  zIndex = 100000,
   ariaLabel,
 }: ModalPortalProps) {
   const [mounted, setMounted] = useState(false);
@@ -24,52 +22,53 @@ export default function ModalPortal({
     setMounted(true);
   }, []);
 
-  // Handle Escape key
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  // Lock body scroll
-  useEffect(() => {
-    if (!isOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!mounted || !isOpen || !dialog) return;
+    const opener = document.activeElement;
+    dialog.showModal();
     return () => {
-      document.body.style.overflow = prevOverflow;
+      dialog.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
-  }, [isOpen]);
+  }, [isOpen, mounted]);
 
   if (!mounted || !isOpen) return null;
 
   return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-label={ariaLabel}
-      onClick={onClose}
+      className="dashboard-modal"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
       style={{
         position: 'fixed',
         inset: 0,
+        margin: 0,
+        border: 0,
+        width: '100%',
+        height: '100%',
+        maxWidth: 'none',
+        maxHeight: 'none',
         background: 'rgba(11, 15, 25, 0.75)',
         backdropFilter: 'blur(4px)',
         WebkitBackdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex,
         padding: '16px',
         boxSizing: 'border-box',
       }}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
         style={{
           background: '#FFFFFF',
           border: '2px solid #0B0F19',
@@ -86,7 +85,7 @@ export default function ModalPortal({
       >
         {children}
       </div>
-    </div>,
+    </dialog>,
     document.body
   );
 }

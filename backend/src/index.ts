@@ -208,7 +208,7 @@ app.use('/api/*', async (c, next) => {
       const isNonBrowserClient = !origin && !referer && !c.req.header('Cookie');
 
       if (!isAllowed && !isNonBrowserClient) {
-        console.warn(`CSRF protection: Blocked request to ${path} from origin: ${origin || referer || 'unknown'}`);
+        console.warn('CSRF protection blocked request', { method });
         return c.json({
           success: false,
           error: 'Invalid request origin. Please ensure requests include proper headers.'

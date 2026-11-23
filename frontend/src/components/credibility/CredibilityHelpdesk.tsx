@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../utils/api-base';
 import React, { useState, useEffect } from 'react';
 import { eventData } from '../../data/event';
 
@@ -5,10 +6,7 @@ export default function CredibilityHelpdesk() {
   const [contacts, setContacts] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const apiBase =
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    'https://vayuthonapi.genmitra.com';
+  const apiBase = resolveApiBase();
 
   useEffect(() => {
     fetch(`${apiBase}/api/content/credibility`)

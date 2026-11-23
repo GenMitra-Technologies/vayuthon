@@ -1,0 +1,26 @@
+name: Project checks
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm --filter vayuthon-frontend check:seo
+      - run: pnpm exec playwright install --with-deps chrome
+      - run: pnpm test:browser
+      - run: sudo apt-get update && sudo apt-get install -y postgresql
+      - run: pnpm test:db:isolated

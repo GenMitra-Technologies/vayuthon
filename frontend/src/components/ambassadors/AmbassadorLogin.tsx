@@ -1,7 +1,8 @@
+import { resolveApiBase } from '../../utils/api-base';
 import React, { useEffect, useState } from 'react';
 import { validateEmail, sanitizeEmail } from '../../utils/validations';
 
-const apiBase = import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+const apiBase = resolveApiBase();
 
 export default function AmbassadorLogin() {
   const [email, setEmail] = useState('');

@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../utils/api-base';
 import React, { useEffect, useState } from 'react';
 import type { RegistrationSuccessData } from './types';
 import { buildWhatsAppShareUrl, buildReferralLink } from '../../../../shared/referrals';
@@ -40,7 +41,7 @@ export default function RegistrationSuccess({
 
   useEffect(() => {
     if (isConfirmed && successData?.teamId) {
-      const apiBase = (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) || import.meta.env.PUBLIC_API_URL || 'https://vayuthonapi.genmitra.com';
+      const apiBase = resolveApiBase();
       fetch(`${apiBase}/api/referrals/squad/${successData.teamId}`)
         .then((res) => res.json())
         .then((data) => {

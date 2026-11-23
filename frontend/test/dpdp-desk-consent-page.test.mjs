@@ -35,7 +35,8 @@ test("DeskConsentStation enforces role access checks and handles URL preselectio
   assert.match(station, /window\.location\.search/);
   assert.match(station, /params\.get\(["'](id|participantId)["']\)/);
   // Camera QR scanner
-  assert.match(station, /Html5Qrcode/);
+  assert.match(station, /useQrCamera/);
+  assert.match(source("src/components/dashboard/useQrCamera.ts"), /Html5Qrcode/);
 });
 
 test("VolunteerScanner provides Send to Onboarder desk button linking to /desk/consent", () => {

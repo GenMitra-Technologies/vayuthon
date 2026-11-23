@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../utils/api-base';
 import React, { useEffect, useState } from "react";
 import ConsentModal from "./ConsentModal";
 import "./privacy.css";
@@ -8,8 +9,7 @@ export default function MemberConfirmation() {
   const [done, setDone] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [loading, setLoading] = useState(true);
-  const api =
-    import.meta.env.PUBLIC_API_URL || "https://vayuthonapi.genmitra.com";
+  const api = resolveApiBase();
   useEffect(() => {
     const raw = window.location.pathname.split("/").filter(Boolean)[1] || "";
     setToken(raw);

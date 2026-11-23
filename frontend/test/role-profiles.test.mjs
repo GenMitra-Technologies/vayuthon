@@ -26,7 +26,7 @@ test('Role-tailored profile pages cover every role without forcing builder-only 
   assert.ok(profile.includes('{isBuilder && ('), 'Future plans and privacy links remain scoped to builders');
 
   const app = read('src/components/DashboardApp.tsx');
-  assert.ok(app.includes("ambassador: ['profile']"), 'DashboardApp permits ambassadors on #profile');
+  assert.ok(read('src/components/dashboard/dashboard-routing.ts').includes("ambassador: ['profile']"), 'DashboardApp permits ambassadors on #profile');
   assert.ok(app.includes("localStorage.setItem('vayuthon_user', JSON.stringify(next));"), 'DashboardApp persists profile updates to localStorage and syncs header');
 
   const layout = read('src/layouts/DashboardLayout.astro');

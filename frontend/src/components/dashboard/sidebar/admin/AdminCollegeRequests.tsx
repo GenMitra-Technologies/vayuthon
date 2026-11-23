@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../../../utils/api-base';
 import React, { useEffect, useState } from "react";
 
 export default function AdminCollegeRequests({
@@ -18,12 +19,7 @@ export default function AdminCollegeRequests({
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
 
-  const api = (
-    apiBase ||
-    (window as any).PUBLIC_API_URL ||
-    import.meta.env.PUBLIC_API_URL ||
-    "https://vayuthonapi.genmitra.com"
-  ).replace(/\/+$/, "");
+  const api = resolveApiBase();
 
   async function load() {
     setLoading(true);

@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../utils/api-base';
 import React, { useState } from 'react';
 import './college-portal.css';
 
@@ -13,10 +14,7 @@ export default function CollegePrivatePortal() {
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
-  const apiBase =
-    (typeof window !== 'undefined' && (window as any).PUBLIC_API_URL) ||
-    import.meta.env.PUBLIC_API_URL ||
-    'https://vayuthonapi.genmitra.com';
+  const apiBase = resolveApiBase();
 
   const loadPortal = async (token: string) => {
     if (!token.trim()) return;

@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../utils/api-base';
 import CollegePagination from './CollegePagination';
 import { useEffect, useState } from 'react';
 import type { PartnerWallCollege } from './LeaderboardView';
@@ -12,7 +13,7 @@ export default function PartnerCollegeDirectory() {
   useEffect(() => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
-    const api = ((window as any).PUBLIC_API_URL || import.meta.env.PUBLIC_API_URL || '').replace(/\/+$/, '');
+    const api = resolveApiBase();
     setStatus('loading');
     let disposed = false;
     (async () => {

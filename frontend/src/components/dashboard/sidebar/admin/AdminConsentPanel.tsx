@@ -1,3 +1,4 @@
+import { resolveApiBase } from '../../../../utils/api-base';
 import React, { useEffect, useState } from "react";
 export default function AdminConsentPanel({
   token,
@@ -13,8 +14,7 @@ export default function AdminConsentPanel({
     [minorCounts, setMinorCounts] = useState<any>(null),
     [revealedPhones, setRevealedPhones] = useState<Record<string, string>>({}),
     [revealingCallId, setRevealingCallId] = useState<string | null>(null);
-  const api =
-    import.meta.env.PUBLIC_API_URL || "https://vayuthonapi.genmitra.com";
+  const api = resolveApiBase();
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   async function load() {
     const res = await fetch(
