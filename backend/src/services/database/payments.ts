@@ -9,6 +9,14 @@ import type { DatabaseService } from '../supabase.ts';
 import type { DatabaseConnection } from './connection.ts';
 import { mockStorage } from './mock-storage.ts';
 
+let mockInvoiceSequence = 0;
+
+function assignMockInvoiceNumber(payment: Record<string, unknown>) {
+  if (payment.invoice_number || payment.edition_slug !== '2026' || !(Number(payment.amount) > 0)) return;
+  mockInvoiceSequence += 1;
+  payment.invoice_number = `GMI-VAYU-26-${String(mockInvoiceSequence).padStart(8, '0')}`;
+}
+
 export class PaymentsService {
   private readonly connection: Pick<DatabaseConnection, 'assertCanExecute' | 'client' | 'isLive'>;
   private readonly db: Pick<DatabaseService, 'markPaymentFailed'>;
@@ -43,6 +51,7 @@ export class PaymentsService {
       throw new PaymentCaptureRejected('Currency mismatch for this payment.');
     }
 
+    assignMockInvoiceNumber(pay);
     pay.status = 'success';
     pay.payment_id = paymentId;
     pay.signature = signature;
@@ -337,6 +346,7 @@ export class PaymentsService {
     if (!['created', 'processing'].includes(payment.status)) throw new Error('This payment can no longer be confirmed.');
     const team = mockStorage.teams.find((item: any) => item.id === payment.team_id) as any;
     if (!team) throw new Error('Payment squad was not found.');
+    assignMockInvoiceNumber(payment);
     payment.status = 'success';
     payment.payment_id = reference || `cash_received_${confirmedBy}`;
     payment.collection_method = method;

@@ -5,6 +5,7 @@ import './payment-receipt.css';
 
 export interface PaymentReceiptData {
   receiptNumber: string;
+  invoiceNumber?: string;
   issuedAt: string;
   publicId?: string;
   teamName: string;
@@ -16,6 +17,7 @@ export interface PaymentReceiptData {
     orderId?: string;
     transactionRef: string;
     provider?: string;
+    method?: string;
     collectionMethod?: 'cash' | 'upi';
     plan?: string;
     upgrade?: boolean;
@@ -32,6 +34,10 @@ export interface PaymentReceiptData {
   };
 }
 
+export function getInvoiceNumber(receipt: PaymentReceiptData) {
+  return receipt.invoiceNumber || receipt.receiptNumber.replace(/^REC-/, 'INV-');
+}
+
 function ReceiptDocument({ receipt }: { receipt: PaymentReceiptData }) {
   const { payment, issuer } = receipt;
   const formatAmount = new Intl.NumberFormat('en-IN', { style: 'currency', currency: payment.currency });
@@ -42,14 +48,14 @@ function ReceiptDocument({ receipt }: { receipt: PaymentReceiptData }) {
   const plan = getRegistrationPlan(payment.plan);
   const description = payment.upgrade ? 'Team Pass + Meals upgrade' : plan?.name || 'Squad registration';
   const charge = formatAmount.format(showDiscount ? original : payment.amount);
-  const method = payment.provider === 'cashfree' ? 'Cashfree'
-    : payment.provider === 'razorpay' ? 'Razorpay'
-    : payment.collectionMethod === 'upi' ? 'On-site UPI'
+  const gateway = payment.provider === 'razorpay' ? 'Razorpay' : payment.provider === 'cashfree' ? 'Cashfree' : null;
+  const collectionMethod = payment.collectionMethod === 'upi' ? 'On-site UPI'
     : payment.collectionMethod === 'cash' ? 'Cash'
     : payment.provider === 'cash_on_site' ? 'On-site collection' : null;
+  const method = payment.method || collectionMethod || (payment.provider === 'razorpay' ? 'Unavailable' : null);
 
   return (
-    <article className="receipt-document" aria-label="Payment receipt">
+    <article className="receipt-document" aria-label="Paid invoice">
       <header className="receipt-header">
         <div className="receipt-brand">
           <img className="receipt-logo" src="/genmitra-logo.png" alt="" width="399" height="161" />
@@ -58,33 +64,31 @@ function ReceiptDocument({ receipt }: { receipt: PaymentReceiptData }) {
             {issuer.llpin && <p>LLPIN {issuer.llpin}</p>}
           </div>
         </div>
-        <dl className="receipt-number"><dt>Receipt number</dt><dd>{receipt.receiptNumber}</dd></dl>
-      </header>
-
-      <div className="receipt-hero">
-        <div>
-          <h3>Payment receipt</h3>
+        <div className="receipt-heading">
+          <h3>Paid invoice</h3>
           {issuer.event && <p>{issuer.event}</p>}
         </div>
-        <dl className="receipt-hero-total"><dt>Amount paid</dt><dd>{total}</dd></dl>
-      </div>
+      </header>
 
       <div className="receipt-body">
-        <dl className="receipt-parties">
+        <div className="receipt-parties">
           <div>
-            <dt>Received from</dt>
-            <dd>{receipt.teamName}
-              {receipt.publicId && <small>Squad ID {receipt.publicId}</small>}
-              {receipt.captainName && <small>{receipt.captainName}, squad captain</small>}
-              {receipt.captainEmail && <small>{receipt.captainEmail}</small>}
-            </dd>
+            <h4 className="receipt-section-title">Billed to</h4>
+            <p className="receipt-billed-name">{receipt.teamName}</p>
+            {receipt.publicId && <small>Squad ID {receipt.publicId}</small>}
+            {receipt.captainName && <small>{receipt.captainName}, squad captain</small>}
+            {receipt.captainEmail && <small>{receipt.captainEmail}</small>}
           </div>
-          <div className="receipt-payment-date">
-            <dt>{payment.paidAt ? 'Payment confirmed' : 'Payment recorded'}</dt>
-            <dd>{formatEventTime(payment.paidAt || receipt.issuedAt)}</dd>
+          <div>
+            <h4 className="receipt-section-title">Invoice details</h4>
+            <dl className="receipt-pairs">
+              <div><dt>Invoice number</dt><dd>{getInvoiceNumber(receipt)}</dd></div>
+              <div><dt>Invoice date</dt><dd>{formatEventTime(receipt.issuedAt)}</dd></div>
+            </dl>
           </div>
-        </dl>
+        </div>
 
+        <h4 className="receipt-section-title">Itemized charges</h4>
         <table className="receipt-items">
           <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Amount ({payment.currency})</th></tr></thead>
           <tbody>
@@ -94,24 +98,27 @@ function ReceiptDocument({ receipt }: { receipt: PaymentReceiptData }) {
               <td>{charge}</td>
             </tr>
           </tbody>
-          <tfoot>
-            {showDiscount && <>
-              <tr><th scope="row" colSpan={2}>Subtotal</th><td>{charge}</td></tr>
-              <tr><th scope="row" colSpan={2}>Registration discount</th><td>{formatAmount.format(-discount)}</td></tr>
-            </>}
-            <tr className="receipt-total"><th scope="row" colSpan={2}>Total paid</th><td>{total}</td></tr>
-          </tfoot>
         </table>
+
+        <dl className="receipt-pairs receipt-summary" aria-label="Invoice totals">
+          <div><dt>Subtotal</dt><dd>{charge}</dd></div>
+          {showDiscount && <div><dt>Discount</dt><dd>{formatAmount.format(-discount)}</dd></div>}
+          <div><dt>Invoice total</dt><dd>{total}</dd></div>
+          <div className="receipt-paid-amount"><dt>Amount paid</dt><dd>{total}</dd></div>
+          <div className="receipt-total"><dt>Balance due</dt><dd>{formatAmount.format(0)}</dd></div>
+        </dl>
 
         <h4 className="receipt-section-title">Transaction details</h4>
         <dl className="receipt-details receipt-transaction">
+          {payment.paidAt && <div><dt>Payment confirmed</dt><dd>{formatEventTime(payment.paidAt)}</dd></div>}
           {method && <div><dt>Payment method</dt><dd>{method}</dd></div>}
+          {gateway && <div><dt>Payment gateway</dt><dd>{gateway}</dd></div>}
           {payment.orderId && <div><dt>Order reference</dt><dd>{payment.orderId}</dd></div>}
           {payment.transactionRef && payment.transactionRef !== payment.orderId && <div><dt>Transaction reference</dt><dd>{payment.transactionRef}</dd></div>}
         </dl>
 
         <footer className="receipt-footer">
-          <p>This receipt was issued electronically. No signature is required.</p>
+          <p>This invoice was issued electronically. No signature is required.</p>
           {(issuer.supportEmail || issuer.supportPhone) && <div className="receipt-support">
             <strong>Payment enquiries</strong>
             {issuer.supportEmail && <a href={`mailto:${issuer.supportEmail}`}>{issuer.supportEmail}</a>}
@@ -125,7 +132,7 @@ function ReceiptDocument({ receipt }: { receipt: PaymentReceiptData }) {
 
 export default function PaymentReceipt({ receipt }: { receipt: PaymentReceiptData }) {
   return (
-    <section className="receipt-preview" aria-label="Receipt preview">
+    <section className="receipt-preview" aria-label="Invoice preview">
       <div className="receipt-actions">
         <button type="button" className="btn-builder-white" onClick={() => window.print()}>Print / Save as PDF</button>
       </div>

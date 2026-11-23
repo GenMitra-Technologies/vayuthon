@@ -1,6 +1,27 @@
 import type { CreateOrderParams, ProviderOrderResult } from '../../types/index.ts';
 import { generateHmacSha256Hex, timingSafeEqual } from '../../utils/crypto.ts';
 
+interface RazorpayPaymentDetails {
+  id?: string;
+  status?: string;
+  order_id?: string;
+  amount?: number;
+  currency?: string;
+  method?: string;
+  card?: { type?: string };
+}
+
+const paymentMethodLabels: ReadonlyMap<string, string> = new Map([
+  ['upi', 'UPI'],
+  ['card', 'Card'],
+  ['netbanking', 'Net banking'],
+  ['wallet', 'Wallet'],
+  ['emi', 'EMI'],
+  ['paylater', 'Pay later'],
+  ['bank_transfer', 'Bank transfer'],
+  ['cardless_emi', 'Cardless EMI'],
+]);
+
 export class RazorpayProvider {
   readonly name = 'razorpay' as const;
   private keyId: string;
@@ -159,6 +180,48 @@ export class RazorpayProvider {
       amountSubunits: Number(data.amount || 0),
       currency: data.currency || '',
     };
+  }
+
+  async getCapturedPaymentMethod(order: {
+    orderId: string;
+    paymentId?: string | null;
+    amountSubunits: number;
+    currency: string;
+  }): Promise<string | undefined> {
+    if (!this.isConfigured() || !/^order_[a-zA-Z0-9]+$/.test(order.orderId)) return;
+
+    const request = {
+      headers: { Authorization: this.getAuthHeader() },
+      signal: AbortSignal.timeout(3500),
+    };
+    const matchesOrder = (payment: RazorpayPaymentDetails) =>
+      payment.status === 'captured' && payment.order_id === order.orderId
+      && payment.amount === order.amountSubunits && payment.currency === order.currency.toUpperCase();
+
+    let paymentId = order.paymentId;
+    if (!paymentId || !/^pay_[a-zA-Z0-9]+$/.test(paymentId)) {
+      const response = await fetch(`${this.baseUrl}/orders/${order.orderId}/payments`, request);
+      if (!response.ok) return;
+      const orderPayments = await response.json() as { items?: RazorpayPaymentDetails[] };
+      const captured = orderPayments.items?.filter(matchesOrder);
+      if (captured?.length !== 1) return;
+      if (captured[0].method !== 'card' && captured[0].method) {
+        return paymentMethodLabels.get(captured[0].method);
+      }
+      paymentId = captured[0].id;
+      if (!paymentId || !/^pay_[a-zA-Z0-9]+$/.test(paymentId)) return;
+    }
+
+    const response = await fetch(`${this.baseUrl}/payments/${paymentId}?expand%5B%5D=card`, request);
+    if (!response.ok) return;
+    const payment = await response.json() as RazorpayPaymentDetails;
+    if (payment.id !== paymentId || !matchesOrder(payment) || !payment.method) return;
+    if (payment.method === 'card') {
+      if (payment.card?.type === 'debit') return 'Debit card';
+      if (payment.card?.type === 'credit') return 'Credit card';
+      if (payment.card?.type === 'prepaid') return 'Prepaid card';
+    }
+    return paymentMethodLabels.get(payment.method);
   }
 
   async verifyCheckout(params: {

@@ -188,7 +188,7 @@ export default function RegistrationStatus() {
                 border: '1.5px solid #0B0F19',
               }}
             >
-              View Payment Receipt →
+              View Paid Invoice →
             </a>
           ) : (
             <>

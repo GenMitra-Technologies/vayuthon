@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import PaymentReceipt, { type PaymentReceiptData } from './PaymentReceipt';
+import PaymentReceipt, { getInvoiceNumber, type PaymentReceiptData } from './PaymentReceipt';
 import type { TeamData } from '../types';
 import { getCashfreeMode, loadCashfreeCheckout } from '../../../utils/cashfree';
 import { openRazorpayCheckout } from '../../../utils/razorpay';
@@ -42,11 +42,11 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await response.json();
-      if (!response.ok || !data.receipt) throw new Error(data.error || 'Could not open your payment receipt.');
+      if (!response.ok || !data.receipt) throw new Error(data.error || 'Could not open your paid invoice.');
       setReceiptIndex(0);
       setReceipts(data.receipts ?? [data.receipt]);
     } catch (error) {
-      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Could not open your payment receipt.' });
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Could not open your paid invoice.' });
     } finally {
       setReceiptLoading(false);
     }
@@ -242,7 +242,7 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
               )}
               {hasReceipt && (
                 <button type="button" className="btn-builder-white" onClick={openReceipt} disabled={receiptLoading} aria-expanded={Boolean(receipt)}>
-                  {receiptLoading ? 'Loading receipt…' : receipt ? 'Hide receipt' : 'View receipt'}
+                  {receiptLoading ? 'Loading invoice…' : receipt ? 'Hide invoice' : 'View paid invoice'}
                 </button>
               )}
               {message && <p role="status" className={`payment-workspace-message is-${message.type}`}>{message.text}</p>}
@@ -252,10 +252,10 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
             <>
               {receipts.length > 1 && (
                 <label>
-                  Payment receipt
+                  Paid invoice
                   <select value={receiptIndex} onChange={(event) => setReceiptIndex(Number(event.target.value))}>
                     {receipts.map((item, index) => (
-                      <option key={item.receiptNumber} value={index}>{item.receiptNumber}</option>
+                      <option key={item.receiptNumber} value={index}>{getInvoiceNumber(item)}</option>
                     ))}
                   </select>
                 </label>

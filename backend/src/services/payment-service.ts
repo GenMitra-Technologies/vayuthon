@@ -141,6 +141,10 @@ export class PaymentService {
     return this.razorpay.getOrder(orderId);
   }
 
+  getRazorpayPaymentMethod(order: Parameters<RazorpayProvider['getCapturedPaymentMethod']>[0]) {
+    return this.razorpay.getCapturedPaymentMethod(order);
+  }
+
   getRazorpayCheckoutKeyId(): string {
     return this.razorpay.getCheckoutKeyId();
   }

@@ -737,6 +737,7 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
     assert.equal(receiptRes.status, 200);
     const receiptData = await receiptRes.json();
     assert.ok(receiptData.receipt.receiptNumber);
+    assert.equal(receiptData.receipt.invoiceNumber, `INV-${receiptData.receipt.payment.orderId}`);
     assert.equal(receiptData.receipt.payment.amount, 499);
     assert.equal(receiptData.receipt.payment.status, 'success');
     assert.deepEqual(receiptData.receipts, [receiptData.receipt]);

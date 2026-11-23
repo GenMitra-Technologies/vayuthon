@@ -966,7 +966,7 @@ squadRouter.get('/receipt', async (c) => {
 
   try {
     const [team, config] = await Promise.all([
-      db.getTeamForUser(user.id, user.email, 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, status, table_number, created_at, participants(name, email, college, degree, graduation_year, is_captain), payments(order_id, payment_id, provider, amount, currency, status, verified_at, created_at, registration_plan, original_amount, discount_amount, upgrade_for_plan, collection_method, collection_reference)'),
+      db.getTeamForUser(user.id, user.email, 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, status, table_number, created_at, participants(name, email, college, degree, graduation_year, is_captain), payments(order_id, invoice_number, payment_id, provider, amount, currency, status, verified_at, created_at, registration_plan, original_amount, discount_amount, upgrade_for_plan, collection_method, collection_reference)'),
       db.getEventConfig(editionSlug).catch(() => null),
     ]);
 
@@ -982,8 +982,20 @@ squadRouter.get('/receipt', async (c) => {
     }
 
     const primaryCollege = team.participants?.[0]?.college || 'Student Developer Team';
-    const receipts = payments.map((payment: any) => ({
+    const paymentService = new PaymentService(c.env);
+    const paymentMethods = await Promise.all(payments.map((payment: any) =>
+      payment.provider === 'razorpay'
+        ? paymentService.getRazorpayPaymentMethod({
+          orderId: payment.order_id,
+          paymentId: payment.payment_id,
+          amountSubunits: Math.round(Number(payment.amount) * 100),
+          currency: payment.currency || 'INR',
+        }).catch(() => undefined)
+        : undefined,
+    ));
+    const receipts = payments.map((payment: any, index: number) => ({
       receiptNumber: `REC-${payment.order_id}`,
+      invoiceNumber: payment.invoice_number || `INV-${payment.order_id}`,
       issuedAt: payment.verified_at || payment.created_at,
       teamId: team.id,
       publicId: team.public_id,
@@ -1000,6 +1012,7 @@ squadRouter.get('/receipt', async (c) => {
       payment: {
         status: payment.status,
         provider: payment.provider,
+        method: paymentMethods[index],
         collectionMethod: payment.collection_method,
         orderId: payment.order_id,
         transactionRef: (payment.provider === 'cash_on_site' ? payment.collection_reference : payment.payment_id) || payment.order_id,
