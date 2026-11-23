@@ -181,7 +181,7 @@ iframe {
   position: absolute;
   inset: auto 0 0;
   height: 3px;
-  background: var(--brand-orange);
+  background: linear-gradient(90deg, var(--brand-orange), var(--brand-indigo));
   transform: scaleX(0);
   transform-origin: left;
   pointer-events: none;

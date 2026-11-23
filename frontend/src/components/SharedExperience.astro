@@ -3,7 +3,56 @@ import '../styles/experience.css';
 ---
 
 <a class="skip-to-content" href="#main-content">Skip to main content</a>
-<div class="navigation-progress" aria-hidden="true"></div>
+<div class="page-loader" id="page-loader">
+  <img src="/brand/vayuthon-logo.svg" width="148" height="54" alt="" />
+  <span class="page-loader-track" aria-hidden="true"></span>
+  <span class="page-loader-label" role="status"></span>
+</div>
+<div class="page-loader-backdrop" aria-hidden="true"></div>
+
+<script is:inline>
+  (() => {
+    const loader = document.getElementById('page-loader');
+    const label = loader.querySelector('[role="status"]');
+    let resetTimer;
+
+    function hideLoader() {
+      clearTimeout(resetTimer);
+      loader.classList.remove('is-active');
+      label.textContent = '';
+    }
+
+    function showLoader() {
+      clearTimeout(resetTimer);
+      loader.classList.add('is-active');
+      label.textContent = 'Loading page…';
+      resetTimer = setTimeout(hideLoader, 12000);
+    }
+
+    showLoader();
+    const visibleUntil = performance.now() + 450;
+    function finishInitialLoad() {
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(hideLoader, Math.max(0, visibleUntil - performance.now()));
+    }
+    if (document.readyState === 'complete') finishInitialLoad();
+    else window.addEventListener('load', finishInitialLoad, { once: true });
+    window.addEventListener('pagehide', hideLoader);
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) hideLoader();
+    });
+
+    document.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest?.('a[href]');
+      if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+      const target = new URL(link.href);
+      if (target.origin !== location.origin || (target.pathname === location.pathname && target.search === location.search)) return;
+      window.removeEventListener('load', finishInitialLoad);
+      showLoader();
+    });
+  })();
+</script>
 
 <script>
   import { installFormValidation } from '../utils/form-validation-browser';
@@ -109,30 +158,10 @@ import '../styles/experience.css';
     main.scrollIntoView({ behavior: 'instant', block: 'start' });
   });
 
-  // Delayed feedback for real page navigation; hash actions and form submissions
-  // retain their existing application behavior. Reset when returning via bfcache.
-  let progressTimer: ReturnType<typeof setTimeout>;
-  let resetTimer: ReturnType<typeof setTimeout>;
-  function clearProgress() {
-    clearTimeout(progressTimer);
-    clearTimeout(resetTimer);
-    document.documentElement.classList.remove('is-navigating');
-  }
-  document.addEventListener('click', (event) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const link = (event.target as Element)?.closest<HTMLAnchorElement>('a[href]');
-    if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
-    const target = new URL(link.href);
-    if (target.origin !== location.origin || (target.pathname === location.pathname && target.search === location.search)) return;
-    clearProgress();
-    progressTimer = setTimeout(() => document.documentElement.classList.add('is-navigating'), 150);
-    resetTimer = setTimeout(clearProgress, 12000);
-  });
   window.addEventListener('pageshow', (event) => {
-    clearProgress();
     if (event.persisted) startMotion();
   });
-  window.addEventListener('pagehide', () => { clearProgress(); stopMotion(); });
+  window.addEventListener('pagehide', stopMotion);
 
   // A closed drawer cannot receive Tab focus. Open drawers receive focus and
   // close controls return it to the trigger. Existing click/Escape logic stays in charge.

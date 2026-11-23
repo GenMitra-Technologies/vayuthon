@@ -42,10 +42,12 @@ test('homepage consumers share a configuration request and highlights can be sel
 });
 
 test('the sticky header shows page scroll progress', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   await page.goto(origin + '/plans/');
   const progress = page.locator('.site-header .header-scroll-progress');
-  await expect(progress).toHaveCSS('background-color', 'rgb(255, 85, 0)');
+  await expect(progress).toHaveCSS('background-image', 'linear-gradient(90deg, rgb(255, 85, 0), rgb(79, 70, 229))');
+  expect(await page.locator('.site-header').evaluate((header) => getComputedStyle(header, '::after').content)).toBe('none');
 
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 850 });
@@ -58,4 +60,59 @@ test('the sticky header shows page scroll progress', async ({ page }) => {
       }, fraction)).toBeCloseTo(fraction, 2);
     }
   }
+});
+
+test('the branded loader appears during slow page loads and navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  const initialLoad = Promise.withResolvers();
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/brand/vayuthon-logo.svg') await initialLoad.promise;
+    if (url.pathname === '/schedule/' && route.request().isNavigationRequest()) {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+    }
+    return route.continue();
+  });
+  const loader = page.locator('#page-loader');
+  const backdrop = page.locator('.page-loader-backdrop');
+
+  try {
+    await page.goto(origin + '/plans/', { waitUntil: 'domcontentloaded' });
+    await expect(loader.getByRole('status')).toHaveText('Loading page…');
+    await expect(loader).toHaveCSS('opacity', '1');
+    await expect(backdrop).toHaveCSS('backdrop-filter', 'blur(6px)');
+    await expect(backdrop).toBeVisible();
+    const bounds = await loader.boundingBox();
+    expect(bounds.x + bounds.width / 2).toBeCloseTo(195);
+    expect(bounds.y + bounds.height / 2).toBeCloseTo(425);
+    initialLoad.resolve();
+    await expect(loader).toHaveCSS('opacity', '0');
+    await expect(backdrop).toBeHidden();
+
+    await loader.evaluate((element) => {
+      new MutationObserver(() => {
+        if (element.classList.contains('is-active')) sessionStorage.setItem('outgoing-loader-shown', 'true');
+      }).observe(element, { attributes: true, attributeFilter: ['class'] });
+      document.querySelector('header a[href="/schedule/"]').click();
+    });
+    await expect(page).toHaveURL(origin + '/schedule/');
+    await page.waitForLoadState('load');
+    expect(await page.evaluate(() => sessionStorage.getItem('outgoing-loader-shown'))).toBe('true');
+    await expect(loader).toHaveCSS('opacity', '0');
+  } finally {
+    initialLoad.resolve();
+  }
+});
+
+test('the branded loader stays briefly visible after a fast load', async ({ page }) => {
+  await page.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await page.goto(origin + '/plans/');
+
+  const loader = page.locator('#page-loader');
+  await expect(loader).toHaveCSS('opacity', '1');
+  await page.clock.runFor(450);
+  await expect(loader).toHaveCSS('opacity', '0');
 });
