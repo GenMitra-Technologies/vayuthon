@@ -135,6 +135,7 @@ test('pending payment resumes and shows confirmation if checkout already complet
       const team = { id: 'team', teamName: 'Test Squad', captain, status: confirmed ? 'confirmed' : 'pending' };
       if (url.pathname.endsWith('payment')) {
         team.payment = { provider: 'cashfree', amount: 499, status: confirmed ? 'success' : 'created' };
+        team.hasPaymentReceipt = confirmed;
       }
       return route.fulfill({ json: { success: true, team } });
     }
@@ -149,8 +150,8 @@ test('pending payment resumes and shows confirmation if checkout already complet
   await expect(page.getByText('Your team registration is confirmed.')).toBeVisible();
   await expect(page.getByText('Paid & verified')).toBeVisible();
   expect(retryCalls).toBe(1);
-  await page.getByRole('button', { name: 'View receipt' }).click();
-  await expect(page.getByRole('region', { name: 'Payment receipt' })).toContainText('REC-VAYU-TEST');
+  await page.getByRole('button', { name: 'View paid invoice' }).click();
+  await expect(page.getByRole('region', { name: 'Invoice preview' })).toContainText('INV-VAYU-TEST');
 });
 
 test('an invited participant returns from sign-in to the team code form', async ({ page }) => {
