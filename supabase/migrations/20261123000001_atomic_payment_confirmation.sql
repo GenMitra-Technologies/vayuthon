@@ -1,4 +1,4 @@
-CREATE FUNCTION public.confirm_on_site_payment(
+CREATE OR REPLACE FUNCTION public.confirm_on_site_payment(
   p_order_id text,
   p_confirmed_by text,
   p_method text,
@@ -71,7 +71,7 @@ $$;
 REVOKE ALL ON FUNCTION public.confirm_on_site_payment(text, text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.confirm_on_site_payment(text, text, text, text) TO service_role;
 
-CREATE FUNCTION public.confirm_gateway_payment(
+CREATE OR REPLACE FUNCTION public.confirm_gateway_payment(
   p_order_id text,
   p_payment_id text,
   p_signature text,

@@ -31,6 +31,8 @@ test('database capacity guard counts confirmed and checked-in, ignores pending, 
 
 
  await t.test('payment confirmations are atomic and idempotent', async () => {
+   const paymentMigration = new URL('../../supabase/migrations/20261123000001_atomic_payment_confirmation.sql', import.meta.url);
+   run(readFileSync(paymentMigration, 'utf8'));
    run("UPDATE public.event_config SET squad_registration_limit = NULL WHERE edition_slug = '2026';");
    run(insert('gateway-capture') + insert('onsite-capture'));
    run(`INSERT INTO public.payments(team_id, edition_slug, provider, order_id, amount, amount_subunits, currency, receipt)
