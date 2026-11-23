@@ -40,3 +40,22 @@ test('homepage consumers share a configuration request and highlights can be sel
   await registrationBanner.click();
   await expect(registrationBanner).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('the sticky header shows page scroll progress', async ({ page }) => {
+  await page.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await page.goto(origin + '/plans/');
+  const progress = page.locator('.site-header .header-scroll-progress');
+  await expect(progress).toHaveCSS('background-color', 'rgb(255, 85, 0)');
+
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const fraction of [0, 0.5, 1, 0]) {
+      await expect.poll(() => progress.evaluate(async (bar, position) => {
+        const scroller = document.scrollingElement;
+        window.scrollTo({ top: position * (scroller.scrollHeight - scroller.clientHeight), behavior: 'instant' });
+        await new Promise(requestAnimationFrame);
+        return new DOMMatrix(getComputedStyle(bar).transform).a;
+      }, fraction)).toBeCloseTo(fraction, 2);
+    }
+  }
+});

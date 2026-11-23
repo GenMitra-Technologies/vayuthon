@@ -290,6 +290,7 @@ const structuredData = {
 
   <!-- Header -->
   <header class="site-header">
+    <div id="headerScrollProgress" class="header-scroll-progress" aria-hidden="true"></div>
     <div class="container nav-inner">
       <div class="brand-cluster">
         <a href="/" style="text-decoration: none; display: flex; align-items: center; gap: 12px;">
@@ -1109,7 +1110,8 @@ const structuredData = {
       mobileMoreBtn?.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
     });
 
-    // 7. Circular Scroll Progress & Back-to-Top Controller
+    // 7. Page scroll progress and back-to-top button
+    const headerScrollProgress = document.getElementById('headerScrollProgress');
     const backToTopBtn = document.getElementById('footerBackToTop');
     const progressCircle = document.getElementById('scrollProgressCircle') as SVGCircleElement | null;
     const circleRadius = 19;
@@ -1121,26 +1123,24 @@ const structuredData = {
     }
 
     const updateScrollProgress = () => {
-      const scrollY = window.scrollY || document.documentElement.scrollTop;
-      const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const scroller = document.scrollingElement ?? document.documentElement;
+      const scrollY = scroller.scrollTop;
+      const scrollHeight = scroller.scrollHeight - scroller.clientHeight;
+      const progress = scrollHeight > 0 ? Math.min(Math.max(scrollY / scrollHeight, 0), 1) : 0;
 
-      if (scrollHeight > 0 && progressCircle) {
-        const progress = Math.min(Math.max(scrollY / scrollHeight, 0), 1);
-        const offset = circumference - progress * circumference;
-        progressCircle.style.strokeDashoffset = `${offset}`;
+      if (headerScrollProgress) {
+        headerScrollProgress.style.transform = `scaleX(${progress})`;
       }
-
-      if (backToTopBtn) {
-        if (scrollY > 70) {
-          backToTopBtn.classList.add('visible');
-        } else {
-          backToTopBtn.classList.remove('visible');
-        }
+      if (progressCircle) {
+        progressCircle.style.strokeDashoffset = `${circumference * (1 - progress)}`;
       }
+      backToTopBtn?.classList.toggle('visible', scrollY > 70);
     };
 
     window.addEventListener('scroll', updateScrollProgress, { passive: true });
-    window.addEventListener('resize', updateScrollProgress, { passive: true });
+    window.addEventListener('resize', updateScrollProgress);
+    window.addEventListener('pageshow', updateScrollProgress);
+    new ResizeObserver(updateScrollProgress).observe(document.body);
     updateScrollProgress();
 
     backToTopBtn?.addEventListener('click', () => {
