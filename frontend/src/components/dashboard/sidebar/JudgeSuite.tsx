@@ -42,6 +42,8 @@ interface JudgeTeam {
 interface JudgeSuiteProps {
   judgeTeams: JudgeTeam[];
   stageOpen: boolean | null;
+  roundKind?: string;
+  queueError: boolean;
   evaluatingTeamId: string | null;
   setEvaluatingTeamId: (id: string | null) => void;
   drafts: JudgeDrafts;
@@ -82,6 +84,8 @@ function safeProjectUrl(url?: string | null) {
 export default function JudgeSuite({
   judgeTeams,
   stageOpen,
+  roundKind,
+  queueError,
   evaluatingTeamId,
   setEvaluatingTeamId,
   drafts,
@@ -154,8 +158,7 @@ export default function JudgeSuite({
     (sum, n) => sum + (n !== null && Number.isFinite(n) ? n : 0),
     0,
   );
-  const roundName =
-    judgeTeams[0]?.roundKind === "final" ? "Final jury" : "Floor evaluation";
+  const roundName = roundKind === "final" ? "Final jury" : roundKind === "floor" ? "Floor evaluation" : "Judging";
 
   useEffect(() => {
     if (priorRound.current && priorRound.current !== roundId) {
@@ -295,16 +298,16 @@ export default function JudgeSuite({
           {refreshing ? "Refreshing…" : "Refresh queue"}
         </button>
       </div>
-      {stageOpen === null && (
+      {queueError && <p className="judge-studio-info" role="alert">Could not load the judging queue. Use Refresh queue to try again.</p>}
+      {stageOpen === null && !queueError && (
         <p className="judge-studio-info" role="status">
           Loading your assigned teams…
         </p>
       )}
-      {stageOpen === false && (
+      {stageOpen === false && !queueError && (
         <p className="judge-studio-info" role="status">
           Judging is not open. Saved evaluations are available to review;
-          scoring resumes when organizers open the round.{" "}
-          <a href="#deliberation">Final winners vote →</a>
+          scoring resumes when organizers open the round.
         </p>
       )}
       <div className="judge-workbench">

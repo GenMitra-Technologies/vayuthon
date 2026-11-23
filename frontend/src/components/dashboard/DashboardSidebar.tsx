@@ -9,6 +9,7 @@ interface DashboardSidebarProps {
   setActiveSection?: (section: DashboardSection) => void;
   setActiveTab?: (tab: DashboardTab) => void;
   judgeCount: number;
+  deliberationActive?: boolean;
   mentorCount?: number;
   volunteerCount?: number;
   onLogout: () => void;
@@ -27,6 +28,7 @@ export default function DashboardSidebar({
   setActiveSection,
   setActiveTab,
   judgeCount,
+  deliberationActive = false,
   mentorCount = 0,
   volunteerCount = 0,
   onLogout,
@@ -320,9 +322,8 @@ export default function DashboardSidebar({
         {user?.role === 'judge' && (
           <>
             <div className="dash-nav-group-label">Judging desk</div>
-            {renderSectionBtn('judge', 'Overview', icons.overview)}
-            {renderSectionBtn('judgeQueue', 'Table judging', icons.rules)}
-            {renderSectionBtn('deliberation', 'Final winners vote', (
+            {renderSectionBtn('judgeQueue', 'Judging', icons.rules)}
+            {deliberationActive && renderSectionBtn('deliberation', 'Final winners vote', (
               <svg {...iconProps}><line x1="12" y1="3" x2="12" y2="21"/><polygon points="20 7 12 3 4 7 12 11 20 7"/><polyline points="4 7 4 12 12 16 20 12 20 7"/></svg>
             ))}
 
@@ -339,11 +340,11 @@ export default function DashboardSidebar({
         {user?.role === 'mentor' && (
           <>
             <div className="dash-nav-group-label">Mentorship</div>
-            {renderSectionBtn('mentor', 'Overview', icons.overview)}
-            {renderSectionBtn('mentorTeams', 'Assigned teams', icons.star)}
             {renderSectionBtn('mentorTickets', 'Help requests', (
               <svg {...iconProps}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             ))}
+
+            {renderSectionBtn('mentorTeams', 'Assigned teams', icons.star)}
 
             <div className="dash-nav-group-label">Event floor</div>
             {presentationNavBtn}

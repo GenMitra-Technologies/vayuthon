@@ -1,15 +1,29 @@
 import { resolveApiBase } from '../../../utils/api-base';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { MentorTeam } from '../types';
+
+type MentorView = 'roster' | 'tickets';
 
 interface MentorDeskProps {
   teams: MentorTeam[];
   loading?: boolean;
-  initialTab?: 'roster' | 'tickets';
+  userId?: string;
+  activeView: MentorView;
+  onViewChange?: (view: MentorView) => void;
 }
 
-export default function MentorDesk({ teams, loading, initialTab }: MentorDeskProps) {
-  const [activeTab, setActiveTab] = useState<'roster' | 'tickets'>(initialTab || 'roster');
+function formatRequestAge(createdAt: string) {
+  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(createdAt)) / 60000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours} hr ago` : `${Math.floor(hours / 24)} days ago`;
+}
+
+export default function MentorDesk({ teams, loading, userId, activeView, onViewChange }: MentorDeskProps) {
+  const [localView, setLocalView] = useState<MentorView>(activeView);
+  const activeTab = onViewChange ? activeView : localView;
+  const setActiveTab = onViewChange || setLocalView;
   const [filterMedium, setFilterMedium] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -17,7 +31,13 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
   const [savingTeamId, setSavingTeamId] = useState<string | null>(null);
 
   // Tickets state
+  const ticketRefresh = useRef(0);
   const [tickets, setTickets] = useState<any[]>([]);
+  const [showResolved, setShowResolved] = useState(false);
+  const [ticketsLoaded, setTicketsLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [ticketError, setTicketError] = useState('');
+  const [updatingTicket, setUpdatingTicket] = useState<string | null>(null);
   const [ticketFilter, setTicketFilter] = useState<string>('all');
   const [resolvingTicketId, setResolvingTicketId] = useState<string | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState<string>('');
@@ -25,59 +45,70 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
   const apiBase = resolveApiBase();
   const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
 
-  const loadTickets = () => {
-    fetch(`${apiBase}/api/mentor/tickets`, {
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.success && Array.isArray(d.tickets)) setTickets(d.tickets);
-      })
-      .catch(() => {});
+  const loadTickets = async () => {
+    const refresh = ++ticketRefresh.current;
+    try {
+      const response = await fetch(`${apiBase}/api/mentor/tickets`, {
+        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        cache: 'no-store',
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success || !Array.isArray(data.tickets)) throw new Error();
+      if (refresh !== ticketRefresh.current) return;
+      setTickets(data.tickets);
+      setTicketsLoaded(true);
+      setLoadError('');
+    } catch {
+      if (refresh !== ticketRefresh.current) return;
+      setLoadError('Could not refresh help requests. The queue will retry automatically.');
+    }
   };
 
   useEffect(() => {
-    loadTickets();
+    if (activeTab !== 'tickets') return;
+    void loadTickets();
     const interval = setInterval(loadTickets, 10000);
-    return () => clearInterval(interval);
-  }, [token]);
+    return () => {
+      clearInterval(interval);
+      ticketRefresh.current++;
+    };
+  }, [apiBase, token, activeTab]);
 
-  const handleClaimTicket = async (ticketId: string) => {
+  const updateTicket = async (ticketId: string, action: 'claim' | 'resolve' | 'release') => {
+    setTicketError('');
+    setUpdatingTicket(ticketId);
     try {
-      const res = await fetch(`${apiBase}/api/mentor/tickets/${ticketId}/claim`, {
+      const response = await fetch(`${apiBase}/api/mentor/tickets/${ticketId}/${action}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
+        body: action === 'resolve' ? JSON.stringify({ resolutionNotes }) : undefined,
       });
-      const data = await res.json();
-      if (data.success) loadTickets();
-    } catch (_) {}
-  };
-
-  const handleResolveTicket = async (ticketId: string) => {
-    try {
-      const res = await fetch(`${apiBase}/api/mentor/tickets/${ticketId}/resolve`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ resolutionNotes }),
-      });
-      const data = await res.json();
-      if (data.success) {
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not update the request.');
+      ticketRefresh.current++;
+      setTickets((current) => current.map((ticket) => ticket.id === ticketId
+        ? { ...ticket, ...data.ticket, claimed_by_name: action === 'release' ? null : ticket.claimed_by_name }
+        : ticket));
+      if (action === 'resolve') {
         setResolvingTicketId(null);
         setResolutionNotes('');
-        loadTickets();
       }
-    } catch (_) {}
+    } catch (error) {
+      setTicketError(error instanceof Error ? error.message : 'Could not update the request.');
+    } finally {
+      await loadTickets();
+      setUpdatingTicket(null);
+    }
   };
 
-  const openTicketsCount = tickets.filter((t) => t.status === 'open').length;
+  const openTicketsCount = tickets.filter((ticket) => ticket.status === 'open').length;
+  const visibleTickets = tickets.filter((ticket) =>
+    (ticketFilter === 'all' || ticket.domain === ticketFilter) &&
+    (showResolved || ticket.status !== 'resolved')
+  );
 
   const filteredTeams = teams.filter((t) => {
     const matchesMedium = filterMedium === 'all' || t.medium.toLowerCase() === filterMedium.toLowerCase();
@@ -118,28 +149,11 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
       }}>
         <div>
           <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#D97706', fontWeight: 700 }}>
-            // MENTORSHIP & TECHNICAL ARCHITECTURE DESK
+            MENTORSHIP
           </span>
           <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '17px', fontWeight: 800, margin: '2px 0 0' }}>
-            Active Squad Technical Advisory
+            {activeTab === 'tickets' ? 'Help requests' : 'Assigned teams'}
           </h2>
-          <p style={{ color: '#64748B', fontSize: '12px', margin: '3px 0 0' }}>
-            Review architecture, inspect live code repositories, verify sensor interfaces, and deliver guidance to builder teams.
-          </p>
-        </div>
-        <div style={{
-          background: '#FEF3C7',
-          border: '1px solid #FDE68A',
-          borderRadius: '10px',
-          padding: '8px 14px',
-          textAlign: 'center',
-        }}>
-          <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, color: '#B45309' }}>
-            {teams.length}
-          </div>
-          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#92400E', fontWeight: 700 }}>
-            ASSIGNED SQUADS
-          </div>
         </div>
       </div>
 
@@ -162,7 +176,7 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
             boxShadow: activeTab === 'roster' ? '3px 3px 0 #FF5500' : 'none',
           }}
         >
-          📋 Assigned Squads ({teams.length})
+          Assigned teams
         </button>
         <button
           type="button"
@@ -239,16 +253,20 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
           </div>
 
           {/* Tickets Cards */}
-          {tickets.filter(t => ticketFilter === 'all' || t.domain === ticketFilter).length === 0 ? (
+          {loadError && <p role="alert">{loadError}</p>}
+          {ticketError && <p role="alert">{ticketError}</p>}
+          <label>
+            <input type="checkbox" checked={showResolved} onChange={(event) => setShowResolved(event.target.checked)} />
+            {' '}Show resolved requests
+          </label>
+          {!ticketsLoaded ? (
+            !loadError && <p role="status">Loading help requests…</p>
+          ) : visibleTickets.length === 0 ? (
             <div style={{ background: '#FFFFFF', border: '1px dashed #CBD5E1', borderRadius: '14px', padding: '36px', textAlign: 'center', color: '#64748B' }}>
-              <div style={{ fontSize: '28px', marginBottom: '8px' }}>🎉</div>
-              <h3 style={{ margin: 0, fontSize: '16px', color: '#0F172A' }}>Queue Clear!</h3>
-              <p style={{ margin: '4px 0 0', fontSize: '13px' }}>No pending mentor help tickets matching this filter.</p>
+              <p style={{ margin: '4px 0 0', fontSize: '13px' }}>No help requests match these filters.</p>
             </div>
           ) : (
-            tickets
-              .filter(t => ticketFilter === 'all' || t.domain === ticketFilter)
-              .map((ticket) => (
+            visibleTickets.map((ticket) => (
                 <div
                   key={ticket.id}
                   style={{
@@ -292,7 +310,15 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
                         {ticket.title}
                       </h3>
                       <div style={{ fontSize: '12px', color: '#4F46E5', fontWeight: 700, marginBottom: '8px' }}>
-                        Squad: {ticket.squad_name} ({ticket.squad_track})
+                        {ticket.squad_name} ({ticket.squad_track})
+                        {ticket.created_at && (
+                          <> · Requested <time dateTime={ticket.created_at} title={new Date(ticket.created_at).toLocaleString()}>
+                            {formatRequestAge(ticket.created_at)}
+                          </time></>
+                        )}
+                        {ticket.claimed_by && (
+                          <> · Claimed by {ticket.claimed_by === userId ? 'you' : ticket.claimed_by_name || 'another mentor'}</>
+                        )}
                       </div>
                       <p style={{ margin: 0, fontSize: '13px', color: '#334155', lineHeight: 1.5, maxWidth: '650px' }}>
                         {ticket.description}
@@ -316,7 +342,8 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
                       {ticket.status === 'open' && (
                         <button
                           type="button"
-                          onClick={() => handleClaimTicket(ticket.id)}
+                          disabled={updatingTicket !== null}
+                          onClick={() => void updateTicket(ticket.id, 'claim')}
                           style={{
                             padding: '8px 16px',
                             background: '#0B0F19',
@@ -333,10 +360,14 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
                         </button>
                       )}
 
-                      {ticket.status === 'claimed' && resolvingTicketId !== ticket.id && (
+                      {ticket.status === 'claimed' && ticket.claimed_by === userId && resolvingTicketId !== ticket.id && (
                         <button
                           type="button"
-                          onClick={() => setResolvingTicketId(ticket.id)}
+                          disabled={updatingTicket !== null}
+                          onClick={() => {
+                            setResolutionNotes('');
+                            setResolvingTicketId(ticket.id);
+                          }}
                           style={{
                             padding: '8px 16px',
                             background: '#15803D',
@@ -351,11 +382,21 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
                           ✓ Mark Resolved
                         </button>
                       )}
+                      {ticket.status === 'claimed' && ticket.claimed_by === userId && resolvingTicketId !== ticket.id && (
+                        <button
+                          type="button"
+                          className="btn-builder-white"
+                          disabled={updatingTicket !== null}
+                          onClick={() => void updateTicket(ticket.id, 'release')}
+                        >
+                          Return to queue
+                        </button>
+                      )}
                     </div>
                   </div>
 
                   {/* Resolution Input Drawer */}
-                  {resolvingTicketId === ticket.id && (
+                  {resolvingTicketId === ticket.id && ticket.status === 'claimed' && ticket.claimed_by === userId && (
                     <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid #E2E8F0' }}>
                       <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>
                         Resolution Guidance & Technical Notes
@@ -370,7 +411,8 @@ export default function MentorDesk({ teams, loading, initialTab }: MentorDeskPro
                       <div style={{ display: 'flex', gap: '8px' }}>
                         <button
                           type="button"
-                          onClick={() => handleResolveTicket(ticket.id)}
+                          disabled={updatingTicket !== null}
+                          onClick={() => void updateTicket(ticket.id, 'resolve')}
                           style={{ padding: '6px 14px', background: '#166534', color: '#FFF', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                         >
                           Save & Complete Ticket

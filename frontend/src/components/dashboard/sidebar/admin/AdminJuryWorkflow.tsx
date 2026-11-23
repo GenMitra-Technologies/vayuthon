@@ -20,7 +20,18 @@ type Ranking = {
   leaderboard: Row[];
   readinessForPodiumLock: { isReady: boolean; blockers: string[] };
 };
+type CloseReview = {
+  roundId: string;
+  teams: {
+    teamId: string;
+    teamName: string;
+    completedCount: number;
+    requiredCount: number;
+    missingJudges: { id: string; name: string }[];
+  }[];
+};
 type Workflow = {
+  closeReview?: CloseReview | null;
   feedbackReleased: boolean;
   rounds: Round[];
   finalistIds: string[];
@@ -42,6 +53,30 @@ type Workflow = {
     decision_reason?: string;
   } | null;
 };
+function RoundCloseReview({ review, round }: { review?: CloseReview | null; round: Round }) {
+  if (review?.roundId !== round.id) {
+    return <p>Refresh the workflow to check outstanding scorecards before closing.</p>;
+  }
+  if (!review.teams.length) return <p>All required and assigned scorecards are submitted.</p>;
+  return (
+    <details className="jury-guide" open>
+      <summary>{review.teams.length} {review.teams.length === 1 ? 'team has' : 'teams have'} outstanding scorecards</summary>
+      <p>Closing ends scoring. Check the outstanding reviews before you continue.</p>
+      <ul>
+        {review.teams.map((team) => (
+          <li key={team.teamId}>
+            <strong>{team.teamName}</strong>
+            {' · '}{team.completedCount} submitted, {team.requiredCount} required
+            {team.missingJudges.length > 0 && (
+              <span> · Waiting for {team.missingJudges.map((judge) => judge.name).join(', ')}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export default function AdminJuryWorkflow({
   apiBase,
   token,
@@ -394,13 +429,16 @@ export default function AdminJuryWorkflow({
           </div>
         )}
         {floor.status === "open" && (
-          <button
-            className="btn-builder-white"
-            disabled={busy}
-            onClick={() => act("close", { kind: "floor" })}
-          >
-            Close floor evaluation
-          </button>
+          <>
+            <RoundCloseReview review={data.closeReview} round={floor} />
+            <button
+              className="btn-builder-white"
+              disabled={busy}
+              onClick={() => act("close", { kind: "floor" })}
+            >
+              Close floor evaluation
+            </button>
+          </>
         )}
         {floor.status === "closed" && final.status === "pending" && !locked && (
           <button
@@ -577,13 +615,16 @@ export default function AdminJuryWorkflow({
           </>
         )}
         {final.status === "open" && (
-          <button
-            className="btn-builder-white"
-            disabled={busy}
-            onClick={() => act("close", { kind: "final" })}
-          >
-            Close final jury
-          </button>
+          <>
+            <RoundCloseReview review={data.closeReview} round={final} />
+            <button
+              className="btn-builder-white"
+              disabled={busy}
+              onClick={() => act("close", { kind: "final" })}
+            >
+              Close final jury
+            </button>
+          </>
         )}
         {final.status === "closed" && !session && !locked && (
           <button

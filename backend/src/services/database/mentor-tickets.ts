@@ -151,6 +151,31 @@ export class MentorTicketsService {
     return ticket;
   }
 
+  async releaseMentorTicket(ticketId: string, mentorUserId: string, editionSlug: string) {
+    const changes = { status: 'open', claimed_by: null, claimed_at: null };
+    if (this.connection.client) {
+      const { data, error } = await this.connection.client
+        .from('mentor_tickets')
+        .update(changes)
+        .eq('id', ticketId)
+        .eq('edition_slug', editionSlug)
+        .eq('status', 'claimed')
+        .eq('claimed_by', mentorUserId)
+        .select()
+        .maybeSingle();
+      if (error) throw new Error(`Failed to return ticket: ${error.message}`);
+      if (!data) throw new Error('Only your currently claimed requests can be returned to the queue.');
+      return data;
+    }
+
+    const ticket = (mockStorage.mentorTickets as any[]).find((t) =>
+      t.id === ticketId && t.edition_slug === editionSlug &&
+      t.status === 'claimed' && t.claimed_by === mentorUserId
+    );
+    if (!ticket) throw new Error('Only your currently claimed requests can be returned to the queue.');
+    return Object.assign(ticket, changes);
+  }
+
   async resolveMentorTicket(ticketId: string, mentorUserId: string, resolutionNotes?: string) {
     if (this.connection.client) {
       const { data, error } = await this.connection.client
@@ -161,6 +186,8 @@ export class MentorTicketsService {
           resolution_notes: resolutionNotes || 'Resolved during mentor session.',
         })
         .eq('id', ticketId)
+        .eq('status', 'claimed')
+        .eq('claimed_by', mentorUserId)
         .select()
         .single();
       if (error) throw new Error(`Failed to resolve ticket: ${error.message}`);
@@ -168,7 +195,9 @@ export class MentorTicketsService {
     }
 
     const ticket = (mockStorage.mentorTickets as any[]).find((t) => t.id === ticketId);
-    if (!ticket) throw new Error('Ticket not found');
+    if (ticket?.status !== 'claimed' || ticket.claimed_by !== mentorUserId) {
+      throw new Error('Only your currently claimed requests can be resolved.');
+    }
 
     ticket.status = 'resolved';
     ticket.resolved_at = new Date().toISOString();

@@ -39,8 +39,8 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
 export const isAdminRole = (role?: string): boolean => role === 'admin' || role === 'super_admin';
 
 export const getDefaultTabForRole = (role?: string): DashboardTab => {
-  if (role === 'judge') return 'judge';
-  if (role === 'mentor') return 'mentor';
+  if (role === 'judge') return 'judgeQueue';
+  if (role === 'mentor') return 'mentorTickets';
   if (role === 'volunteer') return 'volunteer';
   if (role === 'onboarder') return 'onboarderOverview';
   if (role === 'helpdesk') return 'helpdesk';

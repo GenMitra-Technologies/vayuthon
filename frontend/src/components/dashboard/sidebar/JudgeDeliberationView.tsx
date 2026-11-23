@@ -139,7 +139,7 @@ export default function JudgeDeliberationView({ user, apiBase, token }: JudgeDel
       )}
 
       {/* No Active Deliberation State */}
-      {(!session || session.status !== 'active') && (
+      {(!session || !['active', 'head_to_head'].includes(session.status)) && (
         <div style={{
           background: '#FFFFFF',
           border: '1px solid #E2E8F0',
@@ -165,7 +165,7 @@ export default function JudgeDeliberationView({ user, apiBase, token }: JudgeDel
       )}
 
       {/* Active Deliberation Voting Ballot */}
-      {session && session.status === 'active' && (
+      {session && ['active', 'head_to_head'].includes(session.status) && (
         <div style={{
           background: '#0B0F19',
           color: '#FFFFFF',

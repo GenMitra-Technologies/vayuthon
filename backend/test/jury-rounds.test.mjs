@@ -106,6 +106,12 @@ test("Jury lifecycle separates rounds, restricts finalists and atomically confir
     409,
   );
   assert.equal((await action("open", { kind: "floor" })).status, 200);
+  const floorReview = (await (await request("/api/admin/jury-workflow")).json()).closeReview;
+  assert.equal(floorReview.roundId, floor.id);
+  assert.equal(floorReview.teams.length, 4);
+  assert.equal(floorReview.teams[0].completedCount, 0);
+  assert.equal(floorReview.teams[0].requiredCount, 2);
+  assert.deepEqual(floorReview.teams[0].missingJudges.map((judge) => judge.id), judges.slice(0, 2).map((judge) => judge.id));
   assert.equal(
     (
       await request(
@@ -208,6 +214,9 @@ test("Jury lifecycle separates rounds, restricts finalists and atomically confir
         ).status,
         200,
       );
+  const finalReview = (await (await request("/api/admin/jury-workflow")).json()).closeReview;
+  assert.equal(finalReview.roundId, final.id);
+  assert.deepEqual(finalReview.teams, []);
   const ranking = await db.getGlobalLeaderboard("2026");
   assert.equal(ranking.leaderboard[0].teamId, teams[2].id);
   assert.equal(ranking.leaderboard[0].finalJuryScore, 80);
@@ -244,6 +253,11 @@ test("Jury lifecycle separates rounds, restricts finalists and atomically confir
   });
   assert.equal(begun.status, 200);
   const session = (await begun.json()).session;
+  const deliberationSummary = async (judge) => (
+    await request("/api/judge/deliberation/current?summary=true", undefined, judgeHeaders(judge))
+  ).json();
+  assert.deepEqual((await deliberationSummary(judges[0])).session, { status: "active" });
+  assert.equal((await deliberationSummary(judges[2])).session, null);
   const enriched = await db.getCurrentJuryDeliberation("2026");
   assert.equal(enriched.topSquads[0].metrics.innovation, 7.4);
   assert.equal(

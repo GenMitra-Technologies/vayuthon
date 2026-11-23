@@ -3,14 +3,14 @@ import { expect, test } from '@playwright/test';
 const origin = 'http://127.0.0.1:4321';
 const user = { id: 'ops', email: 'ops@example.test', fullName: 'Event Operations', role: 'super_admin', isSystemToken: true };
 
-async function mockDashboard(page, respond) {
+async function mockDashboard(page, respond, sessionUser = user) {
   await page.addInitScript((user) => {
     if (sessionStorage.getItem('test-session-seeded')) return;
     localStorage.setItem('vayuthon_token', 'test-session');
     localStorage.setItem('vayuthon_user', JSON.stringify(user));
     sessionStorage.setItem('vayuthon_conduct_pending:test', 'pending');
     sessionStorage.setItem('test-session-seeded', 'true');
-  }, user);
+  }, sessionUser);
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.startsWith('/api/')) return respond(route, url);
@@ -116,4 +116,54 @@ test('admin registration modal keeps keyboard focus inside and restores the open
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
+});
+
+test('judges land in the current round and see voting when deliberation is open', async ({ page }) => {
+  const judge = { ...user, role: 'judge' };
+  let session = null;
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: judge } });
+    if (url.pathname === '/api/judge/teams') return route.fulfill({ json: {
+      success: true, stageOpen: true, round: { kind: 'final' }, teams: [],
+    } });
+    if (url.pathname === '/api/judge/deliberation/current') {
+      return route.fulfill({ json: { success: true, session } });
+    }
+    return route.fulfill({ json: { success: true } });
+  }, judge);
+  await page.goto(`${origin}/dashboard/`);
+  await expect(page.getByRole('heading', { name: 'Team evaluations' })).toBeVisible();
+  await expect(page.locator('.judge-studio-eyebrow')).toHaveText('Final jury');
+  await expect(page.getByRole('button', { name: 'Final winners vote', exact: true })).toHaveCount(0);
+  session = { status: 'active' };
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Final winners vote', exact: true })).toBeVisible();
+});
+
+test('mentors land in help requests and can return a claimed request', async ({ page }) => {
+  const mentor = { ...user, role: 'mentor' };
+  const ticket = {
+    id: 'request', title: 'Help with the demo', description: 'The sensor is offline.',
+    urgency: 'high', domain: 'hardware', squad_name: 'Circuit Builders',
+    squad_track: 'hardware', table_number: 'B-14', status: 'claimed',
+    claimed_by: mentor.id, created_at: new Date().toISOString(),
+  };
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: mentor } });
+    if (url.pathname === '/api/mentor/tickets/request/release') {
+      ticket.status = 'open';
+      ticket.claimed_by = null;
+      return route.fulfill({ json: { success: true, ticket } });
+    }
+    if (url.pathname === '/api/mentor/tickets') return route.fulfill({ json: { success: true, tickets: [ticket] } });
+    return route.fulfill({ json: { success: true } });
+  }, mentor);
+  await page.goto(`${origin}/dashboard/`);
+  await expect(page.getByRole('heading', { name: 'Help requests', exact: true })).toBeVisible();
+  await expect(page.getByText(/Claimed by you/)).toBeVisible();
+  await page.getByRole('button', { name: 'Return to queue' }).click();
+  await expect(page.getByRole('button', { name: 'Claim Ticket' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Assigned teams' }).click();
+  await expect(page).toHaveURL(/#mentorTeams$/);
+  await expect(page.getByRole('heading', { name: 'Assigned teams', exact: true })).toBeVisible();
 });

@@ -93,7 +93,10 @@ export default function DashboardApp() {
   const [checkInPass, setCheckInPass] = useState<{ token: string; name: string; checkedInAt?: string | null; teamName?: string | null } | null>(null);
   const [checkInPassLoading, setCheckInPassLoading] = useState(false);
   const [judgeTeams, setJudgeTeams] = useState<any[]>([]);
+  const [judgeRoundKind, setJudgeRoundKind] = useState<string>();
+  const [judgeQueueError, setJudgeQueueError] = useState(false);
   const [judgeStageOpen, setJudgeStageOpen] = useState<boolean | null>(null);
+  const [deliberationActive, setDeliberationActive] = useState(false);
   const [judgeAssignmentCount, setJudgeAssignmentCount] = useState(0);
   const [mentorTeams, setMentorTeams] = useState<MentorTeam[]>([]);
   const [mentorAssignmentCount, setMentorAssignmentCount] = useState(0);
@@ -265,12 +268,13 @@ export default function DashboardApp() {
           user,
           team,
           judgeCount: judgeAssignmentCount,
+          deliberationActive,
           mentorCount: mentorAssignmentCount,
           volunteerCount: volunteerSummary.totalParticipants,
         },
       })
     );
-  }, [activeTab, user, team, judgeAssignmentCount, mentorAssignmentCount, volunteerSummary.totalParticipants]);
+  }, [activeTab, user, team, deliberationActive, judgeAssignmentCount, mentorAssignmentCount, volunteerSummary.totalParticipants]);
 
   // Deep-linkable hash synchronization for active tab and admin subviews
   useEffect(() => {
@@ -484,11 +488,36 @@ export default function DashboardApp() {
   }, [activeTab, token, user?.role]);
 
   useEffect(() => {
+    setDeliberationActive(false);
+    if (!token || user?.role !== 'judge') return;
+    let cancelled = false;
+    const refreshDeliberation = async () => {
+      try {
+        const response = await fetch(`${apiBase}/api/judge/deliberation/current?summary=true`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!cancelled) setDeliberationActive(['active', 'head_to_head'].includes(data.session?.status));
+      } catch {
+        // Keep the last known status until the next successful refresh.
+      }
+    };
+    void refreshDeliberation();
+    const interval = setInterval(refreshDeliberation, 12000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [apiBase, token, user?.role]);
+
+  useEffect(() => {
     if (!token) return;
-    if (activeTab === 'judgeQueue' && judgeTeams.length === 0) fetchJudgeTeams(token);
-    if (activeTab === 'mentorTeams' && mentorTeams.length === 0) fetchMentorTeams(token);
+    if (activeTab === 'judgeQueue' && isTabAllowedForRole(user?.role, 'judgeQueue')) fetchJudgeTeams(token);
+    if (activeTab === 'mentorTeams') fetchMentorTeams(token);
     if (activeTab === 'volunteerRoster' && volunteerParticipants.length === 0) fetchVolunteerRoster(token);
-  }, [activeTab, token, user?.role, judgeTeams.length, mentorTeams.length, volunteerParticipants.length]);
+  }, [activeTab, token, user?.role, volunteerParticipants.length]);
 
   useEffect(() => {
     if (loading || sessionUnavailable || !token || !isAdminRole(user?.role) || activeTab !== 'admin') return;
@@ -544,11 +573,14 @@ export default function DashboardApp() {
       if (res.ok) {
         const data = await res.json();
         setJudgeStageOpen(data.stageOpen !== false);
+        setJudgeRoundKind(data.round?.kind);
+        setJudgeQueueError(false);
         setJudgeAssignmentCount(data.totalTeams || 0);
         setJudgeTeams(data.teams || []);
         return true;
       }
     } catch (e) { }
+    setJudgeQueueError(true);
     return false;
   };
 
@@ -833,6 +865,7 @@ export default function DashboardApp() {
           activeTab={effectiveTab}
           setActiveTab={setActiveTab}
           judgeCount={judgeAssignmentCount}
+          deliberationActive={deliberationActive}
           mentorCount={mentorAssignmentCount}
           volunteerCount={volunteerSummary.totalParticipants}
           coordinatorCapabilities={coordinatorCapabilities}
@@ -1050,9 +1083,6 @@ export default function DashboardApp() {
           )}
 
           {/* SIDEBAR VIEW 1D: MENTOR HELP DESK (Squads) / DISPATCH QUEUE (Mentors) */}
-          {effectiveTab === 'mentorTickets' && user?.role === 'mentor' && (
-            <MentorDesk teams={mentorTeams} initialTab="tickets" />
-          )}
           {effectiveTab === 'mentorTickets' && (user?.role === 'captain' || user?.role === 'participant' || isAdminRole(user?.role)) && (
             <ParticipantHelpDeskView apiBase={apiBase} team={team} user={user} />
           )}
@@ -1179,6 +1209,8 @@ export default function DashboardApp() {
             <JudgeSuite
               judgeTeams={judgeTeams}
               stageOpen={judgeStageOpen}
+              roundKind={judgeRoundKind}
+              queueError={judgeQueueError}
               evaluatingTeamId={evaluatingTeamId}
               setEvaluatingTeamId={setEvaluatingTeamId}
               drafts={judgeDrafts}
@@ -1206,9 +1238,17 @@ export default function DashboardApp() {
           )}
 
           {/* SIDEBAR VIEW 4B: MENTOR ASSIGNMENTS */}
-          {effectiveTab === 'mentorTeams' && isTabAllowedForRole(user?.role, 'mentorTeams') && (
+          {((effectiveTab === 'mentorTeams' && isTabAllowedForRole(user?.role, 'mentorTeams')) ||
+            (effectiveTab === 'mentorTickets' && user?.role === 'mentor')) && (
             <MentorDesk
               teams={mentorTeams}
+              userId={user?.id}
+              activeView={effectiveTab === 'mentorTickets' ? 'tickets' : 'roster'}
+              onViewChange={user?.role === 'mentor' ? (view) => {
+                const tab = view === 'tickets' ? 'mentorTickets' : 'mentorTeams';
+                setActiveTab(tab);
+                window.location.hash = tab;
+              } : undefined}
             />
           )}
 

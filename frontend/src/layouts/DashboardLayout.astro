@@ -213,16 +213,10 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
             </button>
 
             <!-- Judge Tabs -->
-            <button id="dashDropdownJudgeBtn" type="button" data-tab="judge" class="dash-dropdown-nav-btn" style="display: none;">
-              <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                <span>Judging Overview</span>
-              </div>
-            </button>
             <button id="dashDropdownJudgeQueueBtn" type="button" data-tab="judgeQueue" class="dash-dropdown-nav-btn" style="display: none;">
               <div class="nav-btn-content">
                 <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                <span>Table Judging</span>
+                <span>Judging</span>
               </div>
               <span id="dashDropdownJudgeCount" class="dash-dropdown-badge" style="background: #EEF2FF; color: #4F46E5;">0</span>
             </button>
@@ -234,12 +228,6 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
             </button>
 
             <!-- Mentor Tabs -->
-            <button id="dashDropdownMentorBtn" type="button" data-tab="mentor" class="dash-dropdown-nav-btn" style="display: none;">
-              <div class="nav-btn-content">
-                <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                <span>Mentor Hub</span>
-              </div>
-            </button>
             <button id="dashDropdownMentorTeamsBtn" type="button" data-tab="mentorTeams" class="dash-dropdown-nav-btn" style="display: none;">
               <div class="nav-btn-content">
                 <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
@@ -448,13 +436,11 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     const registerBtn = document.getElementById('dashDropdownRegisterBtn');
 
     // Judge nav elements
-    const judgeBtn = document.getElementById('dashDropdownJudgeBtn');
     const judgeQueueBtn = document.getElementById('dashDropdownJudgeQueueBtn');
     const deliberationBtn = document.getElementById('dashDropdownDeliberationBtn');
     const judgeCountEl = document.getElementById('dashDropdownJudgeCount');
 
     // Mentor nav elements
-    const mentorBtn = document.getElementById('dashDropdownMentorBtn');
     const mentorTeamsBtn = document.getElementById('dashDropdownMentorTeamsBtn');
     const mentorTicketsBtn = document.getElementById('dashDropdownMentorTicketsBtn');
 
@@ -518,8 +504,8 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 
     const allDropdownNavButtons = [
       squadBtn, teamBtn, paymentBtn, referralsBtn, checkinPassBtn, builderMentorBtn, credentialsBtn, deliverablesBtn, registerBtn,
-      judgeBtn, judgeQueueBtn, deliberationBtn,
-      mentorBtn, mentorTeamsBtn, mentorTicketsBtn,
+      judgeQueueBtn, deliberationBtn,
+      mentorTeamsBtn, mentorTicketsBtn,
       volunteerBtn, volunteerScanBtn, volunteerRedeemBtn, volunteerVisitorsBtn, volunteerRosterBtn,
       onboarderOverviewBtn, onboarderBtn, onboarderPaymentsBtn, onboarderVisitorsBtn, onboarderVisitorListBtn, onboarderCollectionsBtn,
       helpdeskBtn,
@@ -528,7 +514,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     ];
 
     // Strict role visibility helper: grant ONLY their role access, not all
-    function applyRoleVisibility(user: any, team: any) {
+    function applyRoleVisibility(user: any, team: any, deliberationActive = false) {
       if (!user) return;
       const role = user.role || 'participant';
       updateRoleBadge(role);
@@ -551,13 +537,11 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (presentationBtn) presentationBtn.style.display = 'flex';
         if (networkBtn) networkBtn.style.display = 'flex';
       } else if (role === 'judge') {
-        if (judgeBtn) judgeBtn.style.display = 'flex';
         if (judgeQueueBtn) judgeQueueBtn.style.display = 'flex';
-        if (deliberationBtn) deliberationBtn.style.display = 'flex';
+        if (deliberationActive && deliberationBtn) deliberationBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
         if (networkBtn) networkBtn.style.display = 'flex';
       } else if (role === 'mentor') {
-        if (mentorBtn) mentorBtn.style.display = 'flex';
         if (mentorTeamsBtn) mentorTeamsBtn.style.display = 'flex';
         if (mentorTicketsBtn) mentorTicketsBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
@@ -596,8 +580,6 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (adminBtn) adminBtn.style.display = 'flex';
         if (presentationBtn) presentationBtn.style.display = 'flex';
         if (networkBtn) networkBtn.style.display = 'flex';
-        if (judgeBtn) judgeBtn.style.display = 'flex';
-        if (mentorBtn) mentorBtn.style.display = 'flex';
         if (volunteerBtn) volunteerBtn.style.display = 'flex';
         if (onboarderOverviewBtn) onboarderOverviewBtn.style.display = 'flex';
         if (coordinatorBtn) coordinatorBtn.style.display = 'flex';
@@ -708,12 +690,12 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
           payment: '// PAYMENT STATUS',
           referrals: '// REFER A SQUAD',
           checkinPass: '// PASS & FOOD TOKENS',
-          mentorTickets: '// ASK A MENTOR',
+          mentorTickets: mentorTicketsBtn?.style.display === 'flex' ? '// HELP REQUESTS' : '// ASK A MENTOR',
           credentials: '// CERTIFICATES & BADGES',
           register: '// REGISTER SQUAD',
           deliverables: '// PROJECT SUBMISSION',
           judge: '// JUDGING OVERVIEW',
-          judgeQueue: '// TABLE JUDGING',
+          judgeQueue: '// JUDGING',
           deliberation: '// FINAL WINNERS VOTE',
           mentor: '// MENTOR HUB',
           mentorTeams: '// ASSIGNED TEAMS',
@@ -777,8 +759,8 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     const defaultTabs: Record<string, string> = {
       super_admin: 'admin',
       admin: 'admin',
-      judge: 'judge',
-      mentor: 'mentor',
+      judge: 'judgeQueue',
+      mentor: 'mentorTickets',
       volunteer: 'volunteer',
       onboarder: 'onboarderOverview',
       coordinator: 'coordinator',
@@ -817,12 +799,14 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     window.addEventListener('vayuthon:sync-dashboard', ((e: CustomEvent) => {
       const data = e.detail;
       if (!data) return;
-      if (data.activeTab) updateActiveTabUI(data.activeTab);
       if (data.user) {
         if (userAvatarEl) userAvatarEl.textContent = (data.user.fullName?.charAt(0) || 'B').toUpperCase();
         if (userNameEl) userNameEl.textContent = data.user.fullName || 'Builder';
         updateRoleBadge(data.user.role || 'participant');
-        applyRoleVisibility(data.user, data.team);
+        applyRoleVisibility(data.user, data.team, data.deliberationActive);
+      }
+      if (data.activeTab) {
+        updateActiveTabUI(data.activeTab);
       }
       if (data.judgeCount !== undefined && judgeCountEl) {
         judgeCountEl.textContent = String(data.judgeCount);

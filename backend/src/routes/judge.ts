@@ -119,7 +119,9 @@ judgeRouter.get('/deliberation/current', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
 
   try {
-    const session = await db.getCurrentJuryDeliberation(editionSlug);
+    c.header('Cache-Control', 'no-store');
+    const summaryForJudgeId = c.req.query('summary') === 'true' ? c.get('user').id : undefined;
+    const session = await db.getCurrentJuryDeliberation(editionSlug, summaryForJudgeId);
     const { votes, ...safeSession } = session || {};
     return c.json({ success: true, session: session ? safeSession : null });
   } catch (err: any) {

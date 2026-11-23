@@ -42,7 +42,21 @@ export class JudgingService {
       this.db.juryWorkflow().state(edition), this.db.getGlobalLeaderboard(edition, 'floor'),
       this.db.getGlobalLeaderboard(edition, 'final'), this.db.listJudgesWithExpertise(edition), this.db.getPrizes(edition), this.db.getGlobalLeaderboard(edition, 'legacy'), this.db.getEventConfig(edition),
     ]);
-    return { ...state, floor, final, judges, prizes, legacy, feedbackReleased: Boolean(config.feedback_released) };
+    const openRound = state.rounds.find(round => round.kind !== 'legacy' && round.status === 'open');
+    const matrix = openRound ? await this.getJudgingMatrix(edition) : null;
+    const closeReview = openRound && matrix?.round.id === openRound.id ? {
+      roundId: openRound.id,
+      teams: matrix.matrix.map(team => ({
+        teamId: team.teamId,
+        teamName: team.teamName,
+        completedCount: team.completedCount,
+        requiredCount: openRound.kind === 'final' ? openRound.judge_ids.length : openRound.min_reviews,
+        missingJudges: team.assignedJudges
+          .filter(judge => judge.evaluationStatus !== 'submitted')
+          .map(judge => ({ id: judge.judgeId, name: judge.judgeName })),
+      })).filter(team => team.completedCount < team.requiredCount || team.missingJudges.length > 0),
+    } : null;
+    return { ...state, floor, final, judges, prizes, legacy, closeReview, feedbackReleased: Boolean(config.feedback_released) };
   }
 
   async juryAction(edition: string, actor: string, action: string, payload: any) {
@@ -1134,9 +1148,10 @@ export class JudgingService {
     return result.session;
   }
 
-  async getCurrentJuryDeliberation(editionSlug: string) {
+  async getCurrentJuryDeliberation(editionSlug: string, summaryForJudgeId?: string) {
     const { rounds } = await this.db.juryWorkflow().state(editionSlug);
     const finalRound = rounds.find(r => r.kind === 'final')!;
+    if (summaryForJudgeId && (finalRound.status !== 'closed' || !finalRound.judge_ids.includes(summaryForJudgeId))) return null;
     let session: any = null;
     let votes: any[] = [];
 
@@ -1150,7 +1165,7 @@ export class JudgingService {
         .maybeSingle();
       session = data;
 
-      if (session) {
+      if (session && !summaryForJudgeId) {
         const { data: vData } = await this.connection.client
           .from('jury_deliberation_votes')
           .select('*, profiles:judge_id(full_name)')
@@ -1162,7 +1177,7 @@ export class JudgingService {
         .reverse()
         .find((d) => d.edition_slug === editionSlug && d.round_id === finalRound.id);
 
-      if (session) {
+      if (session && !summaryForJudgeId) {
         votes = (mockStorage.juryDeliberationVotes as any[]).filter(
           (v) => v.deliberation_id === session.id
         );
@@ -1170,6 +1185,7 @@ export class JudgingService {
     }
 
     if (!session) return null;
+    if (summaryForJudgeId) return { status: session.status };
 
     const ranking = await this.db.getGlobalLeaderboard(editionSlug, 'final');
     const topSquads = (session.top_squad_ids || []).map((squadId: string) => {

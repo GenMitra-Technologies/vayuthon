@@ -83,6 +83,16 @@ mentorRouter.patch('/tickets/:id/claim', async (c) => {
   }
 });
 
+mentorRouter.patch('/tickets/:id/release', async (c) => {
+  const db = new DatabaseService(c.env);
+  try {
+    const ticket = await db.releaseMentorTicket(c.req.param('id'), c.get('user').id, c.env.EDITION_SLUG || '2026');
+    return c.json({ success: true, ticket });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 409);
+  }
+});
+
 /**
  * PATCH /api/mentor/tickets/:id/resolve
  * Mentor resolves a ticket with optional notes

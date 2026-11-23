@@ -129,8 +129,8 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
       const roleDestinations: Record<string, string> = {
         super_admin: '/dashboard#admin',
         admin: '/dashboard#admin',
-        judge: '/dashboard#judge',
-        mentor: '/dashboard#mentor',
+        judge: '/dashboard#judgeQueue',
+        mentor: '/dashboard#mentorTickets',
         volunteer: '/dashboard#volunteer',
         onboarder: '/dashboard#onboarderOverview',
         coordinator: '/dashboard#coordinator',

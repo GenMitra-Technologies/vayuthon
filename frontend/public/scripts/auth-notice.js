@@ -248,8 +248,8 @@
               const userRole = storedUser ? JSON.parse(storedUser)?.role : 'participant';
               const roleDestinations = {
                 admin: '/dashboard#admin',
-                judge: '/dashboard#judge',
-                mentor: '/dashboard#mentor',
+                judge: '/dashboard#judgeQueue',
+                mentor: '/dashboard#mentorTickets',
                 volunteer: '/dashboard#volunteer',
                 onboarder: '/dashboard#onboarderOverview',
                 coordinator: '/dashboard#coordinator',

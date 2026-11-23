@@ -995,6 +995,10 @@ export class DatabaseService {
     return this.mentorTicketsService.claimMentorTicket(ticketId, mentorUserId);
   }
 
+  async releaseMentorTicket(ticketId: string, mentorUserId: string, editionSlug: string) {
+    return this.mentorTicketsService.releaseMentorTicket(ticketId, mentorUserId, editionSlug);
+  }
+
   async resolveMentorTicket(ticketId: string, mentorUserId: string, resolutionNotes?: string) {
     return this.mentorTicketsService.resolveMentorTicket(ticketId, mentorUserId, resolutionNotes);
   }
@@ -1049,8 +1053,8 @@ export class DatabaseService {
     return this.judgingService.initJuryDeliberation(editionSlug, topSquadIds, title, actorId, reason);
   }
 
-  async getCurrentJuryDeliberation(editionSlug: string) {
-    return this.judgingService.getCurrentJuryDeliberation(editionSlug);
+  async getCurrentJuryDeliberation(editionSlug: string, summaryForJudgeId?: string) {
+    return this.judgingService.getCurrentJuryDeliberation(editionSlug, summaryForJudgeId);
   }
 
   async castJuryDeliberationVote(

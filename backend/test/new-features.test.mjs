@@ -62,6 +62,16 @@ test('New Features: Full Lifecycle Suite', async (t) => {
     assert.equal(claimed.status, 'claimed');
     assert.equal(claimed.claimed_by, 'mentor-pro-1');
 
+    await assert.rejects(db.releaseMentorTicket(ticket.id, 'another-mentor', '2026'));
+    await assert.rejects(db.releaseMentorTicket(ticket.id, 'mentor-pro-1', 'another-edition'));
+
+    const released = await db.releaseMentorTicket(ticket.id, 'mentor-pro-1', '2026');
+    assert.equal(released.status, 'open');
+    assert.equal(released.claimed_by, null);
+    assert.equal(released.claimed_at, null);
+    await assert.rejects(db.resolveMentorTicket(ticket.id, 'mentor-pro-1'));
+    await db.claimMentorTicket(ticket.id, 'mentor-pro-1');
+
     // Resolve ticket
     const resolved = await db.resolveMentorTicket(ticket.id, 'mentor-pro-1', 'Adjusted PWM frequency to 400Hz and recalibrated end points.');
     assert.equal(resolved.status, 'resolved');
