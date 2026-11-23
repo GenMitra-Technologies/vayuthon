@@ -14,8 +14,6 @@ export interface PaymentReceiptData {
   payment: {
     amount: number;
     currency: string;
-    orderId?: string;
-    transactionRef: string;
     provider?: string;
     method?: string;
     collectionMethod?: 'cash' | 'upi';
@@ -48,7 +46,6 @@ function ReceiptDocument({ receipt }: { receipt: PaymentReceiptData }) {
   const plan = getRegistrationPlan(payment.plan);
   const description = payment.upgrade ? 'Team Pass + Meals upgrade' : plan?.name || 'Squad registration';
   const charge = formatAmount.format(showDiscount ? original : payment.amount);
-  const gateway = payment.provider === 'razorpay' ? 'Razorpay' : payment.provider === 'cashfree' ? 'Cashfree' : null;
   const collectionMethod = payment.collectionMethod === 'upi' ? 'On-site UPI'
     : payment.collectionMethod === 'cash' ? 'Cash'
     : payment.provider === 'cash_on_site' ? 'On-site collection' : null;
@@ -108,14 +105,15 @@ function ReceiptDocument({ receipt }: { receipt: PaymentReceiptData }) {
           <div className="receipt-total"><dt>Balance due</dt><dd>{formatAmount.format(0)}</dd></div>
         </dl>
 
-        <h4 className="receipt-section-title">Transaction details</h4>
-        <dl className="receipt-details receipt-transaction">
-          {payment.paidAt && <div><dt>Payment confirmed</dt><dd>{formatEventTime(payment.paidAt)}</dd></div>}
-          {method && <div><dt>Payment method</dt><dd>{method}</dd></div>}
-          {gateway && <div><dt>Payment gateway</dt><dd>{gateway}</dd></div>}
-          {payment.orderId && <div><dt>Order reference</dt><dd>{payment.orderId}</dd></div>}
-          {payment.transactionRef && payment.transactionRef !== payment.orderId && <div><dt>Transaction reference</dt><dd>{payment.transactionRef}</dd></div>}
-        </dl>
+        {(payment.paidAt || method) && (
+          <>
+            <h4 className="receipt-section-title">Payment details</h4>
+            <dl className="receipt-details receipt-transaction">
+              {payment.paidAt && <div><dt>Payment confirmed</dt><dd>{formatEventTime(payment.paidAt)}</dd></div>}
+              {method && <div><dt>Payment method</dt><dd>{method}</dd></div>}
+            </dl>
+          </>
+        )}
 
         <footer className="receipt-footer">
           <p>This invoice was issued electronically. No signature is required.</p>

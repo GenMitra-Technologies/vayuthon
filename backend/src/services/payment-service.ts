@@ -141,8 +141,8 @@ export class PaymentService {
     return this.razorpay.getOrder(orderId);
   }
 
-  getRazorpayPaymentMethod(order: Parameters<RazorpayProvider['getCapturedPaymentMethod']>[0]) {
-    return this.razorpay.getCapturedPaymentMethod(order);
+  getCapturedPaymentMethod(provider: 'razorpay' | 'cashfree', order: Parameters<RazorpayProvider['getCapturedPaymentMethod']>[0]) {
+    return (provider === 'razorpay' ? this.razorpay : this.cashfree).getCapturedPaymentMethod(order);
   }
 
   getRazorpayCheckoutKeyId(): string {

@@ -195,8 +195,8 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
           <div className="dash-detail-grid">
             <Detail label="Status" value={formatPaymentStatus(payment.status)} />
             <Detail label="Amount" value={`₹${payment.amount}`} />
-            <Detail label="Provider" value={payment.provider === 'cashfree' ? 'Cashfree' : payment.provider === 'razorpay' ? 'Razorpay' : 'On-site collection'} />
-            <Detail label="Order reference" value={payment.orderId} />
+            {isPaid && <Detail label="Payment method" value={payment.method || 'Unavailable'} />}
+            {isPaid && <Detail label="Invoice number" value={payment.invoiceNumber || 'Unavailable'} />}
           </div>
           <div className="payment-workspace-body">
             {isOnSiteCollection && !isPaid && !isConfirmed && qr && (
@@ -215,7 +215,6 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
                   <button type="button" className="btn-builder-orange" onClick={() => retryPayment()} disabled={retrying || checkingStatus}>
                     {retrying ? 'Opening secure checkout…' : payment.status === 'failed' ? 'Pay again →' : 'Continue payment →'}
                   </button>
-                  <span>Secure checkout via {payment.provider === 'razorpay' ? 'Razorpay' : 'Cashfree'}</span>
                   <button type="button" className="payment-change-gateway" onClick={loadGatewayOptions} disabled={retrying || checkingStatus || loadingGateways}>
                     {loadingGateways ? 'Loading gateways…' : showGatewayPicker ? 'Cancel change' : 'Change gateway'}
                   </button>

@@ -13,6 +13,20 @@ export interface CashfreeProviderEnv {
   ALLOW_SIMULATED_PAYMENTS?: string;
 }
 
+const paymentMethodLabels: ReadonlyMap<string, string> = new Map([
+  ['upi', 'UPI'],
+  ['credit_card', 'Credit card'],
+  ['debit_card', 'Debit card'],
+  ['prepaid_card', 'Prepaid card'],
+  ['card', 'Card'],
+  ['net_banking', 'Net banking'],
+  ['netbanking', 'Net banking'],
+  ['wallet', 'Wallet'],
+  ['emi', 'EMI'],
+  ['pay_later', 'Pay later'],
+  ['bank_transfer', 'Bank transfer'],
+]);
+
 export class CashfreeProvider {
   readonly name = 'cashfree' as const;
   private appId: string;
@@ -148,6 +162,44 @@ export class CashfreeProvider {
       paymentSessionId: data.payment_session_id,
       rawResponse: data,
     };
+  }
+
+  async getCapturedPaymentMethod(order: {
+    orderId: string;
+    paymentId?: string | null;
+    amountSubunits: number;
+    currency: string;
+  }): Promise<string | undefined> {
+    if (!this.isConfigured()) return;
+    const response = await fetch(`${this.baseUrl}/orders/${encodeURIComponent(order.orderId)}/payments`, {
+      headers: this.getHeaders(),
+      signal: AbortSignal.timeout(3500),
+    });
+    if (!response.ok) return;
+    const payments = await response.json() as Array<{
+      cf_payment_id?: string | number;
+      order_id?: string;
+      payment_status?: string;
+      is_captured?: boolean;
+      order_amount?: number;
+      order_currency?: string;
+      payment_amount?: number;
+      payment_currency?: string;
+      payment_group?: string;
+    }>;
+    if (!Array.isArray(payments)) return;
+
+    const paymentId = order.paymentId;
+    const hasGatewayPaymentId = Boolean(paymentId && /^\d+$/.test(paymentId));
+    const captured = payments.filter((payment) =>
+      payment.order_id === order.orderId
+      && payment.payment_status === 'SUCCESS' && payment.is_captured !== false
+      && Math.round(Number(payment.order_amount ?? payment.payment_amount) * 100) === order.amountSubunits
+      && (payment.order_currency ?? payment.payment_currency) === order.currency.toUpperCase()
+      && (!hasGatewayPaymentId || String(payment.cf_payment_id) === paymentId),
+    );
+    if (captured.length !== 1 || !captured[0].payment_group) return;
+    return paymentMethodLabels.get(captured[0].payment_group);
   }
 
   async getOrder(orderId: string): Promise<{

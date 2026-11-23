@@ -154,18 +154,6 @@ export default function RegistrationStatus() {
             }}
           >
             <p style={{ margin: 0, fontWeight: 600 }}>{result.message}</p>
-            {result.orderId && (
-              <p
-                style={{
-                  margin: '8px 0 0',
-                  fontSize: '12px',
-                  fontFamily: "'JetBrains Mono', monospace",
-                  wordBreak: 'break-all',
-                }}
-              >
-                Order Reference: <strong>{result.orderId}</strong>
-              </p>
-            )}
           </div>
         )}
 

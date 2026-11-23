@@ -51,6 +51,8 @@ export interface TeamParticipant extends ParticipantAffiliation {
 export interface TeamPayment {
   orderId: string;
   provider: string;
+  method?: string;
+  invoiceNumber?: string;
   amount: number;
   status: string;
   receipt: string;

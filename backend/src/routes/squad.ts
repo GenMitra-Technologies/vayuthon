@@ -25,7 +25,7 @@ squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'super_admi
 const teamSelects = {
   overview: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at, finalProgress:submissions(id), documentationProgress:project_documentation_submissions(id), memberProgress:participants(is_captain,confirmation_status)',
   team: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
-  payment: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, status, table_number, captain_name, captain_email, captain_phone, captain_user_id, referral_code, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at)',
+  payment: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, status, table_number, captain_name, captain_email, captain_phone, captain_user_id, referral_code, payments(order_id, payment_id, invoice_number, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method)',
   submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, submissions(*), documentationSubmission:project_documentation_submissions(*)',
 } as const;
 
@@ -44,6 +44,28 @@ function displayedPayment(payments: any[] | undefined) {
 
 function canIssueReceipt(payment: { status: string; amount: unknown }) {
   return payment.status === 'success' && Number(payment.amount) > 0;
+}
+
+async function verifiedPaymentMethod(service: PaymentService, payment: {
+  provider: string;
+  order_id: string;
+  payment_id?: string | null;
+  amount: number | string;
+  currency?: string | null;
+  collection_method?: string | null;
+}) {
+  if (payment.provider === 'cash_on_site') {
+    if (payment.collection_method === 'upi') return 'On-site UPI';
+    if (payment.collection_method === 'cash') return 'Cash';
+    return;
+  }
+  if (payment.provider !== 'razorpay' && payment.provider !== 'cashfree') return;
+  return service.getCapturedPaymentMethod(payment.provider, {
+    orderId: payment.order_id,
+    paymentId: payment.payment_id,
+    amountSubunits: Math.round(Number(payment.amount) * 100),
+    currency: payment.currency || 'INR',
+  }).catch(() => undefined);
 }
 
 function hasSubmission(record: unknown) {
@@ -152,6 +174,13 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
   if (!team) return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
   const referralStats = await db.getSquadReferralStats(team.id, config?.edition_slug || team.edition_slug).catch(() => null);
   const payload = teamPayload(team, user, config, referralStats);
+  if (scope === 'payment' && payload.payment?.status === 'success') {
+    const payment = displayedPayment(team.payments);
+    Object.assign(payload.payment, {
+      method: await verifiedPaymentMethod(new PaymentService(c.env), payment),
+      invoiceNumber: payment.invoice_number?.startsWith('GMI-VAYU-26-') ? payment.invoice_number : undefined,
+    });
+  }
   return c.json({
     success: true,
     ...(scope === 'submission' && { documentationAvailable }),
@@ -983,16 +1012,7 @@ squadRouter.get('/receipt', async (c) => {
 
     const primaryCollege = team.participants?.[0]?.college || 'Student Developer Team';
     const paymentService = new PaymentService(c.env);
-    const paymentMethods = await Promise.all(payments.map((payment: any) =>
-      payment.provider === 'razorpay'
-        ? paymentService.getRazorpayPaymentMethod({
-          orderId: payment.order_id,
-          paymentId: payment.payment_id,
-          amountSubunits: Math.round(Number(payment.amount) * 100),
-          currency: payment.currency || 'INR',
-        }).catch(() => undefined)
-        : undefined,
-    ));
+    const paymentMethods = await Promise.all(payments.map((payment: any) => verifiedPaymentMethod(paymentService, payment)));
     const receipts = payments.map((payment: any, index: number) => ({
       receiptNumber: `REC-${payment.order_id}`,
       invoiceNumber: payment.invoice_number || `INV-${payment.order_id}`,
