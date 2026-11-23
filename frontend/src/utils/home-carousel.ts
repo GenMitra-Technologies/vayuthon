@@ -4,8 +4,6 @@ export function initializeHomeCarousel(bannerEl: HTMLElement) {
   let bannerTimer: ReturnType<typeof setInterval> | null = null;
   const bannerMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const bannerHover = window.matchMedia('(hover: hover)');
-  const pauseButton = bannerEl.querySelector<HTMLButtonElement>('#campaignPause');
-  let userPaused = false;
 
   function showSlide(index: number) {
     if (!slides.length) return;
@@ -29,7 +27,7 @@ export function initializeHomeCarousel(bannerEl: HTMLElement) {
 
   function startAutoPlay() {
     stopAutoPlay();
-    if (!userPaused && !document.hidden && !bannerMotion.matches && slides.length > 1 &&
+    if (!document.hidden && !bannerMotion.matches && slides.length > 1 &&
         !bannerEl.contains(document.activeElement) &&
         !(bannerHover.matches && bannerEl.matches(':hover'))) {
       bannerTimer = setInterval(nextSlide, 5000);
@@ -51,17 +49,7 @@ export function initializeHomeCarousel(bannerEl: HTMLElement) {
     }
   });
   bannerEl.querySelectorAll<HTMLButtonElement>('[data-banner-index]').forEach(button => button.addEventListener('click', () => { stopAutoPlay(); showSlide(Number(button.dataset.bannerIndex)); }));
-  function updatePauseButton() {
-    if (pauseButton) pauseButton.hidden = bannerMotion.matches || slides.length < 2;
-    startAutoPlay();
-  }
-
-  pauseButton?.addEventListener('click', () => {
-    userPaused = !userPaused;
-    pauseButton.textContent = userPaused ? 'Play highlights' : 'Pause highlights';
-    startAutoPlay();
-  });
-  bannerMotion.addEventListener('change', updatePauseButton);
+  bannerMotion.addEventListener('change', startAutoPlay);
   document.addEventListener('visibilitychange', startAutoPlay);
-  updatePauseButton();
+  startAutoPlay();
 }

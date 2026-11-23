@@ -21,7 +21,7 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('homepage consumers share a configuration request and the carousel can pause', async ({ page }) => {
+test('homepage consumers share a configuration request and highlights can be selected', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   let requests = 0;
   await page.route('**/*', (route) => {
@@ -35,6 +35,8 @@ test('homepage consumers share a configuration request and the carousel can paus
   await page.goto(origin);
   await expect(page.locator('#registrationCountdownLabel')).toHaveText('Registration closed');
   expect(requests).toBe(1);
-  await page.getByRole('button', { name: 'Pause highlights' }).click();
-  await expect(page.getByRole('button', { name: 'Play highlights' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pause highlights' })).toHaveCount(0);
+  const registrationBanner = page.getByRole('button', { name: 'Registration banner' });
+  await registrationBanner.click();
+  await expect(registrationBanner).toHaveAttribute('aria-pressed', 'true');
 });
