@@ -172,7 +172,7 @@ export default function RegistrationStatus() {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
           {result.state === 'confirmed' ? (
             <a
-              href="/dashboard/"
+              href="/dashboard/#payment"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -188,7 +188,7 @@ export default function RegistrationStatus() {
                 border: '1.5px solid #0B0F19',
               }}
             >
-              Open Squad Dashboard →
+              View Payment Receipt →
             </a>
           ) : (
             <>

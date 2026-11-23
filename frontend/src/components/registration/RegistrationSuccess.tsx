@@ -265,6 +265,11 @@ export default function RegistrationSuccess({
       )}
 
       {isConfirmed && <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
+        {paymentRequired && Number(successData.payment?.fee) > 0 && (
+          <a href="/dashboard/#payment" className="btn-builder-white" style={{ textDecoration: 'none' }}>
+            View payment receipt
+          </a>
+        )}
         {isInsideDashboard ? (
           <button
             type="button"

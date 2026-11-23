@@ -1,21 +1,14 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { formatEventTime } from '../submission-window';
+import PaymentReceipt, { type PaymentReceiptData } from './PaymentReceipt';
 import type { TeamData } from '../types';
 import { getCashfreeMode, loadCashfreeCheckout } from '../../../utils/cashfree';
 import { openRazorpayCheckout } from '../../../utils/razorpay';
 
-interface PaymentReceipt {
-  receiptNumber: string;
-  issuedAt: string;
-  teamName: string;
-  payment: { amount: number; currency: string; transactionRef: string };
-  issuer: { organization: string };
-}
-
 export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { team: TeamData | null; apiBase: string; onPaymentUpdated?: () => Promise<'confirmed' | 'pending'> }) {
   const [qr, setQr] = useState('');
-  const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
+  const [receipts, setReceipts] = useState<PaymentReceiptData[]>([]);
+  const [receiptIndex, setReceiptIndex] = useState(0);
   const [receiptLoading, setReceiptLoading] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -29,12 +22,14 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
   const payment = team.payment;
   const isOnSiteCollection = payment?.provider === 'cash_on_site';
   const isPaid = payment?.status === 'success';
+  const receipt = receipts[receiptIndex];
+  const hasReceipt = team.hasPaymentReceipt ?? (isPaid && Number(payment?.amount) > 0);
   const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in';
   const canRetry = !isConfirmed && (payment?.provider === 'cashfree' || payment?.provider === 'razorpay') && !isPaid;
 
   const openReceipt = async () => {
     if (receipt) {
-      setReceipt(null);
+      setReceipts([]);
       return;
     }
 
@@ -48,7 +43,8 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
       });
       const data = await response.json();
       if (!response.ok || !data.receipt) throw new Error(data.error || 'Could not open your payment receipt.');
-      setReceipt(data.receipt);
+      setReceiptIndex(0);
+      setReceipts(data.receipts ?? [data.receipt]);
     } catch (error) {
       setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Could not open your payment receipt.' });
     } finally {
@@ -200,7 +196,7 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
             <Detail label="Status" value={formatPaymentStatus(payment.status)} />
             <Detail label="Amount" value={`₹${payment.amount}`} />
             <Detail label="Provider" value={payment.provider === 'cashfree' ? 'Cashfree' : payment.provider === 'razorpay' ? 'Razorpay' : 'On-site collection'} />
-            <Detail label="Receipt" value={payment.receipt} />
+            <Detail label="Order reference" value={payment.orderId} />
           </div>
           <div className="payment-workspace-body">
             {isOnSiteCollection && !isPaid && !isConfirmed && qr && (
@@ -244,7 +240,7 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
                   {checkingStatus ? 'Checking payment status…' : 'Check payment status'}
                 </button>
               )}
-              {isPaid && (
+              {hasReceipt && (
                 <button type="button" className="btn-builder-white" onClick={openReceipt} disabled={receiptLoading} aria-expanded={Boolean(receipt)}>
                   {receiptLoading ? 'Loading receipt…' : receipt ? 'Hide receipt' : 'View receipt'}
                 </button>
@@ -252,18 +248,20 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
               {message && <p role="status" className={`payment-workspace-message is-${message.type}`}>{message.text}</p>}
             </div>
           </div>
-          {receipt && (
-            <section className="dash-card" aria-label="Payment receipt">
-              <h3 className="dash-panel-title">Payment receipt</h3>
-              <div className="dash-detail-grid">
-                <Detail label="Receipt number" value={receipt.receiptNumber} />
-                <Detail label="Issued by" value={receipt.issuer.organization} />
-                <Detail label="Team" value={receipt.teamName} />
-                <Detail label="Issued on" value={formatEventTime(receipt.issuedAt)} />
-                <Detail label="Transaction reference" value={receipt.payment.transactionRef} />
-                <Detail label="Amount paid" value={new Intl.NumberFormat('en-IN', { style: 'currency', currency: receipt.payment.currency }).format(receipt.payment.amount)} />
-              </div>
-            </section>
+          {hasReceipt && receipt && (
+            <>
+              {receipts.length > 1 && (
+                <label>
+                  Payment receipt
+                  <select value={receiptIndex} onChange={(event) => setReceiptIndex(Number(event.target.value))}>
+                    {receipts.map((item, index) => (
+                      <option key={item.receiptNumber} value={index}>{item.receiptNumber}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <PaymentReceipt receipt={receipt} />
+            </>
           )}
         </>
       ) : <p className="dash-subtitle">No payment has been recorded for this squad.</p>}

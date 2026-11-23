@@ -345,6 +345,9 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
     assert.equal(payRes.status, 200);
     const payData = await payRes.json();
     assert.equal(payData.team.payment?.amount, 499);
+    assert.equal(payData.team.hasPaymentReceipt, false);
+    const pendingReceipt = await app.request('/api/squad/receipt', { headers: authHeader(captainUser) }, env);
+    assert.equal(pendingReceipt.status, 404);
 
     // 2.4: GET /api/squad/my-team
     const myTeamRes = await app.request('/api/squad/my-team', {
@@ -734,6 +737,10 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
     assert.equal(receiptRes.status, 200);
     const receiptData = await receiptRes.json();
     assert.ok(receiptData.receipt.receiptNumber);
+    assert.equal(receiptData.receipt.payment.amount, 499);
+    assert.equal(receiptData.receipt.payment.status, 'success');
+    assert.deepEqual(receiptData.receipts, [receiptData.receipt]);
+    assert.equal(receiptRes.headers.get('Cache-Control'), 'private, no-store');
     assert.equal(receiptData.receipt.teamName, 'Vayu Innovators Suite');
     assert.equal(receiptData.receipt.captainName, captainUser.fullName);
     assert.ok(receiptData.receipt.issuer.organization);

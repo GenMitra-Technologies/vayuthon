@@ -42,6 +42,10 @@ function displayedPayment(payments: any[] | undefined) {
   )[0];
 }
 
+function canIssueReceipt(payment: { status: string; amount: unknown }) {
+  return payment.status === 'success' && Number(payment.amount) > 0;
+}
+
 function hasSubmission(record: unknown) {
   return Array.isArray(record) ? record.length > 0 : Boolean(record);
 }
@@ -151,7 +155,11 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
   return c.json({
     success: true,
     ...(scope === 'submission' && { documentationAvailable }),
-    team: scope === 'payment' ? { ...payload, payment: payload.payment ?? null } : payload,
+    team: scope === 'payment' ? {
+      ...payload,
+      payment: payload.payment ?? null,
+      hasPaymentReceipt: (team.payments || []).some(canIssueReceipt),
+    } : payload,
   });
 }
 
@@ -958,7 +966,7 @@ squadRouter.get('/receipt', async (c) => {
 
   try {
     const [team, config] = await Promise.all([
-      db.getTeamForUser(user.id, user.email, 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, status, table_number, created_at, participants(name, email, college, degree, graduation_year, is_captain), payments(order_id, provider, amount, currency, status, receipt, verified_at, created_at)'),
+      db.getTeamForUser(user.id, user.email, 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, status, table_number, created_at, participants(name, email, college, degree, graduation_year, is_captain), payments(order_id, payment_id, provider, amount, currency, status, verified_at, created_at, registration_plan, original_amount, discount_amount, upgrade_for_plan, collection_method, collection_reference)'),
       db.getEventConfig(editionSlug).catch(() => null),
     ]);
 
@@ -966,49 +974,56 @@ squadRouter.get('/receipt', async (c) => {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
 
-    const payment = displayedPayment(team.payments);
-    const receiptNumber = `REC-VAYU-2026-${team.public_id || team.id.slice(0, 8).toUpperCase()}`;
-    const primaryCollege = team.participants?.[0]?.college || 'Student Developer Team';
+    const payments = (team.payments || [])
+      .filter(canIssueReceipt)
+      .sort((left: any, right: any) => String(left.created_at).localeCompare(String(right.created_at)));
+    if (!payments.length) {
+      return c.json({ success: false, error: 'No verified payment is available for a receipt.' }, 404);
+    }
 
-    return c.json({
-      success: true,
-      receipt: {
-        receiptNumber,
-        issuedAt: payment?.verified_at || payment?.created_at || team.created_at,
-        teamId: team.id,
-        publicId: team.public_id,
-        teamName: team.team_name,
-        problemStatement: team.problem_statement_title,
-        solutionMedium: team.solution_medium,
-        tableNumber: team.table_number || 'TBA',
-        captainName: team.captain_name,
-        captainEmail: team.captain_email,
-        captainPhone: team.captain_phone,
-        college: primaryCollege,
-        membersCount: team.participants?.length || 1,
-        participants: team.participants || [],
-        payment: {
-          status: payment?.status || (team.status === 'confirmed' ? 'success' : 'pending'),
-          provider: payment?.provider || 'spot_or_online',
-          transactionRef: payment?.order_id || `REF-${team.id.slice(0, 10).toUpperCase()}`,
-          amount: payment?.amount ?? team.amount_paid ?? 0,
-          plan: team.registration_plan || null,
-          originalPrice: team.original_price ?? null,
-          couponDiscount: team.coupon_discount ?? 0,
-          currency: payment?.currency || config?.currency || 'INR',
-          paidAt: payment?.verified_at || team.created_at,
-        },
-        issuer: {
-          organization: 'GENMITRA INNOVATIONS LLP',
-          event: 'VAYUTHON 2026 — Open Innovation Hackathon',
-          venue: config?.venue_name || 'Chalapathi University, Guntur, AP',
-          address: config?.venue_address || 'Chalapathi University Campus, AR Nagar, Mothadaka, Guntur - 522016, Andhra Pradesh',
-          gstinNote: 'Educational & Technical Hackathon Program Fee Receipt',
-          supportEmail: config?.contact_email || 'partnerships@genmitra.com',
-          supportPhone: config?.contact_phone || '+91 7399994699',
-        },
+    const primaryCollege = team.participants?.[0]?.college || 'Student Developer Team';
+    const receipts = payments.map((payment: any) => ({
+      receiptNumber: `REC-${payment.order_id}`,
+      issuedAt: payment.verified_at || payment.created_at,
+      teamId: team.id,
+      publicId: team.public_id,
+      teamName: team.team_name,
+      problemStatement: team.problem_statement_title,
+      solutionMedium: team.solution_medium,
+      tableNumber: team.table_number || 'TBA',
+      captainName: team.captain_name,
+      captainEmail: team.captain_email,
+      captainPhone: team.captain_phone,
+      college: primaryCollege,
+      membersCount: team.participants?.length || 1,
+      participants: team.participants || [],
+      payment: {
+        status: payment.status,
+        provider: payment.provider,
+        collectionMethod: payment.collection_method,
+        orderId: payment.order_id,
+        transactionRef: (payment.provider === 'cash_on_site' ? payment.collection_reference : payment.payment_id) || payment.order_id,
+        amount: Number(payment.amount),
+        plan: payment.registration_plan || null,
+        upgrade: Boolean(payment.upgrade_for_plan),
+        originalPrice: payment.original_amount ?? null,
+        couponDiscount: payment.discount_amount ?? 0,
+        currency: payment.currency || config?.currency || 'INR',
+        paidAt: payment.verified_at || null,
       },
-    });
+      issuer: {
+        organization: 'GENMITRA INNOVATIONS LLP',
+        llpin: 'ACY-2909',
+        event: 'VAYUTHON 2026 — Open Innovation Hackathon',
+        venue: config?.venue_name || 'Chalapathi University, Guntur, AP',
+        address: config?.venue_address || 'Chalapathi University Campus, AR Nagar, Mothadaka, Guntur - 522016, Andhra Pradesh',
+        gstinNote: 'Educational & Technical Hackathon Program Fee Receipt',
+        supportEmail: config?.contact_email || 'partnerships@genmitra.com',
+        supportPhone: config?.contact_phone || '+91 7399994699',
+      },
+    }));
+    c.header('Cache-Control', 'private, no-store');
+    return c.json({ success: true, receipt: receipts[0], receipts });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);
   }
