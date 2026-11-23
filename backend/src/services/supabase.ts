@@ -934,6 +934,10 @@ export class DatabaseService {
     return this.judgingService.updateJudgeExpertise(judgeId, domains);
   }
 
+  async updateSquadTable(editionSlug: string, teamId: string, tableNumber: string | null, allowDuplicate: boolean) {
+    return this.judgingService.updateSquadTable(editionSlug, teamId, tableNumber, allowDuplicate);
+  }
+
   async updateSquadDomains(teamId: string, data: { tableNumber?: string; domainTags: string[] }) {
     return this.judgingService.updateSquadDomains(teamId, data);
   }

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCashfreeMode, loadCashfreeCheckout } from '../../../../utils/cashfree';
 import { openRazorpayCheckout } from '../../../../utils/razorpay';
 import ModalPortal from '../../ModalPortal';
@@ -25,6 +25,11 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
   const [utr, setUtr] = useState('');
   const [attested, setAttested] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const closeButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (expanded) closeButton.current?.focus();
+  }, [expanded]);
   const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
   useEffect(() => {
@@ -129,15 +134,20 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
   };
 
   const inputStyle: React.CSSProperties = { ...control, boxSizing: 'border-box' };
-  if (loading) return <section className="dashboard-panel"><p className="dashboard-panel-copy">Loading squad registration settings…</p></section>;
+  const feedback = notice && (
+    <div className={`admin-direct-squad__notice is-${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>
+      {notice.text}
+    </div>
+  );
 
-  return <section className="dashboard-panel admin-direct-squad">
-    <div className="admin-direct-squad__header"><div><div className="dashboard-eyebrow">// ADMIN SQUAD REGISTRATION</div><h2 className="dashboard-panel-title">Register a squad and record payment</h2></div><button type="button" className="btn-builder-orange" aria-haspopup="dialog" onClick={() => setExpanded(true)}>Register squad</button></div>
-    <div className="admin-direct-squad__config"><strong>{config?.plans.find((item) => item.id === plan)?.name} · {config?.currency === 'INR' ? '₹' : `${config?.currency} `}{config?.plans.find((item) => item.id === plan)?.price}</strong><span>{config ? `${config.minTeamSize}–${config.maxTeamSize} builders · Admin registration available anytime` : ''}</span></div>
-    {notice && <div className={`admin-direct-squad__notice is-${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
+  return <>
+    <button type="button" className="btn-builder-orange" aria-haspopup="dialog" onClick={() => setExpanded(true)}>Register squad</button>
+    {!expanded && feedback}
     <ModalPortal isOpen={expanded} onClose={() => { if (!saving) setExpanded(false); }} maxWidth="1040px" ariaLabel="Register a squad">
       <div className="admin-direct-squad__dialog">
-        <div className="admin-direct-squad__dialog-head"><div><div className="dashboard-eyebrow">// ADMIN SQUAD REGISTRATION</div><h2>Register a squad</h2><p>Available even when public and on-site registration are closed.</p></div><button type="button" aria-label="Close dialog" disabled={saving} onClick={() => setExpanded(false)}>×</button></div>
+        <div className="admin-direct-squad__dialog-head"><div><div className="dashboard-eyebrow">// ADMIN SQUAD REGISTRATION</div><h2>Register a squad</h2><p>Available even when public and on-site registration are closed.</p></div><button ref={closeButton} type="button" aria-label="Close dialog" disabled={saving} onClick={() => setExpanded(false)}>×</button></div>
+        {expanded && feedback}
+        {loading && <p role="status">Loading squad registration settings…</p>}
         <p className="dashboard-panel-copy">Enter the roster and record the captain’s in-person consent. Cash/UPI is confirmed when collected; portal payments are confirmed only after gateway verification.</p>
         <form onSubmit={submit} className="admin-direct-squad__form">
       <div className="admin-direct-squad__fields">
@@ -165,5 +175,5 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
         </form>
       </div>
     </ModalPortal>
-  </section>;
+  </>;
 }

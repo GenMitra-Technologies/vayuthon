@@ -465,6 +465,41 @@ export class JudgingService {
     return profile;
   }
 
+  async updateSquadTable(editionSlug: string, teamId: string, tableNumber: string | null, allowDuplicate: boolean) {
+    this.connection.assertCanExecute();
+    const changes = { table_number: tableNumber, updated_at: new Date().toISOString() };
+    if (this.connection.isLive && this.connection.client) {
+      const teams = () => this.connection.client!.from('teams');
+      if (tableNumber && !allowDuplicate) {
+        const pattern = tableNumber.replace(/[\\%_]/g, (character) => '\\' + character);
+        const candidates = teams().select('team_name').eq('edition_slug', editionSlug).neq('id', teamId);
+        // PostgREST treats '*' as a LIKE wildcard, so compare literal asterisks exactly.
+        const matching = tableNumber.includes('*')
+          ? candidates.eq('table_number', tableNumber)
+          : candidates.ilike('table_number', pattern);
+        const { data: conflict, error } = await matching.limit(1).maybeSingle();
+        if (error) throw error;
+        if (conflict) return { conflict: conflict.team_name };
+      }
+      const { data, error } = await teams().update(changes)
+        .eq('edition_slug', editionSlug).eq('id', teamId).select('table_number').maybeSingle();
+      if (error) throw error;
+      return data ? { tableNumber: data.table_number } : null;
+    }
+
+    const teams = mockStorage.teams.filter((team: any) => team.edition_slug === editionSlug);
+    const team = teams.find((candidate: any) => candidate.id === teamId) as any;
+    if (!team) return null;
+    if (tableNumber && !allowDuplicate) {
+      const conflict = teams.find((candidate: any) =>
+        candidate.id !== teamId && candidate.table_number?.trim().toLowerCase() === tableNumber.toLowerCase()
+      ) as any;
+      if (conflict) return { conflict: conflict.team_name };
+    }
+    Object.assign(team, changes);
+    return { tableNumber };
+  }
+
   async updateSquadDomains(teamId: string, data: { tableNumber?: string; domainTags: string[] }) {
     this.connection.assertCanExecute();
     const cleanTags = data.domainTags.map((t) => t.trim().toLowerCase()).filter(Boolean);

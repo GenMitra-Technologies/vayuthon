@@ -1465,9 +1465,10 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
                       <tr key={row.teamId} style={{ borderBottom: '1px solid #E2E8F0' }}>
                         <td style={{ padding: '12px' }}>
                           <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 6px', background: '#FEF3C7', color: '#B45309', borderRadius: '4px', fontFamily: "'JetBrains Mono', monospace", marginRight: '6px' }}>
-                            {row.tableNumber || 'TBA'}
+                            {row.tableNumber || 'Unassigned'}
                           </span>
                           <strong style={{ color: '#0B0F19' }}>{row.teamName}</strong>
+
                         </td>
                         <td style={{ padding: '12px' }}>
                           <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>

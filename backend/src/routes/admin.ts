@@ -15,6 +15,7 @@ import {
   UpdateStageSchema,
   UpdateJudgeExpertiseSchema,
   UpdateSquadDomainsSchema,
+  UpdateSquadTableSchema,
   AutoAssignJudgesSchema,
   LockPodiumSchema,
   GenerateCredentialsSchema,
@@ -1548,6 +1549,29 @@ const handleUpdateJudgeExpertise = async (c: any) => {
 
 adminRouter.put('/judges/:id/expertise', handleUpdateJudgeExpertise);
 adminRouter.put('/judges/expertise', handleUpdateJudgeExpertise);
+
+adminRouter.put('/teams/:id/table', async (c) => {
+  const parsed = UpdateSquadTableSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, error: 'Enter a table number of up to 50 characters.' }, 400);
+
+  const db = new DatabaseService(c.env);
+  try {
+    const result = await db.updateSquadTable(
+      c.env.EDITION_SLUG || '2026',
+      c.req.param('id'),
+      parsed.data.tableNumber || null,
+      parsed.data.allowDuplicate === true,
+    );
+    if (!result) return c.json({ success: false, error: 'Squad not found in this edition.' }, 404);
+    if (result.conflict !== undefined) {
+      return c.json({ success: false, conflict: result.conflict }, 409);
+    }
+    return c.json({ success: true, tableNumber: result.tableNumber });
+  } catch (error) {
+    console.error('[AdminRoute] Error updating squad table:', error);
+    return c.json({ success: false, error: 'Could not save the table assignment.' }, 500);
+  }
+});
 
 /**
  * PUT /api/admin/teams/:id/domains

@@ -100,11 +100,16 @@ test('admin registration modal keeps keyboard focus inside and restores the open
   await mockDashboard(page, (route, url) => {
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
     if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: { success: true, teams: [], summary: {} } });
+    if (url.pathname === '/api/onboarder/config') return route.fulfill({ json: {
+      success: true, spotRegistration: { minTeamSize: 2, maxTeamSize: 4, plans: [], gateways: [] },
+    } });
     return route.fulfill({ json: { success: true } });
   });
   await page.goto(`${origin}/dashboard/#admin/squads`);
+  await expect(page.getByRole('link', { name: 'Desk Consent ↗' })).toHaveCount(0);
   const opener = page.getByRole('button', { name: 'Register squad', exact: true });
   await opener.click();
+  await expect(page).toHaveURL(/#admin\/squads$/);
   const dialog = page.getByRole('dialog', { name: 'Register a squad' });
   await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeFocused();
   for (const key of ['Shift+Tab', 'Tab', 'Tab']) {
@@ -166,4 +171,54 @@ test('mentors land in help requests and can return a claimed request', async ({ 
   await page.getByRole('tab', { name: 'Assigned teams' }).click();
   await expect(page).toHaveURL(/#mentorTeams$/);
   await expect(page.getByRole('heading', { name: 'Assigned teams', exact: true })).toBeVisible();
+});
+
+test('table editing shows the conflicting squad before permitting a shared assignment', async ({ page }) => {
+  const updates = [];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/onboarder/config') return route.fulfill({ json: {
+      success: true, spotRegistration: { minTeamSize: 2, maxTeamSize: 4, plans: [], gateways: [] },
+    } });
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: {
+      success: true,
+      teams: [
+        { id: 'squad', teamName: 'Circuit Builders', tableNumber: null, captain: { name: 'Casey' } },
+        { id: 'drone', teamName: 'Drone Builders', tableNumber: 'A-12', captain: { name: 'Sam' } },
+      ],
+    } });
+    if (url.pathname === '/api/admin/teams/squad/table') {
+      const update = route.request().postDataJSON();
+      updates.push(update);
+      return update.allowDuplicate
+        ? route.fulfill({ json: { success: true, tableNumber: update.tableNumber } })
+        : route.fulfill({ status: 409, json: { success: false, conflict: 'Drone Builders' } });
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/squads`);
+  const unassigned = page.getByRole('checkbox', { name: 'Unassigned tables only' });
+  await unassigned.check();
+  await expect(page.getByRole('row').filter({ hasText: 'Drone Builders' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Assign table for Circuit Builders' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'View details for Circuit Builders' }).click();
+  await page.getByRole('button', { name: 'Assign table for Circuit Builders' }).click();
+  await page.getByRole('textbox', { name: 'Table number for Circuit Builders' }).fill('A-12');
+  await page.getByRole('button', { name: 'Save table' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'already assigned to Drone Builders' })).toBeVisible();
+  await page.getByRole('button', { name: 'Assign anyway' }).click();
+  await expect(page.getByText('Circuit Builders assigned to table A-12.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit table for Circuit Builders' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to all squads' }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'Circuit Builders' })).toHaveCount(0);
+  await unassigned.uncheck();
+  const squadRow = page.getByRole('row').filter({ hasText: 'Circuit Builders' });
+  await expect(squadRow.getByRole('cell', { name: 'A-12', exact: true })).toBeVisible();
+  const actions = squadRow.getByRole('cell').last();
+  await expect(actions.getByRole('button', { name: 'Edit table for Circuit Builders' })).toHaveCount(0);
+  await expect(actions.getByRole('button', { name: 'View details for Circuit Builders' })).toBeVisible();
+  expect(updates).toEqual([
+    { tableNumber: 'A-12', allowDuplicate: false },
+    { tableNumber: 'A-12', allowDuplicate: true },
+  ]);
 });

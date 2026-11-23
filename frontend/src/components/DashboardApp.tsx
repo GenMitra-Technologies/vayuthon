@@ -1302,6 +1302,9 @@ export default function DashboardApp() {
                 : 'ready'}
               userRole={user?.role}
               onRoleChange={handleRoleChange}
+              onTableSaved={(teamId, tableNumber) => setAdminRegistrations((teams) =>
+                teams.map((team) => team.id === teamId ? { ...team, tableNumber } : team)
+              )}
               onRefresh={() => setAdminRefresh((version) => version + 1)}
               token={token}
               activeSubView={adminSubView}

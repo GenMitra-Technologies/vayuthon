@@ -412,6 +412,11 @@ export const UpdateJudgeExpertiseSchema = z
   }));
 export type UpdateJudgeExpertiseInput = z.infer<typeof UpdateJudgeExpertiseSchema>;
 
+export const UpdateSquadTableSchema = z.object({
+  tableNumber: z.string().trim().max(50),
+  allowDuplicate: z.boolean().optional(),
+}).strict();
+
 export const UpdateSquadDomainsSchema = z.object({
   tableNumber: z.string().max(50).optional(),
   domainTags: z.array(z.string().min(1)).min(1, 'At least one domain tag required'),

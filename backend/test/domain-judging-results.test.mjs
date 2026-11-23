@@ -228,6 +228,38 @@ test('VAYUTHON V2: Domain-Matched Judging, Rubric, Global Top 3 & Post-Event Fee
     mockEnv
   );
 
+  await t.test('Table edits warn about duplicate numbers without changing judging data', async () => {
+    const setTable = (id, body, token = adminToken, env = mockEnv) => app.request(
+      `/api/admin/teams/${id}/table`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      },
+      env,
+    );
+    assert.equal((await setTable(team1.id, { tableNumber: 'A-1' }, judgeAI.token)).status, 403);
+    assert.equal((await setTable(team1.id, { tableNumber: 'A-1' }, adminToken, { ...mockEnv, EDITION_SLUG: 'other' })).status, 404);
+
+    assert.deepEqual(await (await setTable(team1.id, { tableNumber: ' B-17 ' })).json(), {
+      success: true, tableNumber: 'B-17',
+    });
+    const roster = await app.request('/api/admin/registrations', {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    }, mockEnv);
+    assert.equal((await roster.json()).teams.find((team) => team.id === team1.id).tableNumber, 'B-17');
+
+    const duplicate = await setTable(team2.id, { tableNumber: 'b-17' });
+    assert.equal(duplicate.status, 409);
+    assert.ok((await duplicate.json()).conflict);
+    assert.equal((await setTable(team2.id, { tableNumber: 'b-17', allowDuplicate: true })).status, 200);
+    assert.deepEqual(await (await setTable(team2.id, { tableNumber: '' })).json(), {
+      success: true, tableNumber: null,
+    });
+    await setTable(team1.id, { tableNumber: 'T-101' });
+    await setTable(team2.id, { tableNumber: 'T-102' });
+  });
+
   await db.updateConfig('2026',{status:'EVALUATION'});
   await seedRoundFixture(db,{kind:'floor'});
   await t.test('Phase 1: Deterministic Domain-Matched Judge Assignment & Workload Balancing', async () => {

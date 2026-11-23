@@ -46,9 +46,12 @@ interface Participant {
   isCaptain?: boolean;
 }
 
+type TableEdit = { teamId: string; value: string; conflict?: string; error?: string };
+
 interface SquadRegistration {
   id: string;
   teamName: string;
+  tableNumber?: string | null;
   problemStatement: string;
   medium: string;
   captain: {
@@ -93,6 +96,7 @@ interface AdminPanelProps {
   userRole?: AuthUser['role'];
   onRoleChange: (userId: string, newRole: string) => void;
   onRefresh?: () => void;
+  onTableSaved: (teamId: string, tableNumber: string | null) => void;
   token?: string | null;
   activeSubView: AdminSubView;
   setActiveSubView: (v: AdminSubView) => void;
@@ -107,6 +111,7 @@ export default function AdminPanel({
   userRole,
   onRoleChange,
   onRefresh,
+  onTableSaved,
   token,
   activeSubView,
   setActiveSubView,
@@ -116,6 +121,10 @@ export default function AdminPanel({
   const [exportingTalent, setExportingTalent] = useState(false);
   const [searchSquad, setSearchSquad] = useState('');
   const [mediumFilter, setMediumFilter] = useState<string>('all');
+  const [unassignedOnly, setUnassignedOnly] = useState(false);
+  const [tableEdit, setTableEdit] = useState<TableEdit | null>(null);
+  const [savingTable, setSavingTable] = useState(false);
+  const [tableNotice, setTableNotice] = useState('');
   const [openCoordinatorIncidents, setOpenCoordinatorIncidents] = useState(false);
   useEffect(() => {
     if (activeSubView !== 'coordinatorOps') setOpenCoordinatorIncidents(false);
@@ -229,6 +238,33 @@ export default function AdminPanel({
     roleCounts[role] = (roleCounts[role] || 0) + 1;
   });
 
+  const saveTable = async (edit: TableEdit, teamName: string) => {
+    setSavingTable(true);
+    setTableNotice('');
+    try {
+      const response = await fetch(`${apiBase}/api/admin/teams/${encodeURIComponent(edit.teamId)}/table`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ tableNumber: edit.value, allowDuplicate: Boolean(edit.conflict) }),
+      });
+      const result = await response.json();
+      if (response.status === 409 && typeof result.conflict === 'string') {
+        setTableEdit({ ...edit, conflict: result.conflict, error: undefined });
+        return;
+      }
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not save the table assignment.');
+      onTableSaved(edit.teamId, result.tableNumber);
+      setTableEdit(null);
+      setTableNotice(result.tableNumber
+        ? `${teamName} assigned to table ${result.tableNumber}.`
+        : `Table assignment cleared for ${teamName}.`);
+    } catch (error) {
+      setTableEdit({ ...edit, error: error instanceof Error ? error.message : 'Could not save the table assignment.' });
+    } finally {
+      setSavingTable(false);
+    }
+  };
+
   // Filter squads
   const filteredSquads = adminRegistrations.filter((t) => {
     const q = searchSquad.toLowerCase().trim();
@@ -243,8 +279,12 @@ export default function AdminPanel({
     const confirmed = ['confirmed', 'checked_in'].includes(t.status) || ['success', 'captured'].includes(t.payment?.status || '');
     const matchesStatus = statusFilter === 'all' || (statusFilter === 'confirmed' ? confirmed : !confirmed);
 
-    return matchesSearch && matchesMedium && matchesStatus;
+    return matchesSearch && matchesMedium && matchesStatus && (!unassignedOnly || !t.tableNumber?.trim());
   });
+
+  const displayedSquads = viewingTeamId
+    ? adminRegistrations.filter((team) => team.id === viewingTeamId)
+    : filteredSquads;
 
   // Filter users
   const filteredUsers = adminUsers.filter((u) => {
@@ -615,25 +655,7 @@ export default function AdminPanel({
           {currentHeader.showExport && (
             <>
               {activeSubView === 'squads' && (
-                <a
-                  href="/desk/consent"
-                  className="btn-builder-white"
-                  style={{
-                    padding: '7px 12px',
-                    fontSize: '11.5px',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    borderRadius: '6px',
-                    textDecoration: 'none',
-                    color: '#0B0F19',
-                  }}
-                  title="Open Desk Consent & Minor Safeguarding Station"
-                >
-                  <span>📋</span>
-                  <span>Desk Consent ↗</span>
-                </a>
+                <AdminDirectSquadPanel apiBase={apiBase} token={token || ''} onCreated={onRefresh} />
               )}
               <button
                 type="button"
@@ -1113,7 +1135,6 @@ export default function AdminPanel({
       {/* ============================================================== */}
       {activeSubView === 'squads' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <AdminDirectSquadPanel apiBase={apiBase} token={token || ''} onCreated={onRefresh} />
           {/* Filter Bar */}
           <div style={{
             background: '#FFFFFF',
@@ -1190,13 +1211,28 @@ export default function AdminPanel({
                 </button>
               ))}
             </div>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <input
+                type="checkbox"
+                checked={unassignedOnly}
+                disabled={savingTable}
+                onChange={(event) => {
+                  setUnassignedOnly(event.target.checked);
+                  setTableEdit(null);
+                  setViewingTeamId(null);
+                }}
+              />
+              Unassigned tables only
+            </label>
           </div>
 
           {viewingTeamId && (
-            <button className="admin-squad-back-button" type="button" onClick={() => setViewingTeamId(null)}>
+            <button className="admin-squad-back-button" type="button" disabled={savingTable} onClick={() => { setTableEdit(null); setViewingTeamId(null); }}>
               ← Back to all squads
             </button>
           )}
+
+          {tableNotice && <p role="status">{tableNotice}</p>}
 
           {/* Squad Table Card */}
           <div className={`admin-squad-table-card${viewingTeamId ? ' is-detail-view' : ''}`} style={{
@@ -1206,7 +1242,7 @@ export default function AdminPanel({
             overflow: 'hidden',
             boxShadow: '3px 3px 0 #0B0F19',
           }}>
-            {filteredSquads.length === 0 ? (
+            {displayedSquads.length === 0 ? (
               <div style={{ padding: '30px', textAlign: 'center', color: '#64748B', fontSize: '12.5px' }}>
                 No squad registrations match the specified criteria.
               </div>
@@ -1216,16 +1252,16 @@ export default function AdminPanel({
                   <thead>
                     <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#475569' }}>
                       <th style={{ padding: '10px 14px' }}>TEAM NAME</th>
+                      <th scope="col" style={{ padding: '10px 14px' }}>TABLE</th>
                       <th style={{ padding: '10px 14px' }}>TRACK</th>
                       <th style={{ padding: '10px 14px' }}>CAPTAIN</th>
                       <th style={{ padding: '10px 14px' }}>ROSTER</th>
-                      <th className="admin-squad-problem-column" style={{ padding: '10px 14px' }}>PROBLEM STATEMENT</th>
                       <th style={{ padding: '10px 14px' }}>STATUS</th>
                       <th style={{ padding: '10px 14px' }}>ACTIONS</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredSquads.filter((team) => !viewingTeamId || team.id === viewingTeamId).map((team) => {
+                    {displayedSquads.map((team) => {
                       const med = (team.medium || 'software').toLowerCase();
                       const medStyle = mediumColors[med] || mediumColors.software;
                       const isExpanded = viewingTeamId === team.id;
@@ -1245,6 +1281,10 @@ export default function AdminPanel({
                                   {new Date(team.createdAt).toLocaleDateString()}
                                 </div>
                               )}
+                            </td>
+
+                            <td style={{ padding: '10px 14px' }}>
+                              {team.tableNumber?.trim() || 'Unassigned'}
                             </td>
 
                             <td style={{ padding: '10px 14px' }}>
@@ -1284,10 +1324,6 @@ export default function AdminPanel({
                               </span>
                             </td>
 
-                            <td className="admin-squad-problem-column" style={{ padding: '10px 14px', maxWidth: '280px', fontSize: '11.5px', color: '#334155', lineHeight: 1.4 }}>
-                              {team.problemStatement}
-                            </td>
-
                             <td style={{ padding: '10px 14px' }}>
                               <span style={{
                                 fontFamily: "'JetBrains Mono', monospace",
@@ -1323,6 +1359,61 @@ export default function AdminPanel({
                           {isExpanded && (
                             <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #CBD5E1' }}>
                               <td colSpan={7} style={{ padding: '12px 16px' }}>
+                                <div className="admin-squad-expanded-problem admin-squad-table-allocation">
+                                  <div className="admin-squad-table-allocation-summary">
+                                    <div>
+                                      <div className="admin-squad-detail-label">Table allocation</div>
+                                      <p>{team.tableNumber?.trim() || 'Unassigned'}</p>
+                                    </div>
+                                    {tableEdit?.teamId !== team.id && (
+                                      <button
+                                        type="button"
+                                        className="btn-builder-white"
+                                        aria-label={`${team.tableNumber?.trim() ? 'Edit' : 'Assign'} table for ${team.teamName}`}
+                                        disabled={savingTable}
+                                        onClick={() => {
+                                          setTableNotice('');
+                                          setTableEdit({ teamId: team.id, value: team.tableNumber || '' });
+                                        }}
+                                      >
+                                        {team.tableNumber?.trim() ? 'Edit table' : 'Assign table'}
+                                      </button>
+                                    )}
+                                  </div>
+                                  {tableEdit && tableEdit.teamId === team.id && (
+                                    <form
+                                      onSubmit={(event) => {
+                                        event.preventDefault();
+                                        void saveTable(tableEdit, team.teamName);
+                                      }}
+                                      className="admin-squad-table-editor"
+                                    >
+                                      <label>
+                                        Table number
+                                        <input
+                                          aria-label={`Table number for ${team.teamName}`}
+                                          value={tableEdit.value}
+                                          maxLength={50}
+                                          disabled={savingTable}
+                                          onChange={(event) => setTableEdit({ teamId: team.id, value: event.target.value })}
+                                        />
+                                      </label>
+                                      <small>Leave blank to clear the assignment.</small>
+                                      {tableEdit.conflict && (
+                                        <p className="dash-alert-error" role="alert">This table is already assigned to {tableEdit.conflict}.</p>
+                                      )}
+                                      {tableEdit.error && <p className="dash-alert-error" role="alert">{tableEdit.error}</p>}
+                                      <div className="admin-squad-table-editor-actions">
+                                        <button type="submit" className="btn-builder-orange" disabled={savingTable}>
+                                          {savingTable ? 'Saving…' : tableEdit.conflict ? 'Assign anyway' : 'Save table'}
+                                        </button>
+                                        <button type="button" className="btn-builder-white" disabled={savingTable} onClick={() => setTableEdit(null)}>
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    </form>
+                                  )}
+                                </div>
                                 <div className="admin-squad-expanded-problem">
                                   <div>PROBLEM STATEMENT</div>
                                   <p>{team.problemStatement || 'No problem statement provided.'}</p>

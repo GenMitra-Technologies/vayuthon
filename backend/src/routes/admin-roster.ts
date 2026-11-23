@@ -45,6 +45,7 @@ adminRosterRouter.get('/registrations', async (c) => {
     teams: teams.map((t: any) => ({
       id: t.id,
       teamName: t.team_name,
+      tableNumber: t.table_number || null,
       captainName: t.captain_name,
       problemStatement: t.problem_statement_title,
       medium: t.solution_medium,
