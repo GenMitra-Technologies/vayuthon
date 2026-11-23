@@ -68,7 +68,15 @@ test('the branded loader appears during slow page loads and navigation', async (
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
-    if (url.pathname === '/brand/vayuthon-logo.svg') await initialLoad.promise;
+    if (url.pathname === '/plans/' && route.request().isNavigationRequest()) {
+      const response = await route.fetch();
+      const body = (await response.text()).replace('</body>', '<script src="/slow-loader-test.js"></script></body>');
+      return route.fulfill({ response, body });
+    }
+    if (url.pathname === '/slow-loader-test.js') {
+      await initialLoad.promise;
+      return route.fulfill({ contentType: 'application/javascript', body: '' });
+    }
     if (url.pathname === '/schedule/' && route.request().isNavigationRequest()) {
       await new Promise((resolve) => setTimeout(resolve, 800));
     }
@@ -78,7 +86,7 @@ test('the branded loader appears during slow page loads and navigation', async (
   const backdrop = page.locator('.page-loader-backdrop');
 
   try {
-    await page.goto(origin + '/plans/', { waitUntil: 'domcontentloaded' });
+    await page.goto(origin + '/plans/', { waitUntil: 'commit' });
     await expect(loader.getByRole('status')).toHaveText('Loading page…');
     await expect(loader).toHaveCSS('opacity', '1');
     await expect(backdrop).toHaveCSS('backdrop-filter', 'blur(6px)');
@@ -105,14 +113,22 @@ test('the branded loader appears during slow page loads and navigation', async (
   }
 });
 
-test('the branded loader stays briefly visible after a fast load', async ({ page }) => {
-  await page.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+test('the branded loader skips a ready page even while an image is loading', async ({ page }) => {
+  const imageLoad = Promise.withResolvers();
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/brand/vayuthon-logo.svg') await imageLoad.promise;
+    return route.continue();
+  });
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now() + 1000));
-  await page.goto(origin + '/plans/');
-
-  const loader = page.locator('#page-loader');
-  await expect(loader).toHaveCSS('opacity', '1');
-  await page.clock.runFor(450);
-  await expect(loader).toHaveCSS('opacity', '0');
+  try {
+    await page.goto(origin + '/plans/', { waitUntil: 'domcontentloaded' });
+    await page.clock.runFor(500);
+    await expect(page.locator('#page-loader')).not.toHaveClass(/is-active/);
+    await expect(page.locator('.page-loader-backdrop')).toBeHidden();
+  } finally {
+    imageLoad.resolve();
+  }
 });

@@ -14,9 +14,11 @@ import '../styles/experience.css';
   (() => {
     const loader = document.getElementById('page-loader');
     const label = loader.querySelector('[role="status"]');
+    let showTimer;
     let resetTimer;
 
     function hideLoader() {
+      clearTimeout(showTimer);
       clearTimeout(resetTimer);
       loader.classList.remove('is-active');
       label.textContent = '';
@@ -29,14 +31,15 @@ import '../styles/experience.css';
       resetTimer = setTimeout(hideLoader, 12000);
     }
 
-    showLoader();
-    const visibleUntil = performance.now() + 450;
-    function finishInitialLoad() {
-      clearTimeout(resetTimer);
-      resetTimer = setTimeout(hideLoader, Math.max(0, visibleUntil - performance.now()));
+    function scheduleLoader() {
+      clearTimeout(showTimer);
+      showTimer = setTimeout(showLoader, 250);
     }
-    if (document.readyState === 'complete') finishInitialLoad();
-    else window.addEventListener('load', finishInitialLoad, { once: true });
+
+    if (document.readyState === 'loading') {
+      scheduleLoader();
+      document.addEventListener('DOMContentLoaded', hideLoader, { once: true });
+    }
     window.addEventListener('pagehide', hideLoader);
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) hideLoader();
@@ -48,8 +51,8 @@ import '../styles/experience.css';
       if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
       const target = new URL(link.href);
       if (target.origin !== location.origin || (target.pathname === location.pathname && target.search === location.search)) return;
-      window.removeEventListener('load', finishInitialLoad);
-      showLoader();
+      document.removeEventListener('DOMContentLoaded', hideLoader);
+      scheduleLoader();
     });
   })();
 </script>
