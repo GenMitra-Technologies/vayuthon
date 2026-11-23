@@ -1,0 +1,493 @@
+import {
+  confirmGatewayPayment,
+  confirmOnSitePayment,
+  PaymentCaptureRejected,
+  type PaymentCapture,
+} from '../payment-capture.ts';
+import { REGISTRATION_PLANS } from '../../../../shared/registration-plans.ts';
+import type { DatabaseService } from '../supabase.ts';
+import type { DatabaseConnection } from './connection.ts';
+import { mockStorage } from './mock-storage.ts';
+
+export class PaymentsService {
+  private readonly connection: Pick<DatabaseConnection, 'assertCanExecute' | 'client' | 'isLive'>;
+  private readonly db: Pick<DatabaseService, 'markPaymentFailed'>;
+
+  constructor(
+    connection: PaymentsService['connection'],
+    db: PaymentsService['db'],
+  ) {
+    this.connection = connection;
+    this.db = db;
+  }
+
+  async markPaymentSuccess(params: PaymentCapture) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) return confirmGatewayPayment(this.connection.client, params);
+
+    const { orderId, paymentId, signature, capturedAmountSubunits, capturedCurrency } = params;
+    // In-memory simulation
+    const pay = mockStorage.payments.find((p) => (p as any).order_id === orderId) as any;
+    if (!pay) throw new Error(`Payment order not found: ${orderId}`);
+
+    if (pay.status === 'success') {
+      return { success: true, duplicate: true, teamId: pay.team_id };
+    }
+    if (pay.status === 'refunded') {
+      throw new PaymentCaptureRejected('Cannot transition payment from a terminal status.');
+    }
+    if (capturedAmountSubunits !== undefined && capturedAmountSubunits !== pay.amount_subunits && pay.amount_subunits !== undefined) {
+      throw new PaymentCaptureRejected('Amount mismatch for this payment.');
+    }
+    if (capturedCurrency !== undefined && capturedCurrency.toUpperCase() !== (pay.currency || 'INR').toUpperCase()) {
+      throw new PaymentCaptureRejected('Currency mismatch for this payment.');
+    }
+
+    pay.status = 'success';
+    pay.payment_id = paymentId;
+    pay.signature = signature;
+    pay.verified_at = new Date().toISOString();
+    const team = mockStorage.teams.find((t) => (t as any).id === pay.team_id) as any;
+    if (team) { if (team.status !== 'checked_in') team.status = 'confirmed'; team.amount_paid = pay.amount; }
+    const redemption = mockStorage.couponRedemptions.find((r: any) => r.payment_order_id === orderId && r.status === 'reserved') as any;
+    if (redemption) { redemption.status = 'redeemed'; redemption.redeemed_at = new Date().toISOString(); }
+
+    return { success: true, duplicate: false, teamId: pay.team_id };
+  }
+
+  async reserveDiscountCoupon(params: { editionSlug: string; code: string; email: string; teamName: string; orderId: string; originalAmount: number; teamId?: string }) {
+    this.connection.assertCanExecute();
+
+    // SECURITY FIX #3: Validate numeric inputs before processing
+    if (!Number.isFinite(params.originalAmount) || params.originalAmount < 0) {
+      throw new Error('Invalid original amount for coupon reservation');
+    }
+
+    if (this.connection.isLive && this.connection.client) {
+      // SECURITY FIX #3: Database-level atomicity via stored procedure
+      // The stored procedure handles coupon availability check and reservation atomically
+      const { data, error } = await this.connection.client.rpc('reserve_discount_coupon', {
+        p_edition_slug: params.editionSlug, p_code: params.code, p_email: params.email,
+        p_team_name: params.teamName, p_order_id: params.orderId, p_original_amount: params.originalAmount,
+        p_team_id: params.teamId || null, p_coupon_id: null,
+      });
+      if (error) throw new Error(error.message);
+
+      // SECURITY FIX #1: Validate returned amounts are finite
+      if (data && typeof data === 'object') {
+        const discountAmt = Number((data as any).discountAmount);
+        const finalAmt = Number((data as any).finalAmount);
+
+        if (!Number.isFinite(discountAmt) || !Number.isFinite(finalAmt)) {
+          throw new Error('Invalid discount calculation returned from database');
+        }
+
+        if (finalAmt < 0) {
+          throw new Error('Coupon discount cannot make amount negative');
+        }
+      }
+
+      return data as any;
+    }
+    const coupon = (mockStorage.discountCoupons as any[]).find(c => c.edition_slug === params.editionSlug && c.code === params.code.trim().toUpperCase() && c.is_active);
+    if (!coupon) throw new Error('Coupon code is invalid or unavailable.');
+    if (coupon.starts_at && Date.parse(coupon.starts_at) > Date.now()) throw new Error('This coupon is not active yet.');
+    if (coupon.expires_at && Date.parse(coupon.expires_at) <= Date.now()) throw new Error('This coupon has expired.');
+    if (coupon.eligibility === 'email' && coupon.eligible_email.toLowerCase() !== params.email.toLowerCase()) throw new Error('This coupon is not eligible for this captain email.');
+    if (coupon.eligibility === 'team' && coupon.eligible_team_id !== params.teamId) throw new Error('This coupon is not eligible for this squad.');
+    for (const r of mockStorage.couponRedemptions as any[]) if (r.coupon_id === coupon.id && r.status === 'reserved' && Date.parse(r.reserved_at) <= Date.now() - 30 * 60 * 1000) r.status = 'released';
+    const uses = (mockStorage.couponRedemptions as any[]).filter(r => r.coupon_id === coupon.id && ['reserved', 'redeemed'].includes(r.status));
+    if (coupon.max_redemptions && uses.length >= coupon.max_redemptions) throw new Error('This coupon has reached its redemption limit.');
+    const discountAmount = Math.min(params.originalAmount, coupon.discount_type === 'fixed' ? Number(coupon.discount_value) : Math.round(params.originalAmount * Number(coupon.discount_value) / 100 * 100) / 100);
+    const result = { couponId: coupon.id, code: coupon.code, discountAmount, finalAmount: Math.max(0, params.originalAmount - discountAmount) };
+    (mockStorage.couponRedemptions as any[]).push({ coupon_id: coupon.id, team_id: params.teamId || null, payment_order_id: params.orderId, captain_email: params.email.toLowerCase(), original_amount: params.originalAmount, discount_amount: discountAmount, final_amount: result.finalAmount, status: 'reserved' });
+    return result;
+  }
+
+  async attachDiscountReservationToPayment(reservationId: string, orderId: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { error } = await this.connection.client.from('discount_coupon_redemptions').update({ payment_order_id: orderId }).eq('payment_order_id', reservationId).eq('status', 'reserved');
+      if (error) throw new Error(error.message);
+    } else {
+      const record = (mockStorage.couponRedemptions as any[]).find(r => r.payment_order_id === reservationId);
+      if (record) record.payment_order_id = orderId;
+    }
+  }
+
+  async attachDiscountReservationToTeam(reservationId: string, teamId: string, email: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { error } = await this.connection.client.rpc('attach_discount_coupon_reservation', { p_reservation_id: reservationId, p_team_id: teamId, p_order_id: reservationId });
+      if (error) throw new Error(error.message);
+      const { error: emailError } = await this.connection.client.from('discount_coupon_redemptions').update({ captain_email: email.toLowerCase() }).eq('payment_order_id', reservationId);
+      if (emailError) throw new Error(emailError.message);
+    } else {
+      const record = (mockStorage.couponRedemptions as any[]).find(r => r.payment_order_id === reservationId);
+      if (record) { record.team_id = teamId; record.captain_email = email.toLowerCase(); }
+    }
+  }
+
+  async finalizeFreeDiscountReservation(reservationId: string, teamId: string, email: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { error } = await this.connection.client.from('discount_coupon_redemptions').update({ team_id: teamId, captain_email: email.toLowerCase(), status: 'redeemed', redeemed_at: new Date().toISOString() }).eq('payment_order_id', reservationId).eq('status', 'reserved');
+      if (error) throw new Error(error.message);
+    } else {
+      const record = (mockStorage.couponRedemptions as any[]).find(r => r.payment_order_id === reservationId);
+      if (record) { record.team_id = teamId; record.captain_email = email.toLowerCase(); record.status = 'redeemed'; record.redeemed_at = new Date().toISOString(); }
+    }
+  }
+
+  async releaseDiscountReservation(orderId: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) { const { error } = await this.connection.client.from('discount_coupon_redemptions').update({ status: 'released', released_at: new Date().toISOString() }).eq('payment_order_id', orderId).eq('status', 'reserved'); if (error) throw new Error(error.message); }
+    else { const r = (mockStorage.couponRedemptions as any[]).find(x => x.payment_order_id === orderId && x.status === 'reserved'); if (r) { r.status = 'released'; r.released_at = new Date().toISOString(); } }
+  }
+
+  async getDiscountReservationForTeam(teamId: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('discount_coupon_redemptions').select('payment_order_id').eq('team_id', teamId).in('status', ['reserved', 'redeemed']).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    return (mockStorage.couponRedemptions as any[]).find(r => r.team_id === teamId && ['reserved', 'redeemed'].includes(r.status)) || null;
+  }
+
+  async cloneDiscountReservationForPayment(teamId: string, previousOrderId: string, orderId: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('discount_coupon_redemptions').select('coupon_id,captain_email,original_amount,discount_amount,final_amount').eq('payment_order_id', previousOrderId).eq('team_id', teamId).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!data) return;
+      const { error: insertError } = await this.connection.client.from('discount_coupon_redemptions').insert({ ...data, team_id: teamId, payment_order_id: orderId, status: 'reserved', reserved_at: new Date().toISOString(), redeemed_at: null, released_at: null });
+      if (insertError) throw new Error(insertError.message);
+    } else {
+      const original = (mockStorage.couponRedemptions as any[]).find(r => r.payment_order_id === previousOrderId && r.team_id === teamId);
+      if (original) (mockStorage.couponRedemptions as any[]).push({ ...original, payment_order_id: orderId, status: 'reserved', reserved_at: new Date().toISOString(), redeemed_at: null, released_at: null });
+    }
+  }
+
+  async listDiscountCoupons(editionSlug: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('discount_coupons').select('*, discount_coupon_redemptions(status)').eq('edition_slug', editionSlug).order('created_at', { ascending: false });
+      if (error) throw new Error(error.message);
+      return data || [];
+    }
+    return (mockStorage.discountCoupons as any[]).filter(c => c.edition_slug === editionSlug).map(c => ({ ...c, discount_coupon_redemptions: (mockStorage.couponRedemptions as any[]).filter(r => r.coupon_id === c.id) }));
+  }
+
+  async saveDiscountCoupon(input: Record<string, any>, actorId?: string) {
+    this.connection.assertCanExecute();
+    const record = { ...input, code: String(input.code).trim().toUpperCase(), eligible_email: input.eligibility === 'email' ? String(input.eligible_email).trim().toLowerCase() : null, eligible_team_id: input.eligibility === 'team' ? input.eligible_team_id : null, created_by: actorId || null };
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('discount_coupons').insert(record).select().single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const coupon = { id: crypto.randomUUID(), ...record, created_at: new Date().toISOString() };
+    (mockStorage.discountCoupons as any[]).push(coupon);
+    return coupon;
+  }
+
+  async toggleDiscountCoupon(id: string, active: boolean) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('discount_coupons').update({ is_active: active, updated_at: new Date().toISOString() }).eq('id', id).select().single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const coupon = (mockStorage.discountCoupons as any[]).find(c => c.id === id);
+    if (!coupon) throw new Error('Coupon not found');
+    coupon.is_active = active;
+    return coupon;
+  }
+
+  async getPayment(orderId: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client
+        .from('payments')
+        .select('*')
+        .eq('order_id', orderId)
+        .maybeSingle();
+      if (error) throw new Error(`Database error looking up payment: ${error.message}`);
+      return data;
+    }
+    return mockStorage.payments.find((p) => (p as any).order_id === orderId) || null;
+  }
+
+  async createPaymentAttempt(params: {
+    teamId: string;
+    editionSlug: string;
+    provider: 'razorpay' | 'cashfree';
+    orderId: string;
+    amount: number;
+    amountSubunits: number;
+    currency: string;
+    receipt: string;
+  }) {
+    this.connection.assertCanExecute();
+    const record = {
+      team_id: params.teamId,
+      edition_slug: params.editionSlug,
+      provider: params.provider,
+      order_id: params.orderId,
+      amount: params.amount,
+      amount_subunits: params.amountSubunits,
+      currency: params.currency,
+      status: 'created',
+      receipt: params.receipt,
+    };
+
+    const nowIso = new Date().toISOString();
+    if (this.connection.isLive && this.connection.client) {
+      await this.connection.client.from('teams').update({ checkout_started_at: nowIso }).eq('id', params.teamId);
+      const { data, error } = await this.connection.client
+        .from('payments')
+        .insert(record)
+        .select('id, team_id, edition_slug, provider, order_id, amount, amount_subunits, currency, status, receipt, created_at')
+        .single();
+      if (error) throw new Error(`Database error recording payment attempt: ${error.message}`);
+      return data;
+    }
+
+    const matchedTeam = mockStorage.teams.find((t: any) => t.id === params.teamId);
+    if (matchedTeam) {
+      (matchedTeam as any).checkout_started_at = nowIso;
+    }
+
+    const payment = {
+      id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      ...record,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    mockStorage.payments.push(payment);
+    return payment;
+  }
+
+  async createHelpdeskPaymentLink(params: { tokenHash: string; teamId: string; orderId: string; createdBy: string; expiresAt: string }) {
+    this.connection.assertCanExecute();
+    const record = { token_hash: params.tokenHash, team_id: params.teamId, order_id: params.orderId, created_by: params.createdBy, expires_at: params.expiresAt };
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('helpdesk_payment_links').insert(record).select('id, team_id, order_id, expires_at, created_at').single();
+      if (error) throw new Error(`Unable to save payment link: ${error.message}`);
+      return data;
+    }
+    const links = ((mockStorage as any).helpdeskPaymentLinks ||= []);
+    const link = { id: crypto.randomUUID(), ...record, revoked_at: null, created_at: new Date().toISOString() };
+    links.push(link);
+    return link;
+  }
+
+  async getHelpdeskPaymentLink(tokenHash: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('helpdesk_payment_links')
+        .select('id, team_id, order_id, expires_at, revoked_at').eq('token_hash', tokenHash).maybeSingle();
+      if (error) throw new Error(`Unable to look up payment link: ${error.message}`);
+      return data;
+    }
+    return (((mockStorage as any).helpdeskPaymentLinks || []) as any[]).find((link) => link.token_hash === tokenHash) || null;
+  }
+
+  async searchHelpdeskSquads(query: string, editionSlug: string, limit = 25) {
+    this.connection.assertCanExecute();
+    const clean = query.trim();
+    if (this.connection.isLive && this.connection.client) {
+      let builder = this.connection.client.from('teams').select(
+        'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, original_price, coupon_discount, amount_paid, created_at, participants(id, name, email, phone, is_captain), payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method, collection_reference)'
+      ).eq('edition_slug', editionSlug);
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clean)) builder = builder.eq('id', clean);
+      else if (/^VAYU\d{2}-SQ-\d+$/i.test(clean)) builder = builder.ilike('public_id', clean);
+      else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) builder = builder.ilike('captain_email', clean);
+      else if (/^[+\d\s()-]{7,20}$/.test(clean)) builder = builder.eq('captain_phone', clean.replace(/\D/g, ''));
+      else {
+        const safe = clean.replace(/[%,()\\]/g, '').slice(0, 80);
+        builder = builder.ilike('team_name', `%${safe}%`);
+      }
+      const { data, error } = await builder.order('created_at', { ascending: false }).limit(limit);
+      if (error) throw new Error(`Unable to search squads: ${error.message}`);
+      return (data || []).map((team: any) => ({ ...team, payments: [...(team.payments || [])].sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || ''))) }));
+    }
+    const normalized = clean.toLowerCase();
+    return (mockStorage.teams as any[]).filter((team) => team.edition_slug === editionSlug && (
+      String(team.public_id || '').toLowerCase() === normalized ||
+      String(team.team_name || '').toLowerCase().includes(normalized) ||
+      String(team.captain_email || '').toLowerCase().includes(normalized) ||
+      String(team.captain_phone || '').replace(/\D/g, '').includes(clean.replace(/\D/g, ''))
+    )).slice(0, limit).map((team) => ({
+      ...team,
+      participants: (mockStorage.participants as any[]).filter((participant) => participant.team_id === team.id).map((participant) => ({ id: participant.id, name: participant.name, email: participant.email, phone: participant.phone, is_captain: participant.is_captain })),
+      payments: (mockStorage.payments as any[]).filter((payment) => payment.team_id === team.id).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))),
+    }));
+  }
+
+  async confirmCashPayment(orderId: string, confirmedBy: string, method: 'cash' | 'upi' = 'cash', reference?: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) return confirmOnSitePayment(this.connection.client, orderId, confirmedBy, method, reference);
+
+    const payment = mockStorage.payments.find((item: any) => item.order_id === orderId) as any;
+    if (!payment) throw new Error('Cash payment record was not found.');
+    if (payment.provider !== 'cash_on_site') throw new Error('Only on-site cash payments can be confirmed here.');
+    if (payment.status === 'success') return { success: true, duplicate: true, teamId: payment.team_id };
+    if (!['created', 'processing'].includes(payment.status)) throw new Error('This payment can no longer be confirmed.');
+    const team = mockStorage.teams.find((item: any) => item.id === payment.team_id) as any;
+    if (!team) throw new Error('Payment squad was not found.');
+    payment.status = 'success';
+    payment.payment_id = reference || `cash_received_${confirmedBy}`;
+    payment.collection_method = method;
+    payment.collection_reference = reference || null;
+    payment.verified_at = new Date().toISOString();
+    if (payment.upgrade_for_plan === 'team_pass_meals') {
+      team.registration_plan = 'team_pass_meals';
+      team.original_price = REGISTRATION_PLANS.team_pass_meals.price;
+      team.coupon_discount = 0;
+      team.amount_paid = REGISTRATION_PLANS.team_pass_meals.price;
+    } else {
+      if (team.status !== 'checked_in') team.status = 'confirmed';
+      team.amount_paid = payment.amount;
+    }
+    return { success: true, duplicate: false, teamId: payment.team_id, plan: payment.upgrade_for_plan };
+  }
+
+  async findPaymentCollection(query: string) {
+    this.connection.assertCanExecute();
+    const id = query.trim();
+    const isPublicId = /^VAYU\d{2}-SQ-\d+$/i.test(id);
+    const isUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+    if (!isPublicId && !isUuid) return null;
+    const pendingUpgrade = (payment: Record<string, unknown>) =>
+      payment.upgrade_for_plan === 'team_pass_meals' &&
+      (payment.status === 'created' || payment.status === 'processing');
+    const rankPayments = (first: Record<string, unknown>, second: Record<string, unknown>) =>
+      Number(pendingUpgrade(second)) - Number(pendingUpgrade(first)) ||
+      String(second.created_at ?? '').localeCompare(String(first.created_at ?? ''));
+
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client
+        .from('teams')
+        .select('id, public_id, team_name, captain_name, captain_phone, status, registration_plan, original_price, coupon_discount, amount_paid, payments(order_id, amount, status, provider, receipt, upgrade_for_plan, created_at)')
+        .eq(isPublicId ? 'public_id' : 'id', isPublicId ? id.toUpperCase() : id)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      data?.payments?.sort(rankPayments);
+      return data;
+    }
+    const team = mockStorage.teams.find((candidate) => isPublicId
+      ? candidate.public_id === id.toUpperCase()
+      : candidate.id === id.toLowerCase());
+    if (!team) return null;
+    const payments = mockStorage.payments.filter((payment) => payment.team_id === team.id).sort(rankPayments);
+    return {
+      id: team.id,
+      public_id: team.public_id,
+      team_name: team.team_name,
+      captain_name: team.captain_name,
+      captain_phone: team.captain_phone,
+      status: team.status,
+      registration_plan: team.registration_plan,
+      original_price: team.original_price,
+      amount_paid: team.amount_paid,
+      payments,
+    };
+  }
+
+  async markPaymentRefunded(orderId: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { error } = await this.connection.client
+        .from('payments')
+        .update({ status: 'refunded', updated_at: new Date().toISOString() })
+        .eq('order_id', orderId);
+      if (error) throw new Error(error.message);
+      return;
+    }
+    const pay = mockStorage.payments.find((p) => (p as any).order_id === orderId) as any;
+    if (pay) {
+      pay.status = 'refunded';
+    }
+  }
+
+  async markPaymentFailed(orderId: string): Promise<{
+    processed: boolean;
+    ignored: boolean;
+    attemptStatus: string;
+    paymentStatus: string;
+    currentStatus: string;
+    reason?: string;
+  }> {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data: payment, error: fetchErr } = await this.connection.client
+        .from('payments')
+        .select('status, team_id')
+        .eq('order_id', orderId)
+        .maybeSingle();
+
+      if (fetchErr) throw new Error(`Database error looking up payment: ${fetchErr.message}`);
+      if (!payment) throw new Error(`Payment order not found: ${orderId}`);
+
+      // If already succeeded or refunded, do not downgrade: stale failure event is safely ignored
+      if (payment.status === 'success' || payment.status === 'refunded') {
+        return {
+          processed: false,
+          ignored: true,
+          attemptStatus: 'failed',
+          paymentStatus: payment.status,
+          currentStatus: payment.status,
+          reason: 'stale_failure_ignored',
+        };
+      }
+
+      // In payment gateways, payment.failed indicates an individual failed attempt on an order.
+      // We update the order status to 'processing' to record the active attempt while keeping
+      // the order open for legitimate retries without prematurely triggering PostgreSQL terminal locking.
+      const { error: updateErr } = await this.connection.client
+        .from('payments')
+        .update({ status: 'processing', updated_at: new Date().toISOString() })
+        .eq('order_id', orderId)
+        .in('status', ['created', 'processing']);
+
+      if (updateErr) throw new Error(`Failed to update payment status: ${updateErr.message}`);
+
+      return {
+        processed: true,
+        ignored: false,
+        attemptStatus: 'failed',
+        paymentStatus: 'processing',
+        currentStatus: 'processing',
+      };
+    }
+
+    const pay = mockStorage.payments.find((p) => (p as any).order_id === orderId) as any;
+    if (!pay) throw new Error(`Payment order not found: ${orderId}`);
+
+    if (pay.status === 'success' || pay.status === 'refunded') {
+      return {
+        processed: false,
+        ignored: true,
+        attemptStatus: 'failed',
+        paymentStatus: pay.status,
+        currentStatus: pay.status,
+        reason: 'stale_failure_ignored',
+      };
+    }
+
+    pay.status = 'processing';
+    return {
+      processed: true,
+      ignored: false,
+      attemptStatus: 'failed',
+      paymentStatus: 'processing',
+      currentStatus: 'processing',
+    };
+  }
+
+  async markPaymentCancelled(orderId: string) {
+    return this.db.markPaymentFailed(orderId);
+  }
+}

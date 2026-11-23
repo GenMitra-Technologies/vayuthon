@@ -1,0 +1,695 @@
+import { readAllPages } from '../paged-query.ts';
+import { isInstitutionParticipant } from '../../../../shared/participant-affiliation.ts';
+import { createClient } from '@supabase/supabase-js';
+import type { DatabaseService } from '../supabase.ts';
+import type { DatabaseConnection } from './connection.ts';
+import { mockStorage } from './mock-storage.ts';
+
+export class AccountsService {
+  private readonly connection: Pick<DatabaseConnection, 'allowMock' | 'assertCanExecute' | 'client' | 'isLive' | 'publicSiteUrl' | 'serviceRoleKey' | 'supabaseAnonKey' | 'supabaseUrl'>;
+  private readonly db: Pick<
+    DatabaseService,
+    | 'getAmbassadorForAuthUser'
+    | 'getProfile'
+    | 'syncProfileToParticipant'
+  >;
+
+  constructor(
+    connection: AccountsService['connection'],
+    db: AccountsService['db'],
+  ) {
+    this.connection = connection;
+    this.db = db;
+  }
+
+  // ============================================================================
+  // Multi-Role & Auth Methods
+  // ============================================================================
+  async signUpUser(params: {
+    email: string;
+    password: string;
+    fullName: string;
+    role?: string;
+    phone?: string;
+    organization?: string;
+    spotRegistrationAuthorized?: boolean;
+    autoConfirm?: boolean;
+    shareWithSponsors?: boolean;
+    linkedinUrl?: string;
+    githubUrl?: string;
+  }) {
+    this.connection.assertCanExecute();
+    const cleanEmail = params.email.toLowerCase().trim();
+    const defaultRole = params.role || 'participant';
+
+    if (this.connection.isLive && this.connection.client) {
+      let authUser: any = null;
+      let session: any = null;
+
+      if (params.autoConfirm) {
+        // Staff provisioning or on-site spot registration: bypass confirmation
+        const { data, error } = await this.connection.client.auth.admin.createUser({
+          email: cleanEmail,
+          password: params.password,
+          email_confirm: true,
+          user_metadata: {
+            full_name: params.fullName,
+            role: defaultRole,
+            phone: params.phone,
+            organization: params.organization,
+            share_with_sponsors: false,
+            linkedin_url: params.linkedinUrl || null,
+            github_url: params.githubUrl || null,
+          },
+        });
+
+        if (error) {
+          if (error.message.includes('already registered') || error.message.includes('already exists')) {
+            throw new Error('User already registered with this email address.');
+          }
+          throw new Error(error.message);
+        }
+        authUser = data.user;
+      } else {
+        // Public registration: check for duplicate profile first
+        const { data: existingProfile } = await this.connection.client
+          .from('profiles')
+          .select('id')
+          .eq('email', cleanEmail)
+          .maybeSingle();
+
+        if (existingProfile) {
+          throw new Error('User already registered with this email address.');
+        }
+
+        // Use public auth signUp so Supabase triggers the branded confirmation email!
+        const authClient = createClient(this.connection.supabaseUrl, this.connection.supabaseAnonKey || this.connection.serviceRoleKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+
+        const redirectTo = `${this.connection.publicSiteUrl}/login#confirmation`;
+        const { data, error } = await authClient.auth.signUp({
+          email: cleanEmail,
+          password: params.password,
+          options: {
+            emailRedirectTo: redirectTo,
+            data: {
+              full_name: params.fullName,
+              role: defaultRole,
+              phone: params.phone,
+              organization: params.organization,
+              share_with_sponsors: false,
+              linkedin_url: params.linkedinUrl || null,
+              github_url: params.githubUrl || null,
+            },
+          },
+        });
+
+        if (error) {
+          if (error.message.includes('already registered') || error.message.includes('already exists')) {
+            throw new Error('User already registered with this email address.');
+          }
+          throw new Error(error.message);
+        }
+
+        if (data.user?.identities && data.user.identities.length === 0) {
+          throw new Error('User already registered with this email address.');
+        }
+
+        authUser = data.user;
+        session = data.session;
+      }
+
+      if (!authUser) throw new Error('User creation failed');
+
+      // 2. Ensure profile exists in public.profiles (service role bypasses RLS)
+      const { error: profileErr } = await this.connection.client
+        .from('profiles')
+        .upsert({
+          id: authUser.id,
+          email: cleanEmail,
+          full_name: params.fullName,
+          role: defaultRole,
+          phone: params.phone || null,
+          organization: params.organization || null,
+          spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
+          share_with_sponsors: false,
+          linkedin_url: params.linkedinUrl || null,
+          github_url: params.githubUrl || null,
+          updated_at: new Date().toISOString(),
+        });
+
+      if (profileErr) console.warn('[SupabaseService] Profile upsert warning:', profileErr.message);
+
+      // 3. Automatically link captain profile to teams matching email
+      await this.connection.client
+        .from('teams')
+        .update({ captain_user_id: authUser.id })
+        .eq('captain_email', cleanEmail)
+        .is('captain_user_id', null);
+
+      return {
+        user: {
+          id: authUser.id,
+          email: cleanEmail,
+          fullName: params.fullName,
+          role: defaultRole,
+        },
+        session: session,
+        emailConfirmationRequired: !authUser.email_confirmed_at && !session,
+      };
+    }
+
+    // Mock storage implementation
+    const existing = mockStorage.users.find((u: any) => u.email === cleanEmail);
+    if (existing) {
+      throw new Error('User already registered with this email address.');
+    }
+
+    const mockId = 'usr_' + Math.random().toString(36).substring(2, 12);
+    const mockUser = {
+      id: mockId,
+      email: cleanEmail,
+      password: params.password,
+      fullName: params.fullName,
+      role: defaultRole,
+      banned: false,
+      phone: params.phone || null,
+      organization: params.organization || null,
+      spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
+      created_at: new Date().toISOString(),
+    };
+    mockStorage.users.push(mockUser);
+    mockStorage.profiles.push({
+      id: mockId,
+      email: cleanEmail,
+      full_name: params.fullName,
+      role: defaultRole,
+      phone: params.phone || null,
+      organization: params.organization || null,
+      spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
+      share_with_sponsors: false,
+      linkedin_url: params.linkedinUrl || null,
+      github_url: params.githubUrl || null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+
+    // Auto-link captain in mock
+    mockStorage.teams.forEach((t: any) => {
+      if (t.captain_email === cleanEmail && !t.captain_user_id) {
+        t.captain_user_id = mockId;
+      }
+    });
+
+    return {
+      user: {
+        id: mockId,
+        email: cleanEmail,
+        fullName: params.fullName,
+        role: defaultRole,
+      },
+      session: {
+        access_token: `mock-jwt-${mockId}`,
+        token_type: 'bearer',
+        expires_in: 3600,
+      },
+    };
+  }
+
+  async signInUser(params: { email: string; password: string }) {
+    this.connection.assertCanExecute();
+    const cleanEmail = params.email.toLowerCase().trim();
+
+    if (this.connection.isLive && this.connection.client) {
+      // Use an isolated auth client to authenticate credentials so the main client retains pure service_role privileges
+      const authClient = createClient(this.connection.supabaseUrl, this.connection.supabaseAnonKey || this.connection.serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data, error } = await authClient.auth.signInWithPassword({
+        email: cleanEmail,
+        password: params.password,
+      });
+
+      if (error) throw new Error(error.message);
+      if (!data.user || !data.session) throw new Error('Authentication failed');
+
+      // Authentication and an application profile are separate concerns. Older
+      // accounts (or accounts created while a migration was unavailable) can
+      // have a valid Supabase session without a matching public profile. Do
+      // not turn that successful authentication into a misleading 401.
+      const profile = await this.getOrRestoreProfile(data.user);
+      let userRole = profile?.role || 'participant';
+      if (userRole === 'participant') {
+        const amb = await this.db.getAmbassadorForAuthUser(data.user.id);
+        if (amb && amb.status === 'approved') {
+          userRole = 'ambassador';
+        }
+      }
+
+      return {
+        user: {
+          id: data.user.id,
+          email: data.user.email,
+          fullName: profile?.full_name || data.user.user_metadata?.full_name || 'Builder',
+          // Roles only come from the server-managed profile. user_metadata is
+          // editable by the account owner and must never grant a staff role.
+          role: userRole,
+        },
+        session: data.session,
+      };
+    }
+
+    // Mock storage implementation
+    const user = mockStorage.users.find(
+      (u: any) => u.email === cleanEmail && u.password === params.password && !u.banned
+    ) as any;
+
+    if (!user) {
+      throw new Error('Invalid email or password.');
+    }
+
+    const profile = mockStorage.profiles.find((p: any) => p.id === user.id) as any;
+    let mockRole = profile?.role || user.role || 'participant';
+    if (mockRole === 'participant') {
+      const amb = mockStorage.ambassadors.find((a: any) => (a.auth_user_id === user.id || a.email?.toLowerCase() === cleanEmail) && a.status === 'approved');
+      if (amb) {
+        mockRole = 'ambassador';
+      }
+    }
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: profile?.full_name || user.fullName,
+        role: mockRole,
+      },
+      session: {
+        access_token: `mock-jwt-${user.id}`,
+        token_type: 'bearer',
+        expires_in: 3600,
+      },
+    };
+  }
+
+  async resendConfirmationEmail(email: string, redirectTo?: string) {
+    this.connection.assertCanExecute();
+    const cleanEmail = email.toLowerCase().trim();
+    const targetRedirect = redirectTo || `${this.connection.publicSiteUrl}/login#confirmation`;
+
+    if (this.connection.isLive && this.connection.client) {
+      const authClient = createClient(this.connection.supabaseUrl, this.connection.supabaseAnonKey || this.connection.serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { error } = await authClient.auth.resend({
+        type: 'signup',
+        email: cleanEmail,
+        options: {
+          emailRedirectTo: targetRedirect,
+        },
+      });
+      if (error) {
+        console.warn('[SupabaseService] resend confirmation error:', error.message);
+        throw new Error(error.message);
+      }
+      return { success: true };
+    }
+
+    return { success: true };
+  }
+
+  async requestPasswordReset(email: string, redirectTo?: string) {
+    this.connection.assertCanExecute();
+    const cleanEmail = email.toLowerCase().trim();
+    const targetRedirect = redirectTo || 'https://vayuthon.genmitra.com/login#recovery';
+
+    if (this.connection.isLive && this.connection.client) {
+      const { error } = await this.connection.client.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: targetRedirect,
+      });
+      if (error) {
+        console.warn('[SupabaseService] resetPasswordForEmail warning:', error.message);
+      }
+      return { success: true };
+    }
+
+    // Mock storage
+    const user = mockStorage.users.find((u: any) => u.email === cleanEmail);
+    return { success: true, simulated: Boolean(user) };
+  }
+
+  async updateUserPassword(userId: string, newPassword: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.auth.admin.updateUserById(userId, {
+        password: newPassword,
+      });
+      if (error) throw new Error(error.message);
+      return { success: true, user: data.user };
+    }
+
+    // Mock storage
+    const user = mockStorage.users.find((u: any) => u.id === userId);
+    if (!user) throw new Error('User not found');
+    user.password = newPassword;
+    return { success: true };
+  }
+
+  async getUserByToken(token: string) {
+    this.connection.assertCanExecute();
+    if (!token) return null;
+
+    // 1. Mock token parser (for local/dev session tokens)
+    if (!this.connection.isLive && this.connection.allowMock && token.startsWith('mock-jwt-')) {
+      const userId = token.replace('mock-jwt-', '');
+      const authUser = mockStorage.users.find((item: any) => item.id === userId) as any;
+      if (authUser?.banned) return null;
+      let profile = (mockStorage.profiles as any[])?.find((p: any) => p.id === userId);
+      if (!profile && this.connection.isLive && this.connection.client) {
+        try {
+          profile = await this.db.getProfile(userId);
+        } catch { }
+      }
+      if (profile) {
+        let userRole = profile.role || 'participant';
+        if (userRole === 'participant') {
+          const amb = mockStorage.ambassadors.find((a: any) => (a.auth_user_id === userId || a.email?.toLowerCase() === profile.email?.toLowerCase()) && a.status === 'approved');
+          if (amb) userRole = 'ambassador';
+        }
+        return {
+          id: profile.id,
+          email: profile.email,
+          fullName: profile.full_name || profile.fullName || 'Builder',
+          role: userRole,
+        };
+      }
+    }
+
+    // 2. Supabase Auth live JWT parser
+    if (this.connection.isLive && this.connection.client) {
+      const { data: { user }, error } = await this.connection.client.auth.getUser(token);
+      if (error && (!error.status || error.status === 429 || error.status >= 500)) throw error;
+      if (!error && user) {
+        const profile = await this.getOrRestoreProfile(user);
+        let userRole = profile?.role || 'participant';
+        if (userRole === 'participant') {
+          const amb = await this.db.getAmbassadorForAuthUser(user.id);
+          if (amb && amb.status === 'approved') userRole = 'ambassador';
+        }
+        return {
+          id: user.id,
+          email: user.email || '',
+          fullName: profile?.full_name || user.user_metadata?.full_name || 'Builder',
+          role: userRole,
+        };
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Returns a server-managed profile for an authenticated Supabase user.
+   * A missing profile must not invalidate an otherwise valid session: it is
+   * repaired when possible and otherwise receives the least-privileged role.
+   */
+  private async getOrRestoreProfile(user: any) {
+    if (!this.connection.client || !user?.id) return null;
+
+    try {
+      const profile = await this.db.getProfile(user.id);
+      if (profile) return profile;
+    } catch (error: any) {
+      console.error('[SupabaseService] Profile lookup after authentication failed:', error?.message || error);
+    }
+
+    const email = typeof user.email === 'string' ? user.email.toLowerCase().trim() : '';
+    if (!email) return null;
+
+    const fullName = typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()
+      ? user.user_metadata.full_name.trim()
+      : email.split('@')[0] || 'Builder';
+
+    // Check if this user is an approved ambassador before creating profile
+    let initialRole: 'participant' | 'ambassador' = 'participant';
+    try {
+      const { data: ambassador } = await this.connection.client
+        .from('ambassadors')
+        .select('id, status')
+        .ilike('email', email)
+        .eq('status', 'approved')
+        .maybeSingle();
+      if (ambassador) {
+        initialRole = 'ambassador';
+      }
+    } catch (ambassadorError) {
+      console.error('[SupabaseService] Ambassador check during profile restoration failed:', ambassadorError);
+      // Continue with default role if ambassador check fails
+    }
+
+    const { data, error } = await this.connection.client
+      .from('profiles')
+      .upsert(
+        {
+          id: user.id,
+          email,
+          full_name: fullName,
+          // Never copy a role from user_metadata: it is user-editable.
+          // Check ambassador status first to avoid creating participant profile for approved ambassadors
+          role: initialRole,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id', ignoreDuplicates: true }
+      )
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      console.error('[SupabaseService] Profile restoration after authentication failed:', error.message);
+      return null;
+    }
+
+    return data;
+  }
+
+  async getProfile(userId: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
+      if (error) throw new Error(`Database error fetching profile: ${error.message}`);
+      return data;
+    }
+    return mockStorage.profiles.find((p: any) => p.id === userId) || null;
+  }
+
+  async getProfileByEmail(email: string) {
+    this.connection.assertCanExecute();
+    const cleanEmail = email.toLowerCase().trim();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('profiles').select('*').eq('email', cleanEmail).maybeSingle();
+      if (error) throw new Error(`Database error fetching profile: ${error.message}`);
+      return data;
+    }
+    return mockStorage.profiles.find((p: any) => p.email?.toLowerCase() === cleanEmail) || null;
+  }
+
+  async updateProfile(userId: string, updates: Record<string, unknown>, userEmail?: string) {
+    this.connection.assertCanExecute();
+    const participantFields: Record<string, unknown> = {};
+    if ('full_name' in updates) participantFields.name = updates.full_name;
+    if ('phone' in updates) participantFields.phone = updates.phone;
+    if ('participant_status' in updates) participantFields.participant_status = updates.participant_status;
+    if ('college' in updates) participantFields.college = updates.college;
+    if ('college_id' in updates) participantFields.college_id = updates.college_id;
+    if ('degree' in updates) participantFields.degree = updates.degree;
+    if ('graduation_year' in updates) participantFields.graduation_year = updates.graduation_year;
+    if ('organization' in updates) participantFields.organization = updates.organization;
+    if ('job_role' in updates) participantFields.job_role = updates.job_role;
+    if ('future_plan' in updates) participantFields.future_plan = updates.future_plan;
+    if ('abroad_target_countries' in updates) participantFields.abroad_target_countries = updates.abroad_target_countries;
+    if ('abroad_target_intake' in updates) participantFields.abroad_target_intake = updates.abroad_target_intake;
+    if ('abroad_target_degree' in updates) participantFields.abroad_target_degree = updates.abroad_target_degree;
+    if ('resume_url' in updates) participantFields.resume_url = updates.resume_url;
+
+    if (this.connection.isLive && this.connection.client) {
+      let data: any = null;
+      let error: any = null;
+      const res = await this.connection.client
+        .from('profiles')
+        .update({ ...updates, updated_at: new Date().toISOString() })
+        .eq('id', userId)
+        .select()
+        .maybeSingle();
+
+      if (res.error && res.error.code === '42703') {
+        const safeProfileUpdates = { ...updates };
+        delete safeProfileUpdates.participant_status;
+        delete safeProfileUpdates.college;
+        delete safeProfileUpdates.college_id;
+        delete safeProfileUpdates.degree;
+        delete safeProfileUpdates.graduation_year;
+        delete safeProfileUpdates.job_role;
+        const fallbackRes = await this.connection.client
+          .from('profiles')
+          .update({ ...safeProfileUpdates, updated_at: new Date().toISOString() })
+          .eq('id', userId)
+          .select()
+          .maybeSingle();
+        data = fallbackRes.data;
+        error = fallbackRes.error;
+      } else {
+        data = res.data;
+        error = res.error;
+      }
+
+      if (error) throw new Error(`Database error updating profile: ${error.message}`);
+
+      const email = userEmail || data?.email;
+      if (email && Object.keys(participantFields).length > 0) {
+        await this.db.syncProfileToParticipant(email, participantFields).catch((err) =>
+          console.warn('[SupabaseService] Participant sync error:', err.message)
+        );
+      }
+
+      return data;
+    }
+    const profile = mockStorage.profiles.find((p: any) => p.id === userId) as any;
+    if (profile) {
+      Object.assign(profile, updates, { updated_at: new Date().toISOString() });
+    }
+    const email = userEmail || profile?.email;
+    if (email && Object.keys(participantFields).length > 0) {
+      await this.db.syncProfileToParticipant(email, participantFields);
+    }
+    return profile;
+  }
+
+  async syncProfileToParticipant(email: string, updates: Record<string, unknown>) {
+    this.connection.assertCanExecute();
+    const cleanEmail = email.toLowerCase().trim();
+    if (!cleanEmail) return;
+
+    if (this.connection.isLive && this.connection.client) {
+      const { error } = await this.connection.client
+        .from('participants')
+        .update(updates)
+        .eq('email', cleanEmail);
+      if (error) console.warn('[SupabaseService] Error syncing profile to participants:', error.message);
+      return;
+    }
+
+    for (const p of mockStorage.participants) {
+      if ((p as any).email?.toLowerCase().trim() === cleanEmail) {
+        Object.assign(p, updates);
+      }
+    }
+  }
+
+  async syncParticipantToProfile(participant: {
+    user_id?: string | null;
+    email?: string | null;
+    participant_status?: string | null;
+    college?: string | null;
+    college_id?: string | null;
+    degree?: string | null;
+    graduation_year?: number | null;
+    organization?: string | null;
+    job_role?: string | null;
+  }) {
+    this.connection.assertCanExecute();
+    const cleanEmail = String(participant.email || '').toLowerCase().trim();
+    const userId = participant.user_id || null;
+    if (!cleanEmail && !userId) return;
+
+    const status = String(participant.participant_status || 'student');
+    const academic = isInstitutionParticipant(status);
+    const college = academic ? String(participant.college || '').trim() : '';
+    const organization = academic
+      ? String(participant.college || participant.organization || '').trim()
+      : String(participant.organization || '').trim();
+    const profilePatch: Record<string, unknown> = {
+      participant_status: status,
+      college,
+      college_id: academic ? (participant.college_id || null) : null,
+      degree: academic ? String(participant.degree || '').trim() : '',
+      graduation_year: academic && participant.graduation_year != null ? Number(participant.graduation_year) : null,
+      organization,
+      job_role: academic ? '' : String(participant.job_role || '').trim(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (this.connection.isLive && this.connection.client) {
+      const targetFilter = userId ? this.connection.client.from('profiles').update(profilePatch).eq('id', userId) : this.connection.client.from('profiles').update(profilePatch).eq('email', cleanEmail);
+      const { error } = await targetFilter;
+      if (error && error.code === '42703') {
+        const fallbackPatch = { organization, updated_at: profilePatch.updated_at };
+        await (userId
+          ? this.connection.client.from('profiles').update(fallbackPatch).eq('id', userId)
+          : this.connection.client.from('profiles').update(fallbackPatch).eq('email', cleanEmail));
+      } else if (error) {
+        console.warn('[SupabaseService] Error syncing participant to profile:', error.message);
+      }
+      return;
+    }
+
+    const profile = mockStorage.profiles.find(
+      (item: any) => (userId && item.id === userId) || (cleanEmail && String(item.email || '').toLowerCase().trim() === cleanEmail)
+    ) as any;
+    if (profile) {
+      Object.assign(profile, profilePatch);
+    }
+  }
+
+  async listAllUsers() {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      return readAllPages<any>(async (from, to) => this.connection.client!
+        .from('profiles')
+        .select('id, email, full_name, role, phone, organization, created_at', from === 0 ? { count: 'exact' } : undefined)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to), 'profiles');
+    }
+    return mockStorage.profiles;
+  }
+
+  async getAdminUserOverview() {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, count, error } = await this.connection.client.from('profiles')
+        .select('id, email, full_name, role, created_at', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(4);
+      if (error) throw new Error(`Database error summarizing profiles: ${error.message}`);
+      return { users: data || [], totalUsers: count ?? 0 };
+    }
+    const profiles = [...mockStorage.profiles].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    return { users: profiles.slice(0, 4), totalUsers: profiles.length };
+  }
+
+  async updateUserRole(userId: string, newRole: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client
+        .from('profiles')
+        .update({ role: newRole, updated_at: new Date().toISOString() })
+        .eq('id', userId)
+        .select()
+        .single();
+      if (error) throw new Error(`Database error updating user role: ${error.message}`);
+      return data;
+    }
+    const profile = mockStorage.profiles.find((p: any) => p.id === userId) as any;
+    if (profile) {
+      profile.role = newRole;
+      profile.updated_at = new Date().toISOString();
+    }
+    return profile;
+  }
+}
