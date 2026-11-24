@@ -238,10 +238,10 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
       });
       const data = await res.json();
       if (data.success) {
-        setMsg({ type: 'success', text: `Status email resent successfully to ${amb.email}!` });
+        setMsg({ type: 'success', text: `Email resent successfully to ${amb.email}!` });
         loadData();
       } else {
-        setMsg({ type: 'error', text: `Resend failed: ${data.error || 'Delivery failed'}` });
+        setMsg({ type: 'error', text: `Resend failed: ${data.error || data.emailError || 'Delivery failed'}` });
         loadData();
       }
     } catch (err: any) {
@@ -875,14 +875,19 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
                                 <span style={{ color: '#DC2626', fontSize: '11px', fontWeight: 700 }} title={amb.email_error || 'Delivery failed'}>
                                   ⚠️ Failed
                                 </span>
-                                <button
-                                  type="button"
-                                  disabled={resendingId === amb.id}
-                                  onClick={() => handleResendEmail(amb)}
-                                  style={{ fontSize: '10px', padding: '1px 6px', background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '4px', color: '#B91C1C', cursor: 'pointer' }}
-                                >
-                                  {resendingId === amb.id ? 'Sending...' : 'Resend'}
-                                </button>
+                                {amb.email_error && (
+                                  <span style={{ color: '#991B1B', fontSize: '11px', overflowWrap: 'anywhere' }}>{amb.email_error}</span>
+                                )}
+                                {['pending', 'approved', 'rejected'].includes(amb.status) && (
+                                  <button
+                                    type="button"
+                                    disabled={resendingId === amb.id}
+                                    onClick={() => handleResendEmail(amb)}
+                                    style={{ fontSize: '10px', padding: '1px 6px', background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '4px', color: '#B91C1C', cursor: 'pointer' }}
+                                  >
+                                    {resendingId === amb.id ? 'Sending...' : 'Resend'}
+                                  </button>
+                                )}
                               </div>
                             )}
                             {(!amb.email_status || amb.email_status === 'pending') && (

@@ -2729,12 +2729,18 @@ adminRouter.post('/referrals/ambassadors/:id/resend-email', async (c) => {
     if (!amb) {
       return c.json({ success: false, error: 'Ambassador not found' }, 404);
     }
-    if (amb.status !== 'approved' && amb.status !== 'rejected') {
-      return c.json({ success: false, error: 'Email can only be resent for approved or rejected applications' }, 400);
-    }
-
-    let emailResult: { success: boolean; error?: string } = { success: false };
-    if (amb.status === 'approved') {
+    let emailResult: { success: boolean; error?: string };
+    if (amb.status === 'pending' && amb.email_status === 'failed') {
+      const config = await db.getEventConfig(amb.edition_slug || '2026');
+      if (config.ambassador_application_ack_enabled === false) {
+        return c.json({ success: false, error: 'Application acknowledgement emails are disabled.' }, 400);
+      }
+      emailResult = await reminder.sendAmbassadorApplicationAck({
+        email: amb.email,
+        name: amb.name,
+        type: amb.type,
+      });
+    } else if (amb.status === 'approved') {
       const config = await db.getEventConfig(amb.edition_slug || '2026').catch(() => null);
       const siteUrl = (c.env.PUBLIC_SITE_URL || 'https://vayuthon.genmitra.com').replace(/\/+$/, '');
       const provisioned = await db.provisionAmbassadorAuthAndGenerateSetupLink(id, `${siteUrl}/ambassadors/set-password`);
@@ -2755,6 +2761,8 @@ adminRouter.post('/referrals/ambassadors/:id/resend-email', async (c) => {
         notes: amb.notes,
         shareNotes: true,
       });
+    } else {
+      return c.json({ success: false, error: 'There is no eligible application email to resend.' }, 400);
     }
 
     const updated = await db.updateAmbassadorEmailStatus(

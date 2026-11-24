@@ -1029,6 +1029,32 @@ test('Item 4: Ambassador emails: ack on apply, approval with milestone & link, p
   const resendJson = await resendRes.json();
   assert.equal(resendJson.success, true);
   assert.equal(resendJson.emailStatus, 'sent');
+
+  const pending = await db.createAmbassadorApplication({
+    editionSlug: '2026',
+    name: 'Pending Retry Candidate',
+    email: 'pending.retry@example.com',
+    phone: '9876500004',
+    type: 'student_ambassador',
+  });
+  await db.updateAmbassadorEmailStatus(pending.id, 'failed', 'No email API key configured.');
+  const retryPending = (env) => adminRouter.fetch(
+    new Request(`http://localhost/referrals/ambassadors/${pending.id}/resend-email`, {
+      method: 'POST',
+      headers: adminHeaders,
+    }),
+    env,
+  );
+  const failedRetry = await retryPending(envNoEmail);
+  assert.equal(failedRetry.status, 502);
+  assert.equal((await failedRetry.json()).emailError, 'No email API key configured.');
+  const successfulRetry = await retryPending(envWithSimulated);
+  assert.equal(successfulRetry.status, 200);
+  assert.equal((await successfulRetry.json()).emailStatus, 'sent');
+  assert.equal((await db.getAmbassadorById(pending.id)).status, 'pending');
+  assert.ok(mockStorage.sentEmails.some((email) =>
+    email.recipient_email === pending.email && email.template_type === 'ambassador_application_ack'
+  ));
 });
 
 test('Item 5: End-to-end full flow: approve ambassador -> squad register with ref -> pay -> refund -> self-referral check', async () => {

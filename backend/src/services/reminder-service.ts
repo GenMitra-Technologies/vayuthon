@@ -169,8 +169,20 @@ export class ReminderService {
           const { messageId } = await response.json() as { messageId?: string };
           result = { success: true, id: messageId };
         } else {
-          console.error(`[ReminderService] Brevo delivery failed (HTTP ${response.status}).`);
-          result = { success: false, error: `Brevo HTTP ${response.status}` };
+          const details = await response.json().catch(() => null) as { message?: unknown } | null;
+          const message = typeof details?.message === 'string' ? details.message : '';
+          let error = `Brevo HTTP ${response.status}`;
+          if (response.status === 401 || response.status === 403) {
+            if (/unrecogni[sz]ed ip|unauthori[sz]ed ip|ip address.*(?:block|not authorized)/i.test(message)) {
+              error += ': Brevo blocked the Worker’s outbound IP. Check Brevo Authorized IPs.';
+            } else if (/key not found|invalid (?:api )?key|key.*(?:inactive|expired|disabled|invalid)/i.test(message)) {
+              error += ': Brevo rejected the API key. Check the Worker secret.';
+            } else if (/access denied for resource|permission/i.test(message)) {
+              error += ': Check the API key’s Transactional email permission in Brevo.';
+            }
+          }
+          console.error(`[ReminderService] ${error}`);
+          result = { success: false, error };
         }
       } catch {
         console.error('[ReminderService] Brevo delivery request failed.');

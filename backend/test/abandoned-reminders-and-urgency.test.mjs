@@ -694,3 +694,27 @@ test('ALLOW_SIMULATED_EMAILS is strictly ignored when environment is production'
   assert.equal(res.success, false, 'Simulated emails must be rejected in production environment');
   assert.match(res.error, /No email API key configured/i);
 });
+
+test('Brevo authentication errors give safe, actionable details', async (t) => {
+  const sender = new ReminderService({ ...env, EMAIL_PROVIDER: 'brevo', BREVO_API_KEY: 'test-key' });
+  const providerErrors = [
+    ['We have detected you are using an unrecognised IP address 192.0.2.7', /blocked the Worker’s outbound IP/],
+    ['Key not found', /rejected the API key/],
+    ['Access denied for resource', /Transactional email permission/],
+  ];
+  let message;
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ message }, { status: 401 }));
+  for (const [detail, expected] of providerErrors) {
+    message = detail;
+    const result = await sender.sendEmail({
+      to: 'brevo-test@example.com',
+      subject: 'Test',
+      text: 'Test',
+      html: '<p>Test</p>',
+      templateType: 'test',
+    });
+    assert.equal(result.success, false);
+    assert.match(result.error, expected);
+    assert.ok(!result.error.includes(detail));
+  }
+});
