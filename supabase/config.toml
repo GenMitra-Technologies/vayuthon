@@ -238,12 +238,12 @@ otp_expiry = 3600
 # Use a production-ready SMTP server
 # [auth.email.smtp]
 # enabled = true
-# host = "smtp.sendgrid.net"
+# host = "env(AUTH_SMTP_HOST)"
 # port = 587
-# user = "apikey"
-# pass = "env(SENDGRID_API_KEY)"
-# admin_email = "admin@email.com"
-# sender_name = "Admin"
+# user = "env(AUTH_SMTP_USER)"
+# pass = "env(AUTH_SMTP_PASS)"
+# admin_email = "vayuthonteam@genmitra.com"
+# sender_name = "VAYUTHON 2026"
 
 # Customized VAYUTHON Email Templates
 [auth.email.template.confirmation]

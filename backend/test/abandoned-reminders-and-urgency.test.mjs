@@ -462,6 +462,7 @@ test('If no email API key is configured, reminders_sent_count must NOT be increm
     ALLOW_SIMULATED_EMAILS: 'false',
     SENDGRID_API_KEY: undefined,
     RESEND_API_KEY: undefined,
+    BREVO_API_KEY: undefined,
   };
   const db = new DatabaseService(envNoKey);
   const oldConfig = { ...(await db.getEventConfig('2026')) };
@@ -678,6 +679,7 @@ test('ALLOW_SIMULATED_EMAILS is strictly ignored when environment is production'
     ALLOW_SIMULATED_EMAILS: 'true',
     SENDGRID_API_KEY: undefined,
     RESEND_API_KEY: undefined,
+    BREVO_API_KEY: undefined,
   };
   const reminderService = new ReminderService(envProd);
 

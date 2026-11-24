@@ -85,8 +85,14 @@ export class ReminderService {
 
     const isProduction = (this.env.ENVIRONMENT || '').toLowerCase() === 'production';
 
-    // 1. Dispatch via configured provider if live credentials present
-    if (this.env.SENDGRID_API_KEY) {
+    const configuredProvider = this.env.EMAIL_PROVIDER?.trim().toLowerCase();
+    const provider = configuredProvider || (
+      this.env.SENDGRID_API_KEY ? 'sendgrid' :
+        this.env.RESEND_API_KEY ? 'resend' :
+          this.env.BREVO_API_KEY ? 'brevo' : undefined
+    );
+
+    if (provider === 'sendgrid' && this.env.SENDGRID_API_KEY) {
       try {
         const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
           method: 'POST',
@@ -115,7 +121,7 @@ export class ReminderService {
         console.error('[ReminderService] SendGrid delivery exception:', err);
         result = { success: false, error: err.message };
       }
-    } else if (this.env.RESEND_API_KEY) {
+    } else if (provider === 'resend' && this.env.RESEND_API_KEY) {
       try {
         const response = await fetch('https://api.resend.com/emails', {
           method: 'POST',
@@ -143,11 +149,47 @@ export class ReminderService {
         console.error('[ReminderService] Resend delivery exception:', err);
         result = { success: false, error: err.message };
       }
+    } else if (provider === 'brevo' && this.env.BREVO_API_KEY) {
+      try {
+        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'api-key': this.env.BREVO_API_KEY,
+          },
+          body: JSON.stringify({
+            sender: { email: this.env.FROM_EMAIL || 'vayuthon@genmitra.com', name: EVENT_NAME },
+            to: [{ email: payload.to }],
+            subject: payload.subject,
+            ...(payload.html ? { htmlContent: payload.html } : { textContent: payload.text }),
+          }),
+        });
+        if (response.ok) {
+          const { messageId } = await response.json() as { messageId?: string };
+          result = { success: true, id: messageId };
+        } else {
+          console.error(`[ReminderService] Brevo delivery failed (HTTP ${response.status}).`);
+          result = { success: false, error: `Brevo HTTP ${response.status}` };
+        }
+      } catch {
+        console.error('[ReminderService] Brevo delivery request failed.');
+        result = { success: false, error: 'Brevo delivery request failed.' };
+      }
+    } else if (configuredProvider) {
+      const supported = ['brevo', 'resend', 'sendgrid'].includes(configuredProvider);
+      result = {
+        success: false,
+        error: supported
+          ? `Missing ${configuredProvider.toUpperCase()}_API_KEY`
+          : 'Unsupported EMAIL_PROVIDER. Use brevo, resend, or sendgrid.',
+      };
+      console.warn(`[ReminderService] Email delivery skipped: ${result.error}`);
     } else if (this.env.ALLOW_SIMULATED_EMAILS === 'true' && !isProduction) {
       console.log(`[ReminderService] Simulated delivery: ${payload.templateType}`);
       result = { success: true, id: 'simulated-id' };
     } else {
-      console.warn(`[ReminderService] Email delivery skipped: No email API key (RESEND_API_KEY or SENDGRID_API_KEY) configured${isProduction ? ' (simulated emails disallowed in production)' : ''}.`);
+      console.warn(`[ReminderService] Email delivery skipped: No email provider API key configured${isProduction ? ' (simulated emails disallowed in production)' : ''}.`);
       result = { success: false, error: 'No email API key configured.' };
     }
 

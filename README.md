@@ -169,8 +169,13 @@ node --test test/backend.test.mjs
 | `CASHFREE_APP_ID` | Cashfree Sandbox/Live App ID | `TEST...` |
 | `CASHFREE_SECRET_KEY` | Cashfree Sandbox/Live Secret Key | `cfsk_...` |
 | `CASHFREE_WEBHOOK_SECRET` | Cashfree Webhook HMAC secret | `...` |
+| `EMAIL_PROVIDER` | Application email provider (`brevo`, `resend`, or `sendgrid`) | `brevo` |
+| `BREVO_API_KEY`, `RESEND_API_KEY`, `SENDGRID_API_KEY` | Cloudflare Worker secret for the selected provider | Set the matching key |
+| `FROM_EMAIL` | Verified sender for application emails | `vayuthon@genmitra.com` |
 
 Razorpay checkout receives the publishable `RAZORPAY_KEY_ID` from the Worker when an order is created or resumed. Do not add the key secret or a separate Razorpay key to the frontend environment.
+
+To switch email providers, set `EMAIL_PROVIDER` and the matching API key in the Worker environment. Configure the same provider's SMTP credentials separately in Supabase Auth if both email flows should use it. Brevo's API key and SMTP key are separate credentials. When `EMAIL_PROVIDER` is unset, the Worker selects the first configured key in this order: SendGrid, Resend, Brevo.
 
 ---
 

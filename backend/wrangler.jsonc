@@ -73,7 +73,9 @@
         "CASHFREE_API_VERSION": "2023-08-01",
         "CONDUCT_SCORING_ENABLED": "true",
         "EDITION_SLUG": "2026",
+        "EMAIL_PROVIDER": "brevo",
         "ENVIRONMENT": "staging",
+        "FROM_EMAIL": "vayuthonteam@genmitra.com",
         "PUBLIC_SITE_URL": "https://vayuthon-v2-staging.pages.dev"
       },
       "ratelimits": [
@@ -119,7 +121,9 @@
       ],
       "vars": {
         "EDITION_SLUG": "2026",
+        "EMAIL_PROVIDER": "brevo",
         "ENVIRONMENT": "production",
+        "FROM_EMAIL": "vayuthonteam@genmitra.com",
         "ALLOW_SIMULATED_PAYMENTS": "false",
         "CONDUCT_SCORING_ENABLED": "true",
         "ALLOWED_ORIGINS": "https://vayuthon.genmitra.com",

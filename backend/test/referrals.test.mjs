@@ -993,6 +993,7 @@ test('Item 4: Ambassador emails: ack on apply, approval with milestone & link, p
     ALLOW_SIMULATED_EMAILS: 'false',
     SENDGRID_API_KEY: undefined,
     RESEND_API_KEY: undefined,
+    BREVO_API_KEY: undefined,
   };
   const failApp = await db.createAmbassadorApplication({
     editionSlug: '2026',
@@ -1143,14 +1144,16 @@ test('Milestone crossing records once, emails once, and remains in admin history
 });
 
 test('Approval provisions one Auth user, links it, and sends our approval email with a password setup link', async () => {
-  const env = { ...testEnv, RESEND_API_KEY: 'resend_test_key' };
+  const env = { ...testEnv, EMAIL_PROVIDER: 'brevo', BREVO_API_KEY: 'brevo_test_key', RESEND_API_KEY: 'unused_test_key' };
   const db = new DatabaseService(env);
   const ambassador = await db.createAmbassadorApplication({ name: 'New Auth Ambassador', email: 'new.auth.amb@example.com', phone: '9876500021', type: 'influencer' });
   const originalFetch = globalThis.fetch;
   let sentPayload;
-  globalThis.fetch = async (_url, options) => {
+  let sentRequest;
+  globalThis.fetch = async (url, options) => {
+    sentRequest = { url, headers: options.headers };
     sentPayload = JSON.parse(options.body);
-    return new Response(JSON.stringify({ id: 'resend-test-id' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ messageId: 'brevo-test-id' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
   let response;
   try {
@@ -1164,8 +1167,11 @@ test('Approval provisions one Auth user, links it, and sends our approval email 
   assert.equal(mockStorage.users.length, 1);
   const approvalEmails = mockStorage.sentEmails.filter((email) => email.template_type === 'ambassador_approval');
   assert.equal(approvalEmails.length, 1);
-  assert.match(sentPayload.text, /\/ambassadors\/set-password#access_token=mock-jwt-/);
-  assert.match(sentPayload.html, /Set your ambassador account password/);
+  assert.equal(sentRequest.url, 'https://api.brevo.com/v3/smtp/email');
+  assert.equal(sentRequest.headers['api-key'], 'brevo_test_key');
+  assert.deepEqual(sentPayload.to, [{ email: ambassador.email }]);
+  assert.match(sentPayload.htmlContent, /\/ambassadors\/set-password#access_token=mock-jwt-/);
+  assert.match(sentPayload.htmlContent, /Set your ambassador account password/);
   assert.doesNotMatch(JSON.stringify(payload), /access_token|password|setupLink/i);
   assert.equal(mockStorage.sentEmails.some((email) => email.template_type.startsWith('supabase_')), false);
 });
