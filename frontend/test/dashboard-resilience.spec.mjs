@@ -305,6 +305,7 @@ test('Admin grants Helpdesk from Users without loading the full user directory',
   await mockDashboard(page, (route, url) => {
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: admin } });
     if (url.pathname === '/api/admin/users') directoryRequests.push(url.href);
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: { success: true, teams: [], summary: {} } });
     if (url.pathname === accessPath && route.request().method() === 'PATCH') {
       expect(route.request().postDataJSON()).toEqual({ profileId: account.id, role: 'helpdesk', granted: true });
       account.grants = ['helpdesk'];
@@ -312,11 +313,15 @@ test('Admin grants Helpdesk from Users without loading the full user directory',
     return route.fulfill({ json: { success: true, account } });
   }, admin);
 
-  await page.goto(`${origin}/dashboard/#admin/users`);
+  await page.goto(`${origin}/dashboard/#admin`);
+  await page.getByRole('button', { name: 'Users', exact: true }).click();
   await page.getByRole('textbox', { name: 'Account email' }).fill(account.email);
   await page.getByRole('button', { name: 'Find account' }).click();
-  await page.getByRole('button', { name: 'Grant Helpdesk' }).click();
-  await expect(page.getByRole('button', { name: 'Revoke Helpdesk' })).toBeVisible();
+  await page.getByRole('button', { name: 'More actions for Staff Account' }).click();
+  await page.getByRole('menuitem', { name: 'Additional staff access' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Additional staff access' });
+  await dialog.getByRole('button', { name: 'Grant Helpdesk' }).click();
+  await expect(dialog.getByRole('button', { name: 'Revoke Helpdesk' })).toBeVisible();
   expect(directoryRequests).toEqual([]);
 });
 

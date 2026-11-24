@@ -18,6 +18,9 @@ export default function StaffRoleGrants({ token, target, onClose }: {
   onClose?: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsTrigger = useRef<HTMLButtonElement>(null);
+  const [grantTarget, setGrantTarget] = useState<StaffAccount | null>(null);
   const [email, setEmail] = useState('');
   const [account, setAccount] = useState<StaffAccount | null>(null);
   const [busy, setBusy] = useState(Boolean(target));
@@ -138,10 +141,47 @@ export default function StaffRoleGrants({ token, target, onClose }: {
   }
 
   return (
-    <section className="dash-card" aria-labelledby="staff-role-grants-title">
-      <h2 id="staff-role-grants-title">Additional staff access</h2>
+    <section className="dash-card" aria-labelledby="staff-account-lookup-title">
+      <h2 id="staff-account-lookup-title">Find a user</h2>
       {lookup}
-      {controls}
+      {busy && <p role="status">Finding account…</p>}
+      {error && <p role="alert">{error}</p>}
+      {account && (
+        <div className="helpdesk-message helpdesk-account-head">
+          <div>
+            <strong>{account.fullName}</strong>
+            <div>{account.email}</div>
+            <div>Primary role · {account.primaryRole}</div>
+          </div>
+          <div style={{ position: 'relative' }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setActionsOpen(false);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && actionsOpen) {
+                setActionsOpen(false);
+                actionsTrigger.current?.focus();
+              }
+            }}>
+            <button ref={actionsTrigger} type="button" className="admin-user-more" aria-haspopup="menu"
+              aria-expanded={actionsOpen} aria-label={`More actions for ${account.fullName}`}
+              onClick={() => setActionsOpen((open) => !open)}>⋮</button>
+            {actionsOpen && (
+              <div className="admin-user-role-menu" role="menu" aria-label="User actions"
+                style={{ position: 'absolute', right: 0 }}>
+                <button type="button" role="menuitem" onClick={() => {
+                  setActionsOpen(false);
+                  setGrantTarget(account);
+                }}>Additional staff access</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {grantTarget && <StaffRoleGrants token={token} target={grantTarget} onClose={() => {
+        setGrantTarget(null);
+        actionsTrigger.current?.focus();
+      }} />}
     </section>
   );
 }
