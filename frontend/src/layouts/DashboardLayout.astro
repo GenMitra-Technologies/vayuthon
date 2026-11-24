@@ -684,6 +684,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       if (headerTabIndicator) {
         const labels: Record<string, string> = {
           profile: '// MY PROFILE',
+          ambassador: '// AMBASSADOR',
           privacy: '// MY PRIVACY',
           squad: '// SQUAD OVERVIEW',
           team: '// TEAM DETAILS',
@@ -787,7 +788,6 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         let baseTab = rawHash.split(/[\/\?#&]/)[0];
         if (!rawHash || (!allowed.includes(baseTab) && !allowed.includes(rawHash))) {
           baseTab = defaultTab;
-          window.location.hash = defaultTab;
         } else {
           baseTab = allowed.includes(baseTab) ? baseTab : rawHash;
         }

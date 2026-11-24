@@ -39,43 +39,38 @@ export class AmbassadorsService {
     this.connection.assertCanExecute();
     if (!authUserId) return null;
     if (this.connection.isLive && this.connection.client) {
-      let { data, error } = await this.connection.client.from('ambassadors')
-        .select('id,edition_slug,name,type,college,referral_code,status,auth_user_id,email')
+      const profile = await this.db.getProfile(authUserId);
+      if (profile?.role === 'admin' || profile?.role === 'super_admin') return null;
+      const fields = 'id,edition_slug,name,type,college,referral_code,status,auth_user_id,email';
+      const { data, error } = await this.connection.client.from('ambassadors')
+        .select(fields)
         .eq('auth_user_id', authUserId).maybeSingle();
       if (error) throw new Error(error.message);
+      if (data || !profile?.email) return data;
 
-      // Self-heal / auto-link if unlinked but email matches
-      if (!data) {
-        const profile = await this.db.getProfile(authUserId);
-        if (profile?.email) {
-          const cleanEmail = profile.email.toLowerCase().trim();
-          const { data: matchedAmb, error: matchErr } = await this.connection.client.from('ambassadors')
-            .select('id,edition_slug,name,type,college,referral_code,status,auth_user_id,email')
-            .ilike('email', cleanEmail)
-            .is('auth_user_id', null)
-            .maybeSingle();
-          if (!matchErr && matchedAmb) {
-            await this.connection.client.from('ambassadors')
-              .update({ auth_user_id: authUserId, updated_at: new Date().toISOString() })
-              .eq('id', matchedAmb.id);
-            data = { ...matchedAmb, auth_user_id: authUserId };
-          }
-        }
-      }
+      const email = profile.email.toLowerCase().trim();
+      const { data: match, error: matchError } = await this.connection.client.from('ambassadors')
+        .select(fields)
+        .ilike('email', email)
+        .is('auth_user_id', null)
+        .maybeSingle();
+      if (matchError) throw new Error(matchError.message);
+      if (!match || match.email?.trim().toLowerCase() !== email) return null;
 
-      if (data) {
-        const profile = await this.db.getProfile(authUserId);
-        if (profile?.role === 'admin' || profile?.role === 'super_admin') return null;
-        if (profile && profile.role === 'participant' && data.status === 'approved') {
-          await this.connection.client.from('profiles').update({ role: 'ambassador', updated_at: new Date().toISOString() }).eq('id', authUserId);
-        }
-      }
-      return data;
+      const { data: linked, error: linkError } = await this.connection.client.from('ambassadors')
+        .update({ auth_user_id: authUserId, updated_at: new Date().toISOString() })
+        .eq('id', match.id)
+        .is('auth_user_id', null)
+        .select(fields)
+        .maybeSingle();
+      if (linkError) throw new Error(linkError.message);
+      return linked;
     }
 
+    const profile = mockStorage.profiles.find((item: any) => item.id === authUserId);
+    if (profile?.role === 'admin' || profile?.role === 'super_admin') return null;
     let ambassador = mockStorage.ambassadors.find((item: any) => item.auth_user_id === authUserId) || null;
     if (!ambassador) {
-      const profile = mockStorage.profiles.find((item: any) => item.id === authUserId);
       const profileEmail = typeof profile?.email === 'string' ? profile.email.toLowerCase() : '';
       if (profileEmail) {
         const matched = mockStorage.ambassadors.find((item: any) => item.email?.toLowerCase() === profileEmail && !item.auth_user_id);
@@ -84,11 +79,6 @@ export class AmbassadorsService {
           ambassador = matched;
         }
       }
-    }
-    const profile = mockStorage.profiles.find((item: any) => item.id === authUserId);
-    if (profile?.role === 'admin' || profile?.role === 'super_admin') return null;
-    if (ambassador && ambassador.status === 'approved' && profile && profile.role === 'participant') {
-      profile.role = 'ambassador';
     }
     return ambassador;
   }
@@ -149,6 +139,7 @@ export class AmbassadorsService {
         const { data, error } = await this.connection.client.auth.admin.createUser({
           email: ambassador.email,
           email_confirm: true,
+          app_metadata: { account_type: 'ambassador' },
           user_metadata: { full_name: ambassador.name },
         });
         if (error) {
@@ -167,9 +158,6 @@ export class AmbassadorsService {
       authUserId = authUser.id;
       const { error: linkError } = await this.connection.client.from('ambassadors').update({ auth_user_id: authUserId, updated_at: new Date().toISOString() }).eq('id', ambassadorId);
       if (linkError) throw new Error(linkError.message);
-      if (existingProfile?.role === 'participant') {
-        await this.connection.client.from('profiles').update({ role: 'ambassador', updated_at: new Date().toISOString() }).eq('id', authUserId);
-      }
       if (existingUser) return { setupLink: undefined, authUserId, existingUser };
       const { data, error } = await this.connection.client.auth.admin.generateLink({
         type: 'recovery',
@@ -192,9 +180,6 @@ export class AmbassadorsService {
       authUser = { id: `usr_${crypto.randomUUID()}`, email: ambassador.email.toLowerCase(), fullName: ambassador.name, role: 'ambassador', password: null, created_at: new Date().toISOString(), banned: false };
       mockStorage.users.push(authUser);
       mockStorage.profiles.push({ id: authUser.id, email: ambassador.email.toLowerCase(), full_name: ambassador.name, role: 'ambassador' });
-    } else if (profile?.role === 'participant') {
-      authUser.role = 'ambassador';
-      profile.role = 'ambassador';
     }
     authUserId = String((authUser as any).id);
     (ambassador as any).auth_user_id = authUserId;
@@ -266,9 +251,9 @@ export class AmbassadorsService {
     const authUserId = (ambassador as any)?.auth_user_id;
     if (!authUserId) return { success: true };
     const profile = await this.db.getProfile(authUserId);
-    const hasElevatedRole = Boolean(profile?.role && profile.role !== 'participant' && profile.role !== 'ambassador');
+    const hasBaseRole = Boolean(profile?.role && profile.role !== 'ambassador');
     const team = profile?.email ? await this.db.getTeamForUser(authUserId, profile.email, 'id').catch(() => null) : null;
-    const hasOtherRole = hasElevatedRole || Boolean(team);
+    const hasOtherRole = hasBaseRole || Boolean(team);
     const previouslyBannedByAmbassador = (ambassador as any).auth_access_banned_by_ambassador === true;
 
     if (this.connection.isLive && this.connection.client) {

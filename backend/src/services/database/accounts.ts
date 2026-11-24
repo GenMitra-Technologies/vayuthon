@@ -9,7 +9,6 @@ export class AccountsService {
   private readonly connection: Pick<DatabaseConnection, 'allowMock' | 'assertCanExecute' | 'client' | 'isLive' | 'publicSiteUrl' | 'serviceRoleKey' | 'supabaseAnonKey' | 'supabaseUrl'>;
   private readonly db: Pick<
     DatabaseService,
-    | 'getAmbassadorForAuthUser'
     | 'getProfile'
     | 'syncProfileToParticipant'
   >;
@@ -239,14 +238,6 @@ export class AccountsService {
       // have a valid Supabase session without a matching public profile. Do
       // not turn that successful authentication into a misleading 401.
       const profile = await this.getOrRestoreProfile(data.user);
-      let userRole = profile?.role || 'participant';
-      if (userRole === 'participant') {
-        const amb = await this.db.getAmbassadorForAuthUser(data.user.id);
-        if (amb && amb.status === 'approved') {
-          userRole = 'ambassador';
-        }
-      }
-
       return {
         user: {
           id: data.user.id,
@@ -254,7 +245,7 @@ export class AccountsService {
           fullName: profile?.full_name || data.user.user_metadata?.full_name || 'Builder',
           // Roles only come from the server-managed profile. user_metadata is
           // editable by the account owner and must never grant a staff role.
-          role: userRole,
+          role: profile?.role || 'participant',
         },
         session: data.session,
       };
@@ -270,20 +261,12 @@ export class AccountsService {
     }
 
     const profile = mockStorage.profiles.find((p: any) => p.id === user.id) as any;
-    let mockRole = profile?.role || user.role || 'participant';
-    if (mockRole === 'participant') {
-      const amb = mockStorage.ambassadors.find((a: any) => (a.auth_user_id === user.id || a.email?.toLowerCase() === cleanEmail) && a.status === 'approved');
-      if (amb) {
-        mockRole = 'ambassador';
-      }
-    }
-
     return {
       user: {
         id: user.id,
         email: user.email,
         fullName: profile?.full_name || user.fullName,
-        role: mockRole,
+        role: profile?.role || user.role || 'participant',
       },
       session: {
         access_token: `mock-jwt-${user.id}`,
@@ -372,16 +355,11 @@ export class AccountsService {
         } catch { }
       }
       if (profile) {
-        let userRole = profile.role || 'participant';
-        if (userRole === 'participant') {
-          const amb = mockStorage.ambassadors.find((a: any) => (a.auth_user_id === userId || a.email?.toLowerCase() === profile.email?.toLowerCase()) && a.status === 'approved');
-          if (amb) userRole = 'ambassador';
-        }
         return {
           id: profile.id,
           email: profile.email,
           fullName: profile.full_name || profile.fullName || 'Builder',
-          role: userRole,
+          role: profile?.role || 'participant',
         };
       }
     }
@@ -392,16 +370,11 @@ export class AccountsService {
       if (error && (!error.status || error.status === 429 || error.status >= 500)) throw error;
       if (!error && user) {
         const profile = await this.getOrRestoreProfile(user);
-        let userRole = profile?.role || 'participant';
-        if (userRole === 'participant') {
-          const amb = await this.db.getAmbassadorForAuthUser(user.id);
-          if (amb && amb.status === 'approved') userRole = 'ambassador';
-        }
         return {
           id: user.id,
           email: user.email || '',
           fullName: profile?.full_name || user.user_metadata?.full_name || 'Builder',
-          role: userRole,
+          role: profile?.role || 'participant',
         };
       }
     }
@@ -431,23 +404,6 @@ export class AccountsService {
       ? user.user_metadata.full_name.trim()
       : email.split('@')[0] || 'Builder';
 
-    // Check if this user is an approved ambassador before creating profile
-    let initialRole: 'participant' | 'ambassador' = 'participant';
-    try {
-      const { data: ambassador } = await this.connection.client
-        .from('ambassadors')
-        .select('id, status')
-        .ilike('email', email)
-        .eq('status', 'approved')
-        .maybeSingle();
-      if (ambassador) {
-        initialRole = 'ambassador';
-      }
-    } catch (ambassadorError) {
-      console.error('[SupabaseService] Ambassador check during profile restoration failed:', ambassadorError);
-      // Continue with default role if ambassador check fails
-    }
-
     const { data, error } = await this.connection.client
       .from('profiles')
       .upsert(
@@ -456,8 +412,7 @@ export class AccountsService {
           email,
           full_name: fullName,
           // Never copy a role from user_metadata: it is user-editable.
-          // Check ambassador status first to avoid creating participant profile for approved ambassadors
-          role: initialRole,
+          role: user.app_metadata?.account_type === 'ambassador' ? 'ambassador' : 'participant',
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'id', ignoreDuplicates: true }

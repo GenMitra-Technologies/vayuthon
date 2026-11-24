@@ -134,9 +134,9 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
         volunteer: '/dashboard#volunteer',
         onboarder: '/dashboard#onboarderOverview',
         coordinator: '/dashboard#coordinator',
-        captain: '/dashboard#squad',
-        participant: '/dashboard#squad',
-        ambassador: '/ambassadors/me',
+        captain: '/dashboard',
+        participant: '/dashboard',
+        ambassador: '/dashboard?workspace=ambassador',
       };
       const dest = getRequestedDestination() || roleDestinations[role] || '/dashboard#squad';
 

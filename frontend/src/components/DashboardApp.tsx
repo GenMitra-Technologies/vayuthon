@@ -1,3 +1,4 @@
+import AmbassadorDashboard from './ambassadors/AmbassadorDashboard';
 import { resolveApiBase } from '../utils/api-base';
 import { getDefaultTabForRole, isAdminRole, isTabAllowedForRole, parseDashboardHash } from './dashboard/dashboard-routing';
 import { readSubmissionArtifacts, validateSubmissionArtifacts, type SubmissionArtifacts } from '../../../shared/submission-paths';
@@ -84,6 +85,8 @@ export default function DashboardApp() {
   });
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
+  const [showAmbassador, setShowAmbassador] = useState(false);
+  const ambassadorWorkspaceRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [team, setTeam] = useState<TeamData | null>(null);
@@ -218,6 +221,10 @@ export default function DashboardApp() {
     };
 
     const handleHashChange = () => {
+      if (ambassadorWorkspaceRef.current && window.location.hash !== '#main-content' && window.location.hash) {
+        window.location.replace(`/dashboard${window.location.hash}`);
+        return;
+      }
       const currentRole = currentRoleRef.current;
       const parsed = parseDashboardHash(window.location.hash, currentRole);
       setActiveTab(parsed.tab);
@@ -264,7 +271,7 @@ export default function DashboardApp() {
     window.dispatchEvent(
       new CustomEvent('vayuthon:sync-dashboard', {
         detail: {
-          activeTab,
+          activeTab: showAmbassador ? 'ambassador' : activeTab,
           user,
           team,
           judgeCount: judgeAssignmentCount,
@@ -274,11 +281,11 @@ export default function DashboardApp() {
         },
       })
     );
-  }, [activeTab, user, team, deliberationActive, judgeAssignmentCount, mentorAssignmentCount, volunteerSummary.totalParticipants]);
+  }, [activeTab, user, team, deliberationActive, judgeAssignmentCount, mentorAssignmentCount, volunteerSummary.totalParticipants, showAmbassador]);
 
   // Deep-linkable hash synchronization for active tab and admin subviews
   useEffect(() => {
-    if (!user || !isTabAllowedForRole(user.role, activeTab)) return;
+    if (loading || showAmbassador || !user || !isTabAllowedForRole(user.role, activeTab)) return;
     let expectedHash = `#${activeTab}`;
     if (activeTab === 'admin') {
       expectedHash = adminSubView && adminSubView !== 'dashboard' ? `#admin/${adminSubView}` : '#admin';
@@ -287,12 +294,12 @@ export default function DashboardApp() {
     if (window.location.hash !== expectedHash) {
       window.location.hash = expectedHash.replace(/^#/, '');
     }
-  }, [activeTab, adminSubView, user?.role]);
+  }, [activeTab, adminSubView, user?.role, loading, showAmbassador]);
 
   // Guard: For builders, systematically constrain navigation based on squad registration and payment confirmation
   useEffect(() => {
     const isBuilder = user?.role === 'captain' || user?.role === 'participant';
-    if (!loading && isBuilder) {
+    if (!loading && !showAmbassador && isBuilder) {
       if (!team) {
         const allowedUnregisteredTabs: DashboardTab[] = ['squad', 'register', 'profile', 'privacy', 'eventFeedback', 'referrals'];
         if (!allowedUnregisteredTabs.includes(activeTab)) {
@@ -316,7 +323,7 @@ export default function DashboardApp() {
         }
       }
     }
-  }, [loading, team, activeTab, user?.role]);
+  }, [loading, team, activeTab, user?.role, showAmbassador]);
 
   const fetchMe = async (authToken: string) => {
     setLoading(true);
@@ -348,8 +355,29 @@ export default function DashboardApp() {
       setProfileCompletionLoading(false);
       localStorage.setItem('vayuthon_user', JSON.stringify(confirmedUser));
 
+      const params = new URLSearchParams(window.location.search);
+      const requestedWorkspace = params.get('workspace');
+      const preferenceKey = `vayuthon_workspace:${confirmedUser.id}`;
+      const canOpenAmbassador = confirmedUser.roles?.includes('ambassador') === true;
+      const requestedAmbassador = requestedWorkspace === 'ambassador'
+        || (!window.location.hash && !window.location.search
+          && (confirmedUser.role === 'ambassador' || localStorage.getItem(preferenceKey) === 'ambassador'));
+      const openAmbassador = canOpenAmbassador && requestedAmbassador;
+      ambassadorWorkspaceRef.current = openAmbassador;
+      setShowAmbassador(openAmbassador);
+      if (requestedWorkspace === 'ambassador' && !canOpenAmbassador) {
+        params.delete('workspace');
+        const query = params.toString();
+        window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
+      }
+      if ((confirmedUser.roles?.length ?? 0) > 1 && (requestedWorkspace || !window.location.hash)) {
+        localStorage.setItem(preferenceKey, openAmbassador ? 'ambassador' : confirmedUser.role);
+      }
+      if (openAmbassador) return;
+
       // Re-verify that current activeTab is permitted for this confirmed user role
       setActiveTab((prevTab) => {
+        if (!window.location.hash && params.get('action') !== 'register') return getDefaultTabForRole(confirmedUser.role);
         if (!isTabAllowedForRole(confirmedUser.role, prevTab)) {
           const properTab = getDefaultTabForRole(confirmedUser.role);
           window.location.hash = properTab;
@@ -481,15 +509,15 @@ export default function DashboardApp() {
   // payment, check-in pass, and submission records are requested only on their
   // dedicated screens.
   useEffect(() => {
-    if (!token || (user?.role !== 'captain' && user?.role !== 'participant')) return;
+    if (showAmbassador || !token || (user?.role !== 'captain' && user?.role !== 'participant')) return;
     const scope = activeTab === 'team' ? 'team' : activeTab === 'payment' ? 'payment' : activeTab === 'deliverables' ? 'submission' : activeTab === 'referrals' ? 'overview' : null;
     if (scope) fetchMyTeam(token, scope);
     if (activeTab === 'checkinPass') fetchCheckInPass(token);
-  }, [activeTab, token, user?.role]);
+  }, [activeTab, token, user?.role, showAmbassador]);
 
   useEffect(() => {
     setDeliberationActive(false);
-    if (!token || user?.role !== 'judge') return;
+    if (showAmbassador || !token || user?.role !== 'judge') return;
     let cancelled = false;
     const refreshDeliberation = async () => {
       try {
@@ -510,14 +538,14 @@ export default function DashboardApp() {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [apiBase, token, user?.role]);
+  }, [apiBase, token, user?.role, showAmbassador]);
 
   useEffect(() => {
-    if (!token) return;
+    if (showAmbassador || !token) return;
     if (activeTab === 'judgeQueue' && isTabAllowedForRole(user?.role, 'judgeQueue')) fetchJudgeTeams(token);
     if (activeTab === 'mentorTeams') fetchMentorTeams(token);
     if (activeTab === 'volunteerRoster' && volunteerParticipants.length === 0) fetchVolunteerRoster(token);
-  }, [activeTab, token, user?.role, volunteerParticipants.length]);
+  }, [activeTab, token, user?.role, volunteerParticipants.length, showAmbassador]);
 
   useEffect(() => {
     if (loading || sessionUnavailable || !token || !isAdminRole(user?.role) || activeTab !== 'admin') return;
@@ -828,8 +856,37 @@ export default function DashboardApp() {
     );
   }
 
+  const primaryRole = user?.role || 'participant';
+  const primaryWorkspace = primaryRole === 'captain' ? 'participant' : primaryRole;
+  const workspaceSwitcher = (user?.roles?.length ?? 0) > 1 ? (
+    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+      Workspace
+      <select
+        value={showAmbassador ? 'ambassador' : primaryWorkspace}
+        onChange={(event) => {
+          window.location.assign(event.target.value === 'ambassador'
+            ? '/dashboard?workspace=ambassador'
+            : `/dashboard?workspace=${primaryWorkspace}`);
+        }}
+      >
+        <option value={primaryWorkspace}>{primaryWorkspace.charAt(0).toUpperCase() + primaryWorkspace.slice(1)}</option>
+        <option value="ambassador">Ambassador</option>
+      </select>
+    </label>
+  ) : null;
+
+  if (showAmbassador) {
+    return (
+      <>
+        {workspaceSwitcher}
+        <AmbassadorDashboard onLogout={handleLogout} />
+      </>
+    );
+  }
+
   return (
     <div style={{ width: '100%', maxWidth: '100%' }}>
+      {workspaceSwitcher}
       {/* Alert Notification */}
       {statusMsg && (
         <div style={{

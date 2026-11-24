@@ -1581,3 +1581,29 @@ test('Approved ambassador login resolves role=ambassador and gains /api/ambassad
   const linkedRecord = await db.getAmbassadorById(unlinkedAmb.id);
   assert.equal(linkedRecord.auth_user_id, legacySignup.user.id);
 });
+
+test('Ambassador approval and suspension preserve an existing participant session', async () => {
+  const db = new DatabaseService(mockEnv);
+  const email = `participant_amb_${crypto.randomUUID()}@example.com`;
+  const { user } = await db.signUpUser({
+    email, password: 'ParticipantPass123!', fullName: 'Participant Ambassador', role: 'participant', autoConfirm: true,
+  });
+  const ambassador = await db.createAmbassadorApplication({
+    name: user.fullName, email, phone: '9876543210', type: 'student_ambassador', termsAccepted: true,
+  });
+  await db.provisionAmbassadorAuthAndGenerateSetupLink(ambassador.id, 'https://example.com/ambassadors/set-password');
+  await db.updateAmbassadorStatus(ambassador.id, 'approved');
+  const headers = { Authorization: `Bearer mock-jwt-${user.id}` };
+  const approved = await app.request('/api/auth/me', { headers }, mockEnv);
+  assert.equal(approved.status, 200);
+  const approvedUser = (await approved.json()).user;
+  assert.equal(approvedUser.role, 'participant');
+  assert.deepEqual(approvedUser.roles, ['participant', 'ambassador']);
+  assert.equal((await app.request('/api/ambassadors/me', { headers }, mockEnv)).status, 200);
+
+  await db.updateAmbassadorStatus(ambassador.id, 'suspended', { notes: 'Test suspension' });
+  const suspended = await app.request('/api/auth/me', { headers }, mockEnv);
+  assert.equal(suspended.status, 200);
+  assert.deepEqual((await suspended.json()).user.roles, ['participant']);
+  assert.equal((await app.request('/api/ambassadors/me', { headers }, mockEnv)).status, 403);
+});

@@ -222,3 +222,50 @@ test('table editing shows the conflicting squad before permitting a shared assig
     { tableNumber: 'A-12', allowDuplicate: true },
   ]);
 });
+
+test('participant switches to Ambassador and falls back when access is revoked', async ({ page }) => {
+  const participant = {
+    id: 'dual-role',
+    email: 'dual@example.test',
+    fullName: 'Dual Role',
+    role: 'participant',
+    profileComplete: true,
+  };
+  let approved = true;
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') {
+      return route.fulfill({ json: { success: true, user: {
+        ...participant,
+        roles: approved ? ['participant', 'ambassador'] : ['participant'],
+      } } });
+    }
+    if (url.pathname === '/api/ambassadors/me') {
+      return route.fulfill({ json: { success: true, dashboard: {
+        referralCode: 'AMB-EXAMPLE',
+        referralLink: 'https://example.test/register',
+        milestones: [],
+        paidCount: 0,
+      } } });
+    }
+    return route.fulfill({ json: { success: true } });
+  }, participant);
+
+  await page.goto(`${origin}/dashboard/#squad`);
+  const workspace = page.getByRole('combobox', { name: 'Workspace' });
+  const referralHeading = page.getByRole('heading', { name: 'Your referral dashboard' });
+  await expect(workspace).toHaveValue('participant');
+  await workspace.selectOption('ambassador');
+  await expect(referralHeading).toBeVisible();
+  await expect(page.getByText('AMB-EXAMPLE', { exact: true })).toBeVisible();
+  await page.goto(`${origin}/dashboard/`);
+  await expect(referralHeading).toBeVisible();
+  await workspace.selectOption('participant');
+  await expect(workspace).toHaveValue('participant');
+  await expect(referralHeading).toHaveCount(0);
+
+  approved = false;
+  await page.goto(`${origin}/dashboard/?workspace=ambassador`);
+  await expect(page).not.toHaveURL(/workspace=/);
+  await expect(workspace).toHaveCount(0);
+  await expect(referralHeading).toHaveCount(0);
+});

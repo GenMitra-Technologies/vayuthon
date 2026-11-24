@@ -313,6 +313,7 @@ authRouter.get('/me', requireAuth(), async (c) => {
       success: true,
       user: {
         ...user,
+        roles: [user.role],
         phone: '',
         organization: 'VAYUTHON Core Platform',
         jobRole: 'System Administrator',
@@ -379,10 +380,14 @@ authRouter.get('/me', requireAuth(), async (c) => {
   const profileComplete = requiredProfileFields.every(Boolean);
   const ambassadorRecord = await db.getAmbassadorForAuthUser(user.id).catch(() => null);
 
+  const roles: string[] = user.role === 'ambassador' ? [] : [user.role];
+  if (ambassadorRecord?.status === 'approved') roles.push('ambassador');
+
   return c.json({
     success: true,
     user: {
       ...user,
+      roles,
       profileComplete,
       ...(profile ? {
         phone: phone || profile.phone || '',

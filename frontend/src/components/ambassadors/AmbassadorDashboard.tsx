@@ -13,7 +13,7 @@ interface DashboardData {
   contestEndAt: string | null;
 }
 
-export default function AmbassadorDashboard() {
+export default function AmbassadorDashboard({ onLogout }: { onLogout: () => void }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -24,7 +24,7 @@ export default function AmbassadorDashboard() {
   useEffect(() => {
     const token = localStorage.getItem('vayuthon_token') || '';
     if (!token) {
-      window.location.replace('/login?redirect=/ambassadors/me');
+      window.location.replace('/login?redirect=%2Fdashboard%3Fworkspace%3Dambassador');
       return;
     }
     fetch(`${apiBase}/api/ambassadors/me`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
@@ -34,7 +34,7 @@ export default function AmbassadorDashboard() {
           if (response.status === 401) {
             localStorage.removeItem('vayuthon_token');
             localStorage.removeItem('vayuthon_user');
-            window.location.replace('/login?redirect=/ambassadors/me');
+            window.location.replace('/login?redirect=%2Fdashboard%3Fworkspace%3Dambassador');
             return;
           }
           if (response.status === 403) {
@@ -49,12 +49,6 @@ export default function AmbassadorDashboard() {
       .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, [apiBase]);
-
-  const logout = () => {
-    localStorage.removeItem('vayuthon_token');
-    localStorage.removeItem('vayuthon_user');
-    window.location.replace('/login?redirect=/ambassadors/me');
-  };
 
   const copyLink = async () => {
     if (!data?.referralLink) return;
@@ -74,9 +68,8 @@ export default function AmbassadorDashboard() {
         <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 30, margin: '8px 0' }}>Your referral dashboard</h1>
         <p style={{ color: '#64748B', margin: 0 }}>Track confirmed paid referrals and milestone progress.</p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
-          <a href="/dashboard#squad" style={{ border: '2px solid #0B0F19', borderRadius: 8, padding: '8px 14px', background: '#FF5500', color: '#FFFFFF', textDecoration: 'none', fontWeight: 800, fontSize: 13, boxShadow: '3px 3px 0 #0B0F19' }}>← Squad Dashboard</a>
           <a href="/dashboard#profile" style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '8px 12px', background: '#FFFFFF', color: '#0B0F19', textDecoration: 'none', fontWeight: 700, fontSize: 13 }}>My Profile</a>
-          <button type="button" onClick={logout} style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '8px 12px', background: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>Log out</button>
+          <button type="button" onClick={onLogout} style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '8px 12px', background: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>Log out</button>
         </div>
       </header>
       {loading ? <p role="status">Loading your dashboard…</p> : error || !data ? (

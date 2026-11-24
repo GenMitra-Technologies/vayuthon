@@ -5,6 +5,7 @@ export interface AuthUser {
   fullName: string;
   profileComplete?: boolean;
   role: 'super_admin' | 'admin' | 'judge' | 'mentor' | 'captain' | 'participant' | 'volunteer' | 'onboarder' | 'helpdesk' | 'coordinator' | 'ambassador';
+  roles?: AuthUser['role'][];
   phone?: string;
   organization?: string;
   bio?: string;
