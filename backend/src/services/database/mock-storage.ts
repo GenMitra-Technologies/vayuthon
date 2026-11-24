@@ -1,3 +1,4 @@
+import type { AdditionalStaffRole } from '../../../../shared/staff-roles.ts';
 import { REGISTRATION_PLANS } from '../../../../shared/registration-plans.ts';
 import { DEFAULT_REFERRAL_MILESTONES } from '../../../../shared/referrals.ts';
 import { type ConsentEvent, consentEvents } from '../consent.ts';
@@ -6,6 +7,8 @@ import type { EventFeedbackRecord } from '../../types/event-feedback.ts';
 // In-memory mock storage for local testing when Supabase keys are absent
 export const mockStorage = {
   ambassadors: [] as Array<Record<string, unknown>>,
+  staffRoleGrants: new Map<string, Set<AdditionalStaffRole>>(),
+  staffRoleGrantAudit: [] as Array<{ profileId: string; role: AdditionalStaffRole; granted: boolean; actorId: string; changedAt: string }>,
   ambassadorAuthAudit: [] as Array<Record<string, unknown>>,
   ambassadorPasswordResetRequests: new Map<string, number>(),
   ambassadorMilestoneEvents: [] as Array<Record<string, unknown>>,

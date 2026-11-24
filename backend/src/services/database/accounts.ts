@@ -1,3 +1,4 @@
+import type { AdditionalStaffRole } from '../../../../shared/staff-roles.ts';
 import { readAllPages } from '../paged-query.ts';
 import { isInstitutionParticipant } from '../../../../shared/participant-affiliation.ts';
 import { createClient } from '@supabase/supabase-js';
@@ -626,6 +627,46 @@ export class AccountsService {
     }
     const profiles = [...mockStorage.profiles].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     return { users: profiles.slice(0, 4), totalUsers: profiles.length };
+  }
+
+  async getStaffRoleGrants(profileId: string): Promise<AdditionalStaffRole[]> {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('staff_role_grants').select('role').eq('profile_id', profileId);
+      if (error) throw error;
+      return data.map(({ role }) => role);
+    }
+    return [...(mockStorage.staffRoleGrants.get(profileId) ?? [])];
+  }
+
+  async findStaffRoleAccount(email: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('profiles').select('id,email,full_name,role').eq('email', email).maybeSingle();
+      if (error) throw error;
+      return data;
+    }
+    return mockStorage.profiles.find((profile) => profile.email === email) ?? null;
+  }
+
+  async setStaffRoleGrant(profileId: string, role: AdditionalStaffRole, granted: boolean, actorId: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.rpc('set_staff_role_grant', {
+        p_profile_id: profileId, p_role: role, p_granted: granted, p_actor_id: actorId,
+      });
+      if (error) throw error;
+      return data === true;
+    }
+    const profile = mockStorage.profiles.find((item) => item.id === profileId);
+    if (!profile || ['admin', 'super_admin'].includes(String(profile.role)) || (granted && profile.role === role)) return false;
+    const grants = mockStorage.staffRoleGrants.get(profileId) ?? new Set<AdditionalStaffRole>();
+    if (grants.has(role) === granted) return true;
+    if (granted) grants.add(role);
+    else grants.delete(role);
+    mockStorage.staffRoleGrants.set(profileId, grants);
+    mockStorage.staffRoleGrantAudit.push({ profileId, role, granted, actorId, changedAt: new Date().toISOString() });
+    return true;
   }
 
   async updateUserRole(userId: string, newRole: string) {

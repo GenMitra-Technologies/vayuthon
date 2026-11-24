@@ -23,7 +23,7 @@ declare module 'hono' {
  * 1. Supabase Auth JWT / Mock Session tokens
  * 2. Static ADMIN_API_TOKEN (for automated CI/CD and break-glass admin ops)
  */
-export function requireAuth(allowedRoles?: AppRole[]) {
+export function requireAuth(allowedRoles?: AppRole[], { allowStaffGrants = false } = {}) {
   return async (c: Context<{ Bindings: Record<string, string> }>, next: Next) => {
     const authHeader = c.req.header('Authorization');
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -63,7 +63,16 @@ export function requireAuth(allowedRoles?: AppRole[]) {
     // 2. If user session is valid, enforce role-based access control (RBAC)
     if (user) {
       if (allowedRoles && allowedRoles.length > 0) {
-        if (!allowedRoles.includes(user.role)) {
+        let authorizedRole = allowedRoles.includes(user.role) ? user.role : undefined;
+        if (!authorizedRole && allowStaffGrants) {
+          try {
+            const grants = await db.getStaffRoleGrants(user.id);
+            authorizedRole = grants.find((role) => allowedRoles.includes(role));
+          } catch {
+            return c.json({ success: false, error: 'Unable to verify staff access.' }, 503);
+          }
+        }
+        if (!authorizedRole) {
           return c.json(
             {
               success: false,
@@ -72,10 +81,11 @@ export function requireAuth(allowedRoles?: AppRole[]) {
             403
           );
         }
+        c.set('role', authorizedRole);
+      } else {
+        c.set('role', user.role);
       }
-
       c.set('user', user);
-      c.set('role', user.role);
       return await next();
     }
 

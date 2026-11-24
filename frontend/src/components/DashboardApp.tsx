@@ -85,7 +85,9 @@ export default function DashboardApp() {
   });
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
-  const [showAmbassador, setShowAmbassador] = useState(false);
+  const [workspaceRole, setWorkspaceRole] = useState<AuthUser['role']>();
+  const primaryRoleRef = useRef<AuthUser['role'] | undefined>(undefined);
+  const showAmbassador = workspaceRole === 'ambassador';
   const ambassadorWorkspaceRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
@@ -126,7 +128,7 @@ export default function DashboardApp() {
           return parsed.adminSub;
         }
         const storedSub = localStorage.getItem('vayuthon_admin_subview') as AdminSubView | null;
-        if (storedSub && (storedSub !== 'users' || role === 'super_admin')) return storedSub;
+        if (storedSub) return storedSub;
       }
     } catch (e) { }
     return 'dashboard';
@@ -348,43 +350,41 @@ export default function DashboardApp() {
       }
       if (!res.ok) throw new Error('Unable to verify session');
       const data = await res.json();
-      const confirmedUser: AuthUser = data.user;
-      currentRoleRef.current = confirmedUser.role;
-      setUser(confirmedUser);
-      setProfileComplete(confirmedUser.profileComplete === true || confirmedUser.isSystemToken === true);
+      const account: AuthUser = data.user;
+      primaryRoleRef.current = account.role;
+      setProfileComplete(account.profileComplete === true || account.isSystemToken === true);
       setProfileCompletionLoading(false);
-      localStorage.setItem('vayuthon_user', JSON.stringify(confirmedUser));
+      localStorage.setItem('vayuthon_user', JSON.stringify(account));
 
       const params = new URLSearchParams(window.location.search);
       const requestedWorkspace = params.get('workspace');
-      const preferenceKey = `vayuthon_workspace:${confirmedUser.id}`;
-      const canOpenAmbassador = confirmedUser.roles?.includes('ambassador') === true;
-      const requestedAmbassador = requestedWorkspace === 'ambassador'
-        || (!window.location.hash && !window.location.search
-          && (confirmedUser.role === 'ambassador' || localStorage.getItem(preferenceKey) === 'ambassador'));
-      const openAmbassador = canOpenAmbassador && requestedAmbassador;
+      const preferenceKey = `vayuthon_workspace:${account.id}`;
+      const roles = account.roles ?? [account.role];
+      const bareDashboard = !window.location.hash && !window.location.search;
+      const candidate = requestedWorkspace || (bareDashboard ? localStorage.getItem(preferenceKey) : null);
+      const selectedRole = roles.find((role) => role === candidate) ?? account.role;
+      const openAmbassador = selectedRole === 'ambassador' && roles.includes('ambassador')
+        && (requestedWorkspace === 'ambassador' || bareDashboard);
+      const confirmedUser = { ...account, role: openAmbassador ? account.role : selectedRole };
+      currentRoleRef.current = confirmedUser.role;
+      setUser(confirmedUser);
       ambassadorWorkspaceRef.current = openAmbassador;
-      setShowAmbassador(openAmbassador);
-      if (requestedWorkspace === 'ambassador' && !canOpenAmbassador) {
+      setWorkspaceRole(openAmbassador ? 'ambassador' : selectedRole === 'ambassador' ? undefined : selectedRole);
+      if (requestedWorkspace && !roles.some((role) => role === requestedWorkspace)) {
         params.delete('workspace');
         const query = params.toString();
         window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
       }
-      if ((confirmedUser.roles?.length ?? 0) > 1 && (requestedWorkspace || !window.location.hash)) {
-        localStorage.setItem(preferenceKey, openAmbassador ? 'ambassador' : confirmedUser.role);
+      if (roles.length > 1 && (requestedWorkspace || bareDashboard)) {
+        localStorage.setItem(preferenceKey, selectedRole);
       }
       if (openAmbassador) return;
 
-      // Re-verify that current activeTab is permitted for this confirmed user role
-      setActiveTab((prevTab) => {
-        if (!window.location.hash && params.get('action') !== 'register') return getDefaultTabForRole(confirmedUser.role);
-        if (!isTabAllowedForRole(confirmedUser.role, prevTab)) {
-          const properTab = getDefaultTabForRole(confirmedUser.role);
-          window.location.hash = properTab;
-          return properTab;
-        }
-        return prevTab;
-      });
+      const { tab, adminSub } = parseDashboardHash(window.location.hash, confirmedUser.role);
+      const openRegistration = params.get('action') === 'register' && isTabAllowedForRole(confirmedUser.role, 'register');
+      const workspaceTab = isTabAllowedForRole(confirmedUser.role, tab) ? tab : getDefaultTabForRole(confirmedUser.role);
+      setActiveTab(openRegistration ? 'register' : workspaceTab);
+      if (adminSub && isAdminRole(confirmedUser.role)) setAdminSubView(adminSub);
 
       // Strictly query only role-authorized APIs
       if (confirmedUser.role === 'judge') {
@@ -397,9 +397,6 @@ export default function DashboardApp() {
         // Admin data sets are deliberately loaded only when their dedicated
         // workspace is opened; a dashboard visit must not download every
         // roster, payment, and profile in the edition.
-        if (confirmedUser.role !== 'super_admin') {
-          setAdminSubView((prevSub) => (prevSub === 'users' ? 'dashboard' : prevSub));
-        }
       } else if (confirmedUser.role === 'captain' || confirmedUser.role === 'participant') {
         // Event status only drives builder-only deliverables access. Avoid an
         // unnecessary public configuration request for every staff workspace.
@@ -856,21 +853,18 @@ export default function DashboardApp() {
     );
   }
 
-  const primaryRole = user?.role || 'participant';
-  const primaryWorkspace = primaryRole === 'captain' ? 'participant' : primaryRole;
   const workspaceSwitcher = (user?.roles?.length ?? 0) > 1 ? (
     <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
       Workspace
       <select
-        value={showAmbassador ? 'ambassador' : primaryWorkspace}
-        onChange={(event) => {
-          window.location.assign(event.target.value === 'ambassador'
-            ? '/dashboard?workspace=ambassador'
-            : `/dashboard?workspace=${primaryWorkspace}`);
-        }}
+        value={workspaceRole}
+        onChange={(event) => window.location.assign(`/dashboard?workspace=${event.target.value}`)}
       >
-        <option value={primaryWorkspace}>{primaryWorkspace.charAt(0).toUpperCase() + primaryWorkspace.slice(1)}</option>
-        <option value="ambassador">Ambassador</option>
+        {user?.roles?.map((role) => (
+          <option key={role} value={role}>
+            {role === 'captain' ? 'Participant' : role.charAt(0).toUpperCase() + role.slice(1).replace('_', ' ')}
+          </option>
+        ))}
       </select>
     </label>
   ) : null;
@@ -1025,15 +1019,15 @@ export default function DashboardApp() {
 
           {effectiveTab === 'profile' && (
             <ProfileWorkspace
-              user={user}
+              user={user && { ...user, role: primaryRoleRef.current ?? user.role }}
               apiBase={apiBase}
               token={token}
               coordinatorCapabilities={coordinatorCapabilities}
               onProfileUpdated={(updated) => {
                 setUser((prev) => {
-                  const next = prev ? { ...prev, ...updated } : prev;
+                  const next = prev ? { ...prev, ...updated, role: prev.role } : prev;
                   if (next && typeof window !== 'undefined') {
-                    localStorage.setItem('vayuthon_user', JSON.stringify(next));
+                    localStorage.setItem('vayuthon_user', JSON.stringify({ ...next, role: primaryRoleRef.current ?? next.role }));
                     window.dispatchEvent(new CustomEvent('vayuthon:sync-dashboard', { detail: { user: next } }));
                   }
                   return next;

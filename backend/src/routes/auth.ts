@@ -382,6 +382,18 @@ authRouter.get('/me', requireAuth(), async (c) => {
 
   const roles: string[] = user.role === 'ambassador' ? [] : [user.role];
   if (ambassadorRecord?.status === 'approved') roles.push('ambassador');
+  try {
+    for (const grant of await db.getStaffRoleGrants(user.id)) {
+      if (!roles.includes(grant)) roles.push(grant);
+    }
+  } catch (error: unknown) {
+    const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+    // Keep primary workspaces available while the staff-grants migration is pending.
+    if (code !== 'PGRST205' && code !== '42P01') {
+      console.error('[AuthRoute] Staff role grants lookup failed', typeof code === 'string' ? code : '');
+      return c.json({ success: false, error: 'Unable to verify staff access.' }, 503);
+    }
+  }
 
   return c.json({
     success: true,

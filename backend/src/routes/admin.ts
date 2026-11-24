@@ -1,3 +1,4 @@
+import { isAdditionalStaffRole } from '../../../shared/staff-roles.ts';
 import { adminConsentRouter } from './admin-consent.ts';
 import { registrationLimitError, capacityPercentFilled } from '../../../shared/registration-capacity.ts';
 import { conductRouter } from './conduct.ts';
@@ -748,6 +749,36 @@ adminRouter.get('/export/sponsor-talent/csv', async (c) => {
     'Content-Disposition': 'attachment; filename="vayuthon_2026_talent_directory.csv"',
     'Cache-Control': 'no-store, no-cache, must-revalidate',
   });
+});
+
+adminRouter.get('/staff-role-grants', async (c) => {
+  const email = c.req.query('email')?.trim().toLowerCase();
+  if (!email || !email.includes('@') || email.length > 254) {
+    return c.json({ success: false, error: 'Enter the account email address.' }, 400);
+  }
+  const db = new DatabaseService(c.env);
+  const account = await db.findStaffRoleAccount(email);
+  if (!account || account.role === 'admin' || account.role === 'super_admin') {
+    return c.json({ success: false, error: 'No eligible account found.' }, 404);
+  }
+  const roles = await db.getStaffRoleGrants(account.id);
+  c.header('Cache-Control', 'no-store');
+  return c.json({ success: true, account: {
+    id: account.id, email: account.email, fullName: account.full_name, primaryRole: account.role, grants: roles,
+  } });
+});
+
+adminRouter.patch('/staff-role-grants', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (typeof body?.profileId !== 'string' || !/^[a-z0-9_-]{1,64}$/i.test(body.profileId)
+    || !isAdditionalStaffRole(body.role) || typeof body.granted !== 'boolean') {
+    return c.json({ success: false, error: 'Choose an account and a supported staff role.' }, 400);
+  }
+  const db = new DatabaseService(c.env);
+  if (!await db.setStaffRoleGrant(body.profileId, body.role, body.granted, c.get('user').id)) {
+    return c.json({ success: false, error: 'That role grant cannot be changed for this account.' }, 409);
+  }
+  return c.json({ success: true });
 });
 
 /**

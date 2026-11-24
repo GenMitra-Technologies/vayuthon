@@ -7,7 +7,7 @@ import { getRegistrationPlan } from '../../../shared/registration-plans.ts';
 import { dispatchConfirmationEmailSafe } from './payments.ts';
 
 export const helpdeskRouter = new Hono<{ Bindings: Record<string, string> }>();
-const staffOnly = requireAuth(['helpdesk', 'admin', 'super_admin']);
+const staffOnly = requireAuth(['helpdesk', 'admin', 'super_admin'], { allowStaffGrants: true });
 
 helpdeskRouter.get('/payment-options', staffOnly, async (c) => {
   try {

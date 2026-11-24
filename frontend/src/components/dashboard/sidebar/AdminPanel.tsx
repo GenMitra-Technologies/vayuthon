@@ -1,5 +1,6 @@
+import StaffRoleGrants from './StaffRoleGrants';
 import { resolveApiBase } from '../../../utils/api-base';
-import React, { useEffect, useState, lazy } from 'react';
+import React, { useEffect, useRef, useState, lazy } from 'react';
 import { createPortal } from 'react-dom';
 import type { AdminSubView, AuthUser, AdminRegistrationSummary } from '../types';
 
@@ -134,6 +135,8 @@ export default function AdminPanel({
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [openUserRoleMenu, setOpenUserRoleMenu] = useState<string | null>(null);
   const [userRoleMenuPosition, setUserRoleMenuPosition] = useState({ top: 0, left: 0 });
+  const userActionsTrigger = useRef<HTMLButtonElement>(null);
+  const [staffGrantTarget, setStaffGrantTarget] = useState<{ id: string; email: string } | null>(null);
   const [roleDialogUser, setRoleDialogUser] = useState<any | null>(null);
   const [roleDialogSelection, setRoleDialogSelection] = useState('');
   const [collapsedUserTeams, setCollapsedUserTeams] = useState<Set<string>>(() => new Set());
@@ -183,7 +186,8 @@ export default function AdminPanel({
     if (openUserRoleMenu === userId) { setOpenUserRoleMenu(null); return; }
     const rect = event.currentTarget.getBoundingClientRect();
     const menuWidth = 174;
-    const menuHeight = 48;
+    const menuHeight = 76;
+    userActionsTrigger.current = event.currentTarget;
     const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
     const top = rect.bottom + menuHeight + 8 <= window.innerHeight ? rect.bottom + 5 : Math.max(8, rect.top - menuHeight - 5);
     setUserRoleMenuPosition({ top, left });
@@ -479,7 +483,7 @@ export default function AdminPanel({
     users: {
       tag: 'USER ACCOUNTS',
       title: 'Users & Permissions',
-      subtitle: 'View registered users and assign roles like judge, mentor, or volunteer.',
+      subtitle: isSuperAdmin ? 'Manage accounts and their roles.' : 'Grant or revoke Volunteer and Helpdesk access by account email.',
       showExport: false,
     },
     visitors: {
@@ -1506,34 +1510,7 @@ export default function AdminPanel({
       {/* ============================================================== */}
       {/* SUB-VIEW 2: USER PRIVILEGES & ROLE AUTHORITY                  */}
       {/* ============================================================== */}
-      {activeSubView === 'users' && !isSuperAdmin && (
-        <div style={{
-          background: '#FFFFFF',
-          border: '1px solid #CBD5E1',
-          borderRadius: '12px',
-          padding: '24px',
-          boxShadow: '3px 3px 0 #0B0F19',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-          alignItems: 'flex-start',
-        }}>
-          <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '16px', fontWeight: 800, color: '#0B0F19' }}>
-            Access Restricted
-          </div>
-          <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>
-            Super Admin access required to manage users.
-          </p>
-          <button
-            type="button"
-            className="btn-builder"
-            onClick={() => setActiveSubView('dashboard')}
-            style={{ padding: '8px 14px', cursor: 'pointer' }}
-          >
-            Back to Dashboard
-          </button>
-        </div>
-      )}
+      {activeSubView === 'users' && !isSuperAdmin && token && <StaffRoleGrants token={token} />}
       {activeSubView === 'users' && isSuperAdmin && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {/* User Filter Bar */}
@@ -1723,8 +1700,19 @@ export default function AdminPanel({
             if (user) { setRoleDialogUser(user); setRoleDialogSelection(user.role); }
             setOpenUserRoleMenu(null);
           }}><span>Change role</span><span aria-hidden="true">›</span></button>
+          {token && adminUsers.some((user) => user.id === openUserRoleMenu && user.email && !['admin', 'super_admin'].includes(user.role)) && (
+            <button type="button" role="menuitem" onClick={() => {
+              const user = adminUsers.find((candidate) => candidate.id === openUserRoleMenu);
+              if (user) setStaffGrantTarget({ id: user.id, email: user.email });
+              setOpenUserRoleMenu(null);
+            }}><span>Additional staff access</span><span aria-hidden="true">›</span></button>
+          )}
         </div>,
         document.body,
+      )}
+
+      {activeSubView === 'users' && token && staffGrantTarget && (
+        <StaffRoleGrants token={token} target={staffGrantTarget} onClose={() => { setStaffGrantTarget(null); userActionsTrigger.current?.focus(); }} />
       )}
 
       {roleDialogUser && <div className="admin-role-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setRoleDialogUser(null); }}>

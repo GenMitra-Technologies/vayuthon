@@ -3,12 +3,14 @@ import { seedRoundFixture } from './helpers/jury-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
-import { DatabaseService } from '../src/services/supabase.ts';
+import worker from '../src/index.ts';
+import { DatabaseService, mockStorage } from '../src/services/supabase.ts';
 import { authRouter } from '../src/routes/auth.ts';
 import { squadRouter } from '../src/routes/squad.ts';
 import { judgeRouter } from '../src/routes/judge.ts';
 import { mentorRouter } from '../src/routes/mentor.ts';
 import { adminRouter } from '../src/routes/admin.ts';
+import { helpdeskRouter } from '../src/routes/helpdesk.ts';
 import { volunteerRouter } from '../src/routes/volunteer.ts';
 import { coordinatorRouter } from '../src/routes/coordinator.ts';
 import { onboarderRouter } from '../src/routes/onboarder.ts';
@@ -31,6 +33,7 @@ app.route('/api/squad', squadRouter);
 app.route('/api/judge', judgeRouter);
 app.route('/api/mentor', mentorRouter);
 app.route('/api/volunteer', volunteerRouter);
+app.route('/api/helpdesk', helpdeskRouter);
 app.route('/api/coordinator', coordinatorRouter);
 app.route('/api/onboarder', onboarderRouter);
 app.route('/api/admin', adminRouter);
@@ -1606,4 +1609,91 @@ test('Ambassador approval and suspension preserve an existing participant sessio
   assert.equal(suspended.status, 200);
   assert.deepEqual((await suspended.json()).user.roles, ['participant']);
   assert.equal((await app.request('/api/ambassadors/me', { headers }, mockEnv)).status, 403);
+});
+
+test('Admin can grant and revoke Volunteer and Helpdesk independently with an audit trail', async () => {
+  const db = new DatabaseService(mockEnv);
+  const createAccount = async (role) => (await db.signUpUser({
+    email: `${crypto.randomUUID()}@example.com`,
+    password: 'StaffRoles-Test123!',
+    fullName: 'Role grant test',
+    autoConfirm: true,
+    role,
+  })).user;
+
+  const admin = await createAccount('admin');
+  const staff = await createAccount('participant');
+  const auth = (user) => ({ Authorization: `Bearer mock-jwt-${user.id}` });
+  const request = (path, user = staff) => app.request(path, { headers: auth(user) }, mockEnv);
+  const grantsPath = '/api/admin/staff-role-grants';
+  const change = (role, granted, actor = admin, subject = staff) => app.request(grantsPath, {
+    method: 'PATCH', headers: { ...auth(actor), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profileId: subject.id, role, granted }),
+  }, mockEnv);
+
+  assert.equal((await request(`${grantsPath}?email=${encodeURIComponent(staff.email)}`)).status, 403);
+  const lookup = await request(`${grantsPath}?email=${encodeURIComponent(staff.email)}`, admin);
+  assert.deepEqual((await lookup.json()).account.grants, []);
+  assert.equal((await change('super_admin', true)).status, 400);
+  assert.equal((await change('helpdesk', true, admin, admin)).status, 409);
+  assert.equal((await change('helpdesk', true, staff)).status, 403);
+  assert.equal((await request('/api/helpdesk/payment-options')).status, 403);
+  assert.equal((await request('/api/volunteer/roster')).status, 403);
+
+  assert.equal((await change('volunteer', true)).status, 200);
+  assert.equal((await change('helpdesk', true)).status, 200);
+  assert.equal((await change('helpdesk', true)).status, 200);
+  assert.equal((await request('/api/helpdesk/payment-options')).status, 200);
+  assert.equal((await request('/api/volunteer/roster')).status, 200);
+  const me = (await (await request('/api/auth/me')).json()).user;
+  assert.equal(me.role, 'participant');
+  assert.deepEqual(new Set(me.roles), new Set(['participant', 'volunteer', 'helpdesk']));
+  assert.equal((await request('/api/admin/users')).status, 403);
+
+  assert.equal((await change('helpdesk', false)).status, 200);
+  assert.equal((await request('/api/helpdesk/payment-options')).status, 403);
+  assert.equal((await request('/api/volunteer/roster')).status, 200);
+  assert.deepEqual((await (await request('/api/auth/me')).json()).user.roles, ['participant', 'volunteer']);
+
+  assert.deepEqual(
+    mockStorage.staffRoleGrantAudit.filter((entry) => entry.profileId === staff.id)
+      .map(({ role, granted, actorId }) => ({ role, granted, actorId })),
+    [
+      { role: 'volunteer', granted: true, actorId: admin.id },
+      { role: 'helpdesk', granted: true, actorId: admin.id },
+      { role: 'helpdesk', granted: false, actorId: admin.id },
+    ],
+  );
+});
+
+
+test('Worker keeps CORS and primary dashboard access when the grants table is missing', async (t) => {
+  const db = new DatabaseService(mockEnv);
+  const { user } = await db.signUpUser({
+    email: `rollout_${crypto.randomUUID()}@example.com`,
+    password: 'StaffRolloutTest123!',
+    fullName: 'Staff Rollout Test',
+    role: 'admin',
+    autoConfirm: true,
+  });
+  const origin = 'http://localhost:4321';
+  const headers = { Origin: origin, Authorization: `Bearer mock-jwt-${user.id}` };
+  let code = 'PGRST205';
+  t.mock.method(DatabaseService.prototype, 'getStaffRoleGrants', async () => {
+    throw { code, message: 'Database request failed' };
+  });
+  const session = () => worker.request('/api/auth/me', { headers }, mockEnv);
+
+  for (code of ['PGRST205', '42P01']) {
+    const response = await session();
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('access-control-allow-origin'), origin);
+    assert.deepEqual((await response.json()).user.roles, ['admin']);
+  }
+
+  code = '42501';
+  const failure = await session();
+  assert.equal(failure.status, 503);
+  assert.equal(failure.headers.get('access-control-allow-origin'), origin);
+  assert.equal((await failure.json()).error, 'Unable to verify staff access.');
 });

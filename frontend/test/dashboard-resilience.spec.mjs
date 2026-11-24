@@ -269,3 +269,84 @@ test('participant switches to Ambassador and falls back when access is revoked',
   await expect(workspace).toHaveCount(0);
   await expect(referralHeading).toHaveCount(0);
 });
+
+test('Volunteer can switch to granted Helpdesk and loses it after revocation', async ({ page }) => {
+  const volunteer = { id: 'volunteer-helpdesk', email: 'staff@example.test', fullName: 'Event Staff', role: 'volunteer', profileComplete: true };
+  let helpdeskGranted = true;
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') {
+      return route.fulfill({ json: {
+        success: true, user: { ...volunteer, roles: helpdeskGranted ? ['volunteer', 'helpdesk'] : ['volunteer'] },
+      } });
+    }
+    return route.fulfill({ json: { success: true, gateways: [] } });
+  }, volunteer);
+
+  await page.goto(`${origin}/dashboard/#volunteer`);
+  const workspace = page.getByRole('combobox', { name: 'Workspace' });
+  await expect(workspace).toHaveValue('volunteer');
+  await workspace.selectOption('helpdesk');
+  await expect(page.getByRole('textbox', { name: 'Search squad accounts' })).toBeVisible();
+  await page.goto(`${origin}/dashboard/`);
+  await expect(workspace).toHaveValue('helpdesk');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vayuthon_user')).role)).toBe('volunteer');
+
+  helpdeskGranted = false;
+  await page.goto(`${origin}/dashboard/?workspace=helpdesk`);
+  await expect(page.getByRole('heading', { name: 'Arrival desk overview' })).toBeVisible();
+  await expect(workspace).toHaveCount(0);
+});
+
+test('Admin grants Helpdesk from Users without loading the full user directory', async ({ page }) => {
+  const admin = { ...user, role: 'admin' };
+  const accessPath = '/api/admin/staff-role-grants';
+  const account = { id: 'staff', email: 'staff@example.test', fullName: 'Staff Account', primaryRole: 'volunteer', grants: [] };
+  const directoryRequests = [];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: admin } });
+    if (url.pathname === '/api/admin/users') directoryRequests.push(url.href);
+    if (url.pathname === accessPath && route.request().method() === 'PATCH') {
+      expect(route.request().postDataJSON()).toEqual({ profileId: account.id, role: 'helpdesk', granted: true });
+      account.grants = ['helpdesk'];
+    }
+    return route.fulfill({ json: { success: true, account } });
+  }, admin);
+
+  await page.goto(`${origin}/dashboard/#admin/users`);
+  await page.getByRole('textbox', { name: 'Account email' }).fill(account.email);
+  await page.getByRole('button', { name: 'Find account' }).click();
+  await page.getByRole('button', { name: 'Grant Helpdesk' }).click();
+  await expect(page.getByRole('button', { name: 'Revoke Helpdesk' })).toBeVisible();
+  expect(directoryRequests).toEqual([]);
+});
+
+test('Super Admin grants staff access directly from the selected user’s Actions menu', async ({ page }) => {
+  const account = { id: 'staff', email: 'staff@example.test', fullName: 'Staff Account', primaryRole: 'volunteer', grants: [] };
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/users') {
+      return route.fulfill({ json: { success: true, users: [{ ...account, role: account.primaryRole }] } });
+    }
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: { success: true, teams: [] } });
+    if (url.pathname === '/api/admin/staff-role-grants') {
+      if (route.request().method() === 'PATCH') {
+        expect(route.request().postDataJSON()).toEqual({ profileId: account.id, role: 'helpdesk', granted: true });
+        account.grants = ['helpdesk'];
+      } else {
+        expect(url.searchParams.get('email')).toBe(account.email);
+      }
+    }
+    return route.fulfill({ json: { success: true, account } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/users`);
+  await expect(page.getByRole('textbox', { name: 'Account email' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More actions for Staff Account' }).click();
+  await page.getByRole('menuitem', { name: 'Additional staff access' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Additional staff access' });
+  await dialog.getByRole('button', { name: 'Grant Helpdesk' }).click();
+  await expect(dialog.getByRole('button', { name: 'Revoke Helpdesk' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'More actions for Staff Account' })).toBeFocused();
+});

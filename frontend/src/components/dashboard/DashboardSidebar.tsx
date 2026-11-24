@@ -565,21 +565,18 @@ export default function DashboardSidebar({
               </div>
             </button>
 
-            {/* User administration (Super Admin only) */}
-            {user?.role === 'super_admin' && (
-              <button
-                type="button"
-                onClick={() => handleAdminSubSelect('users')}
-                className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'users' ? 'active' : ''}`}
-              >
-                <div className="nav-btn-content">
-                  <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                  </svg>
-                  <span>Users</span>
-                </div>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => handleAdminSubSelect('users')}
+              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'users' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+                <span>Users</span>
+              </div>
+            </button>
 
             {/* 4. Event Config */}
             <div className="dash-nav-group-label">Registration setup</div>

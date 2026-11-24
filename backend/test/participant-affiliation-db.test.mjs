@@ -26,5 +26,17 @@ test('affiliations: real migrations persist public/spot registrations and approv
     run(`SELECT public.team_join_command('${captain}','2026','approve','{"requestId":"${request}"}');`);
     assert.equal(run("SELECT participant_status||':'||job_role FROM participants WHERE email='applicant@example.test';"), 'professional:Designer');
     assert.equal(run("SELECT has_function_privilege('anon','public.normalize_participant_affiliation()','EXECUTE');"), 'f');
+
+    const grant = (role, active) => run(`SET ROLE service_role;
+      SELECT public.set_staff_role_grant('${applicant}', '${role}', ${active}, '${captain}');`);
+    assert.equal(grant('volunteer', true), 't');
+    assert.equal(grant('helpdesk', true), 't');
+    assert.equal(grant('helpdesk', true), 't');
+    assert.equal(grant('super_admin', true), 'f');
+    assert.equal(grant('volunteer', false), 't');
+    assert.equal(run(`SELECT role FROM public.staff_role_grants WHERE profile_id = '${applicant}';`), 'helpdesk');
+    assert.equal(run(`SELECT role FROM public.profiles WHERE id = '${applicant}';`), 'participant');
+    assert.equal(run(`SELECT count(*) FROM public.staff_role_grant_audit WHERE profile_id = '${applicant}' AND actor_id = '${captain}';`), '3');
+    assert.equal(run("SELECT has_function_privilege('authenticated', 'public.set_staff_role_grant(uuid,public.app_role,boolean,text)', 'EXECUTE');"), 'f');
   } finally { execFileSync('dropdb', ['-h','/tmp',database], { stdio:'pipe' }); }
 });

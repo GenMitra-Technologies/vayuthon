@@ -10,10 +10,10 @@ const frontendRoot = path.resolve(__dirname, '..');
 
 const read = (relPath) => fs.readFileSync(path.join(frontendRoot, relPath), 'utf8');
 
-test('Frontend RBAC: super_admin has full access while regular admin excludes Users page and widgets', () => {
+test('Frontend RBAC: regular admins have the staff grant tool while full user management stays Super Admin only', () => {
   const sidebar = read('src/components/dashboard/DashboardSidebar.tsx');
   assert.ok(sidebar.includes("user?.role === 'admin' || user?.role === 'super_admin'"), 'Sidebar renders admin navigation for both admin and super_admin');
-  assert.ok(sidebar.includes("user?.role === 'super_admin'"), 'Sidebar restricts Users nav item to super_admin');
+  assert.ok(sidebar.includes("handleAdminSubSelect('users')"), 'Sidebar exposes Users in the admin workspace');
   assert.ok(sidebar.includes("super_admin: { bg: '#FEE2E2'"), 'Sidebar defines super_admin badge styling');
 
   const app = read('src/components/DashboardApp.tsx');
@@ -25,8 +25,8 @@ test('Frontend RBAC: super_admin has full access while regular admin excludes Us
 
   const adminPanel = read('src/components/dashboard/sidebar/AdminPanel.tsx');
   assert.ok(adminPanel.includes("const isSuperAdmin = userRole === 'super_admin';"), 'AdminPanel derives isSuperAdmin from userRole');
-  assert.ok(adminPanel.includes("{activeSubView === 'users' && !isSuperAdmin && ("), 'AdminPanel renders Access Restricted guard for non-super_admin on users view');
-  assert.ok(adminPanel.includes('Super Admin access required to manage users.'), 'AdminPanel shows explicit restricted message when regular admin visits users subview');
+  assert.ok(adminPanel.includes("{activeSubView === 'users' && !isSuperAdmin && token && <StaffRoleGrants"), 'Regular admins can look up accounts for staff grants');
+  assert.ok(adminPanel.includes("{activeSubView === 'users' && isSuperAdmin && ("), 'AdminPanel restricts the full user list to Super Admin');
   assert.ok(adminPanel.includes('<option value="super_admin">Super Admin</option>'), 'AdminPanel allows super_admin role selection inside Users management');
 
   const layout = read('src/layouts/DashboardLayout.astro');

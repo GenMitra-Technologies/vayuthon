@@ -27,7 +27,7 @@ test('Role-tailored profile pages cover every role without forcing builder-only 
 
   const app = read('src/components/DashboardApp.tsx');
   assert.ok(read('src/components/dashboard/dashboard-routing.ts').includes("ambassador: ['profile']"), 'DashboardApp permits ambassadors on #profile');
-  assert.ok(app.includes("localStorage.setItem('vayuthon_user', JSON.stringify(next));"), 'DashboardApp persists profile updates to localStorage and syncs header');
+  assert.ok(app.includes("localStorage.setItem('vayuthon_user', JSON.stringify({ ...next, role: primaryRoleRef.current ?? next.role }));"), 'DashboardApp persists profile updates to localStorage and syncs header');
 
   const layout = read('src/layouts/DashboardLayout.astro');
   assert.ok(layout.includes('dashDropdownProfileBtn'), 'DashboardLayout exposes My Profile in mobile dropdown across roles');

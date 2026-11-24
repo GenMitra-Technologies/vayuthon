@@ -1,3 +1,4 @@
+import type { AdditionalStaffRole } from '../../../shared/staff-roles.ts';
 import type { PaymentCapture } from './payment-capture.ts';
 import type { AdminRegistrationView } from './admin-roster.ts';
 import type { ConsentEvent } from './consent.ts';
@@ -502,6 +503,18 @@ export class DatabaseService {
 
   async getUserByToken(token: string) {
     return this.accountsService.getUserByToken(token);
+  }
+
+  async getStaffRoleGrants(profileId: string) {
+    return this.accountsService.getStaffRoleGrants(profileId);
+  }
+
+  async findStaffRoleAccount(email: string) {
+    return this.accountsService.findStaffRoleAccount(email);
+  }
+
+  async setStaffRoleGrant(profileId: string, role: AdditionalStaffRole, granted: boolean, actorId: string) {
+    return this.accountsService.setStaffRoleGrant(profileId, role, granted, actorId);
   }
 
   async getProfile(userId: string) {
