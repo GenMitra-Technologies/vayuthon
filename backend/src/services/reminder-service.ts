@@ -2,6 +2,7 @@ import { emailLink, escapeEmailHtml, renderEventEmail } from './event-email-temp
 import { REGISTRATION_PLANS } from '../../../shared/registration-plans.ts';
 import { DatabaseService, mockStorage, type SupabaseEnv } from './supabase.ts';
 import { generateHmacSha256Hex } from '../utils/crypto.ts';
+import { sendZohoMail } from './zoho-smtp.ts';
 import {
   buildReferralLink,
   buildWhatsAppShareUrl,
@@ -93,7 +94,34 @@ export class ReminderService {
           this.env.BREVO_API_KEY ? 'brevo' : undefined
     );
 
-    if (provider === 'sendgrid' && this.env.SENDGRID_API_KEY) {
+    if (provider === 'zoho') {
+      const host = this.env.ZOHO_SMTP_HOST?.trim();
+      const username = this.env.ZOHO_SMTP_USER?.trim();
+      const password = this.env.ZOHO_SMTP_PASS;
+      if (!host || !username || !password) {
+        result = { success: false, error: 'Zoho SMTP requires ZOHO_SMTP_HOST, ZOHO_SMTP_USER, and ZOHO_SMTP_PASS.' };
+      } else {
+        try {
+          const id = await sendZohoMail({
+            host,
+            username,
+            password,
+            from: this.env.FROM_EMAIL?.trim() || username,
+            to: payload.to,
+            subject: payload.subject,
+            text: payload.text,
+            html: payload.html,
+          });
+          result = { success: true, id };
+        } catch (err) {
+          const error = err instanceof Error && err.message.startsWith('Zoho SMTP')
+            ? err.message
+            : 'Zoho SMTP connection failed.';
+          result = { success: false, error };
+        }
+      }
+      if (!result.success) console.warn(`[ReminderService] ${result.error}`);
+    } else if (provider === 'sendgrid' && this.env.SENDGRID_API_KEY) {
       try {
         const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
           method: 'POST',
@@ -195,7 +223,7 @@ export class ReminderService {
         success: false,
         error: supported
           ? `Missing ${configuredProvider.toUpperCase()}_API_KEY`
-          : 'Unsupported EMAIL_PROVIDER. Use brevo, resend, or sendgrid.',
+          : 'Unsupported EMAIL_PROVIDER. Use zoho, brevo, resend, or sendgrid.',
       };
       console.warn(`[ReminderService] Email delivery skipped: ${result.error}`);
     } else if (this.env.ALLOW_SIMULATED_EMAILS === 'true' && !isProduction) {

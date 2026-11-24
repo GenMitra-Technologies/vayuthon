@@ -73,10 +73,12 @@
         "CASHFREE_API_VERSION": "2023-08-01",
         "CONDUCT_SCORING_ENABLED": "true",
         "EDITION_SLUG": "2026",
-        "EMAIL_PROVIDER": "brevo",
+        "EMAIL_PROVIDER": "zoho",
         "ENVIRONMENT": "staging",
         "FROM_EMAIL": "vayuthonteam@genmitra.com",
-        "PUBLIC_SITE_URL": "https://vayuthon-v2-staging.pages.dev"
+        "PUBLIC_SITE_URL": "https://vayuthon-v2-staging.pages.dev",
+        "ZOHO_SMTP_HOST": "smtppro.zoho.in",
+        "ZOHO_SMTP_USER": "vayuthonteam@genmitra.com"
       },
       "ratelimits": [
         {
@@ -121,7 +123,7 @@
       ],
       "vars": {
         "EDITION_SLUG": "2026",
-        "EMAIL_PROVIDER": "brevo",
+        "EMAIL_PROVIDER": "zoho",
         "ENVIRONMENT": "production",
         "FROM_EMAIL": "vayuthonteam@genmitra.com",
         "ALLOW_SIMULATED_PAYMENTS": "false",
@@ -129,7 +131,9 @@
         "ALLOWED_ORIGINS": "https://vayuthon.genmitra.com",
         "CASHFREE_API_VERSION": "2023-08-01",
         "PUBLIC_SITE_URL": "https://vayuthon.genmitra.com",
-        "API_BASE_URL": "https://vayuthonapi.genmitra.com"
+        "API_BASE_URL": "https://vayuthonapi.genmitra.com",
+        "ZOHO_SMTP_HOST": "smtppro.zoho.in",
+        "ZOHO_SMTP_USER": "vayuthonteam@genmitra.com"
       },
       "ratelimits": [
         {
