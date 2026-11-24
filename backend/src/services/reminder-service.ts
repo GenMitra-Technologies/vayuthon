@@ -1,3 +1,4 @@
+import { emailLink, escapeEmailHtml, renderEventEmail } from './event-email-template.ts';
 import { REGISTRATION_PLANS } from '../../../shared/registration-plans.ts';
 import { DatabaseService, mockStorage, type SupabaseEnv } from './supabase.ts';
 import { generateHmacSha256Hex } from '../utils/crypto.ts';
@@ -292,63 +293,18 @@ export class ReminderService {
       `Unsubscribe from reminder emails: ${unsubscribeUrl}`,
     ].join('\n');
 
-    const html = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #0B0F19; background-color: #F8FAFC; margin: 0; padding: 24px; }
-    .card { max-width: 580px; margin: 0 auto; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 28px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
-    .tag { display: inline-block; font-size: 11px; font-weight: 800; background: #FFF7ED; color: #EA580C; padding: 4px 10px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
-    h1 { font-size: 20px; font-weight: 800; margin: 16px 0 8px; color: #0B0F19; }
-    .status-badge { background: #EEF2FF; color: #4338CA; border: 1px solid #C7D2FE; padding: 12px 16px; border-radius: 8px; font-weight: 700; margin: 16px 0; }
-    .btn { display: inline-block; background: #0B0F19; color: #FFFFFF !important; font-weight: 800; font-size: 14px; text-decoration: none; padding: 12px 24px; border-radius: 8px; margin: 16px 0; border: 1px solid #0B0F19; box-shadow: 2px 2px 0 #FF5500; }
-    .feedback-group { margin: 24px 0 16px; padding: 16px; background: #F1F5F9; border-radius: 8px; }
-    .feedback-btn { display: inline-block; padding: 6px 12px; margin: 4px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 12px; font-weight: 600; text-decoration: none; color: #334155; }
-    .footer { margin-top: 24px; font-size: 11px; color: #94A3B8; border-top: 1px solid #E2E8F0; padding-top: 14px; }
-    .footer a { color: #64748B; text-decoration: underline; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <span class="tag">VAYUTHON 2026 // SQUAD CONFIRMATION</span>
-    <h1>${headline}</h1>
-    <p>Hi <strong>${team.captain_name || 'Captain'}</strong>,</p>
-    <p>You registered your squad <strong>${team.team_name}</strong> for VAYUTHON 2026, but checkout has not been completed.</p>
-    
-    <div class="status-badge">
-      📍 Live places status: <strong>${placesText}</strong>
-    </div>
-
-    <p style="color: #9A3412; font-weight: 600;">
-      Your place is confirmed only after payment. Pending payments do not reserve a place.
-    </p>
-
-    <div style="text-align: center; margin: 24px 0;">
-      <a href="${resumePaymentUrl}" class="btn">Complete Payment & Confirm Squad →</a>
-    </div>
-
-    <div class="feedback-group">
-      <div style="font-size: 12px; font-weight: 700; margin-bottom: 8px; color: #475569;">
-        What stopped you from completing registration?
-      </div>
-      <div>
-        <a href="${feedbackUrl('Price')}" class="feedback-btn">Price</a>
-        <a href="${feedbackUrl('Teammates')}" class="feedback-btn">Teammates</a>
-        <a href="${feedbackUrl('Dates')}" class="feedback-btn">Dates</a>
-        <a href="${feedbackUrl('Other')}" class="feedback-btn">Other</a>
-      </div>
-    </div>
-
-    <div class="footer">
-      This is automated reminder ${stage} of maximum 4.<br>
-      To stop receiving these reminders, <a href="${unsubscribeUrl}">unsubscribe here</a>.
-    </div>
-  </div>
-</body>
-</html>
-    `;
+    const html = renderEventEmail({
+      subject,
+      label: 'Squad confirmation',
+      heading: headline,
+      body: `<p>Hi <strong>${escapeEmailHtml(team.captain_name || 'Captain')}</strong>,</p>
+        <p>Your squad <strong>${escapeEmailHtml(team.team_name)}</strong> registered for VAYUTHON 2026 and still has a payment pending.</p>
+        <p><strong>Live places status:</strong> ${escapeEmailHtml(placesText)}.</p>
+        <p>${escapeEmailHtml(urgencyNote)} Pending payments do not reserve a place.</p>`,
+      action: { url: resumePaymentUrl, label: 'Complete payment' },
+      closingNote: `What stopped you from completing registration? ${['Price', 'Teammates', 'Dates', 'Other'].map((reason) => emailLink(feedbackUrl(reason), reason)).join(' &middot; ')}.<br>
+        Reminder ${stage} of up to 4. ${emailLink(unsubscribeUrl, 'Unsubscribe from reminder emails')}.`,
+    });
 
     return { subject, text, html };
   }
@@ -612,22 +568,15 @@ export class ReminderService {
         'VAYUTHON Organising Team',
       ].join('\n');
 
-      const html = `
-<!DOCTYPE html>
-<html>
-<body style="font-family: sans-serif; line-height: 1.6; color: #0B0F19; padding: 24px;">
-  <div style="max-width: 560px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 28px;">
-    <h2 style="margin-top: 0;">Spots Opened Up for VAYUTHON 2026</h2>
-    <p>Hi <strong>${entry.name}</strong>,</p>
-    <p>Additional registration capacity has been opened for VAYUTHON 2026!</p>
-    <p style="color: #ea580c; font-weight: 700;">Places are confirmed only after payment. Act fast before spots fill up again.</p>
-    <div style="text-align: center; margin: 24px 0;">
-      <a href="${registerUrl}" style="background: #0B0F19; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; display: inline-block;">Register Your Squad Now →</a>
-    </div>
-  </div>
-</body>
-</html>
-      `;
+      const html = renderEventEmail({
+        subject,
+        label: 'Waitlist update',
+        heading: 'Registration places are available',
+        body: `<p>Hi <strong>${escapeEmailHtml(entry.name)}</strong>,</p>
+          <p>Additional squad registration capacity has opened up for VAYUTHON 2026.</p>
+          <p>Places are confirmed in order of payment completion.</p>`,
+        action: { url: registerUrl, label: 'Register your squad' },
+      });
 
       const sendResult = await this.sendEmail({
         to: entry.email,
@@ -678,28 +627,19 @@ export class ReminderService {
       `View your squad dashboard at ${siteUrl}/dashboard\n\n` +
       `- The VAYUTHON 2026 Team`;
 
-    const html = `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #0B0F19;">` +
-      `<h2 style="color: #FF5500;">Payment Confirmed!</h2>` +
-      `<p>Hi <strong>${params.captainName}</strong>,</p>` +
-      `<p>Your squad <strong>${params.teamName}</strong> is officially confirmed for <strong>${EVENT_NAME}</strong> (${EVENT_DATES}) at Chalapathi University!</p>` +
-      `<p><strong>Plan:</strong> ${planName}<br/><strong>Price paid:</strong> ₹${params.fee}<br/><strong>Food:</strong> ${mealText}</p>` +
-      `<p style="background: #ECFDF5; border: 1px solid #10B981; border-radius: 8px; padding: 12px; color: #065F46;">` +
-      `✓ Payment of ₹${params.fee} received. ${mealText}` +
-      `</p>` +
-      `<div style="background: #FFF7ED; border: 1.5px solid #F97316; border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center;">` +
-      `<h3 style="margin: 0 0 8px; color: #9A3412;">Share Your Referral Link</h3>` +
-      `<p style="font-size: 13px; color: #7C2D12; margin: 0 0 16px;">` +
-      `Choose ${regular.name} at ${price.format(regular.price)} per team or ${meals.name} at ${price.format(meals.price)} per team. ${meals.name} includes lunch and dinner on 19 Dec for all registered members.` +
-      `</p>` +
-      `<div style="font-family: monospace; font-size: 16px; font-weight: bold; background: #FFFFFF; border: 1px dashed #F97316; border-radius: 6px; padding: 10px; margin-bottom: 16px; word-break: break-all;">` +
-      `${referralLink}` +
-      `</div>` +
-      `<a href="${waUrl}" style="background: #25D366; color: #FFFFFF; font-weight: bold; text-decoration: none; padding: 10px 20px; border-radius: 6px; display: inline-block;">` +
-      `Share on WhatsApp ↗` +
-      `</a>` +
-      `</div>` +
-      `<p>See your squad schedule, passes, and wifi details in your <a href="${siteUrl}/dashboard">Squad Dashboard</a>.</p>` +
-      `</div>`;
+    const html = renderEventEmail({
+      subject,
+      label: 'Payment confirmed',
+      heading: 'Your squad is confirmed',
+      body: `<p>Hi <strong>${escapeEmailHtml(params.captainName)}</strong>,</p>
+        <p>Your squad <strong>${escapeEmailHtml(params.teamName)}</strong> is confirmed for ${EVENT_NAME} (${EVENT_DATES}) at Chalapathi University.</p>
+        <p><strong>Plan:</strong> ${escapeEmailHtml(planName)}<br>
+        <strong>Price paid:</strong> ${price.format(params.fee)}<br>
+        <strong>Food:</strong> ${mealText}</p>
+        <p>Squads you invite can choose ${escapeEmailHtml(regular.name)} at ${price.format(regular.price)} per team or ${escapeEmailHtml(meals.name)} at ${price.format(meals.price)} per team. ${escapeEmailHtml(meals.name)} includes lunch and dinner on 19 Dec for all registered members.</p>`,
+      action: { url: `${siteUrl}/dashboard`, label: 'Open squad dashboard' },
+      closingNote: `Invite other squads with ${emailLink(referralLink, 'your referral link')} or ${emailLink(waUrl, 'share on WhatsApp')}.`,
+    });
 
     return this.sendEmail({
       to: params.captainEmail,
@@ -728,15 +668,15 @@ export class ReminderService {
       `Best regards,\n` +
       `The ${EVENT_NAME} Team`;
 
-    const html = `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #0B0F19;">` +
-      `<h2 style="color: #FF5500;">Application Received</h2>` +
-      `<p>Hi <strong>${params.name}</strong>,</p>` +
-      `<p>Thank you for applying to be a <strong>${typeLabel}</strong> for <strong>${EVENT_NAME}</strong> (${EVENT_DATES})!</p>` +
-      `<p>Our organizing team is reviewing your profile. Once approved, you will receive your exclusive referral link, promotional assets, and access to track your referrals on the live leaderboard.</p>` +
-      `<p>Check event details at <a href="${siteUrl}/ambassadors" style="color: #FF5500; font-weight: bold;">${siteUrl}/ambassadors</a>.</p>` +
-      `<hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />` +
-      `<p style="font-size: 12px; color: #64748B;">This is an automated confirmation from ${EVENT_NAME} GenMitra Innovations.</p>` +
-      `</div>`;
+    const html = renderEventEmail({
+      subject,
+      label: 'Application received',
+      heading: 'We received your application',
+      body: `<p>Hi <strong>${escapeEmailHtml(params.name)}</strong>,</p>
+        <p>Thank you for applying to be a <strong>${typeLabel}</strong> for ${EVENT_NAME} (${EVENT_DATES}).</p>
+        <p>Our organising team is reviewing your application. We’ll email you once a decision is made. If approved, you’ll receive your referral link, promotional assets, and access to track your referrals.</p>`,
+      action: { url: `${siteUrl}/ambassadors`, label: 'View ambassador programme' },
+    });
 
     return this.sendEmail({
       to: params.email,
@@ -783,35 +723,28 @@ export class ReminderService {
       `Track your rank and paid referrals on the live leaderboard: ${leaderboardUrl}\n\n` +
       `- The ${EVENT_NAME} Team`;
 
-    const html = `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #0B0F19;">` +
-      `<div style="text-align: center; margin-bottom: 20px;">` +
-      `<h2 style="color: #10B981; margin: 0 0 6px;">🎉 Congratulations, ${params.name}!</h2>` +
-      `<p style="font-size: 15px; color: #334155;">Your application for <strong>${EVENT_NAME} ${typeLabel}</strong> is Approved.</p>` +
-      `</div>` +
-      `<div style="background: #FFF7ED; border: 1.5px solid #F97316; border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 24px;">` +
-      `<span style="font-size: 12px; font-weight: bold; color: #C2410C;">YOUR EXCLUSIVE REFERRAL LINK</span>` +
-      `<div style="font-family: monospace; font-size: 17px; font-weight: bold; background: #FFFFFF; border: 1px dashed #F97316; border-radius: 6px; padding: 12px; margin: 12px 0; word-break: break-all;">` +
-      `${referralLink}` +
-      `</div>` +
-      `<a href="${waUrl}" style="background: #25D366; color: #FFFFFF; font-weight: bold; text-decoration: none; padding: 10px 24px; border-radius: 6px; display: inline-block;">` +
-      `Share on WhatsApp ↗` +
-      `</a>` +
-      `</div>` +
-      `<div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; margin-bottom: 20px;">` +
-      `<h4 style="margin: 0 0 10px; color: #0F172A;">Milestone Progression</h4>` +
-      `<ul style="margin: 0; padding-left: 20px; color: #475569; font-size: 13.5px;">` +
-      thresholds.map((item) => `<li style="margin-bottom: 6px;"><strong>${item.threshold} confirmed squads</strong>${item.reward_label ? `: ${item.reward_label}` : ''}</li>`).join('') +
-      `</ul>` +
-      `</div>` +
-      (params.setupLink
-        ? `<p><a href="${params.setupLink}" style="color: #FF5500; font-weight: bold;">Set your ambassador account password</a> (one-time link). After setup, sign in at <a href="${loginUrl}">your ambassador portal</a>.</p>`
-        : params.existingAccount
-          ? `<p>Your ambassador portal is ready. <a href="${loginUrl}">Sign in at /ambassadors/login</a> using your existing Vayuthon password. If you have forgotten it, contact the organisers to request a reset link.</p>`
-          : '') +
-      `<p>Track your real-time score and leaderboard standing: <a href="${leaderboardUrl}" style="color: #FF5500; font-weight: bold;">View Live Leaderboard</a></p>` +
-      `<hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />` +
-      `<p style="font-size: 12px; color: #64748B;">VAYUTHON 2026 · Chalapathi University, Guntur · 19-20 Dec 2026</p>` +
-      `</div>`;
+    const html = renderEventEmail({
+      subject,
+      label: 'Application approved',
+      heading: 'Your ambassador application is approved',
+      body: `<p>Hi <strong>${escapeEmailHtml(params.name)}</strong>,</p>
+        <p>Welcome to the ${EVENT_NAME} programme as a <strong>${typeLabel}</strong>.</p>
+        <p><strong>Referral code:</strong> ${escapeEmailHtml(params.referralCode)}<br>
+        <strong>Referral link:</strong> ${emailLink(referralLink, referralLink)}<br>
+        ${emailLink(waUrl, 'Share on WhatsApp')}</p>
+        <p>Team Pass is ₹499 per team. Team Pass + Meals is ₹1,199 per team and includes lunch and dinner on 19 Dec for all registered members.</p>
+        <p><strong>Milestones</strong></p>
+        <ul>${thresholds.map((item) => `<li>${item.threshold} confirmed squads${item.reward_label ? `: ${escapeEmailHtml(item.reward_label)}` : ''}</li>`).join('')}</ul>
+        ${params.setupLink
+          ? `<p>Use the one-time link below to set your password. After setup, sign in to ${emailLink(loginUrl, 'your ambassador portal')}.</p>`
+          : params.existingAccount
+            ? '<p>Sign in with your existing Vayuthon password. Contact the organisers if you need a reset link.</p>'
+            : ''}`,
+      action: params.setupLink
+        ? { url: params.setupLink, label: 'Set your ambassador account password' }
+        : { url: loginUrl, label: 'Open ambassador portal' },
+      closingNote: `Track your paid referrals on the ${emailLink(leaderboardUrl, 'live leaderboard')}.`,
+    });
 
     return this.sendEmail({
       to: params.email,
@@ -838,7 +771,15 @@ export class ReminderService {
     const rewardText = reward ? `\nMilestone reward: ${reward}` : '';
     const subject = `You reached ${params.threshold} confirmed referral squads`;
     const text = `Hi ${params.name},\n\nCongratulations! You now have ${params.paidCount} confirmed paid squad referrals and reached the ${params.threshold}-squad milestone.${rewardText}\n\n${rank}\n${next}\n\n- The ${EVENT_NAME} Team`;
-    const html = `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;color:#0B0F19"><h2 style="color:#FF5500">Milestone reached!</h2><p>Hi <strong>${params.name}</strong>,</p><p>You now have <strong>${params.paidCount} confirmed paid squad referrals</strong> and reached the <strong>${params.threshold}-squad milestone</strong>.</p>${reward ? `<p><strong>Milestone reward:</strong> ${reward}</p>` : ''}<p>${rank}</p><p>${next}</p><p style="font-size:12px;color:#64748B">${EVENT_NAME} · Chalapathi University · ${EVENT_DATES}</p></div>`;
+    const html = renderEventEmail({
+      subject,
+      label: 'Referral milestone',
+      heading: 'You reached a referral milestone',
+      body: `<p>Hi <strong>${escapeEmailHtml(params.name)}</strong>,</p>
+        <p>You now have <strong>${params.paidCount} confirmed paid squad referrals</strong> and have reached the <strong>${params.threshold}-squad milestone</strong>.</p>
+        ${reward ? `<p><strong>Milestone reward:</strong> ${escapeEmailHtml(reward)}</p>` : ''}
+        <p>${rank}</p><p>${next}</p>`,
+    });
     return this.sendEmail({ to: params.email, subject, text, html, templateType: 'ambassador_milestone', metadata: { threshold: params.threshold, paidCount: params.paidCount, rank: params.rank, nextMilestone: params.nextMilestone } });
   }
 
@@ -858,7 +799,7 @@ export class ReminderService {
     if (params.shareNotes && params.notes && params.notes.trim()) {
       notesSectionText = `Feedback from the review team:\n"${params.notes.trim()}"\n\n`;
       notesSectionHtml = `<div style="background: #F1F5F9; border-left: 4px solid #64748B; padding: 12px 16px; margin: 16px 0; font-size: 13.5px; color: #334155;">` +
-        `<strong>Review Feedback:</strong> ${params.notes.trim()}` +
+        `<strong>Review Feedback:</strong> ${escapeEmailHtml(params.notes.trim())}` +
         `</div>`;
     }
 
@@ -871,16 +812,17 @@ export class ReminderService {
       `Thank you again for your enthusiasm,\n` +
       `The ${EVENT_NAME} Team`;
 
-    const html = `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #0B0F19;">` +
-      `<h3 style="color: #334155;">${EVENT_NAME} Application Status</h3>` +
-      `<p>Hi <strong>${params.name}</strong>,</p>` +
-      `<p>Thank you for your interest in joining the <strong>${EVENT_NAME} ${typeLabel}</strong> program.</p>` +
-      `<p>Due to cohort limits and criteria for this round, we are unable to advance your ambassador application at this time.</p>` +
-      notesSectionHtml +
-      `<p>You can still participate as a builder! Register your squad for the hackathon at <a href="${siteUrl}/register" style="color: #FF5500; font-weight: bold;">${siteUrl}/register</a>.</p>` +
-      `<hr style="border: none; border-top: 1px solid #E2E8F0; margin: 24px 0;" />` +
-      `<p style="font-size: 12px; color: #64748B;">VAYUTHON 2026 · Chalapathi University, Guntur</p>` +
-      `</div>`;
+    const html = renderEventEmail({
+      subject,
+      label: 'Application update',
+      heading: 'An update on your ambassador application',
+      body: `<p>Hi <strong>${escapeEmailHtml(params.name)}</strong>,</p>
+        <p>Thank you for your interest in joining the ${EVENT_NAME} programme as a <strong>${typeLabel}</strong>.</p>
+        <p>We’re unable to approve your ambassador application for this cohort.</p>
+        ${notesSectionHtml}
+        <p>You’re welcome to participate as a builder.</p>`,
+      action: { url: `${siteUrl}/register`, label: 'Register your squad' },
+    });
 
     return this.sendEmail({
       to: params.email,

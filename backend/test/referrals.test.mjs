@@ -1197,6 +1197,9 @@ test('Approval provisions one Auth user, links it, and sends our approval email 
   assert.equal(sentRequest.headers['api-key'], 'brevo_test_key');
   assert.deepEqual(sentPayload.to, [{ email: ambassador.email }]);
   assert.match(sentPayload.htmlContent, /\/ambassadors\/set-password#access_token=mock-jwt-/);
+  assert.match(sentPayload.htmlContent, /24H OPEN INNOVATION SPRINT/);
+  assert.match(sentPayload.htmlContent, /vayuthon-logo\.png/);
+  assert.match(sentPayload.htmlContent, /Organized by GenMitra Innovations LLP/);
   assert.match(sentPayload.htmlContent, /Set your ambassador account password/);
   assert.doesNotMatch(JSON.stringify(payload), /access_token|password|setupLink/i);
   assert.equal(mockStorage.sentEmails.some((email) => email.template_type.startsWith('supabase_')), false);
