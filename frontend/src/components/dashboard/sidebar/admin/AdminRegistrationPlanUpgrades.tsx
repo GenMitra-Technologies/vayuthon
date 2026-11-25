@@ -9,7 +9,7 @@ type Registration = {
   amountPaid: number;
 };
 
-export default function AdminRegistrationPlanUpgrades({ apiBase, token }: { apiBase: string; token: string }) {
+export default function AdminRegistrationPlanUpgrades({ apiBase, token, squadId }: { apiBase: string; token: string; squadId?: string | null }) {
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState<string | null>(null);
@@ -49,15 +49,16 @@ export default function AdminRegistrationPlanUpgrades({ apiBase, token }: { apiB
     } finally { setWorkingId(null); }
   };
 
-  const eligible = registrations.filter((registration) => registration.plan === 'team_pass');
+  const eligible = registrations.filter((registration) => registration.plan === 'team_pass' && (!squadId || registration.id === squadId));
 
   return <section className="dashboard-panel">
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'start', flexWrap: 'wrap' }}>
       <p className="dashboard-panel-copy">Upgrade a Team Pass registration to Team Pass + Meals. The balance is based on payments recorded; meal entitlement begins only after the balance is confirmed at the onboarder desk.</p>
       <button className="btn-builder-white" type="button" onClick={() => void load()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>
     </div>
+    {squadId && <a href="#admin/upgrades">View all plan upgrades</a>}
     {message && <p role={message.type === 'error' ? 'alert' : 'status'} style={{ padding: '10px 12px', borderRadius: 8, color: message.type === 'success' ? '#065F46' : '#991B1B', background: message.type === 'success' ? '#ECFDF5' : '#FEF2F2', border: `1px solid ${message.type === 'success' ? '#A7F3D0' : '#FECACA'}` }}>{message.text}</p>}
-    {loading ? <p className="dashboard-panel-copy">Loading registrations…</p> : eligible.length === 0 ? <p className="dashboard-panel-copy">No Team Pass registrations are available to upgrade.</p> : <div style={{ display: 'grid', gap: 9, marginTop: 14 }}>
+    {loading ? <p className="dashboard-panel-copy">Loading registrations…</p> : eligible.length === 0 ? <p className="dashboard-panel-copy">{squadId ? 'This squad has no Team Pass upgrade available.' : 'No Team Pass registrations are available to upgrade.'}</p> : <div style={{ display: 'grid', gap: 9, marginTop: 14 }}>
       {eligible.map((registration) => <article key={registration.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, border: '1px solid #E2E8F0', borderRadius: 8, padding: '10px 12px' }}>
         <div><strong>{registration.teamName}</strong><div style={{ color: '#64748B', fontSize: 12 }}>{registration.captainName} · {registration.status.replace('_', ' ')} · paid ₹{registration.amountPaid || 0}</div></div>
         <button className="btn-builder-orange" type="button" disabled={workingId !== null} onClick={() => void upgrade(registration)}>{workingId === registration.id ? 'Preparing…' : 'Upgrade · collect balance'}</button>

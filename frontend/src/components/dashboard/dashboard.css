@@ -2036,3 +2036,45 @@
 body:has(.dashboard-modal[open]) {
   overflow: hidden;
 }
+
+.admin-college-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.admin-leaderboard-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.admin-leaderboard-tabs > button {
+  text-align: left;
+  max-width: 100%;
+}
+
+.admin-leaderboard-tabs > button:focus-visible {
+  outline: 2px solid #0B0F19;
+  outline-offset: 2px;
+}
+
+.admin-college-record-state {
+  background: #fff;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.admin-college-record-state > p { margin: 0; }
+.admin-college-record-state > button { margin-top: 8px; }
+
+@media (max-width: 560px) {
+  .admin-leaderboard-tabs > button { flex: 1 1 calc(50% - 8px); }
+}

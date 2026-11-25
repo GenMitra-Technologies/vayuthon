@@ -70,7 +70,7 @@ export const parseDashboardHash = (
   if (clean.startsWith('admin')) {
     let sub: AdminSubView = 'dashboard';
     if (clean.includes('/')) {
-      sub = (clean.split('/')[1] || 'dashboard') as AdminSubView;
+      sub = (clean.split('?')[0].split('/')[1] || 'dashboard') as AdminSubView;
     } else if (clean.includes('-') && clean !== 'admin') {
       sub = (clean.split('-')[1] || 'dashboard') as AdminSubView;
     } else if (clean.includes('?')) {

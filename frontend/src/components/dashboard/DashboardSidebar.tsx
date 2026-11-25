@@ -471,6 +471,16 @@ export default function DashboardSidebar({
                 <span>Squads</span>
               </div>
             </button>
+            <button
+              type="button"
+              onClick={() => handleAdminSubSelect('colleges')}
+              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'colleges' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 9h18L12 3 3 9zm2 11h14M7 9v11m5-11v11m5-11v11" /></svg>
+                <span>Colleges</span>
+              </div>
+            </button>
             {deskConsentLink}
 
             <div className="dash-nav-group-label">Event Operations</div>
@@ -482,6 +492,16 @@ export default function DashboardSidebar({
               <div className="nav-btn-content">
                 <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
                 <span>Visitors</span>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAdminSubSelect('seating')}
+              className={`dashboard-nav-btn ${currentSection === 'admin' && adminSubView === 'seating' ? 'active' : ''}`}
+            >
+              <div className="nav-btn-content">
+                <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 8h18M5 8v12m14-12v12" /></svg>
+                <span>Seating</span>
               </div>
             </button>
             <button

@@ -40,6 +40,54 @@ test('admin finance links open standalone pages and preserve the payment setting
   await expect(page.getByRole('heading', { name: 'Issue a squad coupon' })).toBeVisible();
 });
 
+test('college administration and rankings have separate admin destinations', async ({ page }) => {
+  const requests = [];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockDashboard(page, (route, url) => {
+    requests.push(url.pathname);
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/colleges') {
+      if (requests.filter((path) => path === url.pathname).length === 1) {
+        return route.fulfill({ status: 503, json: { success: false } });
+      }
+      return route.fulfill({ json: { success: true, colleges: [{ id: 'college', name: 'Example College' }] } });
+    }
+    return route.fulfill({ json: { success: true, requests: [], rankings: [] } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/leaderboard`);
+  await expect(page.getByRole('heading', { name: 'College Rankings', exact: true })).toBeVisible();
+  const rankings = page.getByRole('tablist', { name: 'College ranking sections' });
+  await expect(rankings.getByRole('tab', { name: 'Internal Rankings', selected: true })).toBeVisible();
+  await expect(rankings.getByRole('tab', { name: 'Awards & Coverage' })).toBeVisible();
+  await expect(rankings.getByRole('tab', { name: 'Scoring & Spotlight' })).toBeVisible();
+  await expect(rankings.getByRole('tab', { name: 'Audit Log' })).toBeVisible();
+  expect(requests).not.toContain('/api/admin/college-contact-requests');
+
+  await page.getByRole('link', { name: 'Open College Directory' }).click();
+  await expect(page).toHaveURL(/#admin\/colleges$/);
+  await expect(page.getByRole('heading', { name: 'Colleges', exact: true })).toBeVisible();
+  const directory = page.getByRole('tablist', { name: 'College administration sections' });
+  await expect(directory.getByRole('tab', { name: 'Directory', selected: true })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t load colleges.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Example College', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect.poll(() => requests.filter((path) => path === '/api/admin/colleges').length).toBe(3);
+  await expect(page.getByText('Example College', { exact: true })).toBeVisible();
+  await expect(directory.getByRole('tab', { name: 'Partner Pipeline' })).toBeVisible();
+  await expect(directory.getByRole('tab', { name: 'Contact & SPOC Requests' })).toBeVisible();
+  await expect(directory.getByRole('tab', { name: 'Participant Affiliations' })).toBeVisible();
+  const active = directory.getByRole('tab', { name: 'Directory', selected: true });
+  await active.focus();
+  await active.press('ArrowRight');
+  await expect(directory.getByRole('tab', { name: 'Partner Pipeline', selected: true })).toBeFocused();
+  await expect(page.getByRole('tabpanel', { name: 'Partner Pipeline' })).toBeVisible();
+  await expect(rankings).toHaveCount(0);
+  await page.goBack();
+  await expect(rankings.getByRole('tab', { name: 'Internal Rankings', selected: true })).toBeVisible();
+});
+
 test('temporary auth failure preserves the session and pending conduct work', async ({ page }) => {
   let attempts = 0;
   await mockDashboard(page, (route, url) => {
@@ -205,8 +253,8 @@ test('table editing shows the conflicting squad before permitting a shared assig
     if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: {
       success: true,
       teams: [
-        { id: 'squad', teamName: 'Circuit Builders', tableNumber: null, captain: { name: 'Casey' } },
-        { id: 'drone', teamName: 'Drone Builders', tableNumber: 'A-12', captain: { name: 'Sam' } },
+        { id: 'squad', teamName: 'Circuit Builders', tableNumber: null, plan: 'team_pass', captainName: 'Casey', status: 'confirmed', amountPaid: 499, payment: { status: 'success' }, captain: { name: 'Casey' } },
+        { id: 'drone', teamName: 'Drone Builders', tableNumber: 'A-12', plan: 'team_pass', captainName: 'Sam', status: 'confirmed', captain: { name: 'Sam' } },
       ],
     } });
     if (url.pathname === '/api/admin/teams/squad/table') {
@@ -219,11 +267,24 @@ test('table editing shows the conflicting squad before permitting a shared assig
     return route.fulfill({ json: { success: true } });
   });
   await page.goto(`${origin}/dashboard/#admin/squads`);
+  await page.getByRole('button', { name: 'View details for Circuit Builders' }).click();
+  await expect(page.getByText('Recorded amount paid: ₹499')).toBeVisible();
+  await page.getByRole('link', { name: 'Review plan upgrade' }).click();
+  await expect(page).toHaveURL(/#admin\/upgrades\?squad=squad$/);
+  await expect(page.getByRole('button', { name: 'Upgrade · collect balance' })).toHaveCount(1);
+  await expect(page.getByText('Circuit Builders', { exact: true })).toBeVisible();
+  await expect(page.getByText('Drone Builders', { exact: true })).toHaveCount(0);
+  await page.goBack();
+
+  await page.getByRole('link', { name: 'Manage seating' }).click();
+  await expect(page).toHaveURL(/#admin\/seating\?squad=squad$/);
+  await expect(page.getByRole('button', { name: 'Assign table for Circuit Builders' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to all squads' }).click();
   const unassigned = page.getByRole('checkbox', { name: 'Unassigned tables only' });
   await unassigned.check();
   await expect(page.getByRole('row').filter({ hasText: 'Drone Builders' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Assign table for Circuit Builders' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'View details for Circuit Builders' }).click();
+  await page.getByRole('button', { name: 'Manage seating for Circuit Builders' }).click();
   await page.getByRole('button', { name: 'Assign table for Circuit Builders' }).click();
   await page.getByRole('textbox', { name: 'Table number for Circuit Builders' }).fill('A-12');
   await page.getByRole('button', { name: 'Save table' }).click();
@@ -238,7 +299,7 @@ test('table editing shows the conflicting squad before permitting a shared assig
   await expect(squadRow.getByRole('cell', { name: 'A-12', exact: true })).toBeVisible();
   const actions = squadRow.getByRole('cell').last();
   await expect(actions.getByRole('button', { name: 'Edit table for Circuit Builders' })).toHaveCount(0);
-  await expect(actions.getByRole('button', { name: 'View details for Circuit Builders' })).toBeVisible();
+  await expect(actions.getByRole('button', { name: 'Manage seating for Circuit Builders' })).toBeVisible();
   expect(updates).toEqual([
     { tableNumber: 'A-12', allowDuplicate: false },
     { tableNumber: 'A-12', allowDuplicate: true },

@@ -1,6 +1,6 @@
 import StaffRoleGrants from './StaffRoleGrants';
 import { resolveApiBase } from '../../../utils/api-base';
-import React, { useEffect, useRef, useState, lazy } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore, lazy } from 'react';
 import { createPortal } from 'react-dom';
 import type { AdminSubView, AuthUser, AdminRegistrationSummary } from '../types';
 
@@ -26,6 +26,15 @@ const AdminComplaintsPanel = lazy(() => import('./admin/AdminComplaintsPanel'));
 const AdminAttributionPanel = lazy(() => import('./admin/AdminAttributionPanel'));
 const AdminSubmissionReviewPanel = lazy(() => import('./admin/AdminSubmissionReviewPanel'));
 const AdminDirectSquadPanel = lazy(() => import('./admin/AdminDirectSquadPanel'));
+
+function subscribeToAdminHash(onChange: () => void) {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
+}
+
+function getAdminHash() {
+  return window.location.hash;
+}
 
 function normalizeWhatsAppNumber(rawPhone: unknown): string {
   let digits = String(rawPhone || '').replace(/\D/g, '');
@@ -55,6 +64,8 @@ interface SquadRegistration {
   id: string;
   teamName: string;
   tableNumber?: string | null;
+  plan?: string | null;
+  amountPaid?: number;
   problemStatement: string;
   medium: string;
   captain: {
@@ -142,7 +153,12 @@ export default function AdminPanel({
   const [roleDialogUser, setRoleDialogUser] = useState<any | null>(null);
   const [roleDialogSelection, setRoleDialogSelection] = useState('');
   const [collapsedUserTeams, setCollapsedUserTeams] = useState<Set<string>>(() => new Set());
-  const [viewingTeamId, setViewingTeamId] = useState<string | null>(null);
+  const isSeating = activeSubView === 'seating';
+  const adminHash = useSyncExternalStore(subscribeToAdminHash, getAdminHash, () => '');
+  const [adminPath, adminQuery] = adminHash.split('?');
+  const linkedSquadId = adminPath === `#admin/${activeSubView}`
+    ? new URLSearchParams(adminQuery).get('squad')
+    : null;
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
@@ -285,12 +301,17 @@ export default function AdminPanel({
     const confirmed = ['confirmed', 'checked_in'].includes(t.status) || ['success', 'captured'].includes(t.payment?.status || '');
     const matchesStatus = statusFilter === 'all' || (statusFilter === 'confirmed' ? confirmed : !confirmed);
 
-    return matchesSearch && matchesMedium && matchesStatus && (!unassignedOnly || !t.tableNumber?.trim());
+    return matchesSearch && matchesMedium && matchesStatus && (!isSeating || !unassignedOnly || !t.tableNumber?.trim());
   });
 
-  const displayedSquads = viewingTeamId
-    ? adminRegistrations.filter((team) => team.id === viewingTeamId)
+  const displayedSquads = linkedSquadId
+    ? adminRegistrations.filter((team) => team.id === linkedSquadId)
     : filteredSquads;
+
+  const closeSquad = () => {
+    setTableEdit(null);
+    if (linkedSquadId) window.location.hash = adminPath;
+  };
 
   // Filter users
   const filteredUsers = adminUsers.filter((u) => {
@@ -465,9 +486,14 @@ export default function AdminPanel({
     },
     squads: {
       tag: 'TEAM REGISTRATIONS',
-      title: 'Teams & Participants',
+      title: 'Squads',
       subtitle: 'View registered teams, team members, payment status, and project submissions.',
       showExport: true,
+    },
+    seating: {
+      tag: 'EVENT OPERATIONS',
+      title: 'Seating',
+      subtitle: 'Find squads and manage their table assignments.',
     },
     submissions: {
       tag: 'PRIVATE · ADMIN ONLY',
@@ -476,10 +502,15 @@ export default function AdminPanel({
       showExport: false,
     },
     feedback: { tag: 'EVENT FEEDBACK', title: 'Feedback Inbox', subtitle: 'Review event experiences, website issues, and suggestions.' },
+    colleges: {
+      tag: 'REGISTRATION',
+      title: 'Colleges',
+      subtitle: 'Manage the college directory, partner pipeline, incoming requests, and participant affiliations.',
+    },
     leaderboard: {
       tag: 'CAMPUS CLASH LEADERBOARD',
-      title: 'College Leaderboard & Directory',
-      subtitle: 'Manage colleges, verify participants, configure scoring point weights, and review audit history.',
+      title: 'College Rankings',
+      subtitle: 'Review internal standings, manage college awards and scoring, and inspect the audit log.',
       showExport: false,
     },
     users: {
@@ -639,7 +670,7 @@ export default function AdminPanel({
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           {activeSubView === 'users' && isSuperAdmin && <button type="button" aria-haspopup="dialog" onClick={() => setAddStaffOpen(true)} className="btn-builder" style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}><span aria-hidden="true">＋</span><span>Add account</span></button>}
-          {!['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades'].includes(activeSubView) && (
+          {!['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard'].includes(activeSubView) && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -1141,7 +1172,7 @@ export default function AdminPanel({
       {/* ============================================================== */}
       {/* SUB-VIEW 1: SQUAD REGISTRATIONS & PIPELINE (OPERATIONAL CONSOLE) */}
       {/* ============================================================== */}
-      {activeSubView === 'squads' && (
+      {(activeSubView === 'squads' || isSeating) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {/* Filter Bar */}
           <div style={{
@@ -1219,23 +1250,22 @@ export default function AdminPanel({
                 </button>
               ))}
             </div>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            {isSeating && <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <input
                 type="checkbox"
                 checked={unassignedOnly}
                 disabled={savingTable}
                 onChange={(event) => {
                   setUnassignedOnly(event.target.checked);
-                  setTableEdit(null);
-                  setViewingTeamId(null);
+                  closeSquad();
                 }}
               />
               Unassigned tables only
-            </label>
+            </label>}
           </div>
 
-          {viewingTeamId && (
-            <button className="admin-squad-back-button" type="button" disabled={savingTable} onClick={() => { setTableEdit(null); setViewingTeamId(null); }}>
+          {linkedSquadId && (
+            <button className="admin-squad-back-button" type="button" disabled={savingTable} onClick={closeSquad}>
               ← Back to all squads
             </button>
           )}
@@ -1243,7 +1273,7 @@ export default function AdminPanel({
           {tableNotice && <p role="status">{tableNotice}</p>}
 
           {/* Squad Table Card */}
-          <div className={`admin-squad-table-card${viewingTeamId ? ' is-detail-view' : ''}`} style={{
+          <div className={`admin-squad-table-card${linkedSquadId ? ' is-detail-view' : ''}`} style={{
             background: '#FFFFFF',
             border: '1px solid #CBD5E1',
             borderRadius: '12px',
@@ -1255,7 +1285,7 @@ export default function AdminPanel({
                 No squad registrations match the specified criteria.
               </div>
             ) : (
-              <div className={`admin-squad-table-wrap${viewingTeamId ? ' is-detail-view' : ''}`} style={{ overflowX: 'auto' }}>
+              <div className={`admin-squad-table-wrap${linkedSquadId ? ' is-detail-view' : ''}`} style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
                   <thead>
                     <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#475569' }}>
@@ -1272,7 +1302,7 @@ export default function AdminPanel({
                     {displayedSquads.map((team) => {
                       const med = (team.medium || 'software').toLowerCase();
                       const medStyle = mediumColors[med] || mediumColors.software;
-                      const isExpanded = viewingTeamId === team.id;
+                      const isExpanded = linkedSquadId === team.id;
                       const participants = team.participants || [];
                       const assignments = team.assignments || [];
                       const mentorAssignments = assignments.filter((assignment) => assignment.assignmentType === 'mentor');
@@ -1351,9 +1381,12 @@ export default function AdminPanel({
                             <td style={{ padding: '10px 14px' }}>
                               <button
                                 type="button"
-                                aria-label={`View details for ${team.teamName}`}
+                                aria-label={`${isSeating ? 'Manage seating' : 'View details'} for ${team.teamName}`}
                                 title="View details"
-                                onClick={() => setViewingTeamId(team.id)}
+                                onClick={() => {
+                                  setTableEdit(null);
+                                  window.location.hash = `admin/${activeSubView}?squad=${encodeURIComponent(team.id)}`;
+                                }}
                                 className="admin-squad-view-button"
                               >
                                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -1373,7 +1406,10 @@ export default function AdminPanel({
                                       <div className="admin-squad-detail-label">Table allocation</div>
                                       <p>{team.tableNumber?.trim() || 'Unassigned'}</p>
                                     </div>
-                                    {tableEdit?.teamId !== team.id && (
+                                    {!isSeating && (
+                                      <a className="btn-builder-white" href={`#admin/seating?squad=${encodeURIComponent(team.id)}`}>Manage seating</a>
+                                    )}
+                                    {isSeating && tableEdit?.teamId !== team.id && (
                                       <button
                                         type="button"
                                         className="btn-builder-white"
@@ -1388,7 +1424,7 @@ export default function AdminPanel({
                                       </button>
                                     )}
                                   </div>
-                                  {tableEdit && tableEdit.teamId === team.id && (
+                                  {isSeating && tableEdit && tableEdit.teamId === team.id && (
                                     <form
                                       onSubmit={(event) => {
                                         event.preventDefault();
@@ -1420,6 +1456,15 @@ export default function AdminPanel({
                                         </button>
                                       </div>
                                     </form>
+                                  )}
+                                </div>
+                                {!isSeating && <>
+                                <div className="admin-squad-expanded-problem">
+                                  <div className="admin-squad-detail-label">Registration payment</div>
+                                  <p>{team.payment?.status ? `Latest payment: ${team.payment.status}` : 'No payment status recorded'}</p>
+                                  {typeof team.amountPaid === 'number' && <p>Recorded amount paid: ₹{team.amountPaid.toLocaleString('en-IN')}</p>}
+                                  {team.plan === 'team_pass' && (
+                                    <a className="btn-builder-white" href={`#admin/upgrades?squad=${encodeURIComponent(team.id)}`}>Review plan upgrade</a>
                                   )}
                                 </div>
                                 <div className="admin-squad-expanded-problem">
@@ -1497,6 +1542,7 @@ export default function AdminPanel({
                                   </select>
                                   <button type="submit" disabled={assigningTeamId === team.id} className="btn-builder" style={{ padding: '7px 10px', cursor: 'pointer', fontSize: '11px' }}>{assigningTeamId === team.id ? 'Assigning…' : 'Assign'}</button>
                                 </form>
+                                </>}
                               </td>
                             </tr>
                           )}
@@ -1754,14 +1800,16 @@ export default function AdminPanel({
 
       {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}
       {activeSubView === 'feedback' && <AdminFeedbackPanel apiBase={apiBase} token={token || ''} />}
-      {activeSubView === 'leaderboard' && <AdminLeaderboardPanel apiBase={apiBase} token={token || ''} />}
+      {(activeSubView === 'colleges' || activeSubView === 'leaderboard') && (
+        <AdminLeaderboardPanel key={activeSubView} apiBase={apiBase} token={token || ''} workspace={activeSubView === 'colleges' ? 'directory' : 'rankings'} />
+      )}
       {activeSubView === 'collections' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="collections" />}
 
       {/* SUBVIEW 3: EVENT CONFIG */}
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'payments' && <AdminPaymentsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'coupons' && <AdminCouponsPanel apiBase={apiBase} token={token || ''} />}
-      {activeSubView === 'upgrades' && <AdminRegistrationPlanUpgrades apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'upgrades' && <AdminRegistrationPlanUpgrades apiBase={apiBase} token={token || ''} squadId={linkedSquadId} />}
       {activeSubView === 'coordinatorOps' && <AdminCoordinatorOperationsPanel apiBase={apiBase} token={token || ''} initialTab={openCoordinatorIncidents ? 'incidents' : 'tasks'} />}
       {activeSubView === 'complaints' && <AdminComplaintsPanel apiBase={apiBase} token={token || ''} />}
 

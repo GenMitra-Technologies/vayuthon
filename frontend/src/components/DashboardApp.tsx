@@ -293,7 +293,10 @@ export default function DashboardApp() {
       expectedHash = adminSubView && adminSubView !== 'dashboard' ? `#admin/${adminSubView}` : '#admin';
       localStorage.setItem('vayuthon_admin_subview', adminSubView);
     }
-    if (window.location.hash !== expectedHash) {
+    const currentHash = activeTab === 'admin' && window.location.hash.startsWith('#admin/')
+      ? window.location.hash.split('?')[0]
+      : window.location.hash;
+    if (currentHash !== expectedHash) {
       window.location.hash = expectedHash.replace(/^#/, '');
     }
   }, [activeTab, adminSubView, user?.role, loading, showAmbassador]);
@@ -546,7 +549,7 @@ export default function DashboardApp() {
 
   useEffect(() => {
     if (loading || sessionUnavailable || !token || !isAdminRole(user?.role) || activeTab !== 'admin') return;
-    if (adminSubView !== 'dashboard' && adminSubView !== 'squads' && adminSubView !== 'users') return;
+    if (adminSubView !== 'dashboard' && adminSubView !== 'squads' && adminSubView !== 'seating' && adminSubView !== 'users') return;
     if (adminSubView === 'users' && user?.role !== 'super_admin') return;
 
     const controller = new AbortController();
@@ -1348,7 +1351,7 @@ export default function DashboardApp() {
               adminRegistrations={adminSubView === 'dashboard' ? adminOverview?.teams ?? [] : adminRegistrations}
               registrationSummary={adminSubView === 'dashboard' ? adminOverview?.summary : undefined}
               totalUserCount={adminOverview?.totalUsers}
-              dataStatus={adminSubView === 'dashboard' || adminSubView === 'squads' || (adminSubView === 'users' && user?.role === 'super_admin')
+              dataStatus={adminSubView === 'dashboard' || adminSubView === 'squads' || adminSubView === 'seating' || (adminSubView === 'users' && user?.role === 'super_admin')
                 ? adminRequest?.view === adminSubView ? adminRequest.status : 'loading'
                 : 'ready'}
               userRole={user?.role}

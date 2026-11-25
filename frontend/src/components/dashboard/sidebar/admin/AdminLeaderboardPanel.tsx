@@ -53,15 +53,18 @@ interface AuditLogEntry {
   createdAt: string;
 }
 
+type CollegeTab = 'colleges' | 'pipeline' | 'requests' | 'registrations' | 'internal_rankings' | 'awards' | 'config' | 'audit';
+
 interface AdminLeaderboardPanelProps {
   apiBase: string;
   token: string;
+  workspace: 'directory' | 'rankings';
 }
 
-export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboardPanelProps) {
-  const [activeTab, setActiveTab] = useState<
-    'colleges' | 'pipeline' | 'requests' | 'awards' | 'internal_rankings' | 'registrations' | 'config' | 'audit'
-  >('colleges');
+export default function AdminLeaderboardPanel({ apiBase, token, workspace }: AdminLeaderboardPanelProps) {
+  const isDirectory = workspace === 'directory';
+  const [activeTab, setActiveTab] = useState<CollegeTab>(isDirectory ? 'colleges' : 'internal_rankings');
+  const [configLoaded, setConfigLoaded] = useState(false);
   const [contactRequestsCount, setContactRequestsCount] = useState<number>(0);
   const [colleges, setColleges] = useState<College[]>([]);
   const [collegeFilter, setCollegeFilter] = useState<'all' | 'approved' | 'pending'>('all');
@@ -75,7 +78,8 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
   const [analyticsPage, setAnalyticsPage] = useState(1);
   const [registrationsPage, setRegistrationsPage] = useState(1);
   const PAGE_SIZE = 10;
-  const [loading, setLoading] = useState(false);
+  const [directoryStatus, setDirectoryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [rankingStatus, setRankingStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Config state
@@ -169,16 +173,15 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
   });
 
   const fetchColleges = async () => {
+    setDirectoryStatus('loading');
     try {
       const res = await fetch(`${apiBase}/api/admin/colleges`, { headers: authHeaders });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && Array.isArray(data.colleges)) {
-          setColleges(data.colleges.map(normalizeCollege));
-        }
-      }
-    } catch (err) {
-      console.error(err);
+      const data = await res.json();
+      if (!res.ok || !data.success || !Array.isArray(data.colleges)) throw new Error('College directory unavailable');
+      setColleges(data.colleges.map(normalizeCollege));
+      setDirectoryStatus('ready');
+    } catch {
+      setDirectoryStatus('error');
     }
   };
 
@@ -187,7 +190,10 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
       const res = await fetch(`${apiBase}/api/admin/leaderboard/config`, { headers: authHeaders });
       if (res.ok) {
         const data = await res.json();
-        if (data.success && data.config) setConfig(data.config);
+        if (data.success && data.config) {
+          setConfig(data.config);
+          setConfigLoaded(true);
+        }
       }
     } catch (err) {
       console.error(err);
@@ -240,14 +246,15 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
   };
 
   const fetchInternalRankings = async () => {
+    setRankingStatus('loading');
     try {
       const res = await fetch(`${apiBase}/api/admin/leaderboard/internal`, { headers: authHeaders });
-      if (res.ok) {
-        const d = await res.json();
-        if (d.success) setInternalRankings(d.rankings || []);
-      }
-    } catch (err) {
-      console.error(err);
+      const data = await res.json();
+      if (!res.ok || !data.success || !Array.isArray(data.rankings)) throw new Error('College rankings unavailable');
+      setInternalRankings(data.rankings);
+      setRankingStatus('ready');
+    } catch {
+      setRankingStatus('error');
     }
   };
 
@@ -303,12 +310,16 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
   };
 
   useEffect(() => {
-    fetchContactRequestsCount();
-  }, []);
+    if (isDirectory) {
+      void fetchColleges();
+      void fetchContactRequestsCount();
+    } else {
+      void fetchConfig();
+    }
+  }, [apiBase, token, isDirectory]);
 
   useEffect(() => {
-    if (activeTab === 'colleges' || activeTab === 'pipeline') fetchColleges();
-    if (activeTab === 'requests') fetchContactRequestsCount();
+    if ((activeTab === 'awards' || activeTab === 'config') && directoryStatus !== 'ready') fetchColleges();
     if (activeTab === 'awards') fetchAwardsData();
     if (activeTab === 'internal_rankings') fetchInternalRankings();
     if (activeTab === 'config') {
@@ -791,6 +802,11 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
     );
   };
 
+  const refreshRecords = activeTab === 'colleges' || activeTab === 'pipeline' ? fetchColleges
+    : activeTab === 'internal_rankings' ? fetchInternalRankings : null;
+  const recordStatus = isDirectory ? directoryStatus : rankingStatus;
+  const showRecordState = refreshRecords && recordStatus !== 'ready';
+
   return (
     <div style={{ padding: '4px 0' }}>
       {/* Status banner */}
@@ -821,8 +837,17 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
         </div>
       )}
 
+      <div className="admin-college-toolbar">
+        <a className="btn-builder-white" href={isDirectory ? '#admin/leaderboard' : '#admin/colleges'}>
+          {isDirectory ? 'Open College Rankings' : 'Open College Directory'}
+        </a>
+        {refreshRecords && recordStatus === 'ready' && (
+          <button type="button" className="btn-builder-white" onClick={() => void refreshRecords()}>Refresh</button>
+        )}
+      </div>
+
       {/* Mode Banner Indicator */}
-      <div
+      {!isDirectory && configLoaded && <div
         style={{
           background: config.publicDisplayMode === 'recognition' ? '#EEF2FF' : '#FEF3C7',
           border: `1.5px solid ${config.publicDisplayMode === 'recognition' ? '#C7D2FE' : '#FDE68A'}`,
@@ -856,29 +881,48 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
         >
           ⚙️ Change Mode
         </button>
-      </div>
+      </div>}
 
       {/* Sub-tab navigation */}
       {(() => {
         const pendingCollegesCount = colleges.filter((c) => c.status === 'pending').length;
+        const tabs: { id: CollegeTab; label: string; count?: string | number }[] = isDirectory ? [
+          { id: 'colleges', label: 'Directory', count: pendingCollegesCount > 0 ? `${colleges.length} (${pendingCollegesCount} pending)` : colleges.length },
+          { id: 'pipeline', label: 'Partner Pipeline' },
+          { id: 'requests', label: 'Contact & SPOC Requests', count: contactRequestsCount },
+          { id: 'registrations', label: 'Participant Affiliations', count: participants.length },
+        ] : [
+          { id: 'internal_rankings', label: 'Internal Rankings' },
+          { id: 'awards', label: 'Awards & Coverage', count: awardsList.length },
+          { id: 'config', label: 'Scoring & Spotlight' },
+          { id: 'audit', label: 'Audit Log', count: auditLogs.length },
+        ];
         return (
-          <div className="dashboard-tab-row admin-leaderboard-tabs" role="tablist" aria-label="Leaderboard sections" style={{ marginBottom: '22px', borderBottom: '1px solid #E2E8F0', paddingBottom: '12px' }}>
-            {[
-              { id: 'colleges', label: '🏛️ Colleges Directory', count: pendingCollegesCount > 0 ? `${colleges.length} (${pendingCollegesCount} pending)` : colleges.length },
-              { id: 'pipeline', label: '🤝 Partner Pipeline' },
-              { id: 'requests', label: '📬 College Contact & SPOC Change Requests', count: contactRequestsCount },
-              { id: 'awards', label: '🏆 Awards & 100% Coverage', count: awardsList.length },
-              { id: 'internal_rankings', label: '🔒 Internal Analytics' },
-              { id: 'registrations', label: '🛡️ Anti-Fraud & Registrations', count: participants.length },
-              { id: 'config', label: '⚙️ Settings & Spotlight' },
-              { id: 'audit', label: '📜 Audit Log', count: auditLogs.length },
-            ].map((tab) => (
+          <div className="admin-leaderboard-tabs" role="tablist" aria-label={isDirectory ? 'College administration sections' : 'College ranking sections'}>
+            {tabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 role="tab"
+                id={`admin-college-tab-${tab.id}`}
                 aria-selected={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                aria-controls={activeTab === tab.id ? 'admin-college-tabpanel' : undefined}
+                tabIndex={activeTab === tab.id ? 0 : -1}
+                onKeyDown={(event) => {
+                  const index = tabs.indexOf(tab);
+                  const nextIndex = {
+                    ArrowLeft: (index + tabs.length - 1) % tabs.length,
+                    ArrowRight: (index + 1) % tabs.length,
+                    Home: 0,
+                    End: tabs.length - 1,
+                  }[event.key];
+                  if (nextIndex === undefined) return;
+                  event.preventDefault();
+                  const nextTab = tabs[nextIndex].id;
+                  setActiveTab(nextTab);
+                  document.getElementById(`admin-college-tab-${nextTab}`)?.focus();
+                }}
+                onClick={() => setActiveTab(tab.id)}
                 style={{
                   padding: '8px 16px',
                   fontSize: '13px',
@@ -913,8 +957,19 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
         );
       })()}
 
+      <div id="admin-college-tabpanel" role="tabpanel" aria-labelledby={`admin-college-tab-${activeTab}`}>
+      {showRecordState && (
+        <div className="admin-college-record-state">
+          {recordStatus === 'loading' ? <p role="status">Loading {isDirectory ? 'colleges' : 'rankings'}…</p> : (
+            <>
+              <p role="alert">Couldn’t load {isDirectory ? 'colleges' : 'rankings'}.</p>
+              <button type="button" className="btn-builder-white" onClick={() => void refreshRecords()}>Try again</button>
+            </>
+          )}
+        </div>
+      )}
       {/* Tab 1: Colleges Directory */}
-      {activeTab === 'colleges' && (
+      {activeTab === 'colleges' && !showRecordState && (
         <div>
           {(() => {
             const pendingCollegesCount = colleges.filter((c) => c.status === 'pending').length;
@@ -1110,7 +1165,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
       )}
 
       {/* Tab 2: Partner Pipeline */}
-      {activeTab === 'pipeline' && (
+      {activeTab === 'pipeline' && !showRecordState && (
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
             <div>
@@ -1632,7 +1687,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
       )}
 
       {/* Tab 4: Internal Analytics (Confidential) */}
-      {activeTab === 'internal_rankings' && (
+      {activeTab === 'internal_rankings' && !showRecordState && (
         <div>
           <div style={{ background: '#FFF1EB', border: '1.5px solid #FFD9CC', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px' }}>
             <strong style={{ color: '#9A3412', fontSize: '13px' }}>
@@ -1682,7 +1737,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
         </div>
       )}
 
-      {/* Tab 5: Anti-Fraud & Registrations */}
+      {/* Tab 5: Participant Affiliations */}
       {activeTab === 'registrations' && (
         <div>
           <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
@@ -1692,7 +1747,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                   <th style={{ padding: '10px 14px' }}>PARTICIPANT</th>
                   <th style={{ padding: '10px 14px' }}>COLLEGE</th>
                   <th style={{ padding: '10px 14px' }}>TEAM</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>STATUS</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>REGISTRATION STATUS</th>
                 </tr>
               </thead>
               <tbody>
@@ -1712,8 +1767,8 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
                       <td style={{ padding: '10px 14px', color: '#334155' }}>{p.college || '—'}</td>
                       <td style={{ padding: '10px 14px', color: '#64748B' }}>{p.teamName || '—'}</td>
                       <td style={{ padding: '10px 14px', textAlign: 'center' }}>
-                        <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px', background: '#ECFDF5', color: '#047857' }}>
-                          {(p.verification_status || 'verified').toUpperCase()}
+                        <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px', background: '#F1F5F9', color: '#475569' }}>
+                          {p.teamStatus?.replaceAll('_', ' ').toUpperCase() || 'UNKNOWN'}
                         </span>
                       </td>
                     </tr>
@@ -2061,6 +2116,7 @@ export default function AdminLeaderboardPanel({ apiBase, token }: AdminLeaderboa
           </table>
         </div>
       )}
+      </div>
 
       {/* Edit College Modal */}
       {editingCollege && (
