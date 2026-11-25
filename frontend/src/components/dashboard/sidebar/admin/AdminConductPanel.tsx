@@ -13,6 +13,7 @@ const tabs = [
   ["individuals", "Individual recognition"],
   ["rubric", "Scoring setup"],
   ["history", "History & corrections"],
+  ["automatic", "Automatic scoring"],
   ["preview", "Score preview"],
 ];
 const profileLabels: Record<string, string> = {
@@ -23,7 +24,7 @@ const profileLabels: Record<string, string> = {
 const modeLabels: Record<string, string> = {
   award: "Award points",
   deduct: "Deduct points",
-  bonus: "Bonus points",
+  bonus: "Award bonus points",
 };
 export default function AdminConductPanel({
   apiBase,
@@ -52,6 +53,7 @@ export default function AdminConductPanel({
     [preview, setPreview] = useState<any>(null),
     [profile, setProfile] = useState("detailed"),
     [evaluationProfile, setEvaluationProfile] = useState("detailed"),
+    [scoreAction, setScoreAction] = useState<"award" | "deduct">("award"),
     [scanning, setScanning] = useState(false),
     [incidentKey, setIncidentKey] = useState("");
   const [unlockReason, setUnlockReason] = useState("");
@@ -134,7 +136,7 @@ export default function AdminConductPanel({
       setBusy(false);
     }
   }
-  async function send(payload: any) {
+  async function send(payload: any, clearManualEntry = true) {
     const body = { action: "mark", revision: data.settings.revision, payload };
     try {
       await request("", body);
@@ -159,9 +161,11 @@ export default function AdminConductPanel({
       throw e;
     }
     setNotice("Score saved.");
-    setCorrection(null);
-    setNote("");
-    setCorrectionReason("");
+    if (clearManualEntry) {
+      setCorrection(null);
+      setNote("");
+      setCorrectionReason("");
+    }
     await load();
   }
   async function sync() {
@@ -228,6 +232,18 @@ export default function AdminConductPanel({
   const config = data?.settings.config,
     selectedItem = config?.items.find((i: any) => i.id === item),
     selectedTeam = data?.teams.find((t: any) => t.id === team);
+  const availableItems = config?.items.filter(
+    (i: any) =>
+      i.profile === evaluationProfile &&
+      (scoreAction === "deduct" ? i.mode === "deduct" : i.mode !== "deduct"),
+  ) ?? [];
+  function clearCriterion() {
+    setItem("");
+    setIncidentKey("");
+    setReason("");
+    setPoints(0);
+    setNote("");
+  }
   const clampPoints = (value: number, maximum = selectedItem?.max || 0) =>
     Math.min(maximum, Math.max(0, Number.isFinite(value) ? value : 0));
   const field = (label: string, control: React.ReactNode) => (
@@ -260,6 +276,11 @@ export default function AdminConductPanel({
         </div>
       </div>
     );
+  const hasDeadlineRules = config?.items.some(
+    (criterion: any) => criterion.trigger === "submission_deadline",
+  );
+  const automaticReady = data.settings.locked && data.scoringEnabled;
+
   return (
     <div className="conduct-workspace" aria-busy={busy}>
       <div className="conduct-toolbar">
@@ -311,9 +332,8 @@ export default function AdminConductPanel({
       <div className="conduct-quick-guide">
         <strong>How to use this page</strong>
         <ol>
-          <li><b>Scoring setup:</b> review the criteria and rounds, save the rules, then lock them.</li>
-          <li><b>Record scores:</b> choose a team or person, select a round and criterion, then enter points with a note.</li>
-          <li><b>Review:</b> check team scores and recognition suggestions. Incomplete assessments are excluded; suggestions do not issue awards.</li>
+          <li>Choose a review type and team.</li>
+          <li>Choose <b>Award points</b> to give points, including bonuses, or <b>Deduct points</b> to take points away for an issue.</li>
         </ol>
       </div>
       {error && !rubricConfirmation && (
@@ -356,7 +376,19 @@ export default function AdminConductPanel({
         aria-labelledby="conduct-tab-evaluate"
         hidden={tab !== "evaluate"}
       >
-        <h3>Record a team or individual score</h3>
+        <div className="conduct-toolbar conduct-entry-header">
+          <h3>{selectedTeam ? `Record a score for ${selectedTeam.team_name}` : "Record a team or individual score"}</h3>
+          <button
+            type="button"
+            className="btn-builder-white"
+            onClick={() => {
+              setTab("history");
+              document.getElementById("conduct-tab-history")?.focus();
+            }}
+          >
+            View score history
+          </button>
+        </div>
         {!data.settings.locked ? (
           <div className="conduct-next-step">
             <p>Scoring rules are not locked yet. Review the criteria and rounds in Scoring setup, save them, then lock the rules before recording scores.</p>
@@ -454,20 +486,45 @@ export default function AdminConductPanel({
                       disabled={Boolean(correction)}
                       onClick={() => {
                         setEvaluationProfile(id);
-                        setItem("");
+                        clearCriterion();
                         setParticipant("");
-                        setIncidentKey("");
-                        setReason("");
-                        setPoints(0);
                       }}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
+                <div
+                  className="conduct-profile-switch conduct-score-action"
+                  role="group"
+                  aria-label="Point action"
+                >
+                  {(["award", "deduct"] as const).map((action) => (
+                    <button
+                      key={action}
+                      type="button"
+                      aria-pressed={scoreAction === action}
+                      disabled={Boolean(correction)}
+                      onClick={() => {
+                        if (scoreAction === action) return;
+                        setScoreAction(action);
+                        clearCriterion();
+                      }}
+                    >
+                      {modeLabels[action]}
+                    </button>
+                  ))}
+                </div>
+                {availableItems.length === 0 && (
+                  <p role="status">
+                    {scoreAction === "deduct"
+                      ? "This review type has no deduction criteria. Choose another review type or switch to Award points."
+                      : "This review type has no award criteria. Choose another review type or switch to Deduct points."}
+                  </p>
+                )}
                 <div className="conduct-grid">
                   {field(
-                    "Squad",
+                    "Team",
                     <select
                       required
                       value={team}
@@ -519,7 +576,7 @@ export default function AdminConductPanel({
                     <select
                       required
                       value={item}
-                      disabled={Boolean(correction)}
+                      disabled={Boolean(correction) || availableItems.length === 0}
                       onChange={(e) => {
                         setItem(e.target.value);
                         setParticipant("");
@@ -534,13 +591,11 @@ export default function AdminConductPanel({
                       }}
                     >
                       <option value="">Choose criterion</option>
-                      {config.items
-                        .filter((i: any) => i.profile === evaluationProfile)
-                        .map((i: any) => (
-                          <option key={i.id} value={i.id}>
-                            {i.label} · max {i.max}
-                          </option>
-                        ))}
+                      {availableItems.map((i: any) => (
+                        <option key={i.id} value={i.id}>
+                          {i.label}{i.mode === "bonus" ? " (bonus)" : ""} · up to {i.max} pts
+                        </option>
+                      ))}
                     </select>,
                   )}
                   {selectedItem?.profile === "individual" &&
@@ -566,9 +621,11 @@ export default function AdminConductPanel({
                     <span>
                       {selectedItem?.mode === "deduct"
                         ? selectedItem?.incident_deduction === 2
-                          ? "Deduction per issue"
+                          ? "Points to deduct for this incident"
                           : "Points to deduct"
-                        : "Points awarded"}
+                        : selectedItem?.mode === "bonus"
+                          ? "Bonus points to award"
+                          : "Points to award"}
                     </span>
                     <span className="conduct-score-input">
                       <input
@@ -594,26 +651,28 @@ export default function AdminConductPanel({
                         }
                       />
                       <strong>
-                        {selectedItem
-                          ? `of ${selectedItem.max}`
-                          : "select criterion"}
+                        {selectedItem?.incident_deduction === 2
+                          ? "Fixed deduction"
+                          : selectedItem
+                            ? `Max ${selectedItem.max}`
+                            : "Choose a criterion"}
                       </strong>
                     </span>
                   </label>
                   {selectedItem?.incident_deduction === 2 &&
                     field(
-                      "Incident reference",
+                      "Incident reference (one per issue)",
                       <input
                         required
                         value={incidentKey}
                         maxLength={120}
-                        placeholder="Unique incident ID"
+                        placeholder="For example, incident-01"
                         onChange={(e) => setIncidentKey(e.target.value)}
                       />,
                     )}
                   {selectedItem?.mode === "deduct" &&
                     field(
-                      "Reason code",
+                      "Reason for deduction",
                       <select
                         required
                         value={reason}
@@ -632,15 +691,17 @@ export default function AdminConductPanel({
                   <p className="conduct-muted">
                     {selectedItem.mode === "deduct"
                       ? selectedItem.incident_deduction === 2
-                        ? "Each logged behaviour issue deducts 2 from 10, to a minimum score of zero."
-                        : `Each round starts at ${selectedItem.max}; enter deductions, including zero for no deduction.`
-                      : `Maximum ${selectedItem.max} points per round.`}{" "}
-                    Assess only this criterion's expected rounds. Missing marks
-                    are incomplete.
+                        ? "Behaviour starts at 10 points. Each recorded incident takes away 2 points, down to 0. Use a different reference for each incident."
+                        : `This round starts at ${selectedItem.max} points. Enter 0 when there is no deduction.`
+                      : selectedItem.mode === "bonus"
+                        ? `Award up to ${selectedItem.max} extra points for this criterion in this round.`
+                        : `Enter the points earned for this criterion in this round, from 0 to ${selectedItem.max}.`}
                   </p>
                 )}
                 {field(
-                  "Evidence or observation",
+                  selectedItem?.mode === "deduct"
+                    ? "What happened? (required for a deduction)"
+                    : "What did they do well? (optional)",
                   <textarea
                     required={selectedItem?.mode === "deduct"}
                     minLength={selectedItem?.mode === "deduct" ? 5 : undefined}
@@ -669,7 +730,11 @@ export default function AdminConductPanel({
                   >
                     {correction
                       ? "Save corrected score"
-                      : "Save score"}
+                      : selectedItem?.mode === "deduct"
+                        ? "Save deduction"
+                        : selectedItem?.mode === "bonus"
+                          ? "Save bonus points"
+                          : "Save score"}
                   </button>
                   {correction && (
                     <button
@@ -683,72 +748,87 @@ export default function AdminConductPanel({
                 </div>
               </fieldset>
             </form>
-            {selectedTeam && (
-              <p className="conduct-muted">
-                Evaluating {selectedTeam.team_name}. Previous records are
-                available in Mark history.
-              </p>
-            )}
-            <div className="conduct-actions">
-              <button
-                className="btn-builder-white"
-                disabled={busy || !data.scoringEnabled}
-                onClick={() =>
-                  void run(async () => {
-                    await request("/automatic", {});
-                    await load();
-                    setNotice(
-                      "Submission deadline rules applied. Existing automatic records were preserved.",
-                    );
-                  })
-                }
-              >
-                Apply submission deadline deductions
-              </button>
-            </div>
-            <details>
-              <summary>
-                Automatic scoring suggestions ({data.suggestions.length})
-              </summary>
-              <p>
-                Deadline deductions use recorded submission times. Attendance
-                entries are suggestions and must be checked before they are
-                recorded. Re-running this step does not duplicate existing marks.
-              </p>
-              {data.suggestions.map((s: any) => (
-                <div key={s.key} className="conduct-suggestion">
-                  <strong>
-                    {s.teamName} ·{" "}
-                    {config.items.find((i: any) => i.id === s.item_id)?.label}
-                  </strong>
-                  <p>
-                    {s.note} Proposed deduction: {s.points}.
-                  </p>
-                  <button
-                    className="btn-builder-white"
-                    disabled={busy || !reason || !data.scoringEnabled}
-                    onClick={() =>
-                      void run(() =>
-                        send({
-                          id: crypto.randomUUID(),
-                          team_id: s.team_id,
-                          item_id: s.item_id,
-                          round_id: s.round_id,
-                          points: s.points,
-                          source: s.source,
-                          reason_code: reason,
-                          note: s.note,
-                        }),
-                      )
-                    }
-                  >
-                    Confirm suggestion
-                  </button>
-                </div>
-              ))}
-            </details>
           </>
         )}
+      </section>
+      <section
+        className="conduct-card"
+        role="tabpanel"
+        id="conduct-panel-automatic"
+        aria-labelledby="conduct-tab-automatic"
+        hidden={tab !== "automatic"}
+      >
+        <h3>Automatic scoring</h3>
+        {!data.settings.locked && <p>Lock the scoring rules before applying automatic deductions.</p>}
+        <h4>Submission deadlines</h4>
+        {hasDeadlineRules ? (
+          <>
+            <p>Use saved submission times to apply the configured deadline deductions across teams.</p>
+            <button
+              type="button"
+              className="btn-builder-white"
+              disabled={busy || !automaticReady}
+              onClick={() =>
+                void run(async () => {
+                  await request("/automatic", {});
+                  await load();
+                  setNotice("Submission deadline deductions applied.");
+                })
+              }
+            >
+              Apply submission deadline deductions
+            </button>
+          </>
+        ) : (
+          <p>No submission deadline rules are configured.</p>
+        )}
+        <h4>Suggestions to review</h4>
+        {data.suggestions.length === 0 && <p>No automatic suggestions to review.</p>}
+        {data.suggestions.map((suggestion: any) => (
+          <form
+            key={suggestion.key}
+            className="conduct-suggestion"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const reasonCode = new FormData(e.currentTarget).get("reason");
+              void run(() =>
+                send({
+                  id: crypto.randomUUID(),
+                  team_id: suggestion.team_id,
+                  item_id: suggestion.item_id,
+                  round_id: suggestion.round_id,
+                  points: suggestion.points,
+                  ...(suggestion.incident_key ? { incident_key: suggestion.incident_key } : {}),
+                  source: suggestion.source,
+                  reason_code: reasonCode,
+                  note: suggestion.note,
+                }, false),
+              );
+            }}
+          >
+            <strong>
+              {suggestion.teamName} ·{" "}
+              {config?.items.find((i: any) => i.id === suggestion.item_id)?.label}
+            </strong>
+            <p>{suggestion.note} Proposed deduction: {suggestion.points} points.</p>
+            <fieldset disabled={busy || !automaticReady}>
+              {field(
+                "Reason for deduction",
+                <select name="reason" required defaultValue="">
+                  <option value="">Choose a reason</option>
+                  {config?.reasons.map((entry: any) => (
+                    <option key={entry.id} value={entry.id}>{entry.label}</option>
+                  ))}
+                </select>,
+              )}
+              <button type="submit" className="btn-builder-white">
+                {suggestion.source === "opening_attendance"
+                  ? "Confirm attendance suggestion"
+                  : "Confirm deadline suggestion"}
+              </button>
+            </fieldset>
+          </form>
+        ))}
       </section>
       <section
         className="conduct-card"
@@ -1121,7 +1201,7 @@ export default function AdminConductPanel({
                     </select>,
                   )}
                   {field(
-                    "Scoring mode",
+                    "How are points recorded?",
                     <select
                       value={i.mode}
                       onChange={(e) => update("mode", e.target.value)}
@@ -1132,7 +1212,7 @@ export default function AdminConductPanel({
                     </select>,
                   )}
                   {field(
-                    "Allocation",
+                    i.mode === "deduct" ? "Starting points" : "Maximum points",
                     <input
                       type="number"
                       min="0"
@@ -1201,8 +1281,7 @@ export default function AdminConductPanel({
                   {i.profile === "simple" &&
                     i.category === "Behaviour and respect" && (
                       <p className="conduct-muted">
-                        Behaviour is fixed at 10 and records one 2-point,
-                        reasoned incident at a time.
+                        Behaviour starts at 10 points. Record each incident separately. Each one deducts 2 points and requires a reason and observation.
                       </p>
                     )}
                   {i.trigger !== "manual" &&
@@ -1389,10 +1468,9 @@ export default function AdminConductPanel({
                   setTeam(m.team_id);
                   setParticipant(m.participant_id || "");
                   setItem(m.item_id);
-                  setEvaluationProfile(
-                    config?.items.find((i: any) => i.id === m.item_id)
-                      ?.profile || "detailed",
-                  );
+                  const criterion = config?.items.find((i: any) => i.id === m.item_id);
+                  setEvaluationProfile(criterion?.profile || "detailed");
+                  setScoreAction(criterion?.mode === "deduct" ? "deduct" : "award");
                   setRound(m.round_id);
                   setPoints(m.points);
                   setIncidentKey(m.incident_key || "");

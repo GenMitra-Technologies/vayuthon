@@ -146,6 +146,54 @@ test('fair play rubric changes require explicit confirmation', async ({ page }) 
   ]);
 });
 
+test('fair play point actions show matching criteria and clear the previous selection', async ({ page }) => {
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname !== '/api/admin/conduct') return route.fulfill({ json: { success: true } });
+    return route.fulfill({ json: {
+      success: true, actorId: user.id, edition: 'test', scoringEnabled: true,
+      settings: { locked: true, revision: 1, config: {
+        weight: 0, rounds: [{ id: 'opening', label: 'Opening' }],
+        items: [
+          { id: 'teamwork', label: 'Teamwork', profile: 'detailed', mode: 'award', max: 15 },
+          { id: 'late', label: 'Late arrival', profile: 'detailed', mode: 'deduct', max: 10, trigger: 'submission_deadline' },
+          { id: 'help', label: 'Help other teams', profile: 'detailed', mode: 'bonus', max: 3 },
+        ],
+        reasons: [],
+      } },
+      uiCopy: {}, teams: [], participants: [], suggestions: [], standings: [], individuals: [], marks: [], audit: [],
+    } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/conduct`);
+  await expect(page.getByRole('contentinfo')).toBeHidden();
+  const deadlineDeductions = page.getByRole('button', { name: 'Apply submission deadline deductions' });
+  await expect(deadlineDeductions).toBeHidden();
+  await page.getByRole('tab', { name: 'Automatic scoring' }).click();
+  await expect(deadlineDeductions).toBeVisible();
+  await expect(page.getByText('No automatic suggestions to review.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Record scores' }).click();
+  await page.getByRole('button', { name: 'View score history' }).click();
+  await expect(page.getByRole('tab', { name: 'History & corrections' })).toBeFocused();
+  await page.getByRole('tab', { name: 'Record scores' }).click();
+
+  const points = page.getByRole('group', { name: 'Point action' });
+  const criterion = page.getByRole('combobox', { name: 'What are you assessing?' });
+  await expect(criterion.getByRole('option', { name: /Help other teams.*bonus/ })).toHaveCount(1);
+  await expect(criterion.getByRole('option', { name: /Late arrival/ })).toHaveCount(0);
+  await criterion.selectOption('teamwork');
+
+  await points.getByRole('button', { name: 'Deduct points' }).click();
+  await expect(criterion).toHaveValue('');
+  await expect(criterion.getByRole('option', { name: /Teamwork/ })).toHaveCount(0);
+  await criterion.selectOption('late');
+  await expect(page.getByRole('button', { name: 'Save deduction' })).toBeVisible();
+
+  await points.getByRole('button', { name: 'Award points' }).click();
+  await expect(criterion).toHaveValue('');
+  await expect(criterion.getByRole('option', { name: /Late arrival/ })).toHaveCount(0);
+});
+
 test('college administration and rankings have separate admin destinations', async ({ page }) => {
   const requests = [];
   await page.setViewportSize({ width: 390, height: 844 });

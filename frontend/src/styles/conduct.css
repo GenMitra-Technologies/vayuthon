@@ -50,6 +50,16 @@
   gap: 10px;
   flex-wrap: wrap;
 }
+.conduct-entry-header {
+  margin-bottom: 12px;
+}
+.conduct-workspace .conduct-entry-header h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+body:has(.conduct-workspace) .app-footer {
+  display: none;
+}
 .conduct-toolbar p {
   flex: 1;
   min-width: 180px;
@@ -111,6 +121,9 @@
   border: 1px solid var(--border-light);
   border-radius: 10px;
   background: var(--bg-canvas);
+}
+.conduct-score-action {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .conduct-profile-switch button {
   min-height: 40px;
