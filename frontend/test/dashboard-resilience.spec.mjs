@@ -18,6 +18,28 @@ async function mockDashboard(page, respond, sessionUser = user) {
   });
 }
 
+test('admin finance links open standalone pages and preserve the payment settings URL', async ({ page }) => {
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    return route.fulfill({ json: { success: true, coupons: [], teams: [] } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/payments`);
+  await expect(page.getByRole('heading', { name: 'Payment Methods', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Portal checkout' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Coupons', exact: true }).click();
+  await expect(page).toHaveURL(/#admin\/coupons$/);
+  await expect(page.getByRole('heading', { name: 'Issue a squad coupon' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Portal checkout' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Plan Upgrades', exact: true }).click();
+  await expect(page).toHaveURL(/#admin\/upgrades$/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Plan Upgrades', exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Issue a squad coupon' })).toBeVisible();
+});
+
 test('temporary auth failure preserves the session and pending conduct work', async ({ page }) => {
   let attempts = 0;
   await mockDashboard(page, (route, url) => {
@@ -314,7 +336,7 @@ test('Admin grants Helpdesk from Users without loading the full user directory',
   }, admin);
 
   await page.goto(`${origin}/dashboard/#admin`);
-  await page.getByRole('button', { name: 'Users', exact: true }).click();
+  await page.getByRole('button', { name: 'Accounts & Access', exact: true }).click();
   await page.getByRole('textbox', { name: 'Account email' }).fill(account.email);
   await page.getByRole('button', { name: 'Find account' }).click();
   await page.getByRole('button', { name: 'More actions for Staff Account' }).click();

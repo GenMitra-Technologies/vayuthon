@@ -214,6 +214,8 @@ export type AdminSubView =
   | 'collections'
   | 'config'
   | 'payments'
+  | 'coupons'
+  | 'upgrades'
   | 'coordinatorOps'
   | 'schedule'
   | 'prizes'

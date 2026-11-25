@@ -8,6 +8,8 @@ const AdminConductPanel = lazy(() => import('./admin/AdminConductPanel'));
 const AdminJuryWorkflow = lazy(() => import('./admin/AdminJuryWorkflow'));
 const AdminConfigPanel = lazy(() => import('./admin/AdminConfigPanel'));
 const AdminPaymentsPanel = lazy(() => import('./admin/AdminPaymentsPanel'));
+const AdminCouponsPanel = lazy(() => import('./admin/AdminCouponsPanel'));
+const AdminRegistrationPlanUpgrades = lazy(() => import('./admin/AdminRegistrationPlanUpgrades'));
 const AdminCoordinatorOperationsPanel = lazy(() => import('./admin/AdminCoordinatorOperationsPanel'));
 const AdminSchedulePanel = lazy(() => import('./admin/AdminSchedulePanel'));
 const AdminPrizesPanel = lazy(() => import('./admin/AdminPrizesPanel'));
@@ -457,7 +459,7 @@ export default function AdminPanel({
   const subViewHeaders: Record<AdminSubView, { tag: string; title: string; subtitle: string; showExport?: boolean }> = {
     dashboard: {
       tag: 'ADMIN OVERVIEW',
-      title: 'Admin Dashboard',
+      title: 'Overview',
       subtitle: 'See real-time stats, team registrations, and overall hackathon progress.',
       showExport: true,
     },
@@ -494,7 +496,7 @@ export default function AdminPanel({
     },
     collections: {
       tag: 'VISITOR PAYMENTS',
-      title: 'Visitor Payment Collections',
+      title: 'Visitor Collections',
       subtitle: 'Track entry fees collected via cash or UPI from event visitors.',
       showExport: false,
     },
@@ -506,10 +508,12 @@ export default function AdminPanel({
     },
     payments: {
       tag: 'PAYMENT SETTINGS',
-      title: 'Payment Methods & Options',
+      title: 'Payment Methods',
       subtitle: 'Enable or disable cash, UPI, or online payment options for teams and guests.',
       showExport: false,
     },
+    coupons: { tag: 'FINANCE', title: 'Coupons', subtitle: 'Manage registration discounts.' },
+    upgrades: { tag: 'FINANCE', title: 'Plan Upgrades', subtitle: 'Review and manage registration plan changes.' },
     coordinatorOps: {
       tag: 'EVENT COORDINATION',
       title: 'Coordinator Tasks & Incidents',
@@ -635,7 +639,7 @@ export default function AdminPanel({
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           {activeSubView === 'users' && isSuperAdmin && <button type="button" aria-haspopup="dialog" onClick={() => setAddStaffOpen(true)} className="btn-builder" style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}><span aria-hidden="true">＋</span><span>Add account</span></button>}
-          {!['feedback', 'deliberation', 'conduct'].includes(activeSubView) && (
+          {!['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades'].includes(activeSubView) && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -1756,6 +1760,8 @@ export default function AdminPanel({
       {/* SUBVIEW 3: EVENT CONFIG */}
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'payments' && <AdminPaymentsPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'coupons' && <AdminCouponsPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'upgrades' && <AdminRegistrationPlanUpgrades apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'coordinatorOps' && <AdminCoordinatorOperationsPanel apiBase={apiBase} token={token || ''} initialTab={openCoordinatorIncidents ? 'incidents' : 'tasks'} />}
       {activeSubView === 'complaints' && <AdminComplaintsPanel apiBase={apiBase} token={token || ''} />}
 

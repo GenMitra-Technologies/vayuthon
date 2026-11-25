@@ -52,9 +52,8 @@ export default function AdminRegistrationPlanUpgrades({ apiBase, token }: { apiB
   const eligible = registrations.filter((registration) => registration.plan === 'team_pass');
 
   return <section className="dashboard-panel">
-    <div className="dashboard-eyebrow">// REGISTRATION PAYMENTS</div>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'start', flexWrap: 'wrap' }}>
-      <div><h1 className="dashboard-panel-title">Plan upgrades</h1><p className="dashboard-panel-copy">Upgrade a Team Pass registration to Team Pass + Meals. The balance is based on payments recorded; meal entitlement begins only after the balance is confirmed at the onboarder desk.</p></div>
+      <p className="dashboard-panel-copy">Upgrade a Team Pass registration to Team Pass + Meals. The balance is based on payments recorded; meal entitlement begins only after the balance is confirmed at the onboarder desk.</p>
       <button className="btn-builder-white" type="button" onClick={() => void load()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>
     </div>
     {message && <p role={message.type === 'error' ? 'alert' : 'status'} style={{ padding: '10px 12px', borderRadius: 8, color: message.type === 'success' ? '#065F46' : '#991B1B', background: message.type === 'success' ? '#ECFDF5' : '#FEF2F2', border: `1px solid ${message.type === 'success' ? '#A7F3D0' : '#FECACA'}` }}>{message.text}</p>}
