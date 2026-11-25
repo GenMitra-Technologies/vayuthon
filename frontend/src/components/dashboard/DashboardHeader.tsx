@@ -82,6 +82,7 @@ export default function DashboardHeader({ activeSection, activeTab, team, apiBas
           {currentSection === 'mentorTeams' && 'Assigned Teams'}
           {currentSection === 'volunteer' && 'Volunteer Welcome Desk'}
           {currentSection === 'volunteerScan' && 'Scan QR Passes'}
+          {currentSection === 'eventBadges' && 'Event Badges'}
           {currentSection === 'volunteerVisitors' && 'Visitor Pass Check'}
           {currentSection === 'volunteerRoster' && 'Attendance List'}
           {currentSection === 'onboarder' && 'Team Onboarding'}
@@ -120,6 +121,7 @@ export default function DashboardHeader({ activeSection, activeTab, team, apiBas
           {currentSection === 'mentorTeams' && 'Review project ideas and progress for the teams assigned to you.'}
           {currentSection === 'volunteer' && 'Welcome participants, verify check-ins, and hand out event kits.'}
           {currentSection === 'volunteerScan' && 'Scan participant QR passes as they arrive at the venue.'}
+          {currentSection === 'eventBadges' && 'Scan and assign event badges at the arrival desk.'}
           {currentSection === 'volunteerVisitors' && 'Check visitor passes and help guests enter the event.'}
           {currentSection === 'volunteerRoster' && 'See who has arrived and who has not checked in yet.'}
           {currentSection === 'onboarder' && 'Help team leaders create accounts and set up their teams on-site.'}

@@ -1,3 +1,4 @@
+import { adminBadgesRouter } from './admin-badges.ts';
 import { adminAttributionRouter } from './admin-attribution.ts';
 import { adminEventOperationsRouter } from './admin-event-operations.ts';
 import { adminFinanceRouter } from './admin-finance.ts';
@@ -43,3 +44,4 @@ adminRouter.route('/consent', adminConsentRouter);
 adminRouter.route('/feedback', adminFeedbackRouter);
 adminRouter.route('/jury-workflow', juryWorkflowRouter);
 adminRouter.route('/conduct', conductRouter);
+adminRouter.route('/badges', adminBadgesRouter);

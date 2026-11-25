@@ -184,6 +184,7 @@ export type DashboardSection =
   | 'mentor'
   | 'mentorTeams'
   | 'volunteer'
+  | 'eventBadges'
   | 'volunteerScan'
   | 'volunteerRedeem'
   | 'volunteerVisitors'

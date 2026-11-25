@@ -1,0 +1,178 @@
+import { createClient } from '@supabase/supabase-js';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { badgeDeskRoles, badgeLayoutError, badgeTokenPrefix, canManageBadgeAssignments } from '../../../shared/event-badges.ts';
+
+import { requireAuth } from '../middleware/auth.ts';
+
+const uuid = z.string().uuid();
+const serial = z.number().int().positive().max(2147483647);
+const mm = (min: number, max: number) => z.number().finite().min(min).max(max);
+const color = z.string().regex(/^#[a-f\d]{6}$/i);
+const layer = z.object({ x: mm(0, 100), y: mm(0, 100), size: mm(2, 20), text: z.string().trim().min(1).max(80) });
+const layout = z.object({
+  width: mm(35, 300), height: mm(35, 300),
+  paperWidth: mm(35, 600), paperHeight: mm(35, 600),
+  margin: mm(0, 50), gap: mm(0, 30), cropMarks: z.boolean(),
+  ink: color, accent: color, background: color,
+  layers: z.object({
+    title: layer, name: layer, team: layer, affiliation: layer,
+    qr: layer.extend({ size: mm(18, 80), text: z.literal('') }),
+  }),
+}).superRefine((value, ctx) => {
+  const error = badgeLayoutError(value);
+  if (error) ctx.addIssue({ code: 'custom', message: error });
+});
+const batchInput = z.object({ id: uuid, name: z.string().trim().min(1).max(100), quantity: z.number().int().min(1).max(500), layout });
+const expected = uuid.nullable();
+const change = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('assign'), expected, participant: uuid }),
+  z.object({ action: z.literal('replace'), expected: uuid, replacement: z.string().trim().min(1).max(64) }),
+  z.object({ action: z.literal('void'), expected }),
+]);
+
+function badgeFilter(value: string) {
+  const printed = /^VAY-(\d+)$/i.exec(value);
+  if (printed) {
+    const result = serial.safeParse(Number(printed[1]));
+    return result.success ? { column: 'serial', value: result.data } : null;
+  }
+  const token = value.startsWith(badgeTokenPrefix) && uuid.safeParse(value.slice(badgeTokenPrefix.length));
+  return token && token.success ? { column: 'token', value: token.data } : null;
+}
+
+function database(env: Record<string, string>) {
+  return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+}
+
+const batchSummary = 'id,name,quantity,created_at';
+export const adminBadgesRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+const badgeDeskRouter = new Hono<{ Bindings: Record<string, string> }>();
+export const staffBadgeRouter = new Hono<{ Bindings: Record<string, string> }>();
+staffBadgeRouter.use('*', requireAuth([...badgeDeskRoles], { allowStaffGrants: true }));
+
+for (const router of [adminBadgesRouter, staffBadgeRouter]) {
+  router.use('*', async (c, next) => {
+    c.header('Cache-Control', 'no-store');
+    if (!c.env.SUPABASE_URL || !c.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return c.json({ success: false, error: 'Badge storage is unavailable.' }, 503);
+    }
+    await next();
+  });
+}
+
+adminBadgesRouter.get('/', async (c) => {
+  const edition = c.env.EDITION_SLUG || '2026';
+  const db = database(c.env);
+  const [design, batches] = await Promise.all([
+    db.from('event_badge_designs').select('layout').eq('edition_slug', edition).maybeSingle(),
+    db.from('event_badge_batches').select(batchSummary).eq('edition_slug', edition).order('created_at', { ascending: false }),
+  ]);
+  if (design.error || batches.error) return c.json({ success: false, error: 'Could not load badge designs and batches.' }, 500);
+  return c.json({ success: true, layout: design.data?.layout ?? null, batches: batches.data });
+});
+
+adminBadgesRouter.put('/design', async (c) => {
+  const input = layout.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ success: false, error: input.error.issues[0].message }, 400);
+  const { error } = await database(c.env).from('event_badge_designs').upsert({
+    edition_slug: c.env.EDITION_SLUG || '2026', layout: input.data,
+  });
+  if (error) return c.json({ success: false, error: 'Could not save badge design.' }, 500);
+  return c.json({ success: true });
+});
+
+adminBadgesRouter.post('/batches', async (c) => {
+  const input = batchInput.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ success: false, error: input.error.issues[0].message }, 400);
+  const { id, name, quantity, layout } = input.data;
+  const { error } = await database(c.env).rpc('create_event_badge_batch', {
+    p_id: id, p_edition: c.env.EDITION_SLUG || '2026', p_name: name, p_quantity: quantity, p_layout: layout,
+  });
+  if (error?.code === '23505') return c.json({ success: false, error: 'This batch request already exists with different settings.' }, 409);
+  if (error) return c.json({ success: false, error: 'Could not generate the batch.' }, 500);
+  return c.json({ success: true });
+});
+
+adminBadgesRouter.get('/batches/:id', async (c) => {
+  const id = uuid.safeParse(c.req.param('id'));
+  if (!id.success) return c.json({ success: false, error: 'Invalid batch ID.' }, 400);
+  const edition = c.env.EDITION_SLUG || '2026';
+  const db = database(c.env);
+  const [batch, cards] = await Promise.all([
+    db.from('event_badge_batches').select(`${batchSummary},layout`).eq('edition_slug', edition).eq('id', id.data).maybeSingle(),
+    db.from('event_badges').select('serial,token').eq('edition_slug', edition).eq('batch_id', id.data).order('serial'),
+  ]);
+  if (batch.error || cards.error) return c.json({ success: false, error: 'Could not load batch.' }, 500);
+  if (!batch.data) return c.json({ success: false, error: 'Batch not found.' }, 404);
+  if (cards.data.length !== batch.data.quantity) return c.json({ success: false, error: 'The full batch could not be loaded.' }, 500);
+  return c.json({ success: true, batch: batch.data, cards: cards.data });
+});
+
+badgeDeskRouter.get('/participants', async (c) => {
+  const term = z.string().trim().min(2).max(100).safeParse(c.req.query('q'));
+  if (!term.success) return c.json({ success: false, error: 'Enter 2 to 100 characters to search.' }, 400);
+  const { data, error } = await database(c.env).rpc('search_event_badge_participants', {
+    p_edition: c.env.EDITION_SLUG || '2026', p_query: term.data,
+  });
+  if (error) return c.json({ success: false, error: 'Could not search participants.' }, 500);
+  return c.json({ success: true, participants: data });
+});
+
+badgeDeskRouter.post('/lookup', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const filter = typeof body?.code === 'string' ? badgeFilter(body.code.trim()) : null;
+  if (!filter) return c.json({ success: false, error: 'Unknown badge code. Scan a badge QR or enter its printed serial.' }, 404);
+  const { data, error } = await database(c.env).from('event_badges')
+    .select('serial,voided_at,participant:participants(id,name,is_captain,college,organization,team:teams(team_name))')
+    .eq('edition_slug', c.env.EDITION_SLUG || '2026').eq(filter.column, filter.value)
+    .maybeSingle<{
+      serial: number; voided_at: string | null;
+      participant: { id: string; name: string; is_captain: boolean; college: string; organization: string | null; team: { team_name: string } };
+    }>();
+  if (error) return c.json({ success: false, error: 'Could not look up badge.' }, 500);
+  if (!data) return c.json({ success: false, error: 'Unknown badge code for this event.' }, 404);
+  const p = data.participant;
+  return c.json({ success: true, badge: {
+    serial: data.serial,
+    status: data.voided_at ? 'voided' : p ? 'assigned' : 'unassigned',
+    participant: p ? {
+      id: p.id, name: p.name, team: p.team.team_name,
+      role: p.is_captain ? 'Captain' : 'Team member', affiliation: p.organization || p.college,
+    } : null,
+  } });
+});
+
+badgeDeskRouter.post('/:serial/change', async (c) => {
+  const current = serial.safeParse(Number(c.req.param('serial')));
+  const input = change.safeParse(await c.req.json().catch(() => null));
+  if (!current.success || !input.success) return c.json({ success: false, error: 'Invalid badge update.' }, 400);
+  const action = input.data;
+  if ((action.action !== 'assign' || action.expected !== null) && !canManageBadgeAssignments(c.get('role'))) {
+    return c.json({ success: false, error: 'Badge corrections, replacements, and voiding require a coordinator or admin.' }, 403);
+  }
+  const edition = c.env.EDITION_SLUG || '2026';
+  const db = database(c.env);
+  let replacement: number | null = null;
+  if (action.action === 'replace') {
+    const filter = badgeFilter(action.replacement);
+    if (!filter) return c.json({ success: false, error: 'Enter the replacement badge serial or QR token.' }, 400);
+    const result = await db.from('event_badges').select('serial').eq('edition_slug', edition).eq(filter.column, filter.value).maybeSingle();
+    if (result.error) return c.json({ success: false, error: 'Could not look up replacement badge.' }, 500);
+    if (!result.data) return c.json({ success: false, error: 'Replacement badge not found.' }, 404);
+    replacement = result.data.serial;
+  }
+  const { data, error } = await db.rpc('change_event_badge', {
+    p_edition: edition, p_serial: current.data, p_expected: action.expected,
+    p_participant: action.action === 'assign' ? action.participant : null,
+    p_action: action.action, p_replacement: replacement,
+  });
+  if (error?.code === '23505') return c.json({ success: false, error: 'This participant already has an active badge.' }, 409);
+  if (error) return c.json({ success: false, error: 'Could not update badge.' }, 500);
+  if (!data) return c.json({ success: false, error: 'Badge or participant status changed. Scan the badge again and check that the replacement is unassigned.' }, 409);
+  return c.json({ success: true, serial: replacement ?? current.data });
+});
+
+adminBadgesRouter.route('/', badgeDeskRouter);
+staffBadgeRouter.route('/', badgeDeskRouter);

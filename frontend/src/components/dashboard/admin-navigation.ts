@@ -19,6 +19,7 @@ export const adminNavigation = [
     extra: 'networkNavBtn',
     views: [
       { id: 'visitors', label: 'Visitors' },
+      { id: 'badges', label: 'Event Badges' },
       { id: 'seating', label: 'Seating' },
       { id: 'redemptions', label: 'Food & Swag' },
       { id: 'coordinatorOps', label: 'Coordinator Tasks' },

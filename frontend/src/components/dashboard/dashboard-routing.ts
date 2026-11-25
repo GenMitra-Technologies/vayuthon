@@ -6,10 +6,10 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   participant: ['squad', 'team', 'profile', 'payment', 'referrals', 'checkinPass', 'complaints', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
   judge: ['profile', 'judge', 'judgeQueue', 'deliberation', 'presentation', 'network'],
   mentor: ['profile', 'mentor', 'mentorTeams', 'mentorTickets', 'presentation', 'network'],
-  volunteer: ['profile', 'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
-  onboarder: ['profile', 'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
+  volunteer: ['profile', 'eventBadges', 'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
+  onboarder: ['profile', 'eventBadges', 'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
   helpdesk: ['profile', 'helpdesk'],
-  coordinator: ['profile', 'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
+  coordinator: ['profile', 'eventBadges', 'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
   ambassador: ['profile'],
   super_admin: [
     'profile',

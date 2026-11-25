@@ -351,6 +351,7 @@ export default function DashboardSidebar({
             {renderSectionBtn('volunteer', 'Overview', icons.overview)}
             {renderSectionBtn('volunteerScan', 'Scan QR pass', icons.qrPass)}
             {renderSectionBtn('volunteerRoster', 'Arrival roster', icons.roster)}
+            {renderSectionBtn('eventBadges', 'Event Badges', icons.qrPass)}
 
             <div className="dash-nav-group-label">Food, Swag & Visitors</div>
             {renderSectionBtn('volunteerRedeem', 'Food & Swag desk', (
@@ -383,6 +384,7 @@ export default function DashboardSidebar({
 
             <div className="dash-nav-group-label">Event floor</div>
             {renderSectionBtn('volunteerRoster', 'Arrival roster', icons.roster)}
+            {renderSectionBtn('eventBadges', 'Event Badges', icons.qrPass)}
             {presentationNavBtn}
             {networkNavBtn}
 
@@ -422,6 +424,7 @@ export default function DashboardSidebar({
 
             <div className="dash-nav-group-label">Floor oversight</div>
             {renderSectionBtn('volunteerRoster', 'Arrival roster', icons.roster)}
+            {renderSectionBtn('eventBadges', 'Event Badges', icons.qrPass)}
             {renderSectionBtn('volunteerVisitors', 'Verify visitor', icons.verifyVisitor)}
             {deskConsentLink}
             {renderSectionBtn('mentorTeams', 'Mentor squads', icons.star)}

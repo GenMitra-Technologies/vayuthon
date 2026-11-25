@@ -1,0 +1,105 @@
+.badge-workspace .dashboard-panel,
+.badge-controls {
+  display: grid;
+  gap: 12px;
+}
+
+.badge-workspace .dashboard-panel + .dashboard-panel {
+  margin-top: 16px;
+}
+
+.badge-controls label {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.badge-controls input:not([type="checkbox"]),
+.badge-controls select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  background: #fff;
+  color: #17243a;
+}
+
+.badge-controls label.badge-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge-actions,
+.badge-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.badge-list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.badge-list li {
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.badge-editor-grid,
+.badge-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.badge-editor-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 20px;
+}
+
+.badge-preview svg {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  border: 1px solid #94a3b8;
+  background: #f1f5f9;
+  touch-action: none;
+}
+
+.badge-workspace h3,
+.badge-workspace h4,
+.badge-workspace p {
+  margin-block: 0;
+}
+
+.badge-preview p {
+  padding-top: 8px;
+}
+
+.badge-person {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 12px;
+}
+
+.badge-person dt {
+  font-weight: 600;
+}
+
+.badge-person dd {
+  margin: 0;
+}

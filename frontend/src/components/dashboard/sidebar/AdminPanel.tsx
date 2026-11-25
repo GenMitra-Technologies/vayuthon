@@ -21,6 +21,7 @@ const AdminSponsorsPanel = lazy(() => import('./admin/AdminSponsorsPanel'));
 const AdminRulesPanel = lazy(() => import('./admin/AdminRulesPanel'));
 const AdminAnnouncementsPanel = lazy(() => import('./admin/AdminAnnouncementsPanel'));
 const AdminVisitorPanel = lazy(() => import('./admin/AdminVisitorPanel'));
+const AdminBadgesPanel = lazy(() => import('./admin/AdminBadgesPanel'));
 const AdminCertificatesPanel = lazy(() => import('./admin/AdminCertificatesPanel'));
 const AdminPresentationPanel = lazy(() => import('./admin/AdminPresentationPanel'));
 const AdminRedemptionsPanel = lazy(() => import('./admin/AdminRedemptionsPanel'));
@@ -278,6 +279,12 @@ export default function AdminPanel({
       subtitle: 'Configure meal and swag redemptions and check station totals.',
       showExport: false,
     },
+    badges: {
+      tag: 'EVENT OPERATIONS',
+      title: 'Event Badges',
+      subtitle: 'Design, print, scan, and assign event badges.',
+      showExport: false,
+    },
     credentials: {
       tag: 'CERTIFICATES & BADGES',
       title: 'Certificates',
@@ -357,7 +364,7 @@ export default function AdminPanel({
             <a className="btn-builder-white" href="#admin/users?tab=workstreams">Coordinator workstreams</a>
           )}
           {showCoordinatorWorkstreams && <a className="btn-builder-white" href="#admin/users">Back to accounts</a>}
-          {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'projectFeedback'].includes(activeSubView) && (
+          {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'badges', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'projectFeedback'].includes(activeSubView) && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -529,6 +536,7 @@ export default function AdminPanel({
           : <AdminJuryWorkflow apiBase={apiBase} token={token || ''} initialTab={selectedTab === 'winners' ? 'winners' : 'floor'} />
       )}
       {activeSubView === 'redemptions' && <AdminRedemptionsPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'badges' && <AdminBadgesPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'credentials' && <AdminCertificatesPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'referrals' && <AdminReferralsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'attribution' && <AdminAttributionPanel apiBase={apiBase} token={token || ''} />}

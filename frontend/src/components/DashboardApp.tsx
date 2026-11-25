@@ -30,6 +30,7 @@ const PaymentWorkspace = lazy(() => import('./dashboard/sidebar/PaymentWorkspace
 const ProjectDeliverables = lazy(() => import('./dashboard/sidebar/ProjectDeliverables'));
 const JudgeSuite = lazy(() => import('./dashboard/sidebar/JudgeSuite'));
 const MentorDesk = lazy(() => import('./dashboard/sidebar/MentorDesk'));
+const EventBadgeDesk = lazy(() => import('./dashboard/sidebar/EventBadgeDesk'));
 const VolunteerOps = lazy(() => import('./dashboard/sidebar/VolunteerOps'));
 const VolunteerScanner = lazy(() => import('./dashboard/sidebar/VolunteerScanner'));
 const VisitorVerificationDesk = lazy(() => import('./dashboard/sidebar/VisitorVerificationDesk'));
@@ -1327,6 +1328,10 @@ export default function DashboardApp() {
                 window.location.hash = 'volunteerScan';
               }}
             />
+          )}
+
+          {effectiveTab === 'eventBadges' && isTabAllowedForRole(user?.role, 'eventBadges') && (
+            <div className="badge-workspace"><EventBadgeDesk apiBase={apiBase} token={token} role={user?.role} /></div>
           )}
 
           {effectiveTab === 'volunteerScan' && isTabAllowedForRole(user?.role, 'volunteerScan') && <VolunteerScanner onCheckInToken={handleTokenCheckIn} />}
