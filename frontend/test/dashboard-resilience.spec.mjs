@@ -78,6 +78,74 @@ test('coupon issuance keeps the draft on error and refreshes the queue after ret
   await expect(page.getByText('VAYU100', { exact: true })).toBeVisible();
 });
 
+test('freezing referral standings requires confirmation and can retry inline', async ({ page }) => {
+  let attempts = 0;
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/referrals/freeze') {
+      expect(route.request().postDataJSON()).toEqual({ confirm: true });
+      attempts += 1;
+      return attempts === 1
+        ? route.fulfill({ status: 503, json: { error: 'Standings are temporarily unavailable.' } })
+        : route.fulfill({ json: { success: true } });
+    }
+    return route.fulfill({ json: { success: true, ambassadors: [], exclusions: [], config: {} } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/referrals`);
+  const trigger = page.getByRole('button', { name: 'Freeze final standings' });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Freeze ambassador standings?' });
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  expect(attempts).toBe(0);
+  const confirm = dialog.getByRole('button', { name: 'Freeze standings' });
+  await confirm.click();
+  await expect(dialog.getByRole('alert')).toHaveText('Standings are temporarily unavailable.');
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('Final standings snapshot created.', { exact: false })).toBeVisible();
+  expect(attempts).toBe(2);
+});
+
+test('fair play rubric changes require explicit confirmation', async ({ page }) => {
+  let locked = false;
+  const submissions = [];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname.startsWith('/api/admin/conduct')) {
+      if (route.request().method() === 'POST') {
+        submissions.push(route.request().postDataJSON());
+        locked = url.pathname !== '/api/admin/conduct/unlock';
+        return route.fulfill({ json: { success: true } });
+      }
+      return route.fulfill({ json: {
+        success: true, actorId: user.id, edition: 'test', canUnlockRubric: true,
+        settings: { locked, revision: 1, config: { weight: 0, rounds: [], items: [], reasons: [] } },
+        uiCopy: {}, teams: [], participants: [], suggestions: [], standings: [], individuals: [], marks: [], audit: [],
+      } });
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/conduct`);
+  await page.getByRole('tab', { name: 'Scoring setup', exact: true }).click();
+  await page.getByRole('button', { name: 'Lock scoring setup', exact: true }).click();
+  const lock = page.getByRole('dialog', { name: 'Lock scoring setup?' });
+  await expect(lock.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  expect(submissions).toHaveLength(0);
+  await lock.getByRole('button', { name: 'Lock scoring setup' }).click();
+  await expect(lock).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Unlock reason' }).fill('Update the judging criteria.');
+  await page.getByRole('button', { name: 'Reopen setup and pause scoring' }).click();
+  const reopen = page.getByRole('dialog', { name: 'Reopen scoring setup?' });
+  expect(submissions).toHaveLength(1);
+  await reopen.getByRole('button', { name: 'Reopen scoring setup' }).click();
+  await expect(reopen).toHaveCount(0);
+  expect(submissions).toEqual([
+    { action: 'lock', revision: 1, payload: {} },
+    { revision: 1, reason: 'Update the judging criteria.' },
+  ]);
+});
+
 test('college administration and rankings have separate admin destinations', async ({ page }) => {
   const requests = [];
   await page.setViewportSize({ width: 390, height: 844 });

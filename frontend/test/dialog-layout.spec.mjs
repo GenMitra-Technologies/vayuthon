@@ -33,13 +33,21 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 360, height: 360 
     await page.getByRole('menuitem', { name: 'Move team' }).click();
     const dialog = page.getByRole('dialog', { name: 'Move Test Teammate to another team' });
     await expect(dialog.getByRole('textbox', { name: 'Destination team code' })).toBeFocused();
-    const box = await dialog.boundingBox();
+    const box = await dialog.locator(':scope > div').boundingBox();
     expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(2);
     expect(Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThan(2);
     expect(box.x).toBeGreaterThanOrEqual(15);
     expect(box.y).toBeGreaterThanOrEqual(15);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await page.getByRole('menuitem', { name: 'Remove from team' }).click();
+    const remove = page.getByRole('dialog', { name: 'Remove Test Teammate from Test Squad?' });
+    await expect(remove.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(remove).toHaveCount(0);
     await expect(trigger).toBeFocused();
 
     await page.getByRole('button', { name: /add teammate/i }).click();

@@ -1,3 +1,5 @@
+import ActionDialog from '../../ActionDialog';
+import ConfirmActionDialog from '../../ConfirmActionDialog';
 import React, { useState, useEffect } from 'react';
 import ModalPortal from '../../ModalPortal';
 
@@ -66,7 +68,21 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
   const [milestoneEmailsEnabled, setMilestoneEmailsEnabled] = useState(true);
   const [selfServiceResetEnabled, setSelfServiceResetEnabled] = useState(false);
   const [resetLink, setResetLink] = useState<{ name: string; url: string; generatedAt: string; generatedBy: string } | null>(null);
-  const [freezingStandings, setFreezingStandings] = useState(false);
+  const [action, setAction] = useState<
+    | { kind: 'status'; ambassador: AmbassadorRecord; status: 'approved' | 'suspended' | 'disqualified' }
+    | { kind: 'exclude'; squad: NonNullable<AmbassadorRecord['referredSquads']>[number] }
+    | { kind: 'freeze' }
+    | null
+  >(null);
+  const [actionReason, setActionReason] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [actionBusy, setActionBusy] = useState(false);
+
+  const openAction = (next: NonNullable<typeof action>) => {
+    setActionReason('');
+    setActionError('');
+    setAction(next);
+  };
 
   // Modal State for Reviewing / Viewing Squads
   const [selectedAmbassador, setSelectedAmbassador] = useState<AmbassadorRecord | null>(null);
@@ -84,10 +100,10 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
     loadData();
   }, [token]);
 
-  const loadData = async () => {
+  const loadData = async (clearMessage = true) => {
     if (!token) return;
     setLoading(true);
-    setMsg(null);
+    if (clearMessage) setMsg(null);
 
     try {
       const [overRes, ambRes, exclusionsRes] = await Promise.all([
@@ -194,7 +210,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
       setMsg({ type: 'success', text: `Ambassador approved with code ${data.ambassador?.referral_code}.${data.existingAuthUserLinked ? ' Existing Supabase account linked; its password was left unchanged. A one-time recovery/setup link was sent in the approval email.' : ' A one-time password setup link was sent in the approval email.'}` });
       loadData();
     } catch (err: any) {
-      alert(`Approval error: ${err.message}`);
+      setMsg({ type: 'error', text: `Approval error: ${err.message}` });
     }
   };
 
@@ -224,7 +240,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
       setMsg({ type: 'success', text: 'Ambassador application marked as rejected.' });
       loadData();
     } catch (err: any) {
-      alert(`Rejection error: ${err.message}`);
+      setMsg({ type: 'error', text: `Rejection error: ${err.message}` });
     }
   };
 
@@ -278,16 +294,13 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (err: any) {
-      alert(`Export error: ${err.message}`);
+      setMsg({ type: 'error', text: `Export error: ${err.message}` });
     } finally {
       setExporting(false);
     }
   };
 
-  const handleStatusAction = async (amb: AmbassadorRecord, action: 'suspended' | 'disqualified' | 'approved') => {
-    const reason = action === 'approved' ? '' : window.prompt(`Required reason to ${action} ${amb.name}:`)?.trim() || '';
-    if (action !== 'approved' && !reason) return;
-    if (action === 'approved' && !window.confirm(`Reactivate ${amb.name} and send a fresh private dashboard link?`)) return;
+  const handleStatusAction = async (amb: AmbassadorRecord, action: 'suspended' | 'disqualified' | 'approved', reason: string) => {
     const response = await fetch(`${apiBase}/api/admin/referrals/ambassadors/${amb.id}`, {
       method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, notes: reason || undefined }),
@@ -295,21 +308,15 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
     const data = await response.json();
     if (!response.ok || !data.success) throw new Error(data.error || 'Could not update ambassador status.');
     setMsg({ type: 'success', text: `${amb.name} is now ${action}.` });
-    await loadData();
+    await loadData(false);
   };
 
   const handleFreezeStandings = async () => {
-    const confirm = window.confirm('Create an immutable snapshot of the current ambassador standings? Re-freezing preserves the current snapshot as history and publishes the new one after the contest ends.');
-    if (!confirm) return;
-    setFreezingStandings(true);
-    try {
-      const response = await fetch(`${apiBase}/api/admin/referrals/freeze`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }) });
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not freeze standings.');
-      setMsg({ type: 'success', text: 'Final standings snapshot created. Earlier snapshots remain in history.' });
-      await loadData();
-    } catch (err: any) { setMsg({ type: 'error', text: err.message }); }
-    finally { setFreezingStandings(false); }
+    const response = await fetch(`${apiBase}/api/admin/referrals/freeze`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }) });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || 'Could not freeze standings.');
+    setMsg({ type: 'success', text: 'Final standings snapshot created. Earlier snapshots remain in history.' });
+    await loadData(false);
   };
 
   const handleMilestoneExport = async () => {
@@ -333,13 +340,11 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
     await loadData();
   };
 
-  const excludeReferral = async (squad: NonNullable<AmbassadorRecord['referredSquads']>[number]) => {
-    const reason = window.prompt(`Reason for excluding ${squad.teamName}:`)?.trim();
-    if (!reason) return;
+  const excludeReferral = async (squad: NonNullable<AmbassadorRecord['referredSquads']>[number], reason: string) => {
     const response = await fetch(`${apiBase}/api/admin/referrals/teams/${squad.id}/exclusion`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ excluded: true, reason }) });
     const data = await response.json();
-    if (!response.ok || !data.success) { setMsg({ type: 'error', text: data.error || 'Could not exclude referral.' }); return; }
-    setShowSquadsModal(false); setMsg({ type: 'success', text: `${squad.teamName} excluded from referral counts.` }); await loadData();
+    if (!response.ok || !data.success) throw new Error(data.error || 'Could not exclude referral.');
+    setShowSquadsModal(false); setMsg({ type: 'success', text: `${squad.teamName} excluded from referral counts.` }); await loadData(false);
   };
 
   const restoreExclusion = async (teamId: string) => {
@@ -347,6 +352,23 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
     const data = await response.json();
     if (!response.ok || !data.success) { setMsg({ type: 'error', text: data.error || 'Could not restore referral.' }); return; }
     setMsg({ type: 'success', text: 'Referral restored to eligible counts.' }); await loadData();
+  };
+
+  const requiresReason = action?.kind === 'exclude' || (action?.kind === 'status' && action.status !== 'approved');
+  const submitAction = async () => {
+    if (!action || actionBusy || (requiresReason && !actionReason.trim())) return;
+    setActionBusy(true);
+    setActionError('');
+    try {
+      if (action.kind === 'freeze') await handleFreezeStandings();
+      if (action.kind === 'status') await handleStatusAction(action.ambassador, action.status, actionReason.trim());
+      if (action.kind === 'exclude') await excludeReferral(action.squad, actionReason.trim());
+      setAction(null);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not complete the action.');
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const filteredAmbassadors = ambassadors.filter((amb) => {
@@ -693,7 +715,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
             {overview?.needsFinalSnapshot && <p role="alert" style={{ margin: '0 0 10px', color: '#92400E', fontWeight: 700 }}>The contest end date has passed and final standings have not been frozen.</p>}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <div><strong>Final standings</strong><div style={{ fontSize: 12, color: '#64748B', marginTop: 3 }}>{overview?.snapshotHistory?.length || 0} snapshot entries in history. Re-freezing preserves earlier snapshots.</div></div>
-              <button type="button" disabled={freezingStandings} onClick={() => void handleFreezeStandings()} style={{ padding: '8px 12px', border: '1px solid #CBD5E1', borderRadius: 7, background: '#0B0F19', color: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>{freezingStandings ? 'Freezing…' : overview?.hasFinalSnapshot ? 'Freeze new snapshot' : 'Freeze final standings'}</button>
+              <button type="button" onClick={() => openAction({ kind: 'freeze' })} style={{ padding: '8px 12px', border: '1px solid #CBD5E1', borderRadius: 7, background: '#0B0F19', color: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>{overview?.hasFinalSnapshot ? 'Freeze new snapshot' : 'Freeze final standings'}</button>
             </div>
           </section>
 
@@ -749,7 +771,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
 
                 <button
                   type="button"
-                  onClick={loadData}
+                  onClick={() => void loadData()}
                   disabled={loading}
                   className="btn-builder-white"
                   style={{ padding: '7px 12px', fontSize: '12px', cursor: 'pointer' }}
@@ -942,11 +964,11 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
                                 <>
                                   <button type="button" onClick={() => { setSelectedAmbassador(amb); setShowSquadsModal(true); }} style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 600, background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '6px', cursor: 'pointer' }}>View Squads ({amb.paidCount})</button>
                                   <button type="button" onClick={() => void handlePasswordReset(amb).catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 6, cursor: 'pointer' }}>Reset password</button>
-                                  <button type="button" onClick={() => void handleStatusAction(amb, 'suspended').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 6, cursor: 'pointer' }}>Suspend</button>
-                                  <button type="button" onClick={() => void handleStatusAction(amb, 'disqualified').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 6, cursor: 'pointer' }}>Disqualify</button>
+                                  <button type="button" onClick={() => openAction({ kind: 'status', ambassador: amb, status: 'suspended' })} style={{ padding: '4px 8px', fontSize: 11, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 6, cursor: 'pointer' }}>Suspend</button>
+                                  <button type="button" onClick={() => openAction({ kind: 'status', ambassador: amb, status: 'disqualified' })} style={{ padding: '4px 8px', fontSize: 11, background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 6, cursor: 'pointer' }}>Disqualify</button>
                                 </>
                               )}
-                              {(amb.status === 'suspended' || amb.status === 'disqualified') && <button type="button" onClick={() => void handleStatusAction(amb, 'approved').catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 9px', fontSize: 11, background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: 6, cursor: 'pointer' }}>Reactivate</button>}
+                              {(amb.status === 'suspended' || amb.status === 'disqualified') && <button type="button" onClick={() => openAction({ kind: 'status', ambassador: amb, status: 'approved' })} style={{ padding: '4px 9px', fontSize: 11, background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: 6, cursor: 'pointer' }}>Reactivate</button>}
                             </div>
                           </td>
                         </tr>
@@ -1300,7 +1322,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
                         {squad.paidAt ? new Date(squad.paidAt).toLocaleString('en-IN') : '—'}
                       </td>
                       <td style={{ padding: '8px 10px' }}>
-                        <button type="button" onClick={() => void excludeReferral(squad)} style={{ padding: '5px 8px', border: '1px solid #FCA5A5', background: '#FEF2F2', color: '#991B1B', borderRadius: 6, fontSize: 11, cursor: 'pointer' }}>Exclude</button>
+                        <button type="button" onClick={() => openAction({ kind: 'exclude', squad })} style={{ padding: '5px 8px', border: '1px solid #FCA5A5', background: '#FEF2F2', color: '#991B1B', borderRadius: 6, fontSize: 11, cursor: 'pointer' }}>Exclude</button>
                       </td>
                     </tr>
                   ))}
@@ -1320,6 +1342,39 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
           </div>
         </div>
       </ModalPortal>
+      {action && requiresReason && (
+        <ActionDialog
+          title={action.kind === 'exclude' ? `Exclude ${action.squad.teamName}?` : action.kind === 'status' ? `${action.status === 'suspended' ? 'Suspend' : 'Disqualify'} ${action.ambassador.name}?` : ''}
+          busy={actionBusy}
+          onClose={() => setAction(null)}
+        >
+          <form className="dashboard-form" onSubmit={(event) => { event.preventDefault(); void submitAction(); }}>
+            <label className="dashboard-field">
+              <span>Reason</span>
+              <textarea className="dashboard-control dashboard-textarea" data-dialog-initial-focus required disabled={actionBusy}
+                value={actionReason} onChange={(event) => setActionReason(event.target.value)} />
+            </label>
+            {actionError && <p className="dashboard-alert" role="alert">{actionError}</p>}
+            <div className="dashboard-form-actions">
+              <button type="button" className="btn-builder-white" disabled={actionBusy} onClick={() => setAction(null)}>Cancel</button>
+              <button type="submit" className="dashboard-danger-button" disabled={actionBusy || !actionReason.trim()}>
+                {actionBusy ? 'Saving…' : 'Confirm'}
+              </button>
+            </div>
+          </form>
+        </ActionDialog>
+      )}
+      {action && !requiresReason && (
+        <ConfirmActionDialog
+          title={action.kind === 'status' ? `Reactivate ${action.ambassador.name}?` : 'Freeze ambassador standings?'}
+          description={action.kind === 'status' ? 'A fresh private dashboard link will be sent.' : 'This creates an immutable snapshot. Earlier snapshots remain in history and the new snapshot is published after the contest ends.'}
+          confirmLabel={action.kind === 'status' ? 'Reactivate' : 'Freeze standings'}
+          busy={actionBusy}
+          error={actionError}
+          onClose={() => setAction(null)}
+          onConfirm={() => void submitAction()}
+        />
+      )}
     </div>
   );
 }

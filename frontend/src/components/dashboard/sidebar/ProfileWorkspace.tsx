@@ -216,17 +216,6 @@ const labelStyle: React.CSSProperties = {
   color: '#334155',
 };
 
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '9px 12px',
-  borderRadius: '6px',
-  border: '1px solid #CBD5E1',
-  fontSize: '13px',
-  background: '#FFFFFF',
-  color: '#0B0F19',
-  boxSizing: 'border-box',
-};
-
 const sectionTitleStyle: React.CSSProperties = {
   fontSize: '11.5px',
   fontFamily: "'JetBrains Mono', monospace",
@@ -550,12 +539,12 @@ export default function ProfileWorkspace({
   const profileCompletionPercent = Math.round(requiredProfileItems.filter(item => item.complete).length / requiredProfileItems.length * 100);
 
   return (
-    <section className="dash-card">
+    <section className="dashboard-panel dashboard-workspace-panel">
       <div className="profile-heading">
         <div className="profile-heading-copy">
-          <p className="dash-eyebrow" style={{ margin: 0 }}>{meta.eyebrow}</p>
-          <h2 className="dash-panel-title" style={{ margin: '2px 0 4px' }}>{meta.title}</h2>
-          <p className="dash-subtitle" style={{ margin: 0 }}>{meta.subtitle}</p>
+          <p className="dashboard-eyebrow" style={{ margin: 0 }}>{meta.eyebrow}</p>
+          <h2 className="dashboard-panel-title" style={{ margin: '2px 0 4px' }}>{meta.title}</h2>
+          <p className="dashboard-panel-copy" style={{ margin: 0 }}>{meta.subtitle}</p>
         </div>
         <div className="profile-completion-indicator" aria-label={`Profile ${profileCompletionPercent}% complete`}>
           <div
@@ -661,7 +650,7 @@ export default function ProfileWorkspace({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Your full name"
-                style={{ ...inputStyle, ...(isSystemToken ? { background: '#F8FAFC', color: '#64748B' } : {}) }}
+                className="dashboard-control"
               />
             </div>
 
@@ -671,7 +660,7 @@ export default function ProfileWorkspace({
                 type="email"
                 disabled
                 value={user?.email || ''}
-                style={{ ...inputStyle, borderColor: '#E2E8F0', background: '#F8FAFC', color: '#64748B' }}
+                className="dashboard-control"
               />
             </div>
 
@@ -690,7 +679,7 @@ export default function ProfileWorkspace({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 placeholder="10-digit phone number"
-                style={{ ...inputStyle, ...(isSystemToken ? { background: '#F8FAFC', color: '#64748B' } : {}) }}
+                className="dashboard-control"
               />
             </div>
           </div>
@@ -704,8 +693,8 @@ export default function ProfileWorkspace({
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder={meta.bioPlaceholder}
+              className="dashboard-control"
               style={{
-                ...inputStyle,
                 resize: 'vertical',
                 fontFamily: 'inherit',
                 ...(isSystemToken ? { background: '#F8FAFC', color: '#64748B' } : {}),
@@ -725,7 +714,7 @@ export default function ProfileWorkspace({
                 <select
                   value={participantStatus}
                   onChange={(e) => setParticipantStatus(e.target.value as ParticipantStatus)}
-                  style={inputStyle}
+                  className="dashboard-control"
                 >
                   {PARTICIPANT_STATUSES.map((key) => (
                     <option key={key} value={key}>
@@ -777,7 +766,7 @@ export default function ProfileWorkspace({
                         value={degree}
                         onChange={(e) => setDegree(e.target.value)}
                         placeholder="e.g. B.Tech Computer Science / BCA / MCA"
-                        style={inputStyle}
+                        className="dashboard-control"
                       />
                     </div>
 
@@ -793,7 +782,7 @@ export default function ProfileWorkspace({
                         value={graduationYear}
                         onChange={(e) => setGraduationYear(e.target.value ? Number(e.target.value) : '')}
                         placeholder={participantStatus === 'alumni' ? 'e.g. 2022' : 'e.g. 2026'}
-                        style={inputStyle}
+                        className="dashboard-control"
                       />
                     </div>
                   </div>
@@ -819,7 +808,7 @@ export default function ProfileWorkspace({
                       value={organization}
                       onChange={(e) => setOrganization(e.target.value)}
                       placeholder={meta.orgPlaceholder}
-                      style={inputStyle}
+                      className="dashboard-control"
                     />
                   </div>
 
@@ -834,7 +823,7 @@ export default function ProfileWorkspace({
                       value={jobRole}
                       onChange={(e) => setJobRole(e.target.value)}
                       placeholder={meta.jobRolePlaceholder}
-                      style={inputStyle}
+                      className="dashboard-control"
                     />
                   </div>
                 </div>
@@ -855,7 +844,7 @@ export default function ProfileWorkspace({
                   value={organization}
                   onChange={(e) => setOrganization(e.target.value)}
                   placeholder={meta.orgPlaceholder}
-                  style={{ ...inputStyle, ...(isSystemToken ? { background: '#F8FAFC', color: '#64748B' } : {}) }}
+                  className="dashboard-control"
                 />
               </div>
 
@@ -869,7 +858,7 @@ export default function ProfileWorkspace({
                   value={jobRole}
                   onChange={(e) => setJobRole(e.target.value)}
                   placeholder={meta.jobRolePlaceholder}
-                  style={{ ...inputStyle, ...(isSystemToken ? { background: '#F8FAFC', color: '#64748B' } : {}) }}
+                  className="dashboard-control"
                 />
               </div>
             </div>
@@ -958,7 +947,7 @@ export default function ProfileWorkspace({
                     }
                   }}
                   placeholder="Add custom domain (e.g. embedded)"
-                  style={inputStyle}
+                  className="dashboard-control"
                 />
                 <button
                   type="button"
@@ -992,7 +981,7 @@ export default function ProfileWorkspace({
               <select
                 value={futurePlan}
                 onChange={(e) => setFuturePlan(e.target.value)}
-                style={{ ...inputStyle, maxWidth: '560px' }}
+                className="dashboard-control" style={{ maxWidth: '560px' }}
               >
                 <option value="">Select your future plan...</option>
                 <option value="study_abroad">Planning Abroad Study (MS / MBA / PhD)</option>
@@ -1059,7 +1048,7 @@ export default function ProfileWorkspace({
                     <select
                       value={abroadIntake}
                       onChange={(e) => setAbroadIntake(e.target.value)}
-                      style={{ ...inputStyle, padding: '8px 11px', fontSize: '12.5px' }}
+                      className="dashboard-control"
                     >
                       <option value="">Select intake year...</option>
                       {INTAKE_OPTIONS.map((opt) => (
@@ -1075,7 +1064,7 @@ export default function ProfileWorkspace({
                       value={abroadDegree}
                       onChange={(e) => setAbroadDegree(e.target.value)}
                       placeholder="e.g. MS in Computer Science / AI / Robotics"
-                      style={{ ...inputStyle, padding: '8px 11px', fontSize: '12.5px' }}
+                      className="dashboard-control"
                     />
                   </div>
                 </div>
@@ -1101,7 +1090,7 @@ export default function ProfileWorkspace({
                   value={linkedinUrl}
                   onChange={(e) => setLinkedinUrl(e.target.value)}
                   placeholder="https://linkedin.com/in/yourprofile"
-                  style={{ ...inputStyle, fontSize: '12.5px', ...(isSystemToken ? { background: '#F8FAFC', color: '#64748B' } : {}) }}
+                  className="dashboard-control"
                 />
               </div>
 
@@ -1116,7 +1105,7 @@ export default function ProfileWorkspace({
                     value={githubUrl}
                     onChange={(e) => setGithubUrl(e.target.value)}
                     placeholder="https://github.com/yourhandle"
-                    style={{ ...inputStyle, fontSize: '12.5px' }}
+                    className="dashboard-control"
                   />
                 </div>
               )}
@@ -1130,7 +1119,7 @@ export default function ProfileWorkspace({
                     value={resumeUrl}
                     onChange={(e) => setResumeUrl(e.target.value)}
                     placeholder="https://drive.google.com/file/d/..."
-                    style={{ ...inputStyle, fontSize: '12.5px' }}
+                    className="dashboard-control"
                   />
                 </div>
               )}

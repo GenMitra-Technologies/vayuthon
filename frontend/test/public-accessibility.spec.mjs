@@ -21,6 +21,32 @@ for (const width of [390, 1280]) {
   });
 }
 
+test('utility page headers preserve feedback loading and credential lookup', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/feedback/test-team') {
+      return route.fulfill({ json: { project: { teamName: 'Example Squad', medium: 'Software' } } });
+    }
+    if (url.pathname === '/api/content/verify/EXAMPLE') {
+      return route.fulfill({ json: { success: false } });
+    }
+    return url.origin === origin ? route.continue() : route.abort();
+  });
+  await page.goto(origin + '/feedback/?team=test-team');
+  await expect(page.getByRole('heading', { name: 'Example Squad', level: 1 })).toBeVisible();
+  await expect(page.getByText('Software', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Your feedback' })).toBeVisible();
+
+  await page.goto(origin + '/verify/');
+  await expect(page.getByRole('heading', { name: 'Certificate of Achievement & Participation', level: 1 })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Enter Credential Certificate ID to Verify' }).fill('EXAMPLE');
+  const lookup = page.waitForResponse('**/api/content/verify/EXAMPLE');
+  await page.getByRole('button', { name: 'Verify', exact: true }).click();
+  await lookup;
+  await expect(page.locator('#credential-error')).toBeVisible();
+});
+
 test('homepage consumers share a configuration request and highlights can be selected', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   let requests = 0;

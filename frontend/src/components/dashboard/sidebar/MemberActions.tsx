@@ -1,3 +1,5 @@
+import ActionDialog from '../ActionDialog';
+import ConfirmActionDialog from '../ConfirmActionDialog';
 import React, { useEffect, useRef, useState } from "react";
 import type { TeamData, TeamParticipant } from "../types";
 
@@ -20,16 +22,8 @@ export default function MemberActions({
     [code, setCode] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const menu = useRef<HTMLDetailsElement>(null),
-    dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!transferOpen) return;
-    dialog.current?.showModal();
-    return () => {
-      dialog.current?.close();
-      menu.current?.querySelector("summary")?.focus();
-    };
-  }, [transferOpen]);
+  const [confirmation, setConfirmation] = useState<'handover' | 'remove_member' | null>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const dismiss = (event: MouseEvent) => { if (menu.current && !menu.current.contains(event.target as Node)) menu.current.open = false; };
     document.addEventListener('click', dismiss);
@@ -38,11 +32,17 @@ export default function MemberActions({
   function closeMenu() {
     if (menu.current) menu.current.open = false;
   }
+  function prepareAction() {
+    closeMenu();
+    menu.current?.querySelector('summary')?.focus();
+    setError('');
+  }
   async function perform(
     action: string,
     payload: Record<string, unknown>,
     message: string,
   ) {
+    if (busy) return;
     setBusy(true);
     setError("");
     closeMenu();
@@ -65,6 +65,7 @@ export default function MemberActions({
       if (!res.ok || !data.success)
         throw Error(data.error || "Unable to update member");
       setTransferOpen(false);
+      setConfirmation(null);
       setCode("");
       onMessage(message);
       onUpdated?.();
@@ -97,8 +98,7 @@ export default function MemberActions({
             role="menuitem"
             disabled={busy}
             onClick={() => {
-              closeMenu();
-              setError("");
+              prepareAction();
               setCode("");
               setTransferOpen(true);
             }}
@@ -111,17 +111,8 @@ export default function MemberActions({
             role="menuitem"
             disabled={busy}
             onClick={() => {
-              closeMenu();
-              if (
-                window.confirm(
-                  `Ask ${member.name} to become captain? You remain captain until they accept.`,
-                )
-              )
-                perform(
-                  "handover",
-                  {},
-                  `Captaincy request sent to ${member.name}. They must accept.`,
-                );
+              prepareAction();
+              setConfirmation('handover');
             }}
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3 2.1 4.3 4.7.7-3.4 3.4.8 4.8-4.2-2.2-4.2 2.2.8-4.8L5.2 8l4.7-.7L12 3Z" /><path d="M5 21h14" /></svg>
@@ -133,17 +124,8 @@ export default function MemberActions({
             role="menuitem"
             disabled={busy}
             onClick={() => {
-              closeMenu();
-              if (
-                window.confirm(
-                  `Remove ${member.name} from ${team.teamName}? Their login and consent history will be kept. This does not issue a refund.`,
-                )
-              )
-                perform(
-                  "remove_member",
-                  {},
-                  `${member.name} was removed from the roster.`,
-                );
+              prepareAction();
+              setConfirmation('remove_member');
             }}
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 15H6L5 6" /><path d="M10 11v5M14 11v5" /></svg>
@@ -151,22 +133,36 @@ export default function MemberActions({
           </button>
         </div>
       </details>
-      {error && !transferOpen && (
+      {error && !transferOpen && !confirmation && (
         <span className="team-member-error" role="alert">
           {error}
         </span>
       )}
+      {confirmation && (
+        <ConfirmActionDialog
+          title={confirmation === 'handover' ? `Ask ${member.name} to become captain?` : `Remove ${member.name} from ${team.teamName}?`}
+          description={confirmation === 'handover'
+            ? 'You remain captain until they accept.'
+            : 'Their login and consent history are kept. Any refund is handled separately.'}
+          confirmLabel={confirmation === 'handover' ? 'Send captaincy request' : 'Remove from team'}
+          destructive={confirmation === 'remove_member'}
+          busy={busy}
+          error={error}
+          onClose={() => { setConfirmation(null); setError(''); }}
+          onConfirm={() => void perform(confirmation, {}, confirmation === 'handover'
+            ? `Captaincy request sent to ${member.name}. They must accept.`
+            : `${member.name} was removed from the roster.`)}
+        />
+      )}
       {transferOpen && (
-        <dialog
-          className="team-member-dialog"
-          ref={dialog}
-          aria-label={`Move ${member.name} to another team`}
-          onCancel={(e) => {
-            e.preventDefault();
-            if (!busy) setTransferOpen(false);
-          }}
+        <ActionDialog
+          title={`Move ${member.name} to another team`}
+          description={`Enter the other team’s code. ${member.name} stays in your team until they agree and the destination captain approves.`}
+          maxWidth="460px"
+          busy={busy}
+          onClose={() => { setTransferOpen(false); setError(''); }}
         >
-          <form
+          <form className="dashboard-form"
             onSubmit={(e) => {
               e.preventDefault();
               perform(
@@ -176,19 +172,16 @@ export default function MemberActions({
               );
             }}
           >
-            <h3>Move {member.name}</h3>
-            <p>
-              Enter the other team’s code. {member.name} stays in your team
-              until they agree and the destination captain approves.
-            </p>
-            <label>
+            <label className="dashboard-field">
               Destination team code
               <input
                 required
                 minLength={16}
                 maxLength={16}
                 autoComplete="off"
-                autoFocus
+                data-dialog-initial-focus
+                className="dashboard-control"
+                disabled={busy}
                 value={code}
                 onChange={(e) =>
                   setCode(e.target.value.toUpperCase().replace(/\s/g, ""))
@@ -196,16 +189,16 @@ export default function MemberActions({
               />
             </label>
             {error && (
-              <p role="alert" className="payment-workspace-message is-error">
+              <p role="alert" className="dashboard-alert">
                 {error}
               </p>
             )}
-            <div className="team-management-actions">
+            <div className="dashboard-form-actions">
               <button
                 type="button"
                 className="btn-builder-white"
                 disabled={busy}
-                onClick={() => setTransferOpen(false)}
+                onClick={() => { setTransferOpen(false); setError(''); }}
               >
                 Cancel
               </button>
@@ -218,7 +211,7 @@ export default function MemberActions({
               </button>
             </div>
           </form>
-        </dialog>
+        </ActionDialog>
       )}
     </>
   );

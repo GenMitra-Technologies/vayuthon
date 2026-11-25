@@ -1,3 +1,4 @@
+import ConfirmActionDialog from '../ConfirmActionDialog';
 import React, { useEffect, useState } from "react";
 import type { AuthUser, TeamData } from "../types";
 type Change = {
@@ -38,6 +39,7 @@ export default function TeamManagement({
     [challenge, setChallenge] = useState(team.problemStatementTitle),
     [medium, setMedium] = useState(team.solutionMedium);
   const [requests, setRequests] = useState<Change[]>([]);
+  const [accepting, setAccepting] = useState<Change | null>(null);
   async function command(
     action: string,
     payload: Record<string, unknown> = {},
@@ -71,11 +73,13 @@ export default function TeamManagement({
     payload: Record<string, unknown>,
     success: string,
   ) {
+    if (busy) return;
     setBusy(true);
     setError("");
     setMessage("");
     try {
       await command(action, payload);
+      if (action === "accept_change") setAccepting(null);
       await load();
       onUpdated?.();
       setMessage(success);
@@ -98,7 +102,7 @@ export default function TeamManagement({
       </summary>
       <div className="team-tool-content">
       {captain && <button type="button" className="btn-builder-white" disabled={busy} onClick={() => setOpen((v) => !v)} aria-expanded={open}>{open ? "Close editor" : "Edit team"}</button>}
-      {error && (
+      {error && !accepting && (
         <p role="alert" className="payment-workspace-message is-error">
           {error}
         </p>
@@ -222,20 +226,8 @@ export default function TeamManagement({
                   className="btn-builder-orange"
                   disabled={busy}
                   onClick={() => {
-                    if (
-                      window.confirm(
-                        r.kind === "captain"
-                          ? "Accept captain responsibility for this team?"
-                          : "Agree to move to the destination team after its captain approves?",
-                      )
-                    )
-                      run(
-                        "accept_change",
-                        { requestId: r.id },
-                        r.kind === "captain"
-                          ? "Captaincy accepted."
-                          : "Transfer accepted. Waiting for the destination captain.",
-                      );
+                    setError("");
+                    setAccepting(r);
                   }}
                 >
                   Accept {r.kind === "captain" ? "captaincy" : "transfer"}
@@ -292,6 +284,25 @@ export default function TeamManagement({
             </div>
           </article>
         ))}
+        {accepting && (
+          <ConfirmActionDialog
+            title={accepting.kind === "captain" ? "Accept captaincy?" : "Accept team transfer?"}
+            description={accepting.kind === "captain"
+              ? `You’ll take captain responsibility for ${accepting.sourceTeam}.`
+              : "You’ll move to the destination team after its captain approves."}
+            confirmLabel={accepting.kind === "captain" ? "Accept captaincy" : "Accept transfer"}
+            busy={busy}
+            error={error}
+            onClose={() => { setAccepting(null); setError(""); }}
+            onConfirm={() => void run(
+              "accept_change",
+              { requestId: accepting.id },
+              accepting.kind === "captain"
+                ? "Captaincy accepted."
+                : "Transfer accepted. Waiting for the destination captain.",
+            )}
+          />
+        )}
       </details>
       </div>
     </details>

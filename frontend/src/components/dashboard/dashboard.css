@@ -969,7 +969,7 @@
 .dash-detail-grid strong { display: block; margin-top: 4px; color: #0B0F19; font-size: 13px; overflow-wrap: anywhere; }
 .payment-workspace-body { display: flex; align-items: center; gap: 18px; margin-top: 20px; padding-top: 18px; border-top: 1px solid #E2E8F0; }
 .payment-workspace-copy { display: grid; gap: 13px; min-width: 0; max-width: 680px; }
-.payment-workspace-copy .dash-subtitle { margin: 0; }
+.payment-workspace-copy .dashboard-panel-copy { margin: 0; }
 .payment-collection-qr { flex: 0 0 auto; padding: 5px; border: 1px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; box-sizing: content-box; }
 .payment-workspace-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .payment-workspace-actions .btn-builder-orange { border: 0; justify-content: center; }
@@ -1551,8 +1551,8 @@
   .profile-access-prompt { padding: 16px 14px; }
   .profile-access-prompt strong { font-size: 14px; }
   .profile-heading { gap: 12px; margin-bottom: 12px; }
-  .profile-heading .dash-panel-title { font-size: 18px; }
-  .profile-heading .dash-subtitle { font-size: 11px; }
+  .profile-heading .dashboard-panel-title { font-size: 18px; }
+  .profile-heading .dashboard-panel-copy { font-size: 11px; }
   .profile-editor-form { gap: 8px !important; }
   .profile-section { padding-top: 8px; }
   .profile-editor-form [style*="minmax(260px"] { grid-template-columns: 1fr !important; }
@@ -1728,13 +1728,6 @@
 .team-member-menu-options .team-member-remove:hover, .team-member-menu-options .team-member-remove:focus-visible { background: #FEF2F2 !important; color: #B91C1C !important; }
 .team-member-menu-options .team-member-remove:hover svg, .team-member-menu-options .team-member-remove:focus-visible svg { color: #B91C1C !important; }
 .team-member-error { flex-basis: 100%; max-width: 260px; color: #B91C1C; font-size: 12px; line-height: 1.5; }
-.team-member-dialog { width: min(460px, calc(100% - 32px)); padding: clamp(16px, 5vw, 24px); border: 1px solid #0B0F19; border-radius: 12px; color: #0B0F19; background: #fff; }
-.team-member-dialog::backdrop { background: #0B0F1999; }
-.team-member-dialog h3 { margin: 0 0 10px; font-size: 18px; }
-.team-member-dialog p { color: #64748B; font-size: 13px; line-height: 1.6; }
-.team-member-dialog label { display: grid; gap: 8px; font-size: 12px; }
-.team-member-dialog input { min-width: 0; width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #CBD5E1; border-radius: 6px; font: 14px var(--font-mono); }
-.team-member-dialog .team-management-actions { justify-content: flex-end; margin-top: 20px; }
 .documentation-form-row {
   display: flex;
   flex-wrap: wrap;
@@ -1836,18 +1829,16 @@
 .helpdesk-workspace { display: grid; gap: 16px; }
 .helpdesk-search, .helpdesk-link, .helpdesk-actions, .helpdesk-collect { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
 .helpdesk-search { margin-top: 16px; }
-.helpdesk-search .form-input { flex: 1 1 360px; }
+.helpdesk-search .form-input, .helpdesk-search .dashboard-control { flex: 1 1 360px; }
 .helpdesk-results { display: grid; gap: 8px; margin-top: 14px; }
 .helpdesk-result { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; color: #0b0f19; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; cursor: pointer; }
 .helpdesk-result:hover, .helpdesk-result:focus-visible { border-color: #ff5500; background: #fff7ed; }
 .helpdesk-result span, .helpdesk-payment span { display: block; color: #64748b; font-size: 13px; margin-top: 4px; }
 .helpdesk-message { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; }
 .helpdesk-link { margin-top: 12px; align-items: center; }
-.helpdesk-link input { flex: 1 1 300px; min-width: 0; padding: 10px 12px; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; }
+.helpdesk-link .dashboard-control { flex: 1 1 300px; }
 .helpdesk-link a { text-decoration: none; }
 .helpdesk-account-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.helpdesk-status { flex: 0 0 auto; padding: 7px 10px; color: #9a3412; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 999px; font: 700 11px 'JetBrains Mono', monospace; }
-.helpdesk-status.is-paid { color: #15803d; background: #f0fdf4; border-color: #bbf7d0; }
 .helpdesk-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
 .helpdesk-details > div { min-width: 0; padding: 12px; border: 1px solid #e2e8f0; border-radius: 9px; }
 .helpdesk-details span { display: block; margin-bottom: 5px; color: #64748b; font-size: 12px; }
@@ -1863,7 +1854,7 @@
 .helpdesk-payment { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 14px 0; border-top: 1px solid #e2e8f0; }
 .helpdesk-payment:first-of-type { margin-top: 10px; }
 .helpdesk-collect { justify-content: flex-end; }
-.helpdesk-collect .form-input { width: auto; min-width: 145px; }
+.helpdesk-collect .dashboard-control { width: auto; min-width: 145px; }
 @media (max-width: 700px) { .helpdesk-details { grid-template-columns: repeat(2, minmax(0, 1fr)); } .helpdesk-roster > div { grid-template-columns: 1fr; } .helpdesk-payment, .helpdesk-account-head { align-items: stretch; flex-direction: column; } .helpdesk-result { align-items: flex-start; flex-direction: column; } }
 
 .submission-artifact-groups,
@@ -2158,3 +2149,11 @@ body:has(.dashboard-modal[open]) {
 .dashboard-record-status--success { background: #DCFCE7; color: #166534; }
 .dashboard-record-status--warning { background: #FEF3C7; color: #92400E; }
 .dashboard-record-status--danger { background: #FEE2E2; color: #991B1B; }
+
+
+.dashboard-workspace-panel {
+  margin-bottom: 16px;
+  padding: clamp(16px, 3vw, 28px);
+}
+
+.dashboard-control[readonly] { background: #F8FAFC; color: #475569; }

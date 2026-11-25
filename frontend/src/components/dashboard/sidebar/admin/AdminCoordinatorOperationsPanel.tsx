@@ -1,4 +1,4 @@
-import ActionDialog from '../../ActionDialog';
+import ConfirmActionDialog from '../../ConfirmActionDialog';
 import React, { useEffect, useState } from 'react';
 
 type Tab = 'tasks' | 'assign' | 'assigned';
@@ -39,21 +39,16 @@ export default function AdminCoordinatorOperationsPanel({ apiBase, token }: { ap
     {tab === 'assign' && <section className="dashboard-panel"><div className="dashboard-eyebrow">// UNASSIGNED QUEUE</div><h1 className="dashboard-panel-title">Assign tasks</h1><p className="dashboard-panel-copy">Only Operations coordinators are available for task assignment.</p><div className="dashboard-list">{tasks.filter((task: any) => !task.coordinator_id).map(taskCard)}{!tasks.some((task: any) => !task.coordinator_id) && <p className="dashboard-empty">No unassigned tasks.</p>}</div></section>}
     {tab === 'assigned' && <section className="dashboard-panel"><div className="dashboard-eyebrow">// ASSIGNED TASKS</div><h1 className="dashboard-panel-title">Coordinator work</h1><p className="dashboard-panel-copy">Reassign a task or return it to the unassigned queue.</p><div className="dashboard-list">{tasks.filter((task: any) => task.coordinator_id).map(taskCard)}{!tasks.some((task: any) => task.coordinator_id) && <p className="dashboard-empty">No assigned tasks.</p>}</div></section>}
     {taskToDelete && (
-      <ActionDialog
+      <ConfirmActionDialog
         title="Delete task?"
-        description={<>The <strong>{taskToDelete.label}</strong> task will be permanently deleted.</>}
-        maxWidth="440px"
+        description={`The ${taskToDelete.label} task will be permanently deleted.`}
+        confirmLabel="Delete task"
+        destructive
         busy={saving === taskToDelete.id}
+        error={deleteError}
         onClose={() => setTaskToDelete(null)}
-      >
-        {deleteError && <p className="dashboard-alert" role="alert">{deleteError}</p>}
-        <div className="dashboard-form-actions">
-          <button type="button" className="btn-builder-white" data-dialog-initial-focus disabled={saving === taskToDelete.id}
-            onClick={() => setTaskToDelete(null)}>Cancel</button>
-          <button type="button" className="dashboard-danger-button" disabled={saving === taskToDelete.id}
-            onClick={() => void deleteTask()}>{saving === taskToDelete.id ? 'Deleting…' : 'Delete task'}</button>
-        </div>
-      </ActionDialog>
+        onConfirm={() => void deleteTask()}
+      />
     )}
   </div>;
 }

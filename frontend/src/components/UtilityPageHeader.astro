@@ -1,0 +1,54 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+  eyebrow?: string;
+  titleId?: string;
+  descriptionId?: string;
+  align?: 'center' | 'start';
+}
+const { title, description, eyebrow, titleId, descriptionId, align = 'center' } = Astro.props;
+---
+<header class:list={['utility-page-heading', { 'align-start': align === 'start' }]}>
+  {eyebrow && <p class="utility-eyebrow">{eyebrow}</p>}
+  <h1 id={titleId}>{title}</h1>
+  {(description || descriptionId) && <p id={descriptionId} class="utility-description">{description}</p>}
+</header>
+
+<style>
+  .utility-page-heading {
+    position: static;
+    display: block;
+    margin-block-end: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    text-align: center;
+  }
+  .align-start { text-align: start; }
+  .utility-page-heading h1 {
+    margin: 0;
+    color: #0B0F19;
+    font: 800 clamp(25px, 5vw, 36px)/1.15 var(--font-display, sans-serif);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .utility-eyebrow {
+    margin: 0 0 8px;
+    color: #9A3412;
+    font: 800 11px/1.4 var(--font-mono, monospace);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+  }
+  .utility-description {
+    max-width: 62ch;
+    margin: 8px auto 0;
+    color: #475569;
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .align-start .utility-description { margin-inline: 0; }
+  .utility-description:empty { display: none; }
+</style>

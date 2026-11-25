@@ -1,3 +1,4 @@
+import DashboardStatus from '../DashboardStatus';
 import React, { useEffect, useState } from 'react';
 
 type Props = { apiBase: string; token: string | null };
@@ -114,22 +115,22 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
   const activeOnline = payments.some((payment: any) => ['created', 'processing'].includes(payment.status) && ['razorpay', 'cashfree'].includes(payment.provider));
 
   return <div className="helpdesk-workspace">
-    <section className="dash-card">
-      <p className="dash-eyebrow">// PRIVATE SUPPORT DESK</p>
-      <h1 className="dash-panel-title">Squad accounts &amp; payments</h1>
-      <p className="dash-subtitle">Find a squad, review its registration and payment history, then contact the lead with a secure checkout link.</p>
+    <section className="dashboard-panel dashboard-workspace-panel">
+      <p className="dashboard-eyebrow">// PRIVATE SUPPORT DESK</p>
+      <h1 className="dashboard-panel-title">Squad accounts &amp; payments</h1>
+      <p className="dashboard-panel-copy">Find a squad, review its registration and payment history, then contact the lead with a secure checkout link.</p>
       <form onSubmit={search} className="helpdesk-search">
-        <input className="form-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Squad name, ID, QR text, email, or phone" aria-label="Search squad accounts" />
+        <input className="dashboard-control" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Squad name, ID, QR text, email, or phone" aria-label="Search squad accounts" />
         <button className="btn-builder-orange" type="submit" disabled={busy}>{busy ? 'Working…' : 'Find squad'}</button>
       </form>
       {squads.length > 1 && <div className="helpdesk-results" aria-label="Matching squads">{squads.map((squad) => <button key={squad.id} type="button" className="helpdesk-result" onClick={() => { setSelected(squad); setPaymentUrl(''); setPaymentRecipientNumber(''); setPaymentAmount(null); setPaymentExpiresAt(''); }}><strong>{squad.team_name}</strong><span>{squad.public_id || 'Squad'} · {squad.captain_name || 'No lead name'} · {squad.status}</span></button>)}</div>}
       {message && <p className="helpdesk-message" role="status">{message}</p>}
-      {paymentUrl && <div className="helpdesk-link"><input readOnly value={paymentUrl} aria-label="Secure payment link" /><button type="button" className="btn-builder-white" onClick={() => { navigator.clipboard?.writeText(paymentUrl); setMessage('Payment link copied.'); }}>Copy link</button>{whatsappHref && <a className="btn-builder-white" href={whatsappHref} target="_blank" rel="noopener noreferrer">WhatsApp · +{whatsappNumber}</a>}<a className="btn-builder-white" href={paymentUrl} target="_blank" rel="noreferrer">Preview</a></div>}
+      {paymentUrl && <div className="helpdesk-link"><input className="dashboard-control" readOnly value={paymentUrl} aria-label="Secure payment link" /><button type="button" className="btn-builder-white" onClick={() => { navigator.clipboard?.writeText(paymentUrl); setMessage('Payment link copied.'); }}>Copy link</button>{whatsappHref && <a className="btn-builder-white" href={whatsappHref} target="_blank" rel="noopener noreferrer">WhatsApp · +{whatsappNumber}</a>}<a className="btn-builder-white" href={paymentUrl} target="_blank" rel="noreferrer">Preview</a></div>}
     </section>
 
     {selected && <>
-      <section className="dash-card helpdesk-account">
-        <div className="helpdesk-account-head"><div><p className="dash-eyebrow">// REGISTRATION</p><h2 className="dash-panel-title">{selected.team_name}</h2><p className="dash-subtitle">{selected.public_id || selected.id} · {selected.status}</p></div><span className={`helpdesk-status ${hasPaid ? 'is-paid' : ''}`}>{hasPaid ? 'PAID' : 'PAYMENT DUE'}</span></div>
+      <section className="dashboard-panel dashboard-workspace-panel helpdesk-account">
+        <div className="helpdesk-account-head"><div><p className="dashboard-eyebrow">// REGISTRATION</p><h2 className="dashboard-panel-title">{selected.team_name}</h2><p className="dashboard-panel-copy">{selected.public_id || selected.id} · {selected.status}</p></div><DashboardStatus tone={hasPaid ? "success" : "warning"}>{hasPaid ? "Paid" : "Payment due"}</DashboardStatus></div>
         <div className="helpdesk-details">
           <div><span>Squad lead</span><strong>{selected.captain_name || '—'}</strong></div>
           <div><span>Email</span><strong>{selected.captain_email || '—'}</strong></div>
@@ -137,16 +138,16 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
           <div><span>Registration plan</span><strong>{String(selected.registration_plan || 'team_pass').replaceAll('_', ' ')}</strong></div>
           <div><span>Paid so far</span><strong>{money(selected.amount_paid || 0)}</strong></div>
         </div>
-        <p className="dash-subtitle">{hasPaid
+        <p className="dashboard-panel-copy">{hasPaid
           ? selected.status === 'checked_in' ? 'This squad has checked in.' : 'Registration is confirmed. Direct the squad to check-in.'
           : 'Review the payment options and payment history below.'}</p>
         {!!selected.participants?.length && <div className="helpdesk-roster"><h3>Registered participants</h3><div>{selected.participants.map((member: any) => <p key={member.id}><strong>{member.name}</strong><span>{member.is_captain ? 'Lead · ' : ''}{member.email || member.phone || 'No contact on file'}</span></p>)}</div></div>}
-        {!hasPaid && <div className="helpdesk-actions">{gateways.length > 1 && <label>Gateway<select className="form-input" value={provider} onChange={(event) => setProvider(event.target.value as typeof provider)}>{gateways.map((gateway) => <option key={gateway} value={gateway}>{gateway === 'razorpay' ? 'Razorpay' : 'Cashfree'}</option>)}</select></label>}<button type="button" className="btn-builder-orange" onClick={createLink} disabled={busy || !gateways.length}>{!gateways.length ? 'Online checkout unavailable' : activeOnline ? 'Create link for pending payment' : 'Create payment link'}</button></div>}
+        {!hasPaid && <div className="helpdesk-actions">{gateways.length > 1 && <label>Gateway<select className="dashboard-control" value={provider} onChange={(event) => setProvider(event.target.value as typeof provider)}>{gateways.map((gateway) => <option key={gateway} value={gateway}>{gateway === 'razorpay' ? 'Razorpay' : 'Cashfree'}</option>)}</select></label>}<button type="button" className="btn-builder-orange" onClick={createLink} disabled={busy || !gateways.length}>{!gateways.length ? 'Online checkout unavailable' : activeOnline ? 'Create link for pending payment' : 'Create payment link'}</button></div>}
       </section>
 
-      <section className="dash-card">
-        <p className="dash-eyebrow">// PAYMENT RECORDS</p><h2 className="dash-panel-title">Payment history</h2>
-        {!payments.length ? <p className="dash-subtitle">No payment attempts are recorded.</p> : payments.map((payment: any) => <div className="helpdesk-payment" key={payment.order_id}><div><strong>{money(payment.amount, payment.currency)} · {payment.provider === 'cash_on_site' ? 'On-site collection' : payment.provider}</strong><span>{payment.status} · {payment.order_id}</span>{payment.collection_reference && <span>Reference: {payment.collection_reference}</span>}</div>{payment.provider === 'cash_on_site' && payment.status !== 'success' && <div className="helpdesk-collect"><select className="form-input" value={method} onChange={(event) => setMethod(event.target.value as typeof method)}><option value="cash">Cash received</option><option value="upi">UPI received</option></select>{method === 'upi' && <input className="form-input" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="UTR number" minLength={6} maxLength={64} /> }<button type="button" className="btn-builder-orange" onClick={() => confirmCollection(payment)} disabled={busy}>Record collection</button></div>}</div>)}
+      <section className="dashboard-panel dashboard-workspace-panel">
+        <p className="dashboard-eyebrow">// PAYMENT RECORDS</p><h2 className="dashboard-panel-title">Payment history</h2>
+        {!payments.length ? <p className="dashboard-panel-copy">No payment attempts are recorded.</p> : payments.map((payment: any) => <div className="helpdesk-payment" key={payment.order_id}><div><strong>{money(payment.amount, payment.currency)} · {payment.provider === 'cash_on_site' ? 'On-site collection' : payment.provider}</strong><span>{payment.status} · {payment.order_id}</span>{payment.collection_reference && <span>Reference: {payment.collection_reference}</span>}</div>{payment.provider === 'cash_on_site' && payment.status !== 'success' && <div className="helpdesk-collect"><select className="dashboard-control" aria-label="Collection method" value={method} onChange={(event) => setMethod(event.target.value as typeof method)}><option value="cash">Cash received</option><option value="upi">UPI received</option></select>{method === 'upi' && <input className="dashboard-control" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="UTR number" aria-label="UTR number" minLength={6} maxLength={64} /> }<button type="button" className="btn-builder-orange" onClick={() => confirmCollection(payment)} disabled={busy}>Record collection</button></div>}</div>)}
       </section>
     </>}
   </div>;

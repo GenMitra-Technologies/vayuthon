@@ -1,4 +1,5 @@
 ---
+import UtilityPageHeader from '../components/UtilityPageHeader.astro';
 import Layout from '../layouts/Layout.astro';
 ---
 
@@ -8,18 +9,11 @@ import Layout from '../layouts/Layout.astro';
 >
   <div class="verify-page">
     <div class="verify-shell">
-      <!-- Verification Header -->
-      <div class="verify-header">
-        <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; color: #15803D; letter-spacing: 0.08em; margin-bottom: 6px;">
-          // CRYPTOGRAPHIC VERIFICATION PORTAL
-        </div>
-        <h1 class="verify-title">
-          Certificate of Achievement & Participation
-        </h1>
-        <p class="verify-subtitle">
-          Issued by VAYUTHON Open Innovation Platform • Chalapathi University, Guntur
-        </p>
-      </div>
+      <UtilityPageHeader
+        eyebrow="Credential verification"
+        title="Certificate of Achievement & Participation"
+        description="Issued by VAYUTHON Open Innovation Platform • Chalapathi University, Guntur"
+      />
 
       <!-- Credential Card Container -->
       <div id="credential-root" class="verify-card">
@@ -98,14 +92,6 @@ import Layout from '../layouts/Layout.astro';
       font-family: 'Inter', sans-serif;
     }
     .verify-shell { width: min(100%, 800px); margin: 0 auto; }
-    .verify-header { margin-bottom: 28px; text-align: center; }
-    .verify-title {
-      margin: 0 0 8px;
-      color: #0B0F19;
-      font: 800 clamp(25px, 6vw, 32px)/1.12 'Space Grotesk', sans-serif;
-      text-wrap: balance;
-    }
-    .verify-subtitle { margin: 0; color: #64748B; font-size: 14px; line-height: 1.55; }
     .verify-card {
       padding: clamp(16px, 4vw, 40px);
       border: 2px solid #0B0F19;
@@ -143,8 +129,7 @@ import Layout from '../layouts/Layout.astro';
     }
     .verify-recipient-name { font-size: clamp(24px, 6vw, 32px); line-height: 1.15; overflow-wrap: anywhere; }
     @media (max-width: 480px) {
-      .verify-header { margin-bottom: 22px; }
-      .verify-lookup-fields { flex-direction: column; }
+        .verify-lookup-fields { flex-direction: column; }
       .verify-lookup-fields button { width: 100%; min-height: 42px; }
       #credential-root { border-radius: 14px; }
     }

@@ -17,8 +17,8 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
   const [gatewayOptions, setGatewayOptions] = useState<Array<'razorpay' | 'cashfree'>>([]);
   const [message, setMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
   useEffect(() => { if (team?.id) QRCode.toDataURL(`team:${team.id}`, { width: 180, margin: 1 }).then(setQr).catch(() => setQr('')); }, [team?.id]);
-  if (!team) return <div className="dash-card"><h2 className="dash-panel-title">No payment record</h2><p className="dash-subtitle">Payment details are available after a squad is registered.</p></div>;
-  if (!('payment' in team)) return <div className="dash-card dash-workspace-loading"><span className="dash-loading-mark">•••</span><p>Loading payment status…</p></div>;
+  if (!team) return <div className="dashboard-panel dashboard-workspace-panel"><h2 className="dashboard-panel-title">No payment record</h2><p className="dashboard-panel-copy">Payment details are available after a squad is registered.</p></div>;
+  if (!('payment' in team)) return <div className="dashboard-panel dashboard-workspace-panel dash-workspace-loading"><span className="dash-loading-mark">•••</span><p>Loading payment status…</p></div>;
   const payment = team.payment;
   const isOnSiteCollection = payment?.provider === 'cash_on_site';
   const isPaid = payment?.status === 'success';
@@ -187,9 +187,9 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
   };
 
   return (
-    <section className="dash-card">
-      <p className="dash-eyebrow">// REGISTRATION PAYMENT</p>
-      <h2 className="dash-panel-title">Payment status</h2>
+    <section className="dashboard-panel dashboard-workspace-panel">
+      <p className="dashboard-eyebrow">// REGISTRATION PAYMENT</p>
+      <h2 className="dashboard-panel-title">Payment status</h2>
       {payment ? (
         <>
           <div className="dash-detail-grid">
@@ -203,7 +203,7 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
               <img className="payment-collection-qr" src={qr} width="108" height="108" alt="Squad payment collection QR" />
             )}
             <div className="payment-workspace-copy">
-              <p className="dash-subtitle">
+              <p className="dashboard-panel-copy">
                 {isPaid || isConfirmed
                   ? 'Your registration is confirmed. Open your entry pass from the team overview when it is available.'
                   : isOnSiteCollection
@@ -263,7 +263,7 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
             </>
           )}
         </>
-      ) : <p className="dash-subtitle">No payment has been recorded for this squad.</p>}
+      ) : <p className="dashboard-panel-copy">No payment has been recorded for this squad.</p>}
     </section>
   );
 }

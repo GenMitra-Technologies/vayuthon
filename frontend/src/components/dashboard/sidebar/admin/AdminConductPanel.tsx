@@ -1,3 +1,4 @@
+import ConfirmActionDialog from "../../ConfirmActionDialog";
 import React, { useEffect, useRef, useState } from "react";
 import {
   addPending,
@@ -116,6 +117,8 @@ export default function AdminConductPanel({
       scanner.current?.stop().catch(() => {});
     };
   }, [apiBase, token]);
+  const [rubricConfirmation, setRubricConfirmation] = useState<"lock" | "unlock" | null>(null);
+
   async function run(fn: () => Promise<void>) {
     if (working.current) return;
     working.current = true;
@@ -313,7 +316,7 @@ export default function AdminConductPanel({
           <li><b>Review:</b> check team scores and recognition suggestions. Incomplete assessments are excluded; suggestions do not issue awards.</li>
         </ol>
       </div>
-      {error && (
+      {error && !rubricConfirmation && (
         <p className="conduct-error" role="alert">
           {error}
         </p>
@@ -892,23 +895,8 @@ export default function AdminConductPanel({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void run(async () => {
-                if (
-                  !window.confirm(
-                    "Reopen scoring setup and pause new scores? Your reason and the current rules will be recorded in the audit history.",
-                  )
-                )
-                  return;
-                await request("/unlock", {
-                  revision: data.settings.revision,
-                  reason: unlockReason,
-                });
-                setUnlockReason("");
-                await load();
-                setNotice(
-                  "Rubric unlocked with audit history. Marking is paused until relocked.",
-                );
-              });
+              setError("");
+              setRubricConfirmation("unlock");
             }}
           >
             <h4>Reopen scoring setup</h4>
@@ -1350,23 +1338,10 @@ export default function AdminConductPanel({
             {data.settings.config && (
               <button
                 className="btn-builder-white"
-                onClick={() =>
-                  void run(async () => {
-                    if (
-                      !window.confirm(
-                        "Lock these scoring rules? Scores can then be recorded. Reopening requires an admin reason and creates an audit entry.",
-                      )
-                    )
-                      return;
-                    await request("", {
-                      action: "lock",
-                      revision: data.settings.revision,
-                      payload: {},
-                    });
-                    await load();
-                    setNotice("Scoring setup locked. You can now record scores.");
-                  })
-                }
+                onClick={() => {
+                  setError("");
+                  setRubricConfirmation("lock");
+                }}
               >
                 Lock scoring setup
               </button>
@@ -1492,6 +1467,32 @@ export default function AdminConductPanel({
           </>
         )}
       </section>
+      {rubricConfirmation && (
+        <ConfirmActionDialog
+          title={rubricConfirmation === "lock" ? "Lock scoring setup?" : "Reopen scoring setup?"}
+          description={rubricConfirmation === "lock"
+            ? "Scoring becomes available after locking. Reopening requires an admin reason and creates an audit entry."
+            : "New scores pause. Your reason and the current rules are recorded in the audit history."}
+          confirmLabel={rubricConfirmation === "lock" ? "Lock scoring setup" : "Reopen scoring setup"}
+          busy={busy}
+          error={error}
+          onClose={() => { setRubricConfirmation(null); setError(""); }}
+          onConfirm={() => void run(async () => {
+            const unlocking = rubricConfirmation === "unlock";
+            if (unlocking) {
+              await request("/unlock", { revision: data.settings.revision, reason: unlockReason });
+              setUnlockReason("");
+            } else {
+              await request("", { action: "lock", revision: data.settings.revision, payload: {} });
+            }
+            setRubricConfirmation(null);
+            await load();
+            setNotice(unlocking
+              ? "Rubric unlocked with audit history. Marking is paused until relocked."
+              : "Scoring setup locked. You can now record scores.");
+          })}
+        />
+      )}
     </div>
   );
 }

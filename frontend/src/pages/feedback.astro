@@ -1,4 +1,5 @@
 ---
+import UtilityPageHeader from '../components/UtilityPageHeader.astro';
 import '../styles/global.css';
 ---
 
@@ -23,9 +24,7 @@ import '../styles/global.css';
         </a>
 
         <section class="project-feedback-card" aria-labelledby="title">
-          <div class="project-feedback-eyebrow"><span></span> PROJECT REVIEW</div>
-          <h1 id="title" class="project-feedback-title">Loading project…</h1>
-          <p id="project" class="project-feedback-description"></p>
+          <UtilityPageHeader eyebrow="Project review" title="Loading project…" titleId="title" descriptionId="project" align="start" />
 
           <form id="form" class="project-feedback-form" style="display:none">
             <div class="project-feedback-form-grid">
@@ -105,22 +104,6 @@ import '../styles/global.css';
     background: #FFFFFF;
     box-shadow: 5px 5px 0 #0B0F19;
   }
-  .project-feedback-eyebrow {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: #C2410C;
-    font: 800 10px/1.4 'JetBrains Mono', monospace;
-    letter-spacing: .08em;
-  }
-  .project-feedback-eyebrow span { width: 7px; height: 7px; border-radius: 50%; background: #FF5500; }
-  .project-feedback-title {
-    margin: 10px 0 8px;
-    color: #0B0F19;
-    font: 900 clamp(24px, 5vw, 34px)/1.12 'Space Grotesk', sans-serif;
-    overflow-wrap: anywhere;
-  }
-  .project-feedback-description { margin: 0; color: #64748B; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
   .project-feedback-form { display: grid; gap: 18px; margin-top: 28px; }
   .project-feedback-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .project-feedback-field { display: grid; min-width: 0; gap: 7px; color: #334155; font-size: 12px; font-weight: 750; }
