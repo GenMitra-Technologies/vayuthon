@@ -352,6 +352,66 @@ test('coordinator workstreams live in Accounts & Access without fetching the ful
   expect(directoryRequests).toHaveLength(1);
 });
 
+test('project feedback is controlled from Communications with a field-only update', async ({ page }) => {
+  let enabled = false;
+  const writes = [];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/config') return route.fulfill({ json: { success: true, config: { projectFeedbackEnabled: enabled } } });
+    if (url.pathname === '/api/admin/config') {
+      const update = route.request().postDataJSON();
+      writes.push(update);
+      enabled = update.project_feedback_enabled;
+    }
+    return route.fulfill({ json: { success: true, feedback: [], entries: [] } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/config`);
+  await expect(page.getByRole('tab', { name: 'Registration Status & Window' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Enable public project feedback' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Project Feedback', exact: true }).click();
+  await expect(page).toHaveURL(/#admin\/projectFeedback$/);
+  const toggle = page.getByRole('checkbox', { name: 'Enable public project feedback' });
+  const save = page.getByRole('button', { name: 'Save project feedback settings' });
+  await expect(toggle).not.toBeChecked();
+  await expect(save).toBeDisabled();
+  await toggle.check();
+  await save.click();
+  await expect(page.getByText('Public project feedback is open.')).toBeVisible();
+  await page.reload();
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  await save.click();
+  await expect(page.getByText('Public project feedback is closed.')).toBeVisible();
+  expect(writes).toEqual([{ project_feedback_enabled: true }, { project_feedback_enabled: false }]);
+});
+
+test('squad details open Desk Consent with the squad search prefilled', async ({ page }) => {
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: {
+      success: true, teams: [{ id: 'squad-001', teamName: 'Circuit Builders', captain: { name: 'Casey' } }],
+    } });
+    if (url.pathname === '/api/consent/desk/members') return route.fulfill({ json: {
+      success: true, members: [
+        { id: 'adult-1', teamId: 'squad-001', name: 'Casey Builder', ageCategory: 'adult', confirmationStatus: 'pending' },
+        { id: 'adult-2', teamId: 'squad-002', name: 'Other Builder', ageCategory: 'adult', confirmationStatus: 'pending' },
+      ],
+    } });
+    return route.fulfill({ json: { success: true } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/squads`);
+  await page.getByRole('button', { name: 'View details for Circuit Builders' }).click();
+  await page.getByRole('link', { name: 'Open squad in Desk Consent' }).click();
+  await expect(page).toHaveURL(/\/desk\/consent\/?\?squad=squad-001$/);
+  await expect(page.getByRole('textbox', { name: 'Search participant by name, email, or squad' })).toHaveValue('squad-001');
+  await expect(page.getByText('Casey Builder', { exact: true })).toBeVisible();
+  await expect(page.getByText('Other Builder', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(page.getByText('Other Builder', { exact: true })).toBeVisible();
+});
+
 test('temporary auth failure preserves the session and pending conduct work', async ({ page }) => {
   let attempts = 0;
   await mockDashboard(page, (route, url) => {

@@ -51,7 +51,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
   const [registrationOpenAt, setRegistrationOpenAt] = useState('');
   const [registrationCloseAt, setRegistrationCloseAt] = useState('');
   const [registrationFee, setRegistrationFee] = useState(499);
-  const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
   const [venueName, setVenueName] = useState('Chalapathi University');
   const [venueAddress, setVenueAddress] = useState('Chalapathi University Campus, AR Nagar, Mothadaka, Guntur - 522016, Andhra Pradesh');
   const [venueZone, setVenueZone] = useState('Innovation Hall & Ground Floor Labs');
@@ -136,7 +135,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
         setRegistrationOpenAt(toIstDateTimeLocal(cfg.registrationOpenAt));
         setRegistrationCloseAt(toIstDateTimeLocal(cfg.registrationCloseAt));
         if (cfg.registrationFee !== undefined) setRegistrationFee(cfg.registrationFee);
-        if (cfg.projectFeedbackEnabled !== undefined) setProjectFeedbackEnabled(Boolean(cfg.projectFeedbackEnabled));
         if (cfg.venue?.name) setVenueName(cfg.venue.name);
         if (cfg.venue?.address) setVenueAddress(cfg.venue.address);
         if (cfg.venue?.zone) setVenueZone(cfg.venue.zone);
@@ -215,7 +213,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
           registration_open_at: registrationOpenAt || null,
           registration_close_at: registrationCloseAt || null,
           registration_fee: Number(registrationFee),
-          project_feedback_enabled: projectFeedbackEnabled,
           venue_name: venueName,
           venue_address: venueAddress,
           venue_zone: venueZone,
@@ -526,11 +523,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
               </div>
             </div>
 
-            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-              <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '6px' }}>Project feedback QR</div>
-              <p style={{ fontSize: '11.5px', color: '#64748B', margin: '0 0 12px' }}>Show squad feedback QR codes only while feedback collection is open. Public feedback links return unavailable immediately when disabled.</p>
-              <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}><input type="checkbox" checked={projectFeedbackEnabled} onChange={(event) => setProjectFeedbackEnabled(event.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#FF5500' }} /> Enable public project feedback</label>
-            </div>
           </div>
         )}
 

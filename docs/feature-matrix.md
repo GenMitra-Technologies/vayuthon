@@ -71,3 +71,13 @@ graph TD
 - [x] Both Razorpay and Cashfree provider adapters with HMAC signature validation.
 - [x] RLS policies and server-side authorization for admin endpoints.
 - [x] Zero dependency or modification to V1 application files.
+
+## Admin consent workflows
+
+| Task | Dashboard destination |
+| --- | --- |
+| Record in-person adult consent or parent approval, review minor approval counts, or look up a participant | **Registration → Desk Consent** |
+| Follow up on a specific squad | **Registration → Squads → squad details → Open squad in Desk Consent**. The desk search opens prefilled with the squad ID. |
+| Continue from a blocked scanner entry | Use **Send to Onboarder desk** on the scanner to open the participant in Desk Consent. |
+
+Desk Consent verifies access for onboarders, coordinators, admins, and super admins. The legacy admin consent component has no dashboard entry. Its replacement confirmation link action remains separate from the active desk workflow.

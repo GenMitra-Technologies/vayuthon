@@ -52,6 +52,7 @@ export const adminNavigation = [
     views: [
       { id: 'schedule', label: 'Schedule' },
       { id: 'announcements', label: 'Announcements' },
+      { id: 'projectFeedback', label: 'Project Feedback' },
       { id: 'rules', label: 'Rules' },
       { id: 'sponsors', label: 'Sponsors' },
       { id: 'referrals', label: 'Referrals & Ambassadors' },

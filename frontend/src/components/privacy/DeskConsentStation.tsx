@@ -74,6 +74,8 @@ export default function DeskConsentStation() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
+      const squad = params.get("squad")?.trim();
+      if (squad) setSearch(squad);
       const preselected = params.get("id") || params.get("participantId");
       if (preselected) {
         preselectedIdRef.current = preselected;

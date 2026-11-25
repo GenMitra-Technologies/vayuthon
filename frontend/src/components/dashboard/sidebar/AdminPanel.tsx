@@ -26,6 +26,7 @@ const AdminCertificatesPanel = lazy(() => import('./admin/AdminCertificatesPanel
 const AdminPresentationPanel = lazy(() => import('./admin/AdminPresentationPanel'));
 const AdminRedemptionsPanel = lazy(() => import('./admin/AdminRedemptionsPanel'));
 const AdminLeaderboardPanel = lazy(() => import('./admin/AdminLeaderboardPanel'));
+const AdminProjectFeedback = lazy(() => import('./admin/AdminProjectFeedback'));
 const AdminFeedbackPanel = lazy(() => import('./admin/AdminFeedbackPanel'));
 const AdminReferralsPanel = lazy(() => import('./admin/AdminReferralsPanel'));
 const AdminIncidentQueue = lazy(() => import('./admin/AdminIncidentQueue'));
@@ -463,6 +464,11 @@ export default function AdminPanel({
       subtitle: 'Manage both timed phases: documentation URLs first, then project repository and demo links.',
       showExport: false,
     },
+    projectFeedback: {
+      tag: 'COMMUNICATIONS',
+      title: 'Project Feedback',
+      subtitle: 'Control when the public can send feedback to squads.',
+    },
     feedback: { tag: 'EVENT FEEDBACK', title: 'Feedback Inbox', subtitle: 'Review event experiences, website issues, and suggestions.' },
     colleges: {
       tag: 'REGISTRATION',
@@ -639,6 +645,7 @@ export default function AdminPanel({
               : <a className="btn-builder-white" href="#admin/deliberation?tab=assignments">Judge assignments</a>
           )}
           {activeSubView === 'schedule' && <a className="btn-builder-white" href="#admin/config?tab=schedule">Event date & duration</a>}
+          {activeSubView === 'feedback' && <a className="btn-builder-white" href="#admin/projectFeedback">Project feedback settings</a>}
           {activeSubView === 'announcements' && <a className="btn-builder-white" href="#admin/config?tab=broadcast">Live broadcast settings</a>}
           {activeSubView === 'config' && <a className="btn-builder-white" href="#admin/submissions?tab=settings">Submission windows</a>}
           {(activeSubView === 'coordinatorOps' || (activeSubView === 'users' && !showCoordinatorWorkstreams)) && (
@@ -646,7 +653,7 @@ export default function AdminPanel({
           )}
           {showCoordinatorWorkstreams && <a className="btn-builder-white" href="#admin/users">Back to accounts</a>}
           {activeSubView === 'users' && isSuperAdmin && !showCoordinatorWorkstreams && <button type="button" aria-haspopup="dialog" onClick={() => setAddStaffOpen(true)} className="btn-builder" style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}><span aria-hidden="true">＋</span><span>Add account</span></button>}
-          {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp'].includes(activeSubView) && (
+          {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'projectFeedback'].includes(activeSubView) && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -1044,6 +1051,8 @@ export default function AdminPanel({
                                 </div>
                                 <div style={{ fontSize: '11px', fontWeight: 800, marginBottom: '6px', color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
                                   ROSTER MEMBERS ({participants.length}):
+                                  {' '}
+                                  <a href={`/desk/consent?squad=${encodeURIComponent(team.id)}`}>Open squad in Desk Consent</a>
                                 </div>
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
                                   {participants.map((p, pIdx) => (
@@ -1376,6 +1385,7 @@ export default function AdminPanel({
       )}
 
       {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}
+      {activeSubView === 'projectFeedback' && <AdminProjectFeedback apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'feedback' && <AdminFeedbackPanel apiBase={apiBase} token={token || ''} />}
       {(activeSubView === 'colleges' || activeSubView === 'leaderboard') && (
         <AdminLeaderboardPanel key={activeSubView} apiBase={apiBase} token={token || ''} workspace={activeSubView === 'colleges' ? 'directory' : 'rankings'} />
