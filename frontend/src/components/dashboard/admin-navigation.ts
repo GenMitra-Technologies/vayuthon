@@ -10,6 +10,7 @@ export const adminNavigation = [
     extra: 'deskConsentLink',
     views: [
       { id: 'squads', label: 'Squads' },
+      { id: 'registrationFollowUp', label: 'Registration Follow-up' },
       { id: 'colleges', label: 'Colleges' },
     ],
   },

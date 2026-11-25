@@ -182,13 +182,13 @@ test('admin workflows link directly to the settings that control them', async ({
   await page.goto(`${origin}/dashboard/#admin/squads`);
   await page.getByRole('link', { name: 'Registration capacity' }).click();
   await expect(page).toHaveURL(/#admin\/config\?tab=capacity$/);
-  await expect(page.getByRole('tab', { name: 'Capacity & Follow-up', selected: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Capacity & Reminders', selected: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Event Dates' }).click();
   await expect(page).toHaveURL(/#admin\/config\?tab=schedule$/);
   await page.reload();
   await expect(page.getByRole('tab', { name: 'Event Dates', selected: true })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('tab', { name: 'Capacity & Follow-up', selected: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Capacity & Reminders', selected: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Submission windows' }).click();
   await expect(page).toHaveURL(/#admin\/submissions\?tab=settings$/);
@@ -214,6 +214,70 @@ test('admin route aliases and invalid bookmarks resolve to a valid sidebar desti
   await page.goto(`${origin}/dashboard/#admin/unknown`);
   await expect(page.getByRole('button', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page).toHaveURL(/#admin$/);
+});
+
+test('prize display and institutional contacts are saved from their relevant admin pages', async ({ page }) => {
+  const writes = [];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/config' || url.pathname === '/api/admin/credibility/verified_contacts') {
+      writes.push([url.pathname, route.request().postDataJSON()]);
+      return route.fulfill({ json: { success: true } });
+    }
+    return route.fulfill({ json: {
+      success: true, config: { totalPrizePool: 'Announcing soon' },
+      credibility: { verified_contacts: { is_published: false } }, prizes: [], requests: [], colleges: [],
+    } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/prizes`);
+  const prizeText = page.getByRole('textbox', { name: 'Total prize display text' });
+  await expect(prizeText).toHaveValue('Announcing soon');
+  await prizeText.fill('₹2 lakh in prizes');
+  await page.getByRole('button', { name: 'Save public prize text' }).click();
+  await expect(page.getByText('Public prize text saved.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Colleges', exact: true }).click();
+  await page.getByRole('tab', { name: 'Published Contacts' }).click();
+  await expect(page.getByRole('heading', { name: /Verified Institutional Helpdesk/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Save Published Contacts' }).click();
+  await expect(page.getByText(/Helpdesk contacts saved/)).toBeVisible();
+  expect(writes).toEqual([
+    ['/api/admin/config', { total_prize_pool: '₹2 lakh in prizes' }],
+    ['/api/admin/credibility/verified_contacts', { content: expect.objectContaining({ is_published: false }) }],
+  ]);
+});
+
+test('registration follow-up keeps manual reminders separate from reminder settings', async ({ page }) => {
+  let sent = 0;
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname.endsWith('/squad/remind')) {
+      sent++;
+      return route.fulfill({ json: { success: true } });
+    }
+    if (url.pathname === '/api/admin/unpaid-registrations') return route.fulfill({ json: {
+      success: true, counts: { confirmed: 3, unpaid: 2, waitlisted: 1 },
+      unpaid: [
+        { id: 'squad', teamName: 'Circuit Builders', remindersSentCount: sent, unsubscribed: false },
+        { id: 'other', teamName: 'Other Squad', remindersSentCount: 0, unsubscribed: true },
+      ],
+    } });
+    return route.fulfill({ json: { success: true, config: {} } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/registrationFollowUp`);
+  await expect(page.getByText('3 confirmed · 2 unpaid · 1 waitlisted')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send reminder to Other Squad' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Send reminder to Circuit Builders' }).click();
+  await expect(page.getByText('Reminder sent to Circuit Builders.')).toBeVisible();
+  await expect(page.getByText('1 / 4 reminders sent')).toBeVisible();
+  await page.getByRole('link', { name: 'Registration capacity' }).click();
+  await expect(page.getByRole('tab', { name: 'Capacity & Reminders', selected: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send reminder to Circuit Builders' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Registration follow-up' }).click();
+  await expect(page.getByRole('heading', { name: 'Unpaid squads' })).toBeVisible();
+  expect(sent).toBe(1);
 });
 
 test('temporary auth failure preserves the session and pending conduct work', async ({ page }) => {

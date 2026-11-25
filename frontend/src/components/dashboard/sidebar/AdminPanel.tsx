@@ -8,6 +8,7 @@ import type { AdminSubView, AuthUser, AdminRegistrationSummary } from '../types'
 
 const AdminConductPanel = lazy(() => import('./admin/AdminConductPanel'));
 const AdminJuryWorkflow = lazy(() => import('./admin/AdminJuryWorkflow'));
+const AdminRegistrationFollowUp = lazy(() => import('./admin/AdminRegistrationFollowUp'));
 const AdminConfigPanel = lazy(() => import('./admin/AdminConfigPanel'));
 const AdminPaymentsPanel = lazy(() => import('./admin/AdminPaymentsPanel'));
 const AdminCouponsPanel = lazy(() => import('./admin/AdminCouponsPanel'));
@@ -450,6 +451,11 @@ export default function AdminPanel({
       subtitle: 'View registered teams, team members, payment status, and project submissions.',
       showExport: true,
     },
+    registrationFollowUp: {
+      tag: 'REGISTRATION',
+      title: 'Registration Follow-up',
+      subtitle: 'Review unpaid squads, waitlist totals, and checkout feedback. Send reminders to eligible squads.',
+    },
     seating: {
       tag: 'EVENT OPERATIONS',
       title: 'Seating',
@@ -629,12 +635,13 @@ export default function AdminPanel({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          {activeSubView === 'squads' && <a className="btn-builder-white" href="#admin/config?tab=capacity">Registration capacity</a>}
+          {(activeSubView === 'squads' || (activeSubView === 'config' && selectedTab === 'capacity')) && <a className="btn-builder-white" href="#admin/registrationFollowUp">Registration follow-up</a>}
+          {(activeSubView === 'squads' || activeSubView === 'registrationFollowUp') && <a className="btn-builder-white" href="#admin/config?tab=capacity">Registration capacity</a>}
           {activeSubView === 'schedule' && <a className="btn-builder-white" href="#admin/config?tab=schedule">Event date & duration</a>}
           {activeSubView === 'announcements' && <a className="btn-builder-white" href="#admin/config?tab=broadcast">Live broadcast settings</a>}
           {activeSubView === 'config' && <a className="btn-builder-white" href="#admin/submissions?tab=settings">Submission windows</a>}
           {activeSubView === 'users' && isSuperAdmin && <button type="button" aria-haspopup="dialog" onClick={() => setAddStaffOpen(true)} className="btn-builder" style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}><span aria-hidden="true">＋</span><span>Add account</span></button>}
-          {!['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'credentials', 'complaints', 'coordinatorOps'].includes(activeSubView) && (
+          {!['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp'].includes(activeSubView) && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -1365,6 +1372,7 @@ export default function AdminPanel({
       {activeSubView === 'collections' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="collections" />}
 
       {/* SUBVIEW 3: EVENT CONFIG */}
+      {activeSubView === 'registrationFollowUp' && <AdminRegistrationFollowUp apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} selectedTab={selectedTab} />}
       {activeSubView === 'payments' && <AdminPaymentsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'coupons' && <AdminCouponsPanel apiBase={apiBase} token={token || ''} />}

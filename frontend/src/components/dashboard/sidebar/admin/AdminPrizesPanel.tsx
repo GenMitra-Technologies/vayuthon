@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 
 interface PrizeItem {
   id: string;
@@ -17,6 +17,85 @@ interface PrizeItem {
 interface AdminPrizesPanelProps {
   apiBase: string;
   token?: string | null;
+}
+
+function PrizeDisplaySettings({ apiBase, token }: { apiBase: string; token: string | null }) {
+  const [text, setText] = useState('');
+  const [savedText, setSavedText] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ error: boolean; text: string }>();
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setNotice(undefined);
+    try {
+      const response = await fetch(`${apiBase}/api/config`, { signal, cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok || !data.success || typeof data.config?.totalPrizePool !== 'string') throw new Error('Could not load the public prize text.');
+      if (!signal?.aborted) {
+        setText(data.config.totalPrizePool);
+        setSavedText(data.config.totalPrizePool);
+      }
+    } catch {
+      if (!signal?.aborted) setNotice({ error: true, text: 'Could not load the public prize text.' });
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [apiBase]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  const save = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const value = text.trim();
+    if (!token || saving || savedText === null || !value || value === savedText) return;
+    setSaving(true);
+    setNotice(undefined);
+    try {
+      const response = await fetch(`${apiBase}/api/admin/config`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ total_prize_pool: value }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not save the public prize text.');
+      setText(value);
+      setSavedText(value);
+      setNotice({ error: false, text: 'Public prize text saved.' });
+    } catch (error) {
+      setNotice({ error: true, text: error instanceof Error ? error.message : 'Could not save the public prize text.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="dashboard-panel" aria-labelledby="prize-display-title">
+      <h3 id="prize-display-title" className="dashboard-panel-title">Public prize display</h3>
+      <p className="dashboard-panel-copy">Set the total prize text shown on the event website.</p>
+      {loading && <p role="status">Loading public prize text…</p>}
+      {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
+      {!loading && savedText === null && <button className="btn-builder-white" type="button" onClick={() => void load()}>Try again</button>}
+      {savedText !== null && (
+        <form className="dashboard-form" onSubmit={save}>
+          <label className="dashboard-field">
+            <span>Total prize display text</span>
+            <input className="dashboard-control" value={text} onChange={(event) => setText(event.target.value)} required disabled={saving} />
+          </label>
+          <div className="dashboard-form-actions">
+            <button className="btn-builder-orange" type="submit" disabled={!token || saving || !text.trim() || text.trim() === savedText}>
+              {saving ? 'Saving…' : 'Save public prize text'}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
 }
 
 export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelProps) {
@@ -142,6 +221,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <PrizeDisplaySettings apiBase={apiBase} token={authToken} />
       {msg && (
         <div style={{
           padding: '10px 14px',

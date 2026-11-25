@@ -43,12 +43,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
   const [dailyCap, setDailyCap] = useState(100);
   const [completingPaymentSignalEnabled, setCompletingPaymentSignalEnabled] = useState(false);
 
-  // Unpaid registrations, waitlist & feedback
-  const [unpaidList, setUnpaidList] = useState<any[]>([]);
-  const [waitlistList, setWaitlistList] = useState<any[]>([]);
-  const [feedbackSummary, setFeedbackSummary] = useState<any>(null);
-  const [counts, setCounts] = useState<{ confirmed: number; unpaid: number; waitlisted: number; percentFilled?: number } | null>(null);
-  const [sendingReminderId, setSendingReminderId] = useState<string | null>(null);
   const [includingExisting, setIncludingExisting] = useState(false);
 
   const [status, setStatus] = useState('REGISTRATION_OPEN');
@@ -63,8 +57,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
   const [venueZone, setVenueZone] = useState('Innovation Hall & Ground Floor Labs');
   const [wifiSsid, setWifiSsid] = useState('Chalapathi-Vayuthon-5G');
   const [wifiPassword, setWifiPassword] = useState('innovate@vayu2026');
-  const [totalPrizePool, setTotalPrizePool] = useState('Announcing Soon');
-  const [prizeStatus, setPrizeStatus] = useState('tba');
   const [contactPhone, setContactPhone] = useState('+91 7399994699');
   const [contactEmail, setContactEmail] = useState('vayuthon@genmitra.com');
   const [liveStreamUrl, setLiveStreamUrl] = useState('');
@@ -78,8 +70,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
 
   useEffect(() => {
     fetchConfig();
-    fetchUnpaidRegistrations();
-
   }, [apiBase, token]);
 
   const handleTabChange = (tabId: ConfigTab) => {
@@ -88,7 +78,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
 
   const configTabs: { id: ConfigTab; label: string; count?: number; badge?: string }[] = [
     { id: 'status', label: 'Registration Status & Window' },
-    { id: 'capacity', label: 'Capacity & Follow-up', count: unpaidList.length > 0 ? unpaidList.length : undefined },
+    { id: 'capacity', label: 'Capacity & Reminders' },
     { id: 'schedule', label: 'Event Dates' },
     { id: 'venue', label: 'Venue & Wi-Fi' },
     { id: 'broadcast', label: 'Live Broadcast', badge: liveStreamStatus === 'live' ? 'LIVE' : liveStreamStatus === 'standby' ? 'STANDBY' : undefined },
@@ -106,46 +96,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
     document.getElementById(`config-tab-${configTabs[next].id}`)?.focus();
   };
 
-  const fetchUnpaidRegistrations = async () => {
-    const activeToken = getAuthToken();
-    if (!activeToken) return;
-    try {
-      const res = await fetch(`${apiBase}/api/admin/unpaid-registrations`, {
-        headers: { Authorization: `Bearer ${activeToken}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setUnpaidList(data.unpaid || []);
-        setWaitlistList(data.waitlist || []);
-        setFeedbackSummary(data.feedbackSummary || null);
-        setCounts(data.counts || null);
-      }
-    } catch { }
-  };
-
-  const handleSendReminder = async (teamId: string) => {
-    const activeToken = getAuthToken();
-    if (!activeToken) return;
-    setSendingReminderId(teamId);
-    try {
-      const res = await fetch(`${apiBase}/api/admin/unpaid-registrations/${teamId}/remind`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${activeToken}` },
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setMsg({ type: 'success', text: 'Reminder email sent successfully.' });
-        await fetchUnpaidRegistrations();
-      } else {
-        setMsg({ type: 'error', text: data.error || 'Failed to send reminder.' });
-      }
-    } catch (err: any) {
-      setMsg({ type: 'error', text: err.message || 'Network error sending reminder.' });
-    } finally {
-      setSendingReminderId(null);
-    }
-  };
-
   const handleIncludeExistingUnpaid = async () => {
     if (!confirm('Include all existing unpaid squads in the automated reminder sequence?')) return;
     const activeToken = getAuthToken();
@@ -159,7 +109,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
       const data = await res.json();
       if (res.ok && data.success) {
         setMsg({ type: 'success', text: `Success: ${data.message} (${data.includedSquadsCount} squads eligible)` });
-        await fetchUnpaidRegistrations();
         await fetchConfig();
       } else {
         setMsg({ type: 'error', text: data.error || 'Failed to include existing squads.' });
@@ -193,8 +142,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
         if (cfg.venue?.zone) setVenueZone(cfg.venue.zone);
         if (cfg.wifi?.ssid) setWifiSsid(cfg.wifi.ssid);
         if (cfg.wifi?.password) setWifiPassword(cfg.wifi.password);
-        if (cfg.totalPrizePool) setTotalPrizePool(cfg.totalPrizePool);
-        if (cfg.prizeStatus) setPrizeStatus(cfg.prizeStatus);
         if (cfg.contact?.phone) setContactPhone(cfg.contact.phone);
         if (cfg.contact?.email) setContactEmail(cfg.contact.email);
         if (cfg.liveStreamUrl !== undefined) setLiveStreamUrl(cfg.liveStreamUrl);
@@ -274,8 +221,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
           venue_zone: venueZone,
           wifi_ssid: wifiSsid,
           wifi_password: wifiPassword,
-          total_prize_pool: totalPrizePool,
-          prize_status: prizeStatus,
           contact_phone: contactPhone,
           contact_email: contactEmail,
           live_stream_url: liveStreamUrl.trim(),
@@ -288,7 +233,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
       const data = await res.json();
       if (res.ok && data.success) {
         await fetchConfig();
-        await fetchUnpaidRegistrations();
         setMsg({ type: 'success', text: 'Event configuration updated successfully.' });
       } else if (res.status === 401) {
         setMsg({ type: 'error', text: 'Your admin session has expired. Please sign in again.' });
@@ -759,114 +703,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
               </div>
             </div>
 
-            {/* Live Registration & Funnel Metrics Overview */}
-            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
-              <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px', color: '#0B0F19' }}>
-                📊 Registration Funnel & Counts
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
-                <div style={{ padding: '12px', background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '8px', textAlign: 'center' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#065F46' }}>CONFIRMED</div>
-                  <div style={{ fontSize: '24px', fontWeight: 800, color: '#065F46' }}>{counts?.confirmed ?? capacity?.confirmed ?? 0}</div>
-                </div>
-                <div style={{ padding: '12px', background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: '8px', textAlign: 'center' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#9A3412' }}>UNPAID / PENDING</div>
-                  <div style={{ fontSize: '24px', fontWeight: 800, color: '#9A3412' }}>{counts?.unpaid ?? unpaidList.length}</div>
-                </div>
-                <div style={{ padding: '12px', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '8px', textAlign: 'center' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#1E40AF' }}>WAITLISTED</div>
-                  <div style={{ fontSize: '24px', fontWeight: 800, color: '#1E40AF' }}>{counts?.waitlisted ?? waitlistList.length}</div>
-                </div>
-              </div>
-
-              {/* Abandonment Feedback Summary */}
-              {feedbackSummary && feedbackSummary.total > 0 && (
-                <div style={{ marginTop: '16px', padding: '12px', background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '8px' }}>
-                  <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#334155', marginBottom: '8px', fontFamily: "'JetBrains Mono', monospace" }}>
-                    ABANDONMENT FEEDBACK SUMMARY ({feedbackSummary.total} responses)
-                  </div>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
-                      💰 Price: <strong>{feedbackSummary.price}</strong>
-                    </span>
-                    <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
-                      👥 Teammates: <strong>{feedbackSummary.teammates}</strong>
-                    </span>
-                    <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
-                      📅 Dates: <strong>{feedbackSummary.dates}</strong>
-                    </span>
-                    <span style={{ fontSize: '11.5px', padding: '4px 8px', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px' }}>
-                      ❓ Other: <strong>{feedbackSummary.other}</strong>
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Unpaid Registrations List */}
-              <div style={{ marginTop: '16px' }}>
-                <div style={{ fontSize: '12px', fontWeight: 800, color: '#0B0F19', marginBottom: '8px' }}>
-                  Unpaid Registrations ({unpaidList.length})
-                </div>
-                {unpaidList.length === 0 ? (
-                  <p style={{ fontSize: '11.5px', color: '#64748B', margin: 0 }}>No unpaid registrations pending checkout.</p>
-                ) : (
-                  <div style={{ maxHeight: '280px', overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
-                    <table style={{ width: '100%', fontSize: '11.5px', borderCollapse: 'collapse', textAlign: 'left' }}>
-                      <thead style={{ background: '#F1F5F9', position: 'sticky', top: 0 }}>
-                        <tr>
-                          <th style={{ padding: '8px 10px' }}>Squad / Captain</th>
-                          <th style={{ padding: '8px 10px' }}>Email</th>
-                          <th style={{ padding: '8px 10px' }}>Registered</th>
-                          <th style={{ padding: '8px 10px' }}>Reminders</th>
-                          <th style={{ padding: '8px 10px', textAlign: 'right' }}>Action</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {unpaidList.map((team) => (
-                          <tr key={team.id} style={{ borderBottom: '1px solid #E2E8F0' }}>
-                            <td style={{ padding: '8px 10px' }}>
-                              <div style={{ fontWeight: 700 }}>{team.teamName}</div>
-                              <div style={{ color: '#64748B', fontSize: '10.5px' }}>{team.captainName}</div>
-                            </td>
-                            <td style={{ padding: '8px 10px', color: '#475569' }}>{team.captainEmail}</td>
-                            <td style={{ padding: '8px 10px', color: '#64748B' }}>
-                              {team.registeredAt ? new Date(team.registeredAt).toLocaleDateString('en-IN') : '—'}
-                            </td>
-                            <td style={{ padding: '8px 10px' }}>
-                              {team.unsubscribed ? (
-                                <span style={{ color: '#DC2626', fontWeight: 700 }}>Unsubscribed</span>
-                              ) : (
-                                <span>{team.remindersSentCount} / 4 sent</span>
-                              )}
-                            </td>
-                            <td style={{ padding: '8px 10px', textAlign: 'right' }}>
-                              <button
-                                type="button"
-                                onClick={() => handleSendReminder(team.id)}
-                                disabled={team.unsubscribed || team.remindersSentCount >= 4 || sendingReminderId === team.id}
-                                style={{
-                                  padding: '4px 10px',
-                                  fontSize: '11px',
-                                  fontWeight: 700,
-                                  borderRadius: '4px',
-                                  cursor: team.unsubscribed || team.remindersSentCount >= 4 ? 'not-allowed' : 'pointer',
-                                  background: '#0B0F19',
-                                  color: '#FFFFFF',
-                                  border: 'none',
-                                  opacity: team.unsubscribed || team.remindersSentCount >= 4 ? 0.4 : 1,
-                                }}
-                              >
-                                {sendingReminderId === team.id ? 'Sending…' : 'Send Reminder Now'}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
         )}
 
@@ -989,19 +825,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
                       required
                     />
                   </div>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '4px', fontFamily: "'JetBrains Mono', monospace" }}>
-                    Total Prize Display Text
-                  </label>
-                  <input
-                    type="text"
-                    value={totalPrizePool}
-                    onChange={(e) => setTotalPrizePool(e.target.value)}
-                    style={{ width: '100%', padding: '8px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                    required
-                  />
                 </div>
               </div>
             </div>

@@ -53,7 +53,7 @@ interface AuditLogEntry {
   createdAt: string;
 }
 
-type CollegeTab = 'colleges' | 'pipeline' | 'requests' | 'registrations' | 'internal_rankings' | 'awards' | 'config' | 'audit';
+type CollegeTab = 'colleges' | 'pipeline' | 'requests' | 'contacts' | 'registrations' | 'internal_rankings' | 'awards' | 'config' | 'audit';
 
 interface AdminLeaderboardPanelProps {
   apiBase: string;
@@ -95,6 +95,9 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
     showRankNumbersInTop10: true,
   });
 
+  const [loadingContacts, setLoadingContacts] = useState(true);
+  const [contactsLoaded, setContactsLoaded] = useState(false);
+  const [savingContacts, setSavingContacts] = useState(false);
   // Helpdesk Contacts Config state
   const [helpdeskConfig, setHelpdeskConfig] = useState<any>({
     status: 'will_be_added_soon',
@@ -201,16 +204,18 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
   };
 
   const fetchCredibility = async () => {
+    setLoadingContacts(true);
+    setContactsLoaded(false);
     try {
       const res = await fetch(`${apiBase}/api/admin/credibility`, { headers: authHeaders });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.credibility?.verified_contacts) {
-          setHelpdeskConfig(data.credibility.verified_contacts);
-        }
-      }
-    } catch (err) {
-      console.error(err);
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.credibility) throw new Error(data.error || 'Could not load published contacts.');
+      setHelpdeskConfig((current: any) => ({ ...current, ...data.credibility.verified_contacts }));
+      setContactsLoaded(true);
+    } catch (error) {
+      setStatusMsg({ type: 'error', text: error instanceof Error ? error.message : 'Could not load published contacts.' });
+    } finally {
+      setLoadingContacts(false);
     }
   };
 
@@ -324,8 +329,8 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
     if (activeTab === 'internal_rankings') fetchInternalRankings();
     if (activeTab === 'config') {
       fetchConfig();
-      fetchCredibility();
     }
+    if (activeTab === 'contacts') fetchCredibility();
     if (activeTab === 'audit') fetchAuditLogs();
     if (activeTab === 'registrations') fetchRegistrations();
   }, [activeTab]);
@@ -636,6 +641,8 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
 
   const handleSaveHelpdesk = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!contactsLoaded || savingContacts) return;
+    setSavingContacts(true);
     try {
       const res = await fetch(`${apiBase}/api/admin/credibility/verified_contacts`, {
         method: 'PUT',
@@ -643,19 +650,20 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
         body: JSON.stringify({ content: helpdeskConfig }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setStatusMsg({
           type: 'success',
           text: helpdeskConfig.is_published
             ? 'Verified convener helpdesk contacts published to event credibility page!'
             : 'Helpdesk contacts saved in "Will be added soon" mode (safe).',
         });
-        fetchCredibility();
       } else {
         setStatusMsg({ type: 'error', text: data.error || 'Failed to update helpdesk settings' });
       }
     } catch (err: any) {
       setStatusMsg({ type: 'error', text: err.message });
+    } finally {
+      setSavingContacts(false);
     }
   };
 
@@ -890,6 +898,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
           { id: 'colleges', label: 'Directory', count: pendingCollegesCount > 0 ? `${colleges.length} (${pendingCollegesCount} pending)` : colleges.length },
           { id: 'pipeline', label: 'Partner Pipeline' },
           { id: 'requests', label: 'Contact & SPOC Requests', count: contactRequestsCount },
+          { id: 'contacts', label: 'Published Contacts' },
           { id: 'registrations', label: 'Participant Affiliations', count: participants.length },
         ] : [
           { id: 'internal_rankings', label: 'Internal Rankings' },
@@ -1939,153 +1948,158 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
             </div>
           </div>
 
-          {/* Institutional Helpdesk & Convener Config Card */}
-          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', padding: '24px', boxShadow: '4px 4px 0 #0B0F19', gridColumn: '1 / -1' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>🏛️ Verified Institutional Helpdesk & Convener Contacts</h3>
-                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
-                  Manage the official convener desk displayed on the About Event credibility page.
-                </div>
+        </div>
+      )}
+
+      {activeTab === 'contacts' && (
+        <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', padding: '24px', boxShadow: '4px 4px 0 #0B0F19', gridColumn: '1 / -1' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>🏛️ Verified Institutional Helpdesk & Convener Contacts</h3>
+              <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
+                Manage the official convener desk displayed on the About Event credibility page.
               </div>
-              <span
-                style={{
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: '11px',
-                  fontWeight: 800,
-                  padding: '3px 10px',
-                  borderRadius: '4px',
-                  background: helpdeskConfig.is_published ? '#ECFDF5' : '#FEF3C7',
-                  color: helpdeskConfig.is_published ? '#047857' : '#B45309',
-                  border: `1px solid ${helpdeskConfig.is_published ? '#A7F3D0' : '#FDE68A'}`,
-                }}
-              >
-                {helpdeskConfig.is_published ? '✓ PUBLICLY PUBLISHED' : '⏳ "WILL BE ADDED SOON" MODE'}
-              </span>
+            </div>
+            <span
+              style={{
+                fontFamily: "'JetBrains Mono', monospace",
+                fontSize: '11px',
+                fontWeight: 800,
+                padding: '3px 10px',
+                borderRadius: '4px',
+                background: helpdeskConfig.is_published ? '#ECFDF5' : '#FEF3C7',
+                color: helpdeskConfig.is_published ? '#047857' : '#B45309',
+                border: `1px solid ${helpdeskConfig.is_published ? '#A7F3D0' : '#FDE68A'}`,
+              }}
+            >
+              {helpdeskConfig.is_published ? '✓ PUBLICLY PUBLISHED' : '⏳ "WILL BE ADDED SOON" MODE'}
+            </span>
+          </div>
+
+          {loadingContacts && <p role="status">Loading published contacts…</p>}
+          {!loadingContacts && !contactsLoaded && <button type="button" className="btn-builder-white" onClick={() => void fetchCredibility()}>Reload published contacts</button>}
+          {contactsLoaded && <form onSubmit={handleSaveHelpdesk} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 14px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', margin: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(helpdeskConfig.is_published)}
+                  onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, is_published: e.target.checked })}
+                  style={{ cursor: 'pointer' }}
+                />
+                <span style={{ fontSize: '13px', fontWeight: 700, color: '#0B0F19' }}>
+                  Publish verified convener desk contacts publicly (check only once officially confirmed)
+                </span>
+              </label>
             </div>
 
-            <form onSubmit={handleSaveHelpdesk} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 14px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', margin: 0 }}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(helpdeskConfig.is_published)}
-                    onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, is_published: e.target.checked })}
-                    style={{ cursor: 'pointer' }}
-                  />
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#0B0F19' }}>
-                    Publish verified convener desk contacts publicly (check only once officially confirmed)
-                  </span>
-                </label>
-              </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
+                PENDING STATUS / FALLBACK MESSAGE
+              </label>
+              <input
+                type="text"
+                value={helpdeskConfig.message || ''}
+                onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, message: e.target.value })}
+                placeholder="e.g. Verified institutional convener desk contacts will be announced soon upon final committee appointment."
+                className="form-input"
+                style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
+              />
+            </div>
 
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                  PENDING STATUS / FALLBACK MESSAGE
+                  HOST CONVENER NAME
                 </label>
                 <input
                   type="text"
-                  value={helpdeskConfig.message || ''}
-                  onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, message: e.target.value })}
-                  placeholder="e.g. Verified institutional convener desk contacts will be announced soon upon final committee appointment."
+                  value={helpdeskConfig.convenor_name || ''}
+                  onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, convenor_name: e.target.value })}
+                  placeholder="e.g. Prof. / Dr. ..."
                   className="form-input"
                   style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
                 />
               </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                    HOST CONVENER NAME
-                  </label>
-                  <input
-                    type="text"
-                    value={helpdeskConfig.convenor_name || ''}
-                    onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, convenor_name: e.target.value })}
-                    placeholder="e.g. Prof. / Dr. ..."
-                    className="form-input"
-                    style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                    HOST CONVENER TITLE / DESIGNATION
-                  </label>
-                  <input
-                    type="text"
-                    value={helpdeskConfig.convenor_title || ''}
-                    onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, convenor_title: e.target.value })}
-                    placeholder="e.g. Dean of Student Affairs & Convener"
-                    className="form-input"
-                    style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                    HOST DESK EMAIL
-                  </label>
-                  <input
-                    maxLength={150}
-                    type="email"
-                    value={helpdeskConfig.host_email || ''}
-                    onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, host_email: e.target.value })}
-                    placeholder="convener@chalapathi.edu.in"
-                    className="form-input"
-                    style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                    HOST DESK HOTLINE PHONE
-                  </label>
-                  <input
-                    type="tel"
-                    value={helpdeskConfig.host_phone || ''}
-                    onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, host_phone: e.target.value })}
-                    placeholder="Official landline / mobile"
-                    className="form-input"
-                    style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                    GENMITRA HELPLINE EMAIL
-                  </label>
-                  <input
-                    maxLength={150}
-                    type="email"
-                    value={helpdeskConfig.organizer_email || 'vayuthon@genmitra.com'}
-                    onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, organizer_email: e.target.value })}
-                    className="form-input"
-                    style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
-                    GENMITRA HELPLINE PHONE
-                  </label>
-                  <input
-                    type="tel"
-                    value={helpdeskConfig.organizer_phone || ''}
-                    onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, organizer_phone: e.target.value })}
-                    placeholder="Organizing hotline phone"
-                    className="form-input"
-                    style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
-                  />
-                </div>
-              </div>
-
               <div>
-                <button
-                  type="submit"
-                  className="btn-builder-orange"
-                  style={{ padding: '10px 20px', fontSize: '13px', cursor: 'pointer' }}
-                >
-                  Save Institutional Helpdesk Settings
-                </button>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
+                  HOST CONVENER TITLE / DESIGNATION
+                </label>
+                <input
+                  type="text"
+                  value={helpdeskConfig.convenor_title || ''}
+                  onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, convenor_title: e.target.value })}
+                  placeholder="e.g. Dean of Student Affairs & Convener"
+                  className="form-input"
+                  style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
+                />
               </div>
-            </form>
-          </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
+                  HOST DESK EMAIL
+                </label>
+                <input
+                  maxLength={150}
+                  type="email"
+                  value={helpdeskConfig.host_email || ''}
+                  onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, host_email: e.target.value })}
+                  placeholder="convener@chalapathi.edu.in"
+                  className="form-input"
+                  style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
+                  HOST DESK HOTLINE PHONE
+                </label>
+                <input
+                  type="tel"
+                  value={helpdeskConfig.host_phone || ''}
+                  onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, host_phone: e.target.value })}
+                  placeholder="Official landline / mobile"
+                  className="form-input"
+                  style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
+                  GENMITRA HELPLINE EMAIL
+                </label>
+                <input
+                  maxLength={150}
+                  type="email"
+                  value={helpdeskConfig.organizer_email || 'vayuthon@genmitra.com'}
+                  onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, organizer_email: e.target.value })}
+                  className="form-input"
+                  style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, marginBottom: '4px' }}>
+                  GENMITRA HELPLINE PHONE
+                </label>
+                <input
+                  type="tel"
+                  value={helpdeskConfig.organizer_phone || ''}
+                  onChange={(e) => setHelpdeskConfig({ ...helpdeskConfig, organizer_phone: e.target.value })}
+                  placeholder="Organizing hotline phone"
+                  className="form-input"
+                  style={{ width: '100%', padding: '8px 10px', fontSize: '12.5px' }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <button
+                type="submit"
+                disabled={savingContacts}
+                className="btn-builder-orange"
+                style={{ padding: '10px 20px', fontSize: '13px', cursor: 'pointer' }}
+              >
+                {savingContacts ? 'Saving…' : 'Save Published Contacts'}
+              </button>
+            </div>
+          </form>}
         </div>
       )}
 

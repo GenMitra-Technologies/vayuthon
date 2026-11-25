@@ -14,6 +14,7 @@ export const adminNavIcons: Record<AdminSubView, ReactNode> = {
     <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
     <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
   </>,
+  registrationFollowUp: <path d="M4 5h16v12H4zM4 6l8 6 8-6M8 21h8" />,
   colleges: <path d="M3 9h18L12 3 3 9zm2 11h14M7 9v11m5-11v11m5-11v11" />,
   visitors: <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />,
   seating: <path d="M3 8h18M5 8v12m14-12v12" />,
