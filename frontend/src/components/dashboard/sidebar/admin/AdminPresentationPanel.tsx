@@ -52,19 +52,13 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
 
   // Multi-Stage & Master Score Sheet State
-  const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet' | 'matrix'>('stages');
+  const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet'>('stages');
   const [stages, setStages] = useState<any[]>([]);
   const [masterSheet, setMasterSheet] = useState<any[]>([]);
   const [loadingStages, setLoadingStages] = useState(false);
   const [newStageName, setNewStageName] = useState('');
   const [newVenueName, setNewVenueName] = useState('');
   const [newTrackTheme, setNewTrackTheme] = useState('');
-
-  // Judging Matrix & Auto-Assignment State
-  const [matrixData, setMatrixData] = useState<any[]>([]);
-  const [loadingMatrix, setLoadingMatrix] = useState(false);
-  const [autoAssigning, setAutoAssigning] = useState(false);
-
 
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
@@ -84,46 +78,6 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         setMasterSheet(mData.masterSheet || []);
       }
     } catch {}
-  };
-
-  const fetchMatrix = async () => {
-    setLoadingMatrix(true);
-    const authToken = getAuthToken();
-    try {
-      const res = await fetch(`${apiBase}/api/admin/judging/matrix`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setMatrixData(data.matrix || []);
-      }
-    } catch {}
-    setLoadingMatrix(false);
-  };
-
-  const handleAutoAssign = async () => {
-    setAutoAssigning(true);
-    const authToken = getAuthToken();
-    try {
-      const res = await fetch(`${apiBase}/api/admin/judging/auto-assign`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({ minJudgesPerSquad: 2, allowGeneralistFallback: true }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setMsg({ type: 'success', text: `Auto-assignment complete! ${data.newAssignmentsCount} judge slots assigned.` });
-        fetchMatrix();
-      } else {
-        setMsg({ type: 'error', text: data.error || 'Failed to auto-assign judges' });
-      }
-    } catch (e: any) {
-      setMsg({ type: 'error', text: e.message || 'Auto-assign failed' });
-    }
-    setAutoAssigning(false);
   };
 
   const fetchOverview = async (quiet = false) => {
@@ -424,26 +378,6 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
           }}
         >
           🎤 Live Presenter & Audience Voting
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={panelTab === 'matrix'}
-          onClick={() => { setPanelTab('matrix'); fetchMatrix(); }}
-          style={{
-            padding: '8px 16px',
-            borderRadius: '8px',
-            fontSize: '13px',
-            fontWeight: 800,
-            fontFamily: "'Space Grotesk', sans-serif",
-            cursor: 'pointer',
-            border: panelTab === 'matrix' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-            background: panelTab === 'matrix' ? '#0B0F19' : '#FFFFFF',
-            color: panelTab === 'matrix' ? '#FFFFFF' : '#475569',
-            boxShadow: panelTab === 'matrix' ? '2px 2px 0 #FF5500' : 'none',
-          }}
-        >
-          🧭 Table & Judge Matrix
         </button>
         <button
           type="button"
@@ -1256,114 +1190,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
       </>
   )}
 
-      {panelTab === 'matrix' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <div style={{
-            background: '#FFFFFF',
-            border: '1px solid #CBD5E1',
-            borderRadius: '12px',
-            padding: '20px',
-            boxShadow: '3px 3px 0 #0B0F19',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
-              <div>
-                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '18px', fontWeight: 800, margin: '0 0 4px' }}>
-                  At-The-Table Roving Assignment Matrix
-                </h3>
-                <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>
-                  Pair domain-expert judges to participant tables across rooms. Target: at least 2 independent qualified evaluations per squad.
-                </p>
-              </div>
 
-              <button
-                type="button"
-                disabled={autoAssigning}
-                onClick={handleAutoAssign}
-                className="btn-builder"
-                style={{ padding: '10px 18px', fontSize: '13px' }}
-              >
-                {autoAssigning ? '⚡ Balancing Workloads...' : '⚡ Auto-Assign Domain Judges'}
-              </button>
-            </div>
-
-            {loadingMatrix ? (
-              <div style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>Loading judging matrix...</div>
-            ) : matrixData.length === 0 ? (
-              <div style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>No squads registered or available in current edition.</div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-                  <thead>
-                    <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
-                      <th style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>TABLE & SQUAD</th>
-                      <th style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>DOMAINS</th>
-                      <th style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>ASSIGNED JUDGES & EXPERTISE</th>
-                      <th style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>STATUS</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {matrixData.map((row) => (
-                      <tr key={row.teamId} style={{ borderBottom: '1px solid #E2E8F0' }}>
-                        <td style={{ padding: '12px' }}>
-                          <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 6px', background: '#FEF3C7', color: '#B45309', borderRadius: '4px', fontFamily: "'JetBrains Mono', monospace", marginRight: '6px' }}>
-                            {row.tableNumber || 'Unassigned'}
-                          </span>
-                          <strong style={{ color: '#0B0F19' }}>{row.teamName}</strong>
-
-                        </td>
-                        <td style={{ padding: '12px' }}>
-                          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                            {row.domainTags?.map((d: string) => (
-                              <span key={d} style={{ fontSize: '10px', background: '#F1F5F9', color: '#475569', padding: '1px 6px', borderRadius: '4px' }}>
-                                #{d}
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td style={{ padding: '12px' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                            {row.assignedJudges?.map((aj: any) => (
-                              <div key={aj.judgeId} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-                                <span style={{ fontWeight: 600 }}>{aj.judgeName}</span>
-                                {aj.isExpertMatch ? (
-                                  <span style={{ fontSize: '10px', background: '#DCFCE7', color: '#15803D', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                                    ✓ Expert ({aj.matchedDomains?.join(', ')})
-                                  </span>
-                                ) : (
-                                  <span style={{ fontSize: '10px', background: '#F1F5F9', color: '#64748B', padding: '1px 6px', borderRadius: '4px' }}>
-                                    Generalist
-                                  </span>
-                                )}
-                                <span style={{ fontSize: '10px', fontFamily: "'JetBrains Mono', monospace", color: aj.evaluationStatus === 'submitted' ? '#15803D' : '#B45309' }}>
-                                  [{aj.evaluationStatus.toUpperCase()}]
-                                </span>
-                              </div>
-                            ))}
-                            {(!row.assignedJudges || row.assignedJudges.length === 0) && (
-                              <span style={{ color: '#EF4444', fontSize: '11px', fontWeight: 600 }}>⚠ No judges assigned yet</span>
-                            )}
-                          </div>
-                        </td>
-                        <td style={{ padding: '12px' }}>
-                          {row.isReady ? (
-                            <span style={{ fontSize: '11px', background: '#DCFCE7', color: '#15803D', padding: '3px 8px', borderRadius: '6px', fontWeight: 800 }}>
-                              ✓ Complete ({row.completedCount}/2)
-                            </span>
-                          ) : (
-                            <span style={{ fontSize: '11px', background: '#FEF3C7', color: '#B45309', padding: '3px 8px', borderRadius: '6px', fontWeight: 700 }}>
-                              Pending ({row.completedCount}/2)
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
     </div>
   );

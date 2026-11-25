@@ -1,3 +1,4 @@
+import { useDashboardHash } from './dashboard/use-dashboard-hash';
 import { getAdminHash, isAdminSubView } from './dashboard/admin-navigation';
 import AmbassadorDashboard from './ambassadors/AmbassadorDashboard';
 import { resolveApiBase } from '../utils/api-base';
@@ -134,6 +135,10 @@ export default function DashboardApp() {
     } catch (e) { }
     return 'dashboard';
   });
+  const adminHash = useDashboardHash();
+  const [adminPath, adminQuery] = adminHash.split('?');
+  const showCoordinatorWorkstreams = adminSubView === 'users' && adminPath === '#admin/users'
+    && new URLSearchParams(adminQuery).get('tab') === 'workstreams';
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
   const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
   const [submissionDeadline, setSubmissionDeadline] = useState<string | null>(null);
@@ -552,6 +557,7 @@ export default function DashboardApp() {
     if (loading || sessionUnavailable || !token || !isAdminRole(user?.role) || activeTab !== 'admin') return;
     if (adminSubView !== 'dashboard' && adminSubView !== 'squads' && adminSubView !== 'seating' && adminSubView !== 'users') return;
     if (adminSubView === 'users' && user?.role !== 'super_admin') return;
+    if (showCoordinatorWorkstreams) return;
 
     const controller = new AbortController();
     const request = async (path: string) => {
@@ -592,7 +598,7 @@ export default function DashboardApp() {
       if (!controller.signal.aborted) setAdminRequest({ view: adminSubView, status: 'error' });
     });
     return () => controller.abort();
-  }, [activeTab, adminSubView, adminRefresh, apiBase, loading, sessionUnavailable, token, user?.role]);
+  }, [activeTab, adminSubView, adminRefresh, apiBase, loading, sessionUnavailable, showCoordinatorWorkstreams, token, user?.role]);
 
   const fetchJudgeTeams = async (authToken: string) => {
     try {
@@ -1352,7 +1358,7 @@ export default function DashboardApp() {
               adminRegistrations={adminSubView === 'dashboard' ? adminOverview?.teams ?? [] : adminRegistrations}
               registrationSummary={adminSubView === 'dashboard' ? adminOverview?.summary : undefined}
               totalUserCount={adminOverview?.totalUsers}
-              dataStatus={adminSubView === 'dashboard' || adminSubView === 'squads' || adminSubView === 'seating' || (adminSubView === 'users' && user?.role === 'super_admin')
+              dataStatus={!showCoordinatorWorkstreams && (adminSubView === 'dashboard' || adminSubView === 'squads' || adminSubView === 'seating' || (adminSubView === 'users' && user?.role === 'super_admin'))
                 ? adminRequest?.view === adminSubView ? adminRequest.status : 'loading'
                 : 'ready'}
               userRole={user?.role}
@@ -1363,6 +1369,8 @@ export default function DashboardApp() {
               onRefresh={() => setAdminRefresh((version) => version + 1)}
               token={token}
               activeSubView={adminSubView}
+              adminHash={adminHash}
+              showCoordinatorWorkstreams={showCoordinatorWorkstreams}
               setActiveSubView={setAdminSubView}
             />
           )}

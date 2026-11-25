@@ -280,6 +280,78 @@ test('registration follow-up keeps manual reminders separate from reminder setti
   expect(sent).toBe(1);
 });
 
+test('judge assignments open from squad details and run independently of presentation controls', async ({ page }) => {
+  let assignments = 0;
+  const teams = [
+    { id: 'squad', teamName: 'Circuit Builders', captain: { name: 'Casey' } },
+    { id: 'other', teamName: 'Drone Builders', captain: { name: 'Sam' } },
+  ];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: { success: true, teams } });
+    if (url.pathname === '/api/admin/judging/matrix') return route.fulfill({ json: {
+      success: true, round: { kind: 'floor', min_reviews: 3 },
+      matrix: teams.map(({ id, teamName }) => ({ teamId: id, teamName, domainTags: [], assignedJudges: [], completedCount: 0, isReady: false })),
+    } });
+    if (url.pathname === '/api/admin/judging/auto-assign') {
+      assignments++;
+      return route.fulfill({ json: { success: true, newAssignmentsCount: 2 } });
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/squads`);
+  await page.getByRole('button', { name: 'View details for Circuit Builders' }).click();
+  await page.getByRole('link', { name: 'View judge assignments' }).click();
+  await expect(page).toHaveURL(/#admin\/deliberation\?tab=assignments&squad=squad$/);
+  await expect(page.getByText('0 of 3 reviews · Pending')).toBeVisible();
+  await expect(page.getByText('Drone Builders', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Auto-assign floor judges' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'All squads' }).click();
+  await expect(page.getByText('Drone Builders', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Auto-assign floor judges' }).click();
+  await expect(page.getByText('Judge slots assigned: 2.')).toBeVisible();
+  expect(assignments).toBe(1);
+
+  await page.getByRole('button', { name: 'Stage Presentations', exact: true }).click();
+  await expect(page.getByRole('tab', { name: /Live Presenter & Audience Voting/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Judge Matrix/ })).toHaveCount(0);
+});
+
+test('coordinator workstreams live in Accounts & Access without fetching the full directory', async ({ page }) => {
+  const directoryRequests = [];
+  const writes = [];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/users') directoryRequests.push(url.href);
+    if (url.pathname === '/api/admin/coordinator-operations') return route.fulfill({ json: {
+      success: true, assignments: [], coordinators: [{
+        id: 'coordinator', fullName: 'Casey Coordinator', can_manage_operations: true, can_manage_content: false,
+      }],
+    } });
+    if (url.pathname === '/api/admin/coordinator-capabilities/coordinator') writes.push(route.request().postDataJSON());
+    return route.fulfill({ json: { success: true, users: [], teams: [] } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/coordinatorOps`);
+  await expect(page.getByRole('tab', { name: 'Coordinator roles' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Coordinator workstreams' }).click();
+  await expect(page).toHaveURL(/#admin\/users\?tab=workstreams$/);
+  await expect(page.getByRole('heading', { name: 'Accounts & Access' })).toBeVisible();
+  await page.reload();
+  const workstream = page.getByRole('combobox', { name: 'Workstream for Casey Coordinator' });
+  await expect(workstream).toHaveValue('operations');
+  await workstream.selectOption('both');
+  await expect(page.getByText('Workstream updated for Casey Coordinator.')).toBeVisible();
+  await expect(workstream).toHaveValue('both');
+  expect(writes).toEqual([{ canManageOperations: true, canManageContent: true }]);
+  expect(directoryRequests).toEqual([]);
+  await page.getByRole('link', { name: 'Back to accounts' }).click();
+  await expect(page.getByRole('button', { name: 'Add account' })).toBeVisible();
+  expect(directoryRequests).toHaveLength(1);
+});
+
 test('temporary auth failure preserves the session and pending conduct work', async ({ page }) => {
   let attempts = 0;
   await mockDashboard(page, (route, url) => {
