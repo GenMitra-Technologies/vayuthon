@@ -132,3 +132,31 @@ test('the branded loader skips a ready page even while an image is loading', asy
     imageLoad.resolve();
   }
 });
+
+test('custom announcement ticker slows down for long messages and respects reduced motion', async ({ page }) => {
+  let announcements = [];
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/content/announcements') {
+      return route.fulfill({ json: { success: true, announcements } });
+    }
+    return url.origin === origin ? route.continue() : route.abort();
+  });
+
+  await page.goto(origin);
+  const ticker = page.locator('.builder-strip-track');
+  await expect(ticker).toHaveCSS('animation-duration', '24s');
+
+  const message = 'Check in at the main registration desk before heading to your assigned table. '.repeat(4).trim();
+  announcements = [{ is_active: true, category: 'ticker', message }];
+  await page.reload();
+  await expect(ticker.getByText(message, { exact: true }).first()).toBeVisible();
+  await expect.poll(() => ticker.evaluate((track) => {
+    const duration = parseFloat(getComputedStyle(track).animationDuration);
+    return duration >= 32 && track.offsetWidth / 2 / duration <= 40.01;
+  })).toBe(true);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(ticker).toHaveCSS('animation-name', 'none');
+});

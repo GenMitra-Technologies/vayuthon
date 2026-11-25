@@ -131,7 +131,7 @@ iframe {
 .builder-strip-track {
   display: flex;
   width: max-content;
-  animation: builder-ticker-scroll 24s linear infinite;
+  animation: builder-ticker-scroll var(--announcement-scroll-duration, 24s) linear infinite;
   will-change: transform;
 }
 .builder-strip-inner {

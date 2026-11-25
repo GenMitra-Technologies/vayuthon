@@ -75,6 +75,21 @@ export async function syncLayoutTicker(customBase?: string): Promise<void> {
         (badge as HTMLElement).style.background = '#DC2626';
       }
     });
+
+    const track = document.querySelector<HTMLElement>('.builder-strip-track');
+    if (!track) return;
+
+    const updateDuration = () => {
+      // One loop travels half the track because the second half is a duplicate.
+      const distance = track.offsetWidth / 2;
+      const duration = Math.max(32, distance / 40);
+      track.style.setProperty('--announcement-scroll-duration', `${duration}s`);
+    };
+    updateDuration();
+    if (typeof ResizeObserver !== 'undefined') {
+      // Recalculate when the web font or responsive spacing changes the track width.
+      new ResizeObserver(updateDuration).observe(track);
+    }
   } catch {
     // Graceful offline fallback
   }
