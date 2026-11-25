@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { requireAuth } from '../middleware/auth.ts';
+import { UpdateSquadTableSchema } from '../types/index.ts';
 import { DatabaseService } from '../services/supabase.ts';
 import { csvCell } from '../utils/csv.ts';
 
@@ -142,33 +142,87 @@ adminRosterRouter.get('/export/csv', async (c) => {
 });
 
 /**
- * List all users with role assignments
- * GET /api/admin/users
+ * Export DPDP Act 2023 Compliant Sponsor Talent Directory as CSV
+ * Strictly limited to candidates who explicitly provided affirmative consent (share_with_sponsors = true)
+ * GET /api/admin/export/sponsor-talent/csv
  */
-adminRosterRouter.get('/users', requireAuth(['super_admin']), async (c) => {
+adminRosterRouter.get('/export/sponsor-talent/csv', async (c) => {
   const db = new DatabaseService(c.env);
-  c.header('Cache-Control', 'no-store');
-  if (c.req.query('view') === 'overview') {
-    const { users, totalUsers } = await db.getAdminUserOverview();
-    return c.json({
-      success: true,
-      totalUsers,
-      users: users.map((user) => ({ id: user.id, email: user.email, fullName: user.full_name, role: user.role, createdAt: user.created_at })),
-    });
-  }
-  const profiles = await db.listAllUsers();
+  const editionSlug = c.req.query('editionSlug') || undefined;
+  const csvContent = await db.exportSponsorTalentDirectory(editionSlug);
 
-  return c.json({
-    success: true,
-    totalUsers: profiles.length,
-    users: profiles.map((p: any) => ({
-      id: p.id,
-      email: p.email,
-      fullName: p.full_name,
-      role: p.role,
-      phone: p.phone,
-      organization: p.organization,
-      createdAt: p.created_at,
-    })),
+  return c.text(csvContent, 200, {
+    'Content-Type': 'text/csv; charset=UTF-8',
+    'Content-Disposition': 'attachment; filename="vayuthon_2026_talent_directory.csv"',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
   });
+});
+
+/** Assign an individual mentor or jury member to a squad. */
+adminRosterRouter.post('/assignments', async (c) => {
+  let body: any;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  const assignmentType = body.assignmentType;
+  if (typeof body.teamId !== 'string' || (typeof body.staffId !== 'string' && typeof body.staffEmail !== 'string') || !['mentor', 'jury'].includes(assignmentType)) {
+    return c.json({ success: false, error: 'teamId, staffId (or staffEmail), and assignmentType (mentor or jury) are required.' }, 400);
+  }
+
+  const db = new DatabaseService(c.env);
+  try {
+    const profile = typeof body.staffId === 'string'
+      ? await db.getProfile(body.staffId)
+      : await db.getProfileByEmail(body.staffEmail);
+    const expectedRole = assignmentType === 'jury' ? 'judge' : 'mentor';
+    if (!profile || profile.role !== expectedRole) {
+      return c.json({ success: false, error: `Only a ${expectedRole} account can receive this assignment.` }, 400);
+    }
+    const assignment = await db.assignStaffToTeam(body.teamId, profile.id, assignmentType, c.get('user').id);
+    return c.json({ success: true, assignment });
+  } catch (err: any) {
+    console.error('[AdminRoute] Error assigning staff:', err.message);
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+/** Remove a mentor or jury assignment from a squad. */
+adminRosterRouter.delete('/assignments/:teamId/:staffId/:assignmentType', async (c) => {
+  const { teamId, staffId, assignmentType } = c.req.param();
+  if (!['mentor', 'jury'].includes(assignmentType)) {
+    return c.json({ success: false, error: 'assignmentType must be mentor or jury.' }, 400);
+  }
+  const db = new DatabaseService(c.env);
+  try {
+    await db.removeStaffAssignment(teamId, staffId, assignmentType as 'mentor' | 'jury');
+    return c.json({ success: true });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message }, 500);
+  }
+});
+
+adminRosterRouter.put('/teams/:id/table', async (c) => {
+  const parsed = UpdateSquadTableSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ success: false, error: 'Enter a table number of up to 50 characters.' }, 400);
+
+  const db = new DatabaseService(c.env);
+  try {
+    const result = await db.updateSquadTable(
+      c.env.EDITION_SLUG || '2026',
+      c.req.param('id'),
+      parsed.data.tableNumber || null,
+      parsed.data.allowDuplicate === true,
+    );
+    if (!result) return c.json({ success: false, error: 'Squad not found in this edition.' }, 404);
+    if (result.conflict !== undefined) {
+      return c.json({ success: false, conflict: result.conflict }, 409);
+    }
+    return c.json({ success: true, tableNumber: result.tableNumber });
+  } catch (error) {
+    console.error('[AdminRoute] Error updating squad table:', error);
+    return c.json({ success: false, error: 'Could not save the table assignment.' }, 500);
+  }
 });

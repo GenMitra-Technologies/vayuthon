@@ -753,6 +753,11 @@ test('Super Admin grants staff access directly from the selected user’s Action
 
   await page.goto(`${origin}/dashboard/#admin/users`);
   await expect(page.getByRole('textbox', { name: 'Account email' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add account' }).click();
+  const create = page.getByRole('dialog', { name: 'Create an account' });
+  await expect(create.getByRole('textbox', { name: 'Full name' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(create).toHaveCount(0);
   await page.getByRole('button', { name: 'More actions for Staff Account' }).click();
   await page.getByRole('menuitem', { name: 'Additional staff access' }).click();
   const dialog = page.getByRole('dialog', { name: 'Additional staff access' });

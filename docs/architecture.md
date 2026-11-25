@@ -54,8 +54,26 @@ Unlike V1, which accumulated architectural complexity (Next.js server-side CMS, 
   - `/api/payments/create-order` — Order initialization for Razorpay/Cashfree.
   - `/api/payments/verify` — Client checkout signature verification.
   - `/api/payments/webhook/:provider` — Idempotent webhook handler with HMAC SHA-256 verification.
-  - `/api/admin/*` — Protected management endpoints with bearer authentication.
+  - `/api/admin/*` — Protected management endpoints. `backend/src/routes/admin.ts` applies shared bearer authorization and mounts the domain routers. Route-specific restrictions remain in the domain modules.
 - **Validation**: Strict schema enforcement using [Zod](https://zod.dev/).
+
+| Admin workflow | Route module |
+| --- | --- |
+| Squad roster, table and staff assignments, and participant exports | `admin-roster.ts` |
+| Accounts, roles, and delegated grants | `admin-accounts.ts` |
+| Unpaid registrations, waitlist, and reminders | `admin-registration-follow-up.ts` |
+| Visitor lists and collections, food and swag redemptions | `admin-event-operations.ts` |
+| Coordinator tasks, workstreams, and incident updates | `admin-coordinator-operations.ts` |
+| Complaint triage and coordinator action history | `admin-complaints.ts` |
+| Coupons and plan upgrades | `admin-finance.ts` |
+| Submission review, judge assignments, results, and certificates | `admin-judging.ts`, `jury-workflow.ts` |
+| Stages, audience voting, and presentation scoresheets | `admin-presentation.ts` |
+| Schedule, prizes, sponsors, rules, and announcements | `admin-content.ts` |
+| College directory, partner requests, and published contacts | `admin-colleges.ts` |
+| College rankings, audit, and institutional awards | `admin-college-rankings.ts` |
+| Referral and ambassador management | `admin-referrals.ts` |
+| Traffic and registration attribution | `admin-attribution.ts` |
+| Event configuration | `admin-event-settings.ts` |
 
 ### 3.3. Database & Auth (`v2/database/`)
 - **Engine**: PostgreSQL 15+ hosted on Supabase.

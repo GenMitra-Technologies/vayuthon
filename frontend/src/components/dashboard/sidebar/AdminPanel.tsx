@@ -1,12 +1,10 @@
 import AdminOverview, { AdminRegistrationStats } from './admin/AdminOverview';
 import type { SquadRegistration } from './admin/admin-roster-types';
-import { roleColors } from './admin/admin-record-colors';
-import StaffRoleGrants from './StaffRoleGrants';
 import { resolveApiBase } from '../../../utils/api-base';
-import React, { useEffect, useRef, useState, lazy } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, lazy } from 'react';
 import type { AdminSubView, AuthUser, AdminRegistrationSummary } from '../types';
 
+const AdminAccounts = lazy(() => import('./admin/AdminAccounts'));
 const AdminConductPanel = lazy(() => import('./admin/AdminConductPanel'));
 const AdminJudgeAssignments = lazy(() => import('./admin/AdminJudgeAssignments'));
 const AdminJuryWorkflow = lazy(() => import('./admin/AdminJuryWorkflow'));
@@ -36,18 +34,6 @@ const AdminAttributionPanel = lazy(() => import('./admin/AdminAttributionPanel')
 const AdminSubmissionReviewPanel = lazy(() => import('./admin/AdminSubmissionReviewPanel'));
 const AdminSquadRoster = lazy(() => import('./admin/AdminSquadRoster'));
 const AdminDirectSquadPanel = lazy(() => import('./admin/AdminDirectSquadPanel'));
-
-function normalizeWhatsAppNumber(rawPhone: unknown): string {
-  let digits = String(rawPhone || '').replace(/\D/g, '');
-  if (digits.startsWith('00')) digits = digits.slice(2);
-  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
-  if (digits.length === 13 && digits.startsWith('091')) digits = digits.slice(1);
-  if (digits.length === 10) {
-    if (!/^[6-9]\d{9}$/.test(digits)) return '';
-    digits = `91${digits}`;
-  }
-  return digits.length >= 8 && digits.length <= 15 ? digits : '';
-}
 
 interface AdminPanelProps {
   adminUsers: any[];
@@ -86,15 +72,7 @@ export default function AdminPanel({
   const [exporting, setExporting] = useState(false);
   const [exportingTalent, setExportingTalent] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [searchUser, setSearchUser] = useState('');
-  const [roleFilter, setRoleFilter] = useState<string>('all');
-  const [openUserRoleMenu, setOpenUserRoleMenu] = useState<string | null>(null);
-  const [userRoleMenuPosition, setUserRoleMenuPosition] = useState({ top: 0, left: 0 });
-  const userActionsTrigger = useRef<HTMLButtonElement>(null);
-  const [staffGrantTarget, setStaffGrantTarget] = useState<{ id: string; email: string } | null>(null);
-  const [roleDialogUser, setRoleDialogUser] = useState<any | null>(null);
-  const [roleDialogSelection, setRoleDialogSelection] = useState('');
-  const [collapsedUserTeams, setCollapsedUserTeams] = useState<Set<string>>(() => new Set());
+  const accountView = activeSubView === 'users' && !showCoordinatorWorkstreams;
   const rosterView = activeSubView === 'squads' || activeSubView === 'seating' ? activeSubView : null;
   const [adminPath, adminQuery] = adminHash.split('?');
   const selectedTab = adminPath === `#admin/${activeSubView}` ? new URLSearchParams(adminQuery).get('tab') : null;
@@ -102,108 +80,7 @@ export default function AdminPanel({
   const linkedSquadId = adminPath === `#admin/${activeSubView}`
     ? new URLSearchParams(adminQuery).get('squad')
     : null;
-  const [staffName, setStaffName] = useState('');
-  const [staffEmail, setStaffEmail] = useState('');
-  const [staffPassword, setStaffPassword] = useState('');
-  const [staffRole, setStaffRole] = useState<'super_admin' | 'admin' | 'judge' | 'mentor' | 'volunteer' | 'onboarder' | 'helpdesk' | 'coordinator' | 'ambassador' | 'captain' | 'participant'>('mentor');
-  const [staffCoordinatorWorkstream, setStaffCoordinatorWorkstream] = useState<'operations' | 'content' | 'both'>('operations');
-  const [addingStaff, setAddingStaff] = useState(false);
-  const [addStaffOpen, setAddStaffOpen] = useState(false);
   const apiBase = resolveApiBase();
-
-  useEffect(() => {
-    if (!openUserRoleMenu) return;
-    const closeFromOutside = (event: PointerEvent) => {
-      const target = event.target;
-      if (target instanceof Element && (target.closest('.admin-user-more') || target.closest('.admin-user-role-menu'))) return;
-      setOpenUserRoleMenu(null);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenUserRoleMenu(null); };
-    const closeOnScroll = () => setOpenUserRoleMenu(null);
-    document.addEventListener('pointerdown', closeFromOutside);
-    document.addEventListener('keydown', closeOnEscape);
-    window.addEventListener('scroll', closeOnScroll, true);
-    return () => {
-      document.removeEventListener('pointerdown', closeFromOutside);
-      document.removeEventListener('keydown', closeOnEscape);
-      window.removeEventListener('scroll', closeOnScroll, true);
-    };
-  }, [openUserRoleMenu]);
-
-  useEffect(() => {
-    if (!addStaffOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !addingStaff) setAddStaffOpen(false);
-    };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [addStaffOpen, addingStaff]);
-
-  const toggleUserRoleMenu = (event: React.MouseEvent<HTMLButtonElement>, userId: string) => {
-    if (openUserRoleMenu === userId) { setOpenUserRoleMenu(null); return; }
-    const rect = event.currentTarget.getBoundingClientRect();
-    const menuWidth = 174;
-    const menuHeight = 76;
-    userActionsTrigger.current = event.currentTarget;
-    const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
-    const top = rect.bottom + menuHeight + 8 <= window.innerHeight ? rect.bottom + 5 : Math.max(8, rect.top - menuHeight - 5);
-    setUserRoleMenuPosition({ top, left });
-    setOpenUserRoleMenu(userId);
-  };
-
-  const roleCounts: Record<string, number> = {};
-  adminUsers.forEach((user) => {
-    const role = (user.role || 'participant').toLowerCase();
-    roleCounts[role] = (roleCounts[role] || 0) + 1;
-  });
-
-  // Filter users
-  const filteredUsers = adminUsers.filter((u) => {
-    const q = searchUser.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      (u.fullName || '').toLowerCase().includes(q) ||
-      (u.email || '').toLowerCase().includes(q) ||
-      (u.role || '').toLowerCase().includes(q) ||
-      (u.organization || '').toLowerCase().includes(q);
-
-    const matchesRole = roleFilter === 'all' || (u.role || '').toLowerCase() === roleFilter;
-
-    return matchesSearch && matchesRole;
-  });
-
-  const teamsByUserEmail = new Map<string, SquadRegistration>();
-  adminRegistrations.forEach((team) => {
-    (team.participants || []).forEach((participant: any) => {
-      if (participant.email) teamsByUserEmail.set(participant.email.toLowerCase(), team);
-    });
-    if (team.captain?.email) teamsByUserEmail.set(team.captain.email.toLowerCase(), team);
-  });
-  const userGroups = new Map<string, { key: string; title?: string; team: SquadRegistration | null; users: any[] }>();
-  filteredUsers.forEach((u) => {
-    const role = (u.role || 'participant').toLowerCase();
-    const team = u.email ? teamsByUserEmail.get(u.email.toLowerCase()) || null : null;
-    const staffGroup = role === 'admin' || role === 'super_admin'
-      ? { key: 'staff:admins', title: 'Admins & Super Admins' }
-      : role === 'judge'
-        ? { key: 'staff:judges', title: 'Judges' }
-        : role === 'coordinator'
-          ? { key: 'staff:coordinators', title: 'Coordinators' }
-          : role !== 'captain' && role !== 'participant'
-            ? { key: `staff:${role}`, title: `${role.replace(/_/g, ' ').replace(/\b\w/g, (letter: string) => letter.toUpperCase())}s` }
-            : null;
-    const standaloneParticipant = !team && (role === 'captain' || role === 'participant');
-    const key = standaloneParticipant
-      ? `individual-top:${u.id}`
-      : staffGroup?.key || (team ? `team:${team.id}` : `user:${u.id}`);
-    const group = userGroups.get(key) || { key, title: staffGroup?.title || (team ? team.teamName : undefined), team, users: [] };
-    group.users.push(u);
-    userGroups.set(key, group);
-  });
-  const groupedUsers = [...userGroups.values()].sort((a, b) => {
-    const order = (group: typeof a) => group.key.startsWith('individual-top:') ? 0 : group.key.startsWith('team:') ? 1 : group.key.startsWith('staff:') ? 2 : 3;
-    return order(a) - order(b);
-  });
 
   const handleExportCsv = async () => {
     const t = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
@@ -258,28 +135,6 @@ export default function AdminPanel({
   const handleRefreshAll = () => {
     if (onRefresh) {
       onRefresh();
-    }
-  };
-
-  const handleAddStaff = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!token) return;
-    setAddingStaff(true);
-    try {
-      const res = await fetch(`${apiBase}/api/admin/staff`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ fullName: staffName, email: staffEmail, password: staffPassword, role: staffRole, coordinatorWorkstream: staffRole === 'coordinator' ? staffCoordinatorWorkstream : undefined }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Unable to add staff account.');
-      setStaffName(''); setStaffEmail(''); setStaffPassword(''); setStaffCoordinatorWorkstream('operations');
-      setAddStaffOpen(false);
-      onRefresh?.();
-    } catch (error: any) {
-      alert(error.message || 'Unable to add staff account.');
-    } finally {
-      setAddingStaff(false);
     }
   };
 
@@ -455,7 +310,7 @@ export default function AdminPanel({
       </section>
   ) : null;
 
-  if (recordsStatus && !rosterView) return recordsStatus;
+  if (recordsStatus && !rosterView && !accountView) return recordsStatus;
 
   return (
     <>
@@ -502,7 +357,6 @@ export default function AdminPanel({
             <a className="btn-builder-white" href="#admin/users?tab=workstreams">Coordinator workstreams</a>
           )}
           {showCoordinatorWorkstreams && <a className="btn-builder-white" href="#admin/users">Back to accounts</a>}
-          {activeSubView === 'users' && isSuperAdmin && !showCoordinatorWorkstreams && <button type="button" aria-haspopup="dialog" onClick={() => setAddStaffOpen(true)} className="btn-builder" style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}><span aria-hidden="true">＋</span><span>Add account</span></button>}
           {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'projectFeedback'].includes(activeSubView) && (
           <button
             type="button"
@@ -610,250 +464,17 @@ export default function AdminPanel({
         />
       )}
 
-      {/* ============================================================== */}
-      {/* SUB-VIEW 2: USER PRIVILEGES & ROLE AUTHORITY                  */}
-      {/* ============================================================== */}
-      {showCoordinatorWorkstreams ? <AdminCoordinatorWorkstreams apiBase={apiBase} token={token || ''} /> : (
-        <>
-      {activeSubView === 'users' && !isSuperAdmin && token && <StaffRoleGrants token={token} />}
-      {activeSubView === 'users' && isSuperAdmin && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {/* User Filter Bar */}
-          <div style={{
-            background: '#FFFFFF',
-            border: '1px solid #CBD5E1',
-            borderRadius: '10px',
-            padding: '10px 12px',
-            boxShadow: '2px 2px 0 #0B0F19',
-            display: 'flex',
-            justifyContent: 'flex-start',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '8px',
-          }}>
-            <div style={{ display: 'flex', flex: '1 1 300px' }}>
-              <input
-                type="text"
-                placeholder="Search users by name, email, role, or college..."
-                value={searchUser}
-                onChange={(e) => setSearchUser(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '6px 12px',
-                  borderRadius: '6px',
-                  border: '1px solid #CBD5E1',
-                  fontSize: '12px',
-                }}
-              />
-            </div>
-
-            <select
-              aria-label="Filter users by role"
-              value={roleFilter}
-              onChange={(event) => setRoleFilter(event.target.value)}
-              style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '12px', fontWeight: 700, flex: '0 0 180px' }}
-            >
-              <option value="all">All roles</option>
-              {(['super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'captain', 'participant'] as const).map((r) => (
-                <option key={r} value={r}>{r.replace('_', ' ').toUpperCase()}</option>
-              ))}
-            </select>
-          </div>
-          <div className="admin-user-role-counts" aria-label="User counts by role">
-            {(['super_admin', 'admin', 'judge', 'mentor', 'captain', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'participant'] as const).map((role) => (
-              <span key={role} style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '5px 8px', border: `1px solid ${(roleColors[role] || roleColors.participant).border}`, borderRadius: '7px', background: (roleColors[role] || roleColors.participant).bg, color: (roleColors[role] || roleColors.participant).text, fontSize: '10px', fontWeight: 700, lineHeight: 1, flex: '0 0 auto' }}>
-                {role.replace('_', ' ').toUpperCase()}
-                <strong style={{ display: 'inline-grid', placeItems: 'center', minWidth: '19px', height: '19px', padding: '0 4px', borderRadius: '5px', background: '#FFFFFFB8', color: (roleColors[role] || roleColors.participant).text, fontSize: '10px' }}>{roleCounts[role] || 0}</strong>
-              </span>
-            ))}
-          </div>
-
-          {/* User Table Card */}
-          <div style={{
-            background: '#FFFFFF',
-            border: '1px solid #CBD5E1',
-            borderRadius: '12px',
-            overflow: 'hidden',
-            boxShadow: '3px 3px 0 #0B0F19',
-          }}>
-            <div className="admin-user-table-scroll" style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
-                <thead>
-                  <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#475569' }}>
-                    <th style={{ padding: '10px 14px' }}>USER IDENTITY</th>
-                    <th style={{ padding: '10px 14px' }}>CONTACT</th>
-                    <th style={{ padding: '10px 14px' }}>ORGANIZATION</th>
-                    <th style={{ padding: '10px 14px' }}>ROLE</th>
-                    <th style={{ padding: '10px 14px' }}>ACTIONS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredUsers.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} style={{ padding: '28px', textAlign: 'center', color: '#64748B', fontSize: '12px' }}>
-                        No users match the search criteria.
-                      </td>
-                    </tr>
-                  ) : (
-                    groupedUsers.flatMap(({ key, title, users }) => [
-                      ...(title ? [
-                        <tr key={`group-heading:${key}`} style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                          <td colSpan={5} style={{ padding: 0 }}>
-                            <button
-                              type="button"
-                              aria-expanded={!collapsedUserTeams.has(key)}
-                              onClick={() => setCollapsedUserTeams((current) => {
-                                const next = new Set(current);
-                                if (next.has(key)) next.delete(key);
-                                else next.add(key);
-                                return next;
-                              })}
-                              style={{ width: '100%', padding: '9px 14px', border: 0, background: 'transparent', color: '#0B0F19', fontSize: '11px', fontWeight: 800, textAlign: 'left', cursor: 'pointer' }}
-                            >
-                              <span aria-hidden="true" style={{ display: 'inline-block', width: 16, color: '#64748B' }}>{collapsedUserTeams.has(key) ? '▸' : '▾'}</span>
-                              {title} <span style={{ color: '#64748B', fontWeight: 600 }}>· {users.length} account{users.length === 1 ? '' : 's'}</span>
-                            </button>
-                          </td>
-                        </tr>,
-                      ] : []),
-                      ...((title && collapsedUserTeams.has(key)) ? [] : users.map((u) => {
-                      const col = roleColors[u.role] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
-                      const whatsappNumber = normalizeWhatsAppNumber(u.phone);
-                      const canWhatsApp = Boolean(whatsappNumber);
-                      const whatsappMessage = `Hi ${u.fullName || 'there'}, VAYUTHON support is contacting you regarding your account.`;
-                      return (
-                        <tr key={u.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                          <td data-label="User identity" style={{ padding: '10px 14px', fontWeight: 700, color: '#0B0F19' }}>
-                            <div className="admin-user-identity" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <div className="admin-user-avatar" style={{
-                                width: '26px',
-                                height: '26px',
-                                borderRadius: '50%',
-                                background: '#0B0F19',
-                                color: '#FFFFFF',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontWeight: 800,
-                                fontSize: '11px',
-                              }}>
-                                {(u.fullName?.charAt(0) || 'U').toUpperCase()}
-                              </div>
-                              <div className="admin-user-identity-copy">
-                                <div className="admin-user-name" style={{ fontSize: '12.5px' }}>{u.fullName}</div>
-                              </div>
-                            </div>
-                          </td>
-
-                          <td data-label="Contact" className="admin-user-contact-column" style={{ padding: '10px 14px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#475569' }}>
-                            <div className="admin-user-contact">
-                              <span>{u.email || '—'}</span>
-                              {u.phone && <span className="admin-user-phone">{u.phone}</span>}
-                            </div>
-                          </td>
-
-                          <td data-label="Organization" style={{ padding: '10px 14px', color: '#64748B', fontSize: '11.5px' }}>
-                            {u.organization || '—'}
-                          </td>
-
-                          <td data-label="Role" style={{ padding: '10px 14px' }}>
-                            <span style={{
-                              fontSize: '10px',
-                              fontWeight: 800,
-                              padding: '2px 7px',
-                              borderRadius: '4px',
-                              background: col.bg,
-                              color: col.text,
-                              border: `1px solid ${col.border}`,
-                              textTransform: 'uppercase',
-                              fontFamily: "'JetBrains Mono', monospace",
-                            }}>
-                              {u.role}
-                            </span>
-                          </td>
-
-                          <td data-label="Actions" className="admin-user-reassign-column" style={{ padding: '10px 14px' }}>
-                            <div className="admin-user-actions">
-                              {canWhatsApp ? (
-                                <a className="admin-user-whatsapp" href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`} target="_blank" rel="noopener noreferrer" aria-label={`Message ${u.fullName} on WhatsApp`} title={`Message ${u.fullName} on WhatsApp (+${whatsappNumber})`}>
-                                  <img src="/brand/whatsapp.svg" alt="" aria-hidden="true" />
-                                </a>
-                              ) : (
-                                <button className="admin-user-whatsapp" type="button" disabled aria-label="No phone number available for WhatsApp Business" title="No usable phone number is recorded"><img src="/brand/whatsapp.svg" alt="" aria-hidden="true" /></button>
-                              )}
-                              <div className="admin-user-role-menu-wrap">
-                                <button className="admin-user-more" type="button" aria-label={`More actions for ${u.fullName}`} aria-expanded={openUserRoleMenu === u.id} aria-haspopup="menu" onClick={(event) => toggleUserRoleMenu(event, u.id)}>⋮</button>
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })),
-                    ])
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {openUserRoleMenu && typeof document !== 'undefined' && createPortal(
-        <div className="admin-user-role-menu" role="menu" aria-label="User actions" style={{ position: 'fixed', top: userRoleMenuPosition.top, left: userRoleMenuPosition.left }}>
-          <button type="button" role="menuitem" onClick={() => {
-            const user = adminUsers.find((candidate) => candidate.id === openUserRoleMenu);
-            if (user) { setRoleDialogUser(user); setRoleDialogSelection(user.role); }
-            setOpenUserRoleMenu(null);
-          }}><span>Change role</span><span aria-hidden="true">›</span></button>
-          {token && adminUsers.some((user) => user.id === openUserRoleMenu && user.email && !['admin', 'super_admin'].includes(user.role)) && (
-            <button type="button" role="menuitem" onClick={() => {
-              const user = adminUsers.find((candidate) => candidate.id === openUserRoleMenu);
-              if (user) setStaffGrantTarget({ id: user.id, email: user.email });
-              setOpenUserRoleMenu(null);
-            }}><span>Additional staff access</span><span aria-hidden="true">›</span></button>
-          )}
-        </div>,
-        document.body,
-      )}
-
-      {activeSubView === 'users' && token && staffGrantTarget && (
-        <StaffRoleGrants token={token} target={staffGrantTarget} onClose={() => { setStaffGrantTarget(null); userActionsTrigger.current?.focus(); }} />
-      )}
-
-      {roleDialogUser && <div className="admin-role-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setRoleDialogUser(null); }}>
-        <section className="admin-role-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-role-dialog-title">
-          <div className="admin-role-dialog-head"><div><span>// ACCOUNT PERMISSIONS</span><h2 id="admin-role-dialog-title">Change user role</h2><p>Choose the access level for <strong>{roleDialogUser.fullName}</strong>.</p></div><button type="button" aria-label="Close dialog" onClick={() => setRoleDialogUser(null)}>×</button></div>
-          <label className="admin-role-dialog-field">Role<select autoFocus value={roleDialogSelection} onChange={(event) => setRoleDialogSelection(event.target.value)}>
-            {(['participant', 'captain', 'judge', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'admin', 'super_admin'] as const).map((role) => <option key={role} value={role}>{role.replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</option>)}
-          </select></label>
-          <div className="admin-role-dialog-current">Current role: <strong>{String(roleDialogUser.role || '').replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</strong></div>
-          <div className="admin-role-dialog-actions"><button type="button" className="btn-builder-white" onClick={() => setRoleDialogUser(null)}>Cancel</button><button type="button" className="btn-builder" disabled={!roleDialogSelection || roleDialogSelection === roleDialogUser.role} onClick={() => { onRoleChange(roleDialogUser.id, roleDialogSelection); setRoleDialogUser(null); }}>Save role</button></div>
-        </section>
-      </div>}
-
-      {addStaffOpen && typeof document !== 'undefined' && createPortal(
-        <div className="admin-role-dialog-backdrop" onMouseDown={(event) => { if (!addingStaff && event.target === event.currentTarget) setAddStaffOpen(false); }}>
-          <section className="admin-role-dialog admin-add-account-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-add-account-title">
-            <div className="admin-role-dialog-head">
-              <div><span>// USER MANAGEMENT</span><h2 id="admin-add-account-title">Create an account</h2><p>Add a participant or staff member and assign their portal role.</p></div>
-              <button type="button" aria-label="Close dialog" disabled={addingStaff} onClick={() => setAddStaffOpen(false)}>×</button>
-            </div>
-            <form onSubmit={handleAddStaff} className="admin-add-account-form">
-              <label className="admin-role-dialog-field">Full name<input autoFocus maxLength={100} minLength={2} required value={staffName} onChange={(event) => setStaffName(event.target.value)} placeholder="Enter full name" /></label>
-              <label className="admin-role-dialog-field">Email address<input maxLength={150} required type="email" value={staffEmail} onChange={(event) => setStaffEmail(event.target.value)} placeholder="name@example.com" /></label>
-              <label className="admin-role-dialog-field">Temporary password<input maxLength={100} required minLength={8} type="password" value={staffPassword} onChange={(event) => setStaffPassword(event.target.value)} placeholder="At least 8 characters" /></label>
-              <label className="admin-role-dialog-field">Portal role<select value={staffRole} onChange={(event) => setStaffRole(event.target.value as typeof staffRole)}>
-                <option value="mentor">Mentor</option><option value="judge">Judge</option><option value="volunteer">Volunteer</option><option value="onboarder">Onboarder</option><option value="helpdesk">Helpdesk</option><option value="coordinator">Coordinator</option><option value="ambassador">Ambassador</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option><option value="captain">Captain</option><option value="participant">Participant</option>
-              </select></label>
-              {staffRole === 'coordinator' && <label className="admin-role-dialog-field">Coordinator access<select value={staffCoordinatorWorkstream} onChange={(event) => setStaffCoordinatorWorkstream(event.target.value as typeof staffCoordinatorWorkstream)}><option value="operations">Operations</option><option value="content">Content</option><option value="both">Operations + content</option></select></label>}
-              <div className="admin-role-dialog-actions"><button type="button" className="btn-builder-white" disabled={addingStaff} onClick={() => setAddStaffOpen(false)}>Cancel</button><button type="submit" className="btn-builder" disabled={addingStaff}>{addingStaff ? 'Creating account…' : 'Create account'}</button></div>
-            </form>
-          </section>
-        </div>,
-        document.body,
-      )}
-
-        </>
+      {showCoordinatorWorkstreams && <AdminCoordinatorWorkstreams apiBase={apiBase} token={token || ''} />}
+      {accountView && (
+        <AdminAccounts
+          adminUsers={adminUsers}
+          adminRegistrations={adminRegistrations}
+          isSuperAdmin={isSuperAdmin}
+          apiBase={apiBase}
+          token={token}
+          onRoleChange={onRoleChange}
+          onRefresh={onRefresh}
+        />
       )}
 
       {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}

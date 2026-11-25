@@ -25,9 +25,10 @@ test('Frontend RBAC: regular admins have the staff grant tool while full user ma
 
   const adminPanel = read('src/components/dashboard/sidebar/AdminPanel.tsx');
   assert.ok(adminPanel.includes("const isSuperAdmin = userRole === 'super_admin';"), 'AdminPanel derives isSuperAdmin from userRole');
-  assert.ok(adminPanel.includes("{activeSubView === 'users' && !isSuperAdmin && token && <StaffRoleGrants"), 'Regular admins can look up accounts for staff grants');
-  assert.ok(adminPanel.includes("{activeSubView === 'users' && isSuperAdmin && ("), 'AdminPanel restricts the full user list to Super Admin');
-  assert.ok(adminPanel.includes('<option value="super_admin">Super Admin</option>'), 'AdminPanel allows super_admin role selection inside Users management');
+  const accounts = read('src/components/dashboard/sidebar/admin/AdminAccounts.tsx');
+  assert.ok(accounts.includes('if (!isSuperAdmin) return props.token ? <StaffRoleGrants'), 'Regular admins can look up accounts for staff grants');
+  assert.ok(accounts.includes('return <AccountDirectory {...props} />;'), 'AdminPanel restricts the full user list to Super Admin');
+  assert.ok(accounts.includes('<option value="super_admin">Super Admin</option>'), 'AdminPanel allows super_admin role selection inside Users management');
 
   const layout = read('src/layouts/DashboardLayout.astro');
   assert.ok(layout.includes("super_admin: { label: 'SUPER ADMIN'"), 'DashboardLayout defines SUPER ADMIN role badge');

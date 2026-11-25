@@ -1,0 +1,138 @@
+import { Hono } from 'hono';
+import { capacityPercentFilled } from '../../../shared/registration-capacity.ts';
+import { DatabaseService } from '../services/supabase.ts';
+import { ReminderService } from '../services/reminder-service.ts';
+
+// Mounted after the admin router's shared authorization middleware.
+export const adminRegistrationFollowUpRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+/**
+ * GET /api/admin/unpaid-registrations
+ * Read unpaid registrations, abandonment feedback summary, and waitlist counts
+ */
+adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  const [capacity, unpaid, waitlist, feedbackSummary] = await Promise.all([
+    db.getRegistrationCapacity(editionSlug),
+    db.getUnpaidRegistrations(editionSlug),
+    db.getWaitlist(editionSlug),
+    db.getAbandonmentFeedbackSummary(editionSlug),
+  ]);
+
+  const unpaidItems = unpaid.map((t: any) => ({
+    id: t.id,
+    teamName: t.team_name,
+    captainName: t.captain_name,
+    captainEmail: t.captain_email,
+    captainPhone: t.captain_phone,
+    status: t.status,
+    registeredAt: t.created_at,
+    checkoutStartedAt: t.checkout_started_at || t.created_at,
+    remindersSentCount: Number(t.reminders_sent_count || 0),
+    lastReminderSentAt: t.last_reminder_sent_at || null,
+    unsubscribed: Boolean(t.unsubscribed_from_reminders),
+  }));
+
+  const waitingCount = waitlist.filter((w: any) => w.status === 'waiting').length;
+
+  return c.json({
+    success: true,
+    counts: {
+      confirmed: capacity.confirmed,
+      unpaid: unpaidItems.length,
+      waitlisted: waitingCount,
+      limit: capacity.limit,
+      remaining: capacity.remaining,
+      percentFilled: capacityPercentFilled(capacity),
+    },
+    unpaid: unpaidItems,
+    waitlist: waitlist.map((w: any) => ({
+      id: w.id,
+      name: w.name,
+      email: w.email,
+      phone: w.phone,
+      squadDetails: w.squad_details,
+      status: w.status,
+      notifiedAt: w.notified_at,
+      createdAt: w.created_at,
+    })),
+    feedbackSummary,
+  });
+});
+
+/**
+ * POST /api/admin/unpaid-registrations/:id/remind
+ * Trigger immediate reminder email for an unpaid squad
+ */
+adminRegistrationFollowUpRouter.post('/unpaid-registrations/:id/remind', async (c) => {
+  const teamId = c.req.param('id');
+  const reminderService = new ReminderService(c.env);
+
+  try {
+    const result = await reminderService.sendManualReminder(teamId);
+    return c.json(result);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to send reminder' }, 400);
+  }
+});
+
+/**
+ * POST /api/admin/waitlist/notify
+ * Manually trigger waitlist opening notifications
+ */
+adminRegistrationFollowUpRouter.post('/waitlist/notify', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const reminderService = new ReminderService(c.env);
+
+  try {
+    const result = await reminderService.notifyWaitlistedUsers(editionSlug);
+    return c.json({ success: true, notifiedCount: result.count });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to notify waitlist' }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/reminders/process
+ * Manually trigger batch processing of abandoned reminders
+ */
+adminRegistrationFollowUpRouter.post('/reminders/process', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const reminderService = new ReminderService(c.env);
+
+  try {
+    const result = await reminderService.processAbandonedReminders(editionSlug);
+    return c.json({ success: true, ...result });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to process reminders' }, 500);
+  }
+});
+
+/**
+ * POST /api/admin/reminders/include-existing
+ * One-time action to include pre-existing unpaid registrations into the reminder sequence
+ */
+adminRegistrationFollowUpRouter.post('/reminders/include-existing', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+
+  try {
+    // Setting abandoned_reminders_enabled_at to epoch 0 includes all existing unpaid registrations
+    const updated = await db.updateConfig(editionSlug, {
+      abandoned_reminders_enabled: true,
+      abandoned_reminders_enabled_at: '1970-01-01T00:00:00.000Z',
+    });
+
+    const unpaid = await db.getUnpaidRegistrations(editionSlug);
+    return c.json({
+      success: true,
+      message: 'Existing unpaid registrations are now included in the reminder sequence.',
+      includedSquadsCount: unpaid.length,
+      config: updated,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to include existing registrations' }, 500);
+  }
+});

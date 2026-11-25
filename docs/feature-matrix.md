@@ -72,7 +72,32 @@ graph TD
 - [x] RLS policies and server-side authorization for admin endpoints.
 - [x] Zero dependency or modification to V1 application files.
 
-## Admin consent workflows
+## 6. Admin dashboard task map
+
+Open the admin dashboard at `/dashboard#admin`. The `/admin` entry point leads to the same workspace. Sidebar destinations use `#admin/<view>`. Links to a specific tab or squad can be bookmarked directly.
+
+| Sidebar area | Tasks and destinations |
+| --- | --- |
+| Overview | Review registration totals, recent activity, and shortcuts for pending registrations, submissions, incidents, and results. |
+| Registration | **Squads** for the roster, direct registration, payment status, and squad details. **Registration Follow-up** for unpaid squads, waitlist totals, and manual reminders. **Colleges** for the directory, partner pipeline, contact requests, published institutional contacts, and affiliations. **Desk Consent** for consent and parent approvals. |
+| Event Operations | **Visitors** for the guest roster, **Seating** for table assignments, and **Food & Swag** for redemption setup and totals. **Coordinator Tasks** for assignments. **Complaints & Incidents** contains squad complaints and coordinator incidents. **Feedback Inbox** contains event feedback. |
+| Finance | **Visitor Collections** for guest payments, **Plan Upgrades** for Team Pass upgrades, **Coupons** for registration discounts, and **Payment Methods** for portal, squad desk, and visitor admission settings. |
+| Judging & Awards | **Submission Review** for submissions and both submission windows. **Stage Presentations** for stages, audience voting, and presentation scoresheets. **Final Judging & Results** for judge assignments, jury rounds, and publishing the podium. **Fair Play Assessments**, **Prizes**, **Certificates**, and **College Rankings** have their own destinations. |
+| Communications & Outreach | **Schedule** for event milestones, **Announcements** for updates, **Project Feedback** for public squad feedback and QR availability, **Rules**, **Sponsors**, **Referrals & Ambassadors**, and **Traffic & Registration Sources**. |
+| Administration | **Accounts & Access** for user access and coordinator workstreams. **Event Settings** for registration windows, capacity, automated reminders, event dates, venue and Wi-Fi, and live broadcast settings. |
+
+### Shortcuts for common handoffs
+
+- **Squads → squad details** links to that squad in Seating, Plan Upgrades when applicable, Judge Assignments, and Desk Consent.
+- **Registration Follow-up** and **Event Settings → Capacity & Reminders** link to each other.
+- **Coordinator Tasks** links to **Accounts & Access → Coordinator Workstreams**.
+- **Final Judging & Results → Winners & publishing** links to **Certificates** after results are published. Certificates also links back to the winners tab.
+- **Schedule** links to event date and duration settings. **Announcements** links to live broadcast settings.
+- **Event Settings** links to both submission windows in **Submission Review**.
+
+Regular admins can look up accounts by email for delegated Volunteer or Helpdesk grants. Super admins have access to the full account directory, account creation, and primary role changes. Both admin roles can manage coordinator workstreams. Backend route ownership is listed in the [architecture guide](architecture.md).
+
+### Admin consent workflows
 
 | Task | Dashboard destination |
 | --- | --- |
