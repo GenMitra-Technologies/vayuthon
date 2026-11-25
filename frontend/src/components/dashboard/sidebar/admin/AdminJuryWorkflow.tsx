@@ -80,11 +80,13 @@ function RoundCloseReview({ review, round }: { review?: CloseReview | null; roun
 export default function AdminJuryWorkflow({
   apiBase,
   token,
+  initialTab = "floor",
 }: {
   apiBase: string;
   token: string;
+  initialTab?: "floor" | "winners";
 }) {
-  const [activeTab, setActiveTab] = useState("floor");
+  const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [data, setData] = useState<Workflow | null>(null);
   const [session, setSession] = useState<any>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -760,6 +762,9 @@ export default function AdminJuryWorkflow({
               Winners are locked. Scorecards and round decisions can no longer
               change.
             </p>
+            {data.podiumLock?.is_published && (
+              <a className="btn-builder-orange" href="#admin/credentials">Open Certificates</a>
+            )}
             {data.podiumLock?.is_published && (
               <div className="jury-deliberation">
                 <h4>Participant judge feedback</h4>

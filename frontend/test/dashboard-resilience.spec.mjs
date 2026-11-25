@@ -88,6 +88,91 @@ test('college administration and rankings have separate admin destinations', asy
   await expect(rankings.getByRole('tab', { name: 'Internal Rankings', selected: true })).toBeVisible();
 });
 
+test('certificates use published judging results and issue independently of stage presentations', async ({ page }) => {
+  let published = false;
+  const issued = [];
+  const presentationRequests = [];
+  const standings = { leaderboard: [], readinessForPodiumLock: { blockers: [] } };
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/jury-workflow') return route.fulfill({ json: {
+      success: true,
+      rounds: [{ kind: 'floor', status: 'closed' }, { kind: 'final', status: 'closed' }],
+      judges: [], prizes: [], finalistIds: [], events: [],
+      floor: standings, final: standings, legacy: standings,
+      podiumLock: published ? { is_published: true, prize_mappings: [] } : null,
+    } });
+    if (url.pathname === '/api/admin/credentials/generate') {
+      issued.push(route.request().postDataJSON());
+      return route.fulfill({ json: {
+        success: true, issuedCount: 1, winnerCount: 1, participantCount: 0,
+        credentials: [{ id: 'cert-1', recipient_name: 'Example Winner' }],
+      } });
+    }
+    if (url.pathname.startsWith('/api/admin/presentation') || url.pathname === '/api/admin/stages') {
+      presentationRequests.push(url.pathname);
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/dashboard/#admin/credentials`);
+  const issue = page.getByRole('button', { name: 'Issue official certificates' });
+  await expect(page.getByText('Publish the official podium in Final Judging & Results to enable issuance.')).toBeVisible();
+  await expect(issue).toBeDisabled();
+  await page.getByRole('button', { name: 'Certificate design' }).click();
+  await expect(page.getByRole('heading', { name: 'Certificate of Achievement & Participation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Issue certificates', exact: true }).click();
+  await page.getByRole('button', { name: 'Check results again' }).click();
+  await expect(issue).toBeDisabled();
+
+  published = true;
+  await page.getByRole('link', { name: 'Final Judging & Results' }).click();
+  await expect(page).toHaveURL(/#admin\/deliberation\?tab=winners$/);
+  await expect(page.getByRole('tab', { name: 'Winners & publishing', selected: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Open Certificates' }).click();
+  await expect(issue).toBeEnabled();
+  await issue.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Issued 1 certificate (1 winner, 0 participation).' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Verify certificate for Example Winner (cert-1)' })).toHaveAttribute('href', '/verify?id=cert-1');
+  expect(issued).toEqual([{ overwrite: true }]);
+  expect(presentationRequests).toEqual([]);
+});
+
+test('coordinator incidents live with complaints and keep their own status workflow', async ({ page }) => {
+  let incidentStatus = 'open';
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/coordinator-operations') return route.fulfill({ json: {
+      success: true, coordinators: [], assignments: [],
+      incidents: [{ id: 'incident', title: 'Power desk follow-up', severity: 'medium', status: incidentStatus }],
+    } });
+    if (url.pathname === '/api/admin/coordinator-incidents/incident') {
+      incidentStatus = route.request().postDataJSON().status;
+      return route.fulfill({ json: { success: true } });
+    }
+    return route.fulfill({ json: { success: true, complaints: [], coordinators: [], actions: [] } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/complaints?tab=incidents`);
+  await expect(page.getByRole('heading', { name: 'Incident queue' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Status for Power desk follow-up' }).selectOption('resolved');
+  await expect(page.getByText('No open incidents.')).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Open incidents only' }).uncheck();
+  await expect(page.getByRole('combobox', { name: 'Status for Power desk follow-up' })).toHaveValue('resolved');
+
+  await page.getByRole('link', { name: 'Squad complaints' }).click();
+  await expect(page).toHaveURL(/#admin\/complaints$/);
+  await expect(page.getByRole('heading', { name: 'Squad Complaints & Coordinator Actions' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Incident queue' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Coordinator Tasks', exact: true }).click();
+  await expect(page).toHaveURL(/#admin\/coordinatorOps$/);
+  await expect(page.getByRole('heading', { name: 'Create an operations task' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Incidents', exact: true })).toHaveCount(0);
+});
+
 test('temporary auth failure preserves the session and pending conduct work', async ({ page }) => {
   let attempts = 0;
   await mockDashboard(page, (route, url) => {

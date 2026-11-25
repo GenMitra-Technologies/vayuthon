@@ -17,11 +17,13 @@ const AdminSponsorsPanel = lazy(() => import('./admin/AdminSponsorsPanel'));
 const AdminRulesPanel = lazy(() => import('./admin/AdminRulesPanel'));
 const AdminAnnouncementsPanel = lazy(() => import('./admin/AdminAnnouncementsPanel'));
 const AdminVisitorPanel = lazy(() => import('./admin/AdminVisitorPanel'));
+const AdminCertificatesPanel = lazy(() => import('./admin/AdminCertificatesPanel'));
 const AdminPresentationPanel = lazy(() => import('./admin/AdminPresentationPanel'));
 const AdminRedemptionsPanel = lazy(() => import('./admin/AdminRedemptionsPanel'));
 const AdminLeaderboardPanel = lazy(() => import('./admin/AdminLeaderboardPanel'));
 const AdminFeedbackPanel = lazy(() => import('./admin/AdminFeedbackPanel'));
 const AdminReferralsPanel = lazy(() => import('./admin/AdminReferralsPanel'));
+const AdminIncidentQueue = lazy(() => import('./admin/AdminIncidentQueue'));
 const AdminComplaintsPanel = lazy(() => import('./admin/AdminComplaintsPanel'));
 const AdminAttributionPanel = lazy(() => import('./admin/AdminAttributionPanel'));
 const AdminSubmissionReviewPanel = lazy(() => import('./admin/AdminSubmissionReviewPanel'));
@@ -139,10 +141,6 @@ export default function AdminPanel({
   const [tableEdit, setTableEdit] = useState<TableEdit | null>(null);
   const [savingTable, setSavingTable] = useState(false);
   const [tableNotice, setTableNotice] = useState('');
-  const [openCoordinatorIncidents, setOpenCoordinatorIncidents] = useState(false);
-  useEffect(() => {
-    if (activeSubView !== 'coordinatorOps') setOpenCoordinatorIncidents(false);
-  }, [activeSubView]);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchUser, setSearchUser] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
@@ -156,6 +154,7 @@ export default function AdminPanel({
   const isSeating = activeSubView === 'seating';
   const adminHash = useSyncExternalStore(subscribeToAdminHash, getAdminHash, () => '');
   const [adminPath, adminQuery] = adminHash.split('?');
+  const showIncidentQueue = adminPath === '#admin/complaints' && new URLSearchParams(adminQuery).get('tab') === 'incidents';
   const linkedSquadId = adminPath === `#admin/${activeSubView}`
     ? new URLSearchParams(adminQuery).get('squad')
     : null;
@@ -547,14 +546,14 @@ export default function AdminPanel({
     upgrades: { tag: 'FINANCE', title: 'Plan Upgrades', subtitle: 'Review and manage registration plan changes.' },
     coordinatorOps: {
       tag: 'EVENT COORDINATION',
-      title: 'Coordinator Tasks & Incidents',
-      subtitle: 'Assign tasks to coordinators, check progress, and address issues on the floor.',
+      title: 'Coordinator Tasks',
+      subtitle: 'Create and assign tasks, track coordinator work, and manage workstream access.',
       showExport: false,
     },
     complaints: {
       tag: 'CONTROL DESK',
-      title: 'Squad Complaints & Coordinator Actions',
-      subtitle: 'Triage reported concerns, assign floor coordinators, and log administrative/disciplinary actions.',
+      title: 'Complaints & Incidents',
+      subtitle: 'Triage squad complaints and track incidents reported by coordinators.',
       showExport: false,
     },
     schedule: {
@@ -608,8 +607,8 @@ export default function AdminPanel({
     },
     credentials: {
       tag: 'CERTIFICATES & BADGES',
-      title: 'Issue Certificates & Awards',
-      subtitle: 'Generate and send official verifiable certificates to participants and winners.',
+      title: 'Certificates',
+      subtitle: 'Issue verifiable winner and participation certificates and manage their designs.',
       showExport: false,
     },
     referrals: {
@@ -670,7 +669,7 @@ export default function AdminPanel({
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           {activeSubView === 'users' && isSuperAdmin && <button type="button" aria-haspopup="dialog" onClick={() => setAddStaffOpen(true)} className="btn-builder" style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}><span aria-hidden="true">＋</span><span>Add account</span></button>}
-          {!['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard'].includes(activeSubView) && (
+          {!['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'credentials', 'complaints', 'coordinatorOps'].includes(activeSubView) && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -859,10 +858,7 @@ export default function AdminPanel({
               setActiveSubView('squads');
             }}>Pending registrations</button>
             <button type="button" className="btn-builder-white" onClick={() => setActiveSubView('submissions')}>Review submissions</button>
-            <button type="button" className="btn-builder-white" onClick={() => {
-              setOpenCoordinatorIncidents(true);
-              setActiveSubView('coordinatorOps');
-            }}>Open coordinator incidents</button>
+            <a className="btn-builder-white" href="#admin/complaints?tab=incidents">Open coordinator incidents</a>
             <button type="button" className="btn-builder-white" onClick={() => setActiveSubView('deliberation')}>Judging and results</button>
           </div>
         </section>
@@ -1810,8 +1806,18 @@ export default function AdminPanel({
       {activeSubView === 'payments' && <AdminPaymentsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'coupons' && <AdminCouponsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'upgrades' && <AdminRegistrationPlanUpgrades apiBase={apiBase} token={token || ''} squadId={linkedSquadId} />}
-      {activeSubView === 'coordinatorOps' && <AdminCoordinatorOperationsPanel apiBase={apiBase} token={token || ''} initialTab={openCoordinatorIncidents ? 'incidents' : 'tasks'} />}
-      {activeSubView === 'complaints' && <AdminComplaintsPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'coordinatorOps' && <AdminCoordinatorOperationsPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'complaints' && (
+        <div className="dashboard-workspace">
+          <nav className="admin-workspace-toolbar" aria-label="Complaints and incidents">
+            <a className={!showIncidentQueue ? 'btn-builder' : 'btn-builder-white'} aria-current={!showIncidentQueue ? 'page' : undefined} href="#admin/complaints">Squad complaints</a>
+            <a className={showIncidentQueue ? 'btn-builder' : 'btn-builder-white'} aria-current={showIncidentQueue ? 'page' : undefined} href="#admin/complaints?tab=incidents">Coordinator incidents</a>
+          </nav>
+          {showIncidentQueue
+            ? <AdminIncidentQueue apiBase={apiBase} token={token || ''} />
+            : <AdminComplaintsPanel apiBase={apiBase} token={token || ''} />}
+        </div>
+      )}
 
       {/* SUBVIEW 4: SCHEDULE ITINERARY */}
       {activeSubView === 'schedule' && <AdminSchedulePanel apiBase={apiBase} token={token || ''} />}
@@ -1829,11 +1835,11 @@ export default function AdminPanel({
       {activeSubView === 'announcements' && <AdminAnnouncementsPanel apiBase={apiBase} token={token || ''} />}
 
       {/* SUBVIEW 9: LIVE PRESENTATION & PEER RANKING */}
-      {activeSubView === 'presentation' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="stages" viewMode="presentation" />}
+      {activeSubView === 'presentation' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'conduct' && <AdminConductPanel apiBase={apiBase} token={token || ''} />}
-      {activeSubView === 'deliberation' && <AdminJuryWorkflow apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'deliberation' && <AdminJuryWorkflow apiBase={apiBase} token={token || ''} initialTab={adminPath === '#admin/deliberation' && new URLSearchParams(adminQuery).get('tab') === 'winners' ? 'winners' : 'floor'} />}
       {activeSubView === 'redemptions' && <AdminRedemptionsPanel apiBase={apiBase} token={token || ''} />}
-      {activeSubView === 'credentials' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} initialTab="podium" viewMode="credentials" />}
+      {activeSubView === 'credentials' && <AdminCertificatesPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'referrals' && <AdminReferralsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'attribution' && <AdminAttributionPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'submissions' && <AdminSubmissionReviewPanel apiBase={apiBase} token={token || ''} />}

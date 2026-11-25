@@ -1,5 +1,3 @@
-import AdminJuryWorkflow from './AdminJuryWorkflow';
-import CertificateEditor from './CertificateEditor';
 import React, { useState, useEffect } from 'react';
 
 interface Criterion {
@@ -19,11 +17,9 @@ interface PresentationConfig {
 interface AdminPresentationPanelProps {
   apiBase: string;
   token?: string | null;
-  initialTab?: 'stages' | 'ranking' | 'scoresheet' | 'matrix' | 'podium' | 'deliberation';
-  viewMode?: 'presentation' | 'deliberation' | 'credentials';
 }
 
-export default function AdminPresentationPanel({ apiBase, token, initialTab, viewMode = 'presentation' }: AdminPresentationPanelProps) {
+export default function AdminPresentationPanel({ apiBase, token }: AdminPresentationPanelProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -56,8 +52,7 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
 
   // Multi-Stage & Master Score Sheet State
-  const defaultTab = initialTab || (viewMode === 'deliberation' ? 'deliberation' : viewMode === 'credentials' ? 'podium' : 'stages');
-  const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet' | 'matrix' | 'podium' | 'certificate-design' | 'deliberation'>(defaultTab);
+  const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet' | 'matrix'>('stages');
   const [stages, setStages] = useState<any[]>([]);
   const [masterSheet, setMasterSheet] = useState<any[]>([]);
   const [loadingStages, setLoadingStages] = useState(false);
@@ -70,9 +65,6 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
   const [loadingMatrix, setLoadingMatrix] = useState(false);
   const [autoAssigning, setAutoAssigning] = useState(false);
 
-  const [generatingCerts, setGeneratingCerts] = useState(false);
-  const [certResultMsg, setCertResultMsg] = useState('');
-  const [generatedCredentials, setGeneratedCredentials] = useState<any[]>([]);
 
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
@@ -134,36 +126,6 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
     setAutoAssigning(false);
   };
 
-  const handleGenerateCredentials = async () => {
-    setGeneratingCerts(true);
-    setCertResultMsg('');
-    setGeneratedCredentials([]);
-    const authToken = getAuthToken();
-    try {
-      const res = await fetch(`${apiBase}/api/admin/credentials/generate`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({ overwrite: true }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setGeneratedCredentials(Array.isArray(data.credentials) ? data.credentials : []);
-        setCertResultMsg(data.issuedCount > 0
-          ? `✓ Issued ${data.issuedCount} certificates: ${data.winnerCount || 0} winner and ${data.participantCount || 0} participation.`
-          : 'No eligible participants found. Certificates require a confirmed participant with event processing consent in a confirmed or checked-in squad.');
-      } else {
-        setCertResultMsg(`✕ Error: ${data.error || 'Failed to generate credentials'}`);
-      }
-    } catch (e: any) {
-      setCertResultMsg(`✕ Error: ${e.message}`);
-    } finally {
-      setGeneratingCerts(false);
-    }
-  };
-
   const fetchOverview = async (quiet = false) => {
     if (!quiet) setLoading(true);
     const authToken = getAuthToken();
@@ -207,12 +169,6 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
     const interval = setInterval(() => fetchOverview(true), 6000);
     return () => clearInterval(interval);
   }, []);
-
-  useEffect(() => {
-    const targetTab = initialTab || (viewMode === 'deliberation' ? 'deliberation' : viewMode === 'credentials' ? 'podium' : 'stages');
-    setPanelTab(targetTab);
-    if (targetTab === 'matrix') fetchMatrix();
-  }, [initialTab, viewMode]);
 
   const handleSetActivePresenter = async (teamId: string | null) => {
     setSwitching(true);
@@ -341,78 +297,76 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Header Banner - Only shown for Presentation mode to control live stage & embargo */}
-      {viewMode === 'presentation' && (
-        <div style={{
-          background: '#FFFFFF',
-          border: '1px solid #CBD5E1',
-          borderRadius: '14px',
-          padding: '20px 24px',
-          boxShadow: '3px 3px 0 #0B0F19',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '16px',
-        }}>
-          <div>
-            <div style={{
-              fontSize: '10px',
-              fontFamily: "'JetBrains Mono', monospace",
-              fontWeight: 800,
-              color: '#FF5500',
-              letterSpacing: '0.08em',
-              marginBottom: '4px',
-            }}>
-              STAGE PRESENTATION CONTROLS
-            </div>
-            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
-              Stage Presentation & Audience Voting
-            </h2>
-            <p style={{ color: '#64748B', fontSize: '13px', margin: '4px 0 0 0' }}>
-              Direct the stage showcase, switch active presenters, and manage live audience scores.
-            </p>
+      {/* Live stage and audience voting controls */}
+      <div style={{
+        background: '#FFFFFF',
+        border: '1px solid #CBD5E1',
+        borderRadius: '14px',
+        padding: '20px 24px',
+        boxShadow: '3px 3px 0 #0B0F19',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '16px',
+      }}>
+        <div>
+          <div style={{
+            fontSize: '10px',
+            fontFamily: "'JetBrains Mono', monospace",
+            fontWeight: 800,
+            color: '#FF5500',
+            letterSpacing: '0.08em',
+            marginBottom: '4px',
+          }}>
+            STAGE PRESENTATION CONTROLS
           </div>
-
-          {/* Embargo / Publish Switch Button */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{
-              padding: '6px 12px',
-              borderRadius: '6px',
-              fontSize: '11px',
-              fontFamily: "'JetBrains Mono', monospace",
-              fontWeight: 700,
-              background: published ? '#ECFDF5' : '#FFFBEB',
-              color: published ? '#065F46' : '#92400E',
-              border: `1px solid ${published ? '#A7F3D0' : '#FDE68A'}`,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}>
-              <span>{published ? '● SCORES PUBLISHED' : '🔒 SCORES EMBARGOED'}</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleTogglePublish}
-              disabled={publishing}
-              style={{
-                background: published ? '#64748B' : '#FF5500',
-                color: '#FFFFFF',
-                border: 'none',
-                padding: '9px 18px',
-                borderRadius: '7px',
-                fontFamily: "'Space Grotesk', sans-serif",
-                fontSize: '12.5px',
-                fontWeight: 800,
-                cursor: publishing ? 'not-allowed' : 'pointer',
-                boxShadow: '2px 2px 0 #0B0F19',
-              }}
-            >
-              {publishing ? 'Processing...' : published ? '🔒 Embargo Scores' : '🚀 Publish Final Scores'}
-            </button>
-          </div>
+          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
+            Stage Presentation & Audience Voting
+          </h2>
+          <p style={{ color: '#64748B', fontSize: '13px', margin: '4px 0 0 0' }}>
+            Direct the stage showcase, switch active presenters, and manage live audience scores.
+          </p>
         </div>
-      )}
+
+        {/* Embargo / Publish Switch Button */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{
+            padding: '6px 12px',
+            borderRadius: '6px',
+            fontSize: '11px',
+            fontFamily: "'JetBrains Mono', monospace",
+            fontWeight: 700,
+            background: published ? '#ECFDF5' : '#FFFBEB',
+            color: published ? '#065F46' : '#92400E',
+            border: `1px solid ${published ? '#A7F3D0' : '#FDE68A'}`,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+          }}>
+            <span>{published ? '● SCORES PUBLISHED' : '🔒 SCORES EMBARGOED'}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleTogglePublish}
+            disabled={publishing}
+            style={{
+              background: published ? '#64748B' : '#FF5500',
+              color: '#FFFFFF',
+              border: 'none',
+              padding: '9px 18px',
+              borderRadius: '7px',
+              fontFamily: "'Space Grotesk', sans-serif",
+              fontSize: '12.5px',
+              fontWeight: 800,
+              cursor: publishing ? 'not-allowed' : 'pointer',
+              boxShadow: '2px 2px 0 #0B0F19',
+            }}
+          >
+            {publishing ? 'Processing...' : published ? '🔒 Embargo Scores' : '🚀 Publish Final Scores'}
+          </button>
+        </div>
+      </div>
 
       {msg && (
         <div style={{
@@ -429,202 +383,89 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
         </div>
       )}
 
-      {/* Mode-Specific Navigation Tabs */}
+      {/* Presentation sections */}
       <div className="dashboard-tab-row admin-presentation-tabs" role="tablist" aria-label="Presentation sections" style={{ borderBottom: '2px solid #E2E8F0', paddingBottom: '10px' }}>
-        {viewMode === 'presentation' && (
-          <>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={panelTab === 'stages'}
-              onClick={() => setPanelTab('stages')}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 800,
-                fontFamily: "'Space Grotesk', sans-serif",
-                cursor: 'pointer',
-                border: panelTab === 'stages' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-                background: panelTab === 'stages' ? '#0B0F19' : '#FFFFFF',
-                color: panelTab === 'stages' ? '#FFFFFF' : '#475569',
-                boxShadow: panelTab === 'stages' ? '2px 2px 0 #FF5500' : 'none',
-              }}
-            >
-              🎪 Stages & Panels ({stages.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={panelTab === 'ranking'}
-              onClick={() => setPanelTab('ranking')}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 800,
-                fontFamily: "'Space Grotesk', sans-serif",
-                cursor: 'pointer',
-                border: panelTab === 'ranking' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-                background: panelTab === 'ranking' ? '#0B0F19' : '#FFFFFF',
-                color: panelTab === 'ranking' ? '#FFFFFF' : '#475569',
-                boxShadow: panelTab === 'ranking' ? '2px 2px 0 #FF5500' : 'none',
-              }}
-            >
-              🎤 Live Presenter & Audience Voting
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={panelTab === 'matrix'}
-              onClick={() => { setPanelTab('matrix'); fetchMatrix(); }}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 800,
-                fontFamily: "'Space Grotesk', sans-serif",
-                cursor: 'pointer',
-                border: panelTab === 'matrix' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-                background: panelTab === 'matrix' ? '#0B0F19' : '#FFFFFF',
-                color: panelTab === 'matrix' ? '#FFFFFF' : '#475569',
-                boxShadow: panelTab === 'matrix' ? '2px 2px 0 #FF5500' : 'none',
-              }}
-            >
-              🧭 Table & Judge Matrix
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={panelTab === 'scoresheet'}
-              onClick={() => setPanelTab('scoresheet')}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 800,
-                fontFamily: "'Space Grotesk', sans-serif",
-                cursor: 'pointer',
-                border: panelTab === 'scoresheet' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-                background: panelTab === 'scoresheet' ? '#0B0F19' : '#FFFFFF',
-                color: panelTab === 'scoresheet' ? '#FFFFFF' : '#475569',
-                boxShadow: panelTab === 'scoresheet' ? '2px 2px 0 #FF5500' : 'none',
-              }}
-            >
-              📊 Master Scoresheet
-            </button>
-          </>
-        )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={panelTab === 'stages'}
+          onClick={() => setPanelTab('stages')}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '8px',
+            fontSize: '13px',
+            fontWeight: 800,
+            fontFamily: "'Space Grotesk', sans-serif",
+            cursor: 'pointer',
+            border: panelTab === 'stages' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: panelTab === 'stages' ? '#0B0F19' : '#FFFFFF',
+            color: panelTab === 'stages' ? '#FFFFFF' : '#475569',
+            boxShadow: panelTab === 'stages' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          🎪 Stages & Panels ({stages.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={panelTab === 'ranking'}
+          onClick={() => setPanelTab('ranking')}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '8px',
+            fontSize: '13px',
+            fontWeight: 800,
+            fontFamily: "'Space Grotesk', sans-serif",
+            cursor: 'pointer',
+            border: panelTab === 'ranking' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: panelTab === 'ranking' ? '#0B0F19' : '#FFFFFF',
+            color: panelTab === 'ranking' ? '#FFFFFF' : '#475569',
+            boxShadow: panelTab === 'ranking' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          🎤 Live Presenter & Audience Voting
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={panelTab === 'matrix'}
+          onClick={() => { setPanelTab('matrix'); fetchMatrix(); }}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '8px',
+            fontSize: '13px',
+            fontWeight: 800,
+            fontFamily: "'Space Grotesk', sans-serif",
+            cursor: 'pointer',
+            border: panelTab === 'matrix' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: panelTab === 'matrix' ? '#0B0F19' : '#FFFFFF',
+            color: panelTab === 'matrix' ? '#FFFFFF' : '#475569',
+            boxShadow: panelTab === 'matrix' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          🧭 Table & Judge Matrix
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={panelTab === 'scoresheet'}
+          onClick={() => setPanelTab('scoresheet')}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '8px',
+            fontSize: '13px',
+            fontWeight: 800,
+            fontFamily: "'Space Grotesk', sans-serif",
+            cursor: 'pointer',
+            border: panelTab === 'scoresheet' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
+            background: panelTab === 'scoresheet' ? '#0B0F19' : '#FFFFFF',
+            color: panelTab === 'scoresheet' ? '#FFFFFF' : '#475569',
+            boxShadow: panelTab === 'scoresheet' ? '2px 2px 0 #FF5500' : 'none',
+          }}
+        >
+          📊 Master Scoresheet
+        </button>
 
-        {viewMode === 'deliberation' && (
-          <>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={panelTab === 'deliberation'}
-              onClick={() => setPanelTab('deliberation')}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 800,
-                fontFamily: "'Space Grotesk', sans-serif",
-                cursor: 'pointer',
-                border: panelTab === 'deliberation' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-                background: panelTab === 'deliberation' ? '#0B0F19' : '#FFFFFF',
-                color: panelTab === 'deliberation' ? '#FFFFFF' : '#475569',
-                boxShadow: panelTab === 'deliberation' ? '2px 2px 0 #FF5500' : 'none',
-              }}
-            >
-              ⚖️ Final Winners Deliberation Matrix
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={panelTab === 'scoresheet'}
-              onClick={() => setPanelTab('scoresheet')}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 800,
-                fontFamily: "'Space Grotesk', sans-serif",
-                cursor: 'pointer',
-                border: panelTab === 'scoresheet' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-                background: panelTab === 'scoresheet' ? '#0B0F19' : '#FFFFFF',
-                color: panelTab === 'scoresheet' ? '#FFFFFF' : '#475569',
-                boxShadow: panelTab === 'scoresheet' ? '2px 2px 0 #FF5500' : 'none',
-              }}
-            >
-              📊 Master Scoresheet
-            </button>
-          </>
-        )}
-
-        {viewMode === 'credentials' && (
-          <>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={panelTab === 'podium'}
-              onClick={() => setPanelTab('podium')}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 800,
-                fontFamily: "'Space Grotesk', sans-serif",
-                cursor: 'pointer',
-                border: panelTab === 'podium' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-                background: panelTab === 'podium' ? '#0B0F19' : '#FFFFFF',
-                color: panelTab === 'podium' ? '#FFFFFF' : '#475569',
-                boxShadow: panelTab === 'podium' ? '2px 2px 0 #FF5500' : 'none',
-              }}
-            >
-              🏆 Official Podium & Certificates
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={panelTab === 'certificate-design'}
-              onClick={() => setPanelTab('certificate-design')}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 800,
-                fontFamily: "'Space Grotesk', sans-serif",
-                cursor: 'pointer',
-                border: panelTab === 'certificate-design' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-                background: panelTab === 'certificate-design' ? '#0B0F19' : '#FFFFFF',
-                color: panelTab === 'certificate-design' ? '#FFFFFF' : '#475569',
-                boxShadow: panelTab === 'certificate-design' ? '2px 2px 0 #FF5500' : 'none',
-              }}
-            >
-              🎨 Certificate Design
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={panelTab === 'scoresheet'}
-              onClick={() => setPanelTab('scoresheet')}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 800,
-                fontFamily: "'Space Grotesk', sans-serif",
-                cursor: 'pointer',
-                border: panelTab === 'scoresheet' ? '1px solid #0B0F19' : '1px solid #CBD5E1',
-                background: panelTab === 'scoresheet' ? '#0B0F19' : '#FFFFFF',
-                color: panelTab === 'scoresheet' ? '#FFFFFF' : '#475569',
-                boxShadow: panelTab === 'scoresheet' ? '2px 2px 0 #FF5500' : 'none',
-              }}
-            >
-              📊 Final Standings Scoresheet
-            </button>
-          </>
-        )}
       </div>
 
       {panelTab === 'stages' && (
@@ -1524,62 +1365,6 @@ export default function AdminPresentationPanel({ apiBase, token, initialTab, vie
         </div>
       )}
 
-      {panelTab === 'podium' && <div>
-            <div role="note" style={{ margin: '0 0 12px', padding: '12px 14px', border: '1px solid #FCD34D', borderRadius: '9px', background: '#FFFBEB', color: '#78350F', fontSize: '12px', lineHeight: 1.55 }}>
-              <strong>Publish the official podium first.</strong> Confirm and publish winners in <a href="/dashboard#admin/deliberation" style={{ color: '#92400E', fontWeight: 800, textDecoration: 'underline' }}>Final Judging & Results</a>. Certificate issuance stays blocked until the published results are available.
-            </div>
-            {/* Verifiable Credentials Generation */}
-            <div style={{ background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '10px', padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '18px' }}>📜</span>
-                  <h4 style={{ margin: 0, fontFamily: "'Space Grotesk', sans-serif", fontSize: '15px', fontWeight: 800, color: '#312E81' }}>
-                    Verifiable Digital Credentials & Certificates
-                  </h4>
-                </div>
-                <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#4338CA' }}>
-                  Each eligible builder receives exactly one certificate: a rank and prize winner certificate if their squad is on the published podium, or a participation certificate otherwise. Re-minting replaces that builder’s previous winner or participant certificate if their podium status changed.
-                </p>
-                {certResultMsg && (
-                  <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 700, color: certResultMsg.startsWith('✓') ? '#15803D' : '#B91C1C' }}>
-                    {certResultMsg}
-                  </div>
-                )}
-                {generatedCredentials.length > 0 && (
-                  <div aria-label="Newly issued certificates" style={{ marginTop: '10px', maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                    {generatedCredentials.map((credential) => (
-                      <div key={credential.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', fontSize: '12px' }}>
-                        <span style={{ color: '#312E81' }}>{credential.recipient_name} <span style={{ color: '#64748B' }}>({credential.id})</span></span>
-                        <a href={`/verify?id=${encodeURIComponent(credential.id)}`} target="_blank" rel="noopener noreferrer" style={{ color: '#4338CA', fontWeight: 700, whiteSpace: 'nowrap' }}>Verify ↗</a>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                disabled={generatingCerts}
-                onClick={handleGenerateCredentials}
-                style={{
-                  padding: '9px 18px',
-                  background: '#4F46E5',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontSize: '12.5px',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  boxShadow: '2px 2px 0 #0B0F19',
-                }}
-              >
-                {generatingCerts ? 'Issuing Certificates…' : 'Mint Official Certificates'}
-              </button>
-            </div>
-      </div>}
-
-      {panelTab === 'certificate-design' && <CertificateEditor apiBase={apiBase} token={getAuthToken() || ''} />}
-
-      {panelTab === 'deliberation' && <AdminJuryWorkflow apiBase={apiBase} token={token || ''} />}
     </div>
   );
 }

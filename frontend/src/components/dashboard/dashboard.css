@@ -2037,7 +2037,8 @@ body:has(.dashboard-modal[open]) {
   overflow: hidden;
 }
 
-.admin-college-toolbar {
+.admin-college-toolbar,
+.admin-workspace-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
