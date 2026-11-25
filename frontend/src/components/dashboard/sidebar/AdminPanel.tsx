@@ -154,7 +154,8 @@ export default function AdminPanel({
   const isSeating = activeSubView === 'seating';
   const adminHash = useSyncExternalStore(subscribeToAdminHash, getAdminHash, () => '');
   const [adminPath, adminQuery] = adminHash.split('?');
-  const showIncidentQueue = adminPath === '#admin/complaints' && new URLSearchParams(adminQuery).get('tab') === 'incidents';
+  const selectedTab = adminPath === `#admin/${activeSubView}` ? new URLSearchParams(adminQuery).get('tab') : null;
+  const showIncidentQueue = activeSubView === 'complaints' && selectedTab === 'incidents';
   const linkedSquadId = adminPath === `#admin/${activeSubView}`
     ? new URLSearchParams(adminQuery).get('squad')
     : null;
@@ -514,7 +515,7 @@ export default function AdminPanel({
     },
     users: {
       tag: 'USER ACCOUNTS',
-      title: 'Users & Permissions',
+      title: 'Accounts & Access',
       subtitle: isSuperAdmin ? 'Manage accounts and their roles.' : 'Grant or revoke Volunteer and Helpdesk access by account email.',
       showExport: false,
     },
@@ -532,8 +533,8 @@ export default function AdminPanel({
     },
     config: {
       tag: 'EVENT SETTINGS',
-      title: 'Event Settings & Controls',
-      subtitle: 'Turn registrations on or off, set submission deadlines, and update event details.',
+      title: 'Event Settings',
+      subtitle: 'Manage registration controls, event dates, venue details, and the live broadcast.',
       showExport: false,
     },
     payments: {
@@ -619,7 +620,7 @@ export default function AdminPanel({
     },
     attribution: {
       tag: 'TRAFFIC & CONVERSIONS',
-      title: 'Attribution & Sources',
+      title: 'Traffic & Registration Sources',
       subtitle: 'Analyze where registrations and website viewers are coming from across digital channels.',
       showExport: false,
     },
@@ -668,6 +669,10 @@ export default function AdminPanel({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {activeSubView === 'squads' && <a className="btn-builder-white" href="#admin/config?tab=capacity">Registration capacity</a>}
+          {activeSubView === 'schedule' && <a className="btn-builder-white" href="#admin/config?tab=schedule">Event date & duration</a>}
+          {activeSubView === 'announcements' && <a className="btn-builder-white" href="#admin/config?tab=broadcast">Live broadcast settings</a>}
+          {activeSubView === 'config' && <a className="btn-builder-white" href="#admin/submissions?tab=settings">Submission windows</a>}
           {activeSubView === 'users' && isSuperAdmin && <button type="button" aria-haspopup="dialog" onClick={() => setAddStaffOpen(true)} className="btn-builder" style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}><span aria-hidden="true">＋</span><span>Add account</span></button>}
           {!['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'credentials', 'complaints', 'coordinatorOps'].includes(activeSubView) && (
           <button
@@ -1802,7 +1807,7 @@ export default function AdminPanel({
       {activeSubView === 'collections' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="collections" />}
 
       {/* SUBVIEW 3: EVENT CONFIG */}
-      {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} selectedTab={selectedTab} />}
       {activeSubView === 'payments' && <AdminPaymentsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'coupons' && <AdminCouponsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'upgrades' && <AdminRegistrationPlanUpgrades apiBase={apiBase} token={token || ''} squadId={linkedSquadId} />}
@@ -1837,12 +1842,12 @@ export default function AdminPanel({
       {/* SUBVIEW 9: LIVE PRESENTATION & PEER RANKING */}
       {activeSubView === 'presentation' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'conduct' && <AdminConductPanel apiBase={apiBase} token={token || ''} />}
-      {activeSubView === 'deliberation' && <AdminJuryWorkflow apiBase={apiBase} token={token || ''} initialTab={adminPath === '#admin/deliberation' && new URLSearchParams(adminQuery).get('tab') === 'winners' ? 'winners' : 'floor'} />}
+      {activeSubView === 'deliberation' && <AdminJuryWorkflow apiBase={apiBase} token={token || ''} initialTab={selectedTab === 'winners' ? 'winners' : 'floor'} />}
       {activeSubView === 'redemptions' && <AdminRedemptionsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'credentials' && <AdminCertificatesPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'referrals' && <AdminReferralsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'attribution' && <AdminAttributionPanel apiBase={apiBase} token={token || ''} />}
-      {activeSubView === 'submissions' && <AdminSubmissionReviewPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'submissions' && <AdminSubmissionReviewPanel apiBase={apiBase} token={token || ''} selectedTab={selectedTab} />}
     </div>
   );
 }

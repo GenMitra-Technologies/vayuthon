@@ -173,6 +173,32 @@ test('coordinator incidents live with complaints and keep their own status workf
   await expect(page.getByRole('tab', { name: 'Incidents', exact: true })).toHaveCount(0);
 });
 
+test('admin workflows link directly to the settings that control them', async ({ page }) => {
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    return route.fulfill({ json: { success: true, config: {}, squads: [], teams: [], unpaid: [], waitlist: [] } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/squads`);
+  await page.getByRole('link', { name: 'Registration capacity' }).click();
+  await expect(page).toHaveURL(/#admin\/config\?tab=capacity$/);
+  await expect(page.getByRole('tab', { name: 'Capacity & Follow-up', selected: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Event Dates' }).click();
+  await expect(page).toHaveURL(/#admin\/config\?tab=schedule$/);
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Event Dates', selected: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('tab', { name: 'Capacity & Follow-up', selected: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Submission windows' }).click();
+  await expect(page).toHaveURL(/#admin\/submissions\?tab=settings$/);
+  await expect(page.getByRole('button', { name: 'Submission windows', pressed: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Announcements', exact: true }).click();
+  await page.getByRole('link', { name: 'Live broadcast settings' }).click();
+  await expect(page.getByRole('tab', { name: /Live Broadcast/, selected: true })).toBeVisible();
+});
+
 test('temporary auth failure preserves the session and pending conduct work', async ({ page }) => {
   let attempts = 0;
   await mockDashboard(page, (route, url) => {

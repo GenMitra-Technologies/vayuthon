@@ -1,7 +1,11 @@
 import { registrationLimitError, capacityMessage, capacityPercentFilled, type RegistrationCapacity } from '../../../../../../shared/registration-capacity';
 import React, { useState, useEffect } from 'react';
 
+type ConfigTab = 'status' | 'capacity' | 'schedule' | 'venue' | 'broadcast';
+const configTabIds: readonly string[] = ['status', 'capacity', 'schedule', 'venue', 'broadcast'];
+
 interface AdminConfigPanelProps {
+  selectedTab?: string | null;
   apiBase: string;
   token?: string | null;
 }
@@ -21,7 +25,7 @@ const toIstDateTimeLocal = (value?: string | null) => {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 };
 
-export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelProps) {
+export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminConfigPanelProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -68,8 +72,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
   const [liveStreamStatus, setLiveStreamStatus] = useState('standby');
   const [liveStreamDescription, setLiveStreamDescription] = useState('Official multi-camera live broadcast from the Innovation Hall and Main Auditorium Dais.');
 
-  type ConfigTab = 'status' | 'capacity' | 'schedule' | 'venue' | 'broadcast';
-  const [activeTab, setActiveTab] = useState<ConfigTab>('status');
+  const activeTab = configTabIds.includes(selectedTab ?? '') ? selectedTab as ConfigTab : 'status';
 
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
@@ -77,27 +80,18 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
     fetchConfig();
     fetchUnpaidRegistrations();
 
-    if (typeof window !== 'undefined') {
-      const hash = window.location.hash.replace('#', '');
-      if (['status', 'capacity', 'schedule', 'venue', 'broadcast'].includes(hash)) {
-        setActiveTab(hash as ConfigTab);
-      }
-    }
-  }, []);
+  }, [apiBase, token]);
 
   const handleTabChange = (tabId: ConfigTab) => {
-    setActiveTab(tabId);
-    if (typeof window !== 'undefined') {
-      window.history.replaceState(null, '', `#${tabId}`);
-    }
+    window.location.hash = tabId === 'status' ? 'admin/config' : `admin/config?tab=${tabId}`;
   };
 
   const configTabs: { id: ConfigTab; label: string; count?: number; badge?: string }[] = [
-    { id: 'status', label: '⚙️ Status & Window' },
-    { id: 'capacity', label: '👥 Capacity & Follow-up', count: unpaidList.length > 0 ? unpaidList.length : undefined },
-    { id: 'schedule', label: '📅 Schedule & Fees' },
-    { id: 'venue', label: '📍 Venue & Wi-Fi' },
-    { id: 'broadcast', label: '🔴 Live Broadcast', badge: liveStreamStatus === 'live' ? 'LIVE' : liveStreamStatus === 'standby' ? 'STANDBY' : undefined },
+    { id: 'status', label: 'Registration Status & Window' },
+    { id: 'capacity', label: 'Capacity & Follow-up', count: unpaidList.length > 0 ? unpaidList.length : undefined },
+    { id: 'schedule', label: 'Event Dates' },
+    { id: 'venue', label: 'Venue & Wi-Fi' },
+    { id: 'broadcast', label: 'Live Broadcast', badge: liveStreamStatus === 'live' ? 'LIVE' : liveStreamStatus === 'standby' ? 'STANDBY' : undefined },
   ];
 
   const handleTabKeyDown = (e: React.KeyboardEvent, index: number) => {
@@ -1020,7 +1014,7 @@ export default function AdminConfigPanel({ apiBase, token }: AdminConfigPanelPro
             <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '8px' }}>
                 <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>🔴 Live Broadcast & Stream Settings</span>
+                  <span>Live Broadcast & Stream Settings</span>
                   <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '4px', background: liveStreamStatus === 'live' ? '#FEE2E2' : liveStreamStatus === 'standby' ? '#FEF3C7' : '#F1F5F9', color: liveStreamStatus === 'live' ? '#DC2626' : liveStreamStatus === 'standby' ? '#D97706' : '#475569', fontWeight: 800, border: `1px solid ${liveStreamStatus === 'live' ? '#FCA5A5' : liveStreamStatus === 'standby' ? '#FDE68A' : '#CBD5E1'}` }}>
                     {liveStreamStatus === 'live' ? '● LIVE ON AIR' : liveStreamStatus === 'standby' ? '⏸ STANDBY' : '○ OFFLINE'}
                   </span>

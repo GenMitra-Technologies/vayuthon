@@ -58,8 +58,8 @@ function safeUrl(value?: string | null) {
   } catch { return null; }
 }
 
-export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase: string; token: string }) {
-  const [activeView, setActiveView] = useState<'submissions' | 'settings'>('submissions');
+export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab }: { apiBase: string; token: string; selectedTab?: string | null }) {
+  const activeView = selectedTab === 'settings' ? 'settings' : 'submissions';
   const [squads, setSquads] = useState<SubmissionRow[]>([]);
   const [startAt, setStartAt] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -201,7 +201,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
         type="button"
         className={activeView === 'submissions' ? 'btn-builder-orange' : 'btn-builder-white'}
         aria-pressed={activeView === 'submissions'}
-        onClick={() => setActiveView('submissions')}
+        onClick={() => { window.location.hash = 'admin/submissions'; }}
       >
         Submissions
       </button>
@@ -209,9 +209,9 @@ export default function AdminSubmissionReviewPanel({ apiBase, token }: { apiBase
         type="button"
         className={activeView === 'settings' ? 'btn-builder-orange' : 'btn-builder-white'}
         aria-pressed={activeView === 'settings'}
-        onClick={() => setActiveView('settings')}
+        onClick={() => { window.location.hash = 'admin/submissions?tab=settings'; }}
       >
-        Settings
+        Submission windows
       </button>
     </div>
     {notice && (
