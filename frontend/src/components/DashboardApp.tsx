@@ -1,3 +1,4 @@
+import { getAdminHash, isAdminSubView } from './dashboard/admin-navigation';
 import AmbassadorDashboard from './ambassadors/AmbassadorDashboard';
 import { resolveApiBase } from '../utils/api-base';
 import { getDefaultTabForRole, isAdminRole, isTabAllowedForRole, parseDashboardHash } from './dashboard/dashboard-routing';
@@ -127,8 +128,8 @@ export default function DashboardApp() {
         if (parsed.adminSub && parsed.adminSub !== 'dashboard') {
           return parsed.adminSub;
         }
-        const storedSub = localStorage.getItem('vayuthon_admin_subview') as AdminSubView | null;
-        if (storedSub) return storedSub;
+        const storedSub = localStorage.getItem('vayuthon_admin_subview');
+        if (isAdminSubView(storedSub)) return storedSub;
       }
     } catch (e) { }
     return 'dashboard';
@@ -290,7 +291,7 @@ export default function DashboardApp() {
     if (loading || showAmbassador || !user || !isTabAllowedForRole(user.role, activeTab)) return;
     let expectedHash = `#${activeTab}`;
     if (activeTab === 'admin') {
-      expectedHash = adminSubView && adminSubView !== 'dashboard' ? `#admin/${adminSubView}` : '#admin';
+      expectedHash = getAdminHash(adminSubView);
       localStorage.setItem('vayuthon_admin_subview', adminSubView);
     }
     const currentHash = activeTab === 'admin' && window.location.hash.startsWith('#admin/')

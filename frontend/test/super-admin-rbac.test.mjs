@@ -13,7 +13,7 @@ const read = (relPath) => fs.readFileSync(path.join(frontendRoot, relPath), 'utf
 test('Frontend RBAC: regular admins have the staff grant tool while full user management stays Super Admin only', () => {
   const sidebar = read('src/components/dashboard/DashboardSidebar.tsx');
   assert.ok(sidebar.includes("user?.role === 'admin' || user?.role === 'super_admin'"), 'Sidebar renders admin navigation for both admin and super_admin');
-  assert.ok(sidebar.includes("handleAdminSubSelect('users')"), 'Sidebar exposes Users in the admin workspace');
+  assert.match(read('src/components/dashboard/admin-navigation.ts'), /id: 'users', label: 'Accounts & Access'/);
   assert.ok(sidebar.includes("super_admin: { bg: '#FEE2E2'"), 'Sidebar defines super_admin badge styling');
 
   const app = read('src/components/DashboardApp.tsx');

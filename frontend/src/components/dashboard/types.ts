@@ -202,35 +202,7 @@ export type DashboardSection =
   | 'admin';
 export type DashboardTab = DashboardSection; // Backwards-compatible alias
 
-export type AdminSubView =
-  | 'dashboard'
-  | 'squads'
-  | 'seating'
-  | 'submissions'
-  | 'complaints'
-  | 'feedback'
-  | 'leaderboard'
-  | 'colleges'
-  | 'users'
-  | 'visitors'
-  | 'collections'
-  | 'config'
-  | 'payments'
-  | 'coupons'
-  | 'upgrades'
-  | 'coordinatorOps'
-  | 'schedule'
-  | 'prizes'
-  | 'sponsors'
-  | 'rules'
-  | 'announcements'
-  | 'presentation'
-  | 'conduct'
-  | 'deliberation'
-  | 'redemptions'
-  | 'credentials'
-  | 'referrals'
-  | 'attribution';
+export type { AdminSubView } from './admin-navigation';
 
 export interface SquadComplaint {
   id: string;

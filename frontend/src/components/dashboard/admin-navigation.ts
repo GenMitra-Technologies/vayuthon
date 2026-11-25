@@ -1,0 +1,84 @@
+export const adminNavigation = [
+  {
+    label: null,
+    views: [
+      { id: 'dashboard', label: 'Overview' },
+    ],
+  },
+  {
+    label: 'Registration',
+    extra: 'deskConsentLink',
+    views: [
+      { id: 'squads', label: 'Squads' },
+      { id: 'colleges', label: 'Colleges' },
+    ],
+  },
+  {
+    label: 'Event Operations',
+    extra: 'networkNavBtn',
+    views: [
+      { id: 'visitors', label: 'Visitors' },
+      { id: 'seating', label: 'Seating' },
+      { id: 'redemptions', label: 'Food & Swag' },
+      { id: 'coordinatorOps', label: 'Coordinator Tasks' },
+      { id: 'complaints', label: 'Complaints & Incidents' },
+      { id: 'feedback', label: 'Feedback Inbox' },
+    ],
+  },
+  {
+    label: 'Finance',
+    views: [
+      { id: 'collections', label: 'Visitor Collections' },
+      { id: 'upgrades', label: 'Plan Upgrades' },
+      { id: 'coupons', label: 'Coupons' },
+      { id: 'payments', label: 'Payment Methods' },
+    ],
+  },
+  {
+    label: 'Judging & Awards',
+    views: [
+      { id: 'submissions', label: 'Submission Review' },
+      { id: 'presentation', label: 'Stage Presentations' },
+      { id: 'deliberation', label: 'Final Judging & Results' },
+      { id: 'conduct', label: 'Fair Play Assessments' },
+      { id: 'prizes', label: 'Prizes' },
+      { id: 'credentials', label: 'Certificates' },
+      { id: 'leaderboard', label: 'College Rankings' },
+    ],
+  },
+  {
+    label: 'Communications & Outreach',
+    views: [
+      { id: 'schedule', label: 'Schedule' },
+      { id: 'announcements', label: 'Announcements' },
+      { id: 'rules', label: 'Rules' },
+      { id: 'sponsors', label: 'Sponsors' },
+      { id: 'referrals', label: 'Referrals & Ambassadors' },
+      { id: 'attribution', label: 'Traffic & Registration Sources' },
+    ],
+  },
+  {
+    label: 'Administration',
+    views: [
+      { id: 'users', label: 'Accounts & Access' },
+      { id: 'config', label: 'Event Settings' },
+    ],
+  },
+  {
+    label: 'Account',
+    extra: 'profileNavBtn',
+    views: [],
+  },
+] as const;
+
+export type AdminSubView = (typeof adminNavigation)[number]['views'][number]['id'];
+
+const adminViews = new Set<string>(adminNavigation.flatMap((group) => group.views.map(({ id }) => id)));
+
+export function isAdminSubView(value: string | null | undefined): value is AdminSubView {
+  return typeof value === 'string' && adminViews.has(value);
+}
+
+export function getAdminHash(view: AdminSubView) {
+  return view === 'dashboard' ? '#admin' : `#admin/${view}`;
+}

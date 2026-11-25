@@ -198,9 +198,9 @@ test('SquadReferralsWorkspace page displays squad referral code, link, paid coun
 });
 
 test('Admin Dashboard includes Referrals management panel and navigation', () => {
-  const sidebarPath = path.join(frontendRoot, 'src/components/dashboard/DashboardSidebar.tsx');
-  const sidebarContent = fs.readFileSync(sidebarPath, 'utf8');
-  assert.ok(sidebarContent.includes("'referrals'"), 'Sidebar must have referrals subview');
+  const navigationPath = path.join(frontendRoot, 'src/components/dashboard/admin-navigation.ts');
+  const navigation = fs.readFileSync(navigationPath, 'utf8');
+  assert.match(navigation, /id: 'referrals', label: 'Referrals & Ambassadors'/);
 
   const adminPanelPath = path.join(frontendRoot, 'src/components/dashboard/sidebar/AdminPanel.tsx');
   const adminPanelContent = fs.readFileSync(adminPanelPath, 'utf8');

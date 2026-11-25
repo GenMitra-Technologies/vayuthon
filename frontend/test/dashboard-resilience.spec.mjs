@@ -199,6 +199,23 @@ test('admin workflows link directly to the settings that control them', async ({
   await expect(page.getByRole('tab', { name: /Live Broadcast/, selected: true })).toBeVisible();
 });
 
+test('admin route aliases and invalid bookmarks resolve to a valid sidebar destination', async ({ page }) => {
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    return route.fulfill({ json: { success: true, config: {}, teams: [], users: [] } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin-payments`);
+  await expect(page.getByRole('button', { name: 'Payment Methods', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL(/#admin\/payments$/);
+  await page.goto(`${origin}/dashboard/#admin?view=config`);
+  await expect(page.getByRole('button', { name: 'Event Settings', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL(/#admin\/config$/);
+  await page.goto(`${origin}/dashboard/#admin/unknown`);
+  await expect(page.getByRole('button', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL(/#admin$/);
+});
+
 test('temporary auth failure preserves the session and pending conduct work', async ({ page }) => {
   let attempts = 0;
   await mockDashboard(page, (route, url) => {

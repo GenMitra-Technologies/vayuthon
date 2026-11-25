@@ -1,3 +1,4 @@
+import { isAdminSubView } from './admin-navigation';
 import type { AdminSubView, DashboardTab } from './types';
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
@@ -66,18 +67,13 @@ export const parseDashboardHash = (
     return { tab: getDefaultTabForRole(effectiveRole) };
   }
 
-  // Handle admin subviews (e.g. admin/squads or admin-squads or admin?sub=squads)
-  if (clean.startsWith('admin')) {
-    let sub: AdminSubView = 'dashboard';
-    if (clean.includes('/')) {
-      sub = (clean.split('?')[0].split('/')[1] || 'dashboard') as AdminSubView;
-    } else if (clean.includes('-') && clean !== 'admin') {
-      sub = (clean.split('-')[1] || 'dashboard') as AdminSubView;
-    } else if (clean.includes('?')) {
-      const params = new URLSearchParams(clean.split('?')[1]);
-      sub = (params.get('sub') || params.get('view') || 'dashboard') as AdminSubView;
-    }
-    return { tab: 'admin', adminSub: sub };
+  // Preserve the slash, hyphen, and query forms used by existing admin links.
+  const [route, query] = clean.split('?');
+  const adminRoute = /^admin(?:[/-]([^/]+))?\/?$/.exec(route);
+  if (adminRoute) {
+    const params = new URLSearchParams(query);
+    const requested = adminRoute[1] ?? params.get('sub') ?? params.get('view');
+    return { tab: 'admin', adminSub: isAdminSubView(requested) ? requested : 'dashboard' };
   }
 
   const baseTab = clean.split(/[\/\?#&]/)[0] as DashboardTab;
