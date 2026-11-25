@@ -62,8 +62,14 @@ test('Event badges save custom dimensions, reprint stable badge artwork, and ass
 
   await page.goto(`${origin}/dashboard/#admin/badges`);
   await page.getByRole('button', { name: 'Badge editor' }).click();
+  await expect(page.getByLabel('Badge preset')).toBeHidden();
+  await page.getByRole('button', { name: 'Print settings', exact: true }).click();
   await page.getByLabel('Badge preset').selectOption({ label: 'CR80, landscape' });
   await page.getByLabel('Badge width (mm)').fill('86');
+  await page.getByLabel('Sheet width (mm)').fill('50');
+  await expect(page.getByText('The card does not fit on the selected sheet with these margins.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save design' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Print / Save PDF proof' })).toBeDisabled();
   await page.getByLabel('Sheet width (mm)').fill('205');
   await page.getByLabel('Sheet height (mm)').fill('145');
   await page.getByRole('button', { name: 'Save design' }).click();
@@ -210,10 +216,14 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   await fullTemplate.uncheck();
   await expect(page.getByLabel('Artwork Opacity (%)')).toHaveValue('32');
   await page.getByLabel('Upload event logo').setInputFiles(logo('Vayuthon.png'));
-  await page.getByRole('group', { name: 'Event logo · Vayuthon' }).getByLabel('Logo left (%)').fill('55');
+  await page.getByRole('group', { name: 'Event logo · Vayuthon' }).getByLabel('Image left (%)').fill('55');
+  await page.getByRole('button', { name: 'Print settings', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Layer', exact: true })).toBeHidden();
   await page.getByLabel('Print sides').selectOption('duplex');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await page.getByLabel('Back text', { exact: true }).fill('Welcome to Vayuthon');
+  await expect(page.getByRole('textbox', { name: 'Back text', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Text', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Welcome to Vayuthon');
   await page.getByLabel('Import design', { exact: true }).setInputFiles(logo('back-template.png'));
   await expect(fullTemplate).toBeChecked();
   await page.getByRole('button', { name: 'Remove imported design' }).click();
@@ -222,25 +232,58 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   await expect(fullTemplate).toBeChecked();
   await page.getByLabel('Upload sponsor logo').setInputFiles(logo('Sponsor.png'));
   await expect(page.getByRole('group', { name: 'Sponsor logo · Sponsor' })).toBeVisible();
+  await page.getByLabel('Upload signature').setInputFiles(logo('Host.png'));
+  await expect(page.getByRole('group', { name: 'Signature · Host' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Sponsor logo · Sponsor' })).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Layer', exact: true }).selectOption({ label: 'Sponsor' });
+  await expect(page.getByRole('group', { name: 'Sponsor logo · Sponsor' })).toBeVisible();
+  await page.getByRole('button', { name: 'Text', exact: true }).click();
+  const layerText = page.getByRole('textbox', { name: 'Text', exact: true });
+  await layerText.fill('Badge {{serial}}');
+  await page.getByRole('combobox', { name: 'Font', exact: true }).selectOption('Georgia');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Font', exact: true })).toHaveValue('Arial');
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Font', exact: true })).toHaveValue('Georgia');
+  await page.getByText('Theme', { exact: true }).click();
+  await page.getByRole('button', { name: 'Emerald Honor' }).click();
+  await expect(page.getByRole('button', { name: 'Emerald Honor' })).toHaveAttribute('aria-pressed', 'true');
+  const printTools = page.getByRole('group', { name: 'Print proof' });
+  await expect(printTools.getByRole('button')).toHaveCount(1);
+  await expect(page.getByLabel('Show safe area in preview')).toBeChecked();
+  await page.getByRole('button', { name: 'Print settings', exact: true }).click();
+  await expect(page.getByLabel('Crop marks')).toBeChecked();
+  await expect(page.getByLabel('3 mm bleed')).toBeHidden();
+  await page.getByText('Advanced print settings', { exact: true }).click();
+  await expect(page.getByLabel('3 mm bleed')).toBeVisible();
+  await expect(page.getByLabel('3 mm bleed')).not.toBeChecked();
   await page.getByRole('button', { name: 'Save design' }).click();
   await expect(page.getByText('Saved the badge design.')).toBeVisible();
   expect(design).toMatchObject({
     flip: 'long-edge',
-    back: { text: 'Welcome to Vayuthon' },
+    back: { text: '' },
     artwork: { front: { mode: 'overlay', opacity: .32 }, back: { mode: 'template', opacity: 1 } },
-    logos: [{ kind: 'event', side: 'front', x: 55 }, { kind: 'sponsor', side: 'back' }],
+    themeId: 'emerald-honor',
+    textLayers: [{ side: 'back', text: 'Welcome to Vayuthon' }, { side: 'back', text: 'Badge {{serial}}', font: 'Georgia' }],
+    logos: [{ kind: 'event', side: 'front', x: 55 }, { kind: 'sponsor', side: 'back' }, { kind: 'signature', side: 'back' }],
   });
 
-  await page.getByRole('button', { name: 'Print batches' }).click();
-  await page.getByRole('button', { name: 'Print layout proof' }).click();
+  await printTools.getByRole('button', { name: 'Print / Save PDF proof' }).click();
   await expect.poll(() => page.evaluate(() => window.badgePrint?.sheets)).toEqual([['front', 8, 8], ['back', 132, 8]]);
   const proof = await page.evaluate(() => window.badgePrint);
-  expect(proof.loaded).toEqual([true, true, true, true]);
+  expect(proof.loaded).toEqual([true, true, true, true, true]);
   expect(proof.markup).toContain('Welcome to Vayuthon');
+  expect(proof.markup).toContain('Badge PREVIEW');
 
-  await page.getByRole('button', { name: 'Badge editor' }).click();
   await page.getByLabel('Duplex flip edge').selectOption('short-edge');
-  await page.getByRole('button', { name: 'Print batches' }).click();
-  await page.getByRole('button', { name: 'Print layout proof' }).click();
+  await printTools.getByRole('button', { name: 'Print / Save PDF proof' }).click();
   await expect.poll(() => page.evaluate(() => window.badgePrint?.sheets)).toEqual([['front', 8, 8], ['back', 8, 189]]);
+
+  design = { ...design, back: { ...design.back, text: 'Previously saved message' } };
+  await page.reload();
+  await page.getByRole('button', { name: 'Badge editor' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Layer', exact: true }).selectOption({ label: 'Saved back text' });
+  await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue('Previously saved message');
+
 });

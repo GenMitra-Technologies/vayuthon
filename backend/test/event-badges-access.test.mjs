@@ -47,6 +47,14 @@ test('badge design stores duplex options and accepts embedded raster logos only'
   const layout = {
     ...defaultBadgeLayout,
     flip: 'short-edge',
+    bleed: true,
+    gap: 12,
+    frame: '#17243a',
+    qrStyle: { ink: '#111111', paper: '#ffffff', caption: true },
+    textLayers: [{
+      id: '00000000-0000-4000-8000-000000000123', side: 'back', x: 10, y: 5,
+      size: 4, text: 'Badge {{serial}}', font: 'Georgia', width: 38, autoFit: true,
+    }],
     back: { ...defaultBadgeBack, text: 'Welcome' },
     artwork: { front: { source: raster, mode: 'template', ...badgeBackgroundRect.template } },
     logos: [{ kind: 'sponsor', side: 'back', name: 'Sponsor', source: raster, x: 10, y: 5, width: 25, height: 10 }],
@@ -58,4 +66,5 @@ test('badge design stores duplex options and accepts embedded raster logos only'
   assert.deepEqual(stored, layout);
   assert.equal((await save({ ...layout, logos: [{ ...layout.logos[0], source: 'data:image/svg+xml;base64,PHN2Zy8+' }] })).status, 400);
   assert.equal((await save({ ...layout, logos: [{ ...layout.logos[0], x: 99 }] })).status, 400);
+  assert.equal((await save({ ...layout, qrStyle: { ...layout.qrStyle, ink: '#ffffff' } })).status, 400);
 });

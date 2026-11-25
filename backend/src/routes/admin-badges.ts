@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { badgeDeskRoles, badgeLayoutError, badgeImageSourcePattern, badgeTokenPrefix, canManageBadgeAssignments, maxBadgeBackgroundSourceLength, maxBadgeLogos, maxBadgeLogoSourceLength } from '../../../shared/event-badges.ts';
+import { badgeDeskRoles, badgeLayoutError, badgeImageSourcePattern, badgeTokenPrefix, canManageBadgeAssignments, maxBadgeBackgroundSourceLength, maxBadgeLogos, maxBadgeLogoSourceLength, maxBadgeTextLayers } from '../../../shared/event-badges.ts';
 
 import { requireAuth } from '../middleware/auth.ts';
 
@@ -9,7 +9,15 @@ const uuid = z.string().uuid();
 const serial = z.number().int().positive().max(2147483647);
 const mm = (min: number, max: number) => z.number().finite().min(min).max(max);
 const color = z.string().regex(/^#[a-f\d]{6}$/i);
-const layer = z.object({ x: mm(0, 100), y: mm(0, 100), size: mm(2, 20), text: z.string().trim().min(1).max(80) });
+const position = z.object({ x: mm(0, 100), y: mm(0, 100), size: mm(2, 20) });
+const layer = position.extend({
+  text: z.string().trim().min(1).max(300),
+  font: z.enum(['Georgia', 'Arial', 'Times New Roman', 'Verdana', 'Trebuchet MS', 'Courier New']).optional(),
+  color: color.optional(), align: z.enum(['start', 'middle', 'end']).optional(),
+  width: mm(3, 300).optional(), height: mm(3, 300).optional(), rotation: mm(-180, 180).optional(),
+  letterSpacing: mm(-2, 10).optional(), lineHeight: mm(2, 30).optional(), opacity: mm(0, 1).optional(),
+  bold: z.boolean().optional(), italic: z.boolean().optional(), autoFit: z.boolean().optional(), hidden: z.boolean().optional(),
+});
 const background = z.object({
   source: z.string().max(maxBadgeBackgroundSourceLength).regex(badgeImageSourcePattern),
   mode: z.enum(['template', 'overlay']),
@@ -20,18 +28,24 @@ const layout = z.object({
   paperWidth: mm(35, 600), paperHeight: mm(35, 600),
   margin: mm(0, 50), gap: mm(0, 30), cropMarks: z.boolean(),
   ink: color, accent: color, background: color,
+  bleed: z.boolean().optional(), frame: color.optional(), themeId: z.string().max(50).optional(),
+  qrStyle: z.object({ ink: color, paper: color, caption: z.boolean() }).optional(),
+  textLayers: z.array(layer.extend({ id: uuid, side: z.enum(['front', 'back']) })).max(maxBadgeTextLayers)
+    .refine(layers => new Set(layers.map(layer => layer.id)).size === layers.length, 'Text layer IDs must be unique.').optional(),
+  layerOrder: z.array(z.enum(['title', 'name', 'team', 'affiliation'])).length(4)
+    .refine(order => new Set(order).size === order.length, 'Each built-in layer must appear once.').optional(),
   artwork: z.object({ front: background.optional(), back: background.optional() }).optional(),
   flip: z.enum(['long-edge', 'short-edge']).optional(),
   back: z.object({ text: z.string().max(300), ink: color, accent: color, background: color }).optional(),
   logos: z.array(z.object({
-    kind: z.enum(['event', 'sponsor']), side: z.enum(['front', 'back']),
+    kind: z.enum(['event', 'sponsor', 'signature']), opacity: mm(0, 1).optional(), side: z.enum(['front', 'back']),
     name: z.string().trim().min(1).max(80),
     source: z.string().max(maxBadgeLogoSourceLength).regex(badgeImageSourcePattern),
     x: mm(0, 100), y: mm(0, 100), width: mm(3, 300), height: mm(3, 300),
   })).max(maxBadgeLogos).optional(),
   layers: z.object({
     title: layer, name: layer, team: layer, affiliation: layer,
-    qr: layer.extend({ size: mm(18, 80), text: z.literal('') }),
+    qr: position.extend({ size: mm(18, 80), text: z.literal('') }),
   }),
 }).superRefine((value, ctx) => {
   const error = badgeLayoutError(value);

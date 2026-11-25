@@ -7,11 +7,29 @@ export const badgeLabels = {
 } as const;
 
 export type BadgeLayer = keyof typeof badgeLabels;
-export type BadgePosition = { x: number; y: number; size: number; text: string };
+export type BadgeTextStyle = {
+  font?: string;
+  color?: string;
+  align?: 'start' | 'middle' | 'end';
+  width?: number;
+  height?: number;
+  rotation?: number;
+  letterSpacing?: number;
+  lineHeight?: number;
+  opacity?: number;
+  bold?: boolean;
+  italic?: boolean;
+  autoFit?: boolean;
+  hidden?: boolean;
+};
+export type BadgePosition = BadgeTextStyle & { x: number; y: number; size: number; text: string };
+export type BadgeText = BadgePosition & { id: string; side: BadgeSide };
+export const maxBadgeTextLayers = 24;
 export type BadgeSide = 'front' | 'back';
 export type BadgeFlip = 'long-edge' | 'short-edge';
 export type BadgeLogo = {
-  kind: 'event' | 'sponsor';
+  kind: 'event' | 'sponsor' | 'signature';
+  opacity?: number;
   side: BadgeSide;
   name: string;
   source: string;
@@ -49,6 +67,12 @@ export type BadgeLayout = {
   margin: number;
   gap: number;
   cropMarks: boolean;
+  bleed?: boolean;
+  frame?: string;
+  themeId?: string;
+  qrStyle?: { ink: string; paper: string; caption: boolean };
+  textLayers?: BadgeText[];
+  layerOrder?: Exclude<BadgeLayer, 'qr'>[];
   ink: string;
   accent: string;
   background: string;
@@ -90,6 +114,14 @@ export function badgeSheet(layout: BadgeLayout) {
   return { columns, rows, perSheet: columns * rows };
 }
 
+function hasValidTextStyle(layer: BadgeTextStyle) {
+  const measures = [
+    [layer.width, 3, 300], [layer.height, 3, 300], [layer.rotation, -180, 180],
+    [layer.letterSpacing, -2, 10], [layer.lineHeight, 2, 30], [layer.opacity, 0, 1],
+  ] as const;
+  return measures.every(([value, min, max]) => value === undefined || (Number.isFinite(value) && value >= min && value <= max));
+}
+
 export function badgeLayoutError(layout: BadgeLayout) {
   const measures = [
     [layout.width, 35, 300], [layout.height, 35, 300],
@@ -103,10 +135,19 @@ export function badgeLayoutError(layout: BadgeLayout) {
     const { x, y, size, text } = layout.layers[key];
     const isQr = key === 'qr';
     if (![x, y, size].every(Number.isFinite) || x < 0 || x > 100 || y < 0 || y > 100
-      || size < (isQr ? 18 : 2) || size > (isQr ? 80 : 20) || (!isQr && !text.trim())) {
+      || size < (isQr ? 18 : 2) || size > (isQr ? 80 : 20) || (!isQr && (!text.trim() || !hasValidTextStyle(layout.layers[key])))) {
       return `Check the settings for ${badgeLabels[key]}.`;
     }
   }
+  for (const layer of layout.textLayers ?? []) {
+    if (![layer.x, layer.y, layer.size].every(Number.isFinite)
+      || layer.x < 0 || layer.x > 100 || layer.y < 0 || layer.y > 100
+      || layer.size < 2 || layer.size > 20 || !layer.text.trim() || !hasValidTextStyle(layer)) return 'Check the position and text of custom badge layers.';
+  }
+  if (layout.qrStyle && badgeQrContrast(layout.qrStyle.ink, layout.qrStyle.paper) < 4.5) {
+    return 'Choose a darker QR color and a lighter QR background for reliable scanning.';
+  }
+  if (layout.bleed && (layout.margin < 3 || layout.gap < 6)) return 'Use at least 3 mm sheet margins and 6 mm spacing for print bleed.';
   if (!badgeSheet(layout).perSheet) return 'The card does not fit on the selected sheet with these margins.';
   const qr = layout.layers.qr;
   const x = qr.x * layout.width / 100;
@@ -117,7 +158,8 @@ export function badgeLayoutError(layout: BadgeLayout) {
   }
   for (const logo of layout.logos ?? []) {
     if (![logo.x, logo.y, logo.width, logo.height].every(Number.isFinite)
-      || logo.x < 0 || logo.y < 0 || logo.width < 3 || logo.height < 3
+      || logo.x < 0 || logo.y < 0 || logo.width < 3 || logo.height < 3 || !logo.name.trim()
+      || (logo.opacity !== undefined && (!Number.isFinite(logo.opacity) || logo.opacity < 0 || logo.opacity > 1))
       || logo.x * layout.width / 100 + logo.width > layout.width + 1e-8
       || logo.y * layout.height / 100 + logo.height > layout.height + 1e-8) {
       return `Move or resize the logo for ${logo.name} so it fits on the badge.`;
@@ -144,4 +186,16 @@ export const badgeDeskRoles = ['volunteer', 'onboarder', 'coordinator', 'admin',
 
 export function canManageBadgeAssignments(role?: string) {
   return role === 'coordinator' || role === 'admin' || role === 'super_admin';
+}
+
+function luminance(hex: string) {
+  const linear = [1, 3, 5].map(index => {
+    const component = parseInt(hex.slice(index, index + 2), 16) / 255;
+    return component <= .04045 ? component / 12.92 : ((component + .055) / 1.055) ** 2.4;
+  });
+  return linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;
+}
+
+export function badgeQrContrast(ink: string, paper: string) {
+  return (luminance(paper) + .05) / (luminance(ink) + .05);
 }

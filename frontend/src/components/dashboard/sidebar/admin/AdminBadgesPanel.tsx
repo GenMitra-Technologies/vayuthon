@@ -107,7 +107,7 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
       {load === 'loading' && <p role="status">Loading badge layouts and batches…</p>}
       {load === 'failed' && <button type="button" className="btn-builder-white" onClick={() => void refresh()}>Retry loading</button>}
       {load === 'ready' && (tab === 'design'
-        ? <BadgeEditor layout={layout} onChange={setLayout} onSave={() => void save()} busy={busy} />
+        ? <BadgeEditor layout={layout} onChange={setLayout} onSave={() => void save()} onPrint={() => void print()} busy={busy} />
         : <>
           <form className="dashboard-panel badge-controls" onSubmit={event => { event.preventDefault(); void generate(); }}>
             <h3 className="dashboard-panel-title">Generate blank badges</h3>
@@ -120,7 +120,6 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
               <p>{layout.width} × {layout.height} mm cards · {layout.paperWidth} × {layout.paperHeight} mm sheets · {sheet.perSheet} cards per sheet · {layout.flip ? 'Front and back' : 'Front only'}</p>}
             <div className="badge-actions">
               <button className="btn-builder-orange" disabled={busy || !name.trim() || Boolean(layoutError)}>Generate batch</button>
-              <button type="button" className="btn-builder-white" disabled={busy || Boolean(layoutError)} onClick={() => void print()}>Print layout proof</button>
             </div>
           </form>
           <section className="dashboard-panel badge-controls">

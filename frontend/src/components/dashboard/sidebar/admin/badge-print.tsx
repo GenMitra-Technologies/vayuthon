@@ -2,17 +2,84 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import QRCode from 'qrcode';
 import {
   badgeLayers, badgeSerial, badgeSheet, badgeTokenPrefix,
-  defaultBadgeBack, type BadgeLayer, type BadgeLayout, type BadgeSide,
+  defaultBadgeBack, type BadgeLayer, type BadgeLayout, type BadgePosition, type BadgeSide,
 } from '../../../../../../shared/event-badges';
 
 export type PrintableBadge = { serial: number; token: string };
 export const sampleBadge: PrintableBadge = { serial: 0, token: '00000000-0000-4000-8000-000000000000' };
 
-function BadgeLogos({ layout, side }: { layout: BadgeLayout; side: BadgeSide }) {
-  return layout.logos?.map((logo, index) => logo.side === side && (
-    <image key={index} href={logo.source} x={layout.width * logo.x / 100}
-      y={layout.height * logo.y / 100} width={logo.width} height={logo.height} />
-  ));
+export type BadgeSelection = BadgeLayer | `text:${string}` | `image:${number}`;
+type LayerTools = {
+  selected?: BadgeSelection;
+  startDrag?: (key: BadgeSelection, event: React.PointerEvent<SVGElement>, resize?: boolean) => void;
+};
+
+function LayerOutline({ layer, selected, startDrag, x, y, width, height }: LayerTools & {
+  layer: BadgeSelection; x: number; y: number; width: number; height: number;
+}) {
+  if (!startDrag) return null;
+  return <>
+    <rect x={x} y={y} width={width} height={height} fill="transparent"
+      stroke={selected === layer ? '#f97316' : undefined} strokeWidth=".45" cursor="move"
+      onPointerDown={event => startDrag(layer, event)} />
+    {selected === layer && <rect x={x + width - 1.1} y={y + height - 1.1} width="2.2" height="2.2"
+      fill="#fff" stroke="#f97316" strokeWidth=".4" cursor="nwse-resize" aria-label="Resize selected badge layer"
+      onPointerDown={event => startDrag(layer, event, true)} />}
+  </>;
+}
+
+function BadgeLogos({ layout, side, ...tools }: LayerTools & { layout: BadgeLayout; side: BadgeSide }) {
+  return layout.logos?.map((logo, index) => {
+    if (logo.side !== side) return null;
+    const box = { x: layout.width * logo.x / 100, y: layout.height * logo.y / 100, width: logo.width, height: logo.height };
+    return <g key={index}>
+      <image href={logo.source} opacity={logo.opacity} {...box} />
+      <LayerOutline layer={`image:${index}`} {...box} {...tools} />
+    </g>;
+  });
+}
+
+function wrapBadgeText(text: string, limit: number) {
+  return text.split('\n').flatMap(paragraph => {
+    const lines: string[] = [];
+    while (paragraph.length > limit) {
+      const split = paragraph.lastIndexOf(' ', limit) > 0 ? paragraph.lastIndexOf(' ', limit) : limit;
+      lines.push(paragraph.slice(0, split));
+      paragraph = paragraph.slice(split).trimStart();
+    }
+    return [...lines, paragraph];
+  });
+}
+
+function TextLayer({ layout, layer, layerKey, ink, badge, fieldEnd, ...tools }: LayerTools & {
+  layout: BadgeLayout; layer: BadgePosition; layerKey: BadgeSelection; ink: string; badge: PrintableBadge; fieldEnd?: number;
+}) {
+  if (layer.hidden) return null;
+  const x = layout.width * layer.x / 100;
+  const y = layout.height * layer.y / 100;
+  const align = layer.align ?? 'start';
+  const naturalWidth = fieldEnd === undefined ? Math.max(3, layout.width - x - 3) : Math.max(1, fieldEnd - x);
+  const width = layer.width ?? naturalWidth;
+  const lineHeight = layer.lineHeight ?? layer.size * 1.25;
+  const left = align === 'middle' ? x - width / 2 : align === 'end' ? x - width : x;
+  const text = layer.text.replace(/\{\{\s*serial\s*\}\}/gi, badge.serial ? badgeSerial(badge.serial) : 'PREVIEW');
+  const wraps = layer.width !== undefined || layer.autoFit;
+  const lines = wraps ? wrapBadgeText(text, Math.max(1, Math.floor(width / Math.max(.5, layer.size * .58 + (layer.letterSpacing ?? 0))))) : [text];
+  const allottedHeight = layer.height ?? layer.size + (fieldEnd === undefined ? 2 : 5);
+  const height = layer.autoFit ? Math.max(allottedHeight, (lines.length - 1) * lineHeight + layer.size + 2) : allottedHeight;
+  const visibleLines = lines.slice(0, Math.max(1, 1 + Math.floor((height - layer.size) / lineHeight)));
+  return <g transform={layer.rotation ? `rotate(${layer.rotation} ${x} ${y})` : undefined}>
+    <g opacity={layer.opacity}>
+      <text x={x} y={y} fontSize={layer.size} fontFamily={layer.font} textAnchor={align}
+        fontWeight={layer.bold === false ? '400' : '700'} fontStyle={layer.italic ? 'italic' : undefined}
+        letterSpacing={layer.letterSpacing} fill={layer.color ?? ink}>
+        {visibleLines.length === 1 ? visibleLines[0] : visibleLines.map((line, index) =>
+          <tspan key={index} x={x} dy={index ? lineHeight : 0}>{line}</tspan>)}
+      </text>
+      {fieldEnd !== undefined && <line x1={left} x2={left + width} y1={y + 4} y2={y + 4} stroke={layer.color ?? ink} strokeWidth=".25" />}
+    </g>
+    <LayerOutline layer={layerKey} {...tools} x={left} y={y - layer.size} width={width} height={height} />
+  </g>;
 }
 
 function ImportedBadgeDesign({ layout, side }: { layout: BadgeLayout; side: BadgeSide }) {
@@ -24,26 +91,18 @@ function ImportedBadgeDesign({ layout, side }: { layout: BadgeLayout; side: Badg
     opacity={artwork.opacity} preserveAspectRatio={artwork.mode === 'template' ? 'xMidYMid slice' : 'xMidYMid meet'} />;
 }
 
-export function BadgeArtwork({ layout, badge, side = 'front', selected, startDrag }: {
+export function BadgeArtwork({ layout, badge, side = 'front', ...tools }: {
   layout: BadgeLayout;
   badge: PrintableBadge;
   side?: BadgeSide;
-  selected?: BadgeLayer;
-  startDrag?: (layer: BadgeLayer, event: React.PointerEvent<SVGGElement>) => void;
-}) {
+} & LayerTools) {
   const { width, height, ink, background, accent, layers } = layout;
+  const extraText = layout.textLayers?.filter(layer => layer.side === side).map(layer =>
+    <TextLayer key={layer.id} layout={layout} badge={badge} layer={layer} layerKey={`text:${layer.id}`} ink={side === 'front' ? ink : (layout.back ?? defaultBadgeBack).ink} {...tools} />);
+  const border = layout.frame && <rect x=".4" y=".4" width={width - .8} height={height - .8} rx=".4" stroke={layout.frame} strokeWidth=".8" fill="none" pointerEvents="none" />;
   if (side === 'back') {
     const back = layout.back ?? defaultBadgeBack;
-    const lines = back.text.split('\n').flatMap(line => {
-      const maxChars = Math.max(10, Math.floor((width - 10) / 1.7));
-      const wrapped: string[] = [];
-      while (line.length > maxChars) {
-        const split = Math.max(line.lastIndexOf(' ', maxChars), 0) || maxChars;
-        wrapped.push(line.slice(0, split));
-        line = line.slice(split).trimStart();
-      }
-      return [...wrapped, line];
-    });
+    const lines = wrapBadgeText(back.text, Math.max(10, Math.floor((width - 10) / 1.7)));
     const lineHeight = Math.min(4.4, (height - 8) / lines.length);
     return <>
       <rect width={width} height={height} fill={back.background} />
@@ -53,7 +112,9 @@ export function BadgeArtwork({ layout, badge, side = 'front', selected, startDra
         fontSize={lineHeight * 3 / 4.4} fill={back.ink} textAnchor="middle">
         {lines.map((line, index) => <tspan key={index} x={width / 2} dy={index ? lineHeight : 0}>{line}</tspan>)}
       </text>
-      <BadgeLogos layout={layout} side="back" />
+      <BadgeLogos layout={layout} side="back" {...tools} />
+      {extraText}
+      {border}
     </>;
   }
   const qr = QRCode.create(badgeTokenPrefix + badge.token, { errorCorrectionLevel: 'M' }).modules;
@@ -73,42 +134,28 @@ export function BadgeArtwork({ layout, badge, side = 'front', selected, startDra
     <rect width={width} height={height} fill={background} />
     <rect width={width} height={2} fill={accent} />
     <ImportedBadgeDesign layout={layout} side="front" />
-    <BadgeLogos layout={layout} side="front" />
-    {badgeLayers.map(key => {
-      const layer = layers[key];
-      const x = width * layer.x / 100;
-      const y = height * layer.y / 100;
-      const isField = key !== 'title' && key !== 'qr';
-      const end = Math.max(x + 1, fieldEnd);
-      return <g key={key} onPointerDown={startDrag ? event => startDrag(key, event) : undefined} style={{ cursor: startDrag ? 'move' : undefined }}>
-        {key === 'qr' ? <>
-          <g transform={`translate(${qrX - qrSize / 2} ${qrY - qrSize / 2}) scale(${qrSize / qrUnits})`}>
-            <rect width={qrUnits} height={qrUnits} fill="#fff" />
-            <path d={path.join('')} fill="#000" shapeRendering="crispEdges" />
-          </g>
-          <text x={qrX} y={qrY + qrSize / 2 + 4} textAnchor="middle" fontSize="2.8" fill={ink}>{badge.serial ? badgeSerial(badge.serial) : 'PREVIEW'}</text>
-        </> : <>
-          {startDrag && <rect x={x - 1} y={y - layer.size} width={Math.max(1, (isField ? end : width - 3) - x + 1)} height={layer.size + (isField ? 5 : 2)} fill="transparent" />}
-          <text x={x} y={y} fontSize={layer.size} fontWeight="700" fill={ink}>{layer.text}</text>
-          {isField && <line x1={x} x2={end} y1={y + 4} y2={y + 4} stroke={ink} strokeWidth=".25" />}
-        </>}
-        {selected === key && <rect
-          x={key === 'qr' ? qrX - qrSize / 2 : x - 1}
-          y={key === 'qr' ? qrY - qrSize / 2 : y - layer.size}
-          width={key === 'qr' ? qrSize : Math.max(1, (isField ? end : width - 3) - x + 1)}
-          height={key === 'qr' ? qrSize + 5 : layer.size + (isField ? 5 : 2)}
-          fill="none" stroke="#2563eb" strokeWidth=".45" strokeDasharray="1 1" pointerEvents="none"
-        />}
-      </g>;
-    })}
+    <BadgeLogos layout={layout} side="front" {...tools} />
+    {(layout.layerOrder ?? badgeLayers.filter(key => key !== 'qr')).map(key =>
+      <TextLayer key={key} layout={layout} badge={badge} layer={layers[key]} layerKey={key} ink={ink}
+        fieldEnd={key !== 'title' ? fieldEnd : undefined} {...tools} />)}
+    {extraText}
+    <g transform={`translate(${qrX - qrSize / 2} ${qrY - qrSize / 2}) scale(${qrSize / qrUnits})`}>
+      <rect width={qrUnits} height={qrUnits} fill={layout.qrStyle?.paper ?? '#ffffff'} />
+      <path d={path.join('')} fill={layout.qrStyle?.ink ?? '#000000'} shapeRendering="crispEdges" />
+    </g>
+    {layout.qrStyle?.caption !== false && <text x={qrX} y={qrY + qrSize / 2 + 4} textAnchor="middle" fontSize="2.8" fill={ink}>
+      {badge.serial ? badgeSerial(badge.serial) : 'PREVIEW'}
+    </text>}
+    <LayerOutline layer="qr" {...tools} x={qrX - qrSize / 2} y={qrY - qrSize / 2} width={qrSize} height={qrSize} />
+    {border}
   </>;
 }
 
-function CropMarks({ x, y, width, height, length }: { x: number; y: number; width: number; height: number; length: number }) {
+function CropMarks({ x, y, width, height, length, inset = 0 }: { x: number; y: number; width: number; height: number; length: number; inset?: number }) {
   const path = [-1, 1].flatMap(horizontal => [-1, 1].map(vertical => {
     const cornerX = horizontal < 0 ? x : x + width;
     const cornerY = vertical < 0 ? y : y + height;
-    return `M${cornerX + horizontal * length} ${cornerY}h${-horizontal * length}M${cornerX} ${cornerY + vertical * length}v${-vertical * length}`;
+    return `M${cornerX + horizontal * length} ${cornerY}h${-horizontal * (length - inset)}M${cornerX} ${cornerY + vertical * length}v${-vertical * (length - inset)}`;
   })).join('');
   return <path d={path} fill="none" stroke="#444" strokeWidth=".18" />;
 }
@@ -116,7 +163,7 @@ function CropMarks({ x, y, width, height, length }: { x: number; y: number; widt
 function PrintSheets({ layout, cards }: { layout: BadgeLayout; cards: PrintableBadge[] }) {
   const { columns, perSheet } = badgeSheet(layout);
   const { width, height, paperWidth, paperHeight, margin, gap, cropMarks } = layout;
-  const markLength = Math.min(3, margin, gap / 2);
+  const markLength = Math.min(layout.bleed ? 6 : 3, margin, gap / 2);
   const sides: BadgeSide[] = layout.flip ? ['front', 'back'] : ['front'];
   const mirrorColumns = (layout.flip !== 'short-edge') === (paperHeight >= paperWidth);
   return Array.from({ length: Math.ceil(cards.length / perSheet) }, (_, page) =>
@@ -128,12 +175,14 @@ function PrintSheets({ layout, cards }: { layout: BadgeLayout; cards: PrintableB
           const x = side === 'back' && mirrorColumns ? paperWidth - frontX - width : frontX;
           const y = side === 'back' && !mirrorColumns ? paperHeight - frontY - height : frontY;
           return <g key={badge.serial}>
+            {layout.bleed && <rect x={x - 3} y={y - 3} width={width + 6} height={height + 6}
+              fill={layout.frame ?? (side === 'back' ? layout.back?.background ?? defaultBadgeBack.background : layout.background)} />}
             <svg x={x} y={y} width={width} height={height} viewBox={`0 0 ${width} ${height}`} overflow="hidden">
               <BadgeArtwork layout={layout} badge={badge} side={side} />
             </svg>
-            {cropMarks && (markLength > 0
-              ? <CropMarks x={x} y={y} width={width} height={height} length={markLength} />
-              : <rect x={x} y={y} width={width} height={height} fill="none" stroke="#444" strokeWidth=".18" />)}
+            {cropMarks && (markLength > (layout.bleed ? 3 : 0)
+              ? <CropMarks x={x} y={y} width={width} height={height} length={markLength} inset={layout.bleed ? 3 : 0} />
+              : layout.bleed ? null : <rect x={x} y={y} width={width} height={height} fill="none" stroke="#444" strokeWidth=".18" />)}
           </g>;
         })}
       </svg>

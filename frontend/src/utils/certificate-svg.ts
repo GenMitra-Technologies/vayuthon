@@ -141,17 +141,27 @@ function prepareCertificateExport(svg: string, template: CertificateTemplate | u
   ].map(d => `<path d="${d}" stroke="#111827" stroke-width="1" fill="none"/>`).join('') : '';
   const inner = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
   const prepared = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${viewX} ${viewY} ${viewWidth} ${viewHeight}" role="img"><rect x="${viewX}" y="${viewY}" width="${viewWidth}" height="${viewHeight}" fill="#ffffff"/>${bleedRect}<g>${inner}</g>${marks}</svg>`;
-  if (options.colorMode !== 'cmyk') return prepared;
-  return prepared.replace(/\b(fill|stroke|stop-color|flood-color|lighting-color|color)="(#[0-9a-f]{6})"/gi, (_match, property: string, hex: string) => {
-    const red = parseInt(hex.slice(1, 3), 16) / 255;
-    const green = parseInt(hex.slice(3, 5), 16) / 255;
-    const blue = parseInt(hex.slice(5, 7), 16) / 255;
-    const black = 1 - Math.max(red, green, blue);
-    const cyan = black === 1 ? 0 : (1 - red - black) / (1 - black);
-    const magenta = black === 1 ? 0 : (1 - green - black) / (1 - black);
-    const yellow = black === 1 ? 0 : (1 - blue - black) / (1 - black);
-    const deviceColor = `device-cmyk(${[cyan, magenta, yellow, black].map(value => Math.max(0, Math.min(1, value)).toFixed(4)).join(' ')})`;
-    return `${property}="${hex}" style="${property}:${deviceColor}"`;
+  return options.colorMode === 'cmyk' ? svgWithCmykColors(prepared) : prepared;
+}
+
+export function svgWithCmykColors(svg: string) {
+  return svg.replace(/<[a-z][^<>]*>/gi, tag => {
+    const declarations: string[] = [];
+    for (const [, property, hex] of tag.matchAll(/\b(fill|stroke|stop-color|flood-color|lighting-color|color)="(#[0-9a-f]{6})"/gi)) {
+      const red = parseInt(hex.slice(1, 3), 16) / 255;
+      const green = parseInt(hex.slice(3, 5), 16) / 255;
+      const blue = parseInt(hex.slice(5, 7), 16) / 255;
+      const black = 1 - Math.max(red, green, blue);
+      const cyan = black === 1 ? 0 : (1 - red - black) / (1 - black);
+      const magenta = black === 1 ? 0 : (1 - green - black) / (1 - black);
+      const yellow = black === 1 ? 0 : (1 - blue - black) / (1 - black);
+      const deviceColor = `device-cmyk(${[cyan, magenta, yellow, black].map(value => Math.max(0, Math.min(1, value)).toFixed(4)).join(' ')})`;
+      declarations.push(`${property}:${deviceColor}`);
+    }
+    if (!declarations.length) return tag;
+    const styles = declarations.join(';');
+    if (/\sstyle="/i.test(tag)) return tag.replace(/(\sstyle=")([^"]*)"/i, `$1$2;${styles}"`);
+    return tag.replace(/(\s*\/?>)$/, ` style="${styles}"$1`);
   });
 }
 
