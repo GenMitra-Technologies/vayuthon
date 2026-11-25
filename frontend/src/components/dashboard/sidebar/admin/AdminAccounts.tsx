@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import ActionDialog from '../../ActionDialog';
 import StaffRoleGrants from '../StaffRoleGrants';
 import { roleColors } from './admin-record-colors';
 import type { SquadRegistration } from './admin-roster-types';
@@ -22,7 +23,7 @@ interface AdminAccountsProps {
   isSuperAdmin: boolean;
   apiBase: string;
   token?: string | null;
-  onRoleChange: (userId: string, newRole: string) => void;
+  onRoleChange: (userId: string, newRole: string) => Promise<void>;
   onRefresh?: () => void;
 }
 
@@ -50,6 +51,8 @@ function AccountDirectory({
   const [staffCoordinatorWorkstream, setStaffCoordinatorWorkstream] = useState<'operations' | 'content' | 'both'>('operations');
   const [addingStaff, setAddingStaff] = useState(false);
   const [addStaffOpen, setAddStaffOpen] = useState(false);
+  const [savingRole, setSavingRole] = useState(false);
+  const [dialogError, setDialogError] = useState('');
 
   useEffect(() => {
     if (!openUserRoleMenu) return;
@@ -69,15 +72,6 @@ function AccountDirectory({
       window.removeEventListener('scroll', closeOnScroll, true);
     };
   }, [openUserRoleMenu]);
-
-  useEffect(() => {
-    if (!addStaffOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !addingStaff) setAddStaffOpen(false);
-    };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [addStaffOpen, addingStaff]);
 
   const toggleUserRoleMenu = (event: React.MouseEvent<HTMLButtonElement>, userId: string) => {
     if (openUserRoleMenu === userId) { setOpenUserRoleMenu(null); return; }
@@ -147,7 +141,12 @@ function AccountDirectory({
 
   const handleAddStaff = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!token) return;
+    if (addingStaff) return;
+    if (!token) {
+      setDialogError('Your session has expired.');
+      return;
+    }
+    setDialogError('');
     setAddingStaff(true);
     try {
       const res = await fetch(`${apiBase}/api/admin/staff`, {
@@ -161,9 +160,24 @@ function AccountDirectory({
       setAddStaffOpen(false);
       onRefresh?.();
     } catch (error: any) {
-      alert(error.message || 'Unable to add staff account.');
+      setDialogError(error.message || 'Unable to add staff account.');
     } finally {
       setAddingStaff(false);
+    }
+  };
+
+  const saveRole = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!roleDialogUser || savingRole || roleDialogSelection === roleDialogUser.role) return;
+    setDialogError('');
+    setSavingRole(true);
+    try {
+      await onRoleChange(roleDialogUser.id, roleDialogSelection);
+      setRoleDialogUser(null);
+    } catch (error) {
+      setDialogError(error instanceof Error ? error.message : 'Unable to change role.');
+    } finally {
+      setSavingRole(false);
     }
   };
 
@@ -183,7 +197,7 @@ function AccountDirectory({
           flexWrap: 'wrap',
           gap: '8px',
         }}>
-          <button type="button" aria-haspopup="dialog" onClick={() => setAddStaffOpen(true)} className="btn-builder">Add account</button>
+          <button type="button" aria-haspopup="dialog" onClick={() => { setDialogError(''); setAddStaffOpen(true); }} className="btn-builder">Add account</button>
           <div style={{ display: 'flex', flex: '1 1 300px' }}>
             <input
               type="text"
@@ -354,13 +368,21 @@ function AccountDirectory({
       <div className="admin-user-role-menu" role="menu" aria-label="User actions" style={{ position: 'fixed', top: userRoleMenuPosition.top, left: userRoleMenuPosition.left }}>
         <button type="button" role="menuitem" onClick={() => {
           const user = adminUsers.find((candidate) => candidate.id === openUserRoleMenu);
-          if (user) { setRoleDialogUser(user); setRoleDialogSelection(user.role); }
+          if (user) {
+            userActionsTrigger.current?.focus();
+            setDialogError('');
+            setRoleDialogUser(user);
+            setRoleDialogSelection(user.role);
+          }
           setOpenUserRoleMenu(null);
         }}><span>Change role</span><span aria-hidden="true">›</span></button>
         {token && adminUsers.some((user) => user.id === openUserRoleMenu && user.email && !['admin', 'super_admin'].includes(user.role)) && (
           <button type="button" role="menuitem" onClick={() => {
             const user = adminUsers.find((candidate) => candidate.id === openUserRoleMenu);
-            if (user) setStaffGrantTarget({ id: user.id, email: user.email });
+            if (user) {
+              userActionsTrigger.current?.focus();
+              setStaffGrantTarget({ id: user.id, email: user.email });
+            }
             setOpenUserRoleMenu(null);
           }}><span>Additional staff access</span><span aria-hidden="true">›</span></button>
         )}
@@ -372,26 +394,41 @@ function AccountDirectory({
       <StaffRoleGrants token={token} target={staffGrantTarget} onClose={() => { setStaffGrantTarget(null); userActionsTrigger.current?.focus(); }} />
     )}
 
-    {roleDialogUser && <div className="admin-role-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setRoleDialogUser(null); }}>
-      <section className="admin-role-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-role-dialog-title">
-        <div className="admin-role-dialog-head"><div><span>// ACCOUNT PERMISSIONS</span><h2 id="admin-role-dialog-title">Change user role</h2><p>Choose the access level for <strong>{roleDialogUser.fullName}</strong>.</p></div><button type="button" aria-label="Close dialog" onClick={() => setRoleDialogUser(null)}>×</button></div>
-        <label className="admin-role-dialog-field">Role<select autoFocus value={roleDialogSelection} onChange={(event) => setRoleDialogSelection(event.target.value)}>
-          {(['participant', 'captain', 'judge', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'admin', 'super_admin'] as const).map((role) => <option key={role} value={role}>{role.replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</option>)}
-        </select></label>
-        <div className="admin-role-dialog-current">Current role: <strong>{String(roleDialogUser.role || '').replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</strong></div>
-        <div className="admin-role-dialog-actions"><button type="button" className="btn-builder-white" onClick={() => setRoleDialogUser(null)}>Cancel</button><button type="button" className="btn-builder" disabled={!roleDialogSelection || roleDialogSelection === roleDialogUser.role} onClick={() => { onRoleChange(roleDialogUser.id, roleDialogSelection); setRoleDialogUser(null); }}>Save role</button></div>
-      </section>
-    </div>}
-
-    {addStaffOpen && typeof document !== 'undefined' && createPortal(
-      <div className="admin-role-dialog-backdrop" onMouseDown={(event) => { if (!addingStaff && event.target === event.currentTarget) setAddStaffOpen(false); }}>
-        <section className="admin-role-dialog admin-add-account-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-add-account-title">
-          <div className="admin-role-dialog-head">
-            <div><span>// USER MANAGEMENT</span><h2 id="admin-add-account-title">Create an account</h2><p>Add a participant or staff member and assign their portal role.</p></div>
-            <button type="button" aria-label="Close dialog" disabled={addingStaff} onClick={() => setAddStaffOpen(false)}>×</button>
+    {roleDialogUser && (
+      <ActionDialog
+        title="Change user role"
+        description={<>Choose the access level for <strong>{roleDialogUser.fullName}</strong>.</>}
+        maxWidth="440px"
+        busy={savingRole}
+        onClose={() => setRoleDialogUser(null)}
+      >
+        {dialogError && <p className="dashboard-alert" role="alert">{dialogError}</p>}
+        <form className="dashboard-form" onSubmit={saveRole}>
+          <label className="dashboard-field">Role
+            <select className="dashboard-control" data-dialog-initial-focus value={roleDialogSelection} onChange={(event) => setRoleDialogSelection(event.target.value)}>
+              {(['participant', 'captain', 'judge', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'admin', 'super_admin'] as const).map((role) => <option key={role} value={role}>{role.replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</option>)}
+            </select>
+          </label>
+          <p className="dashboard-panel-copy">Current role: <strong>{String(roleDialogUser.role || '').replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</strong></p>
+          <div className="dashboard-form-actions">
+            <button type="button" className="btn-builder-white" disabled={savingRole} onClick={() => setRoleDialogUser(null)}>Cancel</button>
+            <button type="submit" className="btn-builder-orange" disabled={savingRole || !roleDialogSelection || roleDialogSelection === roleDialogUser.role}>{savingRole ? 'Saving role…' : 'Save role'}</button>
           </div>
+        </form>
+      </ActionDialog>
+    )}
+
+    {addStaffOpen && (
+      <ActionDialog
+        title="Create an account"
+        description="Add a participant or staff member and assign their portal role."
+        maxWidth="520px"
+        busy={addingStaff}
+        onClose={() => setAddStaffOpen(false)}
+      >
+        {dialogError && <p className="dashboard-alert" role="alert">{dialogError}</p>}
           <form onSubmit={handleAddStaff} className="admin-add-account-form">
-            <label className="admin-role-dialog-field">Full name<input autoFocus maxLength={100} minLength={2} required value={staffName} onChange={(event) => setStaffName(event.target.value)} placeholder="Enter full name" /></label>
+            <label className="admin-role-dialog-field">Full name<input data-dialog-initial-focus maxLength={100} minLength={2} required value={staffName} onChange={(event) => setStaffName(event.target.value)} placeholder="Enter full name" /></label>
             <label className="admin-role-dialog-field">Email address<input maxLength={150} required type="email" value={staffEmail} onChange={(event) => setStaffEmail(event.target.value)} placeholder="name@example.com" /></label>
             <label className="admin-role-dialog-field">Temporary password<input maxLength={100} required minLength={8} type="password" value={staffPassword} onChange={(event) => setStaffPassword(event.target.value)} placeholder="At least 8 characters" /></label>
             <label className="admin-role-dialog-field">Portal role<select value={staffRole} onChange={(event) => setStaffRole(event.target.value as typeof staffRole)}>
@@ -400,9 +437,7 @@ function AccountDirectory({
             {staffRole === 'coordinator' && <label className="admin-role-dialog-field">Coordinator access<select value={staffCoordinatorWorkstream} onChange={(event) => setStaffCoordinatorWorkstream(event.target.value as typeof staffCoordinatorWorkstream)}><option value="operations">Operations</option><option value="content">Content</option><option value="both">Operations + content</option></select></label>}
             <div className="admin-role-dialog-actions"><button type="button" className="btn-builder-white" disabled={addingStaff} onClick={() => setAddStaffOpen(false)}>Cancel</button><button type="submit" className="btn-builder" disabled={addingStaff}>{addingStaff ? 'Creating account…' : 'Create account'}</button></div>
           </form>
-        </section>
-      </div>,
-      document.body,
+      </ActionDialog>
     )}
     </>
   );

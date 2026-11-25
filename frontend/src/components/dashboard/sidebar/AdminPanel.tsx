@@ -42,7 +42,7 @@ interface AdminPanelProps {
   totalUserCount?: number;
   dataStatus: 'loading' | 'ready' | 'error';
   userRole?: AuthUser['role'];
-  onRoleChange: (userId: string, newRole: string) => void;
+  onRoleChange: (userId: string, newRole: string) => Promise<void>;
   onRefresh?: () => void;
   onTableSaved: (teamId: string, tableNumber: string | null) => void;
   token?: string | null;
@@ -76,7 +76,8 @@ export default function AdminPanel({
   const rosterView = activeSubView === 'squads' || activeSubView === 'seating' ? activeSubView : null;
   const [adminPath, adminQuery] = adminHash.split('?');
   const selectedTab = adminPath === `#admin/${activeSubView}` ? new URLSearchParams(adminQuery).get('tab') : null;
-  const showIncidentQueue = activeSubView === 'complaints' && selectedTab === 'incidents';
+  const showIncidentQueue = selectedTab === 'incidents';
+  const showCoordinatorActions = selectedTab === 'actions';
   const linkedSquadId = adminPath === `#admin/${activeSubView}`
     ? new URLSearchParams(adminQuery).get('squad')
     : null;
@@ -495,12 +496,13 @@ export default function AdminPanel({
       {activeSubView === 'complaints' && (
         <div className="dashboard-workspace">
           <nav className="admin-workspace-toolbar" aria-label="Complaints and incidents">
-            <a className={!showIncidentQueue ? 'btn-builder' : 'btn-builder-white'} aria-current={!showIncidentQueue ? 'page' : undefined} href="#admin/complaints">Squad complaints</a>
+            <a className={!showIncidentQueue && !showCoordinatorActions ? 'btn-builder' : 'btn-builder-white'} aria-current={!showIncidentQueue && !showCoordinatorActions ? 'page' : undefined} href="#admin/complaints">Squad complaints</a>
             <a className={showIncidentQueue ? 'btn-builder' : 'btn-builder-white'} aria-current={showIncidentQueue ? 'page' : undefined} href="#admin/complaints?tab=incidents">Coordinator incidents</a>
+            <a className={showCoordinatorActions ? 'btn-builder' : 'btn-builder-white'} aria-current={showCoordinatorActions ? 'page' : undefined} href="#admin/complaints?tab=actions">Coordinator action log</a>
           </nav>
           {showIncidentQueue
             ? <AdminIncidentQueue apiBase={apiBase} token={token || ''} />
-            : <AdminComplaintsPanel apiBase={apiBase} token={token || ''} />}
+            : <AdminComplaintsPanel apiBase={apiBase} token={token || ''} view={showCoordinatorActions ? 'actions' : 'complaints'} />}
         </div>
       )}
 

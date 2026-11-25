@@ -29,7 +29,14 @@ test('admin finance links open standalone pages and preserve the payment setting
 
   await page.getByRole('button', { name: 'Coupons', exact: true }).click();
   await expect(page).toHaveURL(/#admin\/coupons$/);
-  await expect(page.getByRole('heading', { name: 'Issue a squad coupon' })).toBeVisible();
+  const issueCoupon = page.getByRole('button', { name: 'Issue coupon' });
+  await expect(page.getByRole('heading', { name: 'Coupon list' })).toBeVisible();
+  await issueCoupon.click();
+  const couponDialog = page.getByRole('dialog', { name: 'Issue a squad coupon' });
+  await expect(couponDialog.getByRole('textbox', { name: 'Coupon code' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(couponDialog).toHaveCount(0);
+  await expect(issueCoupon).toBeFocused();
   await expect(page.getByRole('button', { name: 'Portal checkout' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Plan Upgrades', exact: true }).click();
@@ -37,7 +44,38 @@ test('admin finance links open standalone pages and preserve the payment setting
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Plan Upgrades', exact: true })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Issue a squad coupon' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coupon list' })).toBeVisible();
+});
+
+test('coupon issuance keeps the draft on error and refreshes the queue after retry', async ({ page }) => {
+  let attempts = 0;
+  const coupon = { id: 'coupon', code: 'VAYU100', discount_type: 'fixed', discount_value: 100, eligibility: 'anyone', is_active: true };
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/coupons' && route.request().method() === 'POST') {
+      expect(route.request().postDataJSON()).toMatchObject({ code: 'VAYU100', discount_value: 100 });
+      attempts += 1;
+      return attempts === 1
+        ? route.fulfill({ status: 503, json: { error: 'Coupon service unavailable.' } })
+        : route.fulfill({ json: { coupon } });
+    }
+    return route.fulfill({ json: { success: true, coupons: attempts > 1 ? [coupon] : [] } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/coupons`);
+  const issueCoupon = page.getByRole('button', { name: 'Issue coupon' });
+  await issueCoupon.click();
+  const dialog = page.getByRole('dialog', { name: 'Issue a squad coupon' });
+  const code = dialog.getByRole('textbox', { name: 'Coupon code' });
+  await code.fill('vayu100');
+  await dialog.getByRole('spinbutton', { name: 'Discount value' }).fill('100');
+  await dialog.getByRole('button', { name: 'Create coupon' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Coupon service unavailable.');
+  await expect(code).toHaveValue('VAYU100');
+  await dialog.getByRole('button', { name: 'Create coupon' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(issueCoupon).toBeFocused();
+  await expect(page.getByText('VAYU100', { exact: true })).toBeVisible();
 });
 
 test('college administration and rankings have separate admin destinations', async ({ page }) => {
@@ -59,6 +97,11 @@ test('college administration and rankings have separate admin destinations', asy
   await expect(page.getByRole('heading', { name: 'College Rankings', exact: true })).toBeVisible();
   const rankings = page.getByRole('tablist', { name: 'College ranking sections' });
   await expect(rankings.getByRole('tab', { name: 'Internal Rankings', selected: true })).toBeVisible();
+  const rankingScroll = page.getByRole('region', { name: 'Internal college rankings' });
+  await expect(rankingScroll.getByRole('table', { name: 'Internal college rankings' })).toBeVisible();
+  await rankingScroll.focus();
+  await expect(rankingScroll).toBeFocused();
+  expect(await rankingScroll.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   await expect(rankings.getByRole('tab', { name: 'Awards & Coverage' })).toBeVisible();
   await expect(rankings.getByRole('tab', { name: 'Scoring & Spotlight' })).toBeVisible();
   await expect(rankings.getByRole('tab', { name: 'Audit Log' })).toBeVisible();
@@ -86,6 +129,38 @@ test('college administration and rankings have separate admin destinations', asy
   await expect(rankings).toHaveCount(0);
   await page.goBack();
   await expect(rankings.getByRole('tab', { name: 'Internal Rankings', selected: true })).toBeVisible();
+});
+
+test('visitor and presentation tables retain their records on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/visitors') {
+      return route.fulfill({ json: { success: true, visitors: [{
+        id: 'visitor', fullName: 'Example Visitor', fee: 100, paymentStatus: 'paid', paymentMethod: 'upi',
+        paymentReference: 'TEST-REFERENCE', checkedInAt: '2026-11-25T10:00:00Z',
+      }] } });
+    }
+    if (url.pathname === '/api/admin/presentation/master-scoresheet') {
+      return route.fulfill({ json: { masterSheet: [{
+        teamId: 'team', teamName: 'Example Squad',
+        juryMetrics: { evaluationsCount: 1, averageTotal: 80 },
+        peerMetrics: { ballotCount: 2, averageScore: 9 },
+      }] } });
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/visitors`);
+  const visitors = page.getByRole('region', { name: 'Visitor register' });
+  await expect(visitors.getByRole('row', { name: /Example Visitor.*Paid.*UPI.*TEST-REFERENCE/ })).toBeVisible();
+  expect(await visitors.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+
+  await page.goto(`${origin}/dashboard/#admin/presentation`);
+  await page.getByRole('tab', { name: 'Master Scoresheet' }).click();
+  const scoresheet = page.getByRole('region', { name: 'Jury and peer scoresheet' });
+  await expect(scoresheet.getByRole('row', { name: /Example Squad.*80 \/ 100.*9 \/ 10/ })).toBeVisible();
+  expect(await scoresheet.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 });
 
 test('certificates use published judging results and issue independently of stage presentations', async ({ page }) => {
@@ -163,6 +238,11 @@ test('coordinator incidents live with complaints and keep their own status workf
 
   await page.getByRole('link', { name: 'Squad complaints' }).click();
   await expect(page).toHaveURL(/#admin\/complaints$/);
+  await expect(page.getByRole('heading', { name: 'Squad Complaints & Coordinator Actions' })).toBeVisible();
+  await page.getByRole('link', { name: 'Coordinator action log' }).click();
+  await expect(page).toHaveURL(/#admin\/complaints\?tab=actions$/);
+  await expect(page.getByRole('heading', { name: 'Coordinator Disciplinary Actions & Warnings Log' })).toBeVisible();
+  await page.goBack();
   await expect(page.getByRole('heading', { name: 'Squad Complaints & Coordinator Actions' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Incident queue' })).toBeVisible();

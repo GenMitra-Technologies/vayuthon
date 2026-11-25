@@ -486,22 +486,25 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
             }}
           />
         ) : (
-          <RegisterForm
-            fullName={fullName}
-            setFullName={setFullName}
-            email={email}
-            setEmail={setEmail}
-            password={password}
-            setPassword={setPassword}
-            phone={phone}
-            setPhone={setPhone}
-            role={role}
-            setRole={setRole}
-            consents={consents}
-            setConsents={setConsents}
-            loading={loading}
-            onSubmit={handleRegister}
-          />
+          <>
+            <p className="auth-registration-note">Registering a squad? <a href="/register/">Start squad registration</a>.</p>
+            <RegisterForm
+              fullName={fullName}
+              setFullName={setFullName}
+              email={email}
+              setEmail={setEmail}
+              password={password}
+              setPassword={setPassword}
+              phone={phone}
+              setPhone={setPhone}
+              role={role}
+              setRole={setRole}
+              consents={consents}
+              setConsents={setConsents}
+              loading={loading}
+              onSubmit={handleRegister}
+            />
+          </>
         )}
       </div>
     </div>

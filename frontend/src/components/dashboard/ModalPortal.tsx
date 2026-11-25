@@ -7,6 +7,7 @@ export interface ModalPortalProps {
   children: React.ReactNode;
   maxWidth?: string;
   ariaLabel?: string;
+  labelledBy?: string;
 }
 
 export default function ModalPortal({
@@ -15,6 +16,7 @@ export default function ModalPortal({
   children,
   maxWidth = '640px',
   ariaLabel,
+  labelledBy,
 }: ModalPortalProps) {
   const [mounted, setMounted] = useState(false);
 
@@ -29,6 +31,7 @@ export default function ModalPortal({
     if (!mounted || !isOpen || !dialog) return;
     const opener = document.activeElement;
     dialog.showModal();
+    dialog.querySelector<HTMLElement>('[data-dialog-initial-focus]')?.focus({ preventScroll: true });
     return () => {
       dialog.close();
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
@@ -41,6 +44,7 @@ export default function ModalPortal({
     <dialog
       ref={dialogRef}
       aria-label={ariaLabel}
+      aria-labelledby={labelledBy}
       className="dashboard-modal"
       onCancel={(event) => {
         event.preventDefault();

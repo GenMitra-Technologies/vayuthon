@@ -1,3 +1,4 @@
+import CollegePageHeader from './CollegePageHeader';
 import { resolveApiBase } from '../../utils/api-base';
 import CollegePagination from './CollegePagination';
 import { useEffect, useState } from 'react';
@@ -49,12 +50,11 @@ export default function PartnerCollegeDirectory() {
   const currentPage = Math.min(page, Math.max(1, Math.ceil(visible.length / 10)));
   const pageColleges = visible.slice((currentPage - 1) * 10, currentPage * 10);
   return <div className="college-directory">
-    <header className="directory-hero">
-      <div className="directory-kicker">// THE CAMPUS COMMUNITY</div>
-      <h1>Our Partner <span>Colleges.</span></h1>
-      <p>The institutions bringing student builders together for VAYUTHON 2026. Every campus, one community.</p>
-      <div className="directory-hero-links"><a href="/leaderboard/" className="btn-builder-white">Campus Spotlight →</a><a href="/partner-colleges/" className="btn-builder-orange">Become a Partner →</a></div>
-    </header>
+    <CollegePageHeader
+      current="/colleges/"
+      title="Our Partner Colleges."
+      description="The institutions bringing student builders together for VAYUTHON 2026."
+    />
     <section className="directory-panel" aria-label="Partner college directory">
       <div className="directory-toolbar"><div><h2>College Directory</h2><p>{status === 'ready' ? `${colleges.length} approved ${colleges.length === 1 ? 'institution' : 'institutions'} · A–Z` : 'Approved partner institutions · A–Z'}</p></div><label><span className="sr-only">Search colleges by name, city or state</span><input type="search" placeholder="Search name, city or state…" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} /></label></div>
       {status === 'loading' ? <p className="directory-message" role="status">Loading partner colleges…</p> : status === 'error' ? <div className="directory-message" role="alert"><p>Could not load partner colleges. Please try again.</p><button className="btn-builder-white" onClick={() => setAttempt(value => value + 1)}>Try again</button></div> : <>

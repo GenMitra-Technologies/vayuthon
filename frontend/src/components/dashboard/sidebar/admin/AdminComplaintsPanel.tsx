@@ -1,9 +1,11 @@
+import ActionDialog from '../../ActionDialog';
 import React, { useState, useEffect } from 'react';
 import type { SquadComplaint, CoordinatorActionRecord } from '../../types';
 
 interface AdminComplaintsPanelProps {
   apiBase: string;
   token: string;
+  view: 'complaints' | 'actions';
 }
 
 const CATEGORY_MAP: Record<string, { label: string; icon: string }> = {
@@ -17,13 +19,13 @@ const CATEGORY_MAP: Record<string, { label: string; icon: string }> = {
   other: { label: 'General Concern', icon: '💬' },
 };
 
-export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaintsPanelProps) {
-  const [activeTab, setActiveTab] = useState<'complaints' | 'actions'>('complaints');
+export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComplaintsPanelProps) {
   const [complaints, setComplaints] = useState<SquadComplaint[]>([]);
   const [coordinators, setCoordinators] = useState<any[]>([]);
   const [actions, setActions] = useState<CoordinatorActionRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [success, setSuccess] = useState('');
 
   // Filters
@@ -79,9 +81,9 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
   // Handle Assigning Coordinator
   const handleAssign = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!assignModal) return;
+    if (!assignModal || saving) return;
     setSaving(true);
-    setError('');
+    setActionError('');
     try {
       const res = await fetch(`${apiBase}/api/admin/complaints/${assignModal.id}`, {
         method: 'PATCH',
@@ -101,7 +103,7 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
       setCoordInstructions('');
       await loadData();
     } catch (err: any) {
-      setError(err.message || 'Unable to assign coordinator.');
+      setActionError(err.message || 'Unable to assign coordinator.');
     } finally {
       setSaving(false);
     }
@@ -110,9 +112,9 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
   // Handle Resolving Complaint
   const handleResolve = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resolveModal) return;
+    if (!resolveModal || saving) return;
     setSaving(true);
-    setError('');
+    setActionError('');
     try {
       const res = await fetch(`${apiBase}/api/admin/complaints/${resolveModal.id}`, {
         method: 'PATCH',
@@ -133,7 +135,7 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
       setInternalAdminNotes('');
       await loadData();
     } catch (err: any) {
-      setError(err.message || 'Unable to resolve complaint.');
+      setActionError(err.message || 'Unable to resolve complaint.');
     } finally {
       setSaving(false);
     }
@@ -142,16 +144,17 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
   // Handle Disciplinary Action Against Coordinator
   const handleCoordinatorAction = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!actionModal || saving) return;
     if (!targetCoordId) {
-      setError('Select a target coordinator.');
+      setActionError('Select a target coordinator.');
       return;
     }
     if (actionReason.trim().length < 5) {
-      setError('Please provide a reason with at least 5 characters.');
+      setActionError('Please provide a reason with at least 5 characters.');
       return;
     }
     setSaving(true);
-    setError('');
+    setActionError('');
     try {
       const res = await fetch(`${apiBase}/api/admin/coordinators/${targetCoordId}/action`, {
         method: 'POST',
@@ -191,7 +194,7 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
       setNewZone('');
       await loadData();
     } catch (err: any) {
-      setError(err.message || 'Unable to log coordinator action.');
+      setActionError(err.message || 'Unable to log coordinator action.');
     } finally {
       setSaving(false);
     }
@@ -214,38 +217,8 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
       
       {/* Top Header & Metrics */}
       <section className="dashboard-panel" style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', boxShadow: '4px 4px 0 #0B0F19', padding: '24px 28px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-          <div>
-            <div style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', fontWeight: 800, color: '#DC2626', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '4px' }}>
-              // LIVE CONTROL DESK
-            </div>
-            <h1 style={{ fontFamily: 'var(--font-display, sans-serif)', fontSize: '24px', fontWeight: 900, color: '#0B0F19', margin: '0 0 6px' }}>
-              Squad Complaints & Coordinator Actions
-            </h1>
-            <p style={{ fontSize: '13.5px', color: '#475569', margin: 0 }}>
-              Live triage of squad concerns, coordinator assignments, and administrative enforcement.
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button
-              type="button"
-              className={activeTab === 'complaints' ? 'btn-builder-orange' : 'btn-builder-white'}
-              onClick={() => setActiveTab('complaints')}
-              style={{ fontSize: '13px', padding: '8px 16px' }}
-            >
-              Complaints Queue ({complaints.length})
-            </button>
-            <button
-              type="button"
-              className={activeTab === 'actions' ? 'btn-builder-orange' : 'btn-builder-white'}
-              onClick={() => setActiveTab('actions')}
-              style={{ fontSize: '13px', padding: '8px 16px' }}
-            >
-              Coordinator Action Log ({actions.length})
-            </button>
-          </div>
-        </div>
+        <h1 className="dashboard-panel-title">Squad Complaints & Coordinator Actions</h1>
+        <p className="dashboard-panel-copy">Triage squad concerns, assign coordinators, and review disciplinary actions.</p>
 
         {/* Quick Metrics */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px', marginTop: '20px' }}>
@@ -276,30 +249,21 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
         </div>
       </section>
 
-      {error && (
-        <div style={{ background: '#FEE2E2', border: '1.5px solid #F87171', color: '#B91C1C', padding: '12px 18px', borderRadius: '8px', fontWeight: 600, fontSize: '13.5px' }}>
-          ⚠️ {error}
-        </div>
-      )}
-
-      {success && (
-        <div style={{ background: '#ECFDF5', border: '1.5px solid #34D399', color: '#065F46', padding: '12px 18px', borderRadius: '8px', fontWeight: 600, fontSize: '13.5px' }}>
-          ✓ {success}
-        </div>
-      )}
+      {error && <p className="dashboard-alert" role="alert">{error}</p>}
+      {success && <p role="status">{success}</p>}
 
       {/* COMPLAINTS TAB */}
-      {activeTab === 'complaints' && (
+      {view === 'complaints' && (
         <section className="dashboard-panel" style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', boxShadow: '4px 4px 0 #0B0F19', padding: '24px 28px' }}>
           
           {/* Filter Bar */}
-          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '20px', alignItems: 'center' }}>
-            <div>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', marginRight: '6px' }}>Status:</span>
+          <div className="dashboard-queue-filters">
+            <label className="dashboard-field">
+              <span>Status</span>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                style={{ padding: '6px 12px', borderRadius: '6px', border: '1.5px solid #CBD5E1', fontSize: '12.5px', fontWeight: 600 }}
+                className="dashboard-control"
               >
                 <option value="all">All Statuses</option>
                 <option value="open">Open</option>
@@ -307,28 +271,28 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
                 <option value="in_progress">In Progress</option>
                 <option value="resolved">Resolved</option>
               </select>
-            </div>
+            </label>
 
-            <div>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', marginRight: '6px' }}>Category:</span>
+            <label className="dashboard-field">
+              <span>Category</span>
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                style={{ padding: '6px 12px', borderRadius: '6px', border: '1.5px solid #CBD5E1', fontSize: '12.5px', fontWeight: 600 }}
+                className="dashboard-control"
               >
                 <option value="all">All Categories</option>
                 {Object.entries(CATEGORY_MAP).map(([key, info]) => (
                   <option key={key} value={key}>{info.icon} {info.label}</option>
                 ))}
               </select>
-            </div>
+            </label>
 
-            <div>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', marginRight: '6px' }}>Severity:</span>
+            <label className="dashboard-field">
+              <span>Severity</span>
               <select
                 value={severityFilter}
                 onChange={(e) => setSeverityFilter(e.target.value)}
-                style={{ padding: '6px 12px', borderRadius: '6px', border: '1.5px solid #CBD5E1', fontSize: '12.5px', fontWeight: 600 }}
+                className="dashboard-control"
               >
                 <option value="all">All Severities</option>
                 <option value="low">Low</option>
@@ -336,26 +300,23 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
                 <option value="high">High</option>
                 <option value="critical">Critical</option>
               </select>
-            </div>
+            </label>
 
             <button
               type="button"
               onClick={loadData}
+              disabled={loading}
               className="btn-builder-white"
-              style={{ marginLeft: 'auto', fontSize: '12px', padding: '6px 12px' }}
             >
-              ↻ Refresh
+              {error ? 'Try again' : 'Refresh complaints'}
             </button>
           </div>
 
           {/* Complaints Table/Cards */}
           {loading ? (
-            <div style={{ textAlign: 'center', padding: '36px', color: '#64748B' }}>Loading complaints queue…</div>
+            <p role="status">Loading complaints queue…</p>
           ) : filteredComplaints.length === 0 ? (
-            <div style={{ padding: '36px', textAlign: 'center', background: '#F8FAFC', borderRadius: '8px', border: '1px dashed #CBD5E1' }}>
-              <div style={{ fontSize: '24px', marginBottom: '8px' }}>✓</div>
-              <div style={{ fontWeight: 700, color: '#334155' }}>No complaints match the selected filters.</div>
-            </div>
+            !error && <p className="dashboard-empty">No complaints match the selected filters.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {filteredComplaints.map((item) => {
@@ -413,7 +374,7 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
                           color: item.status === 'resolved' ? '#15803D' : item.status === 'assigned' ? '#4F46E5' : '#B45309',
                         }}
                       >
-                        {item.status.toUpperCase()}
+                        {item.status.replaceAll('_', ' ').toUpperCase()}
                       </span>
                     </div>
 
@@ -457,6 +418,7 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
                         className="btn-builder-white"
                         style={{ fontSize: '12px', padding: '6px 14px' }}
                         onClick={() => {
+                          setActionError('');
                           setAssignModal(item);
                           setSelectedCoordId(item.assigned_coordinator_id || '');
                           setCoordInstructions(item.coordinator_instructions || '');
@@ -470,6 +432,7 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
                         className="btn-builder-white"
                         style={{ fontSize: '12px', padding: '6px 14px', color: '#059669', borderColor: '#A7F3D0' }}
                         onClick={() => {
+                          setActionError('');
                           setResolveModal(item);
                           setResolutionNote(item.resolution_note || '');
                           setActionTakenType(item.action_taken_type || 'issue_resolved');
@@ -485,6 +448,9 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
                         className="btn-builder-white"
                         style={{ fontSize: '12px', padding: '6px 14px', color: '#DC2626', borderColor: '#FCA5A5' }}
                         onClick={() => {
+                          setActionError('');
+                          setActionType('warning');
+                          setNewZone('');
                           setActionModal({ complaint: item, coordId: item.assigned_coordinator_id || '' });
                           setTargetCoordId(item.assigned_coordinator_id || (coordinators[0]?.id || ''));
                           setActionReason(`In relation to squad complaint: ${item.title}`);
@@ -502,7 +468,7 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
       )}
 
       {/* COORDINATOR ACTION LOG TAB */}
-      {activeTab === 'actions' && (
+      {view === 'actions' && (
         <section className="dashboard-panel" style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', boxShadow: '4px 4px 0 #0B0F19', padding: '24px 28px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
             <h2 style={{ fontFamily: 'var(--font-display, sans-serif)', fontSize: '19px', fontWeight: 800, margin: 0, color: '#0B0F19' }}>
@@ -513,6 +479,9 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
               className="btn-builder-orange"
               style={{ fontSize: '12.5px', padding: '7px 16px' }}
               onClick={() => {
+                setActionError('');
+                setActionType('warning');
+                setNewZone('');
                 setActionModal({});
                 setTargetCoordId(coordinators[0]?.id || '');
                 setActionReason('');
@@ -588,211 +557,221 @@ export default function AdminComplaintsPanel({ apiBase, token }: AdminComplaints
 
       {/* ASSIGN MODAL */}
       {assignModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
-          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', maxWidth: '520px', width: '100%', padding: '24px 28px', boxShadow: '6px 6px 0 #0B0F19' }}>
-            <h3 style={{ margin: '0 0 12px', fontSize: '18px', fontWeight: 900 }}>Assign Coordinator to Concern</h3>
-            <p style={{ fontSize: '13px', color: '#475569', marginBottom: '16px' }}>
-              Issue: <strong>{assignModal.title}</strong> ({assignModal.team?.team_name})
-            </p>
+        <ActionDialog
+          title="Assign coordinator"
+          description={<>Issue: <strong>{assignModal.title}</strong> ({assignModal.team?.team_name})</>}
+          maxWidth="520px"
+          busy={saving}
+          onClose={() => setAssignModal(null)}
+        >
+          {actionError && <p className="dashboard-alert" role="alert">{actionError}</p>}
+          <form onSubmit={handleAssign} className="dashboard-form">
+            <div>
+              <label htmlFor="complaint-selectedCoordId" className="dashboard-field">
+                Select Operations Coordinator <span style={{ color: '#DC2626' }}>*</span>
+              </label>
+              <select
+                id="complaint-selectedCoordId"
+                data-dialog-initial-focus
+                value={selectedCoordId}
+                onChange={(e) => setSelectedCoordId(e.target.value)}
+                required
+                className="dashboard-control"
+              >
+                <option value="">-- Choose Coordinator --</option>
+                {coordinators.map((c) => (
+                  <option key={c.id} value={c.id}>{c.fullName} ({c.email})</option>
+                ))}
+              </select>
+            </div>
 
-            <form onSubmit={handleAssign} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>
-                  Select Operations Coordinator <span style={{ color: '#DC2626' }}>*</span>
-                </label>
-                <select
-                  value={selectedCoordId}
-                  onChange={(e) => setSelectedCoordId(e.target.value)}
-                  required
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1.5px solid #CBD5E1', fontSize: '13px' }}
-                >
-                  <option value="">-- Choose Coordinator --</option>
-                  {coordinators.map((c) => (
-                    <option key={c.id} value={c.id}>{c.fullName} ({c.email})</option>
-                  ))}
-                </select>
-              </div>
+            <div>
+              <label htmlFor="complaint-coordInstructions" className="dashboard-field">
+                Instructions for Coordinator
+              </label>
+              <textarea
+                id="complaint-coordInstructions"
+                value={coordInstructions}
+                onChange={(e) => setCoordInstructions(e.target.value)}
+                placeholder="e.g. Go to Table 24 immediately, inspect socket, and fetch replacement surge box from logistics room."
+                rows={3}
+                className="dashboard-control"
+              />
+            </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>
-                  Instructions for Coordinator
-                </label>
-                <textarea
-                  value={coordInstructions}
-                  onChange={(e) => setCoordInstructions(e.target.value)}
-                  placeholder="e.g. Go to Table 24 immediately, inspect socket, and fetch replacement surge box from logistics room."
-                  rows={3}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1.5px solid #CBD5E1', fontSize: '13px' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                <button type="button" className="btn-builder-white" onClick={() => setAssignModal(null)}>
-                  Cancel
-                </button>
-                <button type="submit" disabled={saving} className="btn-builder-orange">
-                  {saving ? 'Assigning…' : 'Confirm Assignment'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="dashboard-form-actions">
+              <button type="button" className="btn-builder-white" disabled={saving} onClick={() => setAssignModal(null)}>
+                Cancel
+              </button>
+              <button type="submit" disabled={saving} className="btn-builder-orange">
+                {saving ? 'Assigning…' : 'Confirm Assignment'}
+              </button>
+            </div>
+          </form>
+        </ActionDialog>
       )}
 
       {/* RESOLVE MODAL */}
       {resolveModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
-          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', maxWidth: '540px', width: '100%', padding: '24px 28px', boxShadow: '6px 6px 0 #0B0F19' }}>
-            <h3 style={{ margin: '0 0 12px', fontSize: '18px', fontWeight: 900 }}>Resolve Squad Concern</h3>
-            <p style={{ fontSize: '13px', color: '#475569', marginBottom: '16px' }}>
-              Squad: <strong>{resolveModal.team?.team_name}</strong> · Issue: <em>{resolveModal.title}</em>
-            </p>
+        <ActionDialog
+          title="Resolve squad concern"
+          description={<>Squad: <strong>{resolveModal.team?.team_name}</strong> · Issue: <em>{resolveModal.title}</em></>}
+          maxWidth="540px"
+          busy={saving}
+          onClose={() => setResolveModal(null)}
+        >
+          {actionError && <p className="dashboard-alert" role="alert">{actionError}</p>}
+          <form onSubmit={handleResolve} className="dashboard-form">
+            <div>
+              <label htmlFor="complaint-actionTakenType" className="dashboard-field">
+                Action Taken Type
+              </label>
+              <select
+                id="complaint-actionTakenType"
+                data-dialog-initial-focus
+                value={actionTakenType}
+                onChange={(e) => setActionTakenType(e.target.value)}
+                className="dashboard-control"
+              >
+                <option value="issue_resolved">Issue Resolved (Equipment / Facility fixed)</option>
+                <option value="coordinator_warned">Coordinator Warned</option>
+                <option value="coordinator_reassigned">Coordinator Reassigned</option>
+                <option value="coordinator_privileges_revoked">Coordinator Privileges Revoked</option>
+                <option value="false_alarm">False Alarm / Clarification Given</option>
+              </select>
+            </div>
 
-            <form onSubmit={handleResolve} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>
-                  Action Taken Type
-                </label>
-                <select
-                  value={actionTakenType}
-                  onChange={(e) => setActionTakenType(e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1.5px solid #CBD5E1', fontSize: '13px' }}
-                >
-                  <option value="issue_resolved">Issue Resolved (Equipment / Facility fixed)</option>
-                  <option value="coordinator_warned">Coordinator Warned</option>
-                  <option value="coordinator_reassigned">Coordinator Reassigned</option>
-                  <option value="coordinator_privileges_revoked">Coordinator Privileges Revoked</option>
-                  <option value="false_alarm">False Alarm / Clarification Given</option>
-                </select>
-              </div>
+            <div>
+              <label htmlFor="complaint-resolutionNote" className="dashboard-field">
+                Resolution Note (Visible to Squad) <span style={{ color: '#DC2626' }}>*</span>
+              </label>
+              <textarea
+                id="complaint-resolutionNote"
+                value={resolutionNote}
+                onChange={(e) => setResolutionNote(e.target.value)}
+                placeholder="Explain how the issue was resolved. This note is displayed directly in the squad's dashboard."
+                rows={3}
+                required
+                className="dashboard-control"
+              />
+            </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>
-                  Resolution Note (Visible to Squad) <span style={{ color: '#DC2626' }}>*</span>
-                </label>
-                <textarea
-                  value={resolutionNote}
-                  onChange={(e) => setResolutionNote(e.target.value)}
-                  placeholder="Explain how the issue was resolved. This note is displayed directly in the squad's dashboard."
-                  rows={3}
-                  required
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1.5px solid #CBD5E1', fontSize: '13px' }}
-                />
-              </div>
+            <div>
+              <label htmlFor="complaint-internalAdminNotes" className="dashboard-field">
+                Internal Admin Notes (Private)
+              </label>
+              <textarea
+                id="complaint-internalAdminNotes"
+                value={internalAdminNotes}
+                onChange={(e) => setInternalAdminNotes(e.target.value)}
+                placeholder="Confidential remarks for administrative and conduct logs."
+                rows={2}
+                className="dashboard-control"
+              />
+            </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>
-                  Internal Admin Notes (Private)
-                </label>
-                <textarea
-                  value={internalAdminNotes}
-                  onChange={(e) => setInternalAdminNotes(e.target.value)}
-                  placeholder="Confidential remarks for administrative and conduct logs."
-                  rows={2}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1.5px solid #CBD5E1', fontSize: '13px' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                <button type="button" className="btn-builder-white" onClick={() => setResolveModal(null)}>
-                  Cancel
-                </button>
-                <button type="submit" disabled={saving} className="btn-builder-orange">
-                  {saving ? 'Resolving…' : 'Mark as Resolved'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="dashboard-form-actions">
+              <button type="button" className="btn-builder-white" disabled={saving} onClick={() => setResolveModal(null)}>
+                Cancel
+              </button>
+              <button type="submit" disabled={saving} className="btn-builder-orange">
+                {saving ? 'Resolving…' : 'Mark as Resolved'}
+              </button>
+            </div>
+          </form>
+        </ActionDialog>
       )}
 
       {/* DISCIPLINARY ACTION MODAL */}
       {actionModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(11, 15, 25, 0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
-          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', maxWidth: '540px', width: '100%', padding: '24px 28px', boxShadow: '6px 6px 0 #0B0F19' }}>
-            <h3 style={{ margin: '0 0 12px', fontSize: '18px', fontWeight: 900, color: '#DC2626' }}>
-              Execute Action Against Coordinator
-            </h3>
-            <p style={{ fontSize: '13px', color: '#475569', marginBottom: '16px' }}>
-              Enforce coordinator accountability, log formal warnings, reassign shifts, or revoke platform privileges.
-            </p>
+        <ActionDialog
+          title="Take action against coordinator"
+          description="Log a formal warning, reassign a shift, or revoke platform privileges."
+          maxWidth="540px"
+          busy={saving}
+          onClose={() => setActionModal(null)}
+        >
+          {actionError && <p className="dashboard-alert" role="alert">{actionError}</p>}
+          <form onSubmit={handleCoordinatorAction} className="dashboard-form">
+            <div>
+              <label htmlFor="complaint-targetCoordId" className="dashboard-field">
+                Target Coordinator <span style={{ color: '#DC2626' }}>*</span>
+              </label>
+              <select
+                id="complaint-targetCoordId"
+                data-dialog-initial-focus
+                value={targetCoordId}
+                onChange={(e) => setTargetCoordId(e.target.value)}
+                required
+                className="dashboard-control"
+              >
+                <option value="">-- Select Coordinator --</option>
+                {coordinators.map((c) => (
+                  <option key={c.id} value={c.id}>{c.fullName} ({c.email})</option>
+                ))}
+              </select>
+            </div>
 
-            <form onSubmit={handleCoordinatorAction} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div>
+              <label htmlFor="complaint-actionType" className="dashboard-field">
+                Action Type <span style={{ color: '#DC2626' }}>*</span>
+              </label>
+              <select
+                id="complaint-actionType"
+                value={actionType}
+                onChange={(e) => setActionType(e.target.value as any)}
+                className="dashboard-control"
+              >
+                <option value="warning">Formal Written Warning (Logged in audit history)</option>
+                <option value="reassign_zone">Reassign Zone / Shift (Move away from affected area)</option>
+                <option value="revoke_operations">Revoke Operations Capability (Immediate task lockout)</option>
+                <option value="role_downgrade">Downgrade Role to Volunteer</option>
+                <option value="deactivate">Deactivate Account</option>
+              </select>
+            </div>
+
+            {actionType === 'reassign_zone' && (
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>
-                  Target Coordinator <span style={{ color: '#DC2626' }}>*</span>
+                <label htmlFor="complaint-newZone" className="dashboard-field">
+                  New Reassigned Zone / Station <span style={{ color: '#DC2626' }}>*</span>
                 </label>
-                <select
-                  value={targetCoordId}
-                  onChange={(e) => setTargetCoordId(e.target.value)}
+                <input
+                  type="text"
+                  id="complaint-newZone"
+                  value={newZone}
+                  onChange={(e) => setNewZone(e.target.value)}
+                  placeholder="e.g. Zone D (Logistics Storage)"
                   required
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1.5px solid #CBD5E1', fontSize: '13px' }}
-                >
-                  <option value="">-- Select Coordinator --</option>
-                  {coordinators.map((c) => (
-                    <option key={c.id} value={c.id}>{c.fullName} ({c.email})</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>
-                  Action Type <span style={{ color: '#DC2626' }}>*</span>
-                </label>
-                <select
-                  value={actionType}
-                  onChange={(e) => setActionType(e.target.value as any)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1.5px solid #CBD5E1', fontSize: '13px' }}
-                >
-                  <option value="warning">Formal Written Warning (Logged in audit history)</option>
-                  <option value="reassign_zone">Reassign Zone / Shift (Move away from affected area)</option>
-                  <option value="revoke_operations">Revoke Operations Capability (Immediate task lockout)</option>
-                  <option value="role_downgrade">Downgrade Role to Volunteer</option>
-                  <option value="deactivate">Deactivate Account</option>
-                </select>
-              </div>
-
-              {actionType === 'reassign_zone' && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>
-                    New Reassigned Zone / Station <span style={{ color: '#DC2626' }}>*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={newZone}
-                    onChange={(e) => setNewZone(e.target.value)}
-                    placeholder="e.g. Zone D (Logistics Storage)"
-                    required
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1.5px solid #CBD5E1', fontSize: '13px' }}
-                  />
-                </div>
-              )}
-
-              <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, marginBottom: '6px' }}>
-                  Official Reason & Infraction Record <span style={{ color: '#DC2626' }}>*</span>
-                </label>
-                <textarea
-                  value={actionReason}
-                  onChange={(e) => setActionReason(e.target.value)}
-                  placeholder="Detail the complaint or behavior observed, policy breached, and why this administrative action is taken."
-                  rows={3}
-                  required
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1.5px solid #CBD5E1', fontSize: '13px' }}
+                  className="dashboard-control"
                 />
               </div>
+            )}
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                <button type="button" className="btn-builder-white" onClick={() => setActionModal(null)}>
-                  Cancel
-                </button>
-                <button type="submit" disabled={saving} className="btn-builder-orange" style={{ background: '#DC2626', borderColor: '#0B0F19' }}>
-                  {saving ? 'Executing…' : 'Execute Action'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div>
+              <label htmlFor="complaint-actionReason" className="dashboard-field">
+                Official Reason & Infraction Record <span style={{ color: '#DC2626' }}>*</span>
+              </label>
+              <textarea
+                id="complaint-actionReason"
+                value={actionReason}
+                onChange={(e) => setActionReason(e.target.value)}
+                placeholder="Detail the complaint or behavior observed, policy breached, and why this administrative action is taken."
+                rows={3}
+                required
+                className="dashboard-control"
+              />
+            </div>
+
+            <div className="dashboard-form-actions">
+              <button type="button" className="btn-builder-white" disabled={saving} onClick={() => setActionModal(null)}>
+                Cancel
+              </button>
+              <button type="submit" disabled={saving} className="btn-builder-orange" style={{ background: '#DC2626', borderColor: '#0B0F19' }}>
+                {saving ? 'Executing…' : 'Execute Action'}
+              </button>
+            </div>
+          </form>
+        </ActionDialog>
       )}
 
     </div>

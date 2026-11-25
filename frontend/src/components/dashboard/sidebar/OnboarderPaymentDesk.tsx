@@ -1,3 +1,4 @@
+import QrCameraFrame from '../QrCameraFrame';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useQrCamera } from '../useQrCamera';
 
@@ -164,12 +165,7 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
           {camera.open ? 'Close scanner' : 'Scan team QR'}
         </button>
       </form>
-      {camera.open && (
-        <div style={{ maxWidth: 420, marginTop: 16 }}>
-          {camera.loading && <p role="status">Opening camera…</p>}
-          <div id={cameraId} />
-        </div>
-      )}
+      <QrCameraFrame id={cameraId} open={camera.open} loading={camera.loading} />
       {searching && <p role="status">Looking up squad…</p>}
       {notice && <p className="dashboard-panel-copy" role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
       {team && (

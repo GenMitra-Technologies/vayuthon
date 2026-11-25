@@ -1,3 +1,4 @@
+import QrCameraFrame from '../QrCameraFrame';
 import { resolveApiBase } from '../../../utils/api-base';
 import "../../privacy/privacy.css";
 import React, { useEffect, useState } from 'react';
@@ -247,12 +248,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
           </div>
         )}
 
-        {camera.open && (
-          <div style={{ width: '100%', maxWidth: '420px', marginTop: '16px', border: '1px solid #CBD5E1', borderRadius: '10px', padding: '10px', overflow: 'hidden' }}>
-            {camera.loading && <p role="status">Opening camera…</p>}
-            <div id="volunteer-qr-camera" />
-          </div>
-        )}
+        <QrCameraFrame id="volunteer-qr-camera" open={camera.open} loading={camera.loading} />
       </div>
     </section>
   );

@@ -1,3 +1,4 @@
+import CollegePageHeader from './CollegePageHeader';
 import { resolveApiBase } from '../../utils/api-base';
 import CollegePagination from './CollegePagination';
 import './spotlight.css';
@@ -309,22 +310,12 @@ function LeaderboardViewContent() {
 
   return (
     <div className="campus-spotlight" style={{ maxWidth: '1140px', margin: '0 auto', padding: '36px 16px 80px' }}>
-      {/* Hero Header */}
-      <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: '#FFF1EB', border: '1.5px solid #FFD9CC', padding: '4px 12px', borderRadius: '9999px', marginBottom: '12px' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: isFrozen ? '#64748B' : '#FF5500', display: 'inline-block', boxShadow: isFrozen ? 'none' : '0 0 8px rgba(255, 85, 0, 0.6)' }}></span>
-          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: isFrozen ? '#475569' : '#FF5500', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-            {isFrozen ? 'PROGRAMME RECOGNITION FINALIZED' : `PARTNER CAMPUS RECOGNITION • ${displayLabel.toUpperCase()}`}
-          </span>
-        </div>
-
-        <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(28px, 5vw, 44px)', fontWeight: 800, color: '#0B0F19', margin: '0 0 10px', letterSpacing: '-0.02em', lineHeight: 1.15 }}>
-          {displayLabel}
-        </h1>
-        <p style={{ color: '#64748B', fontSize: '15.5px', maxWidth: '680px', margin: '0 auto 20px', lineHeight: 1.55 }}>
-          Recognizing the premier higher-education innovation campuses of <strong>VAYUTHON 2026</strong> (19–20 Dec 2026 at Chalapathi University). Celebrating every partner institution empowering student builders.
-        </p>
-
+      <CollegePageHeader
+        current="/leaderboard/"
+        title={displayLabel}
+        description={<>Recognizing the higher-education innovation campuses of <strong>VAYUTHON 2026</strong> (19–20 Dec 2026 at Chalapathi University).</>}
+      >
+        {isFrozen && <p className="directory-kicker">Programme recognition finalized</p>}
         {/* Refresh & Rules */}
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '14px', flexWrap: 'wrap', fontSize: '12px', color: '#64748B' }}>
           <span>
@@ -363,7 +354,7 @@ function LeaderboardViewContent() {
             {rulesOpen ? 'Hide Recognition Framework' : '📖 Recognition Framework'}
           </button>
         </div>
-      </div>
+      </CollegePageHeader>
 
       {/* Rules & Recognition Framework */}
       {rulesOpen && (

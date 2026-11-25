@@ -1,3 +1,4 @@
+import ActionDialog from '../ActionDialog';
 import React, { useEffect, useState } from 'react';
 
 type View = 'overview' | 'tasks' | 'incidents';
@@ -8,11 +9,34 @@ export default function CoordinatorDesk({ apiBase, token, view }: { apiBase: str
   const [error, setError] = useState('');
   const [saving, setSaving] = useState<string | null>(null);
   const [incident, setIncident] = useState({ title: '', description: '', zone: '', severity: 'medium' });
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportError, setReportError] = useState('');
   const endpoint = view === 'overview' ? 'overview' : view === 'tasks' ? 'assignments' : 'incidents';
   const load = async () => { try { setError(''); const response = await fetch(`${apiBase}/api/coordinator/${endpoint}`, { headers: { Authorization: `Bearer ${token}` } }); const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.error || 'Unable to load operations.'); setData(result); } catch (err: any) { setError(err.message || 'Unable to load operations.'); } };
   useEffect(() => { load(); }, [apiBase, token, endpoint]);
   const updateTask = async (id: string, status: string) => { setSaving(id); try { const response = await fetch(`${apiBase}/api/coordinator/assignments/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ status }) }); const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.error); await load(); } catch (err: any) { setError(err.message || 'Unable to update task.'); } finally { setSaving(null); } };
-  const reportIncident = async (event: React.FormEvent) => { event.preventDefault(); setSaving('incident'); try { const response = await fetch(`${apiBase}/api/coordinator/incidents`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(incident) }); const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.error); setIncident({ title: '', description: '', zone: '', severity: 'medium' }); await load(); } catch (err: any) { setError(err.message || 'Unable to report incident.'); } finally { setSaving(null); } };
+  const reportIncident = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (saving === 'incident') return;
+    setSaving('incident');
+    setReportError('');
+    try {
+      const response = await fetch(`${apiBase}/api/coordinator/incidents`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(incident),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Unable to report incident.');
+      setIncident({ title: '', description: '', zone: '', severity: 'medium' });
+      setReportOpen(false);
+      await load();
+    } catch (error) {
+      setReportError(error instanceof Error ? error.message : 'Unable to report incident.');
+    } finally {
+      setSaving(null);
+    }
+  };
   if (!data) return (
     <section className="dashboard-panel">
       {error ? <>
@@ -52,5 +76,71 @@ export default function CoordinatorDesk({ apiBase, token, view }: { apiBase: str
     );
   }
   if (view === 'tasks') return <section className="dashboard-panel"><div className="dashboard-eyebrow">// ASSIGNMENTS</div><h1 className="dashboard-panel-title">My operations tasks</h1><p className="dashboard-panel-copy">Only your assigned tasks are listed here.</p>{error && <p className="dashboard-alert">{error}</p>}<div className="dashboard-list">{data.assignments.length ? data.assignments.map((task: any) => <article className="dashboard-list-card" key={task.id}><div className="dashboard-list-card-copy"><strong>{taskTypes[task.assignment_type] || task.assignment_type}{task.zone ? ` · ${task.zone}` : ''}</strong><p>{task.instructions}</p>{task.shift_start && <span>{new Date(task.shift_start).toLocaleString()} {task.shift_end ? `– ${new Date(task.shift_end).toLocaleString()}` : ''}</span>}</div><label className="dashboard-field"><span>Task status</span><select className="dashboard-control" value={task.status} disabled={saving === task.id} onChange={(event) => updateTask(task.id, event.target.value)}><option value="assigned">Assigned</option><option value="in_progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></label></article>) : <p className="dashboard-empty">No operations tasks have been assigned yet.</p>}</div></section>;
-  return <section className="dashboard-panel"><div className="dashboard-eyebrow">// INCIDENT ESCALATION</div><h1 className="dashboard-panel-title">Incidents</h1><p className="dashboard-panel-copy">Report an operational issue and track incidents you reported or were assigned.</p>{error && <p className="dashboard-alert">{error}</p>}<form className="dashboard-form" onSubmit={reportIncident}><div className="dashboard-form-grid"><label className="dashboard-field"><span>Incident title</span><input className="dashboard-control" required minLength={3} maxLength={160} placeholder="e.g. Power issue at registration" value={incident.title} onChange={(event) => setIncident({ ...incident, title: event.target.value })}/></label><label className="dashboard-field"><span>Zone or location <em>Optional</em></span><input className="dashboard-control" maxLength={120} placeholder="e.g. Registration desk" value={incident.zone} onChange={(event) => setIncident({ ...incident, zone: event.target.value })}/></label><label className="dashboard-field"><span>Severity</span><select className="dashboard-control" value={incident.severity} onChange={(event) => setIncident({ ...incident, severity: event.target.value })}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></label><label className="dashboard-field dashboard-field-wide"><span>What happened?</span><textarea className="dashboard-control dashboard-textarea" required minLength={3} maxLength={2000} placeholder="Describe what happened and the help needed." value={incident.description} onChange={(event) => setIncident({ ...incident, description: event.target.value })}/></label></div><div className="dashboard-form-actions"><button className="btn-builder-orange" type="submit" disabled={saving === 'incident'}>{saving === 'incident' ? 'Reporting…' : 'Report incident'}</button></div></form><div className="dashboard-list">{data.incidents.length ? data.incidents.map((item: any) => <article className="dashboard-list-card" key={item.id}><div className="dashboard-list-card-copy"><strong>{item.title}</strong><span>{item.severity.toUpperCase()} · {item.zone || 'No zone'} · {item.status.replace('_', ' ')}</span><p>{item.description}</p></div></article>) : <p className="dashboard-empty">No incidents reported by or assigned to you.</p>}</div></section>;
+  const reporting = saving === 'incident';
+
+  return (
+    <section className="dashboard-panel">
+      <div className="admin-workspace-toolbar">
+        <div>
+          <h1 className="dashboard-panel-title">Incidents</h1>
+          <p className="dashboard-panel-copy">Track incidents you reported or were assigned.</p>
+        </div>
+        <button className="btn-builder-orange" type="button" aria-haspopup="dialog"
+          onClick={() => { setReportError(''); setReportOpen(true); }}>
+          Report incident
+        </button>
+      </div>
+      {error && <p className="dashboard-alert" role="alert">{error}</p>}
+      <div className="dashboard-list">
+        {data.incidents?.length ? data.incidents.map((item: any) => (
+          <article className="dashboard-list-card" key={item.id}>
+            <div className="dashboard-list-card-copy">
+              <strong>{item.title}</strong>
+              <span>{item.severity.toUpperCase()} · {item.zone || 'No zone'} · {item.status.replace('_', ' ')}</span>
+              <p>{item.description}</p>
+            </div>
+          </article>
+        )) : <p className="dashboard-empty">No incidents reported by or assigned to you.</p>}
+      </div>
+
+      {reportOpen && (
+        <ActionDialog title="Report an incident" busy={reporting} onClose={() => setReportOpen(false)}>
+          {reportError && <p className="dashboard-alert" role="alert">{reportError}</p>}
+          <form className="dashboard-form" onSubmit={reportIncident}>
+            <div className="dashboard-form-grid">
+              <label className="dashboard-field">
+                <span>Incident title</span>
+                <input className="dashboard-control" data-dialog-initial-focus required minLength={3} maxLength={160} placeholder="e.g. Power issue at registration"
+                  value={incident.title} onChange={(event) => setIncident({ ...incident, title: event.target.value })} />
+              </label>
+              <label className="dashboard-field">
+                <span>Zone or location <em>Optional</em></span>
+                <input className="dashboard-control" maxLength={120} placeholder="e.g. Registration desk"
+                  value={incident.zone} onChange={(event) => setIncident({ ...incident, zone: event.target.value })} />
+              </label>
+              <label className="dashboard-field">
+                <span>Severity</span>
+                <select className="dashboard-control" value={incident.severity} onChange={(event) => setIncident({ ...incident, severity: event.target.value })}>
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="critical">Critical</option>
+                </select>
+              </label>
+              <label className="dashboard-field dashboard-field-wide">
+                <span>What happened?</span>
+                <textarea className="dashboard-control dashboard-textarea" required minLength={3} maxLength={2000}
+                  placeholder="Describe what happened and the help needed." value={incident.description}
+                  onChange={(event) => setIncident({ ...incident, description: event.target.value })} />
+              </label>
+            </div>
+            <div className="dashboard-form-actions">
+              <button className="btn-builder-white" type="button" disabled={reporting} onClick={() => setReportOpen(false)}>Cancel</button>
+              <button className="btn-builder-orange" type="submit" disabled={reporting}>{reporting ? 'Reporting…' : 'Report incident'}</button>
+            </div>
+          </form>
+        </ActionDialog>
+      )}
+    </section>
+  );
 }

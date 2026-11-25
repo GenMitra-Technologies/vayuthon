@@ -214,7 +214,14 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
   });
   await deskLink.click();
   await page.waitForURL('**/desk/consent?id=p-minor-1');
-  await expect(page.getByText('Rohan Sharma').first()).toBeVisible({ timeout: 10000 });
+  const recordHeading = page.getByRole('heading', { name: 'Guardian verification for Rohan Sharma' });
+  await expect(recordHeading).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Guardian approval queue' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to guardian queue' }).click();
+  await expect(page.getByRole('heading', { name: 'Guardian approval queue' })).toBeFocused();
+  await expect(page.getByPlaceholder('Full name as stated on call')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open guardian record for Rohan Sharma' }).click();
+  await expect(recordHeading).toBeFocused();
 
   // 6. Fill parent approval call details
   const nameInput = page.getByPlaceholder("Full name as stated on call");

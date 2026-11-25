@@ -1,3 +1,4 @@
+import QrCameraFrame from '../dashboard/QrCameraFrame';
 import ModalPortal from '../dashboard/ModalPortal';
 import { useQrCamera } from '../dashboard/useQrCamera';
 import { resolveApiBase } from '../../utils/api-base';
@@ -58,6 +59,9 @@ export default function DeskConsentStation() {
   const [activeMethods, setActiveMethods] = useState<Record<string, "call" | "paper">>({});
   const [callForms, setCallForms] = useState<Record<string, CallFormState>>({});
   const [selectedMinorId, setSelectedMinorId] = useState<string | null>(null);
+  const guardianHeading = useRef<HTMLHeadingElement>(null);
+  const guardianQueueHeading = useRef<HTMLHeadingElement>(null);
+  const returnToGuardianQueue = useRef(false);
 
   // M2: Minor counts, status filter, and phone reveal audit state
   const [minorCounts, setMinorCounts] = useState<{
@@ -81,7 +85,6 @@ export default function DeskConsentStation() {
       const preselected = params.get("id") || params.get("participantId");
       if (preselected) {
         preselectedIdRef.current = preselected;
-        setSelectedMinorId(preselected);
       }
     }
   }, []);
@@ -397,7 +400,6 @@ export default function DeskConsentStation() {
   const s = search.toLowerCase();
   const allMinors = members.filter((m) => m.ageCategory === "minor" || (minorFilter === "under13" && Boolean(m.under13FlaggedAt)));
   const filteredMinors = allMinors.filter((m) => {
-    if (selectedMinorId && m.id === selectedMinorId) return true;
     if (minorFilter === "waiting" && (m.under13FlaggedAt || m.guardianApproval?.outcome === "agreed")) return false;
     if (minorFilter === "call" && (m.guardianApproval?.outcome !== "agreed" || m.guardianApproval?.method !== "call")) return false;
     if (minorFilter === "paper" && (m.guardianApproval?.outcome !== "agreed" || m.guardianApproval?.method !== "paper")) return false;
@@ -413,6 +415,25 @@ export default function DeskConsentStation() {
       m.id?.toLowerCase().includes(s)
     );
   });
+
+  const selectedMinor = allMinors.find((member) => member.id === selectedMinorId);
+  const visibleMinors = selectedMinor ? [selectedMinor] : filteredMinors;
+
+  useEffect(() => {
+    if (selectedMinor?.id) {
+      guardianHeading.current?.focus();
+    } else if (returnToGuardianQueue.current) {
+      returnToGuardianQueue.current = false;
+      guardianQueueHeading.current?.focus();
+    }
+  }, [selectedMinor?.id]);
+
+  const closeGuardianRecord = () => {
+    returnToGuardianQueue.current = true;
+    setRevealedPhones({});
+    setIdType("signed-form");
+    setSelectedMinorId(null);
+  };
 
   const adultPending = members.filter(
     (m) =>
@@ -518,6 +539,7 @@ export default function DeskConsentStation() {
         </div>
       )}
 
+      {!selectedMinor && <>
       {/* M2: MINOR ADMIN STATS STRIP & FILTERS */}
       <section
         className="dashboard-panel"
@@ -690,13 +712,10 @@ export default function DeskConsentStation() {
           </div>
         </div>
 
-        {camera.open && (
-          <div style={{ width: "100%", maxWidth: "420px", marginTop: "16px", border: "1px solid #CBD5E1", borderRadius: "10px", padding: "10px", overflow: "hidden" }}>
-            {camera.loading && <p role="status">Opening camera…</p>}
-            <div id="desk-qr-camera" />
-          </div>
-        )}
+        <QrCameraFrame id="desk-qr-camera" open={camera.open} loading={camera.loading} />
       </section>
+
+      </>}
 
       {/* SECTION 1: MINORS WAITING FOR PARENT APPROVAL */}
       <section
@@ -709,13 +728,23 @@ export default function DeskConsentStation() {
           boxShadow: "4px 4px 0 #0B0F19",
         }}
       >
+        {selectedMinor ? (
+          <div className="guardian-record-heading">
+            <button type="button" className="btn-builder-white" disabled={busy || Boolean(revealingCallId)}
+              onClick={closeGuardianRecord}>
+              ← Back to guardian queue
+            </button>
+            <h2 ref={guardianHeading} tabIndex={-1}>Guardian verification for {selectedMinor.name}</h2>
+          </div>
+        ) : (
+          <>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "8px" }}>
           <div>
             <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "11px", fontWeight: 800, color: "#9333EA", textTransform: "uppercase" }}>
               // MINOR PARTICIPANT VERIFICATION (13–17)
             </div>
-            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "22px", fontWeight: 700, margin: "4px 0 6px", color: "#0B0F19" }}>
-              Minors waiting for approval
+            <h2 ref={guardianQueueHeading} tabIndex={-1} style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "22px", fontWeight: 700, margin: "4px 0 6px", color: "#0B0F19" }}>
+              Guardian approval queue
             </h2>
           </div>
           <span
@@ -729,13 +758,16 @@ export default function DeskConsentStation() {
           Participants aged 13–17 require verified parent permission before entrance. Onboarders can verify via phone call or paper backup.
         </p>
 
-        {filteredMinors.length === 0 ? (
+          </>
+        )}
+
+        {visibleMinors.length === 0 ? (
           <p style={{ color: "#64748B", fontSize: "13px" }}>
             {search ? `No minors matched "${search}".` : "No minor participants currently waiting for approval."}
           </p>
         ) : (
           <div style={{ display: "grid", gap: "20px" }}>
-            {filteredMinors.map((minor) => {
+            {visibleMinors.map((minor) => {
               const currentMethod = activeMethods[minor.id] || "call";
               const form = callForms[minor.id] || defaultCallForm;
               const approval = minor.guardianApproval || {};
@@ -743,7 +775,7 @@ export default function DeskConsentStation() {
               const isApproved = approval.outcome === "agreed" || Boolean(minor.guardianVerifiedInPersonAt);
               const isRefused = approval.outcome === "refused";
               const isBlockedAttempts = attempts >= 2 && !isApproved;
-              const isSelected = selectedMinorId === minor.id || (!selectedMinorId && filteredMinors.length === 1);
+              const isSelected = selectedMinor?.id === minor.id;
 
               const isPhoneValid = /^\+?[0-9]{10,15}$/.test(form.parentPhone.trim());
               const canAgreeCall =
@@ -777,7 +809,7 @@ export default function DeskConsentStation() {
                     </div>
                     <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                       <span className="dashboard-status-pill" style={{ background: "#EDE9FE", color: "#6B21A8", border: "1px solid #C4B5FD", fontSize: "11px", fontWeight: 700, padding: "3px 8px", borderRadius: "6px" }}>
-                        AGE 13–17
+                        {minor.under13FlaggedAt || minor.ageCategory === "under_13" ? "UNDER 13" : "AGE 13–17"}
                       </span>
                       {isApproved && (
                         <span className="dashboard-status-pill" style={{ background: "#DCFCE7", color: "#166534", border: "1px solid #86EFAC", fontSize: "11px", fontWeight: 700, padding: "3px 8px", borderRadius: "6px" }}>
@@ -794,23 +826,16 @@ export default function DeskConsentStation() {
                           DO NOT ADMIT
                         </span>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setSelectedMinorId(isSelected ? null : minor.id)}
-                        className="btn-builder-white"
-                        style={{
-                          padding: "4px 10px",
-                          fontSize: "12px",
-                          minHeight: "32px",
-                          borderRadius: "6px",
-                          border: "1px solid #CBD5E1",
-                          cursor: "pointer",
-                          background: isSelected ? "#0B0F19" : "#FFFFFF",
-                          color: isSelected ? "#FFFFFF" : "#0B0F19",
-                        }}
-                      >
-                        {isSelected ? "Collapse panel" : "Select for approval"}
-                      </button>
+                      {!isSelected && (
+                        <button type="button" className="btn-builder-white" onClick={() => {
+                          camera.close();
+                          setError("");
+                          setMessage("");
+                          setSelectedMinorId(minor.id);
+                        }}>
+                          Open guardian record<span className="sr-only"> for {minor.name}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -825,7 +850,7 @@ export default function DeskConsentStation() {
                       ✕ Do not admit — Parent refused permission. Entry is blocked.
                     </div>
                   )}
-                  {isApproved && (
+                  {isSelected && isApproved && (
                     <div role="status" style={{ marginBottom: "14px", padding: "10px 14px", background: "#DCFCE7", border: "1px solid #86EFAC", borderRadius: "8px", color: "#166534", fontSize: "13px", fontWeight: 600, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
                       <span>✓ Parent approval confirmed. Participant is eligible for entry.</span>
                       <button
@@ -1247,7 +1272,8 @@ export default function DeskConsentStation() {
         )}
       </section>
 
-      {/* SECTION 2: ADULT IN-PERSON MEMBER CONSENT */}
+      {/* Adult member consent */}
+      {!selectedMinor && (
       <section
         className="dashboard-panel"
         style={{
@@ -1308,6 +1334,8 @@ export default function DeskConsentStation() {
         )}
 
       </section>
+
+      )}
 
       <ModalPortal isOpen={Boolean(activeAdult)} onClose={closeAdultConsent} ariaLabel="Record in-person consent" maxWidth="720px">
         <div className="privacy-modal__header">

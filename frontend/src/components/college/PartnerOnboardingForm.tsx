@@ -1,3 +1,4 @@
+import CollegePageHeader from '../leaderboard/CollegePageHeader';
 import { resolveApiBase } from '../../utils/api-base';
 import React, { useState, useEffect } from 'react';
 
@@ -118,21 +119,11 @@ export default function PartnerOnboardingForm() {
 
   return (
     <div style={{ maxWidth: '880px', margin: '0 auto', padding: '40px 16px 80px' }}>
-      {/* Hero Header */}
-      <div style={{ textAlign: 'center', marginBottom: '36px' }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: '#F0FDF4', border: '1.5px solid #BBF7D0', padding: '4px 14px', borderRadius: '9999px', marginBottom: '12px' }}>
-          <span style={{ fontSize: '13px' }}>🤝</span>
-          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#166534', letterSpacing: '0.05em' }}>
-            OFFICIAL INSTITUTIONAL PARTNERSHIP
-          </span>
-        </div>
-        <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(28px, 5vw, 42px)', fontWeight: 800, color: '#0B0F19', margin: '0 0 10px', letterSpacing: '-0.02em', lineHeight: 1.15 }}>
-          Partner College Recognition Programme
-        </h1>
-        <p style={{ color: '#64748B', fontSize: '15.5px', maxWidth: '680px', margin: '0 auto', lineHeight: 1.55 }}>
-          Register your university, engineering college, or polytechnic as an <strong>Official Partner Institution</strong> for VAYUTHON 2026 (19–20 Dec 2026 at Chalapathi University).
-        </p>
-      </div>
+      <CollegePageHeader
+        current="/partner-colleges/"
+        title="Partner College Recognition Programme"
+        description={<>Register your university, engineering college, or polytechnic as an <strong>Official Partner Institution</strong> for VAYUTHON 2026 (19–20 Dec 2026 at Chalapathi University).</>}
+      />
 
       {/* Benefits Overview Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '36px' }}>

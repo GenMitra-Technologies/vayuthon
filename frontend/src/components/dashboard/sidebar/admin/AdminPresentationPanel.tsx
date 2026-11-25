@@ -1,3 +1,5 @@
+import DashboardTable from '../../DashboardTable';
+import DashboardStatus from '../../DashboardStatus';
 import React, { useState, useEffect } from 'react';
 
 interface Criterion {
@@ -524,18 +526,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                       </span>
                     )}
                   </div>
-                  <span style={{
-                    fontSize: '10.5px',
-                    fontFamily: "'JetBrains Mono', monospace",
-                    fontWeight: 700,
-                    padding: '3px 8px',
-                    borderRadius: '5px',
-                    background: st.status === 'LIVE' ? '#DCFCE7' : '#F1F5F9',
-                    color: st.status === 'LIVE' ? '#15803D' : '#475569',
-                    border: `1px solid ${st.status === 'LIVE' ? '#86EFAC' : '#CBD5E1'}`,
-                  }}>
-                    {st.status}
-                  </span>
+                  <DashboardStatus tone={st.status === 'LIVE' ? 'success' : 'neutral'}>{st.status}</DashboardStatus>
                 </div>
 
                 {/* Current Presenter on Stage */}
@@ -648,45 +639,43 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             </button>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-              <thead>
-                <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
-                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>STAGE / VENUE</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>JURY COUNT</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>JURY AVG (100)</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>PEER BALLOTS</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>PEER AVG (10)</th>
+          <DashboardTable label="Jury and peer scoresheet" minWidth={650}>
+            <thead>
+              <tr>
+                <th scope="col">SQUAD</th>
+                <th scope="col">STAGE / VENUE</th>
+                <th scope="col">JURY COUNT</th>
+                <th scope="col">JURY AVG (100)</th>
+                <th scope="col">PEER BALLOTS</th>
+                <th scope="col">PEER AVG (10)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {masterSheet.map((m) => (
+                <tr key={m.teamId}>
+                  <td style={{ fontWeight: 700, color: '#0B0F19' }}>
+                    {m.teamName}
+                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 400 }}>{m.problemStatement?.slice(0, 45)}...</div>
+                  </td>
+                  <td style={{ fontSize: '12px', color: '#475569' }}>
+                    {m.stage ? `${m.stage.name} (${m.stage.venue})` : '—'}
+                  </td>
+                  <td style={{ fontFamily: "'JetBrains Mono', monospace" }}>
+                    {m.juryMetrics?.evaluationsCount || 0}
+                  </td>
+                  <td style={{ fontWeight: 800, color: '#4338CA', fontFamily: "'JetBrains Mono', monospace" }}>
+                    {m.juryMetrics?.averageTotal !== null ? `${m.juryMetrics.averageTotal} / 100` : '—'}
+                  </td>
+                  <td style={{ fontFamily: "'JetBrains Mono', monospace" }}>
+                    {m.peerMetrics?.ballotCount || 0}
+                  </td>
+                  <td style={{ fontWeight: 800, color: '#FF5500', fontFamily: "'JetBrains Mono', monospace" }}>
+                    {m.peerMetrics?.averageScore !== null ? `${m.peerMetrics.averageScore} / 10` : '—'}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {masterSheet.map((m) => (
-                  <tr key={m.teamId} style={{ borderBottom: '1px solid #E2E8F0' }}>
-                    <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0B0F19' }}>
-                      {m.teamName}
-                      <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 400 }}>{m.problemStatement?.slice(0, 45)}...</div>
-                    </td>
-                    <td style={{ padding: '10px 12px', fontSize: '12px', color: '#475569' }}>
-                      {m.stage ? `${m.stage.name} (${m.stage.venue})` : '—'}
-                    </td>
-                    <td style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace" }}>
-                      {m.juryMetrics?.evaluationsCount || 0}
-                    </td>
-                    <td style={{ padding: '10px 12px', fontWeight: 800, color: '#4338CA', fontFamily: "'JetBrains Mono', monospace" }}>
-                      {m.juryMetrics?.averageTotal !== null ? `${m.juryMetrics.averageTotal} / 100` : '—'}
-                    </td>
-                    <td style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace" }}>
-                      {m.peerMetrics?.ballotCount || 0}
-                    </td>
-                    <td style={{ padding: '10px 12px', fontWeight: 800, color: '#FF5500', fontFamily: "'JetBrains Mono', monospace" }}>
-                      {m.peerMetrics?.averageScore !== null ? `${m.peerMetrics.averageScore} / 10` : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </DashboardTable>
         </div>
       )}
 
@@ -1149,42 +1138,40 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             No squad presentations have received ballots yet.
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-              <thead>
-                <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
-                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>RANK</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>SQUAD NAME</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>PROBLEM STATEMENT</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>BALLOTS</th>
-                  <th style={{ padding: '8px 12px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', color: '#64748B' }}>AVG SCORE</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...allTeamsSummary]
-                  .sort((a, b) => b.averageScore - a.averageScore)
-                  .map((t, idx) => (
-                    <tr key={t.teamId} style={{ borderBottom: '1px solid #E2E8F0' }}>
-                      <td style={{ padding: '10px 12px', fontWeight: 800, fontFamily: "'JetBrains Mono', monospace" }}>
-                        #{idx + 1}
-                      </td>
-                      <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0B0F19' }}>
-                        {t.teamName}
-                      </td>
-                      <td style={{ padding: '10px 12px', color: '#475569' }}>
-                        {t.problemStatement?.slice(0, 50)}...
-                      </td>
-                      <td style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace" }}>
-                        {t.ballotCount}
-                      </td>
-                      <td style={{ padding: '10px 12px', fontWeight: 800, color: '#FF5500', fontFamily: "'JetBrains Mono', monospace" }}>
-                        {t.averageScore} / {scaleMax}
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
+          <DashboardTable label="Presentation ballot results" minWidth={600}>
+            <thead>
+              <tr>
+                <th scope="col">RANK</th>
+                <th scope="col">SQUAD NAME</th>
+                <th scope="col">PROBLEM STATEMENT</th>
+                <th scope="col">BALLOTS</th>
+                <th scope="col">AVG SCORE</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...allTeamsSummary]
+                .sort((a, b) => b.averageScore - a.averageScore)
+                .map((t, idx) => (
+                  <tr key={t.teamId}>
+                    <td style={{ fontWeight: 800, fontFamily: "'JetBrains Mono', monospace" }}>
+                      #{idx + 1}
+                    </td>
+                    <td style={{ fontWeight: 700, color: '#0B0F19' }}>
+                      {t.teamName}
+                    </td>
+                    <td style={{ color: '#475569' }}>
+                      {t.problemStatement?.slice(0, 50)}...
+                    </td>
+                    <td style={{ fontFamily: "'JetBrains Mono', monospace" }}>
+                      {t.ballotCount}
+                    </td>
+                    <td style={{ fontWeight: 800, color: '#FF5500', fontFamily: "'JetBrains Mono', monospace" }}>
+                      {t.averageScore} / {scaleMax}
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </DashboardTable>
         )}
       </div>
       </>

@@ -1,3 +1,5 @@
+import DashboardTable from '../../DashboardTable';
+import DashboardStatus from '../../DashboardStatus';
 import React, { useState, useEffect } from 'react';
 import AdminCollegeRequests from './AdminCollegeRequests';
 import ModalPortal from '../../ModalPortal';
@@ -1086,89 +1088,78 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
             </div>
           </div>
 
-          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
-              <thead>
-                <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
-                  <th style={{ padding: '10px 14px' }}>COLLEGE NAME</th>
-                  <th style={{ padding: '10px 14px' }}>LOCATION</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>SIZE</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>STATUS</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'right' }}>ACTIONS</th>
+          <DashboardTable label="College directory" minWidth={700}>
+            <thead>
+              <tr>
+                <th scope="col">COLLEGE NAME</th>
+                <th scope="col">LOCATION</th>
+                <th scope="col" className="dashboard-table-center">SIZE</th>
+                <th scope="col" className="dashboard-table-center">STATUS</th>
+                <th scope="col" className="dashboard-table-right">ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredColleges.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                    No colleges found matching "{collegeFilter}"{collegeSearch.trim() ? ` with "${collegeSearch.trim()}"` : ''}.
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {filteredColleges.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
-                      No colleges found matching "{collegeFilter}"{collegeSearch.trim() ? ` with "${collegeSearch.trim()}"` : ''}.
+              ) : (
+                paginatedColleges.map((col) => (
+                  <tr key={col.id}>
+                    <td style={{ fontWeight: 700, color: '#0B0F19' }}>{col.name}</td>
+                    <td style={{ color: '#64748B' }}>{[col.city, col.state].filter(Boolean).join(', ') || '—'}</td>
+                    <td style={{ textAlign: 'center' }}>{col.sizeCategory?.toUpperCase() || '—'}</td>
+                    <td style={{ textAlign: 'center' }}>
+                      <DashboardStatus tone={col.status === 'approved' ? 'success' : col.status === 'pending' ? 'warning' : 'neutral'}>
+                        {col.status.replaceAll('_', ' ')}
+                      </DashboardStatus>
                     </td>
-                  </tr>
-                ) : (
-                  paginatedColleges.map((col) => (
-                    <tr key={col.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}>
-                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0B0F19' }}>{col.name}</td>
-                      <td style={{ padding: '12px 14px', color: '#64748B' }}>{[col.city, col.state].filter(Boolean).join(', ') || '—'}</td>
-                      <td style={{ padding: '12px 14px', textAlign: 'center' }}>{col.sizeCategory?.toUpperCase() || '—'}</td>
-                      <td style={{ padding: '12px 14px', textAlign: 'center' }}>
-                        <span
-                          style={{
-                            fontSize: '10.5px',
-                            fontWeight: 800,
-                            padding: '2px 8px',
-                            borderRadius: '4px',
-                            background: col.status === 'approved' ? '#ECFDF5' : '#FEF3C7',
-                            color: col.status === 'approved' ? '#047857' : '#B45309',
-                          }}
-                        >
-                          {col.status.toUpperCase()}
-                        </span>
-                      </td>
-                      <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                          {col.status === 'pending' && (
-                            <button
-                              type="button"
-                              onClick={() => handleApproveCollege(col)}
-                              className="btn-builder-orange"
-                              style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
-                            >
-                              Approve
-                            </button>
-                          )}
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                        {col.status === 'pending' && (
                           <button
                             type="button"
-                            onClick={() => setEditingCollege(col)}
-                            className="btn-builder-white"
+                            onClick={() => handleApproveCollege(col)}
+                            className="btn-builder-orange"
                             style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
                           >
-                            ✏️ Edit
+                            Approve
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCollege(col)}
-                            style={{
-                              fontSize: '11px',
-                              padding: '4px 8px',
-                              borderRadius: '4px',
-                              border: '1px solid #FECACA',
-                              background: '#FEF2F2',
-                              color: '#DC2626',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                            }}
-                            title="Delete institution"
-                          >
-                            🗑️
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditingCollege(col)}
+                          className="btn-builder-white"
+                          style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
+                        >
+                          ✏️ Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCollege(col)}
+                          style={{
+                            fontSize: '11px',
+                            padding: '4px 8px',
+                            borderRadius: '4px',
+                            border: '1px solid #FECACA',
+                            background: '#FEF2F2',
+                            color: '#DC2626',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                          title="Delete institution"
+                        >
+                          🗑️
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </DashboardTable>
           {renderPagination(currentCollegePage, totalCollegePages, filteredColleges.length, 'colleges', setCollegePage)}
         </div>
       )}
@@ -1237,219 +1228,193 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
             </div>
           </div>
 
-          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '850px' }}>
-              <thead>
-                <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
-                  <th style={{ padding: '10px 14px' }}>COLLEGE</th>
-                  <th style={{ padding: '10px 14px' }}>PARTNER STATUS</th>
-                  <th style={{ padding: '10px 14px' }}>SPOC & PRINCIPAL</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>CIRCULAR</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>KIT SENT</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'right' }}>ACTIONS</th>
+          <DashboardTable label="Institutional partner pipeline" minWidth={850}>
+            <thead>
+              <tr>
+                <th scope="col">COLLEGE</th>
+                <th scope="col">PARTNER STATUS</th>
+                <th scope="col">SPOC & PRINCIPAL</th>
+                <th scope="col" className="dashboard-table-center">CIRCULAR</th>
+                <th scope="col" className="dashboard-table-center">KIT SENT</th>
+                <th scope="col" className="dashboard-table-right">ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredPipeline.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                    No colleges found in pipeline matching "{pipelineFilter}"{pipelineSearch.trim() ? ` with "${pipelineSearch.trim()}"` : ''}.
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {filteredPipeline.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
-                      No colleges found in pipeline matching "{pipelineFilter}"{pipelineSearch.trim() ? ` with "${pipelineSearch.trim()}"` : ''}.
-                    </td>
-                  </tr>
-                ) : (
-                  paginatedPipeline.map((col) => {
-                    const currentStatus = col.partnerStatus === 'confirmed' ? 'partner' : (col.partnerStatus || 'interested');
-                    const isPartner = currentStatus === 'partner';
-                    const isOnboarding = currentStatus === 'onboarding';
-                    const isUpdating = updatingPartnerStatusId === col.id;
+              ) : (
+                paginatedPipeline.map((col) => {
+                  const currentStatus = col.partnerStatus === 'confirmed' ? 'partner' : (col.partnerStatus || 'interested');
+                  const isPartner = currentStatus === 'partner';
+                  const isOnboarding = currentStatus === 'onboarding';
+                  const isUpdating = updatingPartnerStatusId === col.id;
 
-                    return (
-                      <tr key={col.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
-                        <td style={{ padding: '12px 14px' }}>
-                          <strong style={{ color: '#0B0F19' }}>{col.name}</strong>
-                          <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
-                            📍 {[col.city, col.state].filter(Boolean).join(', ') || 'Location not provided'}
+                  return (
+                    <tr key={col.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
+                      <td>
+                        <strong style={{ color: '#0B0F19' }}>{col.name}</strong>
+                        <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                          📍 {[col.city, col.state].filter(Boolean).join(', ') || 'Location not provided'}
+                        </div>
+                        {col.studentStrength && (
+                          <div style={{ fontSize: '10.5px', color: '#94A3B8', marginTop: '1px' }}>
+                            Strength: {col.studentStrength} students
                           </div>
-                          {col.studentStrength && (
-                            <div style={{ fontSize: '10.5px', color: '#94A3B8', marginTop: '1px' }}>
-                              Strength: {col.studentStrength} students
+                        )}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <select
+                            disabled={isUpdating}
+                            value={currentStatus}
+                            onChange={(e) => handleUpdatePartnerStatus(col.id, e.target.value)}
+                            style={{
+                              fontSize: '12px',
+                              padding: '5px 8px',
+                              borderRadius: '6px',
+                              border: '1.5px solid #CBD5E1',
+                              background: '#FFFFFF',
+                              fontWeight: 700,
+                              cursor: isUpdating ? 'not-allowed' : 'pointer',
+                            }}
+                          >
+                            <option value="interested">Interested (General Catalog)</option>
+                            <option value="onboarding">Onboarding in Progress</option>
+                            <option value="partner">Partner (Confirmed)</option>
+                            <option value="declined">Declined</option>
+                            <option value="invited">Invited</option>
+                          </select>
+                          <DashboardStatus tone={isPartner ? 'success' : currentStatus === 'declined' ? 'danger' : isOnboarding ? 'neutral' : 'warning'}>
+                            {currentStatus}
+                          </DashboardStatus>
+                        </div>
+                      </td>
+                      <td>
+                        {/* SPOC Coordinator */}
+                        <div style={{ marginBottom: '6px' }}>
+                          <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#FF5500', textTransform: 'uppercase', display: 'block', letterSpacing: '0.4px' }}>
+                            SPOC / Coordinator
+                          </span>
+                          <div style={{ fontWeight: 700, color: '#0B0F19' }}>
+                            {col.coordinatorName || <span style={{ color: '#94A3B8', fontWeight: 500 }}>Not assigned</span>}
+                          </div>
+                          {(col.coordinatorEmail || col.coordinatorPhone) && (
+                            <div style={{ fontSize: '11px', color: '#64748B', marginTop: '1px' }}>
+                              {col.coordinatorEmail && <span>✉️ {col.coordinatorEmail}</span>}
+                              {col.coordinatorPhone && <span style={{ marginLeft: '6px' }}>📞 {col.coordinatorPhone}</span>}
                             </div>
                           )}
-                        </td>
-                        <td style={{ padding: '12px 14px' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                            <select
-                              disabled={isUpdating}
-                              value={currentStatus}
-                              onChange={(e) => handleUpdatePartnerStatus(col.id, e.target.value)}
-                              style={{
-                                fontSize: '12px',
-                                padding: '5px 8px',
-                                borderRadius: '6px',
-                                border: '1.5px solid #CBD5E1',
-                                background: '#FFFFFF',
-                                fontWeight: 700,
-                                cursor: isUpdating ? 'not-allowed' : 'pointer',
-                              }}
-                            >
-                              <option value="interested">Interested (General Catalog)</option>
-                              <option value="onboarding">Onboarding in Progress</option>
-                              <option value="partner">Partner (Confirmed)</option>
-                              <option value="declined">Declined</option>
-                              <option value="invited">Invited</option>
-                            </select>
-                            <span
-                              style={{
-                                fontSize: '10px',
-                                fontWeight: 800,
-                                padding: '2px 6px',
-                                borderRadius: '4px',
-                                display: 'inline-block',
-                                width: 'fit-content',
-                                textTransform: 'uppercase',
-                                background: isPartner
-                                  ? '#ECFDF5'
-                                  : isOnboarding
-                                  ? '#EFF6FF'
-                                  : currentStatus === 'declined'
-                                  ? '#FEF2F2'
-                                  : '#FEF3C7',
-                                color: isPartner
-                                  ? '#047857'
-                                  : isOnboarding
-                                  ? '#1D4ED8'
-                                  : currentStatus === 'declined'
-                                  ? '#DC2626'
-                                  : '#B45309',
-                              }}
-                            >
-                              {currentStatus}
-                            </span>
-                          </div>
-                        </td>
-                        <td style={{ padding: '12px 14px' }}>
-                          {/* SPOC Coordinator */}
-                          <div style={{ marginBottom: '6px' }}>
-                            <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#FF5500', textTransform: 'uppercase', display: 'block', letterSpacing: '0.4px' }}>
-                              SPOC / Coordinator
-                            </span>
-                            <div style={{ fontWeight: 700, color: '#0B0F19' }}>
-                              {col.coordinatorName || <span style={{ color: '#94A3B8', fontWeight: 500 }}>Not assigned</span>}
-                            </div>
-                            {(col.coordinatorEmail || col.coordinatorPhone) && (
-                              <div style={{ fontSize: '11px', color: '#64748B', marginTop: '1px' }}>
-                                {col.coordinatorEmail && <span>✉️ {col.coordinatorEmail}</span>}
-                                {col.coordinatorPhone && <span style={{ marginLeft: '6px' }}>📞 {col.coordinatorPhone}</span>}
-                              </div>
+                        </div>
+                        {/* Institutional Leadership / Principal */}
+                        <div style={{ paddingTop: '5px', borderTop: '1px dashed #E2E8F0' }}>
+                          <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', display: 'block', letterSpacing: '0.4px' }}>
+                            Principal / Leadership
+                          </span>
+                          <div style={{ fontSize: '12px', color: '#0B0F19', fontWeight: 600 }}>
+                            {col.principalName ? (
+                              <>
+                                {col.principalName}{' '}
+                                <span style={{ fontSize: '10.5px', color: '#64748B', fontWeight: 500 }}>
+                                  ({col.principalDesignation || 'Principal'})
+                                </span>
+                              </>
+                            ) : (
+                              <span style={{ color: '#94A3B8', fontWeight: 500 }}>Not listed</span>
                             )}
                           </div>
-                          {/* Institutional Leadership / Principal */}
-                          <div style={{ paddingTop: '5px', borderTop: '1px dashed #E2E8F0' }}>
-                            <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', display: 'block', letterSpacing: '0.4px' }}>
-                              Principal / Leadership
-                            </span>
-                            <div style={{ fontSize: '12px', color: '#0B0F19', fontWeight: 600 }}>
-                              {col.principalName ? (
-                                <>
-                                  {col.principalName}{' '}
-                                  <span style={{ fontSize: '10.5px', color: '#64748B', fontWeight: 500 }}>
-                                    ({col.principalDesignation || 'Principal'})
-                                  </span>
-                                </>
-                              ) : (
-                                <span style={{ color: '#94A3B8', fontWeight: 500 }}>Not listed</span>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        <td style={{ padding: '12px 14px', textAlign: 'center' }}>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleCircularIssued(col)}
-                            style={{
-                              fontSize: '11px',
-                              fontWeight: 700,
-                              padding: '4px 8px',
-                              borderRadius: '4px',
-                              border: '1px solid #CBD5E1',
-                              background: col.circularIssued ? '#ECFDF5' : '#FFFFFF',
-                              color: col.circularIssued ? '#047857' : '#64748B',
-                              cursor: 'pointer',
-                            }}
-                            title="Click to toggle circular issue status"
-                          >
-                            {col.circularIssued ? '✓ Issued' : 'Mark Issued'}
-                          </button>
-                        </td>
-                        <td style={{ padding: '12px 14px', textAlign: 'center' }}>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleKitSent(col)}
-                            style={{
-                              fontSize: '11px',
-                              fontWeight: 700,
-                              padding: '4px 8px',
-                              borderRadius: '4px',
-                              border: '1px solid #CBD5E1',
-                              background: col.kitSent ? '#ECFDF5' : '#FFFFFF',
-                              color: col.kitSent ? '#047857' : '#475569',
-                              cursor: 'pointer',
-                            }}
-                            title="Click to toggle kit delivery status"
-                          >
-                            {col.kitSent ? '✓ Sent' : 'Mark Sent'}
-                          </button>
-                        </td>
-                        <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                          <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                            {col.coordinatorEmail ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
-                                  navigator.clipboard.writeText(`${origin}/college-portal`);
-                                  setStatusMsg({ type: 'success', text: `Copied portal sign-in link for ${col.name}!` });
-                                }}
-                                className="btn-builder-white"
-                                style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
-                              >
-                                📋 Copy Link
-                              </button>
-                            ) : null}
+                        </div>
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleCircularIssued(col)}
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            padding: '4px 8px',
+                            borderRadius: '4px',
+                            border: '1px solid #CBD5E1',
+                            background: col.circularIssued ? '#ECFDF5' : '#FFFFFF',
+                            color: col.circularIssued ? '#047857' : '#64748B',
+                            cursor: 'pointer',
+                          }}
+                          title="Click to toggle circular issue status"
+                        >
+                          {col.circularIssued ? '✓ Issued' : 'Mark Issued'}
+                        </button>
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleKitSent(col)}
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            padding: '4px 8px',
+                            borderRadius: '4px',
+                            border: '1px solid #CBD5E1',
+                            background: col.kitSent ? '#ECFDF5' : '#FFFFFF',
+                            color: col.kitSent ? '#047857' : '#475569',
+                            cursor: 'pointer',
+                          }}
+                          title="Click to toggle kit delivery status"
+                        >
+                          {col.kitSent ? '✓ Sent' : 'Mark Sent'}
+                        </button>
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                          {col.coordinatorEmail ? (
                             <button
                               type="button"
-                              onClick={() => setEditingCollege(col)}
+                              onClick={() => {
+                                const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
+                                navigator.clipboard.writeText(`${origin}/college-portal`);
+                                setStatusMsg({ type: 'success', text: `Copied portal sign-in link for ${col.name}!` });
+                              }}
                               className="btn-builder-white"
                               style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
                             >
-                              ✏️ Edit
+                              📋 Copy Link
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteCollege(col)}
-                              style={{
-                                fontSize: '11px',
-                                padding: '4px 8px',
-                                borderRadius: '4px',
-                                border: '1px solid #FECACA',
-                                background: '#FEF2F2',
-                                color: '#DC2626',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                              }}
-                              title="Delete institution"
-                            >
-                              🗑️
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => setEditingCollege(col)}
+                            className="btn-builder-white"
+                            style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
+                          >
+                            ✏️ Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCollege(col)}
+                            style={{
+                              fontSize: '11px',
+                              padding: '4px 8px',
+                              borderRadius: '4px',
+                              border: '1px solid #FECACA',
+                              background: '#FEF2F2',
+                              color: '#DC2626',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                            title="Delete institution"
+                          >
+                            🗑️
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </DashboardTable>
           {renderPagination(currentPipelinePage, totalPipelinePages, filteredPipeline.length, 'pipeline colleges', setPipelinePage)}
         </div>
       )}
@@ -1575,40 +1540,38 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
           })()}
 
           {/* Assigned Awards Table */}
-          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
-              <thead>
-                <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
-                  <th style={{ padding: '10px 14px' }}>AWARD CATEGORY</th>
-                  <th style={{ padding: '10px 14px' }}>RECOGNIZED COLLEGE</th>
-                  <th style={{ padding: '10px 14px' }}>CITATION / NOTE</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>STATUS</th>
+          <DashboardTable label="College commendations" minWidth={700}>
+            <thead>
+              <tr>
+                <th scope="col">AWARD CATEGORY</th>
+                <th scope="col">RECOGNIZED COLLEGE</th>
+                <th scope="col">CITATION / NOTE</th>
+                <th scope="col" className="dashboard-table-center">STATUS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {awardsList.length === 0 ? (
+                <tr>
+                  <td colSpan={4} style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>
+                    No awards assigned yet. Click "Compute Auto Awards" or "Assign Award".
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {awardsList.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>
-                      No awards assigned yet. Click "Compute Auto Awards" or "Assign Award".
+              ) : (
+                awardsList.map((aw) => (
+                  <tr key={aw.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
+                    <td style={{ fontWeight: 700, color: '#0B0F19' }}>{aw.category_name}</td>
+                    <td style={{ fontWeight: 600, color: '#4F46E5' }}>{aw.college_name}</td>
+                    <td style={{ color: '#475569' }}>{aw.note || '—'}</td>
+                    <td style={{ textAlign: 'center' }}>
+                      <DashboardStatus tone={aw.published ? 'success' : 'warning'}>
+                        {aw.published ? 'Published' : 'Draft'}
+                      </DashboardStatus>
                     </td>
                   </tr>
-                ) : (
-                  awardsList.map((aw) => (
-                    <tr key={aw.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
-                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0B0F19' }}>{aw.category_name}</td>
-                      <td style={{ padding: '12px 14px', fontWeight: 600, color: '#4F46E5' }}>{aw.college_name}</td>
-                      <td style={{ padding: '12px 14px', color: '#475569' }}>{aw.note || '—'}</td>
-                      <td style={{ padding: '12px 14px', textAlign: 'center' }}>
-                        <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px', background: aw.published ? '#ECFDF5' : '#FEF3C7', color: aw.published ? '#047857' : '#B45309' }}>
-                          {aw.published ? 'PUBLISHED' : 'DRAFT'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                ))
+              )}
+            </tbody>
+          </DashboardTable>
 
           {/* Assign Modal */}
           {showAssignModal && (
@@ -1707,41 +1670,39 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
             </p>
           </div>
 
-          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
-              <thead>
-                <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
-                  <th style={{ padding: '10px 14px', width: '70px' }}>INT RANK</th>
-                  <th style={{ padding: '10px 14px' }}>COLLEGE</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>BUILDERS</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>PER CAPITA</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>SCORE</th>
+          <DashboardTable label="Internal college rankings" minWidth={700}>
+            <thead>
+              <tr>
+                <th scope="col">INT RANK</th>
+                <th scope="col">COLLEGE</th>
+                <th scope="col" className="dashboard-table-center">BUILDERS</th>
+                <th scope="col" className="dashboard-table-center">PER CAPITA</th>
+                <th scope="col" className="dashboard-table-center">SCORE</th>
+              </tr>
+            </thead>
+            <tbody>
+              {internalRankings.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                    No internal ranking records calculated yet.
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {internalRankings.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
-                      No internal ranking records calculated yet.
+              ) : (
+                paginatedAnalytics.map((r) => (
+                  <tr key={r.collegeId}>
+                    <td style={{ fontWeight: 800 }}>#{r.rank}</td>
+                    <td style={{ fontWeight: 700, color: '#0B0F19' }}>
+                      {r.collegeName}
+                      <span style={{ fontSize: '11px', color: '#64748B', display: 'block' }}>{[r.city, r.state].filter(Boolean).join(', ')}</span>
                     </td>
+                    <td style={{ textAlign: 'center', fontWeight: 600, color: '#059669' }}>{r.verifiedCount}</td>
+                    <td style={{ textAlign: 'center' }}>{r.perCapita !== undefined ? r.perCapita.toFixed(2) : '—'}</td>
+                    <td style={{ textAlign: 'center', fontWeight: 800, color: '#FF5500' }}>{r.score}</td>
                   </tr>
-                ) : (
-                  paginatedAnalytics.map((r) => (
-                    <tr key={r.collegeId} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}>
-                      <td style={{ padding: '12px 14px', fontWeight: 800 }}>#{r.rank}</td>
-                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0B0F19' }}>
-                        {r.collegeName}
-                        <span style={{ fontSize: '11px', color: '#64748B', display: 'block' }}>{[r.city, r.state].filter(Boolean).join(', ')}</span>
-                      </td>
-                      <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 600, color: '#059669' }}>{r.verifiedCount}</td>
-                      <td style={{ padding: '12px 14px', textAlign: 'center' }}>{r.perCapita !== undefined ? r.perCapita.toFixed(2) : '—'}</td>
-                      <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 800, color: '#FF5500' }}>{r.score}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                ))
+              )}
+            </tbody>
+          </DashboardTable>
           {renderPagination(currentAnalyticsPage, totalAnalyticsPages, internalRankings.length, 'ranked colleges', setAnalyticsPage)}
         </div>
       )}
@@ -1749,43 +1710,39 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
       {/* Tab 5: Participant Affiliations */}
       {activeTab === 'registrations' && (
         <div>
-          <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
-              <thead>
-                <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
-                  <th style={{ padding: '10px 14px' }}>PARTICIPANT</th>
-                  <th style={{ padding: '10px 14px' }}>COLLEGE</th>
-                  <th style={{ padding: '10px 14px' }}>TEAM</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>REGISTRATION STATUS</th>
+          <DashboardTable label="Participant affiliations" minWidth={700}>
+            <thead>
+              <tr>
+                <th scope="col">PARTICIPANT</th>
+                <th scope="col">COLLEGE</th>
+                <th scope="col">TEAM</th>
+                <th scope="col" className="dashboard-table-center">REGISTRATION STATUS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {participants.length === 0 ? (
+                <tr>
+                  <td colSpan={4} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                    No participants found.
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {participants.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} style={{ padding: '36px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
-                      No participants found.
+              ) : (
+                paginatedParticipants.map((p) => (
+                  <tr key={p.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
+                    <td style={{ padding: '10px 14px' }}>
+                      <strong>{p.name}</strong>
+                      <div style={{ fontSize: '11px', color: '#64748B' }}>{p.email}</div>
+                    </td>
+                    <td style={{ color: '#334155' }}>{p.college || '—'}</td>
+                    <td style={{ color: '#64748B' }}>{p.teamName || '—'}</td>
+                    <td style={{ textAlign: 'center' }}>
+                      <DashboardStatus>{p.teamStatus?.replaceAll('_', ' ').toUpperCase() || 'UNKNOWN'}</DashboardStatus>
                     </td>
                   </tr>
-                ) : (
-                  paginatedParticipants.map((p) => (
-                    <tr key={p.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
-                      <td style={{ padding: '10px 14px' }}>
-                        <strong>{p.name}</strong>
-                        <div style={{ fontSize: '11px', color: '#64748B' }}>{p.email}</div>
-                      </td>
-                      <td style={{ padding: '10px 14px', color: '#334155' }}>{p.college || '—'}</td>
-                      <td style={{ padding: '10px 14px', color: '#64748B' }}>{p.teamName || '—'}</td>
-                      <td style={{ padding: '10px 14px', textAlign: 'center' }}>
-                        <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px', background: '#F1F5F9', color: '#475569' }}>
-                          {p.teamStatus?.replaceAll('_', ' ').toUpperCase() || 'UNKNOWN'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                ))
+              )}
+            </tbody>
+          </DashboardTable>
           {renderPagination(currentRegistrationsPage, totalRegistrationsPages, participants.length, 'participants', setRegistrationsPage)}
         </div>
       )}
@@ -2105,30 +2062,28 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
 
       {/* Tab 7: Audit Log */}
       {activeTab === 'audit' && (
-        <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '10px', overflowX: 'auto', boxShadow: '4px 4px 0 #0B0F19' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
-            <thead>
-              <tr style={{ background: '#F8FAFC', borderBottom: '2px solid #0B0F19', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#475569' }}>
-                <th style={{ padding: '10px 14px' }}>TIMESTAMP</th>
-                <th style={{ padding: '10px 14px' }}>ACTION</th>
-                <th style={{ padding: '10px 14px' }}>PERFORMED BY</th>
-                <th style={{ padding: '10px 14px' }}>DETAILS</th>
+        <DashboardTable label="College rankings audit log" minWidth={700}>
+          <thead>
+            <tr>
+              <th scope="col">TIMESTAMP</th>
+              <th scope="col">ACTION</th>
+              <th scope="col">PERFORMED BY</th>
+              <th scope="col">DETAILS</th>
+            </tr>
+          </thead>
+          <tbody>
+            {auditLogs.map((log) => (
+              <tr key={log.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
+                <td style={{ fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#64748B' }}>
+                  {new Date(log.createdAt).toLocaleString()}
+                </td>
+                <td style={{ fontWeight: 700, color: '#4F46E5' }}>{log.action}</td>
+                <td style={{ padding: '10px 14px' }}>{log.performedBy}</td>
+                <td style={{ color: '#334155' }}>{log.reason || JSON.stringify(log.details) || '—'}</td>
               </tr>
-            </thead>
-            <tbody>
-              {auditLogs.map((log) => (
-                <tr key={log.id} style={{ borderBottom: '1px solid #F1F5F9', fontSize: '12.5px' }}>
-                  <td style={{ padding: '10px 14px', fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#64748B' }}>
-                    {new Date(log.createdAt).toLocaleString()}
-                  </td>
-                  <td style={{ padding: '10px 14px', fontWeight: 700, color: '#4F46E5' }}>{log.action}</td>
-                  <td style={{ padding: '10px 14px' }}>{log.performedBy}</td>
-                  <td style={{ padding: '10px 14px', color: '#334155' }}>{log.reason || JSON.stringify(log.details) || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </DashboardTable>
       )}
       </div>
 

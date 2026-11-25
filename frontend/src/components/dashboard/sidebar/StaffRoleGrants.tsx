@@ -1,3 +1,4 @@
+import ActionDialog from '../ActionDialog';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ADDITIONAL_STAFF_ROLES, type AdditionalStaffRole } from '../../../../../shared/staff-roles';
 import { resolveApiBase } from '../../../utils/api-base';
@@ -17,7 +18,6 @@ export default function StaffRoleGrants({ token, target, onClose }: {
   target?: { id: string; email: string };
   onClose?: () => void;
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   const actionsTrigger = useRef<HTMLButtonElement>(null);
   const [grantTarget, setGrantTarget] = useState<StaffAccount | null>(null);
@@ -42,7 +42,6 @@ export default function StaffRoleGrants({ token, target, onClose }: {
   useEffect(() => {
     if (!target) return;
     const controller = new AbortController();
-    dialogRef.current?.showModal();
     void loadAccount(target.email, controller.signal)
       .catch((err: unknown) => {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Could not load the account.');
@@ -130,13 +129,9 @@ export default function StaffRoleGrants({ token, target, onClose }: {
 
   if (target) {
     return (
-      <dialog ref={dialogRef} className="admin-role-dialog" aria-labelledby="staff-role-grants-title" onClose={onClose}>
-        <div className="admin-role-dialog-head">
-          <h2 id="staff-role-grants-title">Additional staff access</h2>
-          <button type="button" autoFocus aria-label="Close dialog" onClick={() => dialogRef.current?.close()}>×</button>
-        </div>
+      <ActionDialog title="Additional staff access" maxWidth="440px" onClose={() => onClose?.()}>
         {controls}
-      </dialog>
+      </ActionDialog>
     );
   }
 
@@ -170,6 +165,7 @@ export default function StaffRoleGrants({ token, target, onClose }: {
               <div className="admin-user-role-menu" role="menu" aria-label="User actions"
                 style={{ position: 'absolute', right: 0 }}>
                 <button type="button" role="menuitem" onClick={() => {
+                  actionsTrigger.current?.focus();
                   setActionsOpen(false);
                   setGrantTarget(account);
                 }}>Additional staff access</button>

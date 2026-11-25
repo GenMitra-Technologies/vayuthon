@@ -802,22 +802,21 @@ export default function DashboardApp() {
   };
 
   const handleRoleChange = async (targetUserId: string, newRole: string) => {
-    if (!token) return;
-    try {
-      const res = await fetch(`${apiBase}/api/admin/users/${targetUserId}/role`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ role: newRole }),
-      });
-
-      if (res.ok) {
-        setStatusMsg({ type: 'success', text: `Role updated to ${newRole}` });
-        setAdminRefresh((version) => version + 1);
-      }
-    } catch (e) { }
+    if (!token) throw new Error('Your session has expired.');
+    const response = await fetch(`${apiBase}/api/admin/users/${targetUserId}/role`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ role: newRole }),
+    });
+    if (!response.ok) {
+      const details = await response.json().catch(() => null);
+      throw new Error(details?.error || 'Unable to change role.');
+    }
+    setStatusMsg({ type: 'success', text: `Role updated to ${newRole}` });
+    setAdminRefresh((version) => version + 1);
   };
 
   const handleTokenCheckIn = async (checkinToken: string, ageDecision: 'adult' | 'minor' | 'under13' = 'adult') => {

@@ -183,3 +183,15 @@
   .auth-grid-2 { grid-template-columns: minmax(0, 1fr); }
   .auth-tab-btn { padding: 10px 8px; font-size: 12.5px; }
 }
+
+.auth-registration-note {
+  margin: 0 0 16px;
+  color: #475569;
+  font-size: 14px;
+}
+
+.auth-registration-note a {
+  color: #4338CA;
+  font-weight: 700;
+  text-decoration: underline;
+}
