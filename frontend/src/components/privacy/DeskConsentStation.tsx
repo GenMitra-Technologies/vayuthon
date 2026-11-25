@@ -1,3 +1,4 @@
+import ModalPortal from '../dashboard/ModalPortal';
 import { useQrCamera } from '../dashboard/useQrCamera';
 import { resolveApiBase } from '../../utils/api-base';
 import React, { useState, useEffect, useRef } from "react";
@@ -51,6 +52,7 @@ export default function DeskConsentStation() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [activeAdult, setActiveAdult] = useState<any>(null);
+  const [adultError, setAdultError] = useState("");
   const [adultChoices, setAdultChoices] = useState<ConsentChoices>({});
   const [idType, setIdType] = useState("signed-form");
   const [activeMethods, setActiveMethods] = useState<Record<string, "call" | "paper">>({});
@@ -132,10 +134,11 @@ export default function DeskConsentStation() {
       if (preselectedIdRef.current) {
         const found = list.find((m: any) => m.id === preselectedIdRef.current);
         if (found) {
+          preselectedIdRef.current = null;
           if (found.ageCategory === "minor") {
             setSelectedMinorId(found.id);
           } else {
-            setActiveAdult(found);
+            openAdultConsent(found);
           }
         }
       }
@@ -180,10 +183,24 @@ export default function DeskConsentStation() {
     }));
   };
 
+  function openAdultConsent(member: typeof activeAdult) {
+    setActiveAdult(member);
+    setAdultChoices({});
+    setAdultError("");
+    setMessage("");
+  }
+
+  function closeAdultConsent() {
+    if (busy) return;
+    setActiveAdult(null);
+    setAdultChoices({});
+    setAdultError("");
+  }
+
   async function recordAdultConsent() {
-    if (!activeAdult) return;
+    if (!activeAdult || busy) return;
     setBusy(true);
-    setError("");
+    setAdultError("");
     setMessage("");
     try {
       const res = await fetch(`${apiBase}/api/consent/desk/${activeAdult.id}`, {
@@ -198,7 +215,7 @@ export default function DeskConsentStation() {
       setMessage(`In-person consent recorded for ${activeAdult.name}.`);
       await loadMembers();
     } catch (e: any) {
-      setError(e.message);
+      setAdultError(e.message);
     } finally {
       setBusy(false);
     }
@@ -349,7 +366,7 @@ export default function DeskConsentStation() {
         setSelectedMinorId(match.id);
         setMessage(`Scanned participant: ${match.name}`);
       } else {
-        setActiveAdult(match);
+        openAdultConsent(match);
         setMessage(`Scanned adult member: ${match.name}`);
       }
     }
@@ -1280,47 +1297,42 @@ export default function DeskConsentStation() {
                   type="button"
                   className="btn-builder-white"
                   style={{ padding: "6px 14px", fontSize: "12px", minHeight: "36px", border: "1px solid #CBD5E1", borderRadius: "8px", cursor: "pointer" }}
-                  onClick={() => {
-                    setActiveAdult(activeAdult?.id === m.id ? null : m);
-                    setAdultChoices({});
-                    setMessage("");
-                  }}
+                  aria-haspopup="dialog"
+                  onClick={() => openAdultConsent(m)}
                 >
-                  {activeAdult?.id === m.id ? "Close" : "Record in-person consent"}
+                  Record in-person consent
                 </button>
               </div>
             ))}
           </div>
         )}
 
-        {activeAdult && (
-          <div role="region" aria-label="Member chooses consent" style={{ marginTop: "18px", padding: "18px", background: "#F8FAFC", border: "1.5px solid #0B0F19", borderRadius: "10px", boxShadow: "2px 2px 0 #0B0F19" }}>
-            <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "17px", fontWeight: 700, margin: "0 0 12px" }}>
-              {activeAdult.name}: your privacy choices
-            </h3>
-            <ConsentFields value={adultChoices} onChange={setAdultChoices} />
-            <div style={{ marginTop: "16px", display: "flex", gap: "10px", flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="btn-builder-orange"
-                disabled={busy || !adultChoices.event_processing || !adultChoices.age_18_declaration}
-                onClick={recordAdultConsent}
-                style={{ padding: "10px 20px", minHeight: "40px", fontSize: "13px", fontWeight: 700, cursor: busy ? "not-allowed" : "pointer", borderRadius: "8px" }}
-              >
-                Record these choices
-              </button>
-              <button
-                type="button"
-                className="btn-builder-white"
-                onClick={() => setActiveAdult(null)}
-                style={{ padding: "10px 16px", minHeight: "40px", fontSize: "13px", fontWeight: 600, border: "1px solid #CBD5E1", borderRadius: "8px", cursor: "pointer", background: "#FFFFFF" }}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
       </section>
+
+      <ModalPortal isOpen={Boolean(activeAdult)} onClose={closeAdultConsent} ariaLabel="Record in-person consent" maxWidth="720px">
+        <div className="privacy-modal__header">
+          <h2 className="privacy-modal__title">{activeAdult?.name}: your privacy choices</h2>
+        </div>
+        <div className="privacy-modal__scroll" role="region" tabIndex={0} aria-label="Consent notice and choices">
+          <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+            <ConsentFields value={adultChoices} onChange={setAdultChoices} />
+          </fieldset>
+          {adultError && <p role="alert">{adultError}</p>}
+        </div>
+        <div className="privacy-modal__footer">
+          <div className="privacy-modal__actions">
+            <button type="button" className="btn-builder-white" disabled={busy} onClick={closeAdultConsent}>Cancel</button>
+            <button
+              type="button"
+              className="btn-builder-orange"
+              disabled={busy || !adultChoices.event_processing || !adultChoices.age_18_declaration}
+              onClick={recordAdultConsent}
+            >
+              {busy ? "Recording…" : "Record these choices"}
+            </button>
+          </div>
+        </div>
+      </ModalPortal>
     </div>
   );
 }

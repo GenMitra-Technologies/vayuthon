@@ -412,6 +412,50 @@ test('squad details open Desk Consent with the squad search prefilled', async ({
   await expect(page.getByText('Other Builder', { exact: true })).toBeVisible();
 });
 
+test('Desk Consent records adult choices in a modal with inline retry', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let attempts = 0;
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/consent/desk/members') return route.fulfill({ json: {
+      members: attempts < 2 ? [{ id: 'adult-1', name: 'Casey Builder', ageCategory: 'adult', confirmationStatus: 'pending' }] : [],
+    } });
+    if (url.pathname === '/api/consent/desk/adult-1') {
+      attempts++;
+      const { consents } = route.request().postDataJSON();
+      expect(consents.event_processing).toBe(true);
+      expect(consents.age_18_declaration).toBe(true);
+      return attempts === 1
+        ? route.fulfill({ status: 503, json: { error: 'Please try again.' } })
+        : route.fulfill({ json: { success: true } });
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+
+  await page.goto(`${origin}/desk/consent/`);
+  const opener = page.getByRole('button', { name: 'Record in-person consent' });
+  const dialog = page.getByRole('dialog', { name: 'Record in-person consent' });
+  await opener.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Casey Builder: your privacy choices' })).toBeVisible();
+  const save = dialog.getByRole('button', { name: 'Record these choices' });
+  await expect(save).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  await opener.click();
+  const requiredChoices = dialog.getByRole('checkbox', { name: /Required/ });
+  await expect(requiredChoices).toHaveCount(2);
+  await requiredChoices.nth(0).check();
+  await requiredChoices.nth(1).check();
+  await save.click();
+  await expect(dialog.getByRole('alert')).toHaveText('Please try again.');
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('In-person consent recorded for Casey Builder.')).toBeVisible();
+});
+
 test('temporary auth failure preserves the session and pending conduct work', async ({ page }) => {
   let attempts = 0;
   await mockDashboard(page, (route, url) => {
