@@ -17,6 +17,12 @@ export const SIMPLE_CATEGORIES = [
   "Teamwork",
   "Safety and rules",
 ] as const;
+const INDIVIDUAL_CRITERIA = [
+  ["Punctuality", "Punctuality"],
+  ["ID and appropriate attire", "Dress and ID"],
+  ["Respectful conduct", "Behaviour and respect"],
+  ["Helpful and contributes", "Teamwork"],
+] as const;
 const APPROVED_MAXIMUMS = {
   detailed: [15, 15, 25, 15, 15, 10, 5],
   simple: [10, 10, 10, 10, 10, 10],
@@ -89,12 +95,7 @@ export const configSchema = z
           ? CATEGORIES
           : profile === "simple"
             ? SIMPLE_CATEGORIES
-            : [
-                "Punctuality",
-                "Dress and ID",
-                "Behaviour and respect",
-                "Teamwork",
-              ];
+            : INDIVIDUAL_CRITERIA.map(([, category]) => category);
       const expectedMaximums = APPROVED_MAXIMUMS[profile];
       if (
         items.length !== expectedCategories.length ||
@@ -192,15 +193,65 @@ export type Settings = {
   locked: boolean;
   config: ConductConfig | null;
 };
-export const initialConfig = {
+export const initialConfig: ConductConfig = {
   weight: 0,
   rounds: [
     { id: "opening", label: "Opening" },
     { id: "midpoint", label: "Mid-event" },
     { id: "closing", label: "Closing" },
   ],
-  items: [],
-  reasons: [],
+  items: [
+    ...CATEGORIES.map((category, index) => ({
+      id: `detailed-${index + 1}`,
+      label: category,
+      category,
+      profile: "detailed" as const,
+      mode: "award" as const,
+      max: APPROVED_MAXIMUMS.detailed[index],
+      trigger: "manual" as const,
+    })),
+    ...SIMPLE_CATEGORIES.map((category, index) => {
+      const isBehaviour = category === "Behaviour and respect";
+      return {
+        id: `simple-${index + 1}`,
+        label: isBehaviour ? "Behaviour" : category,
+        category,
+        profile: "simple" as const,
+        mode: isBehaviour ? ("deduct" as const) : ("award" as const),
+        max: APPROVED_MAXIMUMS.simple[index],
+        trigger: "manual" as const,
+        ...(isBehaviour ? { incident_deduction: 2 as const } : {}),
+      };
+    }),
+    ...INDIVIDUAL_CRITERIA.map(([label, category], index) => ({
+      id: `individual-${index + 1}`,
+      label,
+      category,
+      profile: "individual" as const,
+      mode: "award" as const,
+      max: APPROVED_MAXIMUMS.individual[index],
+      trigger: "manual" as const,
+    })),
+    {
+      id: "bonus-team-colour",
+      label: "Matching team colour/T-shirt",
+      category: "Dress and ID",
+      profile: "detailed",
+      mode: "bonus",
+      max: 2,
+      trigger: "manual",
+    },
+    {
+      id: "bonus-helping-others",
+      label: "Helping others without being asked",
+      category: "Teamwork",
+      profile: "detailed",
+      mode: "bonus",
+      max: 3,
+      trigger: "manual",
+    },
+  ],
+  reasons: [{ id: "other", label: "Other (describe what happened)" }],
 };
 export function expectedRounds(
   config: ConductConfig,

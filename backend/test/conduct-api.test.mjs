@@ -43,6 +43,29 @@ for (const path of [
     assert.equal(response.status, 200);
     assert.match(response.headers.get("Cache-Control"), /no-store/);
   });
+test("starter scoring setup can be saved and locked on a new edition", async () => {
+  const freshEnv = { ...env, EDITION_SLUG: "conduct-starter" };
+  const path = "/api/admin/conduct";
+  const read = async () => (await app.request(path, { headers }, freshEnv)).json();
+  const write = (action, revision, payload) =>
+    app.request(path, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action, revision, payload }),
+    }, freshEnv);
+
+  const { settings, initialConfig } = await read();
+  assert.equal(settings.config, null);
+  assert.equal(initialConfig.items.length, 19);
+  assert.ok(initialConfig.items.every((item) => item.trigger === "manual"));
+
+  const saved = await write("configure", settings.revision, initialConfig);
+  assert.equal(saved.status, 200, await saved.text());
+  const { settings: savedSettings } = await read();
+  const locked = await write("lock", savedSettings.revision, {});
+  assert.equal(locked.status, 200, await locked.text());
+  assert.equal((await read()).settings.locked, true);
+});
 test("all conduct writes reject ordinary roles", async () => {
   for (const action of ["configure", "lock", "mark"]) {
     const res = await app.request(

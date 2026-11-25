@@ -39,7 +39,7 @@ export default defineConfig({
       },
     ],
     optimizeDeps: {
-      include: ['qrcode', 'react', 'react-dom'],
+      include: ['html5-qrcode', 'qrcode', 'react', 'react-dom'],
     },
     server: {
       proxy: {
