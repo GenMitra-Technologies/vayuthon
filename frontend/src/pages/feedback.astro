@@ -19,7 +19,7 @@ import '../styles/global.css';
     <main class="project-feedback-page">
       <div class="project-feedback-shell">
         <a class="project-feedback-brand" href="/" aria-label="VAYUTHON home">
-          <span class="project-feedback-mark">V</span>
+          <img src="/brand/favicon.png" width="30" height="30" alt="" />
           <span>VAYUTHON</span>
         </a>
 
@@ -86,17 +86,6 @@ import '../styles/global.css';
     letter-spacing: .03em;
     text-decoration: none;
   }
-  .project-feedback-mark {
-    display: grid;
-    width: 30px;
-    height: 30px;
-    place-items: center;
-    border-radius: 8px;
-    background: #0B0F19;
-    box-shadow: 2px 2px 0 #FF5500;
-    color: #FFFFFF;
-    font-size: 15px;
-  }
   .project-feedback-card {
     padding: clamp(22px, 5vw, 40px);
     border: 2px solid #0B0F19;
@@ -108,7 +97,7 @@ import '../styles/global.css';
   .project-feedback-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .project-feedback-field { display: grid; min-width: 0; gap: 7px; color: #334155; font-size: 12px; font-weight: 750; }
   .project-feedback-field span { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .project-feedback-field small { color: #94A3B8; font-size: 10px; font-weight: 600; }
+  .project-feedback-field small { color: #475569; font-size: 10px; font-weight: 600; }
   .project-feedback-field input,
   .project-feedback-field select,
   .project-feedback-field textarea {
@@ -142,15 +131,15 @@ import '../styles/global.css';
     border-radius: 8px;
     background: #FF5500;
     box-shadow: 3px 3px 0 #0B0F19;
-    color: #FFFFFF;
+    color: #0B0F19;
     font: 800 12px 'Inter', sans-serif;
     cursor: pointer;
   }
   .project-feedback-submit-row button:hover { transform: translateY(-1px); box-shadow: 4px 4px 0 #0B0F19; }
   .project-feedback-submit-row button:disabled { opacity: .65; cursor: wait; transform: none; }
   .project-feedback-message { margin: 0; color: #334155; font-size: 13px; line-height: 1.5; }
-  .project-feedback-footer { margin: 22px 2px 0; color: #94A3B8; font: 700 9px 'JetBrains Mono', monospace; letter-spacing: .04em; text-transform: uppercase; }
-  .project-feedback-footer span { padding: 0 5px; color: #FF5500; }
+  .project-feedback-footer { margin: 22px 2px 0; color: #475569; font: 700 9px 'JetBrains Mono', monospace; letter-spacing: .04em; text-transform: uppercase; }
+  .project-feedback-footer span { padding: 0 5px; color: #9A3412; }
   @media (max-width: 560px) {
     .project-feedback-page { padding: 24px 14px; }
     .project-feedback-brand { margin-bottom: 18px; }

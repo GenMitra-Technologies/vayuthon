@@ -70,14 +70,14 @@ const contactStructuredData = {
         <div class="neo-card neo-card-accent-orange">
           <div style="font-size: 26px; margin-bottom: 8px;">📋</div>
           <span class="badge-tag badge-tag-orange" style="margin-bottom: 8px;">REGISTRATION</span>
-          <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 6px;">Squad Helpdesk</h3>
+          <h2 style="font-size: 16px; font-weight: 800; margin-bottom: 6px;">Squad Helpdesk</h2>
           <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
             Payment verification, squad roster edits, and registration confirmations.
           </p>
           <a href="mailto:vayuthon@genmitra.com" style="display: block; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--text-main); text-decoration: none;">
             vayuthon@genmitra.com
           </a>
-          <a href="tel:+917399994699" style="display: block; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--brand-orange); text-decoration: none; margin-top: 4px;">
+          <a href="tel:+917399994699" style="display: block; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: #9A3412; text-decoration: none; margin-top: 4px;">
             +91 7399994699
           </a>
         </div>
@@ -86,11 +86,11 @@ const contactStructuredData = {
         <div class="neo-card">
           <div style="font-size: 26px; margin-bottom: 8px;">💬</div>
           <span class="badge-tag badge-tag-indigo" style="margin-bottom: 8px;">WHATSAPP SUPPORT</span>
-          <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 6px;">Live WhatsApp Support</h3>
+          <h2 style="font-size: 16px; font-weight: 800; margin-bottom: 6px;">Live WhatsApp Support</h2>
           <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
             Instant answers regarding transit, reporting on 19 Dec morning, and team queries.
           </p>
-          <a href="https://wa.me/917399994699" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: #059669; text-decoration: none;">
+          <a href="https://wa.me/917399994699" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: #047857; text-decoration: none;">
             💬 Chat on WhatsApp (+91 7399994699)
           </a>
         </div>
@@ -99,7 +99,7 @@ const contactStructuredData = {
         <div class="neo-card">
           <div style="font-size: 26px; margin-bottom: 8px;">🏛️</div>
           <span class="badge-tag badge-tag-purple" style="margin-bottom: 8px;">EVENT VENUE</span>
-          <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 6px;">Chalapathi University</h3>
+          <h2 style="font-size: 16px; font-weight: 800; margin-bottom: 6px;">Chalapathi University</h2>
           <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
             AR Nagar, Mothadaka, Guntur – 522016, AP.
           </p>
@@ -130,23 +130,23 @@ const contactStructuredData = {
           <form id="contactDirectForm" style="display: flex; flex-direction: column; gap: 14px;">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
               <div>
-                <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">YOUR NAME *</label>
-                <input type="text" name="name" required minlength="2" maxlength="70" placeholder="Full Name" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
+                <label for="contact-name" style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">YOUR NAME *</label>
+                <input id="contact-name" type="text" name="name" required minlength="2" maxlength="70" placeholder="Full Name" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
               </div>
               <div>
-                <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">PHONE / WHATSAPP *</label>
+                <label for="contactPhoneInput" style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">PHONE / WHATSAPP *</label>
                 <input type="tel" id="contactPhoneInput" name="phone" required inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile (e.g. 9876543210)" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
               </div>
             </div>
 
             <div>
-              <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">EMAIL ADDRESS *</label>
-              <input type="email" name="email" required maxlength="150" placeholder="you@example.com" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
+              <label for="contact-email" style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">EMAIL ADDRESS *</label>
+              <input id="contact-email" type="email" name="email" required maxlength="150" placeholder="you@example.com" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;" />
             </div>
 
             <div>
-              <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">SUBJECT</label>
-              <select name="subject" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px; background: #FFFFFF;">
+              <label for="contact-subject" style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">SUBJECT</label>
+              <select id="contact-subject" name="subject" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px; background: #FFFFFF;">
                 <option value="registration">Registration / Payment Query</option>
                 <option value="transit">Travel & Transit to Mothadaka</option>
                 <option value="general">General Inquiry</option>
@@ -154,8 +154,8 @@ const contactStructuredData = {
             </div>
 
             <div>
-              <label style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">MESSAGE *</label>
-              <textarea name="message" rows="4" required minlength="10" maxlength="1000" placeholder="How can we assist your squad? (At least 10 characters)" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;"></textarea>
+              <label for="contact-message" style="display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin-bottom: 6px;">MESSAGE *</label>
+              <textarea id="contact-message" name="message" rows="4" required minlength="10" maxlength="1000" placeholder="How can we assist your squad? (At least 10 characters)" style="width: 100%; padding: 10px 14px; border: 1.5px solid var(--border-dark); border-radius: 8px; font-size: 13px;"></textarea>
             </div>
 
             <button type="submit" class="btn-builder-orange" style="justify-content: center; font-size: 14px; padding: 12px;">
@@ -173,7 +173,7 @@ const contactStructuredData = {
           
           <div class="neo-card neo-card-accent-indigo">
             <span class="badge-tag badge-tag-indigo" style="margin-bottom: 10px;">CAMPUS LOCATION</span>
-            <h3 style="font-size: 17px; font-weight: 800; margin-bottom: 8px;">Chalapathi University</h3>
+            <h2 style="font-size: 17px; font-weight: 800; margin-bottom: 8px;">Chalapathi University</h2>
             <p style="font-size: 13px; line-height: 1.6; color: var(--text-body); margin-bottom: 12px;">
               Chalapathi University Campus,<br />
               AR Nagar, Mothadaka, Guntur – 522016,<br />
@@ -187,8 +187,8 @@ const contactStructuredData = {
           </div>
 
           <div class="neo-card" style="background: #0B0F19; color: #FFFFFF;">
-            <span class="badge-tag" style="background: #059669; color: #FFFFFF; margin-bottom: 10px;">COMMUNITY</span>
-            <h3 style="font-size: 17px; font-weight: 800; color: #FFFFFF; margin-bottom: 8px;">WhatsApp Builder Network</h3>
+            <span class="badge-tag" style="background: #047857; color: #FFFFFF; margin-bottom: 10px;">COMMUNITY</span>
+            <h2 style="font-size: 17px; font-weight: 800; color: #FFFFFF; margin-bottom: 8px;">WhatsApp Builder Network</h2>
             <p style="font-size: 13px; line-height: 1.5; color: #94A3B8; margin-bottom: 16px;">
               Get in touch directly with our student support team on WhatsApp for fast turnarounds.
             </p>

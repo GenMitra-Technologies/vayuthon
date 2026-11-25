@@ -7,12 +7,19 @@ test.use({ reducedMotion: 'reduce' });
 for (const width of [390, 1280]) {
   test(`key public pages pass axe checks at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
-    await page.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
-    for (const path of ['/', '/login/', '/schedule/', '/plans/', '/registration/status/']) {
-      await page.goto(origin + path);
-      const result = await new AxeBuilder({ page }).analyze();
-      expect(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) })), path).toEqual([]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(width);
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { success: true, colleges: [], rankings: [] } });
+      return url.origin === origin ? route.continue() : route.abort();
+    });
+    for (const path of ['/', '/login/', '/schedule/', '/plans/', '/registration/status/', '/contact/', '/colleges/', '/leaderboard/', '/partner-colleges/', '/feedback/', '/verify/']) {
+      await test.step(path, async () => {
+        await page.goto(origin + path);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        const result = await new AxeBuilder({ page }).analyze();
+        expect(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }))).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      });
     }
     await page.goto(origin + '/plans/');
     const comparison = page.getByRole('region', { name: 'Compare registration plans' });

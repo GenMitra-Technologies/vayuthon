@@ -129,21 +129,21 @@ export default function PartnerOnboardingForm() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '36px' }}>
         <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', padding: '18px', boxShadow: '4px 4px 0 #0B0F19' }}>
           <div style={{ fontSize: '24px', marginBottom: '8px' }}>🏆</div>
-          <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>Official Recognition</h3>
+          <h2 style={{ fontSize: '15px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>Official Recognition</h2>
           <p style={{ margin: 0, fontSize: '13px', color: '#475569', lineHeight: 1.5 }}>
             Every partner college is honored on our public Partner Wall and eligible for specialized institutional awards & trophies.
           </p>
         </div>
         <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', padding: '18px', boxShadow: '4px 4px 0 #0B0F19' }}>
           <div style={{ fontSize: '24px', marginBottom: '8px' }}>📜</div>
-          <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>Ready-to-Print OD Kit</h3>
+          <h2 style={{ fontSize: '15px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>Ready-to-Print OD Kit</h2>
           <p style={{ margin: 0, fontSize: '13px', color: '#475569', lineHeight: 1.5 }}>
             Pre-drafted On-Duty (OD) approval circulars, student notice board circulars, and custom campus posters are available on request.
           </p>
         </div>
         <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '12px', padding: '18px', boxShadow: '4px 4px 0 #0B0F19' }}>
           <div style={{ fontSize: '24px', marginBottom: '8px' }}>📊</div>
-          <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>Private Faculty Portal</h3>
+          <h2 style={{ fontSize: '15px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>Private Faculty Portal</h2>
           <p style={{ margin: 0, fontSize: '13px', color: '#475569', lineHeight: 1.5 }}>
             Track verified students, registered squads, and milestone achievements in real time without public rank comparison.
           </p>
@@ -219,10 +219,10 @@ export default function PartnerOnboardingForm() {
 
             {!isNewCollege ? (
               <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
+                <label htmlFor="partner-select-college-institution" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
                   Select College / Institution *
                 </label>
-                <input
+                <input id="partner-select-college-institution"
                   type="text"
                   placeholder="Type college name to search..."
                   value={selectedCollege ? selectedCollege.name : collegeSearch}
@@ -264,7 +264,7 @@ export default function PartnerOnboardingForm() {
                       setIsNewCollege(true);
                       setSelectedCollege(null);
                     }}
-                    style={{ background: 'none', border: 'none', color: '#FF5500', fontSize: '12px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                    style={{ background: 'none', border: 'none', color: '#9A3412', fontSize: '12px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
                   >
                     + My college is not listed here
                   </button>
@@ -273,10 +273,10 @@ export default function PartnerOnboardingForm() {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '14px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
-                    Full Institution Name *
-                  </label>
-                  <input
+                  <label htmlFor="partner-full-institution-name" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
+                  Full Institution Name *
+                </label>
+                  <input id="partner-full-institution-name"
                     maxLength={200} minLength={2}
                     type="text"
                     placeholder="e.g. Chalapathi Institute of Technology"
@@ -301,10 +301,10 @@ export default function PartnerOnboardingForm() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
+                <label htmlFor="partner-city-campus-location" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
                   City / Campus Location *
                 </label>
-                <input
+                <input id="partner-city-campus-location"
                   maxLength={100}
                   type="text"
                   placeholder="e.g. Guntur / Vijayawada"
@@ -316,10 +316,10 @@ export default function PartnerOnboardingForm() {
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
+                <label htmlFor="partner-state" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
                   State *
                 </label>
-                <input
+                <input id="partner-state"
                   maxLength={100}
                   type="text"
                   value={state}
@@ -340,10 +340,10 @@ export default function PartnerOnboardingForm() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '14px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
+                <label htmlFor="partner-principal-director-name" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
                   Principal / Director Name *
                 </label>
-                <input
+                <input id="partner-principal-director-name"
                   maxLength={100} minLength={2}
                   type="text"
                   placeholder="Dr. K. ..."
@@ -355,10 +355,10 @@ export default function PartnerOnboardingForm() {
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
+                <label htmlFor="partner-principal-designation" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
                   Principal Designation *
                 </label>
-                <input
+                <input id="partner-principal-designation"
                   maxLength={100} minLength={2}
                   type="text"
                   placeholder="Principal"
@@ -373,10 +373,10 @@ export default function PartnerOnboardingForm() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '14px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
+                <label htmlFor="partner-institution-spoc-name" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
                   Institution SPOC Name *
                 </label>
-                <input
+                <input id="partner-institution-spoc-name"
                   maxLength={100} minLength={2}
                   type="text"
                   placeholder="Prof. / Dr. ..."
@@ -388,10 +388,10 @@ export default function PartnerOnboardingForm() {
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
+                <label htmlFor="partner-spoc-designation" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
                   SPOC Designation
                 </label>
-                <input
+                <input id="partner-spoc-designation"
                   maxLength={100}
                   type="text"
                   placeholder="Associate Professor, CSE"
@@ -426,10 +426,10 @@ export default function PartnerOnboardingForm() {
                 </p>
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
+                <label htmlFor="partner-spoc-phone-whatsapp" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
                   SPOC Phone / WhatsApp *
                 </label>
-                <input
+                <input id="partner-spoc-phone-whatsapp"
                   inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} minLength={10}
                   type="tel"
                   placeholder="10-digit mobile number"
@@ -451,10 +451,10 @@ export default function PartnerOnboardingForm() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '14px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
+                <label htmlFor="partner-expected-builder-milestone-target" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
                   Expected Builder Milestone Target
                 </label>
-                <input
+                <input id="partner-expected-builder-milestone-target"
                   type="number"
                   min="5"
                   max="1000"
@@ -466,10 +466,10 @@ export default function PartnerOnboardingForm() {
                 <span style={{ fontSize: '11px', color: '#64748B' }}>Target number of verified student participants</span>
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
+                <label htmlFor="partner-college-logo-image-url-optional" style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B0F19', marginBottom: '6px' }}>
                   College Logo Image URL (Optional)
                 </label>
-                <input
+                <input id="partner-college-logo-image-url-optional"
                   maxLength={500}
                   type="url"
                   placeholder="https://college.edu/logo.png"

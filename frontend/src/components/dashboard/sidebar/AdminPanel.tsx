@@ -317,8 +317,7 @@ export default function AdminPanel({
     <>
       {recordsStatus}
     <div hidden={Boolean(recordsStatus)} style={{ display: recordsStatus ? 'none' : 'flex', flexDirection: 'column', gap: '16px' }}>
-      {/* Unified Command & Operations Header Card (Single dynamic header, no duplicates) */}
-      <div style={{
+      {activeSubView !== 'visitors' && activeSubView !== 'collections' && <div style={{
         background: '#FFFFFF',
         border: '1px solid #CBD5E1',
         borderRadius: '12px',
@@ -430,7 +429,7 @@ export default function AdminPanel({
           )}
           {activeSubView === 'redemptions' && <div id="admin-redemptions-header-actions" style={{ display: 'flex', gap: '8px', alignItems: 'center' }} />}
         </div>
-      </div>
+      </div>}
 
       {activeSubView === 'dashboard' && (
         <AdminOverview

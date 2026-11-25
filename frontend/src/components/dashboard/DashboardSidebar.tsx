@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { adminNavigation, getAdminHash } from './admin-navigation';
 import { adminNavIcons } from './admin-nav-icons';
 import type { AuthUser, TeamData, DashboardSection, DashboardTab, AdminSubView } from './types';
@@ -42,6 +42,18 @@ export default function DashboardSidebar({
 }: DashboardSidebarProps) {
   const selectedSection = activeSection || activeTab || 'squad';
   const currentSection = selectedSection === 'privacy' ? 'profile' : selectedSection;
+  const navigationRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const navigation = navigationRef.current;
+    const active = navigation?.querySelector<HTMLElement>('.dashboard-nav-btn.active');
+    if (!navigation || !active || navigation.scrollWidth <= navigation.clientWidth) return;
+    const strip = navigation.getBoundingClientRect();
+    const item = active.getBoundingClientRect();
+    if (item.left < strip.left) navigation.scrollLeft += item.left - strip.left - 4;
+    if (item.right > strip.right) navigation.scrollLeft += item.right - strip.right + 4;
+  }, [currentSection, adminSubView, user?.role]);
+
   const handleSelect = (section: DashboardSection) => {
     setActiveSection?.(section);
     setActiveTab?.(section);
@@ -167,6 +179,7 @@ export default function DashboardSidebar({
       type="button"
       onClick={() => handleSelect(section)}
       className={`dashboard-nav-btn ${currentSection === section ? 'active' : ''}`}
+      aria-current={currentSection === section ? 'page' : undefined}
       style={style}
     >
       <div className="nav-btn-content">
@@ -253,7 +266,7 @@ export default function DashboardSidebar({
       </div>
 
       {/* Navigation Links - Strictly scoped to user's assigned role */}
-      <nav className="dash-nav-list">
+      <nav ref={navigationRef} className="dash-nav-list" aria-label="Workspace navigation">
         {isBuilder && (
           <>
             <div className="dash-nav-group-label">Team</div>

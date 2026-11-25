@@ -220,6 +220,15 @@ test('visitor and presentation tables retain their records on mobile', async ({ 
   });
 
   await page.goto(`${origin}/dashboard/#admin/visitors`);
+  await expect(page.getByRole('heading', { name: 'Visitor list', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(1);
+  const navigation = page.getByRole('navigation', { name: 'Workspace navigation' });
+  const active = navigation.getByRole('button', { name: 'Visitors', exact: true });
+  await expect.poll(async () => {
+    const strip = await navigation.boundingBox();
+    const item = await active.boundingBox();
+    return Boolean(strip && item && item.x >= strip.x - 1 && item.x + item.width <= strip.x + strip.width + 1);
+  }).toBe(true);
   const visitors = page.getByRole('region', { name: 'Visitor register' });
   await expect(visitors.getByRole('row', { name: /Example Visitor.*Paid.*UPI.*TEST-REFERENCE/ })).toBeVisible();
   expect(await visitors.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
