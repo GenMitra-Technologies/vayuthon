@@ -141,3 +141,106 @@ for (const role of ['volunteer', 'onboarder', 'coordinator']) {
     await expect(page.getByRole('button', { name: 'Print batches' })).toHaveCount(0);
   });
 }
+
+test('badge editor saves event and sponsor artwork and mirrors the back for duplex printing', async ({ page }) => {
+  let design;
+  await page.addInitScript(user => {
+    localStorage.setItem('vayuthon_token', 'badge-test-session');
+    localStorage.setItem('vayuthon_user', JSON.stringify(user));
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
+    Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+      ...descriptor,
+      get() {
+        const output = descriptor.get.call(this);
+        if (output && this.title === 'Badge print sheets') {
+          output.print = async () => {
+            const images = [...output.document.querySelectorAll('.badge-sheet image')];
+            const loaded = await Promise.all(images.map(async element =>
+              (await output.fetch(element.getAttribute('href'))).ok));
+            window.badgePrint = {
+              markup: output.document.documentElement.outerHTML,
+              loaded,
+              sheets: [...output.document.querySelectorAll('.badge-sheet')].map(sheet => {
+                const card = sheet.querySelector('g > svg');
+                return [sheet.dataset.side, Number(card.getAttribute('x')), Number(card.getAttribute('y'))];
+              }),
+            };
+            output.dispatchEvent(new Event('afterprint'));
+          };
+        }
+        return output;
+      },
+    });
+  }, user);
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.startsWith('/api/')) return url.origin === origin ? route.continue() : route.abort();
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname.endsWith('/badges/design')) design = route.request().postDataJSON();
+    return route.fulfill({ json: { success: true, layout: design ?? null, batches: [] } });
+  });
+
+  const logo = (name) => ({
+    name, mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jnioAAAAASUVORK5CYII=', 'base64'),
+  });
+  await page.goto(`${origin}/dashboard/#admin/badges`);
+  await page.getByRole('button', { name: 'Badge editor' }).click();
+  const toolbar = page.getByRole('group', { name: 'Badge design tools' });
+  const preview = page.getByRole('img', { name: 'Badge layout preview' });
+  const settings = page.getByRole('complementary', { name: 'Badge settings' });
+  const desktopToolbar = await toolbar.boundingBox();
+  expect(desktopToolbar.y + desktopToolbar.height).toBeLessThan((await preview.boundingBox()).y);
+  expect((await settings.boundingBox()).x).toBeGreaterThan(desktopToolbar.x + desktopToolbar.width);
+
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileToolbar = await toolbar.boundingBox();
+  expect(mobileToolbar.x + mobileToolbar.width).toBeLessThanOrEqual(390);
+  expect((await settings.boundingBox()).y).toBeGreaterThan((await preview.boundingBox()).y);
+  await page.setViewportSize(desktop);
+  await page.getByRole('button', { name: 'Hide settings' }).click();
+  await expect(settings).toBeHidden();
+  expect((await toolbar.boundingBox()).width).toBeGreaterThan(desktopToolbar.width);
+  await page.getByLabel('Import design', { exact: true }).setInputFiles(logo('front-template.png'));
+  await page.getByRole('button', { name: 'Show settings' }).click();
+  await expect(settings).toBeVisible();
+  const fullTemplate = page.getByLabel('Use as full badge template');
+  await expect(fullTemplate).toBeChecked();
+  await fullTemplate.uncheck();
+  await expect(page.getByLabel('Artwork Opacity (%)')).toHaveValue('32');
+  await page.getByLabel('Upload event logo').setInputFiles(logo('Vayuthon.png'));
+  await page.getByRole('group', { name: 'Event logo · Vayuthon' }).getByLabel('Logo left (%)').fill('55');
+  await page.getByLabel('Print sides').selectOption('duplex');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByLabel('Back text', { exact: true }).fill('Welcome to Vayuthon');
+  await page.getByLabel('Import design', { exact: true }).setInputFiles(logo('back-template.png'));
+  await expect(fullTemplate).toBeChecked();
+  await page.getByRole('button', { name: 'Remove imported design' }).click();
+  await expect(fullTemplate).toHaveCount(0);
+  await page.getByLabel('Import design', { exact: true }).setInputFiles(logo('back-template.png'));
+  await expect(fullTemplate).toBeChecked();
+  await page.getByLabel('Upload sponsor logo').setInputFiles(logo('Sponsor.png'));
+  await expect(page.getByRole('group', { name: 'Sponsor logo · Sponsor' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save design' }).click();
+  await expect(page.getByText('Saved the badge design.')).toBeVisible();
+  expect(design).toMatchObject({
+    flip: 'long-edge',
+    back: { text: 'Welcome to Vayuthon' },
+    artwork: { front: { mode: 'overlay', opacity: .32 }, back: { mode: 'template', opacity: 1 } },
+    logos: [{ kind: 'event', side: 'front', x: 55 }, { kind: 'sponsor', side: 'back' }],
+  });
+
+  await page.getByRole('button', { name: 'Print batches' }).click();
+  await page.getByRole('button', { name: 'Print layout proof' }).click();
+  await expect.poll(() => page.evaluate(() => window.badgePrint?.sheets)).toEqual([['front', 8, 8], ['back', 132, 8]]);
+  const proof = await page.evaluate(() => window.badgePrint);
+  expect(proof.loaded).toEqual([true, true, true, true]);
+  expect(proof.markup).toContain('Welcome to Vayuthon');
+
+  await page.getByRole('button', { name: 'Badge editor' }).click();
+  await page.getByLabel('Duplex flip edge').selectOption('short-edge');
+  await page.getByRole('button', { name: 'Print batches' }).click();
+  await page.getByRole('button', { name: 'Print layout proof' }).click();
+  await expect.poll(() => page.evaluate(() => window.badgePrint?.sheets)).toEqual([['front', 8, 8], ['back', 8, 189]]);
+});

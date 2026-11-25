@@ -33,3 +33,29 @@ test('badge desk grants arrivals staff initial assignment and reserves correctio
   assert.equal((await change('coordinator', { action: 'void', expected: person })).status, 200);
   assert.equal(rpc.mock.callCount(), 5);
 });
+
+test('badge design stores duplex options and accepts embedded raster logos only', async t => {
+  const { defaultBadgeLayout, defaultBadgeBack, badgeBackgroundRect } = await import('../../shared/event-badges.ts');
+  const env = { SUPABASE_URL: 'https://database.test', SUPABASE_SERVICE_ROLE_KEY: 'test-key' };
+  t.mock.method(DatabaseService.prototype, 'getUserByToken', async () => ({ id: 'admin', fullName: 'Admin', role: 'admin' }));
+  let stored;
+  const raster = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jnioAAAAASUVORK5CYII=';
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    stored = JSON.parse(init.body).layout;
+    return new Response(null, { status: 201 });
+  });
+  const layout = {
+    ...defaultBadgeLayout,
+    flip: 'short-edge',
+    back: { ...defaultBadgeBack, text: 'Welcome' },
+    artwork: { front: { source: raster, mode: 'template', ...badgeBackgroundRect.template } },
+    logos: [{ kind: 'sponsor', side: 'back', name: 'Sponsor', source: raster, x: 10, y: 5, width: 25, height: 10 }],
+  };
+  const save = value => app.request('/api/admin/badges/design', {
+    method: 'PUT', headers: { Authorization: 'Bearer admin', 'Content-Type': 'application/json' }, body: JSON.stringify(value),
+  }, env);
+  assert.equal((await save(layout)).status, 200);
+  assert.deepEqual(stored, layout);
+  assert.equal((await save({ ...layout, logos: [{ ...layout.logos[0], source: 'data:image/svg+xml;base64,PHN2Zy8+' }] })).status, 400);
+  assert.equal((await save({ ...layout, logos: [{ ...layout.logos[0], x: 99 }] })).status, 400);
+});

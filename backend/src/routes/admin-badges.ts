@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { badgeDeskRoles, badgeLayoutError, badgeTokenPrefix, canManageBadgeAssignments } from '../../../shared/event-badges.ts';
+import { badgeDeskRoles, badgeLayoutError, badgeImageSourcePattern, badgeTokenPrefix, canManageBadgeAssignments, maxBadgeBackgroundSourceLength, maxBadgeLogos, maxBadgeLogoSourceLength } from '../../../shared/event-badges.ts';
 
 import { requireAuth } from '../middleware/auth.ts';
 
@@ -10,11 +10,25 @@ const serial = z.number().int().positive().max(2147483647);
 const mm = (min: number, max: number) => z.number().finite().min(min).max(max);
 const color = z.string().regex(/^#[a-f\d]{6}$/i);
 const layer = z.object({ x: mm(0, 100), y: mm(0, 100), size: mm(2, 20), text: z.string().trim().min(1).max(80) });
+const background = z.object({
+  source: z.string().max(maxBadgeBackgroundSourceLength).regex(badgeImageSourcePattern),
+  mode: z.enum(['template', 'overlay']),
+  x: mm(0, 100), y: mm(0, 100), width: mm(1, 100), height: mm(1, 100), opacity: mm(0, 1),
+});
 const layout = z.object({
   width: mm(35, 300), height: mm(35, 300),
   paperWidth: mm(35, 600), paperHeight: mm(35, 600),
   margin: mm(0, 50), gap: mm(0, 30), cropMarks: z.boolean(),
   ink: color, accent: color, background: color,
+  artwork: z.object({ front: background.optional(), back: background.optional() }).optional(),
+  flip: z.enum(['long-edge', 'short-edge']).optional(),
+  back: z.object({ text: z.string().max(300), ink: color, accent: color, background: color }).optional(),
+  logos: z.array(z.object({
+    kind: z.enum(['event', 'sponsor']), side: z.enum(['front', 'back']),
+    name: z.string().trim().min(1).max(80),
+    source: z.string().max(maxBadgeLogoSourceLength).regex(badgeImageSourcePattern),
+    x: mm(0, 100), y: mm(0, 100), width: mm(3, 300), height: mm(3, 300),
+  })).max(maxBadgeLogos).optional(),
   layers: z.object({
     title: layer, name: layer, team: layer, affiliation: layer,
     qr: layer.extend({ size: mm(18, 80), text: z.literal('') }),
@@ -45,7 +59,7 @@ function database(env: Record<string, string>) {
   return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 }
 
-const batchSummary = 'id,name,quantity,created_at';
+const batchSummary = 'id,name,quantity,created_at,flip:layout->>flip';
 export const adminBadgesRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 const badgeDeskRouter = new Hono<{ Bindings: Record<string, string> }>();

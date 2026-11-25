@@ -64,22 +64,21 @@ app.use('*', async (c, next) => {
   console.log(JSON.stringify({ method: c.req.method, route: c.req.routePath || 'unmatched', status: c.res.status }));
 });
 
-// 2. Request body size bounding (Max 100 KB)
-app.use(
-  '*',
-  bodyLimit({
-    maxSize: 100 * 1024,
-    onError: (c) => {
-      return c.json(
-        {
-          success: false,
-          error: 'Payload Too Large: Maximum allowed request size is 100 KB.',
-        },
-        413
-      );
-    },
-  })
-);
+// Badge designs can include embedded raster logos. Other requests keep the standard limit.
+const requestLimit = (kilobytes: number) => bodyLimit({
+  maxSize: kilobytes * 1024,
+  onError: c => c.json({
+    success: false,
+    error: `Payload Too Large: Maximum allowed request size is ${kilobytes} KB.`,
+  }, 413),
+});
+const standardLimit = requestLimit(100);
+const badgeDesignLimit = requestLimit(3700);
+app.use('*', (c, next) => {
+  const uploadsArtwork = (c.req.method === 'PUT' && c.req.path === '/api/admin/badges/design')
+    || (c.req.method === 'POST' && c.req.path === '/api/admin/badges/batches');
+  return (uploadsArtwork ? badgeDesignLimit : standardLimit)(c, next);
+});
 
 export function isAllowedOrigin(origin: string | undefined, env: Env): boolean {
   if (!origin) return false;
