@@ -64,7 +64,19 @@ const blank = (): SponsorForm => ({
   published_until: null,
 });
 
-const toLocal = (value?: string | null) => (value ? new Date(value).toISOString().slice(0, 16) : '');
+const toLocal = (value?: string | null) => {
+  if (!value) return '';
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+
+const publicationStatus = (sponsor: SponsorItem) => {
+  if (!sponsor.is_active || !sponsor.is_confirmed || !sponsor.is_approved) return 'Draft';
+  const now = Date.now();
+  if (sponsor.published_until && Date.parse(sponsor.published_until) < now) return 'Expired';
+  if (sponsor.published_from && Date.parse(sponsor.published_from) > now) return 'Scheduled';
+  return 'Live on Site';
+};
 
 export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string; token?: string | null }) {
   const [sponsors, setSponsors] = useState<SponsorItem[]>([]);
@@ -155,15 +167,15 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
     event.preventDefault();
     setSaving(true);
     setMessage(null);
-    const payload = {
-      ...form,
-      subtitle: form.subtitle || '',
-      category: form.category || 'partner',
-      featured_message: form.featured_message || '',
-      published_from: form.published_from || null,
-      published_until: form.published_until || null,
-    };
     try {
+      const payload = {
+        ...form,
+        subtitle: form.subtitle || '',
+        category: form.category || 'partner',
+        featured_message: form.featured_message || '',
+        published_from: form.published_from ? new Date(form.published_from).toISOString() : null,
+        published_until: form.published_until ? new Date(form.published_until).toISOString() : null,
+      };
       const response = await fetch(`${apiBase}/api/admin/sponsors${editingId ? `/${editingId}` : ''}`, {
         method: editingId ? 'PUT' : 'POST',
         headers: {
@@ -175,7 +187,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to save sponsor.');
       setSponsors((current) => (editingId ? current.map((s) => (s.id === editingId ? data.sponsor : s)) : [...current, data.sponsor]));
-      setMessage({ type: 'success', text: editingId ? 'Sponsor updated successfully.' : 'Sponsor created and published successfully.' });
+      setMessage({ type: 'success', text: `Sponsor saved (${publicationStatus(data.sponsor)}).` });
       reset();
     } catch (error: any) {
       setMessage({ type: 'error', text: error.message || 'Unable to save sponsor.' });
@@ -261,7 +273,6 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
     }
   };
 
-  const published = (s: SponsorItem) => Boolean(s.is_active && s.is_confirmed && s.is_approved);
 
   return (
     <div className="dashboard-workspace">
@@ -459,19 +470,19 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
               <p className="dashboard-empty">No sponsor records. Add a sponsor when an organization is ready for review.</p>
             ) : (
               sponsors.map((sponsor) => {
-                const isPub = published(sponsor);
+                const status = publicationStatus(sponsor);
                 return (
                   <article key={sponsor.id} className="dashboard-list-card">
                     <div className="dashboard-list-card-copy">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <strong>{sponsor.name}</strong>
-                        {isPub ? (
+                        {status === 'Live on Site' ? (
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#DCFCE7', color: '#166534', border: '1px solid #BBF7D0', padding: '2px 8px', borderRadius: 4, fontWeight: 700, fontSize: 11 }}>
                             🟢 Live on Site
                           </span>
                         ) : (
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#F1F5F9', color: '#64748B', border: '1px solid #E2E8F0', padding: '2px 8px', borderRadius: 4, fontWeight: 600, fontSize: 11 }}>
-                            ⚪ Draft / Not Public
+                            {status}
                           </span>
                         )}
                       </div>
@@ -486,7 +497,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
                         Edit
                       </button>
 
-                      {isPub ? (
+                      {status !== 'Draft' ? (
                         <button
                           type="button"
                           className="btn-builder-white"
@@ -501,9 +512,9 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
                           className="btn-builder"
                           style={{ background: '#16A34A', color: '#FFFFFF', border: 'none', padding: '6px 14px', borderRadius: 6, fontSize: 12, fontWeight: 800, cursor: 'pointer' }}
                           onClick={() => update(sponsor, { is_active: true, is_confirmed: true, is_approved: true })}
-                          title="Make visible immediately on the public website"
+                          title="Enable publication according to the sponsor's publication dates"
                         >
-                          ✓ Publish to Live Site
+                          ✓ Enable Publication
                         </button>
                       )}
 
