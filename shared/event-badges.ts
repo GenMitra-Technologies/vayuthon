@@ -67,6 +67,7 @@ export type BadgeLayout = {
   margin: number;
   gap: number;
   cropMarks: boolean;
+  lanyardClearance?: 10 | 12 | 15;
   bleed?: boolean;
   frame?: string;
   themeId?: string;

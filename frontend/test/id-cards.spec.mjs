@@ -74,6 +74,12 @@ test('Event badges save custom dimensions, reprint stable badge artwork, and ass
   await page.getByLabel('Sheet height (mm)').fill('145');
   await page.getByRole('button', { name: 'Save design' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved the badge design.' })).toBeVisible();
+  const saveToast = page.locator('.badge-save-toast');
+  await expect(saveToast).toHaveCSS('position', 'fixed');
+  await expect(saveToast).toHaveCSS('background-color', 'rgb(255, 241, 235)');
+  await expect(saveToast).toHaveCSS('border-top-color', 'rgb(255, 85, 0)');
+  await saveToast.getByRole('button', { name: 'Dismiss save notification' }).click();
+  await expect(saveToast).toHaveCount(0);
   expect(layout).toMatchObject({ width: 86, height: 53.98, paperWidth: 205, paperHeight: 145 });
 
   await page.getByRole('button', { name: 'Print batches' }).click();
@@ -290,8 +296,11 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   await page.getByRole('button', { name: 'Print settings', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Layer', exact: true })).toBeHidden();
   await page.getByLabel('Print sides').selectOption('duplex');
+  await page.getByLabel('Top clearance for lanyard holes').selectOption('12');
+  await expect(preview.locator('g[aria-label="Lanyard clearance guide"] rect')).toHaveAttribute('height', '12');
   await page.getByRole('group', { name: 'Preview side' }).getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByText('Back preview', { exact: true })).toBeVisible();
+  await expect(preview.locator('g[aria-label="Lanyard clearance guide"]')).toHaveCount(1);
   await expect(page.getByRole('textbox', { name: 'Back text', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Text', exact: true }).click();
   await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Welcome to Vayuthon');
@@ -333,6 +342,7 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   await expect(page.getByText('Saved the badge design.')).toBeVisible();
   expect(design).toMatchObject({
     flip: 'long-edge',
+    lanyardClearance: 12,
     back: { text: '' },
     artwork: { front: { mode: 'overlay', opacity: .32 }, back: { mode: 'template', opacity: 1 } },
     themeId: 'emerald-honor',
@@ -346,6 +356,7 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   expect(proof.loaded).toEqual([true, true, true, true, true]);
   expect(proof.markup).toContain('Welcome to Vayuthon');
   expect(proof.markup).toContain('Badge PREVIEW');
+  expect(proof.markup).not.toContain('Lanyard clearance guide');
   await expect(page.getByText(/Use duplex printing and flip/)).toHaveCount(0);
 
   await page.getByLabel('Duplex flip edge').selectOption('short-edge');

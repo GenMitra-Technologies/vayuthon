@@ -557,3 +557,33 @@
     grid-template-areas: "picker" "preview" "save";
   }
 }
+
+body > .badge-save-toast {
+  position: fixed;
+  inset-inline-end: max(16px, env(safe-area-inset-right));
+  inset-block-end: max(16px, env(safe-area-inset-bottom));
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--brand-orange);
+  border-radius: 8px;
+  background: var(--brand-orange-light);
+  color: var(--text-main);
+  font: 700 13px var(--font-body);
+  box-shadow: 3px 3px 0 var(--text-main);
+}
+
+.badge-save-toast button {
+  flex: none;
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 16px;
+}

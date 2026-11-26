@@ -27,6 +27,7 @@ const layout = z.object({
   width: mm(35, 300), height: mm(35, 300),
   paperWidth: mm(35, 600), paperHeight: mm(35, 600),
   margin: mm(0, 50), gap: mm(0, 30), cropMarks: z.boolean(),
+  lanyardClearance: z.union([z.literal(10), z.literal(12), z.literal(15)]).optional(),
   ink: color, accent: color, background: color,
   bleed: z.boolean().optional(), frame: color.optional(), themeId: z.string().max(50).optional(),
   qrStyle: z.object({ ink: color, paper: color, caption: z.boolean() }).optional(),

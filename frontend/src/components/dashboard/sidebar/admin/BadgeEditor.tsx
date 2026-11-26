@@ -385,6 +385,7 @@ export default function BadgeEditor({ layout, designName, onChange, onSave, onSa
           <div>
             <strong>{visibleSide === 'front' ? 'Front preview' : 'Back preview'}</strong>
             {previewable && <span>{layout.width} × {layout.height} mm</span>}
+            {layout.lanyardClearance && <span>{layout.lanyardClearance} mm lanyard clearance</span>}
           </div>
           <div className="badge-editor__preview-controls">
             <label className="badge-preview-guide"><input type="checkbox" checked={safeArea}
@@ -404,6 +405,11 @@ export default function BadgeEditor({ layout, designName, onChange, onSave, onSa
             role="img" aria-label="Badge layout preview" onPointerMove={move}
             onLostPointerCapture={endDrag}>
             <BadgeArtwork layout={layout} badge={sampleBadge} side={visibleSide} selected={selected === 'back:message' ? undefined : selected} startDrag={startDrag} />
+            {layout.lanyardClearance && <g aria-label="Lanyard clearance guide" pointerEvents="none">
+              <rect width={layout.width} height={layout.lanyardClearance} fill="#f97316" opacity=".14" />
+              <line x1="0" x2={layout.width} y1={layout.lanyardClearance} y2={layout.lanyardClearance}
+                stroke="#c2410c" strokeWidth=".35" strokeDasharray="1 1" />
+            </g>}
             {safeArea && <rect x="3" y="3" width={Math.max(0, layout.width - 6)} height={Math.max(0, layout.height - 6)}
               fill="none" stroke="#f97316" strokeWidth=".35" strokeDasharray="1 1" pointerEvents="none" />}
           </svg>}
@@ -564,6 +570,17 @@ export default function BadgeEditor({ layout, designName, onChange, onSave, onSa
                   <option value="short-edge">Short edge</option>
                 </select>
               </label>}
+              <label>Top clearance for lanyard holes
+                <select value={layout.lanyardClearance ?? ''} onChange={event => {
+                  const clearance = Number(event.target.value);
+                  update({ lanyardClearance: clearance === 10 || clearance === 12 || clearance === 15 ? clearance : undefined });
+                }}>
+                  <option value="">None</option>
+                  <option value="10">10 mm</option>
+                  <option value="12">12 mm</option>
+                  <option value="15">15 mm</option>
+                </select>
+              </label>
               <label>Badge preset
                 <select value={customCard ? -1 : cards.findIndex(([, width, height]) => layout.width === width && layout.height === height)}
                   onChange={event => {

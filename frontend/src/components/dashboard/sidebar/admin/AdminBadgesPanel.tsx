@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   badgeLayoutError, badgeSheet, defaultBadgeLayout, type BadgeFlip, type BadgeLayout,
 } from '../../../../../../shared/event-badges';
@@ -31,7 +32,7 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
   const [quantity, setQuantity] = useState('100');
   const [busy, setBusy] = useState(false);
   const [load, setLoad] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  const [message, setMessage] = useState<{ text: string; error?: boolean; toast?: boolean }>();
   const busyRef = useRef(false);
   const pendingVersion = useRef<{ layout: BadgeLayout; name: string; id: string } | undefined>(undefined);
   const pendingBatch = useRef<{ key: string; id: string } | undefined>(undefined);
@@ -98,6 +99,12 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
     return () => controller.abort();
   }, [tab, selectedVersionId, previewRetry, request]);
 
+  useEffect(() => {
+    if (!message?.toast) return;
+    const timeout = window.setTimeout(() => setMessage(undefined), 4500);
+    return () => window.clearTimeout(timeout);
+  }, [message]);
+
   const run = async (task: () => Promise<void>) => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -149,7 +156,7 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
       setVersions(previous => previous.map(item => item.id === version.id ? version : item));
       setVersionPreview({ id: version.id, version: { ...version, layout } });
       setSelectedVersionId(version.id);
-      setMessage({ text: `Updated saved design “${version.name}”.` });
+      setMessage({ text: `Updated saved design “${version.name}”.`, toast: true });
       return;
     }
     await request('/design', { method: 'PUT', body: JSON.stringify(layout) });
@@ -157,7 +164,7 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
     setDefaultLayout(layout);
     setActiveVersion(undefined);
     setSelectedVersionId('default');
-    setMessage({ text: 'Saved the badge design.' });
+    setMessage({ text: 'Saved the badge design.', toast: true });
   });
   const saveVersion = () => run(async () => {
     const name = versionName.trim();
@@ -174,7 +181,7 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
     setSavedLayout(layout);
     setSelectedVersionId(version.id);
     setVersionName('');
-    setMessage({ text: `Saved design version “${version.name}”.` });
+    setMessage({ text: `Saved design version “${version.name}”.`, toast: true });
   });
 
   const selectedVersion = versions.find(version => version.id === selectedVersionId);
@@ -208,7 +215,14 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
             aria-pressed={tab === id} disabled={busy} onClick={() => { setTab(id); setMessage(undefined); }}>{label}</button>)}
       </div>
     </div>
-    {message && <p role={message.error ? 'alert' : 'status'}>{message.text}</p>}
+    {message?.toast ? createPortal(
+      <div className="badge-save-toast">
+        <span aria-hidden="true">✓</span>
+        <span role="status">{message.text}</span>
+        <button type="button" aria-label="Dismiss save notification" onClick={() => setMessage(undefined)}>×</button>
+      </div>,
+      document.body,
+    ) : message && <p role={message.error ? 'alert' : 'status'}>{message.text}</p>}
     {tab === 'desk' ? <EventBadgeDesk apiBase={apiBase} token={token} admin /> : <>
       {load === 'loading' && <p role="status">Loading badge layouts and batches…</p>}
       {load === 'failed' && <button type="button" className="btn-builder-white" onClick={() => void refresh()}>Retry loading</button>}
