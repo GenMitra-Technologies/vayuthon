@@ -55,9 +55,6 @@ test('admin meal-plan upgrade records only the unpaid balance and grants meals a
     assert.equal(upgradePayment.collection_reference, 'UPGRADEUTR123');
     assert.equal((await db.redeemItem('2026', participant.check_in_token, 'meal_day1_lunch')).success, true);
     assert.equal((await db.redeemItem('2026', participant.check_in_token, 'meal_day1_dinner')).success, true);
-    await db.markPaymentRefunded(upgradePayment.order_id);
-    assert.equal(upgradePayment.status, 'refunded');
-    assert.equal(upgradePayment.invoice_number, 'GMI-VAYU-26-00000002');
   } finally {
     mockStorage.config.status = previousStatus;
     mockStorage.teams = mockStorage.teams.filter((item) => item.id !== teamId);

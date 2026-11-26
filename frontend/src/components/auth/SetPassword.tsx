@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 const apiBase = resolveApiBase();
 
 export default function SetPassword({ ambassador = false }: { ambassador?: boolean }) {
-  const [credential, setCredential] = useState<{ tokenHash: string } | { accessToken: string } | null>(null);
+  const [tokenHash, setTokenHash] = useState<string | null>(null);
   const signInUrl = ambassador ? '/login?redirect=/ambassadors/me' : '/login';
   const retryUrl = ambassador ? '/ambassadors/login' : '/login?mode=forgot';
   const [password, setPassword] = useState('');
@@ -20,14 +20,14 @@ export default function SetPassword({ ambassador = false }: { ambassador?: boole
     const query = new URLSearchParams(window.location.search);
     const tokenHash = hash.get('token_hash');
     const accessToken = hash.get('access_token') || query.get('access_token');
-    const authError = hash.get('error_description') || query.get('error_description');
+    const authError = hash.get('error_description') || query.get('error_description') || hash.get('error');
     const authType = hash.get('type') || query.get('type');
     if (authError) {
       setError('This password reset link is invalid or has expired.');
     } else if (tokenHash && authType === 'recovery') {
-      setCredential({ tokenHash });
-    } else if (accessToken && (authType === 'recovery' || (ambassador && (!authType || authType === 'invite')))) {
-      setCredential({ accessToken });
+      setTokenHash(tokenHash);
+    } else if (accessToken) {
+      setError('This password reset link has expired. Request a new link.');
     } else {
       setError('Open the reset link from your VAYUTHON email or request a new link.');
     }
@@ -58,24 +58,21 @@ export default function SetPassword({ ambassador = false }: { ambassador?: boole
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
-    if (!credential || !validate()) return;
+    if (!tokenHash || !validate()) return;
 
     setLoading(true);
     try {
       const headers = new Headers({ 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' });
-      const tokenHash = 'tokenHash' in credential ? credential.tokenHash : undefined;
-      if ('accessToken' in credential) headers.set('Authorization', `Bearer ${credential.accessToken}`);
-      const endpoint = tokenHash ? 'recover-password' : 'reset-password';
-      const response = await fetch(`${apiBase}/api/auth/${endpoint}`, {
+      const response = await fetch(`${apiBase}/api/auth/recover-password`, {
         method: 'POST', headers, body: JSON.stringify({ password, tokenHash }),
       });
       const result = await response.json();
       if (!response.ok || !result.success) {
-        if (response.status === 400 || response.status === 401 || response.status === 403) setCredential(null);
+        if (response.status === 400 || response.status === 401 || response.status === 403) setTokenHash(null);
         throw new Error(result.error || 'Could not change your password.');
       }
       setDone(true);
-      setCredential(null);
+      setTokenHash(null);
       setPassword('');
       setConfirmPassword('');
     } catch (err: any) {
@@ -126,7 +123,7 @@ export default function SetPassword({ ambassador = false }: { ambassador?: boole
               ⚠️ {error}
             </p>
           )}
-          {credential && (
+          {tokenHash && (
             <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 16 }}>
               <div>
                 <label style={labelStyle}>
@@ -181,7 +178,7 @@ export default function SetPassword({ ambassador = false }: { ambassador?: boole
               </button>
             </form>
           )}
-          {!credential && (
+          {!tokenHash && (
             <div style={{ marginTop: 16 }}>
               <a href={retryUrl} style={{ color: '#FF5500', fontWeight: 700, textDecoration: 'none', fontSize: 13 }}>
                 Request a new reset link

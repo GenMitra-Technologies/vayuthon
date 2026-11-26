@@ -218,7 +218,7 @@ test('Auth: GET /api/auth/me returns profile when authenticated, 401 when missin
   assert.equal(meData.user.fullName, 'Me Profile User');
 });
 
-test('Auth: Forgot password requests recovery link and reset password updates credentials', async () => {
+test('Auth: Password changes require a fresh, single-use recovery token', async () => {
   const email = `forgot_pass_${Date.now()}@example.com`;
   const regRes = await app.request(
     '/api/auth/register',
@@ -250,22 +250,20 @@ test('Auth: Forgot password requests recovery link and reset password updates cr
   const forgotData = await forgotRes.json();
   assert.equal(forgotData.success, true);
 
-  // 2. Reset password using bearer token (from recovery link session)
-  const resetRes = await app.request(
-    '/api/auth/reset-password',
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify({ password: 'brandNewPassword123' }),
-    },
-    mockEnv
-  );
-  assert.equal(resetRes.status, 200);
-  const resetData = await resetRes.json();
-  assert.equal(resetData.success, true);
+  const password = 'brandNewPassword123';
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` };
+  const post = (endpoint, body) => app.request(`/api/auth/${endpoint}`, {
+    method: 'POST', headers, body: JSON.stringify(body),
+  }, mockEnv);
+
+  assert.equal((await post('reset-password', { password })).status, 404);
+  assert.equal((await post('recover-password', { password, tokenHash: session.access_token })).status, 400);
+
+  const tokenHash = crypto.randomUUID();
+  const user = mockStorage.users.find((candidate) => candidate.email === email);
+  mockStorage.passwordRecoveryTokens.set(tokenHash, { userId: user.id, expiresAt: Date.now() + 60_000 });
+  assert.equal((await post('recover-password', { password, tokenHash })).status, 200);
+  assert.equal((await post('recover-password', { password: 'replayedPassword123', tokenHash })).status, 400);
 
   // 3. Login with old password fails
   const oldLoginRes = await app.request(
@@ -1525,9 +1523,9 @@ test('Approved ambassador login resolves role=ambassador and gains /api/ambassad
     body: JSON.stringify({ action: 'approved' }),
   }, mockEnv);
 
-  // Set known password for login
-  const ambRecord = await db.getAmbassadorById(amb.id);
-  await db.updateUserPassword(ambRecord.auth_user_id, ambPass);
+  const { resetLink } = await db.generateAmbassadorPasswordResetLink(amb.id, 'https://vayuthon.genmitra.com/ambassadors/set-password', 'test-admin');
+  const tokenHash = new URLSearchParams(new URL(resetLink).hash.slice(1)).get('token_hash');
+  assert.equal((await db.recoverPassword(tokenHash, ambPass)).success, true);
 
   // 3. User logs in via unified /api/auth/login
   const loginRes = await app.request('/api/auth/login', {

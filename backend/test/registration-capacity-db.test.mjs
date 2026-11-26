@@ -69,6 +69,37 @@ test('database capacity guard counts confirmed and checked-in, ignores pending, 
    assert.equal(run(`SELECT status FROM public.teams WHERE team_name = 'onsite-capture'`), 'confirmed');
  });
 
+ await t.test('refunds reconcile net squad payments and concurrent retries count once', async () => {
+   run(insert('refund-squad'));
+   run(`INSERT INTO public.payments(team_id, edition_slug, provider, order_id, amount, amount_subunits, currency, receipt)
+     SELECT id, edition_slug, 'cashfree', 'refund-gateway', 499, 49900, 'INR', 'refund-gateway'
+     FROM public.teams WHERE team_name = 'refund-squad';
+     INSERT INTO public.payments(team_id, edition_slug, provider, order_id, amount, amount_subunits, currency, receipt)
+     SELECT id, edition_slug, 'cash_on_site', 'refund-cash', 700, 70000, 'INR', 'refund-cash'
+     FROM public.teams WHERE team_name = 'refund-squad';`);
+
+   const refund = (reference, amount) =>
+     `SET ROLE service_role; SELECT public.record_gateway_refund('cashfree', 'refund-gateway', '${reference}', ${amount}, 'INR');`;
+   const balance = () => Number(run("SELECT amount_paid FROM public.teams WHERE team_name = 'refund-squad'"));
+   assert.equal(run("SELECT has_function_privilege('authenticated', 'record_gateway_refund(text,text,text,bigint,text)', 'EXECUTE')"), 'f');
+   assert.equal(run("SELECT has_table_privilege('anon', 'public.gateway_refunds', 'SELECT')"), 'f');
+
+   const deliveries = await Promise.all([1, 2].map(() => asyncExec('psql', [...args, '-c', refund('refund-a', 20000)])));
+   assert.deepEqual(deliveries.map(({ stdout }) => JSON.parse(stdout).duplicate).sort(), [false, true]);
+
+   // A capture delivered late sees the refund already recorded.
+   run("SET ROLE service_role; SELECT public.confirm_gateway_payment('refund-gateway', 'provider-payment', NULL, 49900, 'INR');");
+   assert.equal(balance(), 299);
+   assert.throws(() => run(refund('refund-over', 30000)), /Refund total exceeds/);
+   assert.equal(run("SELECT count(*) FROM public.gateway_refunds"), '1');
+
+   run("SET ROLE service_role; SELECT public.confirm_on_site_payment('refund-cash', 'staff', 'cash', NULL);");
+   assert.equal(balance(), 999);
+   assert.equal(JSON.parse(run(refund('refund-b', 29900))).paymentStatus, 'refunded');
+   assert.equal(balance(), 700);
+   assert.equal(run("SELECT refunded_subunits FROM public.payments WHERE order_id = 'refund-gateway'"), '49900');
+ });
+
  await t.test('cancellation and confirmation cannot both process the same upgrade', async () => {
    run(insert('upgrade-race', 'confirmed'));
    run("UPDATE public.teams SET registration_plan = 'team_pass', amount_paid = 499 WHERE team_name = 'upgrade-race';");

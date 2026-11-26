@@ -305,7 +305,7 @@ test('Counting Rules: Referrals count ONLY when payment is confirmed and exclude
   assert.equal(stats.paidReferralCount, 2, 'Both confirmed paid squads must count');
 
   // Refund Squad B payment -> Count must immediately drop to 1 (no counter drift)
-  await db.markPaymentRefunded('order_child_b');
+  await db.recordGatewayRefund({ provider: 'cashfree', orderId: 'order_child_b' });
   stats = await db.getSquadReferralStats(referrerSquad.team_id, '2026');
   assert.equal(stats.paidReferralCount, 1, 'Refunded payment must be excluded from referral count');
 });
@@ -761,15 +761,7 @@ test('Item 2: Refunds and cancellations must not count toward leaderboard, squad
   assert.equal(qualified.length, 0);
 
   // 2. Paid: mark payment success
-  mockStorage.payments.push({
-    id: 'pay_refund_test',
-    team_id: squad.team_id,
-    order_id: 'order_refund_test',
-    amount: 999,
-    status: 'success',
-    verified_at: new Date().toISOString(),
-    created_at: new Date().toISOString(),
-  });
+  await db.markPaymentSuccess({ orderId: 'order_refund_test', paymentId: 'pay_refund_test' });
   const team = mockStorage.teams.find((t) => t.id === squad.team_id);
   team.status = 'confirmed';
 
@@ -780,8 +772,8 @@ test('Item 2: Refunds and cancellations must not count toward leaderboard, squad
   let entry = leaderboard.studentAmbassadors.find((a) => a.id === amb.id);
   assert.equal(entry.paidCount, 1);
 
-  // 3. Mark Refunded via db.markPaymentRefunded
-  await db.markPaymentRefunded('order_refund_test');
+  // 3. Record the gateway refund
+  await db.recordGatewayRefund({ provider: 'razorpay', orderId: 'order_refund_test' });
 
   // Verify count is immediately 0 everywhere
   qualified = await db.getQualifiedReferrals(ambCode);
@@ -1099,15 +1091,7 @@ test('Item 5: End-to-end full flow: approve ambassador -> squad register with re
   assert.equal(qualified.length, 0);
 
   // Step 3: Complete payment
-  mockStorage.payments.push({
-    id: 'pay_e2e_1',
-    team_id: referredSquad.team_id,
-    order_id: 'order_e2e_1',
-    amount: 999,
-    status: 'success',
-    verified_at: new Date().toISOString(),
-    created_at: new Date().toISOString(),
-  });
+  await db.markPaymentSuccess({ orderId: 'order_e2e_1', paymentId: 'pay_e2e_1' });
   registeredTeam.status = 'confirmed';
 
   // Count goes to 1!
@@ -1118,7 +1102,7 @@ test('Item 5: End-to-end full flow: approve ambassador -> squad register with re
   assert.equal(ambEntry.paidCount, 1);
 
   // Step 4: Refund payment
-  await db.markPaymentRefunded('order_e2e_1');
+  await db.recordGatewayRefund({ provider: 'razorpay', orderId: 'order_e2e_1' });
 
   // Count goes back to 0!
   qualified = await db.getQualifiedReferrals(ambCode);
@@ -1163,7 +1147,7 @@ test('Milestone crossing records once, emails once, and remains in admin history
   const emails = mockStorage.sentEmails.filter((email) => email.template_type === 'ambassador_milestone');
   assert.equal(emails.length, 1);
   assert.equal(mockStorage.ambassadorMilestoneEvents.length, 1);
-  await db.markPaymentRefunded('order_milestone_1');
+  await db.recordGatewayRefund({ provider: 'razorpay', orderId: 'order_milestone_1' });
   const [event] = await db.getAmbassadorMilestoneEvents('2026');
   assert.equal(event.noLongerQualifies, true);
   assert.equal(mockStorage.ambassadorMilestoneEvents.length, 1);
@@ -1196,7 +1180,7 @@ test('Approval provisions one Auth user, links it, and sends our approval email 
   assert.equal(sentRequest.url, 'https://api.brevo.com/v3/smtp/email');
   assert.equal(sentRequest.headers['api-key'], 'brevo_test_key');
   assert.deepEqual(sentPayload.to, [{ email: ambassador.email }]);
-  assert.match(sentPayload.htmlContent, /\/ambassadors\/set-password#access_token=mock-jwt-/);
+  assert.match(sentPayload.htmlContent, /\/ambassadors\/set-password#token_hash=/);
   assert.match(sentPayload.htmlContent, /24H OPEN INNOVATION SPRINT/);
   assert.match(sentPayload.htmlContent, /vayuthon-logo\.png/);
   assert.match(sentPayload.htmlContent, /Organized by GenMitra Innovations LLP/);
@@ -1340,7 +1324,7 @@ test('Admin password reset creates an audited link and sends no email', async ()
   const response = await adminRouter.fetch(new Request(`http://localhost/referrals/ambassadors/${ambassador.id}/reset-password`, { method: 'POST', headers: { Authorization: `Bearer ${testEnv.ADMIN_API_TOKEN}` } }), testEnv);
   const result = await response.json();
   assert.equal(response.status, 200);
-  assert.match(result.resetLink, /\/ambassadors\/set-password#access_token=/);
+  assert.match(result.resetLink, /\/ambassadors\/set-password#token_hash=/);
   assert.equal(result.generatedBy, 'system_admin');
   assert.equal(mockStorage.ambassadorAuthAudit.length, 1);
   assert.equal(mockStorage.sentEmails.length, 0);

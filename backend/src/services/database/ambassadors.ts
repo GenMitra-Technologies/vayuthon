@@ -12,6 +12,19 @@ import type { DatabaseService } from '../supabase.ts';
 import type { DatabaseConnection } from './connection.ts';
 import { mockStorage } from './mock-storage.ts';
 
+function createMockRecoveryLink(redirectTo: string, userId: string): string {
+  for (const [token, recovery] of mockStorage.passwordRecoveryTokens) {
+    if (recovery.userId === userId || recovery.expiresAt <= Date.now()) {
+      mockStorage.passwordRecoveryTokens.delete(token);
+    }
+  }
+  const tokenHash = crypto.randomUUID();
+  mockStorage.passwordRecoveryTokens.set(tokenHash, { userId, expiresAt: Date.now() + 60 * 60 * 1000 });
+  const link = new URL(redirectTo);
+  link.hash = new URLSearchParams({ token_hash: tokenHash, type: 'recovery' }).toString();
+  return link.href;
+}
+
 export class AmbassadorsService {
   private readonly connection: Pick<DatabaseConnection, 'assertCanExecute' | 'client' | 'isLive' | 'publicSiteUrl' | 'serviceRoleKey' | 'supabaseAnonKey' | 'supabaseUrl'>;
   private readonly db: Pick<
@@ -187,8 +200,7 @@ export class AmbassadorsService {
     authUserId = String((authUser as any).id);
     (ambassador as any).auth_user_id = authUserId;
     if (existingUser) return { setupLink: undefined, authUserId, existingUser };
-    const token = `mock-jwt-${authUserId}`;
-    return { setupLink: `${redirectTo}#access_token=${encodeURIComponent(token)}&type=recovery`, authUserId, existingUser };
+    return { setupLink: createMockRecoveryLink(redirectTo, authUserId), authUserId, existingUser };
   }
 
   async generateAmbassadorPasswordResetLink(ambassadorId: string, redirectTo: string, actorId: string) {
@@ -208,7 +220,7 @@ export class AmbassadorsService {
       if (auditError) throw new Error(auditError.message);
       return { resetLink: link, audit };
     }
-    link = `${redirectTo}#access_token=mock-jwt-${encodeURIComponent((ambassador as any).auth_user_id)}&type=recovery`;
+    link = createMockRecoveryLink(redirectTo, String(ambassador.auth_user_id));
     const audit = { id: crypto.randomUUID(), ambassador_id: ambassadorId, auth_user_id: (ambassador as any).auth_user_id, action: 'password_reset_link_generated', actor_id: actorId, created_at: new Date().toISOString() };
     mockStorage.ambassadorAuthAudit.push(audit);
     return { resetLink: link, audit: { id: audit.id, created_at: audit.created_at, actor_id: actorId } };

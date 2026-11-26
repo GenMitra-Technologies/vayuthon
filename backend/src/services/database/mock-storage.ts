@@ -10,6 +10,8 @@ export const mockStorage = {
   staffRoleGrants: new Map<string, Set<AdditionalStaffRole>>(),
   staffRoleGrantAudit: [] as Array<{ profileId: string; role: AdditionalStaffRole; granted: boolean; actorId: string; changedAt: string }>,
   ambassadorAuthAudit: [] as Array<Record<string, unknown>>,
+  gatewayRefundIds: new Set<string>(),
+  passwordRecoveryTokens: new Map<string, { userId: string; expiresAt: number }>(),
   ambassadorPasswordResetRequests: new Map<string, number>(),
   ambassadorMilestoneEvents: [] as Array<Record<string, unknown>>,
   referralExclusions: [] as Array<Record<string, unknown>>,

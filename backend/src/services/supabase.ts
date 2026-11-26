@@ -22,7 +22,7 @@ import { JudgingService } from './database/judging.ts';
 import { EventConfigService } from './database/event-config.ts';
 import { RegistrationService } from './database/registration.ts';
 import { RegistrationRemindersService } from './database/registration-reminders.ts';
-import { PaymentsService } from './database/payments.ts';
+import { PaymentsService, type GatewayRefund } from './database/payments.ts';
 import { VisitorsService } from './database/visitors.ts';
 import { FeedbackService } from './database/feedback.ts';
 import { AccountsService } from './database/accounts.ts';
@@ -434,8 +434,8 @@ export class DatabaseService {
     return this.feedbackService.recordProjectFeedback(params);
   }
 
-  async markPaymentRefunded(orderId: string) {
-    return this.paymentsService.markPaymentRefunded(orderId);
+  async recordGatewayRefund(refund: GatewayRefund) {
+    return this.paymentsService.recordGatewayRefund(refund);
   }
 
   async markPaymentFailed(orderId: string): Promise<{
@@ -503,10 +503,6 @@ export class DatabaseService {
 
   async recoverPassword(tokenHash: string, password: string) {
     return this.accountsService.recoverPassword(tokenHash, password);
-  }
-
-  async updateUserPassword(userId: string, newPassword: string) {
-    return this.accountsService.updateUserPassword(userId, newPassword);
   }
 
   async getUserByToken(token: string) {

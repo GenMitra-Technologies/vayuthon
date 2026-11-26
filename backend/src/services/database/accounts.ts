@@ -325,7 +325,16 @@ export class AccountsService {
 
   async recoverPassword(tokenHash: string, password: string) {
     this.connection.assertCanExecute();
-    if (!this.connection.isLive) return { error: 'This password reset link is invalid or has expired.' };
+    if (!this.connection.isLive) {
+      const recovery = mockStorage.passwordRecoveryTokens.get(tokenHash);
+      mockStorage.passwordRecoveryTokens.delete(tokenHash);
+      const user = recovery && recovery.expiresAt > Date.now()
+        ? mockStorage.users.find((candidate) => candidate.id === recovery.userId)
+        : undefined;
+      if (!user || (user as any).banned) return { error: 'This password reset link is invalid or has expired.' };
+      user.password = password;
+      return { success: true };
+    }
 
     // Keep the recovery session isolated from the shared service client.
     const client = createClient(this.connection.supabaseUrl, this.connection.supabaseAnonKey || this.connection.serviceRoleKey, {
@@ -339,23 +348,6 @@ export class AccountsService {
     return updateError
       ? { error: 'Could not change your password. Request a new link and choose a different password.' }
       : { success: true };
-  }
-
-  async updateUserPassword(userId: string, newPassword: string) {
-    this.connection.assertCanExecute();
-    if (this.connection.isLive && this.connection.client) {
-      const { data, error } = await this.connection.client.auth.admin.updateUserById(userId, {
-        password: newPassword,
-      });
-      if (error) throw new Error(error.message);
-      return { success: true, user: data.user };
-    }
-
-    // Mock storage
-    const user = mockStorage.users.find((u: any) => u.id === userId);
-    if (!user) throw new Error('User not found');
-    user.password = newPassword;
-    return { success: true };
   }
 
   async getUserByToken(token: string) {

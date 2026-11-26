@@ -1634,10 +1634,12 @@ test('Refund webhook marks payment refunded and prevents out-of-order capture fr
     provider: 'razorpay',
   });
 
-  const statusBeforeRefund = (await db.getPayment(orderId)).status;
   const partialPayload = JSON.stringify({
     event: 'refund.processed',
-    payload: { payment: { entity: { order_id: orderId, captured: true, refund_status: 'partial' } } },
+    payload: {
+      payment: { entity: { id: 'pay_rzp_ref_1', order_id: orderId, captured: true, refund_status: 'partial' } },
+      refund: { entity: { id: 'rfnd_partial', amount: 20000, currency: 'INR', payment_id: 'pay_rzp_ref_1' } },
+    },
   });
   const partial = await app.request('/api/payments/webhook/razorpay', {
     method: 'POST',
@@ -1645,8 +1647,8 @@ test('Refund webhook marks payment refunded and prevents out-of-order capture fr
     body: partialPayload,
   }, mockEnv);
   assert.equal(partial.status, 200);
-  assert.equal((await partial.json()).ignored, true);
-  assert.equal((await db.getPayment(orderId)).status, statusBeforeRefund);
+  assert.equal((await partial.json()).attemptStatus, 'partial_refund');
+  assert.equal((await db.getPayment(orderId)).refunded_subunits, 20000);
 
   // 1. Process Refund Webhook
   const refundPayload = JSON.stringify({
@@ -2194,7 +2196,7 @@ test('Razorpay webhook: delayed payment.failed on refunded order reflects refund
   });
 
   // Mark refunded
-  await db.markPaymentRefunded(orderId);
+  await db.recordGatewayRefund({ provider: 'razorpay', orderId });
   const payRefunded = await db.getPayment(orderId);
   assert.equal(payRefunded.status, 'refunded');
 
@@ -2401,41 +2403,31 @@ test('Cashfree webhook: delayed PAYMENT_FAILED_WEBHOOK on refunded order reflect
     provider: 'cashfree',
   });
 
-  // Mark refunded via Cashfree refund webhook
-  const refundPayload = JSON.stringify({
-    type: 'REFUND_STATUS_WEBHOOK',
-    event_time: new Date().toISOString(),
-    data: {
-      refund: {
-        refund_id: 'cf_ref_123',
-        order_id: orderId,
-        refund_amount: 999,
-        refund_currency: 'INR',
-        refund_status: 'SUCCESS',
-      },
-    },
-  });
-
-  const timestamp1 = Math.floor(Date.now() / 1000).toString();
-  const sig1 = generateCashfreeWebhookSig(mockEnv.CASHFREE_SECRET_KEY, timestamp1, refundPayload);
-  const refundRes = await app.request(
-    '/api/payments/webhook/cashfree',
-    {
+  const payment = await db.getPayment(orderId);
+  await db.markPaymentSuccess({ orderId, paymentId: 'cashfree_refund_test' });
+  const refund = async (refundId, amount) => {
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const body = JSON.stringify({
+      type: 'REFUND_STATUS_WEBHOOK',
+      data: { refund: { refund_id: refundId, order_id: orderId, refund_amount: amount, refund_currency: 'INR', refund_status: 'SUCCESS' } },
+    });
+    const response = await app.request('/api/payments/webhook/cashfree', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
-        'x-webhook-timestamp': timestamp1,
-        'x-webhook-signature': sig1,
+        'x-webhook-timestamp': timestamp,
+        'x-webhook-signature': generateCashfreeWebhookSig(mockEnv.CASHFREE_SECRET_KEY, timestamp, body),
       },
-      body: refundPayload,
-    },
-    mockEnv
-  );
-  assert.equal(refundRes.status, 200);
-  const refundData = await refundRes.json();
-  assert.equal(refundData.attemptStatus, 'refunded');
+      body,
+    }, mockEnv);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  assert.equal((await refund('cf_ref_123', 399)).attemptStatus, 'partial_refund');
+  assert.equal((await refund('cf_ref_123', 399)).duplicate, true);
+  assert.equal((await db.getTeamById(payment.team_id)).amount_paid, 600);
+  const refundData = await refund('cf_ref_124', 600);
   assert.equal(refundData.paymentStatus, 'refunded');
-  assert.equal(refundData.status, 'refunded');
+  assert.equal((await db.getTeamById(payment.team_id)).amount_paid, 0);
 
   const payRefunded = await db.getPayment(orderId);
   assert.equal(payRefunded.status, 'refunded');

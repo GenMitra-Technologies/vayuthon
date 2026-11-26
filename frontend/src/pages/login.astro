@@ -7,7 +7,8 @@ import AuthPortal from '../components/AuthPortal';
 <script is:inline>
   const recovery = new URLSearchParams(window.location.hash.slice(1));
   if (recovery.get('type') === 'recovery' && recovery.has('access_token')) {
-    window.location.replace('/reset-password/' + window.location.hash);
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    window.location.replace('/reset-password/#error=expired');
   }
 </script>
 

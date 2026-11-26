@@ -29,6 +29,24 @@ export async function dispatchConfirmationEmailSafe(env: any, db: DatabaseServic
 
 export const paymentsRouter = new Hono<{ Bindings: Record<string, string> }>();
 
+function refundResponse(result: Awaited<ReturnType<DatabaseService['recordGatewayRefund']>>) {
+  if (!result) return { success: true, processed: false, ignored: true };
+  return {
+    success: true,
+    processed: true,
+    duplicate: result.duplicate,
+    attemptStatus: result.paymentStatus === 'refunded' ? 'refunded' : 'partial_refund',
+    paymentStatus: result.paymentStatus,
+    status: result.paymentStatus,
+  };
+}
+
+function validRefundDetails(refundId: unknown, amountSubunits: number, currency: unknown) {
+  return typeof refundId === 'string' && refundId.trim().length > 0 && refundId.length <= 128
+    && Number.isSafeInteger(amountSubunits) && amountSubunits > 0
+    && typeof currency === 'string' && /^[a-z]{3}$/i.test(currency);
+}
+
 /**
  * Client Checkout Verification
  * Verifies gateway payments server-side without trusting client claims.
@@ -219,22 +237,25 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
         }, 200);
       } else if (event === 'payment.refunded' || event === 'refund.processed') {
         const paymentEntity = payload.payload?.payment?.entity;
-        const orderEntity = payload.payload?.order?.entity;
-        if (paymentEntity?.captured === false || paymentEntity?.refund_status === 'partial') {
-          return c.json({ success: true, processed: false, ignored: true });
+        const refund = payload.payload?.refund?.entity;
+        if (paymentEntity?.captured === false || (event === 'payment.refunded' && paymentEntity?.refund_status === 'partial')) {
+          return c.json(refundResponse(null));
         }
-        const orderId = paymentEntity?.order_id || orderEntity?.id;
+        const orderId = paymentEntity?.order_id ?? payload.payload?.order?.entity?.id;
         if (typeof orderId !== 'string' || !orderId) {
           return c.json({ success: false, error: 'Missing order_id in Razorpay refund' }, 400);
         }
-        await db.markPaymentRefunded(orderId);
-        return c.json({
-          success: true,
-          processed: true,
-          attemptStatus: 'refunded',
-          paymentStatus: 'refunded',
-          status: 'refunded',
-        }, 200);
+        if (event === 'refund.processed') {
+          if (!validRefundDetails(refund?.id, refund?.amount, refund?.currency)
+            || refund?.payment_id !== paymentEntity?.id) {
+            return c.json({ success: false, error: 'Invalid Razorpay refund details' }, 400);
+          }
+          const result = await db.recordGatewayRefund({
+            provider, orderId, refundId: refund.id, amountSubunits: refund.amount, currency: refund.currency,
+          });
+          return c.json(refundResponse(result));
+        }
+        return c.json(refundResponse(await db.recordGatewayRefund({ provider, orderId })));
       } else if (event === 'payment.failed') {
         const paymentEntity = payload.payload?.payment?.entity;
         const orderEntity = payload.payload?.order?.entity;
@@ -304,33 +325,21 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
       } else if (type === 'REFUND_STATUS_WEBHOOK' || type === 'REFUND_SUCCESS_WEBHOOK' || type === 'PAYMENT_REFUND_SUCCESS') {
         const refund = payload.data?.refund;
         const orderId = refund?.order_id ?? payload.data?.order?.order_id;
-        if (type === 'REFUND_STATUS_WEBHOOK' && refund?.refund_status !== 'SUCCESS') {
-          return c.json({ success: true, processed: false, ignored: true });
+        if (refund?.refund_status !== undefined && refund.refund_status !== 'SUCCESS') {
+          return c.json(refundResponse(null));
         }
-        if (typeof orderId !== 'string' || !orderId) {
-          return c.json({ success: false, error: 'Missing order_id in Cashfree refund' }, 400);
+        const amount = refund?.refund_amount;
+        const amountSubunits = typeof amount === 'number' ? Math.round(amount * 100) : NaN;
+        const refundId = refund?.refund_id;
+        if (typeof orderId !== 'string' || !orderId
+          || !validRefundDetails(refundId, amountSubunits, refund?.refund_currency)
+          || (type === 'REFUND_STATUS_WEBHOOK' && refund?.refund_status !== 'SUCCESS')) {
+          return c.json({ success: false, error: 'Invalid Cashfree refund details' }, 400);
         }
-        if (type === 'REFUND_STATUS_WEBHOOK' || refund?.refund_amount !== undefined) {
-          const payment = await db.getPayment(orderId);
-          const refundAmount = Number(refund?.refund_amount);
-          const refundSubunits = Math.round(refundAmount * 100);
-          if (!Number.isSafeInteger(refundSubunits) || refundSubunits <= 0 || typeof refund?.refund_currency !== 'string') {
-            return c.json({ success: false, error: 'Invalid Cashfree refund amount or currency' }, 400);
-          }
-          if (!payment || payment.provider !== 'cashfree'
-            || refund.refund_currency.toUpperCase() !== payment.currency.toUpperCase()
-            || refundSubunits !== payment.amount_subunits) {
-            return c.json({ success: true, processed: false, ignored: true });
-          }
-        }
-        await db.markPaymentRefunded(orderId);
-        return c.json({
-          success: true,
-          processed: true,
-          attemptStatus: 'refunded',
-          paymentStatus: 'refunded',
-          status: 'refunded',
-        }, 200);
+        const result = await db.recordGatewayRefund({
+          provider, orderId, refundId, amountSubunits, currency: refund.refund_currency,
+        });
+        return c.json(refundResponse(result));
       } else if (type === 'PAYMENT_FAILED_WEBHOOK') {
         const orderId = payload.data?.order?.order_id;
         if (!orderId) {

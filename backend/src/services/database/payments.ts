@@ -17,6 +17,25 @@ function assignMockInvoiceNumber(payment: Record<string, unknown>) {
   payment.invoice_number = `GMI-VAYU-26-${String(mockInvoiceSequence).padStart(8, '0')}`;
 }
 
+export type GatewayRefund = {
+  provider: 'cashfree' | 'razorpay';
+  orderId: string;
+  refundId?: string;
+  amountSubunits?: number;
+  currency?: string;
+};
+
+function reconcileMockRefundedBalance(teamId: string) {
+  const payments = mockStorage.payments.filter((payment: any) => payment.team_id === teamId) as any[];
+  if (!payments.some((payment) => payment.refunded_subunits > 0)) return;
+  const team = mockStorage.teams.find((row: any) => row.id === teamId) as any;
+  if (team) {
+    team.amount_paid = payments.reduce((total, payment) => payment.status === 'success'
+      ? total + payment.amount_subunits - (payment.refunded_subunits ?? 0)
+      : total, 0) / 100;
+  }
+}
+
 export class PaymentsService {
   private readonly connection: Pick<DatabaseConnection, 'assertCanExecute' | 'client' | 'isLive'>;
   private readonly db: Pick<DatabaseService, 'markPaymentFailed'>;
@@ -58,6 +77,7 @@ export class PaymentsService {
     pay.verified_at = new Date().toISOString();
     const team = mockStorage.teams.find((t) => (t as any).id === pay.team_id) as any;
     if (team) { if (team.status !== 'checked_in') team.status = 'confirmed'; team.amount_paid = pay.amount; }
+    reconcileMockRefundedBalance(pay.team_id);
     const redemption = mockStorage.couponRedemptions.find((r: any) => r.payment_order_id === orderId && r.status === 'reserved') as any;
     if (redemption) { redemption.status = 'redeemed'; redemption.redeemed_at = new Date().toISOString(); }
 
@@ -361,6 +381,7 @@ export class PaymentsService {
       if (team.status !== 'checked_in') team.status = 'confirmed';
       team.amount_paid = payment.amount;
     }
+    reconcileMockRefundedBalance(payment.team_id);
     return { success: true, duplicate: false, teamId: payment.team_id, plan: payment.upgrade_for_plan };
   }
 
@@ -408,20 +429,41 @@ export class PaymentsService {
     };
   }
 
-  async markPaymentRefunded(orderId: string) {
+  async recordGatewayRefund(refund: GatewayRefund): Promise<{ duplicate: boolean; paymentStatus: string } | null> {
     this.connection.assertCanExecute();
+    const { provider, orderId, refundId, amountSubunits, currency } = refund;
     if (this.connection.isLive && this.connection.client) {
-      const { error } = await this.connection.client
-        .from('payments')
-        .update({ status: 'refunded', updated_at: new Date().toISOString() })
-        .eq('order_id', orderId);
+      const { data, error } = await this.connection.client.rpc('record_gateway_refund', {
+        p_provider: provider,
+        p_order_id: orderId,
+        p_refund_id: refundId ?? null,
+        p_amount_subunits: amountSubunits ?? null,
+        p_currency: currency ?? null,
+      });
+      if (error?.code === 'P2201') throw new PaymentCaptureRejected(error.message);
       if (error) throw new Error(error.message);
-      return;
+      return data;
     }
-    const pay = mockStorage.payments.find((p) => (p as any).order_id === orderId) as any;
-    if (pay) {
-      pay.status = 'refunded';
+
+    const payment = mockStorage.payments.find((p: any) => p.order_id === orderId && p.provider === provider) as any;
+    if (!payment) return null;
+    if (amountSubunits !== undefined && (amountSubunits <= 0 || amountSubunits > payment.amount_subunits
+      || !refundId || currency?.toUpperCase() !== payment.currency.toUpperCase())) {
+      throw new PaymentCaptureRejected('Invalid refund amount, currency or reference.');
     }
+    const key = refundId ? `${provider}:${refundId}` : null;
+    if (payment.status === 'refunded' || (key && mockStorage.gatewayRefundIds.has(key))) {
+      return { duplicate: true, paymentStatus: payment.status };
+    }
+    const total = amountSubunits === undefined
+      ? payment.amount_subunits
+      : (payment.refunded_subunits ?? 0) + amountSubunits;
+    if (total > payment.amount_subunits) throw new PaymentCaptureRejected('Refund total exceeds the payment amount.');
+    if (key) mockStorage.gatewayRefundIds.add(key);
+    payment.refunded_subunits = total;
+    if (total === payment.amount_subunits) payment.status = 'refunded';
+    reconcileMockRefundedBalance(payment.team_id);
+    return { duplicate: false, paymentStatus: payment.status };
   }
 
   async markPaymentFailed(orderId: string): Promise<{

@@ -19,9 +19,10 @@ test('opening the reset link leaves it unused until the form is submitted', asyn
   expect(attempts).toEqual([{ tokenHash: 'recovery-test-token', password: 'NewPassword123' }]);
 });
 
-test('a legacy portal recovery link still opens the reset form', async ({ page }) => {
+test('a legacy portal recovery link asks for a fresh link', async ({ page }) => {
   await page.goto(`${origin}/login/#access_token=legacy-token&type=recovery`);
   await expect(page.getByRole('heading', { name: 'Reset Password' })).toBeVisible();
-  await expect(page.getByLabel('New Password (min 8 characters)', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Request a new reset link' })).toBeVisible();
+  await expect(page.getByLabel('New Password (min 8 characters)', { exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(`${origin}/reset-password/`);
 });

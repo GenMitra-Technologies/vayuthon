@@ -9,7 +9,6 @@ import {
   RegisterUserInputSchema,
   LoginUserInputSchema,
   ForgotPasswordInputSchema,
-  ResetPasswordInputSchema,
   RecoverPasswordInputSchema,
 } from '../types/index.ts';
 
@@ -271,49 +270,6 @@ authRouter.post('/recover-password', async (c) => {
     return c.json({ success: true });
   } catch {
     return c.json({ success: false, error: 'Could not reset your password. Please try again.' }, 503);
-  }
-});
-
-/**
- * Reset password for authenticated user (via recovery link session)
- * POST /api/auth/reset-password
- */
-authRouter.post('/reset-password', requireAuth(), async (c) => {
-  const user = c.get('user');
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
-  }
-
-  const parseResult = ResetPasswordInputSchema.safeParse(body);
-  if (!parseResult.success) {
-    return c.json(
-      {
-        success: false,
-        error: 'Validation failed',
-        details: parseResult.error.issues.map((e) => ({
-          field: e.path.join('.'),
-          message: e.message,
-        })),
-      },
-      400
-    );
-  }
-
-  const { password } = parseResult.data;
-  const db = new DatabaseService(c.env);
-
-  try {
-    await db.updateUserPassword(user.id, password);
-    return c.json({
-      success: true,
-      message: 'Password updated successfully. You can now use your new password.',
-    });
-  } catch (err: any) {
-    console.error('[AuthRoute] Reset password error:', err.message);
-    return c.json({ success: false, error: err.message || 'Failed to update password' }, 400);
   }
 });
 
