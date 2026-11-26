@@ -58,6 +58,26 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
     assert.equal(sql(detailed([memberId])), '1||');
     sql(`DELETE FROM accommodation_requests WHERE team_id = '${id}';`);
     assert.equal(sql(detailed([memberId])), '1|Captain|9876543210');
+    const consent = {
+      outstation: true, version: '2026-11-27', college: 'Test College', boys: 1, girls: 0,
+      participantId: 'test-actor', participantName: 'Captain', hasMinors: true, guardianPermission: true,
+      acknowledgments: { rules: true, availability: true, bringables: true, belongings: true, contact: true },
+    };
+    const withConsent = (record) =>
+      `SET ROLE service_role; SELECT consent->>'teamName', consent->>'participantName',
+         (consent->>'acceptedAt') IS NOT NULL, details->>'boys'
+       FROM request_squad_accommodation_with_consent(
+         '${id}', '2026', 'Hyderabad', ARRAY['${memberId}']::uuid[], '${memberId}', NULL, NULL,
+         '${JSON.stringify(record)}');`;
+    rejects(withConsent({ ...consent, outstation: false }), /Complete all accommodation acknowledgments/);
+    rejects(withConsent({ ...consent, guardianPermission: false }), /Complete all accommodation acknowledgments/);
+    rejects(withConsent({ ...consent, acknowledgments: { ...consent.acknowledgments, rules: false } }), /Complete all accommodation acknowledgments/);
+    rejects(withConsent({ ...consent, girls: 1 }), /Room counts must match/);
+    rejects(withConsent(consent).replace('service_role', 'authenticated'), /permission denied/);
+    assert.equal(sql(withConsent(consent)), '||f|');
+    sql(`DELETE FROM accommodation_requests WHERE team_id = '${id}';`);
+    assert.equal(sql(withConsent(consent)), 'Accommodation test|Captain|t|1');
+    assert.equal(sql(withConsent({ ...consent, participantName: 'Retry' })), 'Accommodation test|Captain|t|1');
     rejects('SET ROLE authenticated; SELECT * FROM accommodation_requests;', /permission denied/);
     rejects(submit('Hyderabad', 1).replace('service_role', 'authenticated'), /permission denied/);
     assert.equal(sql(`SET ROLE service_role; UPDATE accommodation_requests SET status = 'approved'

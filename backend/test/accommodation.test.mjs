@@ -13,7 +13,7 @@ test('only paid squad members can request accommodation and only admins can revi
   const outsider = { id: 'stay-outsider', email: 'outsider@test.example', fullName: 'Other Participant', role: 'participant' };
   const squad = {
     id: crypto.randomUUID(), edition_slug: '2026', captain_user_id: captain.id,
-    captain_email: captain.email, status: 'pending_payment', amount_paid: 0,
+    team_name: 'Stay Squad', captain_email: captain.email, status: 'pending_payment', amount_paid: 0,
   };
   mockStorage.users.push(captain, outsider);
   mockStorage.profiles.push(captain, outsider);
@@ -29,12 +29,22 @@ test('only paid squad members can request accommodation and only admins can revi
   const reviewPath = `${adminPath}/${squad.id}`;
   const input = {
     origin: 'Hyderabad', memberIds: ['stay-member'], contactId: 'stay-member',
-    arrivalWindow: '09_12', needs: 'Step-free access',
+    arrivalWindow: '09_12', needs: 'Step-free access', outstation: true, college: 'Test College',
+    boys: 1, girls: 0, hasMinors: true, guardianPermission: true, consentVersion: '2026-11-27',
+    acknowledgments: { rules: true, availability: true, bringables: true, belongings: true, contact: true },
   };
   assert.equal((await call(squadPath, 'POST', input)).status, 403);
   squad.status = 'confirmed';
   assert.equal((await call(squadPath, 'POST', input)).status, 403);
   squad.amount_paid = 499;
+  assert.equal((await call(squadPath, 'POST', { ...input, outstation: false })).status, 400);
+  assert.equal((await call(squadPath, 'POST', { ...input, boys: 2 })).status, 400);
+  assert.equal((await call(squadPath, 'POST', { ...input, guardianPermission: false })).status, 400);
+  for (const key of Object.keys(input.acknowledgments)) {
+    const acknowledgments = { ...input.acknowledgments, [key]: false };
+    assert.equal((await call(squadPath, 'POST', { ...input, acknowledgments })).status, 400);
+  }
+  assert.equal((await (await call(squadPath)).json()).request, null);
   assert.equal((await call(squadPath, 'POST', { ...input, memberIds: ['stay-member', 'outsider'] })).status, 400);
   assert.equal((await call(squadPath, 'POST', { ...input, contactId: 'outsider' })).status, 400);
   assert.equal((await call(squadPath, 'POST', { ...input, memberIds: ['stay-member', 'stay-member'] })).status, 400);
@@ -52,10 +62,19 @@ test('only paid squad members can request accommodation and only admins can revi
   assert.equal(request.details.contactName, 'Stay Captain');
   assert.equal(request.details.needs, input.needs);
   assert.equal(request.contact_phone, undefined);
+  assert.equal(request.consent, undefined);
+  assert.equal(request.details.boys, 1);
   response = await call(squadPath, 'POST', { ...input, origin: 'Different city' });
   assert.deepEqual((await response.json()).request, request);
   response = await call(adminPath, 'GET', undefined, admin);
-  assert.equal((await response.json()).requests.find((row) => row.team_id === squad.id).contact_phone, '9876543210');
+  const row = (await response.json()).requests.find((row) => row.team_id === squad.id);
+  assert.equal(row.contact_phone, '9876543210');
+  assert.equal(row.consent.teamName, squad.team_name);
+  assert.equal(row.consent.participantName, captain.fullName);
+  assert.equal(row.consent.acceptedAt, request.created_at);
+  assert.equal(row.consent.boys, 1);
+  assert.equal(row.consent.girls, 0);
+  assert.deepEqual(row.consent.acknowledgments, input.acknowledgments);
 
   response = await call(reviewPath, 'PATCH', { status: 'on_hold', expectedStatus: 'pending' }, admin);
   assert.equal(response.status, 200);

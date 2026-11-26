@@ -1,4 +1,4 @@
-import { isAccommodationArrivalWindow } from '../../../shared/accommodation.ts';
+import { accommodationAcknowledgments, accommodationConsentVersion, isAccommodationArrivalWindow, outstationOnlyMessage } from '../../../shared/accommodation.ts';
 import { isAccommodationEligible } from '../services/database/accommodation.ts';
 import { validateSubmissionArtifacts } from '../../../shared/submission-paths.ts';
 import { CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
@@ -1117,7 +1117,7 @@ squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
   const db = new DatabaseService(c.env);
   const edition = c.env.EDITION_SLUG || '2026';
   try {
-    const squad = await db.getTeamForUser(user.id, user.email, 'id, edition_slug, status, amount_paid, participants(id, name, is_captain, phone)');
+    const squad = await db.getTeamForUser(user.id, user.email, 'id, team_name, edition_slug, status, amount_paid, participants(id, name, is_captain, phone)');
     if (!squad || squad.edition_slug !== edition) {
       return c.json({ success: false, error: 'No squad registration found for this edition.' }, 404);
     }
@@ -1126,22 +1126,46 @@ squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
       const eligible = isAccommodationEligible(squad);
       const roster = eligible ? squad.participants.map(({ id, name, is_captain }: { id: string; name: string; is_captain: boolean }) =>
         ({ id, name, isCaptain: Boolean(is_captain) })) : [];
-      return c.json({ success: true, eligible, roster, request });
+      return c.json({ success: true, eligible, teamName: squad.team_name, roster, request });
+    }
+    if (!isAccommodationEligible(squad)) {
+      return c.json({ success: false, error: 'Accommodation requests require a paid squad registration.' }, 403);
     }
     const body = await c.req.json().catch(() => null);
     const origin = typeof body?.origin === 'string' ? body.origin.trim() : '';
-    const { memberIds, contactId } = body ?? {};
+    if (body?.outstation !== true) {
+      return c.json({ success: false, error: outstationOnlyMessage }, 400);
+    }
+    const { memberIds, contactId, boys, girls, hasMinors, guardianPermission } = body;
+    const college = typeof body.college === 'string' ? body.college.trim() : '';
+    const consentKeys = Object.keys(accommodationAcknowledgments);
+    if (body.consentVersion !== accommodationConsentVersion
+      || !consentKeys.every((key) => body.acknowledgments?.[key] === true)
+      || typeof hasMinors !== 'boolean' || (hasMinors && guardianPermission !== true)) {
+      return c.json({ success: false, error: 'Complete all accommodation acknowledgments before submitting.' }, 400);
+    }
+    const acknowledgments = Object.fromEntries(consentKeys.map((key) => [key, true]));
     const arrivalWindow = body?.arrivalWindow ?? null;
     const needs = typeof body?.needs === 'string' ? body.needs.trim() || null : null;
     const rosterIds = new Set(squad.participants.map(({ id }: { id: string }) => id));
-    if (!origin || origin.length > 120 || !Array.isArray(memberIds) || !memberIds.length
+    if (!college || college.length > 160 || !origin || origin.length > 120
+      || !Array.isArray(memberIds) || !memberIds.length
+      || !Number.isSafeInteger(boys) || !Number.isSafeInteger(girls) || boys < 0 || girls < 0
+      || boys + girls !== memberIds.length
       || memberIds.length > rosterIds.size || new Set(memberIds).size !== memberIds.length
       || memberIds.some((id) => !rosterIds.has(id)) || !rosterIds.has(contactId)
       || (arrivalWindow !== null && !isAccommodationArrivalWindow(arrivalWindow))
       || (needs && needs.length > 500)) {
-      return c.json({ success: false, error: 'Enter your travel city and choose registered squad members and valid stay details.' }, 400);
+      return c.json({ success: false, error: 'Enter your college and city, select registered members, and match the room counts to your selection.' }, 400);
     }
-    const request = await db.accommodation.submit(edition, squad, origin, { memberIds, contactId, arrivalWindow, needs });
+    const request = await db.accommodation.submit(edition, squad, origin, {
+      memberIds, contactId, arrivalWindow, needs,
+      consent: {
+        version: accommodationConsentVersion, outstation: true, college, boys, girls, hasMinors,
+        guardianPermission: hasMinors && guardianPermission === true, acknowledgments,
+        participantId: user.id, participantName: user.fullName,
+      },
+    });
     return c.json({ success: true, request });
   } catch (error: any) {
     if (error.code === '42501') {

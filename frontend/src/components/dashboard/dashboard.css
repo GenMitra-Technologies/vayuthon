@@ -2244,3 +2244,13 @@ body:has(.dashboard-modal[open]) {
   .accommodation-layout, .accommodation-optional { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .accommodation-submit .btn-builder-orange { width: 100%; }
 }
+.accommodation-counts { margin-top: 12px; }
+.accommodation-consent {
+  display: grid;
+  gap: 16px;
+}
+.accommodation-consent .dashboard-form-actions { margin-top: 0; }
+.accommodation-consent .dashboard-field { font: 600 14px/1.4 'Inter', sans-serif; }
+.accommodation-consent h3 { margin: 0; font-size: 17px; }
+.accommodation-consent ul { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+.accommodation-consent .accommodation-member { align-items: baseline; line-height: 1.45; }

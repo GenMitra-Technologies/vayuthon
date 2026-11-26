@@ -1,56 +1,192 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { accommodationCheckInDate, accommodationPolicy } from '../../../shared/accommodation';
+
+const stayRules = [
+  { title: 'Registered participants only', description: accommodationPolicy.conduct },
+  { title: 'Personal belongings', description: accommodationPolicy.belongings },
+  { title: 'Property and damage', description: accommodationPolicy.damage },
+  { title: 'Changes to allotment', description: accommodationPolicy.changes },
+];
 ---
 
 <Layout
   title="Accommodation | VAYUTHON 2026"
-  description="Check who can request accommodation for VAYUTHON 2026 and learn how to submit and track your squad’s request."
+  description="Check accommodation eligibility, packing essentials, and rest room rules for VAYUTHON 2026. Submit and track your squad’s request in the dashboard."
 >
   <section class="page-hero">
     <div class="container">
       <h1 class="page-hero-title">Accommodation</h1>
       <p class="page-hero-desc">
-        Outstation participants can request accommodation for VAYUTHON 2026 after their squad payment is confirmed.
+        Paid outstation squads can request free resting areas for VAYUTHON 2026. Places are subject to availability.
       </p>
-    </div>
-  </section>
-
-  <section class="container accommodation-content" aria-labelledby="request-heading">
-    <div class="neo-card">
-      <h2 id="request-heading">How to request a stay</h2>
-      <ol>
-        <li>Open Accommodation in your squad dashboard.</li>
-        <li>Enter the city you’re travelling from, select the members who need a place, and confirm your on-site contact.</li>
-        <li>Submit one request for your squad and check the same page for its review status.</li>
-      </ol>
       <div class="accommodation-actions">
         <a class="btn-builder-orange" href="/dashboard/#accommodation">Open accommodation dashboard</a>
-        <a href="/venue/">View venue and travel guide</a>
+        <a href="#stay-rules">Read the stay rules</a>
       </div>
     </div>
   </section>
+
+  <div class="container accommodation-content">
+    <div class="accommodation-grid">
+      <section class="neo-card" aria-labelledby="request-heading">
+        <h2 id="request-heading">How to request a stay</h2>
+        <ol class="request-steps">
+          <li>
+            <strong>Check your eligibility</strong>
+            <p>Your squad must be travelling from out of town and have a confirmed payment. Submit one request per squad.</p>
+          </li>
+          <li>
+            <strong>Enter your squad’s details</strong>
+            <p>In the dashboard, enter your college and travel city, select the members who need a place, and enter the number of boys and girls.</p>
+          </li>
+          <li>
+            <strong>Review the rules and submit</strong>
+            <p>Complete the consent dialog, then return to the dashboard to track your request. Participants under 18 need permission from a parent or legal guardian.</p>
+          </li>
+        </ol>
+      </section>
+
+      <div class="accommodation-sidebar">
+        <section class="neo-card" aria-labelledby="allotment-heading">
+          <h2 id="allotment-heading">How allotment works</h2>
+          <p><strong>Check-in</strong> · {accommodationCheckInDate} only</p>
+          <p>{accommodationPolicy.spaces}</p>
+          <p>{accommodationPolicy.allotment}</p>
+        </section>
+
+        <section class="neo-card" aria-labelledby="packing-heading">
+          <h2 id="packing-heading">What to bring</h2>
+          <ul class="packing-list">
+            <li>Bedsheet</li>
+            <li>Pillow</li>
+            <li>College ID</li>
+          </ul>
+          <a href="/what-to-bring/">Full event packing list</a>
+        </section>
+      </div>
+    </div>
+
+    <section id="stay-rules" class="neo-card" aria-labelledby="rules-heading">
+      <h2 id="rules-heading">Stay rules</h2>
+      <dl class="stay-rules">
+        {stayRules.map(({ title, description }) => (
+          <div>
+            <dt>{title}</dt>
+            <dd>{description}</dd>
+          </div>
+        ))}
+      </dl>
+      <a href="/terms/">Event terms and conditions</a>
+    </section>
+
+    <section class="accommodation-support" aria-labelledby="support-heading">
+      <h2 id="support-heading">Travel and support</h2>
+      <ul>
+        <li><a href="/venue/">Venue and travel guide</a></li>
+        <li><a href="/contact/">Contact the organizers</a></li>
+      </ul>
+    </section>
+  </div>
 </Layout>
 
 <style>
-  .accommodation-content {
-    padding-block: 3rem 5rem;
-  }
-
-  .accommodation-content .neo-card {
-    max-width: 50rem;
-    margin-inline: auto;
-  }
-
-  ol {
-    padding-inline-start: 1.5rem;
-    line-height: 1.65;
-    margin-block: 1rem 1.5rem;
-  }
-
   .accommodation-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 1rem;
+    gap: 1rem 1.5rem;
+    margin-top: 1.5rem;
+  }
+
+  .accommodation-content {
+    display: grid;
+    gap: 1.5rem;
+    max-width: 68rem;
+    padding-block: clamp(1.5rem, 5vw, 3rem) 4rem;
+  }
+
+  .accommodation-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: 1.5rem;
+  }
+
+  .accommodation-sidebar {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .accommodation-content h2 {
+    margin: 0 0 0.75rem;
+    color: var(--text-main);
+    font: 800 1.375rem/1.25 var(--font-display);
+  }
+
+  .accommodation-content p, .accommodation-content dd {
+    margin: 0;
+    color: var(--text-body);
+    line-height: 1.55;
+  }
+
+  .accommodation-content p + p {
+    margin-top: 0.75rem;
+  }
+
+  .request-steps, .packing-list {
+    display: grid;
+    gap: 0.875rem;
+    margin: 0;
+    padding-inline-start: 1.375rem;
+  }
+
+  .request-steps li::marker {
+    color: var(--text-main);
+    font-weight: 800;
+  }
+
+  .request-steps p, .stay-rules dd {
+    margin-top: 0.25rem;
+  }
+
+  .packing-list {
+    gap: 0.375rem;
+    margin-bottom: 0.875rem;
+  }
+
+  #stay-rules {
+    scroll-margin-top: 7rem;
+  }
+
+  .stay-rules {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 1.75rem;
+    margin: 1rem 0 1.25rem;
+  }
+
+  .stay-rules dt {
+    color: var(--text-main);
+    font-weight: 750;
+  }
+
+  .accommodation-support {
+    padding: 1rem 0 0;
+  }
+
+  .accommodation-support ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (max-width: 720px) {
+    .accommodation-grid, .stay-rules {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>
