@@ -174,11 +174,16 @@ export async function syncScheduleTimeline(containerId: string = 'schedule-timel
 }
 
 /**
- * Syncs the prizes podium cards with live awards from the database
+ * Syncs podium cards and published special prizes with the public prize API
  */
-export async function syncPrizesPodium(containerId: string = 'podium-cards-container', customBase?: string): Promise<void> {
+export async function syncPrizesPodium(
+  containerId = 'podium-cards-container',
+  customBase?: string,
+  specialContainerId?: string,
+): Promise<void> {
   const container = document.getElementById(containerId);
-  if (!container) return;
+  const specialContainer = specialContainerId ? document.getElementById(specialContainerId) : null;
+  if (!container && !specialContainer) return;
 
   try {
     const apiBase = getApiBase(customBase);
@@ -187,10 +192,32 @@ export async function syncPrizesPodium(containerId: string = 'podium-cards-conta
     const data = await res.json();
     if (!data.success || !Array.isArray(data.prizes) || data.prizes.length === 0) return;
 
-    const items = data.prizes
-      .filter((prize: any) => prize.is_active && (!prize.category || prize.category === 'podium'))
+    const published = data.prizes
+      .filter((prize: any) => prize.is_active)
       .sort((a: any, b: any) => Number(a.display_order ?? a.sort_order ?? 0) - Number(b.display_order ?? b.sort_order ?? 0));
-    if (items.length === 0) return;
+    const specialPrizes = published.filter((prize: any) => prize.category === 'special_award');
+    if (specialContainer && specialPrizes.length > 0) {
+      specialContainer.innerHTML = `
+        <h2>Special Prizes</h2>
+        ${specialPrizes.map((prize: any) => `
+          <article class="prize-special-award">
+            <h3>${escapeHtml(prize.rank_or_title)}</h3>
+            ${prize.sponsor_partner ? `<p>Sponsored by ${escapeHtml(prize.sponsor_partner)}</p>` : ''}
+            ${prize.description ? `<p>${escapeHtml(prize.description)}</p>` : ''}
+            ${prize.reward_description || prize.cash_amount
+              ? `<p><strong>Reward</strong> ${escapeHtml(prize.reward_description || prize.cash_amount)}</p>` : ''}
+            ${prize.eligibility_criteria
+              ? `<p><strong>Eligibility</strong> ${escapeHtml(prize.eligibility_criteria)}</p>` : ''}
+            ${Array.isArray(prize.perks) && prize.perks.length
+              ? `<ul>${prize.perks.map((perk: string) => `<li>${escapeHtml(perk)}</li>`).join('')}</ul>` : ''}
+          </article>`).join('')}
+      `;
+      const label = document.getElementById('special-prizes-stat');
+      if (label) label.textContent = '🎁 Special Prizes';
+    }
+
+    const items = published.filter((prize: any) => prize.category === 'podium');
+    if (!container || items.length === 0) return;
 
     let html = '';
     items.forEach((prize: any) => {
@@ -224,6 +251,7 @@ export async function syncPrizesPodium(containerId: string = 'podium-cards-conta
               ${hasInternship ? '<span class="prize-flag prize-flag--internship">💼 PAID INTERNSHIP</span>' : ''}
             </div>
             ${prize.description ? `<p class="prize-card-copy">${escapeHtml(String(prize.description))}</p>` : ''}
+            ${prize.reward_description ? `<p class="prize-card-copy">${escapeHtml(prize.reward_description)}</p>` : ''}
           </div>
           ${perksList ? `
             <ul class="prize-perks">

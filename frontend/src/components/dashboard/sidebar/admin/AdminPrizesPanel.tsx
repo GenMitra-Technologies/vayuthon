@@ -1,13 +1,20 @@
 import React, { useState, useEffect, useCallback } from 'react';
 
+type PrizeCategory = 'podium' | 'track_bounty' | 'special_award';
+
 interface PrizeItem {
   id: string;
-  category: string;
+  category: PrizeCategory;
   rank_or_title: string;
   cash_amount: string;
   perks: string[];
   icon_or_emoji: string;
   sponsor_partner?: string | null;
+  sponsor_id?: string | null;
+  description?: string | null;
+  winner_type?: 'team' | null;
+  reward_description?: string | null;
+  eligibility_criteria?: string | null;
   is_spot_cheque: boolean;
   has_internship: boolean;
   display_order: number;
@@ -105,8 +112,16 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [sponsors, setSponsors] = useState<Array<{ id: string; name: string }>>([]);
+  const [sponsorId, setSponsorId] = useState('');
+  const [description, setDescription] = useState('');
+  const [winnerType, setWinnerType] = useState<'' | 'team'>('');
+  const [rewardDescription, setRewardDescription] = useState('');
+  const [eligibilityCriteria, setEligibilityCriteria] = useState('');
+
   // Form state
-  const [category, setCategory] = useState<'podium' | 'track_bounty' | 'special_award'>('podium');
+  const [category, setCategory] = useState<PrizeCategory>('podium');
   const [rankOrTitle, setRankOrTitle] = useState('');
   const [cashAmount, setCashAmount] = useState('Spot Cheque Cash Prize');
   const [iconOrEmoji, setIconOrEmoji] = useState('🏆');
@@ -119,8 +134,15 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
   const authToken = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
   useEffect(() => {
-    fetchPrizes();
-  }, []);
+    void fetchPrizes();
+    void fetch(`${apiBase}/api/admin/sponsors`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    }).then(async (response) => {
+      if (!response.ok) throw new Error('Could not load sponsors.');
+      const data = await response.json();
+      setSponsors(data.sponsors || []);
+    }).catch(() => setMsg({ type: 'error', text: 'Could not load sponsor options.' }));
+  }, [apiBase, authToken]);
 
   const fetchPrizes = async () => {
     setLoading(true);
@@ -139,28 +161,53 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
     }
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const openForm = (prize?: PrizeItem) => {
+    setEditingId(prize?.id ?? null);
+    setCategory(prize?.category ?? 'podium');
+    setRankOrTitle(prize?.rank_or_title ?? '');
+    setCashAmount(prize?.cash_amount ?? 'Spot Cheque Cash Prize');
+    setIconOrEmoji(prize?.icon_or_emoji ?? '🏆');
+    setIsSpotCheque(prize?.is_spot_cheque ?? true);
+    setHasInternship(prize?.has_internship ?? false);
+    setSponsorPartner(prize?.sponsor_partner ?? '');
+    setSponsorId(prize?.sponsor_id ?? '');
+    setPerksText(prize?.perks?.join('\n') ?? 'Spot Cheque on Stage\nWinner Trophy\nMerit Certificate');
+    setDisplayOrder(prize?.display_order ?? 1);
+    setDescription(prize?.description ?? '');
+    setWinnerType(prize?.winner_type ?? '');
+    setRewardDescription(prize?.reward_description ?? '');
+    setEligibilityCriteria(prize?.eligibility_criteria ?? '');
+    setShowAddForm(true);
+    setMsg(null);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rankOrTitle) {
+    if (!rankOrTitle.trim()) {
       setMsg({ type: 'error', text: 'Rank or Title is required.' });
       return;
     }
     setSaving(true);
     try {
       const perks = perksText.split('\n').map((p) => p.trim()).filter(Boolean);
-      const res = await fetch(`${apiBase}/api/admin/prizes`, {
-        method: 'POST',
+      const res = await fetch(`${apiBase}/api/admin/prizes${editingId ? `/${editingId}` : ''}`, {
+        method: editingId ? 'PATCH' : 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
         },
         body: JSON.stringify({
           category,
-          rank_or_title: rankOrTitle,
+          rank_or_title: rankOrTitle.trim(),
           cash_amount: cashAmount,
           icon_or_emoji: iconOrEmoji,
           perks,
-          sponsor_partner: sponsorPartner || null,
+          sponsor_partner: sponsorPartner.trim() || null,
+          sponsor_id: sponsorId || null,
+          description: description.trim() || null,
+          winner_type: winnerType || (category === 'special_award' ? 'team' : null),
+          reward_description: rewardDescription.trim() || null,
+          eligibility_criteria: eligibilityCriteria.trim() || null,
           is_spot_cheque: isSpotCheque,
           has_internship: hasInternship,
           display_order: Number(displayOrder),
@@ -169,13 +216,15 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
 
       if (res.ok) {
         const data = await res.json();
-        setPrizes((prev) => [...prev, data.prize]);
-        setMsg({ type: 'success', text: 'New prize category added successfully!' });
+        setPrizes((prev) => editingId
+          ? prev.map((prize) => prize.id === editingId ? data.prize : prize)
+          : [...prev, data.prize]);
+        setMsg({ type: 'success', text: editingId ? 'Prize updated.' : 'Prize created.' });
         setShowAddForm(false);
         setRankOrTitle('');
       } else {
         const err = await res.json();
-        setMsg({ type: 'error', text: err.error || 'Failed to create prize.' });
+        setMsg({ type: 'error', text: err.error || 'Failed to save prize.' });
       }
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
@@ -195,9 +244,10 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
         },
         body: JSON.stringify({ is_active: nextActive }),
       });
-      if (res.ok) {
-        setPrizes((prev) => prev.map((p) => (p.id === prize.id ? { ...p, is_active: nextActive } : p)));
-      }
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Could not change publication status.');
+      setPrizes((prev) => prev.map((p) => p.id === prize.id ? data.prize : p));
+      setMsg({ type: 'success', text: nextActive ? 'Prize published.' : 'Prize unpublished.' });
     } catch (e: any) {
       setMsg({ type: 'error', text: 'Failed to toggle status: ' + e.message });
     }
@@ -242,11 +292,12 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
       {/* Action Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ fontSize: '12px', color: '#64748B' }}>
-          Configure podium cash, on-stage Spot Cheques, and track bounties shown on <code style={{ fontFamily: "'JetBrains Mono', monospace" }}>/prizes</code>.
+          Manage podium and special prizes shown on <code style={{ fontFamily: "'JetBrains Mono', monospace" }}>/prizes</code>.
         </div>
         <button
           type="button"
-          onClick={() => setShowAddForm(!showAddForm)}
+          onClick={() => showAddForm ? setShowAddForm(false) : openForm()}
+          disabled={saving}
           style={{
             padding: '7px 14px',
             background: showAddForm ? '#64748B' : '#0B0F19',
@@ -264,7 +315,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
 
       {/* Add Prize Form */}
       {showAddForm && (
-        <form onSubmit={handleCreate} style={{
+        <form onSubmit={handleSave} style={{
           background: '#F8FAFC',
           border: '1.5px dashed #94A3B8',
           borderRadius: '12px',
@@ -274,26 +325,36 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
           gap: '12px',
         }}>
           <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
-            New Prize / Award Category
+            {editingId ? 'Edit Prize' : 'New Prize'}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Category</label>
+              <label htmlFor="prize-category" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Category</label>
               <select
+                id="prize-category"
                 value={category}
-                onChange={(e) => setCategory(e.target.value as any)}
+                onChange={(e) => {
+                  const nextCategory = e.target.value as typeof category;
+                  setCategory(nextCategory);
+                  if (!editingId && nextCategory === 'special_award') {
+                    setCashAmount('');
+                    setPerksText('');
+                    setIsSpotCheque(false);
+                  }
+                }}
                 style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1' }}
               >
                 <option value="podium">Main Podium (1st, 2nd, 3rd)</option>
                 <option value="track_bounty">Domain / Track Bounty</option>
-                <option value="special_award">Special / Surprise Award</option>
+                <option value="special_award">Special / Sponsor Award</option>
               </select>
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Award Title / Rank</label>
+              <label htmlFor="prize-title" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Award Title / Rank</label>
               <input
+                id="prize-title"
                 type="text"
                 placeholder="e.g. 1st Place Champion"
                 value={rankOrTitle}
@@ -304,20 +365,22 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Cash Amount / Prize Value</label>
+              <label htmlFor="prize-cash" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Cash Amount / Prize Value</label>
               <input
+                id="prize-cash"
                 type="text"
                 placeholder="e.g. ₹50,000 Spot Cheque"
                 value={cashAmount}
                 onChange={(e) => setCashAmount(e.target.value)}
                 style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                required
+                required={category !== 'special_award'}
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Icon / Emoji</label>
+              <label htmlFor="prize-icon" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Icon / Emoji</label>
               <input
+                id="prize-icon"
                 type="text"
                 placeholder="🥇, 🥈, 🥉, 🎁, ⚡"
                 value={iconOrEmoji}
@@ -326,6 +389,49 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
               />
             </div>
           </div>
+
+          <label className="dashboard-field">
+            <span>Linked sponsor</span>
+            <select className="dashboard-control" value={sponsorId} onChange={(event) => {
+              const id = event.target.value;
+              setSponsorId(id);
+              const sponsor = sponsors.find((option) => option.id === id);
+              if (sponsor) setSponsorPartner(sponsor.name);
+            }}>
+              <option value="">No linked sponsor</option>
+              {sponsorId && !sponsors.some((sponsor) => sponsor.id === sponsorId) && (
+                <option value={sponsorId}>{sponsorPartner || 'Current sponsor'}</option>
+              )}
+              {sponsors.map((sponsor) => <option key={sponsor.id} value={sponsor.id}>{sponsor.name}</option>)}
+            </select>
+          </label>
+          <label className="dashboard-field">
+            <span>Sponsor display name fallback</span>
+            <input className="dashboard-control" value={sponsorPartner} onChange={(event) => setSponsorPartner(event.target.value)} />
+          </label>
+          <label className="dashboard-field">
+            <span>Winner type</span>
+            <select className="dashboard-control" value={category === 'special_award' ? 'team' : winnerType} onChange={(event) => setWinnerType(event.target.value as typeof winnerType)}>
+              {category !== 'special_award' && <option value="">Unspecified</option>}
+              <option value="team">Team</option>
+            </select>
+          </label>
+          <label className="dashboard-field">
+            <span>Description</span>
+            <textarea className="dashboard-control" value={description} onChange={(event) => setDescription(event.target.value)} />
+          </label>
+          <label className="dashboard-field">
+            <span>Reward description</span>
+            <textarea className="dashboard-control" value={rewardDescription} onChange={(event) => setRewardDescription(event.target.value)} />
+          </label>
+          <label className="dashboard-field">
+            <span>Eligibility and criteria</span>
+            <textarea className="dashboard-control" value={eligibilityCriteria} onChange={(event) => setEligibilityCriteria(event.target.value)} />
+          </label>
+          <label className="dashboard-field">
+            <span>Display order</span>
+            <input className="dashboard-control" type="number" value={displayOrder} onChange={(event) => setDisplayOrder(Number(event.target.value))} required />
+          </label>
 
           <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', cursor: 'pointer' }}>
@@ -348,10 +454,11 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>
+            <label htmlFor="prize-perks" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>
               Perks & Awards Checklist (one per line)
             </label>
             <textarea
+              id="prize-perks"
               value={perksText}
               onChange={(e) => setPerksText(e.target.value)}
               rows={3}
@@ -363,6 +470,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
+              disabled={saving}
               style={{ padding: '6px 14px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '11.5px', cursor: 'pointer' }}
             >
               Cancel
@@ -372,7 +480,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
               disabled={saving}
               style={{ padding: '6px 16px', borderRadius: '6px', border: '1px solid #0B0F19', background: '#0B0F19', color: '#FFFFFF', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
             >
-              {saving ? 'Adding...' : 'Publish Prize'}
+              {saving ? 'Saving…' : editingId ? 'Save Changes' : category === 'special_award' ? 'Create Unpublished Prize' : 'Publish Prize'}
             </button>
           </div>
         </form>
@@ -424,6 +532,9 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
                   {p.cash_amount}
                 </div>
 
+                {p.reward_description && <p>{p.reward_description}</p>}
+                {p.sponsor_partner && <p>{p.sponsor_partner}</p>}
+                <p>{p.is_active ? 'Published' : 'Unpublished'}</p>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
                   {p.is_spot_cheque && (
                     <span style={{ fontSize: '10px', background: '#FEF3C7', color: '#92400E', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
@@ -447,6 +558,9 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', borderTop: '1px solid #F1F5F9', paddingTop: '10px' }}>
+                <button type="button" className="btn-builder-white" disabled={saving} onClick={() => openForm(p)}>
+                  Edit
+                </button>
                 <button
                   type="button"
                   onClick={() => handleToggleActive(p)}
@@ -461,7 +575,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
                     cursor: 'pointer',
                   }}
                 >
-                  {p.is_active ? 'Active' : 'Hidden'}
+                  {p.is_active ? 'Unpublish' : 'Publish'}
                 </button>
                 <button
                   type="button"

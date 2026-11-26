@@ -32,7 +32,7 @@ const internshipDetails = eventData.prizes?.internship;
         <div class="stat-pill">🥇 1st Place: Spot Cheque + Paid Internship Opportunity</div>
         <div class="stat-pill">🥈 2nd Place: Spot Cheque Cash</div>
         <div class="stat-pill">🥉 3rd Place: Spot Cheque Cash</div>
-        <div class="stat-pill">🎁 Special Prizes (Venue Reveal)</div>
+        <div id="special-prizes-stat" class="stat-pill">🎁 Special Prizes (Venue Reveal)</div>
       </div>
     </div>
   </section>
@@ -182,8 +182,8 @@ const internshipDetails = eventData.prizes?.internship;
         </div>
       </div>
 
-      <!-- Special Prizes Card (Revealed at Venue) -->
-      <div class="neo-card neo-card-accent-orange prize-special" style="margin-bottom: 40px; background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%); border-width: 2px;">
+      <!-- Special prizes with venue-reveal fallback -->
+      <div id="special-prizes-container" class="neo-card neo-card-accent-orange prize-special" style="margin-bottom: 40px; background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%); border-width: 2px;">
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px;">
           <div style="max-width: 680px;">
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
@@ -235,6 +235,17 @@ const internshipDetails = eventData.prizes?.internship;
   </section>
 
   <style is:global>
+    .prize-special-award + .prize-special-award {
+      border-top: 1px solid #cbd5e1;
+      margin-top: 20px;
+      padding-top: 20px;
+    }
+
+    .prize-special-award p {
+      margin: 6px 0;
+      line-height: 1.6;
+    }
+
     .prizes-content > .container {
       display: grid;
       gap: 28px;
@@ -436,6 +447,6 @@ const internshipDetails = eventData.prizes?.internship;
 
   <script>
     import { syncPrizesPodium } from '../utils/content-sync';
-    syncPrizesPodium('podium-cards-container');
+    syncPrizesPodium('podium-cards-container', undefined, 'special-prizes-container');
   </script>
 </Layout>

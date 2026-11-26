@@ -143,14 +143,21 @@ export class EventContentService {
       try {
         let query = this.connection.client
           .from('prizes')
-          .select('*')
+          .select('*, linked_sponsor:sponsors(name, edition_slug, is_active)')
           .eq('edition_slug', editionSlug)
           .order('display_order', { ascending: true });
         if (!all) {
           query = query.eq('is_active', true);
         }
         const { data, error } = await query;
-        if (!error && data) return data;
+        if (!error && data) {
+          return data.map(({ linked_sponsor: sponsor, ...prize }) => ({
+            ...prize,
+            sponsor_partner: !all && sponsor?.is_active && sponsor.edition_slug === editionSlug
+              ? sponsor.name
+              : prize.sponsor_partner,
+          }));
+        }
         if (error && error.code !== 'PGRST205') {
           console.warn('[DatabaseService] Supabase prizes query error:', error.message);
         }
@@ -165,35 +172,37 @@ export class EventContentService {
 
   async createPrize(editionSlug: string, prizeData: Record<string, any>) {
     this.connection.assertCanExecute();
+    const isSpecial = prizeData.category === 'special_award';
     const prizeRecord: Record<string, any> = {
       ...(prizeData.id && isUUID(prizeData.id) ? { id: prizeData.id } : {}),
       edition_slug: editionSlug,
       category: prizeData.category || 'podium',
       rank_or_title: prizeData.rank_or_title || 'Award Category',
-      cash_amount: prizeData.cash_amount || 'Spot Cheque Cash Prize',
+      cash_amount: prizeData.cash_amount || (isSpecial ? '' : 'Spot Cheque Cash Prize'),
       perks: Array.isArray(prizeData.perks) ? prizeData.perks : [],
       icon_or_emoji: prizeData.icon_or_emoji || '🏆',
       sponsor_partner: prizeData.sponsor_partner || null,
-      is_spot_cheque: prizeData.is_spot_cheque !== false,
+      is_spot_cheque: isSpecial ? prizeData.is_spot_cheque === true : prizeData.is_spot_cheque !== false,
       has_internship: prizeData.has_internship === true,
       display_order: Number(prizeData.display_order || 0),
-      is_active: prizeData.is_active !== false,
+      is_active: isSpecial ? prizeData.is_active === true : prizeData.is_active !== false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
+    for (const field of ['description', 'winner_type', 'reward_description', 'eligibility_criteria', 'sponsor_id']) {
+      if (prizeData[field] !== undefined) prizeRecord[field] = prizeData[field];
+    }
+    if (isSpecial && prizeRecord.winner_type === undefined) prizeRecord.winner_type = 'team';
+
     if (this.connection.isLive && this.connection.client) {
-      try {
-        const { data, error } = await this.connection.client
-          .from('prizes')
-          .insert(prizeRecord)
-          .select('*')
-          .single();
-        if (!error && data) return data;
-        if (error) console.warn('[DatabaseService] createPrize live error:', error.message);
-      } catch (err: any) {
-        console.warn('[DatabaseService] createPrize live error:', err.message);
-      }
+      const { data, error } = await this.connection.client
+        .from('prizes')
+        .insert(prizeRecord)
+        .select('*')
+        .single();
+      if (error) throw new Error(error.message);
+      return data;
     }
 
     const fallbackPrize = {
@@ -212,17 +221,14 @@ export class EventContentService {
     };
 
     if (this.connection.isLive && this.connection.client) {
-      try {
-        const { data, error } = await this.connection.client
-          .from('prizes')
-          .update(updatePayload)
-          .eq('id', id)
-          .select('*')
-          .single();
-        if (!error && data) return data;
-      } catch (err: any) {
-        console.warn('[DatabaseService] updatePrize live error:', err.message);
-      }
+      const { data, error } = await this.connection.client
+        .from('prizes')
+        .update(updatePayload)
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (error) throw new Error(error.message);
+      return data;
     }
 
     const prize = (mockStorage.prizes as any[]).find((p) => p.id === id);

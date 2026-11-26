@@ -323,3 +323,56 @@ test('Content Management Suite: Admin RBAC & CRUD Controls', async (t) => {
     assert.equal(deleteRes.status, 200);
   });
 });
+
+test('Admin special award edits and publication control public API visibility', async () => {
+  const listPublic = async () => {
+    const response = await app.request('/api/content/prizes', {}, mockEnv);
+    assert.equal(response.status, 200);
+    return (await response.json()).prizes;
+  };
+  const original = await listPublic();
+  const create = await app.request('/api/admin/prizes', {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      category: 'special_award',
+      rank_or_title: 'Best Sponsor Project',
+      sponsor_partner: 'ElevenLabs',
+      description: 'Best use of the API',
+      reward_description: 'Original reward',
+      eligibility_criteria: 'Include the project link',
+      display_order: 7,
+    }),
+  }, mockEnv);
+  assert.equal(create.status, 201);
+  const { prize } = await create.json();
+  assert.equal(prize.is_active, false);
+  assert.equal(prize.winner_type, 'team');
+  assert.equal(prize.description, 'Best use of the API');
+  assert.equal(prize.eligibility_criteria, 'Include the project link');
+
+  const path = `/api/admin/prizes/${prize.id}`;
+  const edit = async (method, updates) => {
+    const response = await app.request(path, {
+      method, headers: adminHeaders, body: JSON.stringify(updates),
+    }, mockEnv);
+    assert.equal(response.status, 200);
+    return (await response.json()).prize;
+  };
+  try {
+    const admin = await app.request('/api/admin/prizes', { headers: adminHeaders }, mockEnv);
+    assert.ok((await admin.json()).prizes.some(({ id }) => id === prize.id));
+    assert.deepEqual(await listPublic(), original);
+    const edited = await edit('PATCH', { reward_description: 'Updated reward' });
+    assert.equal(edited.reward_description, 'Updated reward');
+    assert.equal(edited.is_active, false);
+    assert.deepEqual(await listPublic(), original);
+    const published = await edit('PUT', { is_active: true });
+    assert.deepEqual((await listPublic()).find(({ id }) => id === prize.id), published);
+    assert.equal(published.sponsor_partner, 'ElevenLabs');
+    await edit('PUT', { is_active: false });
+    assert.deepEqual(await listPublic(), original);
+  } finally {
+    await app.request(path, { method: 'DELETE', headers: adminHeaders }, mockEnv);
+  }
+});
