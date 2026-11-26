@@ -8,7 +8,7 @@ import { BadgeArtwork, sampleBadge, type BadgeSelection } from './badge-print';
 import BadgeTextSettings from './BadgeTextSettings';
 import { DimensionInput } from './badge-dimension-input';
 import { designThemes } from './design-presets';
-import './certificate-editor.css';
+import './badges.css';
 
 type EditorSelection = BadgeSelection | 'back:message';
 
@@ -40,7 +40,7 @@ function readBadgeImage(file: File): Promise<string> {
 function BadgeSettingsSection({ title, children, initiallyOpen = true, sectionRef }: {
   title: string; children: ReactNode; initiallyOpen?: boolean; sectionRef?: React.Ref<HTMLDetailsElement>;
 }) {
-  return <details ref={sectionRef} className="certificate-editor__group badge-settings-group" open={initiallyOpen}>
+  return <details ref={sectionRef} className="badge-editor__group badge-settings-group" open={initiallyOpen}>
     <summary>{title}</summary>
     <div className="badge-controls">{children}</div>
   </details>;
@@ -319,7 +319,7 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
     setLayout(defaultBadgeLayout);
   };
 
-  return <form className="certificate-editor badge-editor" onSubmit={event => { event.preventDefault(); if (!toolsDisabled && !error) onSave(); }}
+  return <form className="badge-editor" onSubmit={event => { event.preventDefault(); if (!toolsDisabled && !error) onSave(); }}
     onKeyDown={event => {
       if (toolsDisabled || (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable]'))) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
@@ -327,29 +327,28 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
         travelHistory(event.shiftKey ? 'redo' : 'undo');
       }
     }}>
-    <header className="certificate-editor__header">
+    <header className="badge-editor__header">
       <h3>Badge design</h3>
-      <button className="certificate-editor__save" disabled={busy || uploading || Boolean(error)}>Save design</button>
+      <div className="badge-editor__header-actions">
+        <div role="group" aria-label="Print proof"><button type="button" className="badge-editor__print-action" disabled={toolsDisabled || !!error} onClick={onPrint}>Print / Save PDF proof</button></div>
+        <button className="badge-editor__save" disabled={toolsDisabled || Boolean(error)}>Save design</button>
+      </div>
     </header>
-    <div className="certificate-editor__print-tools" role="group" aria-label="Print proof">
-      <button type="button" className="certificate-editor__print-action" disabled={toolsDisabled || !!error} onClick={onPrint}>Print / Save PDF proof</button>
-      <span>Proof uses a sample QR. Generate a batch to print assignable badges.</span>
-    </div>
-    <div className={`certificate-editor__workspace${settingsCollapsed ? ' certificate-editor__workspace--collapsed' : ''}`}>
-      <section className="certificate-editor__canvas-column">
-        <div className="certificate-editor__toolbar" role="group" aria-label="Badge design tools">
-          <div className="certificate-editor__toolbar-group" role="group" aria-label="Add layers and artwork">
-            <span className="certificate-editor__toolbar-label">ADD</span>
-            <button type="button" className="certificate-editor__tool-button certificate-editor__tool-button--accent"
+    <div className={`badge-editor__workspace${settingsCollapsed ? ' badge-editor__workspace--collapsed' : ''}`}>
+      <section className="badge-editor__canvas-column">
+        <div className="badge-editor__toolbar" role="group" aria-label="Badge design tools">
+          <div className="badge-editor__toolbar-group" role="group" aria-label="Add layers and artwork">
+            <span className="badge-editor__toolbar-label">ADD</span>
+            <button type="button" className="badge-editor__tool-button badge-editor__tool-button--accent"
               disabled={toolsDisabled || (layout.textLayers?.length ?? 0) >= maxBadgeTextLayers} onClick={addText}>
-              <span className="certificate-editor__tool-icon" aria-hidden="true">T</span><span>Text</span>
+              <span className="badge-editor__tool-icon" aria-hidden="true">T</span><span>Text</span>
             </button>
             {(['background', 'event', 'sponsor', 'signature'] as const).map(kind => {
               const label = kind === 'background' ? 'Import design' : kind === 'event' ? 'Upload event logo' : kind === 'sponsor' ? 'Upload sponsor logo' : 'Upload signature';
               const disabled = busy || uploading || (kind !== 'background' && (layout.logos?.length ?? 0) >= maxBadgeLogos);
               const fileLimit = kind === 'background' ? '1 MB' : '128 KB';
-              return <label key={kind} title={`${label} · PNG, JPEG, or WebP · ${fileLimit} max`} className={`certificate-editor__tool-button certificate-editor__file-button${disabled ? ' badge-tool-disabled' : ''}`}>
-                <span className="certificate-editor__tool-icon" aria-hidden="true">{kind === 'background' ? '⇧' : kind === 'event' ? '▧' : kind === 'sponsor' ? '☆' : '✍'}</span>
+              return <label key={kind} title={`${label} · PNG, JPEG, or WebP · ${fileLimit} max`} className={`badge-editor__tool-button badge-editor__file-button${disabled ? ' badge-tool-disabled' : ''}`}>
+                <span className="badge-editor__tool-icon" aria-hidden="true">{kind === 'background' ? '⇧' : kind === 'event' ? '▧' : kind === 'sponsor' ? '☆' : '✍'}</span>
                 <span>{kind === 'background' ? 'Import design' : kind === 'event' ? 'Logo' : kind === 'sponsor' ? 'Sponsor' : 'Signature'}</span>
                 <input aria-label={label}
                   type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled}
@@ -360,47 +359,54 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
                   }} />
               </label>;
             })}
-            <button type="button" className={`certificate-editor__tool-button${selected === 'qr' && visibleSide === 'front' ? ' is-active' : ''}`}
+            <button type="button" className={`badge-editor__tool-button${selected === 'qr' && visibleSide === 'front' ? ' is-active' : ''}`}
               onClick={() => { setSide('front'); setSelected('qr'); showDesignSettings('layer'); setSettingsCollapsed(false); }}>
-              <span className="certificate-editor__tool-icon" aria-hidden="true">▦</span><span>QR code</span>
+              <span className="badge-editor__tool-icon" aria-hidden="true">▦</span><span>QR code</span>
             </button>
           </div>
-          <div className="certificate-editor__toolbar-group" role="group" aria-label="Edit selected layer">
-            <span className="certificate-editor__toolbar-label">EDIT</span>
-            <button type="button" className="certificate-editor__tool-button" disabled={toolsDisabled || !history.current.undo.length} onClick={() => travelHistory('undo')}>
-              <span className="certificate-editor__tool-icon" aria-hidden="true">↶</span><span>Undo</span>
+          <div className="badge-editor__toolbar-group" role="group" aria-label="Edit selected layer">
+            <span className="badge-editor__toolbar-label">EDIT</span>
+            <button type="button" className="badge-editor__tool-button" disabled={toolsDisabled || !history.current.undo.length} onClick={() => travelHistory('undo')}>
+              <span className="badge-editor__tool-icon" aria-hidden="true">↶</span><span>Undo</span>
             </button>
-            <button type="button" className="certificate-editor__tool-button" disabled={toolsDisabled || !history.current.redo.length} onClick={() => travelHistory('redo')}>
-              <span className="certificate-editor__tool-icon" aria-hidden="true">↷</span><span>Redo</span>
+            <button type="button" className="badge-editor__tool-button" disabled={toolsDisabled || !history.current.redo.length} onClick={() => travelHistory('redo')}>
+              <span className="badge-editor__tool-icon" aria-hidden="true">↷</span><span>Redo</span>
             </button>
-            <button type="button" className="certificate-editor__tool-button certificate-editor__tool-button--delete"
+            <button type="button" className="badge-editor__tool-button badge-editor__tool-button--delete"
               disabled={toolsDisabled || !editSelected || selected === 'qr' || !!position?.hidden} onClick={removeSelected}>
-              <span className="certificate-editor__tool-icon" aria-hidden="true">×</span><span>Delete</span>
+              <span className="badge-editor__tool-icon" aria-hidden="true">×</span><span>Delete</span>
             </button>
-            {layerText && editableLayer && <button type="button" className="certificate-editor__tool-button" aria-pressed={layerText.autoFit ?? false}
+            {layerText && editableLayer && <button type="button" className="badge-editor__tool-button" aria-pressed={layerText.autoFit ?? false}
               onClick={() => updateLayer(editableLayer, { autoFit: !layerText.autoFit })}>
-              <span className="certificate-editor__tool-icon" aria-hidden="true">↕</span><span>Auto fit</span>
+              <span className="badge-editor__tool-icon" aria-hidden="true">↕</span><span>Auto fit</span>
             </button>}
           </div>
-          <div className="certificate-editor__toolbar-group certificate-editor__toolbar-group--edit" role="group" aria-label="Preview and layout">
-            <span className="certificate-editor__toolbar-label">LAYOUT</span>
-            {layout.flip && (['front', 'back'] as const).map(face => <button key={face} type="button"
-              className={`certificate-editor__tool-button${visibleSide === face ? ' is-active' : ''}`}
-              aria-pressed={visibleSide === face} onClick={() => { setSide(face); setSettingsView('design'); }}>
-              <span className="certificate-editor__tool-icon" aria-hidden="true">{face === 'front' ? '▣' : '▤'}</span>
-              <span>{face === 'front' ? 'Front' : 'Back'}</span>
-            </button>)}
-            <button type="button" className="certificate-editor__tool-button" disabled={busy || uploading} onClick={reset}>
-              <span className="certificate-editor__tool-icon" aria-hidden="true">↶</span><span>Reset layout</span>
+          <div className="badge-editor__toolbar-group" role="group" aria-label="Layout controls">
+            <span className="badge-editor__toolbar-label">LAYOUT</span>
+            <button type="button" className="badge-editor__tool-button" disabled={busy || uploading} onClick={reset}>
+              <span className="badge-editor__tool-icon" aria-hidden="true">↶</span><span>Reset layout</span>
             </button>
-            <button type="button" className="certificate-editor__tool-button" aria-expanded={!settingsCollapsed}
+            <button type="button" className="badge-editor__tool-button" aria-expanded={!settingsCollapsed}
               aria-controls="badge-editor-settings" onClick={() => setSettingsCollapsed(value => !value)}>
-              <span className="certificate-editor__tool-icon" aria-hidden="true">{settingsCollapsed ? '‹' : '›'}</span>
+              <span className="badge-editor__tool-icon" aria-hidden="true">{settingsCollapsed ? '‹' : '›'}</span>
               <span>{settingsCollapsed ? 'Show settings' : 'Hide settings'}</span>
             </button>
           </div>
         </div>
-        {uploadError && <div className="certificate-editor__notice" role="alert">{uploadError}</div>}
+        {uploadError && <div className="badge-editor__notice" role="alert">{uploadError}</div>}
+        <div className="badge-editor__preview-bar">
+          <div>
+            <strong>{visibleSide === 'front' ? 'Front preview' : 'Back preview'}</strong>
+            {previewable && <span>{layout.width} × {layout.height} mm</span>}
+          </div>
+          {layout.flip && <div className="badge-editor__face-switch" role="group" aria-label="Preview side">
+              {(['front', 'back'] as const).map(face => <button key={face} type="button"
+                className={`badge-editor__face-button${visibleSide === face ? ' is-active' : ''}`}
+                aria-pressed={visibleSide === face} onClick={() => { setSide(face); setSettingsView('design'); }}>
+                <span>{face === 'front' ? 'Front' : 'Back'}</span>
+              </button>)}
+          </div>}
+        </div>
         <div className="badge-stage">
           {previewable && <svg ref={canvas} viewBox={`0 0 ${layout.width} ${layout.height}`} fontFamily="Arial, sans-serif"
             role="img" aria-label="Badge layout preview" onPointerMove={move}
@@ -410,10 +416,10 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
               fill="none" stroke="#f97316" strokeWidth=".35" strokeDasharray="1 1" pointerEvents="none" />}
           </svg>}
         </div>
-        <p className="certificate-editor__canvas-note">Drag a layer to move it. Pull its orange handle to resize it.</p>
-        {error && <div className="certificate-editor__notice" role="status">{error}</div>}
+        <p className="badge-editor__canvas-note">Proofs use a sample QR. Generate a batch for assignable badges.</p>
+        {error && <div className="badge-editor__notice" role="status">{error}</div>}
       </section>
-      <aside id="badge-editor-settings" className="certificate-editor__inspector" aria-label="Badge settings" hidden={settingsCollapsed}>
+      <aside id="badge-editor-settings" className="badge-editor__inspector" aria-label="Badge settings" hidden={settingsCollapsed}>
         <div className="badge-settings-switch" role="group" aria-label="Badge settings view">
           <button type="button" aria-pressed={settingsView === 'design'} onClick={() => setSettingsView('design')}>Design</button>
           <button type="button" aria-pressed={settingsView === 'print'} onClick={() => setSettingsView('print')}>Print settings</button>
@@ -432,9 +438,9 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
               </select>
             </label> : <p>Add text or artwork to this side using the toolbar.</p>}
             {editSelected && layerRank >= 0 && layerPeers.length > 1 && <div className="badge-actions">
-              <button type="button" className="certificate-editor__print-action" disabled={toolsDisabled || layerRank === layerPeers.length - 1}
+              <button type="button" className="badge-editor__print-action" disabled={toolsDisabled || layerRank === layerPeers.length - 1}
                 onClick={() => moveSelected(1)}>Move layer forward</button>
-              <button type="button" className="certificate-editor__print-action" disabled={toolsDisabled || layerRank === 0}
+              <button type="button" className="badge-editor__print-action" disabled={toolsDisabled || layerRank === 0}
                 onClick={() => moveSelected(-1)}>Move layer backward</button>
             </div>}
             {editingSavedBackText && <label>Text
@@ -484,13 +490,13 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
             </fieldset>}
           </BadgeSettingsSection>
           <BadgeSettingsSection title="Theme" initiallyOpen={false}>
-            <div className="certificate-editor__theme-grid">
+            <div className="badge-editor__theme-grid">
               {designThemes.map(theme => <button key={theme.id} type="button" aria-pressed={layout.themeId === theme.id}
-                className="certificate-editor__theme-card" onClick={() => update({
+                className="badge-editor__theme-card" onClick={() => update({
                   themeId: theme.id, ink: theme.primary, accent: theme.accent, background: theme.paper, frame: theme.frame,
                   back: { ...back, ink: theme.primary, accent: theme.accent, background: theme.paper },
                 })}>
-                <span className="certificate-editor__theme-preview" style={{ background: theme.frame, borderColor: theme.accent }}>
+                <span className="badge-editor__theme-preview" style={{ background: theme.frame, borderColor: theme.accent }}>
                   <i style={{ background: theme.paper, borderColor: theme.accent }}><b style={{ background: theme.primary }} /><em style={{ background: theme.accent }} /></i>
                 </span>
                 <span>{theme.name}</span>
@@ -526,7 +532,7 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
                     onChange={value => updateBackground({ ...background, [key]: key === 'opacity' ? value / 100 : value })} />
                 )}
               </div>
-              <button type="button" className="certificate-editor__text-button" disabled={busy || uploading}
+              <button type="button" className="badge-editor__text-button" disabled={busy || uploading}
                 onClick={() => updateBackground()}>Remove imported design</button>
           </BadgeSettingsSection>}
           <label className="badge-preview-guide"><input type="checkbox" checked={safeArea}
@@ -584,7 +590,7 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
               <DimensionInput label="Badge spacing (mm)" min={0} max={30} value={layout.gap} onChange={gap => update({ gap })} />
             </div>
             <label className="badge-checkbox"><input type="checkbox" checked={layout.cropMarks} onChange={event => update({ cropMarks: event.target.checked })} /> Crop marks</label>
-            <details className="certificate-editor__advanced">
+            <details className="badge-editor__advanced">
               <summary>Advanced print settings</summary>
               <label className="badge-checkbox"><input type="checkbox" checked={layout.bleed ?? false} onChange={event => update(event.target.checked
                 ? { bleed: true, margin: Math.max(6, layout.margin), gap: Math.max(12, layout.gap) } : { bleed: false })} /> 3 mm bleed</label>

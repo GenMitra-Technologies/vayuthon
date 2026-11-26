@@ -193,6 +193,7 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   await page.goto(`${origin}/dashboard/#admin/badges`);
   await page.getByRole('button', { name: 'Badge editor' }).click();
   const toolbar = page.getByRole('group', { name: 'Badge design tools' });
+  await expect(page.getByText('Front preview', { exact: true })).toBeVisible();
   const preview = page.getByRole('img', { name: 'Badge layout preview' });
   const settings = page.getByRole('complementary', { name: 'Badge settings' });
   const desktopToolbar = await toolbar.boundingBox();
@@ -220,7 +221,8 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   await page.getByRole('button', { name: 'Print settings', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Layer', exact: true })).toBeHidden();
   await page.getByLabel('Print sides').selectOption('duplex');
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('group', { name: 'Preview side' }).getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByText('Back preview', { exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Back text', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Text', exact: true }).click();
   await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Welcome to Vayuthon');
