@@ -825,7 +825,9 @@ const structuredData = {
 
     // 1. Supabase Auth Hash & Notice Handler (loaded dynamically on auth callbacks)
     try {
-      if (window.location.hash.includes("access_token") || window.location.hash.includes("error") || window.location.search.includes("error")) {
+      const path = window.location.pathname.replace(/\/$/, '');
+      const isPasswordForm = path === '/reset-password' || path === '/ambassadors/set-password';
+      if (!isPasswordForm && (window.location.hash.includes("access_token") || window.location.hash.includes("error") || window.location.search.includes("error"))) {
         const s = document.createElement("script");
         s.src = "/scripts/auth-notice.js";
         s.defer = true;

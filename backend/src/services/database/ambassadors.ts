@@ -166,9 +166,11 @@ export class AmbassadorsService {
         options: { redirectTo },
       });
       if (error) throw new Error(error.message);
-      const actionLink = data.properties?.action_link;
-      if (!actionLink) throw new Error('Supabase did not return a password setup link.');
-      return { setupLink: actionLink, authUserId, existingUser };
+      const tokenHash = data.properties?.hashed_token;
+      if (!tokenHash) throw new Error('Supabase did not return a password setup token.');
+      const setupLink = new URL(redirectTo);
+      setupLink.hash = new URLSearchParams({ token_hash: tokenHash, type: 'recovery' }).toString();
+      return { setupLink: setupLink.href, authUserId, existingUser };
     }
 
     let authUser = authUserId ? mockStorage.users.find((user: any) => user.id === authUserId) : mockStorage.users.find((user: any) => user.email?.toLowerCase() === ambassador.email.toLowerCase());
@@ -197,8 +199,11 @@ export class AmbassadorsService {
     if (this.connection.isLive && this.connection.client) {
       const { data, error } = await this.connection.client.auth.admin.generateLink({ type: 'recovery', email: ambassador.email, options: { redirectTo } });
       if (error) throw new Error(error.message);
-      link = data.properties?.action_link || '';
-      if (!link) throw new Error('Supabase did not return a password reset link.');
+      const tokenHash = data.properties?.hashed_token;
+      if (!tokenHash) throw new Error('Supabase did not return a password reset token.');
+      const resetLink = new URL(redirectTo);
+      resetLink.hash = new URLSearchParams({ token_hash: tokenHash, type: 'recovery' }).toString();
+      link = resetLink.href;
       const { data: audit, error: auditError } = await this.connection.client.from('ambassador_auth_audit').insert({ ambassador_id: ambassadorId, auth_user_id: (ambassador as any).auth_user_id, action: 'password_reset_link_generated', actor_id: actorId }).select('id,created_at,actor_id').single();
       if (auditError) throw new Error(auditError.message);
       return { resetLink: link, audit };

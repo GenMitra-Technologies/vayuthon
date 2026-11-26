@@ -3,8 +3,10 @@ import React, { useEffect, useState } from 'react';
 
 const apiBase = resolveApiBase();
 
-export default function AmbassadorSetPassword() {
-  const [accessToken, setAccessToken] = useState('');
+export default function SetPassword({ ambassador = false }: { ambassador?: boolean }) {
+  const [credential, setCredential] = useState<{ tokenHash: string } | { accessToken: string } | null>(null);
+  const signInUrl = ambassador ? '/login?redirect=/ambassadors/me' : '/login';
+  const retryUrl = ambassador ? '/ambassadors/login' : '/login?mode=forgot';
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -16,23 +18,28 @@ export default function AmbassadorSetPassword() {
   useEffect(() => {
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const query = new URLSearchParams(window.location.search);
-    const token = hash.get('access_token') || query.get('access_token') || '';
+    const tokenHash = hash.get('token_hash');
+    const accessToken = hash.get('access_token') || query.get('access_token');
     const authError = hash.get('error_description') || query.get('error_description');
     const authType = hash.get('type') || query.get('type');
     if (authError) {
-      setError('This password setup link is invalid or has expired. Please ask an administrator for a new link.');
-    } else if (!token || (authType && authType !== 'recovery' && authType !== 'invite')) {
-      setError('Please open the password setup link from your official invitation email.');
+      setError('This password reset link is invalid or has expired.');
+    } else if (tokenHash && authType === 'recovery') {
+      setCredential({ tokenHash });
+    } else if (accessToken && (authType === 'recovery' || (ambassador && (!authType || authType === 'invite')))) {
+      setCredential({ accessToken });
     } else {
-      setAccessToken(token);
+      setError('Open the reset link from your VAYUTHON email or request a new link.');
     }
-    if (token) window.history.replaceState(null, '', window.location.pathname);
-  }, []);
+    if (tokenHash || accessToken || authError) {
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+    }
+  }, [ambassador]);
 
   const validate = () => {
     let valid = true;
-    if (password.length < 8) {
-      setPasswordError('Password must contain at least 8 characters.');
+    if (password.length < 8 || password.length > 100) {
+      setPasswordError('Password must contain 8 to 100 characters.');
       valid = false;
     } else {
       setPasswordError('');
@@ -51,21 +58,24 @@ export default function AmbassadorSetPassword() {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
-    if (!validate()) return;
+    if (!credential || !validate()) return;
 
     setLoading(true);
     try {
-      const response = await fetch(`${apiBase}/api/auth/reset-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}`, 'X-Requested-With': 'XMLHttpRequest' },
-        body: JSON.stringify({ password }),
+      const headers = new Headers({ 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' });
+      const tokenHash = 'tokenHash' in credential ? credential.tokenHash : undefined;
+      if ('accessToken' in credential) headers.set('Authorization', `Bearer ${credential.accessToken}`);
+      const endpoint = tokenHash ? 'recover-password' : 'reset-password';
+      const response = await fetch(`${apiBase}/api/auth/${endpoint}`, {
+        method: 'POST', headers, body: JSON.stringify({ password, tokenHash }),
       });
       const result = await response.json();
       if (!response.ok || !result.success) {
-        throw new Error('This password setup link is invalid or has expired. Please ask an administrator for a new link.');
+        if (response.status === 400 || response.status === 401 || response.status === 403) setCredential(null);
+        throw new Error(result.error || 'Could not change your password.');
       }
       setDone(true);
-      setAccessToken('');
+      setCredential(null);
       setPassword('');
       setConfirmPassword('');
     } catch (err: any) {
@@ -76,10 +86,10 @@ export default function AmbassadorSetPassword() {
   };
 
   return (
-    <main style={cardStyle}>
-      <span style={eyebrowStyle}>AMBASSADOR PORTAL</span>
+    <section style={cardStyle}>
+      <span style={eyebrowStyle}>{ambassador ? 'AMBASSADOR PORTAL' : 'VAYUTHON PORTAL'}</span>
       <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", margin: '8px 0', fontSize: 24, fontWeight: 800 }}>
-        Set Ambassador Password
+        {ambassador ? 'Set Ambassador Password' : 'Reset Password'}
       </h1>
       {done ? (
         <section role="status" aria-live="polite" style={{ textAlign: 'center', padding: '16px 0' }}>
@@ -100,23 +110,23 @@ export default function AmbassadorSetPassword() {
             ✓
           </div>
           <p role="status" style={{ color: '#047857', fontWeight: 700, fontSize: 15, margin: '0 0 16px' }}>
-            Password successfully set! You can now access your dashboard.
+            Password updated. Sign in with your new password.
           </p>
-          <a href="/login?redirect=/ambassadors/me" style={buttonStyle}>
+          <a href={signInUrl} style={buttonStyle}>
             Proceed to Sign In →
           </a>
         </section>
       ) : (
         <>
           <p style={{ color: '#64748B', marginTop: 0, fontSize: 13.5, lineHeight: 1.5 }}>
-            Create a secure password for your VAYUTHON ambassador account. This one-time link expires after use.
+            Choose a new password for your VAYUTHON account.
           </p>
           {error && (
             <p role="alert" style={{ color: '#B91C1C', margin: '0 0 14px', fontSize: 13, background: '#FEF2F2', padding: '10px 12px', borderRadius: 8, border: '1px solid #FCA5A5' }}>
               ⚠️ {error}
             </p>
           )}
-          {accessToken && (
+          {credential && (
             <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 16 }}>
               <div>
                 <label style={labelStyle}>
@@ -167,20 +177,20 @@ export default function AmbassadorSetPassword() {
               </div>
 
               <button disabled={loading} style={buttonStyle}>
-                {loading ? 'Setting Password…' : 'Save Password & Enter Dashboard →'}
+                {loading ? 'Setting Password…' : 'Save Password →'}
               </button>
             </form>
           )}
-          {!accessToken && (
+          {!credential && (
             <div style={{ marginTop: 16 }}>
-              <a href="/login?redirect=/ambassadors/me" style={{ color: '#FF5500', fontWeight: 700, textDecoration: 'none', fontSize: 13 }}>
-                ← Return to Sign In
+              <a href={retryUrl} style={{ color: '#FF5500', fontWeight: 700, textDecoration: 'none', fontSize: 13 }}>
+                Request a new reset link
               </a>
             </div>
           )}
         </>
       )}
-    </main>
+    </section>
   );
 }
 

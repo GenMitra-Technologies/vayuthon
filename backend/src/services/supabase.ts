@@ -497,8 +497,12 @@ export class DatabaseService {
     return this.accountsService.resendConfirmationEmail(email, redirectTo);
   }
 
-  async requestPasswordReset(email: string, redirectTo?: string) {
-    return this.accountsService.requestPasswordReset(email, redirectTo);
+  async requestPasswordReset(email: string) {
+    return this.accountsService.requestPasswordReset(email);
+  }
+
+  async recoverPassword(tokenHash: string, password: string) {
+    return this.accountsService.recoverPassword(tokenHash, password);
   }
 
   async updateUserPassword(userId: string, newPassword: string) {

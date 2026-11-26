@@ -303,10 +303,10 @@ export class AccountsService {
     return { success: true };
   }
 
-  async requestPasswordReset(email: string, redirectTo?: string) {
+  async requestPasswordReset(email: string) {
     this.connection.assertCanExecute();
     const cleanEmail = email.toLowerCase().trim();
-    const targetRedirect = redirectTo || 'https://vayuthon.genmitra.com/login#recovery';
+    const targetRedirect = new URL('/reset-password/', this.connection.publicSiteUrl).href;
 
     if (this.connection.isLive && this.connection.client) {
       const { error } = await this.connection.client.auth.resetPasswordForEmail(cleanEmail, {
@@ -321,6 +321,24 @@ export class AccountsService {
     // Mock storage
     const user = mockStorage.users.find((u: any) => u.email === cleanEmail);
     return { success: true, simulated: Boolean(user) };
+  }
+
+  async recoverPassword(tokenHash: string, password: string) {
+    this.connection.assertCanExecute();
+    if (!this.connection.isLive) return { error: 'This password reset link is invalid or has expired.' };
+
+    // Keep the recovery session isolated from the shared service client.
+    const client = createClient(this.connection.supabaseUrl, this.connection.supabaseAnonKey || this.connection.serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { data, error } = await client.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+    if (error || !data.session) {
+      return { error: 'This password reset link is invalid or has expired.' };
+    }
+    const { error: updateError } = await client.auth.updateUser({ password });
+    return updateError
+      ? { error: 'Could not change your password. Request a new link and choose a different password.' }
+      : { success: true };
   }
 
   async updateUserPassword(userId: string, newPassword: string) {

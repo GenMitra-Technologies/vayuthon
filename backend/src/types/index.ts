@@ -272,11 +272,14 @@ export const LoginUserInputSchema = z.object({
 
 export const ForgotPasswordInputSchema = z.object({
   email: z.string().email('Invalid email address').toLowerCase().trim(),
-  redirectTo: z.string().url().optional(),
 });
 
 export const ResetPasswordInputSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters').max(100),
+});
+
+export const RecoverPasswordInputSchema = ResetPasswordInputSchema.extend({
+  tokenHash: z.string().min(1).max(256).regex(/^[A-Za-z0-9_-]+$/),
 });
 
 const optionalArtifactUrl = z.string().trim().max(2000).url()

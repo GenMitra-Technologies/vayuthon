@@ -149,6 +149,7 @@ app.use('/api/payments/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/auth/login', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/auth/recover-password', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/colleges/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/leaderboard/*', rateLimiter({ limit: 120, windowSeconds: 60 }));
 app.use('/api/ambassadors/me', rateLimiter({ limit: 8, windowSeconds: 60 }));

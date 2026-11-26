@@ -4,6 +4,13 @@ import Layout from '../layouts/Layout.astro';
 import AuthPortal from '../components/AuthPortal';
 ---
 
+<script is:inline>
+  const recovery = new URLSearchParams(window.location.hash.slice(1));
+  if (recovery.get('type') === 'recovery' && recovery.has('access_token')) {
+    window.location.replace('/reset-password/' + window.location.hash);
+  }
+</script>
+
 <Layout title="Sign In & Portal Access — VAYUTHON" noindex={true}>
   <section style="padding: clamp(28px, 6vw, 60px) 0 64px;">
     <div class="container">

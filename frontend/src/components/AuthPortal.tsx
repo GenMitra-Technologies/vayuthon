@@ -62,14 +62,10 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
 
     setLoading(true);
     try {
-      const siteUrl = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
       const res = await fetch(`${apiBase}/api/auth/forgot-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        body: JSON.stringify({
-          email: email.trim(),
-          redirectTo: `${siteUrl}/login#recovery`,
-        }),
+        body: JSON.stringify({ email: email.trim() }),
       });
 
       const data = await res.json();
@@ -380,9 +376,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
                   const res = await fetch(`${apiBase}/api/auth/${isPasswordReset ? 'forgot-password' : 'resend-confirmation'}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                    body: JSON.stringify(isPasswordReset
-                      ? { email: emailNotice.email, redirectTo: `${window.location.origin}/login#recovery` }
-                      : { email: emailNotice.email }),
+                    body: JSON.stringify({ email: emailNotice.email }),
                   });
                   const data = await res.json();
                   if (!res.ok || !data.success) throw new Error(data.error || 'Unable to send the email.');

@@ -10,6 +10,7 @@ import {
   LoginUserInputSchema,
   ForgotPasswordInputSchema,
   ResetPasswordInputSchema,
+  RecoverPasswordInputSchema,
 } from '../types/index.ts';
 
 export const authRouter = new Hono<{ Bindings: Record<string, string> }>();
@@ -240,11 +241,11 @@ authRouter.post('/forgot-password', async (c) => {
     );
   }
 
-  const { email, redirectTo } = parseResult.data;
+  const { email } = parseResult.data;
   const db = new DatabaseService(c.env);
 
   try {
-    await db.requestPasswordReset(email, redirectTo);
+    await db.requestPasswordReset(email);
     return c.json({
       success: true,
       message: 'If an account exists with this email, a password reset link has been sent.',
@@ -256,6 +257,20 @@ authRouter.post('/forgot-password', async (c) => {
       success: true,
       message: 'If an account exists with this email, a password reset link has been sent.',
     });
+  }
+});
+
+authRouter.post('/recover-password', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const input = RecoverPasswordInputSchema.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ success: false, error: 'Enter a valid reset link and a password with 8 to 100 characters.' }, 400);
+
+  try {
+    const result = await new DatabaseService(c.env).recoverPassword(input.data.tokenHash, input.data.password);
+    if (result.error) return c.json({ success: false, error: result.error }, 400);
+    return c.json({ success: true });
+  } catch {
+    return c.json({ success: false, error: 'Could not reset your password. Please try again.' }, 503);
   }
 });
 
