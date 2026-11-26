@@ -2543,6 +2543,29 @@ body[data-role="super_admin"] #appHeaderNotifDropdown {
   transform: translateY(-2px);
   box-shadow: 3px 3px 0 var(--brand-orange);
 }
+button.sponsor-card {
+  cursor: pointer;
+}
+button.sponsor-card:focus-visible {
+  outline: 2px solid var(--brand-indigo);
+  outline-offset: -3px;
+}
+.sponsors-marquee-container:has(.sponsor-card:focus-visible) {
+  overflow-x: auto;
+  mask-image: none;
+}
+.sponsors-marquee-container:has(.sponsor-card:focus-visible) .sponsors-marquee-track {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sponsors-marquee-container {
+    overflow-x: auto;
+    mask-image: none;
+  }
+  .sponsors-marquee-container .sponsors-marquee-track {
+    animation: none;
+  }
+}
 .sponsor-logo-box {
   width: 42px;
   height: 42px;
@@ -2579,6 +2602,61 @@ body[data-role="super_admin"] #appHeaderNotifDropdown {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin-top: 3px;
+}
+
+.sponsor-details-dialog {
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  box-sizing: border-box;
+  padding: 1.5rem;
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  background: #fff;
+  color: #0f172a;
+  box-shadow: 4px 4px 0 var(--brand-orange);
+  overflow-wrap: anywhere;
+}
+.sponsor-details-dialog::backdrop {
+  background: rgb(15 23 42 / 65%);
+}
+.sponsor-details-dialog form {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+}
+.sponsor-details-dialog h2 {
+  padding-right: 2.5rem;
+}
+.sponsor-details-dialog button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--border-light);
+  border-radius: 50%;
+  background: #f8fafc;
+  color: inherit;
+  font: 1.5rem/1 var(--font-sans), system-ui, sans-serif;
+  cursor: pointer;
+}
+.sponsor-details-dialog button:hover {
+  background: #e2e8f0;
+}
+.sponsor-details-dialog button:focus-visible {
+  outline: 2px solid var(--brand-indigo);
+  outline-offset: 2px;
+}
+.sponsor-details-copy {
+  white-space: pre-line;
+}
+.sponsor-details-copy p,
+.sponsor-details-dialog a {
+  margin-top: 0.875rem;
+}
+.sponsor-details-dialog a:not([hidden]) {
+  display: inline-block;
+  text-decoration: underline;
 }
 
 /* Sponsors CTA Bar */

@@ -240,6 +240,59 @@ export async function syncPrizesPodium(containerId: string = 'podium-cards-conta
   }
 }
 
+interface PublicSponsor {
+  name: string;
+  tier?: string;
+  category?: string;
+  subtitle?: string;
+  featured_message?: string;
+  logo_url?: string;
+  website_url?: string;
+  is_active?: boolean;
+}
+
+function sponsorType(sponsor: PublicSponsor): string {
+  const category = sponsor.category?.trim();
+  return (category && category.toLowerCase() !== 'partner' ? category : sponsor.tier?.trim() || 'Partner')
+    .replace(/[-_]+/g, ' ');
+}
+
+function openSponsorDialog(sponsor: PublicSponsor): void {
+  let dialog = document.querySelector<HTMLDialogElement>('#sponsor-details-dialog');
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = 'sponsor-details-dialog';
+    dialog.className = 'sponsor-details-dialog';
+    dialog.setAttribute('aria-labelledby', 'sponsor-details-name');
+    dialog.innerHTML = `
+      <form method="dialog">
+        <button type="submit" aria-label="Close" autofocus><span aria-hidden="true">×</span></button>
+      </form>
+      <h2 id="sponsor-details-name"></h2>
+      <p class="sponsor-tier"></p>
+      <div class="sponsor-details-copy"></div>
+      <a rel="noopener noreferrer" target="_blank">Visit sponsor website</a>
+    `;
+    document.body.append(dialog);
+  }
+  dialog.querySelector('h2')!.textContent = sponsor.name;
+  const type = sponsorType(sponsor);
+  dialog.querySelector('.sponsor-tier')!.textContent = type;
+  const details = [...new Set([sponsor.subtitle?.trim(), sponsor.featured_message?.trim()])]
+    .filter((value): value is string => !!value && value.toLowerCase() !== type.toLowerCase());
+  dialog.querySelector('.sponsor-details-copy')!.replaceChildren(...details.map((detail) => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = detail;
+    return paragraph;
+  }));
+  const website = dialog.querySelector('a')!;
+  const url = sponsor.website_url && URL.canParse(sponsor.website_url) ? new URL(sponsor.website_url) : null;
+  website.hidden = url?.protocol !== 'https:';
+  if (url?.protocol === 'https:') website.href = url.href;
+  else website.removeAttribute('href');
+  dialog.showModal();
+}
+
 /**
  * Syncs the sponsors showcase marquee with active partners
  * Only shows the marquee list when sponsors or partners are added
@@ -260,7 +313,7 @@ export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
       return;
     }
 
-    const sponsors = data.sponsors.filter((s: any) => s.is_active !== false);
+    const sponsors = (data.sponsors as PublicSponsor[]).filter((s) => s.is_active !== false);
 
     // Only show marquee list when sponsors or partners are added
     if (sponsors.length === 0) {
@@ -271,34 +324,32 @@ export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
     // Unhide the marquee wrappers since active sponsors exist
     marqueeWrappers.forEach((w) => { w.style.display = ''; });
 
-    let singleSponsorSet = '';
-    sponsors.forEach((s: any) => {
-      const tierLabel = s.subtitle || s.category || s.tier || 'Partner';
+    const singleSponsorSet = sponsors.map((s, index) => {
       const isVenueOrAcademic = (s.tier && s.tier.toLowerCase() === 'partner') || (s.category && s.category.toLowerCase().includes('venue'));
       const fallbackIcon = isVenueOrAcademic ? '🏛️' : '🤝';
       const initials = String(s.name || '').trim().split(/\s+/).slice(0, 2)
         .map((word) => word.charAt(0)).join('').toUpperCase() || fallbackIcon;
 
-      singleSponsorSet += `
-        <div class="sponsor-card">
-          <div class="sponsor-logo-box" aria-hidden="true">
+      return `
+        <button type="button" class="sponsor-card" data-sponsor-index="${index}" aria-haspopup="dialog">
+          <span class="sponsor-logo-box" aria-hidden="true">
             ${s.logo_url ? `<img src="${escapeHtml(s.logo_url)}" alt="" decoding="async" style="max-height: var(--sponsor-logo-height, 22px); max-width: var(--sponsor-logo-width, 22px);" />` : ''}
             <span class="sponsor-logo-fallback"${s.logo_url ? ' hidden' : ''}>${escapeHtml(initials)}</span>
-          </div>
-          <div class="sponsor-info">
+          </span>
+          <span class="sponsor-info">
             <span class="sponsor-name">${escapeHtml(s.name)}</span>
-            <span class="sponsor-tier">${escapeHtml(tierLabel)}</span>
-          </div>
-        </div>
+            <span class="sponsor-tier">${escapeHtml(sponsorType(s))}</span>
+          </span>
+        </button>
       `;
-    });
+    }).join('');
 
     // Ensure at least 6-8 items per repetition so CSS marquee animation runs smoothly without gaps
     const repeatTimes = Math.max(1, Math.ceil(8 / sponsors.length));
     const sponsorCards = singleSponsorSet.repeat(repeatTimes);
 
     const includePartnershipCategories = data.showPartnershipCategoriesWithSponsors === true;
-    document.querySelectorAll<HTMLElement>('.sponsors-marquee-track').forEach((track) => {
+    document.querySelectorAll<HTMLElement>('.sponsors-marquee-track').forEach((track, row) => {
       if (!track.dataset.partnershipCards) {
         // Save initial fallback template cards
         track.dataset.partnershipCards = track.innerHTML;
@@ -306,6 +357,13 @@ export async function syncSponsorsMarquee(customBase?: string): Promise<void> {
       const partnershipCards = includePartnershipCategories ? track.dataset.partnershipCards : '';
       const visibleCards = sponsorCards + partnershipCards;
       track.innerHTML = visibleCards + visibleCards;
+      track.querySelectorAll<HTMLButtonElement>('[data-sponsor-index]').forEach((card, index) => {
+        if (row !== 0 || index >= sponsors.length) card.tabIndex = -1;
+      });
+      track.onclick = (event) => {
+        const card = (event.target as Element).closest<HTMLButtonElement>('[data-sponsor-index]');
+        if (card) openSponsorDialog(sponsors[Number(card.dataset.sponsorIndex)]);
+      };
       track.querySelectorAll('img').forEach((logo) => {
         const showFallback = () => {
           logo.hidden = true;
