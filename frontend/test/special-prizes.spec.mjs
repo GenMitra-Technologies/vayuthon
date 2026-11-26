@@ -8,11 +8,14 @@ const podium = {
 const special = {
   id: 'special', category: 'special_award', rank_or_title: 'Best Project Built with ElevenLabs',
   sponsor_partner: 'ElevenLabs', reward_description: '3 months of ElevenLabs Scale tier',
-  eligibility_criteria: 'Include the project link', is_active: false, display_order: 0,
+  eligibility_criteria: 'Include the project link', is_active: false, display_order: 5,
 };
 
-test('a published special award replaces the venue reveal and leaves podium and tracks alone', async ({ page }) => {
-  const publicPrizes = [podium, special, { ...special, category: 'track_bounty', is_active: true }];
+test('published ElevenLabs perks are ordered in special prizes and leave podium and tracks alone', async ({ page }) => {
+  const participant = { ...special, id: 'participant', rank_or_title: 'ElevenLabs Perk: Every Participant', display_order: 3 };
+  const winner = { ...special, id: 'winner', rank_or_title: 'ElevenLabs Perk: Overall Winning Team', display_order: 4 };
+  const awards = [{ ...special }, winner, participant];
+  const publicPrizes = [podium, ...awards, { ...special, category: 'track_bounty', is_active: true }];
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/content/prizes') return route.fulfill({ json: { success: true, prizes: publicPrizes } });
@@ -28,9 +31,13 @@ test('a published special award replaces the venue reveal and leaves podium and 
   await expect(specialPrizes).toContainText('Special Prizes Revealed at the Venue');
   await expect(page.locator('a[href="/tracks/"]')).toHaveCount(0);
 
-  special.is_active = true;
+  awards.forEach((award) => { award.is_active = true; });
   await page.reload();
-  await expect(specialPrizes.getByRole('heading', { name: special.rank_or_title })).toBeVisible();
+  const titles = [participant.rank_or_title, winner.rank_or_title, special.rank_or_title];
+  await expect(specialPrizes.getByRole('heading', { level: 3 })).toHaveText(titles);
+  for (const title of titles) {
+    await expect(podiumCards.getByText(title, { exact: true })).toHaveCount(0);
+  }
   await expect(specialPrizes).toContainText(special.reward_description);
   await expect(specialPrizes).toContainText(special.eligibility_criteria);
   await expect(specialPrizes).not.toContainText('Revealed at the Venue');

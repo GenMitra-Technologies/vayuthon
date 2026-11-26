@@ -64,6 +64,25 @@ test('Special prize migration preserves existing seed rows and can be reapplied'
     run(`UPDATE prizes SET is_active = true, reward_description = 'Admin edited reward' WHERE ${title};`);
     run(migration);
     assert.equal(run(`SET ROLE anon; SELECT reward_description FROM prizes WHERE ${title};`), 'Admin edited reward');
+
+    const perksMigration = readFileSync(new URL('20261127000001_elevenlabs_participant_and_winner_perks.sql', directory), 'utf8');
+    const allPrizes = 'SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM prizes p;';
+    const beforePerks = run(allPrizes);
+    run(perksMigration);
+
+    const perks = "edition_slug = '2026' AND rank_or_title IN ('ElevenLabs Perk: Every Participant', 'ElevenLabs Perk: Overall Winning Team')";
+    assert.equal(run(`SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM prizes p WHERE NOT (${perks});`), beforePerks);
+    assert.equal(run(`SELECT count(*) FROM prizes WHERE (${perks})
+      AND category = 'special_award' AND sponsor_partner = 'ElevenLabs' AND NOT is_active;`), '2');
+    assert.equal(run(`SELECT rank_or_title FROM prizes WHERE (${perks}) OR (${title}) ORDER BY display_order;`),
+      ['ElevenLabs Perk: Every Participant', 'ElevenLabs Perk: Overall Winning Team', 'Best Project Built with ElevenLabs'].join('\n'));
+    assert.equal(run(`SET ROLE anon; SELECT count(*) FROM prizes WHERE ${perks};`), '0');
+
+    run(`UPDATE prizes SET reward_description = 'Previously edited perk'
+      WHERE edition_slug = '2026' AND rank_or_title = 'ElevenLabs Perk: Every Participant';`);
+    const beforeReapply = run(allPrizes);
+    run(perksMigration);
+    assert.equal(run(allPrizes), beforeReapply);
   } finally {
     execFileSync('dropdb', ['-h', '/tmp', database], { stdio: 'pipe' });
   }
