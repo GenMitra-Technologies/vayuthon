@@ -75,11 +75,15 @@
   background: var(--bg-canvas);
 }
 
-.badge-stage svg {
+.badge-stage > svg {
   display: block;
-  width: 100%;
-  max-height: 420px;
+  height: auto;
+  overflow: hidden;
   touch-action: none;
+}
+
+.badge-position-fields {
+  align-items: end;
 }
 
 .badge-editor .badge-editor__file-button:focus-within {

@@ -394,7 +394,8 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
           </div>
         </div>
         <div className="badge-stage">
-          {previewable && <svg ref={canvas} viewBox={`0 0 ${layout.width} ${layout.height}`} fontFamily="Arial, sans-serif"
+          {previewable && <svg ref={canvas} viewBox={`0 0 ${layout.width} ${layout.height}`}
+            style={{ width: `min(100%, ${420 * layout.width / layout.height}px)` }} fontFamily="Arial, sans-serif"
             role="img" aria-label="Badge layout preview" onPointerMove={move}
             onLostPointerCapture={endDrag}>
             <BadgeArtwork layout={layout} badge={sampleBadge} side={visibleSide} selected={selected === 'back:message' ? undefined : selected} startDrag={startDrag} />
@@ -445,15 +446,17 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
               {layerText && editableLayer && <label>Text
                 <textarea required maxLength={300} rows={2} value={layerText.text} onChange={event => updateLayer(editableLayer, { text: event.target.value })} />
               </label>}
-              {position && editSelected && editableLayer && <div className="badge-fields">
-                <DimensionInput label="Horizontal position (%)" min={0} max={100} value={position.x} onChange={x => updateLayer(editableLayer, { x })} />
-                <DimensionInput label="Vertical position (%)" min={0} max={100} value={position.y} onChange={y => updateLayer(editableLayer, { y })} />
+              {position && editSelected && editableLayer && <div className="badge-fields badge-position-fields">
+                <DimensionInput label="X position (%)" min={0} max={100} value={position.x} onChange={x => updateLayer(editableLayer, { x })} />
+                <DimensionInput label="Y position (%)" min={0} max={100} value={position.y} onChange={y => updateLayer(editableLayer, { y })} />
                 <DimensionInput label={selected === 'qr' ? 'QR width (mm)' : 'Text size (mm)'} min={selected === 'qr' ? 18 : 2}
                   max={selected === 'qr' ? 80 : 20} value={position.size} onChange={size => updateLayer(editableLayer, { size })} />
               </div>}
               {layerText && editableLayer && <>
                 <BadgeTextSettings layer={layerText} width={layout.width} ink={visibleSide === 'front' ? layout.ink : back.ink}
                   onChange={patch => updateLayer(editableLayer, patch)} canHide={!!customText} />
+                <button type="button" className="badge-editor__print-action" disabled={toolsDisabled}
+                  onClick={() => updateLayer(editableLayer, { x: 50, align: 'middle' })}>Center on badge</button>
                 {customText && <small>Use {'{{serial}}'} for the badge serial.</small>}
               </>}
               {editSelected && selected === 'qr' && <>

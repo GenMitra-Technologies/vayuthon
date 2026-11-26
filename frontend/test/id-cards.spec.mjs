@@ -197,6 +197,15 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   await expect(page.getByRole('button', { name: 'Print / Save PDF proof' })).toHaveClass(/btn-builder-white/);
   await expect(page.getByText('Front preview', { exact: true })).toBeVisible();
   const preview = page.getByRole('img', { name: 'Badge layout preview' });
+  const previewBoxRatio = await preview.evaluate(svg => {
+    const box = svg.getBoundingClientRect();
+    return box.width / box.height;
+  });
+  expect(previewBoxRatio).toBeCloseTo(.7, 2);
+  await expect(preview).toHaveCSS('overflow', 'hidden');
+  await page.getByRole('button', { name: 'Center on badge' }).click();
+  await expect(page.getByLabel('X position (%)')).toHaveValue('50');
+  await expect(page.getByRole('combobox', { name: 'Alignment' })).toHaveValue('middle');
   const settings = page.getByRole('complementary', { name: 'Badge settings' });
   const editorHeader = page.locator('.badge-editor__header');
   const desktopHeader = await editorHeader.boundingBox();
