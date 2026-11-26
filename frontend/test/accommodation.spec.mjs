@@ -6,6 +6,10 @@ test('squad accommodation form and admin review show the same request status', a
   const captain = { id: 'captain', email: 'captain@example.test', fullName: 'Captain', role: 'captain', profileComplete: true };
   const admin = { ...captain, id: 'ops', role: 'super_admin', isSystemToken: true };
   const team = { id: 'stay-team', teamName: 'Outstation Squad', status: 'confirmed', participants: [], captain: { isMe: true } };
+  const roster = [
+    { id: 'roster-captain', name: 'Captain', isCaptain: true },
+    { id: 'roster-traveller', name: 'Travelling teammate', isCaptain: false },
+  ];
   let user = captain;
   let eligible = false;
   let request = null;
@@ -21,10 +25,16 @@ test('squad accommodation form and admin review show the same request status', a
     if (['/api/squad/overview', '/api/squad/team'].includes(url.pathname)) return reply({ team });
     if (url.pathname === '/api/squad/accommodation') {
       if (route.request().method() === 'POST') {
-        expect(route.request().postDataJSON()).toEqual({ origin: 'Hyderabad', places: 2 });
-        request = { team_id: team.id, origin: 'Hyderabad', places: 2, status: 'pending', teams: { team_name: team.teamName } };
+        expect(route.request().postDataJSON()).toEqual({
+          origin: 'Hyderabad', memberIds: ['roster-traveller'], contactId: 'roster-traveller',
+          arrivalWindow: '09_12', needs: 'Step-free access',
+        });
+        request = {
+          team_id: team.id, origin: 'Hyderabad', places: 1, status: 'pending', teams: { team_name: team.teamName },
+          details: { members: [roster[1]], contactName: roster[1].name, arrivalWindow: '09_12', needs: 'Step-free access' },
+        };
       }
-      return reply({ eligible, rosterSize: 2, request });
+      return reply({ eligible, roster, request });
     }
     if (url.pathname === '/api/admin/accommodation') return reply({ requests: invalidAdminResponse ? {} : [request] });
     if (url.pathname === '/api/admin/accommodation/stay-team') {
@@ -44,7 +54,12 @@ test('squad accommodation form and admin review show the same request status', a
   eligible = true;
   await page.reload();
   await squad.getByLabel('City travelling from').fill('Hyderabad');
-  await squad.getByLabel('Places needed').fill('2');
+  await squad.getByRole('checkbox', { name: 'Travelling teammate' }).check();
+  await expect(squad.getByText('1 place requested')).toBeVisible();
+  await expect(squad.getByLabel('On-site contact')).toHaveValue('roster-captain');
+  await squad.getByLabel('On-site contact').selectOption('roster-traveller');
+  await squad.getByLabel('Expected arrival time').selectOption('09_12');
+  await squad.getByLabel('Accessibility or rooming needs').fill('Step-free access');
   await squad.getByRole('button', { name: 'Request accommodation' }).click();
   await expect(squad).toContainText('Awaiting review');
 
@@ -55,6 +70,7 @@ test('squad accommodation form and admin review show the same request status', a
   await expect(page.getByRole('alert').filter({ hasText: 'Unable to load accommodation requests' })).toBeVisible();
   invalidAdminResponse = false;
   await page.getByRole('button', { name: 'Refresh requests' }).click();
+  await expect(page.getByText('Step-free access')).toBeVisible();
   await page.getByRole('button', { name: 'Put on hold' }).click();
   await expect(page.getByText('On hold', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Approve' }).click();

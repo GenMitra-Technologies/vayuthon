@@ -44,6 +44,20 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
     rejects(submit('Hyderabad', 2), /cannot exceed the squad roster/);
     assert.equal(sql(submit('Hyderabad', 1)), 'Hyderabad|pending');
     assert.equal(sql(submit('Other city', 1)), 'Hyderabad|pending');
+    const memberId = sql(`SELECT id FROM participants WHERE team_id = '${id}';`);
+    const detailed = (ids, contact = memberId) =>
+      `SET ROLE service_role; SELECT places, details->>'contactName', contact_phone
+       FROM request_squad_accommodation_with_details(
+         '${id}', '2026', 'Hyderabad', ARRAY[${ids.map((member) => `'${member}'`).join(',')}]::uuid[],
+         '${contact}', '09_12', 'Step-free access');`;
+    const outsiderId = crypto.randomUUID();
+    rejects(detailed([outsiderId]), /Choose registered squad members/);
+    rejects(detailed([memberId], outsiderId), /Choose registered squad members/);
+    rejects(detailed([memberId, memberId]), /Choose registered squad members/);
+    rejects(detailed([memberId]).replace('service_role', 'authenticated'), /permission denied/);
+    assert.equal(sql(detailed([memberId])), '1||');
+    sql(`DELETE FROM accommodation_requests WHERE team_id = '${id}';`);
+    assert.equal(sql(detailed([memberId])), '1|Captain|9876543210');
     rejects('SET ROLE authenticated; SELECT * FROM accommodation_requests;', /permission denied/);
     rejects(submit('Hyderabad', 1).replace('service_role', 'authenticated'), /permission denied/);
     assert.equal(sql(`SET ROLE service_role; UPDATE accommodation_requests SET status = 'approved'
