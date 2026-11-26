@@ -198,19 +198,44 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   await expect(page.getByText('Front preview', { exact: true })).toBeVisible();
   const preview = page.getByRole('img', { name: 'Badge layout preview' });
   const settings = page.getByRole('complementary', { name: 'Badge settings' });
+  const editorHeader = page.locator('.badge-editor__header');
+  const desktopHeader = await editorHeader.boundingBox();
   const desktopToolbar = await toolbar.boundingBox();
+  expect(desktopToolbar.y).toBeCloseTo(desktopHeader.y + desktopHeader.height, 0);
   expect(desktopToolbar.y + desktopToolbar.height).toBeLessThan((await preview.boundingBox()).y);
-  expect((await settings.boundingBox()).x).toBeGreaterThan(desktopToolbar.x + desktopToolbar.width);
+  const previewPanel = page.locator('.badge-editor__canvas-column');
+  const desktopPreview = await previewPanel.boundingBox();
+  expect((await settings.boundingBox()).x).toBeGreaterThan(desktopPreview.x + desktopPreview.width);
 
   const desktop = page.viewportSize();
+  await page.setViewportSize({ width: desktop.width, height: 540 });
+  const inspectorBox = await settings.boundingBox();
+  const previewBox = await previewPanel.boundingBox();
+  expect(inspectorBox.y).toBeCloseTo(previewBox.y, 0);
+  expect(inspectorBox.y + inspectorBox.height).toBeCloseTo(previewBox.y + previewBox.height, 0);
+  const settingsScroll = settings.locator('.badge-editor__settings-scroll');
+  expect(await settingsScroll.evaluate(panel => panel.scrollHeight - panel.clientHeight)).toBeGreaterThan(0);
+  const safeArea = page.getByLabel('Show safe area in preview');
+  await safeArea.scrollIntoViewIfNeeded();
+  await expect(safeArea).toBeInViewport();
+  expect(await settingsScroll.evaluate(panel => panel.scrollTop)).toBeGreaterThan(0);
+  expect(await settings.evaluate(panel => {
+    const controls = panel.querySelector('.badge-settings-switch');
+    return controls.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+  })).toBeLessThan(15);
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileToolbar = await toolbar.boundingBox();
-  expect(mobileToolbar.x + mobileToolbar.width).toBeLessThanOrEqual(390);
+  const mobileToolbar = await toolbar.evaluate(element => {
+    const toolbar = element.getBoundingClientRect();
+    const header = element.closest('form').querySelector('header').getBoundingClientRect();
+    return { gap: toolbar.top - header.bottom, right: toolbar.right };
+  });
+  expect(mobileToolbar.gap).toBeCloseTo(0, 0);
+  expect(mobileToolbar.right).toBeLessThanOrEqual(390);
   expect((await settings.boundingBox()).y).toBeGreaterThan((await preview.boundingBox()).y);
   await page.setViewportSize(desktop);
   await page.getByRole('button', { name: 'Hide settings' }).click();
   await expect(settings).toBeHidden();
-  expect((await toolbar.boundingBox()).width).toBeGreaterThan(desktopToolbar.width);
+  expect((await previewPanel.boundingBox()).width).toBeGreaterThan(desktopPreview.width);
   await page.getByLabel('Import design', { exact: true }).setInputFiles(logo('front-template.png'));
   await page.getByRole('button', { name: 'Show settings' }).click();
   await expect(settings).toBeVisible();

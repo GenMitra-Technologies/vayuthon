@@ -69,7 +69,7 @@
   justify-items: center;
   overflow: hidden;
   padding: clamp(8px, 2vw, 20px);
-  margin: 12px 12px 0;
+  margin: 12px 0 0;
   border: 1px solid var(--border-dark);
   border-radius: 10px;
   background: var(--bg-canvas);
@@ -98,6 +98,7 @@
 }
 
 .badge-editor .badge-editor__notice[role="alert"] {
+  grid-area: notice;
   margin: 0 0 10px;
 }
 
@@ -225,34 +226,53 @@
 .badge-editor__workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 32%);
-  column-gap: 10px;
+  grid-template-areas:
+    "toolbar toolbar"
+    "notice notice"
+    "preview settings"
+    "footer footer";
+  column-gap: 12px;
   align-items: start;
+  padding: 0 12px 12px;
 }
 
 .badge-editor__workspace--collapsed {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "toolbar" "notice" "preview" "footer";
 }
 
 .badge-editor__canvas-column {
+  grid-area: preview;
   min-width: 0;
 }
 
 .badge-editor__inspector {
+  grid-area: settings;
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 10px;
-  max-height: min(800px, 75vh);
-  padding: 12px;
-  overflow: auto;
-  border-inline-start: 1px solid var(--border-dark);
+  align-self: stretch;
+  contain: size;
+  padding: 10px;
+  border: 1px solid var(--border-dark);
+  border-radius: 10px;
+}
+
+.badge-editor__settings-scroll {
+  min-height: 0;
+  padding-inline-end: 4px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .badge-editor__toolbar {
+  grid-area: toolbar;
   display: flex;
   align-items: start;
   flex-wrap: wrap;
-  padding: 10px 12px;
+  padding: 10px 0;
   gap: 8px 12px;
 }
 
@@ -352,8 +372,8 @@
   font-size: 12px;
 }
 
-.badge-editor__canvas-note {
-  padding: 0 12px 12px;
+.badge-editor__footer {
+  grid-area: footer;
 }
 
 .badge-editor__group {
@@ -436,12 +456,17 @@
 @media (max-width: 980px) {
   .badge-editor__workspace {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "toolbar" "notice" "preview" "footer" "settings";
   }
 
   .badge-editor__inspector {
-    max-height: none;
+    contain: none;
+    margin-top: 12px;
+  }
+
+  .badge-editor__settings-scroll {
     overflow: visible;
-    border-inline-start: 0;
-    border-top: 1px solid var(--border-dark);
+    scrollbar-gutter: auto;
+    padding-inline-end: 0;
   }
 }
