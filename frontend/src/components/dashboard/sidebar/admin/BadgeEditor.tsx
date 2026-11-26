@@ -4,7 +4,7 @@ import {
   maxBadgeBackgroundBytes, maxBadgeLogos, maxBadgeLogoBytes, maxBadgeTextLayers,
   type BadgeBackground, type BadgeLayer, type BadgeLayout, type BadgeLogo, type BadgePosition, type BadgeSide,
 } from '../../../../../../shared/event-badges';
-import { BadgeArtwork, sampleBadge, type BadgeSelection } from './badge-print';
+import { BadgeArtwork, badgeTextBox, sampleBadge, type BadgeResize, type BadgeSelection } from './badge-print';
 import BadgeTextSettings from './BadgeTextSettings';
 import { DimensionInput } from './badge-dimension-input';
 import { designThemes } from './design-presets';
@@ -72,9 +72,9 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
   const canvas = useRef<SVGSVGElement>(null);
   const drag = useRef<{
     layer: BadgeSelection;
-    resize: boolean;
+    resize?: BadgeResize;
     origin: { x: number; y: number };
-    initial: { x: number; y: number; width?: number; height?: number; size?: number };
+    initial: { x: number; y: number; width?: number; height?: number; size?: number; align?: BadgePosition['align'] };
     snapshot: BadgeLayout;
   } | null>(null);
   const setLayout = (next: BadgeLayout) => {
@@ -233,7 +233,7 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
     const location = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
     return { x: location.x * 100 / layout.width, y: location.y * 100 / layout.height };
   };
-  const startDrag = (layer: BadgeSelection, event: PointerEvent<SVGElement>, resize = false) => {
+  const startDrag = (layer: BadgeSelection, event: PointerEvent<SVGElement>, resize?: BadgeResize) => {
     const origin = point(event);
     const current = latest.current;
     const initial = layer.startsWith('image:')
@@ -274,10 +274,14 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
     } else {
       const maxWidth = isImage ? Math.max(3, Math.floor(current.width * (100 - initial.x) / 10) / 10) : 300;
       const maxHeight = isImage ? Math.max(3, Math.floor(current.height * (100 - initial.y) / 10) / 10) : 300;
-      updateLayer(layer, {
-        width: clamp((initial.width ?? current.width * (1 - initial.x / 100) - 5) + moveX, 3, maxWidth),
-        height: clamp((initial.height ?? (initial.size ?? 3) + 5) + moveY, 3, maxHeight),
-      });
+      const patch: Partial<BadgePosition> = {};
+      if (active.resize.axis !== 'height') {
+        patch.width = clamp(active.resize.width + moveX, 3, maxWidth);
+        const anchor = initial.align === 'middle' ? .5 : initial.align === 'end' ? 1 : 0;
+        if (anchor) patch.x = clamp(initial.x + (patch.width - active.resize.width) * anchor * 100 / current.width, 0, 100);
+      }
+      if (active.resize.axis !== 'width') patch.height = clamp(active.resize.height + moveY, 3, maxHeight);
+      updateLayer(layer, patch);
     }
   };
   const endDrag = () => {
@@ -453,7 +457,13 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
                   max={selected === 'qr' ? 80 : 20} value={position.size} onChange={size => updateLayer(editableLayer, { size })} />
               </div>}
               {layerText && editableLayer && <>
-                <BadgeTextSettings layer={layerText} width={layout.width} ink={visibleSide === 'front' ? layout.ink : back.ink}
+                <div className="badge-fields badge-position-fields">
+                  <DimensionInput label="Text box width (mm)" min={3} max={300} value={badgeTextBox(layout, editableLayer, layerText).width}
+                    onChange={width => updateLayer(editableLayer, { width })} />
+                  <DimensionInput label="Text box height (mm)" min={3} max={300} value={badgeTextBox(layout, editableLayer, layerText).height}
+                    onChange={height => updateLayer(editableLayer, { height })} />
+                </div>
+                <BadgeTextSettings layer={layerText} ink={visibleSide === 'front' ? layout.ink : back.ink}
                   onChange={patch => updateLayer(editableLayer, patch)} canHide={!!customText} />
                 <button type="button" className="badge-editor__print-action" disabled={toolsDisabled}
                   onClick={() => updateLayer(editableLayer, { x: 50, align: 'middle' })}>Center on badge</button>

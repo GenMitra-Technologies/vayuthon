@@ -9,22 +9,33 @@ export type PrintableBadge = { serial: number; token: string };
 export const sampleBadge: PrintableBadge = { serial: 0, token: '00000000-0000-4000-8000-000000000000' };
 
 export type BadgeSelection = BadgeLayer | `text:${string}` | `image:${number}`;
+export type BadgeResize = { axis: 'width' | 'height' | 'both'; width: number; height: number };
 type LayerTools = {
   selected?: BadgeSelection;
-  startDrag?: (key: BadgeSelection, event: React.PointerEvent<SVGElement>, resize?: boolean) => void;
+  startDrag?: (key: BadgeSelection, event: React.PointerEvent<SVGElement>, resize?: BadgeResize) => void;
 };
 
-function LayerOutline({ layer, selected, startDrag, x, y, width, height }: LayerTools & {
-  layer: BadgeSelection; x: number; y: number; width: number; height: number;
+function LayerOutline({ layer, selected, startDrag, x, y, width, height, textBox = false }: LayerTools & {
+  layer: BadgeSelection; x: number; y: number; width: number; height: number; textBox?: boolean;
 }) {
   if (!startDrag) return null;
   return <>
     <rect x={x} y={y} width={width} height={height} fill="transparent"
       stroke={selected === layer ? '#f97316' : undefined} strokeWidth=".45" cursor="move"
       onPointerDown={event => startDrag(layer, event)} />
-    {selected === layer && <rect x={x + width - 1.1} y={y + height - 1.1} width="2.2" height="2.2"
-      fill="#fff" stroke="#f97316" strokeWidth=".4" cursor="nwse-resize" aria-label="Resize selected badge layer"
-      onPointerDown={event => startDrag(layer, event, true)} />}
+    {selected === layer && <>
+      {textBox && <>
+        <rect x={x + width - 1.1} y={y + height / 2 - 1.1} width="2.2" height="2.2"
+          fill="#fff" stroke="#f97316" strokeWidth=".4" cursor="ew-resize" aria-label="Resize text box width"
+          onPointerDown={event => startDrag(layer, event, { axis: 'width', width, height })} />
+        <rect x={x + width / 2 - 1.1} y={y + height - 1.1} width="2.2" height="2.2"
+          fill="#fff" stroke="#f97316" strokeWidth=".4" cursor="ns-resize" aria-label="Resize text box height"
+          onPointerDown={event => startDrag(layer, event, { axis: 'height', width, height })} />
+      </>}
+      <rect x={x + width - 1.1} y={y + height - 1.1} width="2.2" height="2.2"
+        fill="#fff" stroke="#f97316" strokeWidth=".4" cursor="nwse-resize" aria-label="Resize selected badge layer"
+        onPointerDown={event => startDrag(layer, event, { axis: 'both', width, height })} />
+    </>}
   </>;
 }
 
@@ -51,23 +62,36 @@ function wrapBadgeText(text: string, limit: number) {
   });
 }
 
-function TextLayer({ layout, layer, layerKey, ink, badge, fieldEnd, ...tools }: LayerTools & {
-  layout: BadgeLayout; layer: BadgePosition; layerKey: BadgeSelection; ink: string; badge: PrintableBadge; fieldEnd?: number;
+export function badgeTextBox(layout: BadgeLayout, key: BadgeSelection, layer: BadgePosition) {
+  const x = layout.width * layer.x / 100;
+  const field = key === 'name' || key === 'team' || key === 'affiliation';
+  const qr = layout.layers.qr;
+  const fieldEnd = qr.x >= 70 ? layout.width * qr.x / 100 - qr.size / 2 - 3 : layout.width - 5;
+  return {
+    width: layer.width ?? Math.max(field ? 1 : 3, (field ? fieldEnd : layout.width - 3) - x),
+    height: layer.height ?? layer.size + (field ? 5 : 2),
+  };
+}
+
+function TextLayer({ layout, layer, layerKey, ink, badge, field = false, ...tools }: LayerTools & {
+  layout: BadgeLayout; layer: BadgePosition; layerKey: BadgeSelection; ink: string; badge: PrintableBadge; field?: boolean;
 }) {
   if (layer.hidden) return null;
   const x = layout.width * layer.x / 100;
   const y = layout.height * layer.y / 100;
   const align = layer.align ?? 'start';
-  const naturalWidth = fieldEnd === undefined ? Math.max(3, layout.width - x - 3) : Math.max(1, fieldEnd - x);
-  const width = layer.width ?? naturalWidth;
+  const { width, height: allottedHeight } = badgeTextBox(layout, layerKey, layer);
   const lineHeight = layer.lineHeight ?? layer.size * 1.25;
   const left = align === 'middle' ? x - width / 2 : align === 'end' ? x - width : x;
   const text = layer.text.replace(/\{\{\s*serial\s*\}\}/gi, badge.serial ? badgeSerial(badge.serial) : 'PREVIEW');
   const wraps = layer.width !== undefined || layer.autoFit;
   const lines = wraps ? wrapBadgeText(text, Math.max(1, Math.floor(width / Math.max(.5, layer.size * .58 + (layer.letterSpacing ?? 0))))) : [text];
-  const allottedHeight = layer.height ?? layer.size + (fieldEnd === undefined ? 2 : 5);
-  const height = layer.autoFit ? Math.max(allottedHeight, (lines.length - 1) * lineHeight + layer.size + 2) : allottedHeight;
-  const visibleLines = lines.slice(0, Math.max(1, 1 + Math.floor((height - layer.size) / lineHeight)));
+  const bottomPadding = field ? 5 : 2;
+  const height = layer.autoFit
+    ? Math.max(allottedHeight, (lines.length - 1) * lineHeight + layer.size + bottomPadding)
+    : allottedHeight;
+  const visibleLines = lines.slice(0, Math.max(1, 1 + Math.floor((height - layer.size - (field ? 5 : 0)) / lineHeight)));
+  const writingLine = y + Math.max(4, height - layer.size - 1);
   return <g transform={layer.rotation ? `rotate(${layer.rotation} ${x} ${y})` : undefined}>
     <g opacity={layer.opacity}>
       <text x={x} y={y} fontSize={layer.size} fontFamily={layer.font} textAnchor={align}
@@ -76,9 +100,9 @@ function TextLayer({ layout, layer, layerKey, ink, badge, fieldEnd, ...tools }: 
         {visibleLines.length === 1 ? visibleLines[0] : visibleLines.map((line, index) =>
           <tspan key={index} x={x} dy={index ? lineHeight : 0}>{line}</tspan>)}
       </text>
-      {fieldEnd !== undefined && <line x1={left} x2={left + width} y1={y + 4} y2={y + 4} stroke={layer.color ?? ink} strokeWidth=".25" />}
+      {field && <line x1={left} x2={left + width} y1={writingLine} y2={writingLine} stroke={layer.color ?? ink} strokeWidth=".25" />}
     </g>
-    <LayerOutline layer={layerKey} {...tools} x={left} y={y - layer.size} width={width} height={height} />
+    <LayerOutline layer={layerKey} textBox {...tools} x={left} y={y - layer.size} width={width} height={height} />
   </g>;
 }
 
@@ -128,7 +152,6 @@ export function BadgeArtwork({ layout, badge, side = 'front', ...tools }: {
   const qrX = width * layers.qr.x / 100;
   const qrY = height * layers.qr.y / 100;
   const qrSize = layers.qr.size;
-  const fieldEnd = layers.qr.x >= 70 ? qrX - qrSize / 2 - 3 : width - 5;
 
   return <>
     <rect width={width} height={height} fill={background} />
@@ -137,7 +160,7 @@ export function BadgeArtwork({ layout, badge, side = 'front', ...tools }: {
     <BadgeLogos layout={layout} side="front" {...tools} />
     {(layout.layerOrder ?? badgeLayers.filter(key => key !== 'qr')).map(key =>
       <TextLayer key={key} layout={layout} badge={badge} layer={layers[key]} layerKey={key} ink={ink}
-        fieldEnd={key !== 'title' ? fieldEnd : undefined} {...tools} />)}
+        field={key !== 'title'} {...tools} />)}
     {extraText}
     <g transform={`translate(${qrX - qrSize / 2} ${qrY - qrSize / 2}) scale(${qrSize / qrUnits})`}>
       <rect width={qrUnits} height={qrUnits} fill={layout.qrStyle?.paper ?? '#ffffff'} />

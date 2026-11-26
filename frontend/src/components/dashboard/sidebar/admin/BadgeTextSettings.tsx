@@ -2,8 +2,8 @@ import type { BadgePosition } from '../../../../../../shared/event-badges';
 import { designFonts } from './design-presets';
 import { DimensionInput } from './badge-dimension-input';
 
-export default function BadgeTextSettings({ layer, ink, width, onChange, canHide }: {
-  layer: BadgePosition; ink: string; width: number; canHide: boolean; onChange: (patch: Partial<BadgePosition>) => void;
+export default function BadgeTextSettings({ layer, ink, onChange, canHide }: {
+  layer: BadgePosition; ink: string; canHide: boolean; onChange: (patch: Partial<BadgePosition>) => void;
 }) {
   return <>
     <div className="badge-fields">
@@ -18,8 +18,6 @@ export default function BadgeTextSettings({ layer, ink, width, onChange, canHide
     <details className="badge-editor__advanced">
       <summary>More typography</summary>
       <div className="badge-fields">
-        <DimensionInput label="Text width (mm)" value={layer.width ?? Math.max(3, width - width * layer.x / 100 - 3)} min={3} max={300} onChange={width => onChange({ width })} />
-        <DimensionInput label="Text box height (mm)" value={layer.height ?? layer.size + 3} min={3} max={300} onChange={height => onChange({ height })} />
         <DimensionInput label="Rotation (°)" value={layer.rotation ?? 0} min={-180} max={180} onChange={rotation => onChange({ rotation })} />
         <DimensionInput label="Letter spacing (mm)" value={layer.letterSpacing ?? 0} min={-2} max={10} onChange={letterSpacing => onChange({ letterSpacing })} />
         <DimensionInput label="Line spacing (mm)" value={layer.lineHeight ?? layer.size * 1.25} min={2} max={30} onChange={lineHeight => onChange({ lineHeight })} />
