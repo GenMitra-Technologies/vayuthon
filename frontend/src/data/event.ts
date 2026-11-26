@@ -114,7 +114,7 @@ export const eventData: EventData = {
   },
   logistics: {
     accommodation: true,
-    accommodationNotice: 'Available only for outstation participants; contact the helpdesk to request it.',
+    accommodationNotice: 'Available only for outstation participants; paid squads can request it under Accommodation in the dashboard.',
     shuttles: false,
   },
   facilities: 'Venue, Wi-Fi, power, mentors, and swag are included with Team Pass. Team Pass + Meals also includes lunch and dinner on 19 Dec for all registered members.',

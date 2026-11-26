@@ -21,6 +21,7 @@ export const adminNavigation = [
       { id: 'visitors', label: 'Visitors' },
       { id: 'badges', label: 'Event Badges' },
       { id: 'seating', label: 'Seating' },
+      { id: 'accommodation', label: 'Accommodation' },
       { id: 'redemptions', label: 'Food & Swag' },
       { id: 'coordinatorOps', label: 'Coordinator Tasks' },
       { id: 'complaints', label: 'Complaints & Incidents' },

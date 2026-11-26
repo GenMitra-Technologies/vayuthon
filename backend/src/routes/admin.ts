@@ -1,3 +1,4 @@
+import { adminAccommodationRouter } from './admin-accommodation.ts';
 import { adminBadgesRouter } from './admin-badges.ts';
 import { adminAttributionRouter } from './admin-attribution.ts';
 import { adminEventOperationsRouter } from './admin-event-operations.ts';
@@ -31,6 +32,7 @@ adminRouter.route('/', adminRegistrationFollowUpRouter);
 adminRouter.route('/', adminCoordinatorOperationsRouter);
 adminRouter.route('/', adminComplaintsRouter);
 adminRouter.route('/', adminContentRouter);
+adminRouter.route('/', adminAccommodationRouter);
 adminRouter.route('/', adminPresentationRouter);
 adminRouter.route('/', adminJudgingRouter);
 adminRouter.route('/', adminCollegeRankingsRouter);

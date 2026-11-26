@@ -1,3 +1,4 @@
+import { AdminAccommodation } from './AccommodationWorkspace';
 import AdminOverview, { AdminRegistrationStats } from './admin/AdminOverview';
 import type { SquadRegistration } from './admin/admin-roster-types';
 import { resolveApiBase } from '../../../utils/api-base';
@@ -273,6 +274,11 @@ export default function AdminPanel({
       subtitle: 'Manage jury rounds and deliberation, lock the official podium, and publish the verified winners.',
       showExport: false,
     },
+    accommodation: {
+      tag: 'EVENT OPERATIONS',
+      title: 'Accommodation',
+      subtitle: 'Review outstation accommodation requests from paid squads.',
+    },
     redemptions: {
       tag: 'FOOD & SWAG DESK',
       title: 'Food & Swag Setup',
@@ -535,6 +541,7 @@ export default function AdminPanel({
           ? <AdminJudgeAssignments apiBase={apiBase} token={token || ''} squadId={linkedSquadId} />
           : <AdminJuryWorkflow apiBase={apiBase} token={token || ''} initialTab={selectedTab === 'winners' ? 'winners' : 'floor'} />
       )}
+      {activeSubView === 'accommodation' && token && <AdminAccommodation apiBase={apiBase} token={token} />}
       {activeSubView === 'redemptions' && <AdminRedemptionsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'badges' && <AdminBadgesPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'credentials' && <AdminCertificatesPanel apiBase={apiBase} token={token || ''} />}

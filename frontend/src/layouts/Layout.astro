@@ -406,6 +406,13 @@ const structuredData = {
                    <div class="dropdown-link-desc">Campus location, travel routes &amp; facilities</div>
                  </div>
                </a>
+               <a href="/accommodation/" class="dropdown-link" role="menuitem">
+                 <div class="dropdown-icon-box" aria-hidden="true">🛏️</div>
+                 <div>
+                   <div class="dropdown-link-title">Accommodation</div>
+                   <div class="dropdown-link-desc">Stay requests for outstation squads</div>
+                 </div>
+               </a>
                <a href="/sponsors/" class="dropdown-link" role="menuitem">
                  <div class="dropdown-icon-box">🤝</div>
                  <div>
@@ -581,6 +588,12 @@ const structuredData = {
                 </a>
               </li>
               <li>
+                <a href="/accommodation/">
+                  <span class="sublink-icon" aria-hidden="true">🛏️</span>
+                  <span>Accommodation</span>
+                </a>
+              </li>
+              <li>
                 <a href="/sponsors/">
                   <span class="sublink-icon">🤝</span>
                   <span>Sponsors &amp; Partners</span>
@@ -745,6 +758,7 @@ const structuredData = {
               <ul class="footer-col-links">
                 <li><a href="/how-to-register/">How to Register Guide</a></li>
                 <li><a href="/venue/">Venue & Travel</a></li>
+                <li><a href="/accommodation/">Accommodation</a></li>
                 <li><a href="/what-to-bring/">What to Bring Checklist</a></li>
                 <li><a href="/faq/">FAQ</a></li>
                 <li><a href="/contact/">Contact Us</a></li>
@@ -1015,7 +1029,7 @@ const structuredData = {
     try {
       const currentPath = window.location.pathname.replace(/\/$/, '') || '/';
       const campusPaths = ['/leaderboard', '/colleges', '/partner-colleges', '/awards', '/college-portal'];
-      const morePaths = ['/venue', '/sponsors', '/faq', '/about', '/contact', '/about-the-event'];
+      const morePaths = ['/venue', '/accommodation', '/sponsors', '/faq', '/about', '/contact', '/about-the-event'];
       
       if (campusPaths.includes(currentPath)) {
         document.getElementById('campusesDropdownTrigger')?.classList.add('active');

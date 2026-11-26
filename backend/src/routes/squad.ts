@@ -1,3 +1,4 @@
+import { isAccommodationEligible } from '../services/database/accommodation.ts';
 import { validateSubmissionArtifacts } from '../../../shared/submission-paths.ts';
 import { CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
 import { modalConsentEvents, consentEvidence } from '../services/consent.ts';
@@ -1105,3 +1106,40 @@ squadRouter.get('/complaints', async (c) => {
   return c.json({ success: true, complaints });
 });
 
+
+squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
+  const user = c.get('user');
+  if (!['captain', 'participant'].includes(user.role)) {
+    return c.json({ success: false, error: 'This option is available to squad members.' }, 403);
+  }
+
+  const db = new DatabaseService(c.env);
+  const edition = c.env.EDITION_SLUG || '2026';
+  try {
+    const squad = await db.getTeamForUser(user.id, user.email, 'id, edition_slug, status, amount_paid, participants(id)');
+    if (!squad || squad.edition_slug !== edition) {
+      return c.json({ success: false, error: 'No squad registration found for this edition.' }, 404);
+    }
+    if (c.req.method === 'GET') {
+      const request = await db.accommodation.get(edition, squad.id);
+      return c.json({ success: true, eligible: isAccommodationEligible(squad), rosterSize: squad.participants.length, request });
+    }
+    const body = await c.req.json().catch(() => null);
+    const origin = typeof body?.origin === 'string' ? body.origin.trim() : '';
+    const places = body?.places;
+    if (!origin || origin.length > 120 || !Number.isSafeInteger(places) || places < 1) {
+      return c.json({ success: false, error: 'Enter your travel city and the number of places needed.' }, 400);
+    }
+    const request = await db.accommodation.submit(edition, squad, origin, places);
+    return c.json({ success: true, request });
+  } catch (error: any) {
+    if (error.code === '42501') {
+      return c.json({ success: false, error: 'Accommodation requests require a paid squad registration.' }, 403);
+    }
+    if (error.code === '22023') {
+      return c.json({ success: false, error: 'Requested places cannot exceed the squad roster size.' }, 400);
+    }
+    console.error('[Accommodation] Squad request failed', error);
+    return c.json({ success: false, error: 'Unable to load or save the accommodation request.' }, 500);
+  }
+});

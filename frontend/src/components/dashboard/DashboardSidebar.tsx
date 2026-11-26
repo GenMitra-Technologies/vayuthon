@@ -275,6 +275,9 @@ export default function DashboardSidebar({
               <>
                 {renderSectionBtn('team', 'Team details', icons.team)}
                 {renderSectionBtn('payment', 'Payment status', icons.payment)}
+                {renderSectionBtn('accommodation', 'Accommodation', (
+                  <svg {...iconProps}><path d="M3 20v-8m18 8v-8M3 17h18M5 13V7h14v6M3 13h18M8 10h3m2 0h3"/></svg>
+                ))}
               </>
             ) : renderSectionBtn('register', 'Register a team', icons.team)}
 

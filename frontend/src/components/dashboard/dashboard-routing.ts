@@ -2,8 +2,8 @@ import { isAdminSubView } from './admin-navigation';
 import type { AdminSubView, DashboardTab } from './types';
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
-  captain: ['squad', 'team', 'profile', 'payment', 'referrals', 'checkinPass', 'complaints', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
-  participant: ['squad', 'team', 'profile', 'payment', 'referrals', 'checkinPass', 'complaints', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+  captain: ['squad', 'team', 'accommodation', 'profile', 'payment', 'referrals', 'checkinPass', 'complaints', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
+  participant: ['squad', 'team', 'accommodation', 'profile', 'payment', 'referrals', 'checkinPass', 'complaints', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation'],
   judge: ['profile', 'judge', 'judgeQueue', 'deliberation', 'presentation', 'network'],
   mentor: ['profile', 'mentor', 'mentorTeams', 'mentorTickets', 'presentation', 'network'],
   volunteer: ['profile', 'eventBadges', 'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],

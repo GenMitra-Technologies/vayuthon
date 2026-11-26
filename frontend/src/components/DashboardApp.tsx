@@ -1,3 +1,4 @@
+import { SquadAccommodation } from './dashboard/sidebar/AccommodationWorkspace';
 import { useDashboardHash } from './dashboard/use-dashboard-hash';
 import { getAdminHash, isAdminSubView } from './dashboard/admin-navigation';
 import AmbassadorDashboard from './ambassadors/AmbassadorDashboard';
@@ -324,7 +325,7 @@ export default function DashboardApp() {
       } else {
         const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in';
         if (!isConfirmed) {
-          const allowedUnpaidTabs: DashboardTab[] = ['squad', 'team', 'profile', 'privacy', 'eventFeedback', 'payment', 'referrals', 'register'];
+          const allowedUnpaidTabs: DashboardTab[] = ['squad', 'team', 'accommodation', 'profile', 'privacy', 'eventFeedback', 'payment', 'referrals', 'register'];
           if (!allowedUnpaidTabs.includes(activeTab)) {
             setLockedViewNotice('payment');
             setActiveTab('payment');
@@ -1025,6 +1026,10 @@ export default function DashboardApp() {
                 }
               }}
             />
+          )}
+
+          {effectiveTab === 'accommodation' && isTabAllowedForRole(user?.role, 'accommodation') && team && token && (
+            <SquadAccommodation apiBase={apiBase} token={token} />
           )}
 
           {effectiveTab === 'profile' && (

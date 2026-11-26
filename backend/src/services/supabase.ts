@@ -1,3 +1,4 @@
+import { AccommodationService } from './database/accommodation.ts';
 import type { AdditionalStaffRole } from '../../../shared/staff-roles.ts';
 import type { PaymentCapture } from './payment-capture.ts';
 import type { AdminRegistrationView } from './admin-roster.ts';
@@ -72,6 +73,7 @@ export class DatabaseService {
   private readonly paymentsService: PaymentsService;
   private readonly visitorsService: VisitorsService;
   private readonly feedbackService: FeedbackService;
+  readonly accommodation: AccommodationService;
   private readonly accountsService: AccountsService;
   private readonly submissionsService: SubmissionsService;
   private readonly staffAssignmentsService: StaffAssignmentsService;
@@ -131,6 +133,7 @@ export class DatabaseService {
       get conductScoringEnabled() { return service.conductScoringEnabled; },
       assertCanExecute: () => this.assertCanExecute(),
     };
+    this.accommodation = new AccommodationService(connection);
     this.squadsService = new SquadsService(connection, this);
     this.participantConsentService = new ParticipantConsentService(connection, this);
     this.conductDataService = new ConductDataService(connection);

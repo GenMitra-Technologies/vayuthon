@@ -165,6 +165,7 @@ export interface VolunteerParticipant {
 export type DashboardSection =
   | 'squad'
   | 'team'
+  | 'accommodation'
   | 'profile'
   | 'privacy'
   | 'eventFeedback'

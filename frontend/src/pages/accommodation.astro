@@ -1,0 +1,56 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="Accommodation | VAYUTHON 2026"
+  description="Check who can request accommodation for VAYUTHON 2026 and learn how to submit and track your squad’s request."
+>
+  <section class="page-hero">
+    <div class="container">
+      <h1 class="page-hero-title">Accommodation</h1>
+      <p class="page-hero-desc">
+        Outstation participants can request accommodation for VAYUTHON 2026 after their squad payment is confirmed.
+      </p>
+    </div>
+  </section>
+
+  <section class="container accommodation-content" aria-labelledby="request-heading">
+    <div class="neo-card">
+      <h2 id="request-heading">How to request a stay</h2>
+      <ol>
+        <li>Open Accommodation in your squad dashboard.</li>
+        <li>Enter the city you’re travelling from and the number of places your squad needs.</li>
+        <li>Submit one request for your squad and check the same page for its review status.</li>
+      </ol>
+      <div class="accommodation-actions">
+        <a class="btn-builder-orange" href="/dashboard/#accommodation">Open accommodation dashboard</a>
+        <a href="/venue/">View venue and travel guide</a>
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<style>
+  .accommodation-content {
+    padding-block: 3rem 5rem;
+  }
+
+  .accommodation-content .neo-card {
+    max-width: 50rem;
+    margin-inline: auto;
+  }
+
+  ol {
+    padding-inline-start: 1.5rem;
+    line-height: 1.65;
+    margin-block: 1rem 1.5rem;
+  }
+
+  .accommodation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+  }
+</style>
