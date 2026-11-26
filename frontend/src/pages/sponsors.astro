@@ -91,7 +91,7 @@ import Layout from '../layouts/Layout.astro';
         </div>
       </div>
 
-      <div class="sponsors-marquee-container" style="margin-top: 10px;" aria-label="Partnership Tracks Row 2">
+      <div class="sponsors-marquee-container" aria-label="Partnership Tracks Row 2">
         <div class="sponsors-marquee-track track-right">
           <div class="sponsor-card">
             <div class="sponsor-logo-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24M14.83 14.83l4.24 4.24M14.83 9.17l4.24-4.24M4.93 19.07l4.24-4.24"/></svg></div>
@@ -1795,6 +1795,9 @@ import Layout from '../layouts/Layout.astro';
   </style>
 
   <script>
+    import { syncSponsorsMarquee } from '../utils/content-sync';
+
+    syncSponsorsMarquee();
     // 1. Comparison Matrix Main Expand / Collapse Toggle
     const matrixAccordionHeader = document.getElementById('matrixAccordionHeader');
     const matrixContentBox = document.getElementById('matrixContentBox');
@@ -2068,10 +2071,5 @@ import Layout from '../layouts/Layout.astro';
         submitBtn.innerHTML = '<span>Request Sponsorship Agreement</span><span class="sponsor-submit-icon">↗</span>';
       }
     });
-
-    // Content sync for marquee
-    import('../utils/content-sync').then(({ syncSponsorsMarquee }) => {
-      syncSponsorsMarquee();
-    }).catch(() => {});
   </script>
 </Layout>

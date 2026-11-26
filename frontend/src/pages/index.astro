@@ -327,7 +327,7 @@ import { eventData } from '../data/event';
     </div>
 
     <!-- Dual Scrolling Carousel Marquee (Only shown when sponsors or partners are added) -->
-    <div class="sponsors-showcase-wrapper home-sponsor-marquee" style="display: none;">
+    <div class="sponsors-showcase-wrapper" style="display: none;">
       <!-- Row 1: Leftward Scroll -->
       <div class="sponsors-marquee-container" aria-label="Partnership Tracks Row 1">
         <div class="sponsors-marquee-track track-left">
@@ -456,7 +456,7 @@ import { eventData } from '../data/event';
       </div>
 
       <!-- Row 2: Rightward Scroll -->
-      <div class="sponsors-marquee-container" style="margin-top: 14px;" aria-label="Partnership Tracks Row 2">
+      <div class="sponsors-marquee-container" aria-label="Partnership Tracks Row 2">
         <div class="sponsors-marquee-track track-right">
           <!-- Set 1 -->
           <div class="sponsor-card">
@@ -597,37 +597,6 @@ import { eventData } from '../data/event';
   /* ==========================================================================
      Hero Section: Scrolling Banner Placeholder & Enrollment Countdown Strip
      ========================================================================== */
-  .home-sponsor-marquee {
-    --sponsor-logo-width: 112px;
-    --sponsor-logo-height: 58px;
-  }
-
-  .home-sponsor-marquee :global(.sponsors-marquee-track) {
-    animation-duration: 60s;
-  }
-
-  .home-sponsor-marquee :global(.sponsor-logo-box) {
-    width: calc(var(--sponsor-logo-width) + 12px);
-    height: calc(var(--sponsor-logo-height) + 12px);
-    background: #fff;
-  }
-
-  .home-sponsor-marquee :global(.sponsor-card) {
-    gap: 12px;
-  }
-
-  .home-sponsor-marquee :global(.sponsor-info) {
-    max-width: 155px;
-    overflow-wrap: anywhere;
-  }
-
-  @media (max-width: 600px) {
-    .home-sponsor-marquee {
-      --sponsor-logo-width: 88px;
-      --sponsor-logo-height: 48px;
-    }
-  }
-
   .hero-banner-section {
     padding: 24px 0 36px;
     position: relative;

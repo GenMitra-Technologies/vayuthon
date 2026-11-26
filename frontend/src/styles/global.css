@@ -2485,10 +2485,18 @@ body[data-role="super_admin"] #appHeaderNotifDropdown {
   overflow: hidden;
 }
 .sponsors-showcase-wrapper {
+  --sponsor-logo-width: 112px;
+  --sponsor-logo-height: 58px;
   position: relative;
   width: 100%;
   overflow: hidden;
   margin: 24px 0 16px;
+}
+@media (max-width: 600px) {
+  .sponsors-showcase-wrapper {
+    --sponsor-logo-width: 88px;
+    --sponsor-logo-height: 48px;
+  }
 }
 .sponsors-marquee-container {
   overflow: hidden;
@@ -2498,6 +2506,9 @@ body[data-role="super_admin"] #appHeaderNotifDropdown {
   -webkit-mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
   mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
 }
+.sponsors-marquee-container + .sponsors-marquee-container {
+  margin-top: 14px;
+}
 .sponsors-marquee-track {
   display: flex;
   gap: 16px;
@@ -2505,10 +2516,10 @@ body[data-role="super_admin"] #appHeaderNotifDropdown {
   will-change: transform;
 }
 .track-left {
-  animation: scrollSponsorsLeft 36s linear infinite;
+  animation: scrollSponsorsLeft 60s linear infinite;
 }
 .track-right {
-  animation: scrollSponsorsRight 36s linear infinite;
+  animation: scrollSponsorsRight 60s linear infinite;
 }
 .sponsors-marquee-container:hover .sponsors-marquee-track {
   animation-play-state: paused;
@@ -2525,7 +2536,7 @@ body[data-role="super_admin"] #appHeaderNotifDropdown {
 .sponsor-card {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   background: #FFFFFF;
   border: 1.5px solid #E2E8F0;
   border-radius: 12px;
@@ -2567,13 +2578,13 @@ button.sponsor-card:focus-visible {
   }
 }
 .sponsor-logo-box {
-  width: 42px;
-  height: 42px;
+  width: calc(var(--sponsor-logo-width) + 12px);
+  height: calc(var(--sponsor-logo-height) + 12px);
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  background: #F8FAFC;
+  background: #fff;
   border: 1px solid #E2E8F0;
   flex-shrink: 0;
 }
@@ -2586,6 +2597,8 @@ button.sponsor-card:focus-visible {
   display: flex;
   flex-direction: column;
   text-align: left;
+  max-width: 155px;
+  overflow-wrap: anywhere;
 }
 .sponsor-name {
   font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
@@ -2715,11 +2728,6 @@ button.sponsor-card:focus-visible {
   .sponsor-card {
     min-width: 195px;
     padding: 8px 14px;
-    gap: 10px;
-  }
-  .sponsor-logo-box {
-    width: 36px;
-    height: 36px;
   }
   .sponsor-name {
     font-size: 13px;
