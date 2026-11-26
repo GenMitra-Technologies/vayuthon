@@ -183,33 +183,35 @@ const internshipDetails = eventData.prizes?.internship;
       </div>
 
       <!-- Special prizes with venue-reveal fallback -->
-      <div id="special-prizes-container" class="neo-card neo-card-accent-orange prize-special" style="margin-bottom: 40px; background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%); border-width: 2px;">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px;">
-          <div style="max-width: 680px;">
-            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
-              <span class="badge-tag" style="background: var(--brand-orange); color: #FFFFFF; font-weight: 800;">
-                SPECIAL AWARD // VENUE REVEAL
-              </span>
-              <span style="font-size: 20px;">🎁</span>
+      <section id="special-prizes-container" aria-labelledby="special-prizes-heading">
+        <div class="neo-card neo-card-accent-orange prize-special" style="background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%); border-width: 2px;">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px;">
+            <div style="max-width: 680px;">
+              <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                <span class="badge-tag" style="background: var(--brand-orange); color: #FFFFFF; font-weight: 800;">
+                  SPECIAL AWARD // VENUE REVEAL
+                </span>
+                <span style="font-size: 20px;">🎁</span>
+              </div>
+              <h2 id="special-prizes-heading" style="font-family: var(--font-display); font-size: 22px; font-weight: 900; color: var(--text-main); margin: 0 0 8px;">
+                Special Prizes Revealed at the Venue
+              </h2>
+              <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0;">
+                In addition to the 1st, 2nd, and 3rd place podium spot cheques, <strong>Special Prizes</strong> await. The categories, criteria, and prize details will be <strong>revealed exclusively on stage at the venue during the event</strong>!
+              </p>
             </div>
-            <h3 style="font-family: var(--font-display); font-size: 22px; font-weight: 900; color: var(--text-main); margin: 0 0 8px;">
-              Special Prizes Revealed at the Venue
-            </h3>
-            <p style="font-size: 14px; line-height: 1.6; color: var(--text-body); margin: 0;">
-              In addition to the 1st, 2nd, and 3rd place podium spot cheques, <strong>Special Prizes</strong> await. The categories, criteria, and prize details will be <strong>revealed exclusively on stage at the venue during the event</strong>!
-            </p>
-          </div>
 
-          <div style="padding: 16px 20px; background: var(--bg-white); border: 2px dashed var(--brand-orange); border-radius: 12px; text-align: center;">
-            <div style="font-family: var(--font-mono); font-size: 12px; font-weight: 800; color: var(--brand-orange);">
-              STATUS // SECRET
-            </div>
-            <div style="font-size: 14px; font-weight: 800; color: var(--text-main); margin-top: 4px;">
-              Revealed at Venue 📍
+            <div style="padding: 16px 20px; background: var(--bg-white); border: 2px dashed var(--brand-orange); border-radius: 12px; text-align: center;">
+              <div style="font-family: var(--font-mono); font-size: 12px; font-weight: 800; color: var(--brand-orange);">
+                STATUS // SECRET
+              </div>
+              <div style="font-size: 14px; font-weight: 800; color: var(--text-main); margin-top: 4px;">
+                Revealed at Venue 📍
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
       <!-- Universal Certificates for All Participants -->
       <div class="neo-card prize-certificate" style="background: #F8FAFC;">
@@ -235,15 +237,8 @@ const internshipDetails = eventData.prizes?.internship;
   </section>
 
   <style is:global>
-    .prize-special-award + .prize-special-award {
-      border-top: 1px solid #cbd5e1;
-      margin-top: 20px;
-      padding-top: 20px;
-    }
-
-    .prize-special-award p {
-      margin: 6px 0;
-      line-height: 1.6;
+    .prize-special-grid {
+      display: grid;
     }
 
     .prizes-content > .container {
@@ -264,12 +259,14 @@ const internshipDetails = eventData.prizes?.internship;
     .prize-callout-status {
       min-width: 170px;
     }
-    #podium-cards-container {
+    #podium-cards-container,
+    .prize-special-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
       gap: 24px !important;
       align-items: stretch !important;
     }
-    #podium-cards-container .prize-card {
+    #podium-cards-container .prize-card,
+    .prize-special-grid .prize-card {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -317,7 +314,7 @@ const internshipDetails = eventData.prizes?.internship;
     .prize-card--first .prize-card-icon {
       font-size: 28px;
     }
-    .prize-card h2 {
+    .prize-card :is(h2, h3) {
       margin: 0 0 6px;
       color: var(--text-main);
       font-family: var(--font-display);
@@ -411,7 +408,8 @@ const internshipDetails = eventData.prizes?.internship;
       max-width: 100%;
     }
     @media (max-width: 900px) {
-      #podium-cards-container {
+      #podium-cards-container,
+      .prize-special-grid {
         grid-template-columns: 1fr !important;
       }
     }

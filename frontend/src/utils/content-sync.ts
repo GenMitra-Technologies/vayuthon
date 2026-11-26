@@ -198,19 +198,32 @@ export async function syncPrizesPodium(
     const specialPrizes = published.filter((prize: any) => prize.category === 'special_award');
     if (specialContainer && specialPrizes.length > 0) {
       specialContainer.innerHTML = `
-        <h2>Special Prizes</h2>
-        ${specialPrizes.map((prize: any) => `
-          <article class="prize-special-award">
-            <h3>${escapeHtml(prize.rank_or_title)}</h3>
-            ${prize.sponsor_partner ? `<p>Sponsored by ${escapeHtml(prize.sponsor_partner)}</p>` : ''}
-            ${prize.description ? `<p>${escapeHtml(prize.description)}</p>` : ''}
-            ${prize.reward_description || prize.cash_amount
-              ? `<p><strong>Reward</strong> ${escapeHtml(prize.reward_description || prize.cash_amount)}</p>` : ''}
-            ${prize.eligibility_criteria
-              ? `<p><strong>Eligibility</strong> ${escapeHtml(prize.eligibility_criteria)}</p>` : ''}
-            ${Array.isArray(prize.perks) && prize.perks.length
-              ? `<ul>${prize.perks.map((perk: string) => `<li>${escapeHtml(perk)}</li>`).join('')}</ul>` : ''}
-          </article>`).join('')}
+        <h2 id="special-prizes-heading" class="section-title">Special Prizes</h2>
+        <div class="prize-special-grid">
+          ${specialPrizes.map((prize: any) => {
+            const sponsor = String(prize.sponsor_partner || '');
+            const title = String(prize.rank_or_title || 'Special Prize');
+            const sponsorPrefix = `${sponsor} Perk: `;
+            const heading = sponsor && title.startsWith(sponsorPrefix) ? title.slice(sponsorPrefix.length) : title;
+            const reward = prize.reward_description || prize.cash_amount;
+            return `
+              <article class="neo-card prize-card">
+                <div>
+                  <div class="prize-card-header">
+                    <span class="badge-tag badge-tag-indigo">${escapeHtml(sponsor || 'Special Prize')}</span>
+                    <span class="prize-card-icon" aria-hidden="true">${escapeHtml(prize.icon_or_emoji || '🎁')}</span>
+                  </div>
+                  <h3>${escapeHtml(heading)}</h3>
+                  ${reward ? `<div class="prize-amount">${escapeHtml(reward)}</div>` : ''}
+                  ${prize.description ? `<p class="prize-card-copy">${escapeHtml(prize.description)}</p>` : ''}
+                </div>
+                ${prize.eligibility_criteria
+                  ? `<p class="prize-perks">${escapeHtml(prize.eligibility_criteria)}</p>` : ''}
+                ${Array.isArray(prize.perks) && prize.perks.length
+                  ? `<ul class="prize-perks">${prize.perks.map((perk: string) => `<li>${escapeHtml(perk)}</li>`).join('')}</ul>` : ''}
+              </article>`;
+          }).join('')}
+        </div>
       `;
       const label = document.getElementById('special-prizes-stat');
       if (label) label.textContent = '🎁 Special Prizes';

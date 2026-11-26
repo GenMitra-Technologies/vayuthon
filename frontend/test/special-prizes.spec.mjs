@@ -12,8 +12,17 @@ const special = {
 };
 
 test('published ElevenLabs perks are ordered in special prizes and leave podium and tracks alone', async ({ page }) => {
-  const participant = { ...special, id: 'participant', rank_or_title: 'ElevenLabs Perk: Every Participant', display_order: 3 };
-  const winner = { ...special, id: 'winner', rank_or_title: 'ElevenLabs Perk: Overall Winning Team', display_order: 4 };
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const participant = {
+    ...special, id: 'participant', rank_or_title: 'ElevenLabs Perk: Every Participant', display_order: 3,
+    reward_description: '1 month of ElevenLabs Creator tier, free, for every registered participant.',
+    eligibility_criteria: 'Claim instructions will be shared with registered participants before the event on 19 Dec.',
+  };
+  const winner = {
+    ...special, id: 'winner', rank_or_title: 'ElevenLabs Perk: Overall Winning Team', display_order: 4,
+    reward_description: '3 months of ElevenLabs Pro tier for each member of the overall winning team, in addition to the main prize.',
+    eligibility_criteria: 'Awarded to the overall winning team.',
+  };
   const awards = [{ ...special }, winner, participant];
   const publicPrizes = [podium, ...awards, { ...special, category: 'track_bounty', is_active: true }];
   await page.route('**/*', (route) => {
@@ -33,13 +42,32 @@ test('published ElevenLabs perks are ordered in special prizes and leave podium 
 
   awards.forEach((award) => { award.is_active = true; });
   await page.reload();
-  const titles = [participant.rank_or_title, winner.rank_or_title, special.rank_or_title];
+  const titles = ['Every Participant', 'Overall Winning Team', special.rank_or_title];
   await expect(specialPrizes.getByRole('heading', { level: 3 })).toHaveText(titles);
   for (const title of titles) {
     await expect(podiumCards.getByText(title, { exact: true })).toHaveCount(0);
   }
-  await expect(specialPrizes).toContainText(special.reward_description);
-  await expect(specialPrizes).toContainText(special.eligibility_criteria);
+  const cards = specialPrizes.getByRole('article');
+  for (const [index, prize] of [participant, winner, special].entries()) {
+    await expect(cards.nth(index).getByText('ElevenLabs', { exact: true })).toBeVisible();
+    await expect(cards.nth(index)).toContainText(prize.reward_description);
+    await expect(cards.nth(index)).toContainText(prize.eligibility_criteria);
+  }
+
+  const cardPositions = () => cards.evaluateAll((elements) => elements.map((element) => {
+    const { x, y, bottom } = element.getBoundingClientRect();
+    return { x, y, bottom };
+  }));
+  const desktop = await cardPositions();
+  expect(new Set(desktop.map(({ y }) => y)).size).toBe(1);
+  expect(new Set(desktop.map(({ x }) => x)).size).toBe(3);
+
+  await page.setViewportSize({ width: 390, height: 850 });
+  const mobile = await cardPositions();
+  expect(new Set(mobile.map(({ x }) => x)).size).toBe(1);
+  expect(mobile[1].y).toBeGreaterThan(mobile[0].bottom);
+  expect(mobile[2].y).toBeGreaterThan(mobile[1].bottom);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await expect(specialPrizes).not.toContainText('Revealed at the Venue');
   expect(await podiumCards.innerHTML()).toEqual(originalPodium);
   await expect(page.locator('a[href="/tracks/"]')).toHaveCount(0);
