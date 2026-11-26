@@ -319,7 +319,7 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
     setLayout(defaultBadgeLayout);
   };
 
-  return <form className="badge-editor" onSubmit={event => { event.preventDefault(); if (!toolsDisabled && !error) onSave(); }}
+  return <form className="dashboard-panel badge-editor" onSubmit={event => { event.preventDefault(); if (!toolsDisabled && !error) onSave(); }}
     onKeyDown={event => {
       if (toolsDisabled || (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable]'))) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
@@ -328,10 +328,10 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
       }
     }}>
     <header className="badge-editor__header">
-      <h3>Badge design</h3>
+      <h3 className="dashboard-panel-title">Badge design</h3>
       <div className="badge-editor__header-actions">
-        <div role="group" aria-label="Print proof"><button type="button" className="badge-editor__print-action" disabled={toolsDisabled || !!error} onClick={onPrint}>Print / Save PDF proof</button></div>
-        <button className="badge-editor__save" disabled={toolsDisabled || Boolean(error)}>Save design</button>
+        <div role="group" aria-label="Print proof"><button type="button" className="btn-builder-white" disabled={toolsDisabled || !!error} onClick={onPrint}>Print / Save PDF proof</button></div>
+        <button className="btn-builder-orange" disabled={toolsDisabled || Boolean(error)}>Save design</button>
       </div>
     </header>
     <div className={`badge-editor__workspace${settingsCollapsed ? ' badge-editor__workspace--collapsed' : ''}`}>

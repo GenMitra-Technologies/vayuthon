@@ -193,6 +193,8 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   await page.goto(`${origin}/dashboard/#admin/badges`);
   await page.getByRole('button', { name: 'Badge editor' }).click();
   const toolbar = page.getByRole('group', { name: 'Badge design tools' });
+  await expect(page.getByRole('button', { name: 'Save design' })).toHaveClass(/btn-builder-orange/);
+  await expect(page.getByRole('button', { name: 'Print / Save PDF proof' })).toHaveClass(/btn-builder-white/);
   await expect(page.getByText('Front preview', { exact: true })).toBeVisible();
   const preview = page.getByRole('img', { name: 'Badge layout preview' });
   const settings = page.getByRole('complementary', { name: 'Badge settings' });
