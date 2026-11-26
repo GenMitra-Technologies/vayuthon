@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 import type { SupabaseClient } from "@supabase/supabase-js";
 export const CATEGORIES = [
   "Punctuality",

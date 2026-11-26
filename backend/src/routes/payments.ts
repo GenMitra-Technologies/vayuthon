@@ -49,8 +49,13 @@ paymentsRouter.post('/verify', async (c) => {
     signature?: string;
   };
 
-  if (!orderId) {
-    return c.json({ success: false, error: 'Missing orderId' }, 400);
+  if (typeof orderId !== 'string' || !orderId.trim() || orderId.length > 64) {
+    return c.json({ success: false, error: 'Invalid or missing orderId' }, 400);
+  }
+
+  if ((paymentId !== undefined && typeof paymentId !== 'string')
+    || (signature !== undefined && typeof signature !== 'string')) {
+    return c.json({ success: false, error: 'Invalid paymentId or signature' }, 400);
   }
 
   if (provider === 'razorpay' && (!paymentId || !signature)) {
@@ -215,10 +220,14 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
       } else if (event === 'payment.refunded' || event === 'refund.processed') {
         const paymentEntity = payload.payload?.payment?.entity;
         const orderEntity = payload.payload?.order?.entity;
-        const orderId = paymentEntity?.order_id || orderEntity?.id;
-        if (orderId) {
-          await db.markPaymentRefunded(orderId);
+        if (paymentEntity?.captured === false || paymentEntity?.refund_status === 'partial') {
+          return c.json({ success: true, processed: false, ignored: true });
         }
+        const orderId = paymentEntity?.order_id || orderEntity?.id;
+        if (typeof orderId !== 'string' || !orderId) {
+          return c.json({ success: false, error: 'Missing order_id in Razorpay refund' }, 400);
+        }
+        await db.markPaymentRefunded(orderId);
         return c.json({
           success: true,
           processed: true,
@@ -292,11 +301,29 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
           paymentStatus: 'success',
           status: 'success',
         }, 200);
-      } else if (type === 'REFUND_SUCCESS_WEBHOOK' || type === 'PAYMENT_REFUND_SUCCESS') {
-        const orderId = payload.data?.order?.order_id;
-        if (orderId) {
-          await db.markPaymentRefunded(orderId);
+      } else if (type === 'REFUND_STATUS_WEBHOOK' || type === 'REFUND_SUCCESS_WEBHOOK' || type === 'PAYMENT_REFUND_SUCCESS') {
+        const refund = payload.data?.refund;
+        const orderId = refund?.order_id ?? payload.data?.order?.order_id;
+        if (type === 'REFUND_STATUS_WEBHOOK' && refund?.refund_status !== 'SUCCESS') {
+          return c.json({ success: true, processed: false, ignored: true });
         }
+        if (typeof orderId !== 'string' || !orderId) {
+          return c.json({ success: false, error: 'Missing order_id in Cashfree refund' }, 400);
+        }
+        if (type === 'REFUND_STATUS_WEBHOOK' || refund?.refund_amount !== undefined) {
+          const payment = await db.getPayment(orderId);
+          const refundAmount = Number(refund?.refund_amount);
+          const refundSubunits = Math.round(refundAmount * 100);
+          if (!Number.isSafeInteger(refundSubunits) || refundSubunits <= 0 || typeof refund?.refund_currency !== 'string') {
+            return c.json({ success: false, error: 'Invalid Cashfree refund amount or currency' }, 400);
+          }
+          if (!payment || payment.provider !== 'cashfree'
+            || refund.refund_currency.toUpperCase() !== payment.currency.toUpperCase()
+            || refundSubunits !== payment.amount_subunits) {
+            return c.json({ success: true, processed: false, ignored: true });
+          }
+        }
+        await db.markPaymentRefunded(orderId);
         return c.json({
           success: true,
           processed: true,

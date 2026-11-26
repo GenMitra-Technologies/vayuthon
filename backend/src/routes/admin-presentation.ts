@@ -163,7 +163,7 @@ adminPresentationRouter.post('/stages', async (c) => {
 
   const parseResult = CreateStageSchema.safeParse(body);
   if (!parseResult.success) {
-    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.errors }, 400);
+    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.issues }, 400);
   }
 
   try {
@@ -187,7 +187,7 @@ adminPresentationRouter.patch('/stages/:id', async (c) => {
 
   const parseResult = UpdateStageSchema.safeParse(body);
   if (!parseResult.success) {
-    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.errors }, 400);
+    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.issues }, 400);
   }
 
   try {

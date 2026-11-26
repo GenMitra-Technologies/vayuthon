@@ -1634,6 +1634,20 @@ test('Refund webhook marks payment refunded and prevents out-of-order capture fr
     provider: 'razorpay',
   });
 
+  const statusBeforeRefund = (await db.getPayment(orderId)).status;
+  const partialPayload = JSON.stringify({
+    event: 'refund.processed',
+    payload: { payment: { entity: { order_id: orderId, captured: true, refund_status: 'partial' } } },
+  });
+  const partial = await app.request('/api/payments/webhook/razorpay', {
+    method: 'POST',
+    headers: { 'x-razorpay-signature': generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, partialPayload) },
+    body: partialPayload,
+  }, mockEnv);
+  assert.equal(partial.status, 200);
+  assert.equal((await partial.json()).ignored, true);
+  assert.equal((await db.getPayment(orderId)).status, statusBeforeRefund);
+
   // 1. Process Refund Webhook
   const refundPayload = JSON.stringify({
     event: 'payment.refunded',
@@ -2389,14 +2403,15 @@ test('Cashfree webhook: delayed PAYMENT_FAILED_WEBHOOK on refunded order reflect
 
   // Mark refunded via Cashfree refund webhook
   const refundPayload = JSON.stringify({
-    type: 'REFUND_SUCCESS_WEBHOOK',
+    type: 'REFUND_STATUS_WEBHOOK',
     event_time: new Date().toISOString(),
     data: {
-      order: {
-        order_id: orderId,
-      },
       refund: {
         refund_id: 'cf_ref_123',
+        order_id: orderId,
+        refund_amount: 999,
+        refund_currency: 'INR',
+        refund_status: 'SUCCESS',
       },
     },
   });
@@ -2760,7 +2775,7 @@ test('Staging and production fail closed (500) if RATE_LIMITER binding is missin
   const stagingEnvWithoutLimiter = {
     ...mockEnv,
     ENVIRONMENT: 'staging',
-    RATE_LIMITER: undefined,
+    RATE_LIMITER_30_60: undefined,
   };
 
   const res = await app.request('/api/registrations', {
@@ -2798,7 +2813,7 @@ test('Staging and production fail closed (500) if RATE_LIMITER binding throws er
   const stagingEnvThrowingLimiter = {
     ...mockEnv,
     ENVIRONMENT: 'staging',
-    RATE_LIMITER: {
+    RATE_LIMITER_30_60: {
       limit: async () => {
         throw new Error('Cloudflare internal edge RPC error');
       },
@@ -2829,7 +2844,7 @@ test('Edge RATE_LIMITER binding is invoked with client IP and path key and enfor
   const stagingEnvWithLimiter = {
     ...mockEnv,
     ENVIRONMENT: 'staging',
-    RATE_LIMITER: mockCfLimiter,
+    RATE_LIMITER_30_60: mockCfLimiter,
   };
 
   const res = await app.request('/api/registrations', {
@@ -2847,6 +2862,23 @@ test('Edge RATE_LIMITER binding is invoked with client IP and path key and enfor
   const data = await res.json();
   assert.equal(data.success, false);
   assert.ok(data.error.includes('Too many requests'));
+});
+
+test('Payment status rate limiting uses the route template for every order', async () => {
+  const keys = [];
+  const env = {
+    ...mockEnv,
+    ENVIRONMENT: 'staging',
+    RATE_LIMITER: { limit: async ({ key }) => { keys.push(key); return { success: false }; } },
+  };
+
+  for (const orderId of ['order_first', 'order_second']) {
+    const response = await app.request(`/api/payments/status/${orderId}`, {
+      headers: { 'cf-connecting-ip': '203.0.113.196' },
+    }, env);
+    assert.equal(response.status, 429);
+  }
+  assert.deepEqual(keys, Array(2).fill('203.0.113.196:/api/payments/status/:orderId'));
 });
 
 // ----------------------------------------------------------------------------

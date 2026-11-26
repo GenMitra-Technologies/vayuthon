@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { z } from "zod";
+import { z } from "zod/v4";
 import { requireAuth } from "../middleware/auth.ts";
 import { rateLimiter } from "../middleware/rate-limiter.ts";
 import { DatabaseService } from "../services/supabase.ts";

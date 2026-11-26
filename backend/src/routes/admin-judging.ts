@@ -48,7 +48,7 @@ const handleUpdateJudgeExpertise = async (c: any) => {
 
   const parseResult = UpdateJudgeExpertiseSchema.safeParse(body);
   if (!parseResult.success) {
-    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.errors }, 400);
+    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.issues }, 400);
   }
 
   const db = new DatabaseService(c.env);
@@ -79,7 +79,7 @@ adminJudgingRouter.put('/teams/:id/domains', async (c) => {
 
   const parseResult = UpdateSquadDomainsSchema.safeParse(body);
   if (!parseResult.success) {
-    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.errors }, 400);
+    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.issues }, 400);
   }
 
   const db = new DatabaseService(c.env);
@@ -107,7 +107,7 @@ adminJudgingRouter.post('/judging/auto-assign', async (c) => {
 
   const parseResult = AutoAssignJudgesSchema.safeParse(body);
   if (!parseResult.success) {
-    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.errors }, 400);
+    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.issues }, 400);
   }
 
   const editionSlug = c.env.EDITION_SLUG || '2026';
@@ -189,7 +189,7 @@ adminJudgingRouter.post('/scoring/lock-podium', async (c) => {
 
   const parseResult = LockPodiumSchema.safeParse(body);
   if (!parseResult.success) {
-    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.errors }, 400);
+    return c.json({ success: false, error: 'Validation failed', details: parseResult.error.issues }, 400);
   }
 
   const editionSlug = c.env.EDITION_SLUG || '2026';

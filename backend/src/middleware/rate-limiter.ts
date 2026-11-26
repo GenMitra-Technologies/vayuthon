@@ -37,20 +37,23 @@ function cleanupExpiredBuckets(now: number) {
  */
 export function rateLimiter(options: RateLimiterOptions = { limit: 30, windowSeconds: 60 }): MiddlewareHandler {
   return async (c, next) => {
-    // 1. Resolve client identifier (Cloudflare Connecting IP -> X-Forwarded-For -> default)
-    const clientIp =
-      c.req.header('cf-connecting-ip') ||
-      c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
-      '127.0.0.1';
-
-    const routePath = c.req.path.replace(/(\/api\/consent\/confirm\/)[^/]+/, '$1:token');
-    const rateLimitKey = `${clientIp}:${routePath}`;
-
-    const env = (c.env as any) || {};
+    const env = c.env ?? {};
     const environment = (env.ENVIRONMENT || 'development').toLowerCase();
     const isStagingOrProd = environment === 'staging' || environment === 'production';
 
-    const cfRateLimiter = env.RATE_LIMITER;
+    // Only trust the Cloudflare-provided client address on deployed Workers.
+    const clientIp =
+      c.req.header('cf-connecting-ip') ||
+      (!isStagingOrProd && c.req.header('x-forwarded-for')?.split(',')[0]?.trim()) ||
+      '127.0.0.1';
+
+    const route = c.req.matchedRoutes.findLast(({ method }) => method !== 'ALL')?.path
+      ?? c.req.routePath;
+    const rateLimitKey = `${clientIp}:${route}`;
+    const bindingName = options.limit === 60 && options.windowSeconds === 60
+      ? 'RATE_LIMITER'
+      : `RATE_LIMITER_${options.limit}_${options.windowSeconds}`;
+    const cfRateLimiter = env[bindingName];
 
     // 2. In staging or production, fail closed if RATE_LIMITER binding is missing or malformed
     if (isStagingOrProd) {
@@ -110,10 +113,11 @@ export function rateLimiter(options: RateLimiterOptions = { limit: 30, windowSec
     // 3. Local/Test deterministic sliding window counter
     const now = Date.now();
     cleanupExpiredBuckets(now);
-    const existing = memoryBuckets.get(rateLimitKey);
+    const memoryKey = `${bindingName}:${rateLimitKey}`;
+    const existing = memoryBuckets.get(memoryKey);
 
     if (!existing || now > existing.resetAt) {
-      memoryBuckets.set(rateLimitKey, {
+      memoryBuckets.set(memoryKey, {
         count: 1,
         resetAt: now + options.windowSeconds * 1000,
       });

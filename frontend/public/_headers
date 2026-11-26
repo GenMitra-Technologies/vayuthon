@@ -8,3 +8,11 @@
 
 /verify*
   X-Robots-Tag: noindex, nofollow
+
+/reset-password*
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+
+/ambassadors/set-password*
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store

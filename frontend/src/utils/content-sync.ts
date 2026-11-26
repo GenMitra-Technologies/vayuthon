@@ -14,7 +14,7 @@ export { getApiBase };
 function escapeHtml(text: string): string {
   const div = document.createElement('div');
   div.textContent = text;
-  return div.innerHTML;
+  return div.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
 function updateScheduleSummary(items: any[]): void {
@@ -360,7 +360,7 @@ export async function syncGuidelinesRules(containerId: string = 'rules-sections-
       html += `
         <div class="neo-card ${cardAccent}">
           <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px;">
-            <span class="badge-tag ${badgeStyle}">${sectionNum}</span>
+            <span class="badge-tag ${badgeStyle}">${escapeHtml(sectionNum)}</span>
             <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 800; margin: 0;">${escapeHtml(rule.section_title ?? rule.title ?? '')}</h2>
           </div>
           <ul style="list-style: disc; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.6; color: var(--text-body);">

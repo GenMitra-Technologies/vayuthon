@@ -33,7 +33,7 @@ authRouter.post('/register', async (c) => {
       {
         success: false,
         error: 'Validation failed',
-        details: parseResult.error.errors.map((e) => ({
+        details: parseResult.error.issues.map((e) => ({
           field: e.path.join('.'),
           message: e.message,
         })),
@@ -123,7 +123,7 @@ authRouter.post('/login', async (c) => {
       {
         success: false,
         error: 'Validation failed',
-        details: parseResult.error.errors.map((e) => ({
+        details: parseResult.error.issues.map((e) => ({
           field: e.path.join('.'),
           message: e.message,
         })),
@@ -232,7 +232,7 @@ authRouter.post('/forgot-password', async (c) => {
       {
         success: false,
         error: 'Validation failed',
-        details: parseResult.error.errors.map((e) => ({
+        details: parseResult.error.issues.map((e) => ({
           field: e.path.join('.'),
           message: e.message,
         })),
@@ -293,7 +293,7 @@ authRouter.post('/reset-password', requireAuth(), async (c) => {
       {
         success: false,
         error: 'Validation failed',
-        details: parseResult.error.errors.map((e) => ({
+        details: parseResult.error.issues.map((e) => ({
           field: e.path.join('.'),
           message: e.message,
         })),

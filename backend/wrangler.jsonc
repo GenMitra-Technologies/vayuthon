@@ -1,5 +1,5 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
+  "$schema": "https://cdn.jsdelivr.net/npm/wrangler@4.151.3/config-schema.json",
   "name": "vayuthon-api-local",
   "main": "src/index.ts",
   "compatibility_date": "2025-02-24",
@@ -58,6 +58,15 @@
           "period": 60
         }
       }
+,
+      { "name": "RATE_LIMITER_5_60", "namespace_id": "1003005", "simple": { "limit": 5, "period": 60 } },
+      { "name": "RATE_LIMITER_8_60", "namespace_id": "1003008", "simple": { "limit": 8, "period": 60 } },
+      { "name": "RATE_LIMITER_10_60", "namespace_id": "1003010", "simple": { "limit": 10, "period": 60 } },
+      { "name": "RATE_LIMITER_15_60", "namespace_id": "1003015", "simple": { "limit": 15, "period": 60 } },
+      { "name": "RATE_LIMITER_20_60", "namespace_id": "1003020", "simple": { "limit": 20, "period": 60 } },
+      { "name": "RATE_LIMITER_30_60", "namespace_id": "1003030", "simple": { "limit": 30, "period": 60 } },
+      { "name": "RATE_LIMITER_40_60", "namespace_id": "1003040", "simple": { "limit": 40, "period": 60 } },
+      { "name": "RATE_LIMITER_120_60", "namespace_id": "1003120", "simple": { "limit": 120, "period": 60 } }
     ]
   },
   "env": {
@@ -89,6 +98,15 @@
             "period": 60
           }
         }
+,
+        { "name": "RATE_LIMITER_5_60", "namespace_id": "1001005", "simple": { "limit": 5, "period": 60 } },
+        { "name": "RATE_LIMITER_8_60", "namespace_id": "1001008", "simple": { "limit": 8, "period": 60 } },
+        { "name": "RATE_LIMITER_10_60", "namespace_id": "1001010", "simple": { "limit": 10, "period": 60 } },
+        { "name": "RATE_LIMITER_15_60", "namespace_id": "1001015", "simple": { "limit": 15, "period": 60 } },
+        { "name": "RATE_LIMITER_20_60", "namespace_id": "1001020", "simple": { "limit": 20, "period": 60 } },
+        { "name": "RATE_LIMITER_30_60", "namespace_id": "1001030", "simple": { "limit": 30, "period": 60 } },
+        { "name": "RATE_LIMITER_40_60", "namespace_id": "1001040", "simple": { "limit": 40, "period": 60 } },
+        { "name": "RATE_LIMITER_120_60", "namespace_id": "1001120", "simple": { "limit": 120, "period": 60 } }
       ]
     },
     "live": {
@@ -144,6 +162,15 @@
             "period": 60
           }
         }
+,
+        { "name": "RATE_LIMITER_5_60", "namespace_id": "1002005", "simple": { "limit": 5, "period": 60 } },
+        { "name": "RATE_LIMITER_8_60", "namespace_id": "1002008", "simple": { "limit": 8, "period": 60 } },
+        { "name": "RATE_LIMITER_10_60", "namespace_id": "1002010", "simple": { "limit": 10, "period": 60 } },
+        { "name": "RATE_LIMITER_15_60", "namespace_id": "1002015", "simple": { "limit": 15, "period": 60 } },
+        { "name": "RATE_LIMITER_20_60", "namespace_id": "1002020", "simple": { "limit": 20, "period": 60 } },
+        { "name": "RATE_LIMITER_30_60", "namespace_id": "1002030", "simple": { "limit": 30, "period": 60 } },
+        { "name": "RATE_LIMITER_40_60", "namespace_id": "1002040", "simple": { "limit": 40, "period": 60 } },
+        { "name": "RATE_LIMITER_120_60", "namespace_id": "1002120", "simple": { "limit": 120, "period": 60 } }
       ]
     }
   }

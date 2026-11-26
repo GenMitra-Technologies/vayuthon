@@ -1,5 +1,5 @@
 import { PARTICIPANT_STATUSES, affiliationError, normalizeAffiliation } from '../../../shared/participant-affiliation.ts';
-import { z } from 'zod';
+import { z } from 'zod/v4';
 
 export const ConsentChoicesSchema = z.object({
   event_processing: z.boolean().optional(), college_sharing: z.boolean().optional(),
@@ -95,7 +95,7 @@ export const PageViewInputSchema = z.object({
   device: z.enum(['mobile', 'desktop', 'tablet', 'bot', 'unknown']).optional().default('unknown'),
   visitorId: z.string().max(100).optional(),
   isLiveStream: z.boolean().optional().default(false),
-  metadata: z.record(z.unknown()).optional().default({}),
+  metadata: z.record(z.string(), z.unknown()).optional().default({}),
 });
 
 export type PageViewInput = z.infer<typeof PageViewInputSchema>;
@@ -111,7 +111,7 @@ export const RegisterTeamInputSchema = z.object({
   attribution: AttributionInputSchema,
   consents: RequiredConsentSchema,
   captainConsent: z.literal(true, {
-    errorMap: () => ({ message: 'Captain must confirm accuracy and participant consent.' }),
+    error: 'Captain must confirm accuracy and participant consent.',
   }),
   hardwareDetails: z.string().max(1000).optional(),
   preferredProvider: z.enum(['razorpay', 'cashfree', 'cash_on_site', 'free_exemption']).default('razorpay'),
@@ -302,7 +302,7 @@ export const SubmitProjectInputSchema = z.object({
   resultsSummary: z.string().trim().max(1000).optional(),
   pitchDeckUrl: optionalArtifactUrl,
   techStack: z.array(z.string()).default([]),
-  hardwareBom: z.array(z.record(z.any())).default([]),
+  hardwareBom: z.array(z.record(z.string(), z.any())).default([]),
 });
 
 export const SubmitEvaluationInputSchema = z
@@ -640,7 +640,7 @@ export const RecordCoordinatorActionSchema = z.object({
   reason: z.string().trim().min(5).max(1500),
   complaintId: z.string().optional(),
   newZone: z.string().trim().max(100).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type RecordCoordinatorActionInput = z.infer<typeof RecordCoordinatorActionSchema>;
 
@@ -720,7 +720,7 @@ export const AwardCategoryInputSchema = z.object({
   name: z.string().min(2).max(150),
   description: z.string().min(5).max(500),
   ruleType: z.enum(['auto', 'manual']),
-  ruleConfig: z.record(z.any()).default({}),
+  ruleConfig: z.record(z.string(), z.any()).default({}),
   eligibilityNotes: z.string().max(500).optional(),
   active: z.boolean().default(true),
   displayOrder: z.number().int().default(0),

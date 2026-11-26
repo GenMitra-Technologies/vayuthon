@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { Hono } from 'hono';
-import { z } from 'zod';
+import { z } from 'zod/v4';
 import { badgeDeskRoles, badgeLayoutError, badgeImageSourcePattern, badgeTokenPrefix, canManageBadgeAssignments, maxBadgeBackgroundSourceLength, maxBadgeLogos, maxBadgeLogoSourceLength, maxBadgeTextLayers } from '../../../shared/event-badges.ts';
 
 import { requireAuth } from '../middleware/auth.ts';

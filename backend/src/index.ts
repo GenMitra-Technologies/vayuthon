@@ -133,7 +133,7 @@ app.use(
   })
 );
 
-// 4. Rate Limiting on sensitive mutation endpoints (30 req / min)
+// Rate limits on sensitive API endpoints.
 // Rate limiters are registered BEFORE CSRF so staging/production binding failures (500)
 // take precedence over CSRF checks (403).
 app.use('/api/registrations', rateLimiter({ limit: 30, windowSeconds: 60 }));
@@ -150,6 +150,10 @@ app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/auth/login', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/auth/recover-password', rateLimiter({ limit: 20, windowSeconds: 60 }));
+app.use('/api/auth/forgot-password', rateLimiter({ limit: 5, windowSeconds: 60 }));
+app.use('/api/auth/resend-confirmation', rateLimiter({ limit: 5, windowSeconds: 60 }));
+app.use('/api/auth/reset-password', rateLimiter({ limit: 20, windowSeconds: 60 }));
+app.use('/api/event-badges/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/colleges/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/leaderboard/*', rateLimiter({ limit: 120, windowSeconds: 60 }));
 app.use('/api/ambassadors/me', rateLimiter({ limit: 8, windowSeconds: 60 }));

@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { z } from 'zod';
+import { z } from 'zod/v4';
 import { DatabaseService } from '../services/supabase.ts';
 import { ReminderService } from '../services/reminder-service.ts';
 import { requireAuth } from '../middleware/auth.ts';
@@ -14,9 +14,9 @@ const ApplyAmbassadorSchema = z.object({
   college: z.string().trim().max(200).optional().or(z.literal('')),
   year: z.string().trim().max(50).optional().or(z.literal('')),
   type: z.enum(['student_ambassador', 'influencer']),
-  socialHandles: z.record(z.string()).default({}),
+  socialHandles: z.record(z.string(), z.string()).default({}),
   audienceSize: z.string().trim().max(100).optional().or(z.literal('')),
-  termsAccepted: z.literal(true, { errorMap: () => ({ message: 'You must accept the Contest Rules.' }) }),
+  termsAccepted: z.literal(true, { error: 'You must accept the Contest Rules.' }),
   termsVersion: z.string().trim().min(1).max(40).default('2026-11-09-v1'),
 });
 

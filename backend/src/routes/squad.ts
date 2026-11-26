@@ -607,7 +607,7 @@ squadRouter.post('/submit-project', requireAuth(['captain', 'admin', 'super_admi
       {
         success: false,
         error: 'Validation failed',
-        details: parseResult.error.errors.map((e) => ({
+        details: parseResult.error.issues.map((e) => ({
           field: e.path.join('.'),
           message: e.message,
         })),
@@ -723,7 +723,7 @@ squadRouter.post('/presentation/rank', async (c) => {
       {
         success: false,
         error: 'Validation failed',
-        details: parseResult.error.errors.map((e) => ({
+        details: parseResult.error.issues.map((e) => ({
           field: e.path.join('.'),
           message: e.message,
         })),

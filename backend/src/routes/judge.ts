@@ -79,7 +79,7 @@ judgeRouter.post('/evaluate', async (c) => {
       {
         success: false,
         error: 'Validation failed',
-        details: parseResult.error.errors.map((e) => ({
+        details: parseResult.error.issues.map((e) => ({
           field: e.path.join('.'),
           message: e.message,
         })),

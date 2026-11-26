@@ -52,7 +52,7 @@ test('VAYUTHON V2: Final Scoring Integrity, Calibration & Data Isolation Suite',
       feedbackNextSteps: 'Optimize quantization',
     });
     assert.equal(missingInno.success, false, 'Missing scoreInnovation on submission must fail validation');
-    assert.ok(missingInno.error.errors.some((e) => e.path.includes('scoreInnovation')));
+    assert.ok(missingInno.error.issues.some((e) => e.path.includes('scoreInnovation')));
 
     const missingTech = SubmitEvaluationInputSchema.safeParse({
       roundId: '11111111-1111-4111-8111-111111111111',
