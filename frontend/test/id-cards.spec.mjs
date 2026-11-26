@@ -215,9 +215,11 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   expect(inspectorBox.y + inspectorBox.height).toBeCloseTo(previewBox.y + previewBox.height, 0);
   const settingsScroll = settings.locator('.badge-editor__settings-scroll');
   expect(await settingsScroll.evaluate(panel => panel.scrollHeight - panel.clientHeight)).toBeGreaterThan(0);
-  const safeArea = page.getByLabel('Show safe area in preview');
-  await safeArea.scrollIntoViewIfNeeded();
-  await expect(safeArea).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Layers', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByText('More typography', { exact: true }).click();
+  const opacity = page.getByLabel('Layer opacity (%)');
+  await opacity.scrollIntoViewIfNeeded();
+  await expect(opacity).toBeInViewport();
   expect(await settingsScroll.evaluate(panel => panel.scrollTop)).toBeGreaterThan(0);
   expect(await settings.evaluate(panel => {
     const controls = panel.querySelector('.badge-settings-switch');
@@ -241,6 +243,7 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   await expect(settings).toBeVisible();
   const fullTemplate = page.getByLabel('Use as full badge template');
   await expect(fullTemplate).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Appearance', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await fullTemplate.uncheck();
   await expect(page.getByLabel('Artwork Opacity (%)')).toHaveValue('32');
   await page.getByLabel('Upload event logo').setInputFiles(logo('Vayuthon.png'));
@@ -274,6 +277,7 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   await expect(page.getByRole('combobox', { name: 'Font', exact: true })).toHaveValue('Arial');
   await page.getByRole('button', { name: 'Redo', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Font', exact: true })).toHaveValue('Georgia');
+  await page.getByRole('button', { name: 'Appearance', exact: true }).click();
   await page.getByText('Theme', { exact: true }).click();
   await page.getByRole('button', { name: 'Emerald Honor' }).click();
   await expect(page.getByRole('button', { name: 'Emerald Honor' })).toHaveAttribute('aria-pressed', 'true');

@@ -37,10 +37,10 @@ function readBadgeImage(file: File): Promise<string> {
   });
 }
 
-function BadgeSettingsSection({ title, children, initiallyOpen = true, sectionRef }: {
-  title: string; children: ReactNode; initiallyOpen?: boolean; sectionRef?: React.Ref<HTMLDetailsElement>;
+function BadgeSettingsSection({ title, children, initiallyOpen = true }: {
+  title: string; children: ReactNode; initiallyOpen?: boolean;
 }) {
-  return <details ref={sectionRef} className="badge-editor__group badge-settings-group" open={initiallyOpen}>
+  return <details className="badge-editor__group badge-settings-group" open={initiallyOpen}>
     <summary>{title}</summary>
     <div className="badge-controls">{children}</div>
   </details>;
@@ -55,10 +55,12 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [settingsCollapsed, setSettingsCollapsed] = useState(false);
-  const [settingsView, setSettingsView] = useState<'design' | 'print'>('design');
-  const [designSection, setDesignSection] = useState<'layer' | 'artwork'>('layer');
-  const layerSettings = useRef<HTMLDetailsElement>(null);
-  const artworkSettings = useRef<HTMLDetailsElement>(null);
+  const [settingsView, setSettingsView] = useState<'layers' | 'appearance' | 'print'>('layers');
+  const settingsScroll = useRef<HTMLDivElement>(null);
+  const openSettings = (view: typeof settingsView) => {
+    if (settingsView !== view && settingsScroll.current) settingsScroll.current.scrollTop = 0;
+    setSettingsView(view);
+  };
   const latest = useRef(layout);
   latest.current = layout;
   const visibleSide = layout.flip ? side : 'front';
@@ -114,33 +116,28 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
     }
   };
 
-  const showDesignSettings = (section: 'layer' | 'artwork') => {
-    setSettingsView('design');
-    setDesignSection(section);
-    const details = section === 'layer' ? layerSettings : artworkSettings;
-    if (details.current) details.current.open = true;
-  };
-
   const addText = () => {
     const id = crypto.randomUUID();
     update({ textLayers: [...(layout.textLayers ?? []), {
       id, side: visibleSide, text: 'New text', x: 12, y: 64, size: 3.5, width: layout.width * .65, height: 8, autoFit: true,
     }] });
     setSelected(`text:${id}`);
-    showDesignSettings('layer');
+    openSettings('layers');
   };
 
   const removeSelected = () => {
     if (activeImage) {
       update({ logos: layout.logos?.filter((_, index) => index !== imageIndex) });
       setSelected('title');
-    }
-    else if (selected === 'back:message') {
+    } else if (selected === 'back:message') {
       update({ back: { ...back, text: '' } });
       setSelected('title');
+    } else if (customText) {
+      update({ textLayers: layout.textLayers?.filter(layer => layer.id !== customText.id) });
+      setSelected('title');
+    } else if (builtIn && builtIn !== 'qr') {
+      updateLayer(builtIn, { hidden: !layout.layers[builtIn].hidden });
     }
-    else if (customText) update({ textLayers: layout.textLayers?.filter(layer => layer.id !== customText.id) });
-    else if (builtIn && builtIn !== 'qr') updateLayer(builtIn, { hidden: true });
   };
 
   const moveSelected = (direction: -1 | 1) => {
@@ -184,7 +181,7 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
       await image.decode().catch(() => { throw new Error('Could not open this image. Try another file.'); });
       if (isBackground) {
         updateBackground({ source, mode: 'template', ...badgeBackgroundRect.template });
-        showDesignSettings('artwork');
+        openSettings('appearance');
         return;
       }
       const { logos = [], width, height } = latest.current;
@@ -201,7 +198,7 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
         width: Math.min(20, width * .24), height: Math.max(3, Math.min(12, height * (onBack || isEvent ? .11 : .06))),
       }] });
       setSelected(`image:${logos.length}`);
-      showDesignSettings('layer');
+      openSettings('layers');
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : 'Could not upload the image.');
     } finally {
@@ -246,7 +243,7 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
         : current.layers[layer as BadgeLayer];
     if (!origin || !initial || busy) return;
     setSelected(layer);
-    showDesignSettings('layer');
+    openSettings('layers');
     drag.current = { layer, origin, initial, resize, snapshot: current };
     canvas.current?.setPointerCapture(event.pointerId);
   };
@@ -337,7 +334,6 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
     <div className={`badge-editor__workspace${settingsCollapsed ? ' badge-editor__workspace--collapsed' : ''}`}>
       <div className="badge-editor__toolbar" role="group" aria-label="Badge design tools">
         <div className="badge-editor__toolbar-group" role="group" aria-label="Add layers and artwork">
-          <span className="badge-editor__toolbar-label">ADD</span>
           <button type="button" className="badge-editor__tool-button badge-editor__tool-button--accent"
             disabled={toolsDisabled || (layout.textLayers?.length ?? 0) >= maxBadgeTextLayers} onClick={addText}>
             <span className="badge-editor__tool-icon" aria-hidden="true">T</span><span>Text</span>
@@ -358,30 +354,16 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
                 }} />
             </label>;
           })}
-          <button type="button" className={`badge-editor__tool-button${selected === 'qr' && visibleSide === 'front' ? ' is-active' : ''}`}
-            onClick={() => { setSide('front'); setSelected('qr'); showDesignSettings('layer'); setSettingsCollapsed(false); }}>
-            <span className="badge-editor__tool-icon" aria-hidden="true">▦</span><span>QR code</span>
-          </button>
         </div>
-        <div className="badge-editor__toolbar-group" role="group" aria-label="Edit selected layer">
-          <span className="badge-editor__toolbar-label">EDIT</span>
+        <div className="badge-editor__toolbar-group" role="group" aria-label="History">
           <button type="button" className="badge-editor__tool-button" disabled={toolsDisabled || !history.current.undo.length} onClick={() => travelHistory('undo')}>
             <span className="badge-editor__tool-icon" aria-hidden="true">↶</span><span>Undo</span>
           </button>
           <button type="button" className="badge-editor__tool-button" disabled={toolsDisabled || !history.current.redo.length} onClick={() => travelHistory('redo')}>
             <span className="badge-editor__tool-icon" aria-hidden="true">↷</span><span>Redo</span>
           </button>
-          <button type="button" className="badge-editor__tool-button badge-editor__tool-button--delete"
-            disabled={toolsDisabled || !editSelected || selected === 'qr' || !!position?.hidden} onClick={removeSelected}>
-            <span className="badge-editor__tool-icon" aria-hidden="true">×</span><span>Delete</span>
-          </button>
-          {layerText && editableLayer && <button type="button" className="badge-editor__tool-button" aria-pressed={layerText.autoFit ?? false}
-            onClick={() => updateLayer(editableLayer, { autoFit: !layerText.autoFit })}>
-            <span className="badge-editor__tool-icon" aria-hidden="true">↕</span><span>Auto fit</span>
-          </button>}
         </div>
         <div className="badge-editor__toolbar-group" role="group" aria-label="Layout controls">
-          <span className="badge-editor__toolbar-label">LAYOUT</span>
           <button type="button" className="badge-editor__tool-button" disabled={busy || uploading} onClick={reset}>
             <span className="badge-editor__tool-icon" aria-hidden="true">↶</span><span>Reset layout</span>
           </button>
@@ -399,13 +381,17 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
             <strong>{visibleSide === 'front' ? 'Front preview' : 'Back preview'}</strong>
             {previewable && <span>{layout.width} × {layout.height} mm</span>}
           </div>
-          {layout.flip && <div className="badge-editor__face-switch" role="group" aria-label="Preview side">
-              {(['front', 'back'] as const).map(face => <button key={face} type="button"
-                className={`badge-editor__face-button${visibleSide === face ? ' is-active' : ''}`}
-                aria-pressed={visibleSide === face} onClick={() => { setSide(face); setSettingsView('design'); }}>
-                <span>{face === 'front' ? 'Front' : 'Back'}</span>
-              </button>)}
-          </div>}
+          <div className="badge-editor__preview-controls">
+            <label className="badge-preview-guide"><input type="checkbox" checked={safeArea}
+              onChange={event => setSafeArea(event.target.checked)} /> Show safe area in preview</label>
+            {layout.flip && <div className="badge-editor__face-switch" role="group" aria-label="Preview side">
+                {(['front', 'back'] as const).map(face => <button key={face} type="button"
+                  className={`badge-editor__face-button${visibleSide === face ? ' is-active' : ''}`}
+                  aria-pressed={visibleSide === face} onClick={() => setSide(face)}>
+                  <span>{face === 'front' ? 'Front' : 'Back'}</span>
+                </button>)}
+            </div>}
+          </div>
         </div>
         <div className="badge-stage">
           {previewable && <svg ref={canvas} viewBox={`0 0 ${layout.width} ${layout.height}`} fontFamily="Arial, sans-serif"
@@ -419,12 +405,13 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
       </div>
       <aside id="badge-editor-settings" className="badge-editor__inspector" aria-label="Badge settings" hidden={settingsCollapsed}>
         <div className="badge-settings-switch" role="group" aria-label="Badge settings view">
-          <button type="button" aria-pressed={settingsView === 'design'} onClick={() => setSettingsView('design')}>Design</button>
-          <button type="button" aria-pressed={settingsView === 'print'} onClick={() => setSettingsView('print')}>Print settings</button>
+          {([['layers', 'Layers'], ['appearance', 'Appearance'], ['print', 'Print settings']] as const).map(([view, label]) =>
+            <button key={view} type="button" aria-pressed={settingsView === view} aria-controls={`badge-settings-${view}`}
+              onClick={() => openSettings(view)}>{label}</button>)}
         </div>
-        <div className="badge-editor__settings-scroll">
-          <div className="badge-settings-panel" hidden={settingsView !== 'design'}>
-            <BadgeSettingsSection title="Selected layer" sectionRef={layerSettings} initiallyOpen={designSection === 'layer'}>
+        <div ref={settingsScroll} className="badge-editor__settings-scroll">
+          <div id="badge-settings-layers" className="badge-settings-panel" hidden={settingsView !== 'layers'}>
+            <div className="badge-editor__group badge-controls">
               {hasVisibleLayers ? <label>Layer
                 <select value={editSelected ? selected : ''} onChange={event => setSelected(event.target.value as EditorSelection)}>
                   {!editSelected && <option value="" disabled>Choose a layer</option>}
@@ -436,6 +423,16 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
                     <option key={index} value={`image:${index}`}>{logo.name}</option>)}
                 </select>
               </label> : <p>Add text or artwork to this side using the toolbar.</p>}
+              {editSelected && selected !== 'qr' && <div className="badge-actions">
+                <button type="button" className="badge-editor__tool-button badge-editor__tool-button--delete"
+                  disabled={toolsDisabled} onClick={removeSelected}>
+                  <span>{builtIn ? (position?.hidden ? 'Show layer' : 'Hide layer') : 'Delete layer'}</span>
+                </button>
+                {layerText && editableLayer && <button type="button" className="badge-editor__tool-button" aria-pressed={layerText.autoFit ?? false}
+                  onClick={() => updateLayer(editableLayer, { autoFit: !layerText.autoFit })}>
+                  <span className="badge-editor__tool-icon" aria-hidden="true">↕</span><span>Auto fit</span>
+                </button>}
+              </div>}
               {editSelected && layerRank >= 0 && layerPeers.length > 1 && <div className="badge-actions">
                 <button type="button" className="badge-editor__print-action" disabled={toolsDisabled || layerRank === layerPeers.length - 1}
                   onClick={() => moveSelected(1)}>Move layer forward</button>
@@ -456,7 +453,7 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
               </div>}
               {layerText && editableLayer && <>
                 <BadgeTextSettings layer={layerText} width={layout.width} ink={visibleSide === 'front' ? layout.ink : back.ink}
-                  onChange={patch => updateLayer(editableLayer, patch)} />
+                  onChange={patch => updateLayer(editableLayer, patch)} canHide={!!customText} />
                 {customText && <small>Use {'{{serial}}'} for the badge serial.</small>}
               </>}
               {editSelected && selected === 'qr' && <>
@@ -487,7 +484,26 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
                   <DimensionInput label="Image opacity (%)" min={0} max={100} value={Math.round((activeImage.opacity ?? 1) * 100)} onChange={opacity => updateLogo(imageIndex, { opacity: opacity / 100 })} />
                 </div>
               </fieldset>}
-            </BadgeSettingsSection>
+            </div>
+          </div>
+          <div id="badge-settings-appearance" className="badge-settings-panel" hidden={settingsView !== 'appearance'}>
+            {background && <BadgeSettingsSection title="Imported design">
+                <label className="badge-checkbox"><input type="checkbox" checked={background.mode === 'template'}
+                  onChange={event => {
+                    const mode = event.target.checked ? 'template' : 'overlay';
+                    updateBackground({ ...background, mode, ...badgeBackgroundRect[mode] });
+                  }} /> Use as full badge template</label>
+                <div className="badge-fields">
+                  {([['x', 'Left'], ['y', 'Top'], ['width', 'Width'], ['height', 'Height'], ['opacity', 'Opacity']] as const).map(([key, label]) =>
+                    <DimensionInput key={key} label={`Artwork ${label} (%)`}
+                      min={key === 'width' || key === 'height' ? 1 : 0} max={100}
+                      value={key === 'opacity' ? Math.round(background.opacity * 100) : background[key]}
+                      onChange={value => updateBackground({ ...background, [key]: key === 'opacity' ? value / 100 : value })} />
+                  )}
+                </div>
+                <button type="button" className="badge-editor__text-button" disabled={busy || uploading}
+                  onClick={() => updateBackground()}>Remove imported design</button>
+            </BadgeSettingsSection>}
             <BadgeSettingsSection title="Theme" initiallyOpen={false}>
               <div className="badge-editor__theme-grid">
                 {designThemes.map(theme => <button key={theme.id} type="button" aria-pressed={layout.themeId === theme.id}
@@ -516,28 +532,8 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
                 <label>Back background<input type="color" value={back.background} onChange={event => update({ back: { ...back, background: event.target.value } })} /></label>
               </div>
             </BadgeSettingsSection>}
-            {background && <BadgeSettingsSection title="Imported design" sectionRef={artworkSettings} initiallyOpen={designSection === 'artwork'}>
-
-                <label className="badge-checkbox"><input type="checkbox" checked={background.mode === 'template'}
-                  onChange={event => {
-                    const mode = event.target.checked ? 'template' : 'overlay';
-                    updateBackground({ ...background, mode, ...badgeBackgroundRect[mode] });
-                  }} /> Use as full badge template</label>
-                <div className="badge-fields">
-                  {([['x', 'Left'], ['y', 'Top'], ['width', 'Width'], ['height', 'Height'], ['opacity', 'Opacity']] as const).map(([key, label]) =>
-                    <DimensionInput key={key} label={`Artwork ${label} (%)`}
-                      min={key === 'width' || key === 'height' ? 1 : 0} max={100}
-                      value={key === 'opacity' ? Math.round(background.opacity * 100) : background[key]}
-                      onChange={value => updateBackground({ ...background, [key]: key === 'opacity' ? value / 100 : value })} />
-                  )}
-                </div>
-                <button type="button" className="badge-editor__text-button" disabled={busy || uploading}
-                  onClick={() => updateBackground()}>Remove imported design</button>
-            </BadgeSettingsSection>}
-            <label className="badge-preview-guide"><input type="checkbox" checked={safeArea}
-              onChange={event => setSafeArea(event.target.checked)} /> Show safe area in preview</label>
           </div>
-          <div className="badge-settings-panel" hidden={settingsView !== 'print'}>
+          <div id="badge-settings-print" className="badge-settings-panel" hidden={settingsView !== 'print'}>
             <BadgeSettingsSection title="Badge size and sides">
               <label>Print sides
                 <select value={layout.flip ? 'duplex' : 'front'} onChange={event => {

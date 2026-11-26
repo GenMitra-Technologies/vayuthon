@@ -2,8 +2,8 @@ import type { BadgePosition } from '../../../../../../shared/event-badges';
 import { designFonts } from './design-presets';
 import { DimensionInput } from './badge-dimension-input';
 
-export default function BadgeTextSettings({ layer, ink, width, onChange }: {
-  layer: BadgePosition; ink: string; width: number; onChange: (patch: Partial<BadgePosition>) => void;
+export default function BadgeTextSettings({ layer, ink, width, onChange, canHide }: {
+  layer: BadgePosition; ink: string; width: number; canHide: boolean; onChange: (patch: Partial<BadgePosition>) => void;
 }) {
   return <>
     <div className="badge-fields">
@@ -28,7 +28,7 @@ export default function BadgeTextSettings({ layer, ink, width, onChange }: {
       <div className="badge-editor__text-style">
         <label className="badge-checkbox"><input type="checkbox" checked={layer.bold !== false} onChange={event => onChange({ bold: event.target.checked })} /> Bold</label>
         <label className="badge-checkbox"><input type="checkbox" checked={layer.italic ?? false} onChange={event => onChange({ italic: event.target.checked })} /> Italic</label>
-        <label className="badge-checkbox"><input type="checkbox" checked={layer.hidden ?? false} onChange={event => onChange({ hidden: event.target.checked })} /> Hide layer</label>
+        {canHide && <label className="badge-checkbox"><input type="checkbox" checked={layer.hidden ?? false} onChange={event => onChange({ hidden: event.target.checked })} /> Hide layer</label>}
       </div>
     </details>
   </>;
