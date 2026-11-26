@@ -131,10 +131,8 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
       if (id) {
         const data = await request<{ batch: Batch & { layout: BadgeLayout }; cards: PrintableBadge[] }>(`/batches/${id}`);
         await printBadgeSheets(frame, data.batch.layout, data.cards, data.batch.name);
-        if (data.batch.layout.flip) setMessage({ text: `Use duplex printing and flip on the ${data.batch.layout.flip === 'long-edge' ? 'long' : 'short'} edge for this batch.` });
       } else {
         await printBadgeSheets(frame, layout, [sampleBadge], 'Event badge proof');
-        if (layout.flip) setMessage({ text: `Use duplex printing and flip on the ${layout.flip === 'long-edge' ? 'long' : 'short'} edge for this proof.` });
       }
     } catch (error) {
       frame.remove();
@@ -214,7 +212,7 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
     {tab === 'desk' ? <EventBadgeDesk apiBase={apiBase} token={token} admin /> : <>
       {load === 'loading' && <p role="status">Loading badge layouts and batches…</p>}
       {load === 'failed' && <button type="button" className="btn-builder-white" onClick={() => void refresh()}>Retry loading</button>}
-      {load === 'ready' && tab === 'versions' && <section className="dashboard-panel badge-controls" aria-labelledby="badge-saved-designs-title">
+      {load === 'ready' && tab === 'versions' && <section className="dashboard-panel badge-controls badge-saved-designs" aria-labelledby="badge-saved-designs-title">
         <h3 id="badge-saved-designs-title" className="dashboard-panel-title">Saved designs</h3>
         {versionLoad === 'loading' && <p role="status">Loading saved designs…</p>}
         {versionLoad === 'failed' && <div className="badge-actions">
@@ -232,16 +230,18 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
               </label>
             </div>
             <div className="badge-controls badge-design-library__preview">
-              <h4>{selectedVersion?.name ?? 'Default design'}</h4>
+              <h4>Design preview</h4>
               {matchingPreview?.error ? <div className="badge-actions">
                 <p role="alert">{matchingPreview.error}</p>
                 <button type="button" className="btn-builder-white" onClick={() => setPreviewRetry(attempt => attempt + 1)}>Retry preview</button>
               </div> : !previewLayout ? <p role="status">Loading design preview…</p> : <>
                 <BadgeDesignPreview layout={previewLayout} />
-                <p>{previewLayout.width} × {previewLayout.height} mm · {previewLayout.flip ? 'Front and back' : 'Front only'}</p>
-                <div className="badge-actions">
-                  <button type="button" className="btn-builder-white" disabled={busy} onClick={() => useVersion('design')}>Edit design</button>
-                  <button type="button" className="btn-builder-orange" disabled={busy} onClick={() => useVersion('batches')}>Use for print batch</button>
+                <div className="badge-design-library__preview-footer">
+                  <p>{previewLayout.width} × {previewLayout.height} mm · {previewLayout.flip ? 'Front and back' : 'Front only'}</p>
+                  <div className="badge-actions">
+                    <button type="button" className="btn-builder-white" disabled={busy} onClick={() => useVersion('design')}>Edit design</button>
+                    <button type="button" className="btn-builder-orange" disabled={busy} onClick={() => useVersion('batches')}>Use for print batch</button>
+                  </div>
                 </div>
               </>}
             </div>

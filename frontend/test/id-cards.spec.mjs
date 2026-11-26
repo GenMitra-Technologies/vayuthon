@@ -346,6 +346,7 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   expect(proof.loaded).toEqual([true, true, true, true, true]);
   expect(proof.markup).toContain('Welcome to Vayuthon');
   expect(proof.markup).toContain('Badge PREVIEW');
+  await expect(page.getByText(/Use duplex printing and flip/)).toHaveCount(0);
 
   await page.getByLabel('Duplex flip edge').selectOption('short-edge');
   await printTools.getByRole('button', { name: 'Print / Save PDF proof' }).click();
@@ -440,6 +441,32 @@ test('named badge designs can be saved, reloaded, and selected for a print batch
   await savedDesigns.click();
   await page.getByLabel('Saved version').selectOption(versions[0].id);
   await expect(page.getByRole('img', { name: 'Back badge preview' })).toBeVisible();
+  const designPreview = page.getByRole('group', { name: 'Saved design preview' });
+  const previewAlignment = async () => designPreview.evaluate(group => {
+    const [front, back] = [...group.querySelectorAll('figure')].map(card => card.getBoundingClientRect());
+    const panel = group.getBoundingClientRect();
+    const footer = group.nextElementSibling.getBoundingClientRect();
+    return {
+      widthDifference: Math.abs(back.width - front.width),
+      topDifference: Math.abs(back.top - front.top),
+      sideGap: back.left - front.right,
+      centerDifference: Math.abs((front.left - panel.left) - (panel.right - back.right)),
+      footerGap: footer.top - panel.bottom,
+    };
+  });
+  const desktopAlignment = await previewAlignment();
+  expect(desktopAlignment.widthDifference).toBeLessThan(1);
+  expect(desktopAlignment.topDifference).toBeLessThan(1);
+  expect(desktopAlignment.sideGap).toBeCloseTo(12);
+  expect(desktopAlignment.centerDifference).toBeLessThan(1);
+  expect(desktopAlignment.footerGap).toBeLessThan(16);
+  const desktopViewport = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileAlignment = await previewAlignment();
+  expect(mobileAlignment.topDifference).toBeLessThan(1);
+  expect(mobileAlignment.centerDifference).toBeLessThan(1);
+  await page.setViewportSize(desktopViewport);
+
   await expect(page.getByText('Current design: Welcome desk', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Edit design', exact: true }).click();
   await expect(page.getByText('80 × 100 mm', { exact: true })).toBeVisible();
