@@ -76,7 +76,7 @@ const standardLimit = requestLimit(100);
 const badgeDesignLimit = requestLimit(3700);
 app.use('*', (c, next) => {
   const uploadsArtwork = (c.req.method === 'PUT' && c.req.path === '/api/admin/badges/design')
-    || (c.req.method === 'POST' && c.req.path === '/api/admin/badges/batches');
+    || (c.req.method === 'POST' && (c.req.path === '/api/admin/badges/batches' || c.req.path === '/api/admin/badges/design-versions'));
   return (uploadsArtwork ? badgeDesignLimit : standardLimit)(c, next);
 });
 

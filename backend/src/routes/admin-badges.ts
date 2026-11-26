@@ -52,6 +52,7 @@ const layout = z.object({
   if (error) ctx.addIssue({ code: 'custom', message: error });
 });
 const batchInput = z.object({ id: uuid, name: z.string().trim().min(1).max(100), quantity: z.number().int().min(1).max(500), layout });
+const versionInput = z.object({ id: uuid, name: z.string().trim().min(1).max(100), layout });
 const expected = uuid.nullable();
 const change = z.discriminatedUnion('action', [
   z.object({ action: z.literal('assign'), expected, participant: uuid }),
@@ -109,6 +110,39 @@ adminBadgesRouter.put('/design', async (c) => {
   });
   if (error) return c.json({ success: false, error: 'Could not save badge design.' }, 500);
   return c.json({ success: true });
+});
+
+const versionSummary = 'id,name,created_at';
+
+adminBadgesRouter.get('/design-versions', async (c) => {
+  const { data, error } = await database(c.env).from('event_badge_design_versions').select(versionSummary)
+    .eq('edition_slug', c.env.EDITION_SLUG || '2026')
+    .order('created_at', { ascending: false }).order('id', { ascending: false });
+  if (error) return c.json({ success: false, error: 'Could not load saved designs.' }, 500);
+  return c.json({ success: true, versions: data });
+});
+
+adminBadgesRouter.post('/design-versions', async (c) => {
+  const input = versionInput.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ success: false, error: input.error.issues[0].message }, 400);
+  const { id, name, layout } = input.data;
+  const edition = c.env.EDITION_SLUG || '2026';
+  const { data, error } = await database(c.env).rpc('create_event_badge_design_version', {
+    p_id: id, p_edition: edition, p_name: name, p_layout: layout,
+  }).single();
+  if (error?.code === '23505') return c.json({ success: false, error: 'This design request ID belongs to a different version.' }, 409);
+  if (error) return c.json({ success: false, error: 'Could not save the design version.' }, 500);
+  return c.json({ success: true, version: data }, 201);
+});
+
+adminBadgesRouter.get('/design-versions/:id', async (c) => {
+  const id = uuid.safeParse(c.req.param('id'));
+  if (!id.success) return c.json({ success: false, error: 'Invalid design version ID.' }, 400);
+  const { data, error } = await database(c.env).from('event_badge_design_versions').select(`${versionSummary},layout`)
+    .eq('edition_slug', c.env.EDITION_SLUG || '2026').eq('id', id.data).maybeSingle();
+  if (error) return c.json({ success: false, error: 'Could not load the saved design.' }, 500);
+  if (!data) return c.json({ success: false, error: 'Design version not found.' }, 404);
+  return c.json({ success: true, version: data });
 });
 
 adminBadgesRouter.post('/batches', async (c) => {

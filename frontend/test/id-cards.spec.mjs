@@ -320,3 +320,79 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
   await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue('Previously saved message');
 
 });
+
+test('named badge designs can be saved, reloaded, and selected for a print batch', async ({ page }) => {
+  const versions = [];
+  let batch;
+  const summary = ({ id, name, created_at }) => ({ id, name, created_at });
+  await page.addInitScript(user => {
+    localStorage.setItem('vayuthon_token', 'badge-test-session');
+    localStorage.setItem('vayuthon_user', JSON.stringify(user));
+  }, user);
+  await page.route('**/*', route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const { pathname } = url;
+    const reply = (data = {}) => route.fulfill({ json: { success: true, ...data } });
+    if (!pathname.startsWith('/api/')) return url.origin === origin ? route.continue() : route.abort();
+    if (pathname === '/api/auth/me') return reply({ user });
+    if (pathname === '/api/admin/badges') return reply({ layout: null, batches: batch ? [batch] : [] });
+    if (pathname.endsWith('/design-versions')) {
+      if (request.method() === 'GET') return reply({ versions: versions.map(summary) });
+      const version = { ...request.postDataJSON(), created_at: '2026-11-26T03:30:00Z' };
+      versions.unshift(version);
+      return reply({ version: summary(version) });
+    }
+    if (pathname.includes('/design-versions/')) {
+      return reply({ version: versions.find(version => pathname.endsWith(version.id)) });
+    }
+    if (pathname.endsWith('/batches')) {
+      batch = request.postDataJSON();
+      return reply();
+    }
+    if (pathname.includes('/batches/')) return reply({ batch });
+    return reply();
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/badges`);
+  const savedDesigns = page.getByRole('button', { name: 'Saved designs', exact: true });
+  const editor = page.getByRole('button', { name: 'Badge editor', exact: true });
+  const batches = page.getByRole('button', { name: 'Print batches', exact: true });
+  await savedDesigns.click();
+  await expect(savedDesigns).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Saved designs' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Generate blank badges' })).toHaveCount(0);
+  await page.getByLabel('Version name').fill('Welcome desk');
+  await page.getByRole('button', { name: 'Save as new version' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved design version “Welcome desk”.' })).toBeVisible();
+
+  await editor.click();
+  await page.getByRole('button', { name: 'Print settings', exact: true }).click();
+  await page.getByLabel('Badge width (mm)').fill('80');
+  await savedDesigns.click();
+  await page.getByLabel('Version name').fill('Workshop');
+  await page.getByRole('button', { name: 'Save as new version' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved design version “Workshop”.' })).toBeVisible();
+  expect(versions.map(version => [version.name, version.layout.width])).toEqual([['Workshop', 80], ['Welcome desk', 70]]);
+
+  await page.reload();
+  await savedDesigns.click();
+  await page.getByLabel('Saved version').selectOption(versions[1].id);
+  await page.getByRole('button', { name: 'Use design' }).click();
+  await expect(page.getByText('Current design: Welcome desk', { exact: true })).toBeVisible();
+  await batches.click();
+  await expect(page.getByText('Design: Welcome desk', { exact: true })).toBeVisible();
+  await page.getByLabel('Batch name').fill('First print run');
+  await page.getByLabel('Quantity').fill('2');
+  await page.getByRole('button', { name: 'Generate batch' }).click();
+  await expect(page.getByText('Generated 2 blank cards for First print run.')).toBeVisible();
+  expect(batch.layout.width).toBe(70);
+
+  await savedDesigns.click();
+  await page.getByLabel('Saved version').selectOption(versions[0].id);
+  await page.getByRole('button', { name: 'Use design' }).click();
+  await expect(page.getByText('Current design: Workshop', { exact: true })).toBeVisible();
+  await batches.click();
+  await expect(page.getByText('Design: Workshop', { exact: true })).toBeVisible();
+  expect(batch.layout.width).toBe(70);
+});
