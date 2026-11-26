@@ -87,7 +87,7 @@ function AccommodationDetails({ request }: { request: AccommodationRequest }) {
   if (!details) return null;
 
   return (
-    <dl className="dash-detail-grid">
+    <dl className="accommodation-details">
       <div><dt>Members needing accommodation</dt><dd>{details.members.map(({ name }) => name).join(', ')}</dd></div>
       <div><dt>On-site contact</dt><dd>{details.contactName}{request.contact_phone && <> · <a href={`tel:${request.contact_phone}`}>{request.contact_phone}</a></>}</dd></div>
       {details.arrivalWindow && <div><dt>Expected arrival</dt><dd>{accommodationArrivalWindows[details.arrivalWindow]} IST</dd></div>}
@@ -146,59 +146,80 @@ export function SquadAccommodation({ apiBase, token }: Props) {
   }
 
   return (
-    <section className="dashboard-panel" aria-labelledby="squad-accommodation-title">
+    <section className="dashboard-panel accommodation-panel" aria-labelledby="squad-accommodation-title">
       <h2 id="squad-accommodation-title" className="dashboard-panel-title">Accommodation</h2>
       <p className="dashboard-panel-copy">Outstation participants can submit one request per paid squad.</p>
       {error && <p role="alert" className="dashboard-alert">{error}</p>}
       {!state && !error && <p role="status">Checking accommodation eligibility…</p>}
       {state?.request ? (
         <>
-          <p role="status"><strong>{statusLabels[state.request.status]}</strong> · {state.request.places} place(s) · {state.request.origin}</p>
+          <p className="accommodation-status" role="status">
+            <strong>{statusLabels[state.request.status]}</strong>
+            <span>{state.request.places} {state.request.places === 1 ? 'place' : 'places'} · {state.request.origin}</span>
+          </p>
           <AccommodationDetails request={state.request} />
         </>
       ) : state && !state.eligible ? (
         <p>Complete your squad payment to request accommodation.</p>
       ) : state?.eligible && state.roster.length > 0 && (
-        <form className="dashboard-form" onSubmit={submit}>
-          <label className="dashboard-field">
-            <span>City travelling from</span>
-            <input className="dashboard-control" value={origin} onChange={(event) => setOrigin(event.target.value)} maxLength={120} required />
-          </label>
-          <fieldset className="dashboard-field">
-            <legend>Members needing accommodation</legend>
-            {state.roster.map((member) => (
-              <label key={member.id}>
-                <input type="checkbox" checked={memberIds.includes(member.id)} onChange={(event) => {
-                  const checked = event.target.checked;
-                  setMemberIds((current) => checked ? [...current, member.id] : current.filter((id) => id !== member.id));
-                }} />{' '}{member.name}
+        <form className="accommodation-form" onSubmit={submit}>
+          <div className="accommodation-layout">
+            <fieldset className="accommodation-roster">
+              <legend>Members needing accommodation</legend>
+              <p className="accommodation-help">Select everyone in your squad who needs a place to stay.</p>
+              <div className="accommodation-roster-list">
+                {state.roster.map((member) => (
+                  <label className="accommodation-member" key={member.id}>
+                    <input type="checkbox" checked={memberIds.includes(member.id)} onChange={(event) => {
+                      const checked = event.target.checked;
+                      setMemberIds((current) => checked ? [...current, member.id] : current.filter((id) => id !== member.id));
+                    }} />
+                    <span>{member.name}</span>
+                    {member.isCaptain && <small aria-hidden="true">Captain</small>}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <div className="accommodation-travel">
+              <h3>Travel and contact</h3>
+              <label className="dashboard-field">
+                <span>City travelling from</span>
+                <input className="dashboard-control" value={origin} onChange={(event) => setOrigin(event.target.value)}
+                  maxLength={120} placeholder="e.g. Hyderabad" required />
               </label>
-            ))}
-            <p aria-live="polite">{memberIds.length} {memberIds.length === 1 ? 'place' : 'places'} requested</p>
-          </fieldset>
-          <label className="dashboard-field">
-            <span>Expected arrival time (IST, optional)</span>
-            <select className="dashboard-control" value={arrivalWindow} onChange={(event) => setArrivalWindow(event.target.value)}>
-              <option value="">Select a time window</option>
-              {Object.entries(accommodationArrivalWindows).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-          <label className="dashboard-field">
-            <span>Accessibility or rooming needs (optional)</span>
-            <textarea className="dashboard-control" value={needs} onChange={(event) => setNeeds(event.target.value)}
-              maxLength={500} placeholder="Describe the arrangements you need without sharing medical details." />
-          </label>
-          <label className="dashboard-field">
-            <span>On-site contact</span>
-            <select className="dashboard-control" value={contactId} onChange={(event) => setContactId(event.target.value)} required>
-              <option value="" disabled>Select a squad member</option>
-              {state.roster.map((member) => (
-                <option key={member.id} value={member.id}>{member.name}{member.isCaptain ? ' (captain)' : ''}</option>
-              ))}
-            </select>
-            <small>Organizers will use this member’s registered phone number.</small>
-          </label>
-          <div className="dashboard-form-actions">
+              <label className="dashboard-field">
+                <span>On-site contact</span>
+                <select className="dashboard-control" value={contactId} onChange={(event) => setContactId(event.target.value)}
+                  aria-describedby="accommodation-contact-help" required>
+                  <option value="" disabled>Select a squad member</option>
+                  {state.roster.map((member) => (
+                    <option key={member.id} value={member.id}>{member.name}{member.isCaptain ? ' (captain)' : ''}</option>
+                  ))}
+                </select>
+              </label>
+              <p className="accommodation-help" id="accommodation-contact-help">Organizers will use this member’s registered phone number.</p>
+            </div>
+          </div>
+
+          <div className="accommodation-optional">
+            <label className="dashboard-field">
+              <span>Expected arrival time (IST) <em>Optional</em></span>
+              <select className="dashboard-control" value={arrivalWindow} onChange={(event) => setArrivalWindow(event.target.value)}>
+                <option value="">Select a time window</option>
+                {Object.entries(accommodationArrivalWindows).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label className="dashboard-field">
+              <span>Accessibility or rooming needs <em>Optional</em></span>
+              <textarea className="dashboard-control" value={needs} onChange={(event) => setNeeds(event.target.value)}
+                maxLength={500} rows={3} placeholder="Describe any arrangements you need." aria-describedby="accommodation-needs-help" />
+              <small className="accommodation-help" id="accommodation-needs-help">Please leave out medical details.</small>
+            </label>
+          </div>
+
+          <div className="accommodation-submit">
+            <p aria-live="polite"><strong>{memberIds.length}</strong> {memberIds.length === 1 ? 'place' : 'places'} requested</p>
             <button type="submit" className="btn-builder-orange" disabled={saving || !origin.trim() || !memberIds.length || !contactId}>
               {saving ? 'Submitting…' : 'Request accommodation'}
             </button>

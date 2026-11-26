@@ -53,7 +53,15 @@ test('squad accommodation form and admin review show the same request status', a
 
   eligible = true;
   await page.reload();
-  await squad.getByLabel('City travelling from').fill('Hyderabad');
+  const rosterGroup = squad.getByRole('group', { name: 'Members needing accommodation' });
+  const city = squad.getByLabel('City travelling from');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect((await city.boundingBox()).x).toBeGreaterThan((await rosterGroup.boundingBox()).x);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileRoster = await rosterGroup.boundingBox();
+  expect((await city.boundingBox()).y).toBeGreaterThan(mobileRoster.y + mobileRoster.height);
+  expect(await squad.evaluate((panel) => panel.scrollWidth)).toBeLessThanOrEqual(await squad.evaluate((panel) => panel.clientWidth));
+  await city.fill('Hyderabad');
   await squad.getByRole('checkbox', { name: 'Travelling teammate' }).check();
   await expect(squad.getByText('1 place requested')).toBeVisible();
   await expect(squad.getByLabel('On-site contact')).toHaveValue('roster-captain');
