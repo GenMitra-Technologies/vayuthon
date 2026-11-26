@@ -363,7 +363,7 @@ test('badge editor saves event and sponsor artwork and mirrors the back for dupl
 test('named badge designs can be saved, reloaded, and selected for a print batch', async ({ page }) => {
   const versions = [];
   let batch;
-  const summary = ({ id, name, created_at }) => ({ id, name, created_at });
+  const summary = ({ id, name, created_at, revision }) => ({ id, name, created_at, revision });
   await page.addInitScript(user => {
     localStorage.setItem('vayuthon_token', 'badge-test-session');
     localStorage.setItem('vayuthon_user', JSON.stringify(user));
@@ -378,12 +378,20 @@ test('named badge designs can be saved, reloaded, and selected for a print batch
     if (pathname === '/api/admin/badges') return reply({ layout: null, batches: batch ? [batch] : [] });
     if (pathname.endsWith('/design-versions')) {
       if (request.method() === 'GET') return reply({ versions: versions.map(summary) });
-      const version = { ...request.postDataJSON(), created_at: '2026-11-26T03:30:00Z' };
+      const version = { ...request.postDataJSON(), created_at: '2026-11-26T03:30:00Z', revision: 1 };
       versions.unshift(version);
       return reply({ version: summary(version) });
     }
     if (pathname.includes('/design-versions/')) {
-      return reply({ version: versions.find(version => pathname.endsWith(version.id)) });
+      const version = versions.find(item => pathname.endsWith(item.id));
+      if (request.method() === 'PUT') {
+        const { revision, layout } = request.postDataJSON();
+        expect(revision).toBe(version.revision);
+        version.layout = layout;
+        version.revision++;
+        return reply({ version: summary(version) });
+      }
+      return reply({ version });
     }
     if (pathname.endsWith('/batches')) {
       batch = request.postDataJSON();
@@ -396,7 +404,6 @@ test('named badge designs can be saved, reloaded, and selected for a print batch
   await page.goto(`${origin}/dashboard/#admin/badges`);
   const savedDesigns = page.getByRole('button', { name: 'Saved designs', exact: true });
   const editor = page.getByRole('button', { name: 'Badge editor', exact: true });
-  const batches = page.getByRole('button', { name: 'Print batches', exact: true });
   await savedDesigns.click();
   await expect(savedDesigns).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { name: 'Saved designs' })).toBeVisible();
@@ -408,7 +415,9 @@ test('named badge designs can be saved, reloaded, and selected for a print batch
   await editor.click();
   await page.getByRole('button', { name: 'Print settings', exact: true }).click();
   await page.getByLabel('Badge width (mm)').fill('80');
-  await savedDesigns.click();
+  await page.getByLabel('Print sides').selectOption('duplex');
+  await page.getByRole('button', { name: 'Save as version', exact: true }).click();
+  await expect(page.getByText('Current design: Welcome desk · Unsaved edits', { exact: true })).toBeVisible();
   await page.getByLabel('Version name').fill('Workshop');
   await page.getByRole('button', { name: 'Save as new version' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved design version “Workshop”.' })).toBeVisible();
@@ -417,9 +426,10 @@ test('named badge designs can be saved, reloaded, and selected for a print batch
   await page.reload();
   await savedDesigns.click();
   await page.getByLabel('Saved version').selectOption(versions[1].id);
-  await page.getByRole('button', { name: 'Use design' }).click();
-  await expect(page.getByText('Current design: Welcome desk', { exact: true })).toBeVisible();
-  await batches.click();
+  await expect(page.getByRole('img', { name: 'Front badge preview' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Back badge preview' })).toHaveCount(0);
+  await expect(page.getByText('Current design: Default', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Use for print batch' }).click();
   await expect(page.getByText('Design: Welcome desk', { exact: true })).toBeVisible();
   await page.getByLabel('Batch name').fill('First print run');
   await page.getByLabel('Quantity').fill('2');
@@ -429,9 +439,20 @@ test('named badge designs can be saved, reloaded, and selected for a print batch
 
   await savedDesigns.click();
   await page.getByLabel('Saved version').selectOption(versions[0].id);
-  await page.getByRole('button', { name: 'Use design' }).click();
-  await expect(page.getByText('Current design: Workshop', { exact: true })).toBeVisible();
-  await batches.click();
-  await expect(page.getByText('Design: Workshop', { exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Back badge preview' })).toBeVisible();
+  await expect(page.getByText('Current design: Welcome desk', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit design', exact: true }).click();
+  await expect(page.getByText('80 × 100 mm', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Print settings', exact: true }).click();
+  await page.getByLabel('Badge width (mm)').fill('90');
+  await page.getByRole('button', { name: 'Save design', exact: true }).click();
+  await expect(page.getByText('Updated saved design “Workshop”.')).toBeVisible();
+  expect(versions).toHaveLength(2);
+  expect(versions[0]).toMatchObject({ name: 'Workshop', revision: 2, layout: { width: 90 } });
+
+  await page.reload();
+  await savedDesigns.click();
+  await page.getByLabel('Saved version').selectOption(versions[0].id);
+  await expect(page.getByText('90 × 100 mm · Front and back', { exact: true })).toBeVisible();
   expect(batch.layout.width).toBe(70);
 });

@@ -46,8 +46,8 @@ function BadgeSettingsSection({ title, children, initiallyOpen = true }: {
   </details>;
 }
 
-export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }: {
-  layout: BadgeLayout; onChange: (layout: BadgeLayout) => void; onSave: () => void; onPrint: () => void; busy: boolean;
+export default function BadgeEditor({ layout, designName, onChange, onSave, onSaveVersion, onPrint, busy }: {
+  layout: BadgeLayout; designName?: string; onChange: (layout: BadgeLayout) => void; onSave: () => void; onSaveVersion: () => void; onPrint: () => void; busy: boolean;
 }) {
   const [customCard, setCustomCard] = useState(false);
   const [customPaper, setCustomPaper] = useState(false);
@@ -329,9 +329,10 @@ export default function BadgeEditor({ layout, onChange, onSave, onPrint, busy }:
       }
     }}>
     <header className="badge-editor__header">
-      <h3 className="dashboard-panel-title">Badge design</h3>
+      <h3 className="dashboard-panel-title">{designName ?? 'Badge design'}</h3>
       <div className="badge-editor__header-actions">
         <div role="group" aria-label="Print proof"><button type="button" className="btn-builder-white" disabled={toolsDisabled || !!error} onClick={onPrint}>Print / Save PDF proof</button></div>
+        <button type="button" className="btn-builder-white" disabled={toolsDisabled || Boolean(error)} onClick={onSaveVersion}>Save as version</button>
         <button className="btn-builder-orange" disabled={toolsDisabled || Boolean(error)}>Save design</button>
       </div>
     </header>

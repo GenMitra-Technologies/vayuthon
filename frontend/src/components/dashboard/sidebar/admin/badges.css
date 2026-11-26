@@ -468,3 +468,69 @@
     padding-inline-end: 0;
   }
 }
+
+.badge-design-library {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas: "picker preview" "save preview";
+  gap: 20px;
+  align-items: start;
+}
+
+.badge-design-library__picker {
+  grid-area: picker;
+}
+
+.badge-design-library__save {
+  grid-area: save;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-light);
+}
+
+.badge-design-library__preview {
+  grid-area: preview;
+  min-width: 0;
+}
+
+.badge-design-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  gap: 10px;
+}
+
+.badge-design-preview figure {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.badge-design-preview figcaption {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.badge-design-preview__stage {
+  display: grid;
+  place-items: center;
+  min-height: 140px;
+  padding: 10px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: var(--bg-canvas);
+}
+
+.badge-design-preview__stage svg {
+  display: block;
+  height: auto;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgb(11 15 25 / 15%);
+}
+
+@media (max-width: 720px) {
+  .badge-design-library {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "picker" "preview" "save";
+  }
+}

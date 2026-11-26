@@ -4,21 +4,24 @@ import {
 } from '../../../../../../shared/event-badges';
 import { formatDateTimeIST } from '../../../../utils/timezone';
 import EventBadgeDesk, { useBadgeRequest } from '../EventBadgeDesk';
+import BadgeDesignPreview from './BadgeDesignPreview';
 import BadgeEditor from './BadgeEditor';
 import { prepareBadgePrintFrame, printBadgeSheets, sampleBadge, type PrintableBadge } from './badge-print';
 import './badges.css';
 
-type DesignVersion = { id: string; name: string; created_at: string };
+type DesignVersion = { id: string; name: string; created_at: string; revision: number };
+type PreviewDesign = DesignVersion & { layout: BadgeLayout };
+type VersionPreview = { id: string; version?: PreviewDesign; error?: string };
 type Batch = { id: string; name: string; quantity: number; created_at: string; flip?: BadgeFlip | null };
 export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; token: string }) {
   const [tab, setTab] = useState<'batches' | 'design' | 'versions' | 'desk'>('batches');
   const [layout, setLayout] = useState(defaultBadgeLayout);
   const [defaultLayout, setDefaultLayout] = useState(defaultBadgeLayout);
-  const latestLayout = useRef(layout);
-  latestLayout.current = layout;
   const [versions, setVersions] = useState<DesignVersion[]>([]);
   const [versionLoad, setVersionLoad] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [selectedVersionId, setSelectedVersionId] = useState('');
+  const [selectedVersionId, setSelectedVersionId] = useState('default');
+  const [versionPreview, setVersionPreview] = useState<VersionPreview>();
+  const [previewRetry, setPreviewRetry] = useState(0);
   const [activeVersion, setActiveVersion] = useState<DesignVersion>();
   const [versionName, setVersionName] = useState('');
   const [editorRevision, setEditorRevision] = useState(0);
@@ -74,6 +77,27 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
     return () => controller.abort();
   }, [refresh, refreshVersions]);
 
+  useEffect(() => {
+    if (tab !== 'versions' || selectedVersionId === 'default') return;
+    const controller = new AbortController();
+    setVersionPreview(undefined);
+    const loadPreview = async () => {
+      try {
+        const { version } = await request<{ version: PreviewDesign }>(
+          `/design-versions/${selectedVersionId}`, { signal: controller.signal },
+        );
+        if (!controller.signal.aborted) setVersionPreview({ id: selectedVersionId, version });
+      } catch (error) {
+        if (!controller.signal.aborted) setVersionPreview({
+          id: selectedVersionId,
+          error: error instanceof Error ? error.message : 'Could not load the saved design preview.',
+        });
+      }
+    };
+    void loadPreview();
+    return () => controller.abort();
+  }, [tab, selectedVersionId, previewRetry, request]);
+
   const run = async (task: () => Promise<void>) => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -118,6 +142,18 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
     }
   });
   const save = () => run(async () => {
+    if (activeVersion) {
+      const { version } = await request<{ version: DesignVersion }>(`/design-versions/${activeVersion.id}`, {
+        method: 'PUT', body: JSON.stringify({ revision: activeVersion.revision, layout }),
+      });
+      setActiveVersion(version);
+      setSavedLayout(layout);
+      setVersions(previous => previous.map(item => item.id === version.id ? version : item));
+      setVersionPreview({ id: version.id, version: { ...version, layout } });
+      setSelectedVersionId(version.id);
+      setMessage({ text: `Updated saved design “${version.name}”.` });
+      return;
+    }
     await request('/design', { method: 'PUT', body: JSON.stringify(layout) });
     setSavedLayout(layout);
     setDefaultLayout(layout);
@@ -143,19 +179,25 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
     setMessage({ text: `Saved design version “${version.name}”.` });
   });
 
-  const useVersion = () => run(async () => {
-    const isDefault = selectedVersionId === 'default';
-    const result = isDefault ? undefined : await request<{ version: DesignVersion & { layout: BadgeLayout } }>(
-      `/design-versions/${selectedVersionId}`,
-    );
-    if (latestLayout.current !== savedLayout && !window.confirm('Replace the current unsaved edits with this saved design?')) return;
-    const loaded = result?.version.layout ?? defaultLayout;
-    setLayout(loaded);
-    setSavedLayout(loaded);
-    setActiveVersion(result?.version);
-    setEditorRevision(previous => previous + 1);
-    setMessage({ text: result ? `Loaded “${result.version.name}”.` : 'Loaded the default design.' });
-  });
+  const selectedVersion = versions.find(version => version.id === selectedVersionId);
+  const matchingPreview = versionPreview?.id === selectedVersionId ? versionPreview : undefined;
+  const previewLayout = selectedVersionId === 'default' ? defaultLayout : matchingPreview?.version?.layout;
+
+  const useVersion = (destination: 'design' | 'batches') => {
+    if (busy || !previewLayout) return;
+    const previewVersion = matchingPreview?.version;
+    const alreadyActive = (activeVersion?.id ?? 'default') === selectedVersionId
+      && activeVersion?.revision === previewVersion?.revision && layout === savedLayout;
+    if (!alreadyActive) {
+      if (layout !== savedLayout && !window.confirm('Replace the current unsaved edits with this saved design?')) return;
+      setLayout(previewLayout);
+      setSavedLayout(previewLayout);
+      setActiveVersion(previewVersion);
+      setEditorRevision(previous => previous + 1);
+    }
+    setTab(destination);
+    setMessage({ text: `Using “${selectedVersion?.name ?? 'Default design'}”.` });
+  };
 
   const layoutError = badgeLayoutError(layout);
   const sheet = badgeSheet(layout);
@@ -180,26 +222,43 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
           <button type="button" className="btn-builder-white" onClick={() => void refreshVersions()}>Retry saved designs</button>
         </div>}
         {versionLoad === 'ready' && <>
-          <div className="badge-actions">
-            <label>Saved version
-              <select value={selectedVersionId} disabled={busy} onChange={event => setSelectedVersionId(event.target.value)}>
-                <option value="">Choose a saved design</option>
-                <option value="default">Default design</option>
-                {versions.map(version => <option key={version.id} value={version.id}>{version.name} · {formatDateTimeIST(version.created_at)}</option>)}
-              </select>
-            </label>
-            <button type="button" className="btn-builder-white" disabled={busy || !selectedVersionId
-              || (selectedVersionId === (activeVersion?.id ?? 'default') && layout === savedLayout)} onClick={useVersion}>Use design</button>
+          <div className="badge-design-library">
+            <div className="badge-controls badge-design-library__picker">
+              <label>Saved version
+                <select value={selectedVersionId} disabled={busy} onChange={event => setSelectedVersionId(event.target.value)}>
+                  <option value="default">Default design</option>
+                  {versions.map(version => <option key={version.id} value={version.id}>{version.name} · {formatDateTimeIST(version.created_at)}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="badge-controls badge-design-library__preview">
+              <h4>{selectedVersion?.name ?? 'Default design'}</h4>
+              {matchingPreview?.error ? <div className="badge-actions">
+                <p role="alert">{matchingPreview.error}</p>
+                <button type="button" className="btn-builder-white" onClick={() => setPreviewRetry(attempt => attempt + 1)}>Retry preview</button>
+              </div> : !previewLayout ? <p role="status">Loading design preview…</p> : <>
+                <BadgeDesignPreview layout={previewLayout} />
+                <p>{previewLayout.width} × {previewLayout.height} mm · {previewLayout.flip ? 'Front and back' : 'Front only'}</p>
+                <div className="badge-actions">
+                  <button type="button" className="btn-builder-white" disabled={busy} onClick={() => useVersion('design')}>Edit design</button>
+                  <button type="button" className="btn-builder-orange" disabled={busy} onClick={() => useVersion('batches')}>Use for print batch</button>
+                </div>
+              </>}
+            </div>
+            <form className="badge-controls badge-design-library__save" aria-label="Save a copy of the current design"
+              onSubmit={event => { event.preventDefault(); void saveVersion(); }}>
+              <h4>Save current design as a version</h4>
+              <p>Current design: {activeVersion?.name ?? 'Default'}{layout !== savedLayout ? ' · Unsaved edits' : ''}</p>
+              <label>Version name<input required maxLength={100} value={versionName} disabled={busy} onChange={event => setVersionName(event.target.value)} /></label>
+              <div className="badge-actions">
+                <button className="btn-builder-white" disabled={busy || !versionName.trim() || Boolean(layoutError)}>Save as new version</button>
+              </div>
+              {layoutError && <p role="status">{layoutError}</p>}
+            </form>
           </div>
-          <form className="badge-actions" onSubmit={event => { event.preventDefault(); void saveVersion(); }}>
-            <label>Version name<input required maxLength={100} value={versionName} disabled={busy} onChange={event => setVersionName(event.target.value)} /></label>
-            <button className="btn-builder-white" disabled={busy || !versionName.trim() || Boolean(layoutError)}>Save as new version</button>
-          </form>
-          {layoutError && <p role="status">{layoutError}</p>}
-          <p>Current design: {activeVersion?.name ?? 'Default'}{layout !== savedLayout ? ' · Unsaved edits' : ''}</p>
         </>}
       </section>}
-      {load === 'ready' && tab === 'design' && <BadgeEditor key={editorRevision} layout={layout} onChange={setLayout} onSave={() => void save()} onPrint={() => void print()} busy={busy} />}
+      {load === 'ready' && tab === 'design' && <BadgeEditor key={editorRevision} layout={layout} designName={activeVersion?.name} onChange={setLayout} onSave={() => void save()} onSaveVersion={() => { setTab('versions'); setMessage(undefined); }} onPrint={() => void print()} busy={busy} />}
       {load === 'ready' && tab === 'batches' && <>
         <form className="dashboard-panel badge-controls" onSubmit={event => { event.preventDefault(); void generate(); }}>
           <h3 className="dashboard-panel-title">Generate blank badges</h3>
