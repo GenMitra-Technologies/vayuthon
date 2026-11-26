@@ -505,6 +505,7 @@ test('GET /api/admin/export/sponsor-talent/csv respects DPDP consent and exports
         email: 'optin.builder@domain.org',
         password: 'Password123!',
         fullName: 'Consenting Builder',
+        phone: '9876543210',
         consents: { ...requiredConsents, career_opportunities: true },
         linkedinUrl: 'https://linkedin.com/in/consenting-builder',
         githubUrl: 'https://github.com/consenting-builder',
@@ -523,7 +524,7 @@ test('GET /api/admin/export/sponsor-talent/csv respects DPDP consent and exports
       body: JSON.stringify({
         email: 'private.builder@domain.org',
         password: 'Password123!',
-        fullName: 'Private Builder', consents: requiredConsents,
+        fullName: 'Private Builder', phone: '9876543210', consents: requiredConsents,
         shareWithSponsors: false,
       }),
     },

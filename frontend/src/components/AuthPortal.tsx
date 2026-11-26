@@ -182,13 +182,11 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
       return;
     }
 
-    if (phone.trim()) {
-      const phoneRes = validateIndianPhone(phone, 'Phone Number');
-      if (!phoneRes.valid) {
-        setErrorMsg(phoneRes.error || 'Invalid Indian phone number.');
-        setLoading(false);
-        return;
-      }
+    const phoneRes = validateIndianPhone(phone, 'Mobile Number');
+    if (!phoneRes.valid) {
+      setErrorMsg(phoneRes.error || 'Invalid Indian mobile number.');
+      setLoading(false);
+      return;
     }
 
     if (linkedinUrl.trim()) {
@@ -230,7 +228,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
           email: email.trim(),
           password,
           fullName: fullName.trim(),
-          phone: phone.trim() || undefined,
+          phone: phone.trim(),
           role,
           consents: allChoices(modalChoices),
           linkedinUrl: linkedinUrl.trim() || undefined,

@@ -38,12 +38,31 @@ app.route('/api/coordinator', coordinatorRouter);
 app.route('/api/onboarder', onboarderRouter);
 app.route('/api/admin', adminRouter);
 
+test('Public signup rejects missing and invalid mobile numbers', async () => {
+  for (const phone of [undefined, '', '987654321', '5876543210', '98765abcde']) {
+    const response = await app.request('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'mobile-validation@example.com',
+        password: 'public-user-password',
+        fullName: 'Public User',
+        consents: requiredConsents,
+        phone,
+      }),
+    }, mockEnv);
+    assert.equal(response.status, 400);
+    const payload = await response.json();
+    assert.deepEqual(payload.details.map(({ field }) => field), ['phone']);
+  }
+});
+
 test('Public Auth signup cannot create an ambassador-access session', async () => {
   const email = `public_role_${Date.now()}@example.com`;
   const response = await app.request('/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password: 'public-user-password', fullName: 'Public User', consents: requiredConsents, role: 'admin' }),
+    body: JSON.stringify({ email, password: 'public-user-password', fullName: 'Public User', phone: '9876543210', consents: requiredConsents, role: 'admin' }),
   }, mockEnv);
   assert.equal(response.status, 201);
   const payload = await response.json();
@@ -88,7 +107,7 @@ test('Auth: Duplicate registration is rejected with 409 Conflict', async () => {
       body: JSON.stringify({
         email,
         password: 'password123',
-        fullName: 'First Register', consents: requiredConsents,
+        fullName: 'First Register', phone: '9876543210', consents: requiredConsents,
         role: 'participant',
       }),
     },
@@ -103,7 +122,7 @@ test('Auth: Duplicate registration is rejected with 409 Conflict', async () => {
       body: JSON.stringify({
         email,
         password: 'password123',
-        fullName: 'Second Register', consents: requiredConsents,
+        fullName: 'Second Register', phone: '9876543210', consents: requiredConsents,
         role: 'participant',
       }),
     },
@@ -125,7 +144,7 @@ test('Auth: Login with valid public-registration credentials succeeds as partici
       body: JSON.stringify({
         email,
         password: 'securePassword123',
-        fullName: 'Login Tester', consents: requiredConsents,
+        fullName: 'Login Tester', phone: '9876543210', consents: requiredConsents,
         // Public sign-up intentionally cannot create a staff account.
         role: 'judge',
       }),
@@ -163,7 +182,7 @@ test('Auth: Login with incorrect password returns 401 Unauthorized', async () =>
       body: JSON.stringify({
         email,
         password: 'correctPassword123',
-        fullName: 'Password Tester', consents: requiredConsents,
+        fullName: 'Password Tester', phone: '9876543210', consents: requiredConsents,
       }),
     },
     mockEnv
@@ -228,7 +247,7 @@ test('Auth: Password changes require a fresh, single-use recovery token', async 
       body: JSON.stringify({
         email,
         password: 'oldPassword123',
-        fullName: 'Forgot Password Tester', consents: requiredConsents,
+        fullName: 'Forgot Password Tester', phone: '9876543210', consents: requiredConsents,
       }),
     },
     mockEnv
@@ -302,7 +321,7 @@ test('Role Guard: Judge endpoints reject participant role with 403 Forbidden', a
       body: JSON.stringify({
         email,
         password: 'password123',
-        fullName: 'Just a Builder', consents: requiredConsents,
+        fullName: 'Just a Builder', phone: '9876543210', consents: requiredConsents,
         role: 'participant',
       }),
     },
@@ -1009,6 +1028,7 @@ test('Auth: Profile workspace updates and retrieves profession, college, degree,
       email,
       password: 'ProfilePassword123!',
       fullName: 'Builder Affiliation Test',
+      phone: '9876543210',
       consents: requiredConsents,
     }),
   }, mockEnv);
@@ -1080,6 +1100,7 @@ test('Auth: profile completion gate accepts participant-backed phone and returns
       email,
       password: 'ProfilePassword123!',
       fullName: 'Completion Gate Builder',
+      phone: '9876543210',
       consents: requiredConsents,
     }),
   }, mockEnv);
@@ -1240,6 +1261,7 @@ test('Admin can provision accounts for all existing roles while public signup re
       email: ambEmail,
       password: 'TempPassword123!',
       fullName: 'Public Amb',
+      phone: '9876543210',
       role: 'ambassador',
       consents: requiredConsents,
     }),
@@ -1256,6 +1278,7 @@ test('Admin can provision accounts for all existing roles while public signup re
       email: `public_sa_${Date.now()}@example.com`,
       password: 'TempPassword123!',
       fullName: 'Public SA Attempt',
+      phone: '9876543210',
       role: 'super_admin',
       consents: requiredConsents,
     }),

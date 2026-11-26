@@ -305,6 +305,7 @@ test("three-member HTTP flow: captain links, independent confirmation, withdrawa
     email,
     password: "Password123!",
     fullName: "Captain Test",
+    phone: "9876543210",
     role: "captain",
     consents: choices,
   });
@@ -363,6 +364,7 @@ test("three-member HTTP flow: captain links, independent confirmation, withdrawa
     email: memberEmail,
     password: "Password123!",
     fullName: "Member One",
+    phone: "9876543210",
     consents: choices,
   });
   assert.equal(signup.status, 201);

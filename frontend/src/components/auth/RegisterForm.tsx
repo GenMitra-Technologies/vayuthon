@@ -91,11 +91,14 @@ export default function RegisterForm({
 
       <div className="auth-grid-2">
         <div>
-          <label className="auth-label">
-            PHONE NUMBER
+          <label htmlFor="register-mobile" className="auth-label">
+            MOBILE NUMBER *
           </label>
           <input
+            id="register-mobile"
             type="tel"
+            autoComplete="tel-national"
+            required
             inputMode="numeric"
             maxLength={10}
             pattern="[6-9][0-9]{9}"

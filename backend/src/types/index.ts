@@ -258,7 +258,8 @@ export const RegisterUserInputSchema = z.object({
   email: z.string().email('Invalid email address').toLowerCase().trim(),
   password: z.string().min(8, 'Password must be at least 8 characters').max(100),
   fullName: z.string().min(2, 'Full name must be at least 2 characters').max(100).trim(),
-  phone: z.string().min(10, 'Phone must be at least 10 digits').max(15).optional(),
+  phone: z.string({ error: 'Mobile number is required.' }).trim()
+    .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number.'),
   role: z.enum(APP_ROLES).default('captain'),
   organization: z.string().max(150).optional(),
   linkedinUrl: z.string().url('Invalid LinkedIn URL').max(300).optional().or(z.literal('')),
