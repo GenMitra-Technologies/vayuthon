@@ -15,11 +15,25 @@ interface RequestState {
 }
 interface Props { apiBase: string; token: string }
 
+const loadError = 'Unable to load accommodation requests. Please try again.';
+
 const statusLabels: Record<Status, string> = {
   pending: 'Awaiting review',
   approved: 'Approved',
   on_hold: 'On hold',
 };
+
+function isAccommodationRequest(value: unknown): value is AccommodationRequest {
+  if (!value || typeof value !== 'object') return false;
+  const request = value as Partial<AccommodationRequest>;
+  return typeof request.team_id === 'string'
+    && typeof request.origin === 'string'
+    && Number.isSafeInteger(request.places)
+    && (request.teams == null || (typeof request.teams === 'object'
+      && typeof request.teams.team_name === 'string'
+      && (request.teams.public_id == null || typeof request.teams.public_id === 'string')))
+    && (request.status === 'pending' || request.status === 'approved' || request.status === 'on_hold');
+}
 
 async function accommodationApi<T>(url: string, token: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -27,8 +41,10 @@ async function accommodationApi<T>(url: string, token: string, options?: Request
     cache: 'no-store',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
   });
-  const data = await response.json();
-  if (!response.ok || !data.success) throw new Error(data.error || 'Unable to access accommodation requests.');
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.success !== true) {
+    throw new Error(typeof data?.error === 'string' ? data.error : loadError);
+  }
   return data;
 }
 
@@ -45,7 +61,13 @@ export function SquadAccommodation({ apiBase, token }: Props) {
     setError('');
     setState(null);
     void accommodationApi<RequestState>(url, token, { signal: controller.signal })
-      .then(setState)
+      .then((data) => {
+        if (typeof data.eligible !== 'boolean' || !Number.isSafeInteger(data.rosterSize)
+          || (data.request !== null && !isAccommodationRequest(data.request))) {
+          throw new Error(loadError);
+        }
+        if (!controller.signal.aborted) setState(data);
+      })
       .catch((error) => { if (!controller.signal.aborted) setError(error.message); });
     return () => controller.abort();
   }, [url, token]);
@@ -59,6 +81,7 @@ export function SquadAccommodation({ apiBase, token }: Props) {
       const { request } = await accommodationApi<{ request: AccommodationRequest }>(url, token, {
         method: 'POST', body: JSON.stringify({ origin, places: Number(places) }),
       });
+      if (!isAccommodationRequest(request)) throw new Error(loadError);
       setState({ ...state, request });
     } catch (error) {
       setError((error as Error).message);
@@ -108,7 +131,10 @@ export function AdminAccommodation({ apiBase, token }: Props) {
     setError('');
     try {
       const data = await accommodationApi<{ requests: AccommodationRequest[] }>(url, token, { signal });
-      setRequests(data.requests);
+      if (!Array.isArray(data.requests) || !data.requests.every(isAccommodationRequest)) {
+        throw new Error(loadError);
+      }
+      if (!signal?.aborted) setRequests(data.requests);
     } catch (error) {
       if (!signal?.aborted) setError((error as Error).message);
     }
@@ -127,6 +153,7 @@ export function AdminAccommodation({ apiBase, token }: Props) {
       const data = await accommodationApi<{ request: AccommodationRequest }>(`${url}/${request.team_id}`, token, {
         method: 'PATCH', body: JSON.stringify({ status, expectedStatus: request.status }),
       });
+      if (!isAccommodationRequest(data.request)) throw new Error(loadError);
       setRequests((current) => current?.map((row) => row.team_id === request.team_id ? data.request : row) ?? null);
     } catch (error) {
       setError((error as Error).message);

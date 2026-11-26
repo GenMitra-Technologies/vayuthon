@@ -1,10 +1,14 @@
-import { Component, type ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 export default class WorkspaceBoundary extends Component<{ children: ReactNode; workspace: string }, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Dashboard workspace failed to render', this.props.workspace, error, info.componentStack);
   }
 
   componentDidUpdate(previous: Readonly<{ workspace: string }>) {

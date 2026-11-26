@@ -9,6 +9,7 @@ test('squad accommodation form and admin review show the same request status', a
   let user = captain;
   let eligible = false;
   let request = null;
+  let invalidAdminResponse = true;
   await page.addInitScript((captain) => {
     localStorage.setItem('vayuthon_token', 'test-token');
     if (!localStorage.getItem('vayuthon_user')) localStorage.setItem('vayuthon_user', JSON.stringify(captain));
@@ -25,7 +26,7 @@ test('squad accommodation form and admin review show the same request status', a
       }
       return reply({ eligible, rosterSize: 2, request });
     }
-    if (url.pathname === '/api/admin/accommodation') return reply({ requests: [request] });
+    if (url.pathname === '/api/admin/accommodation') return reply({ requests: invalidAdminResponse ? {} : [request] });
     if (url.pathname === '/api/admin/accommodation/stay-team') {
       const { status, expectedStatus } = route.request().postDataJSON();
       expect(expectedStatus).toBe(request.status);
@@ -51,6 +52,9 @@ test('squad accommodation form and admin review show the same request status', a
   await page.evaluate((admin) => localStorage.setItem('vayuthon_user', JSON.stringify(admin)), admin);
   await page.goto(origin + '/dashboard/#admin/accommodation');
   await page.reload();
+  await expect(page.getByRole('alert').filter({ hasText: 'Unable to load accommodation requests' })).toBeVisible();
+  invalidAdminResponse = false;
+  await page.getByRole('button', { name: 'Refresh requests' }).click();
   await page.getByRole('button', { name: 'Put on hold' }).click();
   await expect(page.getByText('On hold', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Approve' }).click();
