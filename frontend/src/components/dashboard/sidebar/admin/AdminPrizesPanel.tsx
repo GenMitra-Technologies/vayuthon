@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import ActionDialog from '../../ActionDialog';
 
 type PrizeCategory = 'podium' | 'track_bounty' | 'special_award';
 
@@ -112,6 +113,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  const [formError, setFormError] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [sponsors, setSponsors] = useState<Array<{ id: string; name: string }>>([]);
   const [sponsorId, setSponsorId] = useState('');
@@ -177,14 +179,17 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
     setWinnerType(prize?.winner_type ?? '');
     setRewardDescription(prize?.reward_description ?? '');
     setEligibilityCriteria(prize?.eligibility_criteria ?? '');
+    setFormError('');
     setShowAddForm(true);
     setMsg(null);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    setFormError('');
     if (!rankOrTitle.trim()) {
-      setMsg({ type: 'error', text: 'Rank or Title is required.' });
+      setFormError('Rank or Title is required.');
       return;
     }
     setSaving(true);
@@ -224,10 +229,10 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
         setRankOrTitle('');
       } else {
         const err = await res.json();
-        setMsg({ type: 'error', text: err.error || 'Failed to save prize.' });
+        setFormError(err.error || 'Failed to save prize.');
       }
     } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
+      setFormError(err.message);
     } finally {
       setSaving(false);
     }
@@ -269,6 +274,177 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
     }
   };
 
+  const prizeForm = (
+    <form onSubmit={handleSave} style={{
+      background: '#F8FAFC',
+      border: '1.5px dashed #94A3B8',
+      borderRadius: '12px',
+      padding: '16px',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '12px',
+    }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+        <div>
+          <label htmlFor="prize-category" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Category</label>
+          <select
+            id="prize-category"
+            value={category}
+            onChange={(e) => {
+              const nextCategory = e.target.value as typeof category;
+              setCategory(nextCategory);
+              if (!editingId && nextCategory === 'special_award') {
+                setCashAmount('');
+                setPerksText('');
+                setIsSpotCheque(false);
+              }
+            }}
+            style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1' }}
+          >
+            <option value="podium">Main Podium (1st, 2nd, 3rd)</option>
+            <option value="track_bounty">Domain / Track Bounty</option>
+            <option value="special_award">Special / Sponsor Award</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="prize-title" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Award Title / Rank</label>
+          <input
+            id="prize-title"
+            data-dialog-initial-focus
+            type="text"
+            placeholder="e.g. 1st Place Champion"
+            value={rankOrTitle}
+            onChange={(e) => setRankOrTitle(e.target.value)}
+            style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+            required
+          />
+        </div>
+
+        <div>
+          <label htmlFor="prize-cash" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Cash Amount / Prize Value</label>
+          <input
+            id="prize-cash"
+            type="text"
+            placeholder="e.g. ₹50,000 Spot Cheque"
+            value={cashAmount}
+            onChange={(e) => setCashAmount(e.target.value)}
+            style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+            required={category !== 'special_award'}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="prize-icon" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Icon / Emoji</label>
+          <input
+            id="prize-icon"
+            type="text"
+            placeholder="🥇, 🥈, 🥉, 🎁, ⚡"
+            value={iconOrEmoji}
+            onChange={(e) => setIconOrEmoji(e.target.value)}
+            style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+          />
+        </div>
+      </div>
+
+      <label className="dashboard-field">
+        <span>Linked sponsor</span>
+        <select className="dashboard-control" value={sponsorId} onChange={(event) => {
+          const id = event.target.value;
+          setSponsorId(id);
+          const sponsor = sponsors.find((option) => option.id === id);
+          if (sponsor) setSponsorPartner(sponsor.name);
+        }}>
+          <option value="">No linked sponsor</option>
+          {sponsorId && !sponsors.some((sponsor) => sponsor.id === sponsorId) && (
+            <option value={sponsorId}>{sponsorPartner || 'Current sponsor'}</option>
+          )}
+          {sponsors.map((sponsor) => <option key={sponsor.id} value={sponsor.id}>{sponsor.name}</option>)}
+        </select>
+      </label>
+      <label className="dashboard-field">
+        <span>Sponsor display name fallback</span>
+        <input className="dashboard-control" value={sponsorPartner} onChange={(event) => setSponsorPartner(event.target.value)} />
+      </label>
+      <label className="dashboard-field">
+        <span>Winner type</span>
+        <select className="dashboard-control" value={category === 'special_award' ? 'team' : winnerType} onChange={(event) => setWinnerType(event.target.value as typeof winnerType)}>
+          {category !== 'special_award' && <option value="">Unspecified</option>}
+          <option value="team">Team</option>
+        </select>
+      </label>
+      <label className="dashboard-field">
+        <span>Description</span>
+        <textarea className="dashboard-control" value={description} onChange={(event) => setDescription(event.target.value)} />
+      </label>
+      <label className="dashboard-field">
+        <span>Reward description</span>
+        <textarea className="dashboard-control" value={rewardDescription} onChange={(event) => setRewardDescription(event.target.value)} />
+      </label>
+      <label className="dashboard-field">
+        <span>Eligibility and criteria</span>
+        <textarea className="dashboard-control" value={eligibilityCriteria} onChange={(event) => setEligibilityCriteria(event.target.value)} />
+      </label>
+      <label className="dashboard-field">
+        <span>Display order</span>
+        <input className="dashboard-control" type="number" value={displayOrder} onChange={(event) => setDisplayOrder(Number(event.target.value))} required />
+      </label>
+
+      <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={isSpotCheque}
+            onChange={(e) => setIsSpotCheque(e.target.checked)}
+          />
+          <span style={{ fontWeight: 700 }}>💵 Spot Cheque Disbursed on Stage</span>
+        </label>
+
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={hasInternship}
+            onChange={(e) => setHasInternship(e.target.checked)}
+          />
+          <span style={{ fontWeight: 700 }}>💼 Includes Paid Internship Letter</span>
+        </label>
+      </div>
+
+      <div>
+        <label htmlFor="prize-perks" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>
+          Perks & Awards Checklist (one per line)
+        </label>
+        <textarea
+          id="prize-perks"
+          value={perksText}
+          onChange={(e) => setPerksText(e.target.value)}
+          rows={3}
+          style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
+        />
+      </div>
+
+      {formError && <p className="dashboard-alert" role="alert">{formError}</p>}
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+        <button
+          type="button"
+          onClick={() => setShowAddForm(false)}
+          disabled={saving}
+          style={{ padding: '6px 14px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '11.5px', cursor: 'pointer' }}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving}
+          style={{ padding: '6px 16px', borderRadius: '6px', border: '1px solid #0B0F19', background: '#0B0F19', color: '#FFFFFF', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
+        >
+          {saving ? 'Saving…' : editingId ? 'Save Changes' : category === 'special_award' ? 'Create Unpublished Prize' : 'Publish Prize'}
+        </button>
+      </div>
+    </form>
+  );
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <PrizeDisplaySettings apiBase={apiBase} token={authToken} />
@@ -296,11 +472,11 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
         </div>
         <button
           type="button"
-          onClick={() => showAddForm ? setShowAddForm(false) : openForm()}
+          onClick={() => showAddForm && !editingId ? setShowAddForm(false) : openForm()}
           disabled={saving}
           style={{
             padding: '7px 14px',
-            background: showAddForm ? '#64748B' : '#0B0F19',
+            background: showAddForm && !editingId ? '#64748B' : '#0B0F19',
             color: '#FFFFFF',
             borderRadius: '6px',
             border: '1px solid #0B0F19',
@@ -309,182 +485,15 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
             cursor: 'pointer',
           }}
         >
-          {showAddForm ? '✕ Close Form' : '➕ Add Prize Award'}
+          {showAddForm && !editingId ? '✕ Close Form' : '➕ Add Prize Award'}
         </button>
       </div>
 
-      {/* Add Prize Form */}
-      {showAddForm && (
-        <form onSubmit={handleSave} style={{
-          background: '#F8FAFC',
-          border: '1.5px dashed #94A3B8',
-          borderRadius: '12px',
-          padding: '16px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-        }}>
-          <div style={{ fontSize: '13px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", color: '#0B0F19' }}>
-            {editingId ? 'Edit Prize' : 'New Prize'}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-            <div>
-              <label htmlFor="prize-category" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Category</label>
-              <select
-                id="prize-category"
-                value={category}
-                onChange={(e) => {
-                  const nextCategory = e.target.value as typeof category;
-                  setCategory(nextCategory);
-                  if (!editingId && nextCategory === 'special_award') {
-                    setCashAmount('');
-                    setPerksText('');
-                    setIsSpotCheque(false);
-                  }
-                }}
-                style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1' }}
-              >
-                <option value="podium">Main Podium (1st, 2nd, 3rd)</option>
-                <option value="track_bounty">Domain / Track Bounty</option>
-                <option value="special_award">Special / Sponsor Award</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="prize-title" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Award Title / Rank</label>
-              <input
-                id="prize-title"
-                type="text"
-                placeholder="e.g. 1st Place Champion"
-                value={rankOrTitle}
-                onChange={(e) => setRankOrTitle(e.target.value)}
-                style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                required
-              />
-            </div>
-
-            <div>
-              <label htmlFor="prize-cash" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Cash Amount / Prize Value</label>
-              <input
-                id="prize-cash"
-                type="text"
-                placeholder="e.g. ₹50,000 Spot Cheque"
-                value={cashAmount}
-                onChange={(e) => setCashAmount(e.target.value)}
-                style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-                required={category !== 'special_award'}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="prize-icon" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>Icon / Emoji</label>
-              <input
-                id="prize-icon"
-                type="text"
-                placeholder="🥇, 🥈, 🥉, 🎁, ⚡"
-                value={iconOrEmoji}
-                onChange={(e) => setIconOrEmoji(e.target.value)}
-                style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-              />
-            </div>
-          </div>
-
-          <label className="dashboard-field">
-            <span>Linked sponsor</span>
-            <select className="dashboard-control" value={sponsorId} onChange={(event) => {
-              const id = event.target.value;
-              setSponsorId(id);
-              const sponsor = sponsors.find((option) => option.id === id);
-              if (sponsor) setSponsorPartner(sponsor.name);
-            }}>
-              <option value="">No linked sponsor</option>
-              {sponsorId && !sponsors.some((sponsor) => sponsor.id === sponsorId) && (
-                <option value={sponsorId}>{sponsorPartner || 'Current sponsor'}</option>
-              )}
-              {sponsors.map((sponsor) => <option key={sponsor.id} value={sponsor.id}>{sponsor.name}</option>)}
-            </select>
-          </label>
-          <label className="dashboard-field">
-            <span>Sponsor display name fallback</span>
-            <input className="dashboard-control" value={sponsorPartner} onChange={(event) => setSponsorPartner(event.target.value)} />
-          </label>
-          <label className="dashboard-field">
-            <span>Winner type</span>
-            <select className="dashboard-control" value={category === 'special_award' ? 'team' : winnerType} onChange={(event) => setWinnerType(event.target.value as typeof winnerType)}>
-              {category !== 'special_award' && <option value="">Unspecified</option>}
-              <option value="team">Team</option>
-            </select>
-          </label>
-          <label className="dashboard-field">
-            <span>Description</span>
-            <textarea className="dashboard-control" value={description} onChange={(event) => setDescription(event.target.value)} />
-          </label>
-          <label className="dashboard-field">
-            <span>Reward description</span>
-            <textarea className="dashboard-control" value={rewardDescription} onChange={(event) => setRewardDescription(event.target.value)} />
-          </label>
-          <label className="dashboard-field">
-            <span>Eligibility and criteria</span>
-            <textarea className="dashboard-control" value={eligibilityCriteria} onChange={(event) => setEligibilityCriteria(event.target.value)} />
-          </label>
-          <label className="dashboard-field">
-            <span>Display order</span>
-            <input className="dashboard-control" type="number" value={displayOrder} onChange={(event) => setDisplayOrder(Number(event.target.value))} required />
-          </label>
-
-          <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={isSpotCheque}
-                onChange={(e) => setIsSpotCheque(e.target.checked)}
-              />
-              <span style={{ fontWeight: 700 }}>💵 Spot Cheque Disbursed on Stage</span>
-            </label>
-
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={hasInternship}
-                onChange={(e) => setHasInternship(e.target.checked)}
-              />
-              <span style={{ fontWeight: 700 }}>💼 Includes Paid Internship Letter</span>
-            </label>
-          </div>
-
-          <div>
-            <label htmlFor="prize-perks" style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>
-              Perks & Awards Checklist (one per line)
-            </label>
-            <textarea
-              id="prize-perks"
-              value={perksText}
-              onChange={(e) => setPerksText(e.target.value)}
-              rows={3}
-              style={{ width: '100%', padding: '7px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }}
-            />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <button
-              type="button"
-              onClick={() => setShowAddForm(false)}
-              disabled={saving}
-              style={{ padding: '6px 14px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '11.5px', cursor: 'pointer' }}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              style={{ padding: '6px 16px', borderRadius: '6px', border: '1px solid #0B0F19', background: '#0B0F19', color: '#FFFFFF', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
-            >
-              {saving ? 'Saving…' : editingId ? 'Save Changes' : category === 'special_award' ? 'Create Unpublished Prize' : 'Publish Prize'}
-            </button>
-          </div>
-        </form>
-      )}
+      {showAddForm && (editingId ? (
+        <ActionDialog title="Edit Prize" busy={saving} maxWidth="720px" onClose={() => setShowAddForm(false)}>
+          {prizeForm}
+        </ActionDialog>
+      ) : prizeForm)}
 
       {/* Prize Cards Grid */}
       {loading ? (
@@ -558,7 +567,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', borderTop: '1px solid #F1F5F9', paddingTop: '10px' }}>
-                <button type="button" className="btn-builder-white" disabled={saving} onClick={() => openForm(p)}>
+                <button type="button" className="btn-builder-white" disabled={saving && !editingId} onClick={() => openForm(p)}>
                   Edit
                 </button>
                 <button

@@ -121,10 +121,22 @@ test('admin can create, edit, publish and unpublish a sponsor prize and edit a p
   await expect(page.getByText('Prize created.', { exact: true })).toBeVisible();
   await expect(page.getByText('Unpublished', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Edit', exact: true }).last().click();
-  await expect(page.getByLabel('Eligibility and criteria')).toHaveValue(special.eligibility_criteria);
-  await page.getByLabel('Reward description').fill('Updated sponsor reward');
-  await page.getByRole('button', { name: 'Save Changes' }).click();
+  const edit = page.getByRole('button', { name: 'Edit', exact: true }).last();
+  const dialog = page.getByRole('dialog', { name: 'Edit Prize' });
+  await edit.click();
+  await expect(dialog.getByLabel('Award Title / Rank')).toBeFocused();
+  await dialog.getByLabel('Reward description').fill('Discard this draft');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(edit).toBeFocused();
+
+  await edit.click();
+  await expect(dialog.getByLabel('Eligibility and criteria')).toHaveValue(special.eligibility_criteria);
+  await expect(dialog.getByLabel('Reward description')).toHaveValue(special.reward_description);
+  await dialog.getByLabel('Reward description').fill('Updated sponsor reward');
+  await dialog.getByRole('button', { name: 'Save Changes' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(edit).toBeFocused();
   await expect(page.getByText('Updated sponsor reward')).toBeVisible();
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByText('Prize published.', { exact: true })).toBeVisible();
@@ -132,9 +144,9 @@ test('admin can create, edit, publish and unpublish a sponsor prize and edit a p
   await expect(page.getByText('Prize unpublished.', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
-  await expect(page.getByLabel('Award Title / Rank')).toHaveValue(podium.rank_or_title);
-  await page.getByLabel('Reward description').fill('3 months of ElevenLabs Pro tier');
-  await page.getByRole('button', { name: 'Save Changes' }).click();
+  await expect(dialog.getByLabel('Award Title / Rank')).toHaveValue(podium.rank_or_title);
+  await dialog.getByLabel('Reward description').fill('3 months of ElevenLabs Pro tier');
+  await dialog.getByRole('button', { name: 'Save Changes' }).click();
   await expect(page.getByText('3 months of ElevenLabs Pro tier')).toBeVisible();
   expect(prizes[0]).toMatchObject({ ...podium, reward_description: '3 months of ElevenLabs Pro tier' });
 });
