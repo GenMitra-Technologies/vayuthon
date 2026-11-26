@@ -5,7 +5,7 @@
   "private": true,
   "description": "VAYUTHON lightweight Astro static site based on the approved Concept B",
   "engines": {
-    "node": ">=22.22.0"
+    "node": ">=22.23.4"
   },
   "scripts": {
     "dev": "rm -rf node_modules/.vite .astro && astro dev --port 4321",

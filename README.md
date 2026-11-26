@@ -77,7 +77,7 @@ v2/
 
 ### Prerequisites
 
-- **Node.js** 22.22.0 or newer
+- **Node.js** 22.23.4 or newer
 - **pnpm** 9.10.0
 
 Run `pnpm install --frozen-lockfile` from the repository root. Run `pnpm check` for the Worker type check, production frontend build, SEO validation, Astro diagnostics, and Node test suites. Run `pnpm test:browser` with Chrome installed for the Playwright suite. It starts a local Astro server on port 4321 and mocks API responses in browser workflows. Run `pnpm test:db:isolated` with PostgreSQL installed to run the full SQL suite against a disposable local cluster with Supabase test roles. Use `VAYUTHON_TEST_PGPORT` if port 55432 is already in use.
