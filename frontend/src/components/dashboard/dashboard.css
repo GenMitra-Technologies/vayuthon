@@ -2150,6 +2150,31 @@ body:has(.dashboard-modal[open]) {
 .dashboard-record-status--warning { background: #FEF3C7; color: #92400E; }
 .dashboard-record-status--danger { background: #FEE2E2; color: #991B1B; }
 
+.plan-upgrades { display: grid; gap: 16px; }
+.plan-upgrades-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.plan-upgrades-toolbar > div { flex: 1 1 32rem; }
+.plan-upgrades-list { display: grid; gap: 9px; }
+.plan-upgrades-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+}
+.plan-upgrades-row small { display: block; color: #64748B; font-size: 12px; }
+.plan-upgrades-dialog { padding: clamp(16px, 4vw, 24px); overflow-y: auto; }
+.plan-upgrades-dialog dt { font-weight: 700; }
+.plan-upgrades-dialog dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.plan-upgrades-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
 
 .dashboard-workspace-panel {
   margin-bottom: 16px;

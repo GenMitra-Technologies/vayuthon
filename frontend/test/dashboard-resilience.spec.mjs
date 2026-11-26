@@ -816,6 +816,63 @@ test('mentors land in help requests and can return a claimed request', async ({ 
   await expect(page.getByRole('heading', { name: 'Assigned teams', exact: true })).toBeVisible();
 });
 
+test('plan upgrades show pending requests when the page is reopened', async ({ page }) => {
+  const pendingUpgrade = { balanceDue: 200, paymentOrderId: 'cash_upgrade_existing' };
+  let requested = false;
+  let confirmed = false;
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/registrations/squad/upgrade-meals') {
+      requested = true;
+      return route.fulfill({ json: { success: true, upgrade: pendingUpgrade } });
+    }
+    if (url.pathname === '/api/admin/registrations/squad/upgrade-meals/cancel') {
+      expect(route.request().postDataJSON()).toEqual({ paymentOrderId: pendingUpgrade.paymentOrderId });
+      requested = false;
+      return route.fulfill({ json: { success: true } });
+    }
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: {
+      success: true,
+      teams: [{
+        id: 'squad', teamName: 'Circuit Builders', captainName: 'Casey', status: 'confirmed',
+        plan: confirmed ? 'team_pass_meals' : 'team_pass', amountPaid: confirmed ? 1199 : 999,
+        pendingUpgrade: requested && !confirmed ? pendingUpgrade : null,
+      }],
+    } });
+    return route.fulfill({ json: { success: true } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/upgrades`);
+  const upgrade = page.getByRole('button', { name: 'Upgrade · collect balance', exact: true });
+  await upgrade.click();
+  const dialog = page.getByRole('dialog', { name: 'Upgrade Requested' });
+  await expect(dialog.getByText('cash_upgrade_existing', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Upgrade Requested', exact: true })).toBeVisible();
+  await expect(upgrade).toHaveCount(0);
+  await page.reload();
+  const squad = page.getByRole('article').filter({ hasText: 'Circuit Builders' });
+  await expect(dialog).toBeHidden();
+  const details = squad.getByRole('button', { name: 'Upgrade Requested', exact: true });
+  await details.click();
+  await expect(dialog.getByText('cash_upgrade_existing', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(details).toBeFocused();
+  await details.click();
+  await dialog.getByRole('button', { name: 'Cancel request', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Keep request' }).click();
+  await expect(dialog.getByText('cash_upgrade_existing', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel request', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Confirm cancellation' }).click();
+  await expect(upgrade).toBeVisible();
+  await expect(details).toHaveCount(0);
+  await upgrade.click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  confirmed = true;
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(squad).toHaveCount(0);
+});
+
 test('table editing shows the conflicting squad before permitting a shared assignment', async ({ page }) => {
   const updates = [];
   await mockDashboard(page, (route, url) => {
@@ -844,7 +901,7 @@ test('table editing shows the conflicting squad before permitting a shared assig
   await expect(page.getByText('Recorded amount paid: ₹499')).toBeVisible();
   await page.getByRole('link', { name: 'Review plan upgrade' }).click();
   await expect(page).toHaveURL(/#admin\/upgrades\?squad=squad$/);
-  await expect(page.getByRole('button', { name: 'Upgrade · collect balance' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Upgrade · collect balance', exact: true })).toHaveCount(1);
   await expect(page.getByText('Circuit Builders', { exact: true })).toBeVisible();
   await expect(page.getByText('Drone Builders', { exact: true })).toHaveCount(0);
   await page.goBack();

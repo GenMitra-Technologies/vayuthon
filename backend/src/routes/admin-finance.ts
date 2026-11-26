@@ -39,3 +39,15 @@ adminFinanceRouter.post('/registrations/:id/upgrade-meals', async (c) => {
     return c.json({ success: false, error: err.message || 'Unable to upgrade this registration.' }, 400);
   }
 });
+adminFinanceRouter.post('/registrations/:id/upgrade-meals/cancel', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (typeof body?.paymentOrderId !== 'string' || !body.paymentOrderId.trim()) {
+    return c.json({ success: false, error: 'An upgrade payment reference is required.' }, 400);
+  }
+  try {
+    await new DatabaseService(c.env).cancelRegistrationPlanUpgrade(c.req.param('id'), body.paymentOrderId, c.get('user').id);
+    return c.json({ success: true });
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Unable to cancel this request.' }, 400);
+  }
+});

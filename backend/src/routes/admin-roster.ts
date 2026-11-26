@@ -6,6 +6,13 @@ import { csvCell } from '../utils/csv.ts';
 // Mounted after the admin router's shared auth middleware.
 export const adminRosterRouter = new Hono<{ Bindings: Record<string, string> }>();
 
+function getPendingUpgrade(payments?: { upgrade_for_plan?: string; status: string; amount: number; order_id: string }[]) {
+  const payment = payments?.find((item) =>
+    item.upgrade_for_plan === 'team_pass_meals' && ['created', 'processing'].includes(item.status),
+  );
+  return payment ? { balanceDue: payment.amount, paymentOrderId: payment.order_id } : null;
+}
+
 /**
  * List all registrations with participant breakdowns
  */
@@ -68,6 +75,7 @@ adminRosterRouter.get('/registrations', async (c) => {
       originalPrice: t.original_price ?? null,
       amountPaid: t.amount_paid ?? t.payments?.find((payment: any) => payment.status === 'success')?.amount ?? 0,
       couponDiscount: t.coupon_discount ?? 0,
+      pendingUpgrade: getPendingUpgrade(t.payments),
       participantCount: t.participants?.length || 0,
       participants: t.participants?.map((p: any) => ({
         name: p.name,

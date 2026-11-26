@@ -69,5 +69,31 @@ test('database capacity guard counts confirmed and checked-in, ignores pending, 
    assert.equal(run(`SELECT status FROM public.teams WHERE team_name = 'onsite-capture'`), 'confirmed');
  });
 
+ await t.test('cancellation and confirmation cannot both process the same upgrade', async () => {
+   run(insert('upgrade-race', 'confirmed'));
+   run("UPDATE public.teams SET registration_plan = 'team_pass', amount_paid = 499 WHERE team_name = 'upgrade-race';");
+   const teamId = run("SELECT id FROM public.teams WHERE team_name = 'upgrade-race';");
+   const orderId = JSON.parse(run(`SET ROLE service_role; SELECT public.upgrade_team_registration_plan('${teamId}', NULL);`)).paymentOrderId;
+   const cancel = `SET ROLE service_role; SELECT public.cancel_registration_plan_upgrade('${teamId}', '${orderId}', NULL);`;
+   const confirm = `SET ROLE service_role; SELECT public.confirm_on_site_payment('${orderId}', 'staff', 'cash', NULL);`;
+
+   assert.equal(run("SELECT has_function_privilege('authenticated', 'cancel_registration_plan_upgrade(uuid,text,uuid)', 'EXECUTE')"), 'f');
+   const [cancellation, confirmation] = await Promise.allSettled(
+     [cancel, confirm].map(sql => asyncExec('psql', [...args, '-c', sql])),
+   );
+   assert.equal([cancellation, confirmation].filter(result => result.status === 'fulfilled').length, 1);
+
+   const cancelled = cancellation.status === 'fulfilled';
+   assert.equal(run(`SELECT status FROM public.payments WHERE order_id = '${orderId}'`), cancelled ? 'cancelled' : 'success');
+   assert.equal(run(`SELECT registration_plan FROM public.teams WHERE id = '${teamId}'`), cancelled ? 'team_pass' : 'team_pass_meals');
+   if (cancelled) {
+     run(cancel);
+     assert.throws(() => run(confirm), /can no longer be confirmed/);
+     assert.equal(run(`SELECT count(*) FROM public.team_change_audit WHERE team_id = '${teamId}' AND action = 'registration_plan_upgrade_cancelled'`), '1');
+   } else {
+     assert.throws(() => run(cancel), /Only a pending upgrade/);
+   }
+ });
+
  }finally{execFileSync('dropdb',['-h','/tmp',database],{stdio:'pipe'});}
 });

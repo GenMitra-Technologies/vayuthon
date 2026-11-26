@@ -501,6 +501,36 @@ export class RegistrationService {
     return { teamId, teamName: team.team_name, plan: 'team_pass_meals', originalPrice: 1199, amountPaid: paid, balanceDue: balance, paymentOrderId: orderId };
   }
 
+  async cancelRegistrationPlanUpgrade(teamId: string, orderId: string, actorId: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { error } = await this.connection.client.rpc('cancel_registration_plan_upgrade', {
+        p_team_id: teamId, p_order_id: orderId, p_actor_id: actorId,
+      });
+      if (error) throw new Error(error.message);
+      return;
+    }
+
+    const payment = mockStorage.payments.find((row) =>
+      row.team_id === teamId && row.order_id === orderId &&
+      row.provider === 'cash_on_site' && row.upgrade_for_plan === 'team_pass_meals',
+    );
+    if (!payment) throw new Error('Upgrade request not found.');
+    if (payment.status === 'cancelled') return;
+    if (payment.status !== 'created' && payment.status !== 'processing') {
+      throw new Error('Only a pending upgrade request can be cancelled.');
+    }
+    const now = new Date().toISOString();
+    payment.status = 'cancelled';
+    payment.updated_at = now;
+    mockStorage.teamChangeAudit.push({
+      id: crypto.randomUUID(), team_id: teamId, actor_id: actorId,
+      action: 'registration_plan_upgrade_cancelled',
+      details: { paymentOrderId: orderId, balanceDue: payment.amount },
+      created_at: now,
+    });
+  }
+
   /**
    * Current-edition opportunity export, authorized by purpose-specific current consent.
    */

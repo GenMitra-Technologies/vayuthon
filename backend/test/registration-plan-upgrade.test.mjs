@@ -22,7 +22,18 @@ test('admin meal-plan upgrade records only the unpaid balance and grants meals a
     assert.equal(originalPayment.invoice_number, 'GMI-VAYU-26-00000001');
     assert.equal(await db.findPaymentCollection('Upgrade Test Team'), null);
     assert.equal((await db.findPaymentCollection('vayu26-sq-987654')).id, teamId);
+    const cancelled = await db.upgradeRegistrationPlan(teamId, 'admin-test');
+    await assert.rejects(db.cancelRegistrationPlanUpgrade(teamId, originalPayment.order_id, 'admin-test'), /Upgrade request not found/);
+    await db.cancelRegistrationPlanUpgrade(teamId, cancelled.paymentOrderId, 'admin-test');
+    await db.cancelRegistrationPlanUpgrade(teamId, cancelled.paymentOrderId, 'admin-test');
+    assert.equal(mockStorage.teamChangeAudit.filter((entry) => entry.team_id === teamId && entry.action === 'registration_plan_upgrade_cancelled').length, 1);
+    await assert.rejects(db.confirmCashPayment(cancelled.paymentOrderId, 'onboarder-test'), /can no longer be confirmed/);
+    assert.equal((await db.findPaymentCollection(team.public_id)).payments[0].order_id, originalPayment.order_id);
+    assert.equal(team.amount_paid, 499);
+
     const result = await db.upgradeRegistrationPlan(teamId, 'admin-test');
+    assert.notEqual(result.paymentOrderId, cancelled.paymentOrderId);
+    await db.cancelRegistrationPlanUpgrade(teamId, cancelled.paymentOrderId, 'admin-test');
     assert.equal(result.balanceDue, 700);
     assert.equal(result.originalPrice, 1199);
     assert.equal(team.registration_plan, 'team_pass');
@@ -35,6 +46,7 @@ test('admin meal-plan upgrade records only the unpaid balance and grants meals a
 
     const confirmation = await db.confirmCashPayment(result.paymentOrderId, 'onboarder-test', 'upi', 'UPGRADEUTR123');
     assert.equal(confirmation.success, true);
+    await assert.rejects(db.cancelRegistrationPlanUpgrade(teamId, result.paymentOrderId, 'admin-test'), /Only a pending upgrade/);
     assert.equal(upgradePayment.invoice_number, 'GMI-VAYU-26-00000002');
     assert.equal(team.registration_plan, 'team_pass_meals');
     assert.equal(team.original_price, 1199);

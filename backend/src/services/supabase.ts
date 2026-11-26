@@ -461,6 +461,10 @@ export class DatabaseService {
     return this.registrationService.upgradeRegistrationPlan(teamId, actorId);
   }
 
+  async cancelRegistrationPlanUpgrade(teamId: string, orderId: string, actorId: string) {
+    return this.registrationService.cancelRegistrationPlanUpgrade(teamId, orderId, actorId);
+  }
+
   async exportSponsorTalentDirectory(editionSlug = '2026'): Promise<string> {
     return this.registrationService.exportSponsorTalentDirectory(editionSlug);
   }

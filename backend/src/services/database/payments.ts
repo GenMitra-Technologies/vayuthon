@@ -373,6 +373,8 @@ export class PaymentsService {
     const pendingUpgrade = (payment: Record<string, unknown>) =>
       payment.upgrade_for_plan === 'team_pass_meals' &&
       (payment.status === 'created' || payment.status === 'processing');
+    const activePayment = (payment: Record<string, unknown>) =>
+      payment.upgrade_for_plan !== 'team_pass_meals' || payment.status !== 'cancelled';
     const rankPayments = (first: Record<string, unknown>, second: Record<string, unknown>) =>
       Number(pendingUpgrade(second)) - Number(pendingUpgrade(first)) ||
       String(second.created_at ?? '').localeCompare(String(first.created_at ?? ''));
@@ -384,14 +386,14 @@ export class PaymentsService {
         .eq(isPublicId ? 'public_id' : 'id', isPublicId ? id.toUpperCase() : id)
         .maybeSingle();
       if (error) throw new Error(error.message);
-      data?.payments?.sort(rankPayments);
+      if (data) data.payments = data.payments.filter(activePayment).sort(rankPayments);
       return data;
     }
     const team = mockStorage.teams.find((candidate) => isPublicId
       ? candidate.public_id === id.toUpperCase()
       : candidate.id === id.toLowerCase());
     if (!team) return null;
-    const payments = mockStorage.payments.filter((payment) => payment.team_id === team.id).sort(rankPayments);
+    const payments = mockStorage.payments.filter((payment) => payment.team_id === team.id && activePayment(payment)).sort(rankPayments);
     return {
       id: team.id,
       public_id: team.public_id,
