@@ -96,23 +96,57 @@ async function accommodationApi<T>(url: string, token: string, options?: Request
   return data;
 }
 
+function RequestStatus({ status }: { status: Status }) {
+  const tone = status === 'approved' ? ' dashboard-status-success' : status === 'on_hold' ? ' accommodation-on-hold' : '';
+  return <span role="status" className={`dashboard-status-pill${tone}`}>{statusLabels[status]}</span>;
+}
+
 function AccommodationDetails({ request }: { request: AccommodationRequest }) {
   const { details } = request;
-  if (!details) return null;
 
   return (
-    <dl className="accommodation-details">
-      <div><dt>Check-in date</dt><dd>{accommodationCheckInDate}</dd></div>
-      {details.college && <div><dt>College</dt><dd>{details.college}</dd></div>}
-      {details.boys != null && details.girls != null && (
-        <div><dt>Rest room places</dt><dd>{details.boys} boys · {details.girls} girls</dd></div>
+    <div className="accommodation-summary">
+      <div className="accommodation-summary-section">
+        <h3 className="dash-panel-title">Stay details</h3>
+        <dl className="accommodation-facts">
+          <div><dt>Check-in date</dt><dd>{accommodationCheckInDate}</dd></div>
+          {details?.arrivalWindow && <div><dt>Expected arrival</dt><dd>{accommodationArrivalWindows[details.arrivalWindow]} IST</dd></div>}
+          <div><dt>Travelling from</dt><dd>{request.origin}</dd></div>
+          {details?.college && <div><dt>College</dt><dd>{details.college}</dd></div>}
+          {details && (
+            <div>
+              <dt>On-site contact</dt>
+              <dd>{details.contactName}{request.contact_phone && <> · <a href={`tel:${request.contact_phone}`}>{request.contact_phone}</a></>}</dd>
+            </div>
+          )}
+          {request.consent && <div><dt>Acknowledged by</dt><dd>{request.consent.participantName}</dd></div>}
+        </dl>
+      </div>
+
+      <div className="accommodation-summary-section">
+        <div className="team-roster-heading">
+          <h3>Requested places</h3>
+          <span className="team-roster-capacity">{request.places} {request.places === 1 ? 'place' : 'places'}</span>
+        </div>
+        {details?.boys != null && details.girls != null && (
+          <p className="dashboard-panel-copy accommodation-room-count">{details.boys} boys · {details.girls} girls</p>
+        )}
+        {details && details.members.length > 0 && (
+          <ul className="team-details-roster accommodation-summary-roster" aria-label="Members needing accommodation">
+            {details.members.map((member) => (
+              <li key={member.id} className="team-details-member">{member.name}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {details?.needs && (
+        <div className="accommodation-summary-section accommodation-notes">
+          <h3 className="dash-panel-title">Accessibility or rooming needs</h3>
+          <p>{details.needs}</p>
+        </div>
       )}
-      {request.consent && <div><dt>Acknowledged by</dt><dd>{request.consent.participantName}</dd></div>}
-      <div><dt>Members needing accommodation</dt><dd>{details.members.map(({ name }) => name).join(', ')}</dd></div>
-      <div><dt>On-site contact</dt><dd>{details.contactName}{request.contact_phone && <> · <a href={`tel:${request.contact_phone}`}>{request.contact_phone}</a></>}</dd></div>
-      {details.arrivalWindow && <div><dt>Expected arrival</dt><dd>{accommodationArrivalWindows[details.arrivalWindow]} IST</dd></div>}
-      {details.needs && <div><dt>Accessibility or rooming needs</dt><dd>{details.needs}</dd></div>}
-    </dl>
+    </div>
   );
 }
 
@@ -128,6 +162,7 @@ export function SquadAccommodation({ apiBase, token }: Props) {
   const [acknowledgments, setAcknowledgments] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
+  const [reviewAttempted, setReviewAttempted] = useState(false);
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const [contactId, setContactId] = useState('');
   const [checkInDate, setCheckInDate] = useState('');
@@ -158,15 +193,33 @@ export function SquadAccommodation({ apiBase, token }: Props) {
     return () => controller.abort();
   }, [url, token]);
 
-  const countsMatch = boys !== '' && girls !== '' && Number(boys) + Number(girls) === memberIds.length;
-  const canReview = outstation === 'yes' && Boolean(college.trim() && origin.trim() && contactId && memberIds.length)
-    && countsMatch && checkInDate === accommodationCheckInDate;
+  const boysCount = Number(boys);
+  const girlsCount = Number(girls);
+  const validBoys = boys !== '' && Number.isSafeInteger(boysCount) && boysCount >= 0;
+  const validGirls = girls !== '' && Number.isSafeInteger(girlsCount) && girlsCount >= 0;
+  const fieldErrors = {
+    members: memberIds.length ? '' : 'Select at least one squad member who needs accommodation.',
+    college: college.trim() && college.trim().length <= 160 ? '' : 'Enter a college name of 1 to 160 characters.',
+    city: origin.trim() && origin.trim().length <= 120 ? '' : 'Enter a travel city of 1 to 120 characters.',
+    contact: state?.roster.some((member) => member.id === contactId) ? '' : 'Select an on-site contact from your squad.',
+    boys: validBoys ? '' : 'Enter a whole number of boys, including 0 if none.',
+    girls: validGirls ? '' : 'Enter a whole number of girls, including 0 if none.',
+    counts: validBoys && validGirls && boysCount + girlsCount !== memberIds.length
+      ? `Room counts must add up to the number of selected members (${memberIds.length}).` : '',
+    date: checkInDate === accommodationCheckInDate ? '' : 'Select the check-in date.',
+    arrival: !arrivalWindow || isAccommodationArrivalWindow(arrivalWindow) ? '' : 'Select an available arrival time window.',
+    needs: needs.trim().length <= 500 ? '' : 'Keep accessibility or rooming needs to 500 characters or fewer.',
+  };
+  const reviewErrors = Object.values(fieldErrors).filter(Boolean);
+  const canReview = outstation === 'yes' && reviewErrors.length === 0;
   const canSubmit = canReview && minors !== '' && (minors === 'no' || guardianPermission)
     && Object.keys(accommodationAcknowledgments).every((key) => acknowledgments[key] === true);
 
   function reviewConsent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setReviewAttempted(true);
     if (!canReview) return;
+    setReviewAttempted(false);
     setAcknowledgments({});
     setMinors('');
     setGuardianPermission(false);
@@ -189,7 +242,7 @@ export function SquadAccommodation({ apiBase, token }: Props) {
         method: 'POST',
         body: JSON.stringify({
           outstation: true, college, origin, memberIds, contactId, arrivalWindow: arrivalWindow || null, needs,
-          boys: Number(boys), girls: Number(girls), hasMinors: minors === 'yes', guardianPermission,
+          boys: boysCount, girls: girlsCount, checkInDate, hasMinors: minors === 'yes', guardianPermission,
           consentVersion: accommodationConsentVersion, acknowledgments,
         }),
       });
@@ -206,23 +259,25 @@ export function SquadAccommodation({ apiBase, token }: Props) {
 
   return (
     <section className="dashboard-panel accommodation-panel" aria-labelledby="squad-accommodation-title">
-      <h2 id="squad-accommodation-title" className="dashboard-panel-title">Accommodation</h2>
-      <p className="dashboard-panel-copy">Outstation participants can submit one request per paid squad.</p>
+      <div className="accommodation-summary-header">
+        <h2 id="squad-accommodation-title" className="dashboard-panel-title">Accommodation</h2>
+        {state?.request && <RequestStatus status={state.request.status} />}
+      </div>
+      {!state?.request && <p className="dashboard-panel-copy">Outstation participants can submit one request per paid squad.</p>}
       {error && !consentOpen && <p role="alert" className="dashboard-alert">{error}</p>}
       {!state && !error && <p role="status">Checking accommodation eligibility…</p>}
       {state?.request ? (
         <>
-          {submitted && <p role="status">{accommodationReceipt}</p>}
-          <p className="accommodation-status" role="status">
-            <strong>{statusLabels[state.request.status]}</strong>
-            <span>{state.request.places} {state.request.places === 1 ? 'place' : 'places'} · {state.request.origin}</span>
-          </p>
+          {submitted && <p className="payment-workspace-message is-success" role="status">{accommodationReceipt}</p>}
           <AccommodationDetails request={state.request} />
+          <div className="accommodation-summary-footer">
+            <a className="btn-builder-white" href="/accommodation/#stay-rules">View stay rules</a>
+          </div>
         </>
       ) : state && !state.eligible ? (
         <p>Complete your squad payment to request accommodation.</p>
       ) : state?.eligible && state.roster.length > 0 && (
-        <form className="accommodation-form" onSubmit={reviewConsent}>
+        <form className="accommodation-form" onSubmit={reviewConsent} noValidate data-form-validation="custom">
           <div className="accommodation-layout">
             <label className="dashboard-field">
               <span>Team name</span>
@@ -232,6 +287,7 @@ export function SquadAccommodation({ apiBase, token }: Props) {
               <span>Is your team travelling from out of town?</span>
               <select className="dashboard-control" value={outstation} onChange={(event) => {
                 setOutstation(event.target.value);
+                setReviewAttempted(false);
                 setAcknowledgments({});
                 setGuardianPermission(false);
               }} required>
@@ -265,17 +321,17 @@ export function SquadAccommodation({ apiBase, token }: Props) {
                 <h3>Travel and contact</h3>
                 <label className="dashboard-field">
                   <span>College</span>
-                  <input className="dashboard-control" value={college} onChange={(event) => setCollege(event.target.value)}
+                  <input className="dashboard-control" value={college} aria-invalid={reviewAttempted && Boolean(fieldErrors.college)} onChange={(event) => setCollege(event.target.value)}
                     maxLength={160} placeholder="e.g. Chalapathi University" required />
                 </label>
                 <label className="dashboard-field">
                   <span>City travelling from</span>
-                  <input className="dashboard-control" value={origin} onChange={(event) => setOrigin(event.target.value)}
+                  <input className="dashboard-control" value={origin} aria-invalid={reviewAttempted && Boolean(fieldErrors.city)} onChange={(event) => setOrigin(event.target.value)}
                     maxLength={120} placeholder="e.g. Hyderabad" required />
                 </label>
                 <label className="dashboard-field">
                   <span>On-site contact</span>
-                  <select className="dashboard-control" value={contactId} onChange={(event) => setContactId(event.target.value)}
+                  <select className="dashboard-control" value={contactId} aria-invalid={reviewAttempted && Boolean(fieldErrors.contact)} onChange={(event) => setContactId(event.target.value)}
                     aria-describedby="accommodation-contact-help" required>
                     <option value="" disabled>Select a squad member</option>
                     {state.roster.map((member) => (
@@ -294,13 +350,13 @@ export function SquadAccommodation({ apiBase, token }: Props) {
                 <label className="dashboard-field">
                   <span>Boys needing rest rooms</span>
                   <input className="dashboard-control" type="number" min="0" max={memberIds.length} step="1"
-                    value={boys} onChange={(event) => setBoys(event.target.value)} placeholder="Enter count"
+                    value={boys} aria-invalid={reviewAttempted && Boolean(fieldErrors.boys || fieldErrors.counts)} onChange={(event) => setBoys(event.target.value)} placeholder="Enter count"
                     aria-describedby="accommodation-count-help" required />
                 </label>
                 <label className="dashboard-field">
                   <span>Girls needing rest rooms</span>
                   <input className="dashboard-control" type="number" min="0" max={memberIds.length} step="1"
-                    value={girls} onChange={(event) => setGirls(event.target.value)} placeholder="Enter count"
+                    value={girls} aria-invalid={reviewAttempted && Boolean(fieldErrors.girls || fieldErrors.counts)} onChange={(event) => setGirls(event.target.value)} placeholder="Enter count"
                     aria-describedby="accommodation-count-help" required />
                 </label>
               </div>
@@ -309,29 +365,35 @@ export function SquadAccommodation({ apiBase, token }: Props) {
             <div className="accommodation-optional">
               <label className="dashboard-field">
                 <span>Check-in date</span>
-                <select className="dashboard-control" value={checkInDate} onChange={(event) => setCheckInDate(event.target.value)} required>
+                <select className="dashboard-control" value={checkInDate} aria-invalid={reviewAttempted && Boolean(fieldErrors.date)} onChange={(event) => setCheckInDate(event.target.value)} required>
                   <option value="">Select check-in date</option>
                   <option value={accommodationCheckInDate}>{accommodationCheckInDate}</option>
                 </select>
               </label>
               <label className="dashboard-field">
                 <span>Expected arrival time (IST) <em>Optional</em></span>
-                <select className="dashboard-control" value={arrivalWindow} onChange={(event) => setArrivalWindow(event.target.value)}>
+                <select className="dashboard-control" value={arrivalWindow} aria-invalid={reviewAttempted && Boolean(fieldErrors.arrival)} onChange={(event) => setArrivalWindow(event.target.value)}>
                   <option value="">Select a time window</option>
                   {Object.entries(accommodationArrivalWindows).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
               <label className="dashboard-field dashboard-field-wide">
                 <span>Accessibility or rooming needs <em>Optional</em></span>
-                <textarea className="dashboard-control" value={needs} onChange={(event) => setNeeds(event.target.value)}
+                <textarea className="dashboard-control" value={needs} aria-invalid={reviewAttempted && Boolean(fieldErrors.needs)} onChange={(event) => setNeeds(event.target.value)}
                   maxLength={500} rows={3} placeholder="Describe any arrangements you need." aria-describedby="accommodation-needs-help" />
                 <small className="accommodation-help" id="accommodation-needs-help">Please leave out medical details.</small>
               </label>
             </div>
 
+            {reviewAttempted && reviewErrors.length > 0 && (
+              <div className="dashboard-alert accommodation-form-errors" role="alert">
+                <strong>Check your request details</strong>
+                <ul>{reviewErrors.map((message) => <li key={message}>{message}</li>)}</ul>
+              </div>
+            )}
             <div className="accommodation-submit">
               <p aria-live="polite"><strong>{memberIds.length}</strong> {memberIds.length === 1 ? 'place' : 'places'} requested</p>
-              <button type="submit" className="btn-builder-orange" disabled={!canReview}>
+              <button type="submit" className="btn-builder-orange">
                 Review and agree
               </button>
             </div>
@@ -393,11 +455,17 @@ export function SquadAccommodation({ apiBase, token }: Props) {
 export function AdminAccommodation({ apiBase, token }: Props) {
   const [requests, setRequests] = useState<AccommodationRequest[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const url = `${apiBase}/api/admin/accommodation`;
 
   async function load(signal?: AbortSignal) {
     setError('');
+    setLoading(true);
     try {
       const data = await accommodationApi<{ requests: AccommodationRequest[] }>(url, token, { signal });
       if (!Array.isArray(data.requests) || !data.requests.every(isAccommodationRequest)) {
@@ -406,6 +474,8 @@ export function AdminAccommodation({ apiBase, token }: Props) {
       if (!signal?.aborted) setRequests(data.requests);
     } catch (error) {
       if (!signal?.aborted) setError((error as Error).message);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
     }
   }
 
@@ -431,28 +501,105 @@ export function AdminAccommodation({ apiBase, token }: Props) {
     }
   }
 
+  const pageSize = 10;
+  const query = search.trim().toLowerCase();
+  const matches = (requests ?? []).filter((request) =>
+    (statusFilter === 'all' || request.status === statusFilter)
+    && [request.teams?.team_name, request.teams?.public_id ?? request.team_id, request.origin, request.details?.college]
+      .some((value) => value?.toLowerCase().includes(query)));
+  const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const start = (currentPage - 1) * pageSize;
+  const visible = matches.slice(start, start + pageSize);
+  const selected = requests?.find((request) => request.team_id === selectedId);
+  const counts = (requests ?? []).reduce((totals, request) => {
+    totals[request.status] += 1;
+    return totals;
+  }, { pending: 0, approved: 0, on_hold: 0 });
+
   return (
-    <section className="dashboard-panel">
-      <button type="button" className="btn-builder-white" disabled={busy} onClick={() => void load()}>Refresh requests</button>
-      {error && <p role="alert" className="dashboard-alert">{error}</p>}
-      {!requests && !error && <p role="status">Loading requests…</p>}
-      {requests?.length === 0 && <p>No accommodation requests yet.</p>}
-      {requests?.map((request) => (
-        <article key={request.team_id} className="dashboard-panel">
-          <h3 className="dashboard-panel-title">{request.teams?.team_name || 'Squad'} {request.teams?.public_id && <small>{request.teams.public_id}</small>}</h3>
-          <p className="dashboard-panel-copy">{request.origin} · {request.places} place(s)</p>
-          <p role="status"><strong>{statusLabels[request.status]}</strong></p>
-          <AccommodationDetails request={request} />
-          <div className="dashboard-form-actions">
-            {request.status !== 'approved' && (
-              <button type="button" className="btn-builder-orange" disabled={busy} onClick={() => void review(request, 'approved')}>Approve</button>
-            )}
-            {request.status !== 'on_hold' && (
-              <button type="button" className="btn-builder-white" disabled={busy} onClick={() => void review(request, 'on_hold')}>Put on hold</button>
-            )}
+    <section className="dashboard-panel" aria-label="Accommodation request queue">
+      <div className="accommodation-summary-header accommodation-queue-header">
+        <h3 className="dashboard-panel-title">Request queue</h3>
+        <button type="button" className="btn-builder-white" disabled={loading || busy} onClick={() => void load()}>Refresh requests</button>
+      </div>
+      {error && !selected && <p role="alert" className="dashboard-alert">{error}</p>}
+      {!requests && loading && <p role="status">Loading requests…</p>}
+      {requests && (
+        <>
+          <div className="dashboard-queue-filters">
+            <label>
+              Search requests
+              <input type="search" className="dashboard-control" placeholder="Squad, ID, college, or city" value={search}
+                onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+            </label>
+            <label>
+              Status
+              <select className="dashboard-control" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}>
+                <option value="all">All requests ({requests.length})</option>
+                <option value="pending">Awaiting review ({counts.pending})</option>
+                <option value="approved">Approved ({counts.approved})</option>
+                <option value="on_hold">On hold ({counts.on_hold})</option>
+              </select>
+            </label>
           </div>
-        </article>
-      ))}
+          {!matches.length ? (
+            <p className="dashboard-panel-copy">{requests.length ? 'No requests match your filters.' : 'No accommodation requests yet.'}</p>
+          ) : (
+            <>
+              <div className="dashboard-table-scroll" role="region" aria-label="Accommodation requests" tabIndex={0}>
+                <table className="dashboard-table">
+                  <thead>
+                    <tr><th scope="col">Squad</th><th scope="col">Travel city</th><th scope="col">Places</th><th scope="col">Status</th><th scope="col">Action</th></tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((request) => {
+                      const name = request.teams?.team_name || 'Squad';
+                      return (
+                        <tr key={request.team_id}>
+                          <td><strong>{name}</strong><small>{request.teams?.public_id || request.team_id}</small></td>
+                          <td>{request.origin}</td>
+                          <td>{request.places}</td>
+                          <td><RequestStatus status={request.status} /></td>
+                          <td><button type="button" className="btn-builder-white" aria-label={`Review ${request.teams?.team_name || request.team_id}`}
+                            onClick={() => { setError(''); setSelectedId(request.team_id); }}>Review</button></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="accommodation-queue-footer">
+                <p role="status">Showing {start + 1}–{start + visible.length} of {matches.length}</p>
+                {pageCount > 1 && (
+                  <nav aria-label="Accommodation request pages">
+                    <button type="button" className="btn-builder-white" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
+                    <button type="button" className="btn-builder-white" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
+                  </nav>
+                )}
+              </div>
+            </>
+          )}
+        </>
+      )}
+      {selected && (
+        <ActionDialog title={selected.teams?.team_name || 'Squad request'} description={selected.teams?.public_id}
+          busy={busy} maxWidth="800px" onClose={() => { setError(''); setSelectedId(null); }}>
+          <div className="accommodation-panel">
+            <RequestStatus status={selected.status} />
+            <AccommodationDetails request={selected} />
+            {error && <p role="alert" className="dashboard-alert">{error}</p>}
+            <div className="dashboard-form-actions">
+              {selected.status !== 'approved' && (
+                <button type="button" className="btn-builder-orange" disabled={busy} onClick={() => void review(selected, 'approved')}>Approve</button>
+              )}
+              {selected.status !== 'on_hold' && (
+                <button type="button" className="btn-builder-white" disabled={busy} onClick={() => void review(selected, 'on_hold')}>Put on hold</button>
+              )}
+            </div>
+          </div>
+        </ActionDialog>
+      )}
     </section>
   );
 }

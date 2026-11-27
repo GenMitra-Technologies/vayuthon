@@ -30,7 +30,7 @@ test('only paid squad members can request accommodation and only admins can revi
   const input = {
     origin: 'Hyderabad', memberIds: ['stay-member'], contactId: 'stay-member',
     arrivalWindow: '09_12', needs: 'Step-free access', outstation: true, college: 'Test College',
-    boys: 1, girls: 0, hasMinors: true, guardianPermission: true, consentVersion: '2026-11-27',
+    boys: 1, girls: 0, checkInDate: '18 December 2026', hasMinors: true, guardianPermission: true, consentVersion: '2026-11-27',
     acknowledgments: { rules: true, availability: true, bringables: true, belongings: true, contact: true },
   };
   assert.equal((await call(squadPath, 'POST', input)).status, 403);
@@ -38,7 +38,15 @@ test('only paid squad members can request accommodation and only admins can revi
   assert.equal((await call(squadPath, 'POST', input)).status, 403);
   squad.amount_paid = 499;
   assert.equal((await call(squadPath, 'POST', { ...input, outstation: false })).status, 400);
-  assert.equal((await call(squadPath, 'POST', { ...input, boys: 2 })).status, 400);
+  const badCounts = await call(squadPath, 'POST', { ...input, boys: 2 });
+  assert.equal(badCounts.status, 400);
+  assert.match((await badCounts.json()).error, /Room counts must add up/);
+  const badDate = await call(squadPath, 'POST', { ...input, checkInDate: '19 December 2026' });
+  assert.equal(badDate.status, 400);
+  assert.match((await badDate.json()).error, /18 December 2026/);
+  const blankCollege = await call(squadPath, 'POST', { ...input, college: '   ' });
+  assert.equal(blankCollege.status, 400);
+  assert.match((await blankCollege.json()).error, /college name/);
   assert.equal((await call(squadPath, 'POST', { ...input, guardianPermission: false })).status, 400);
   for (const key of Object.keys(input.acknowledgments)) {
     const acknowledgments = { ...input.acknowledgments, [key]: false };

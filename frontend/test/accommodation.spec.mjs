@@ -16,6 +16,10 @@ test('squad accommodation form and admin review show the same request status', a
   let request = null;
   let invalidAdminResponse = true;
   let submissions = 0;
+  const otherRequests = Array.from({ length: 11 }, (_, index) => ({
+    team_id: `other-${index}`, origin: 'Vijayawada', places: 2, status: 'approved',
+    teams: { team_name: `Campus Squad ${index + 1}`, public_id: `SQ-${index + 1}` },
+  }));
   await page.addInitScript((captain) => {
     localStorage.setItem('vayuthon_token', 'test-token');
     if (!localStorage.getItem('vayuthon_user')) localStorage.setItem('vayuthon_user', JSON.stringify(captain));
@@ -31,7 +35,7 @@ test('squad accommodation form and admin review show the same request status', a
         expect(route.request().postDataJSON()).toEqual({
           origin: 'Hyderabad', memberIds: ['roster-traveller'], contactId: 'roster-traveller',
           arrivalWindow: '09_12', needs: 'Step-free access',
-          outstation: true, college: 'Test College', boys: 1, girls: 0,
+          outstation: true, college: 'Test College', boys: 1, girls: 0, checkInDate: accommodationCheckInDate,
           hasMinors: true, guardianPermission: true, consentVersion: '2026-11-27',
           acknowledgments: { rules: true, availability: true, bringables: true, belongings: true, contact: true },
         });
@@ -42,7 +46,7 @@ test('squad accommodation form and admin review show the same request status', a
       }
       return reply({ eligible, teamName: team.teamName, roster, request });
     }
-    if (url.pathname === '/api/admin/accommodation') return reply({ requests: invalidAdminResponse ? {} : [request] });
+    if (url.pathname === '/api/admin/accommodation') return reply({ requests: invalidAdminResponse ? {} : [request, ...otherRequests] });
     if (url.pathname === '/api/admin/accommodation/stay-team') {
       const { status, expectedStatus } = route.request().postDataJSON();
       expect(expectedStatus).toBe(request.status);
@@ -87,7 +91,12 @@ test('squad accommodation form and admin review show the same request status', a
   const dialog = page.getByRole('dialog', { name: 'Accommodation consent' });
   const firstConsent = dialog.getByRole('checkbox', { name: accommodationAcknowledgments.rules, exact: true });
   await expect(dialog).toBeHidden();
-  await expect(review).toBeDisabled();
+  await squad.getByLabel('Girls needing rest rooms').fill('1');
+  await review.click();
+  await expect(dialog).toBeHidden();
+  await expect(squad.getByRole('alert')).toContainText('Room counts must add up');
+  await expect(squad.getByRole('alert')).toContainText('Select the check-in date');
+  await squad.getByLabel('Girls needing rest rooms').fill('0');
   const date = squad.getByLabel('Check-in date');
   await expect(date.locator('option')).toHaveText(['Select check-in date', accommodationCheckInDate]);
   await date.selectOption(accommodationCheckInDate);
@@ -116,6 +125,13 @@ test('squad accommodation form and admin review show the same request status', a
   await expect(dialog).toBeHidden();
   await expect(squad).toContainText(accommodationReceipt);
   await expect(squad).toContainText('Awaiting review');
+  const stay = squad.getByRole('heading', { name: 'Stay details' });
+  const places = squad.getByRole('heading', { name: 'Requested places' });
+  await expect(squad.getByRole('list', { name: 'Members needing accommodation' })).toContainText('Travelling teammate');
+  expect((await places.boundingBox()).y).toBeGreaterThan((await stay.boundingBox()).y);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect((await places.boundingBox()).x).toBeGreaterThan((await stay.boundingBox()).x);
+
   expect(submissions).toBe(1);
 
   user = admin;
@@ -125,11 +141,28 @@ test('squad accommodation form and admin review show the same request status', a
   await expect(page.getByRole('alert').filter({ hasText: 'Unable to load accommodation requests' })).toBeVisible();
   invalidAdminResponse = false;
   await page.getByRole('button', { name: 'Refresh requests' }).click();
-  await expect(page.getByText('Step-free access')).toBeVisible();
-  await page.getByRole('button', { name: 'Put on hold' }).click();
-  await expect(page.getByText('On hold', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByText('Approved', { exact: true })).toBeVisible();
+  const queue = page.getByRole('region', { name: 'Accommodation request queue' });
+  const table = queue.getByRole('table');
+  await expect(table.getByRole('row')).toHaveCount(11);
+  await queue.getByRole('button', { name: 'Next' }).click();
+  await expect(table.getByRole('row')).toHaveCount(3);
+  await expect(table.getByText('Campus Squad 11', { exact: true })).toBeVisible();
+  await queue.getByLabel('Search requests').fill('Hyderabad');
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await queue.getByLabel('Status').selectOption('approved');
+  await expect(queue).toContainText('No requests match your filters.');
+  await queue.getByLabel('Status').selectOption('pending');
+  await table.getByRole('button', { name: `Review ${team.teamName}` }).click();
+  const reviewDialog = page.getByRole('dialog', { name: team.teamName });
+  await expect(reviewDialog.getByText('Step-free access')).toBeVisible();
+  await reviewDialog.getByRole('button', { name: 'Put on hold' }).click();
+  await expect(reviewDialog.getByText('On hold', { exact: true })).toBeVisible();
+  await reviewDialog.getByRole('button', { name: 'Approve' }).click();
+  await expect(reviewDialog.getByText('Approved', { exact: true })).toBeVisible();
+  await reviewDialog.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(queue).toContainText('No requests match your filters.');
+  await queue.getByLabel('Status').selectOption('approved');
+  await expect(table.getByText('Approved', { exact: true })).toBeVisible();
 
   user = captain;
   await page.evaluate((captain) => localStorage.setItem('vayuthon_user', JSON.stringify(captain)), captain);

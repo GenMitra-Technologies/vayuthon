@@ -1,4 +1,4 @@
-import { accommodationAcknowledgments, accommodationConsentVersion, isAccommodationArrivalWindow, outstationOnlyMessage } from '../../../shared/accommodation.ts';
+import { accommodationAcknowledgments, accommodationCheckInDate, accommodationConsentVersion, isAccommodationArrivalWindow, outstationOnlyMessage } from '../../../shared/accommodation.ts';
 import { isAccommodationEligible } from '../services/database/accommodation.ts';
 import { validateSubmissionArtifacts } from '../../../shared/submission-paths.ts';
 import { CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
@@ -1148,15 +1148,21 @@ squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
     const arrivalWindow = body?.arrivalWindow ?? null;
     const needs = typeof body?.needs === 'string' ? body.needs.trim() || null : null;
     const rosterIds = new Set(squad.participants.map(({ id }: { id: string }) => id));
-    if (!college || college.length > 160 || !origin || origin.length > 120
-      || !Array.isArray(memberIds) || !memberIds.length
-      || !Number.isSafeInteger(boys) || !Number.isSafeInteger(girls) || boys < 0 || girls < 0
-      || boys + girls !== memberIds.length
-      || memberIds.length > rosterIds.size || new Set(memberIds).size !== memberIds.length
-      || memberIds.some((id) => !rosterIds.has(id)) || !rosterIds.has(contactId)
-      || (arrivalWindow !== null && !isAccommodationArrivalWindow(arrivalWindow))
-      || (needs && needs.length > 500)) {
-      return c.json({ success: false, error: 'Enter your college and city, select registered members, and match the room counts to your selection.' }, 400);
+    const invalid = (error: string) => c.json({ success: false, error }, 400);
+    if (!college || college.length > 160) return invalid('Enter a college name of 1 to 160 characters.');
+    if (!origin || origin.length > 120) return invalid('Enter a travel city of 1 to 120 characters.');
+    if (!Array.isArray(memberIds) || !memberIds.length || memberIds.length > rosterIds.size
+      || new Set(memberIds).size !== memberIds.length || memberIds.some((id) => !rosterIds.has(id))) {
+      return invalid('Select at least one registered squad member without duplicates.');
+    }
+    if (!rosterIds.has(contactId)) return invalid('Select an on-site contact from your squad.');
+    if (!Number.isSafeInteger(boys) || boys < 0) return invalid('Enter a whole number of boys, including 0 if none.');
+    if (!Number.isSafeInteger(girls) || girls < 0) return invalid('Enter a whole number of girls, including 0 if none.');
+    if (boys + girls !== memberIds.length) return invalid(`Room counts must add up to the number of selected members (${memberIds.length}).`);
+    if (body.checkInDate !== accommodationCheckInDate) return invalid(`Select ${accommodationCheckInDate} as the check-in date.`);
+    if (arrivalWindow !== null && !isAccommodationArrivalWindow(arrivalWindow)) return invalid('Select an available arrival time window.');
+    if ((body.needs != null && typeof body.needs !== 'string') || (needs && needs.length > 500)) {
+      return invalid('Accessibility or rooming needs must be text of up to 500 characters.');
     }
     const request = await db.accommodation.submit(edition, squad, origin, {
       memberIds, contactId, arrivalWindow, needs,

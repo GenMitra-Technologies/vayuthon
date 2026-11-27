@@ -2225,23 +2225,41 @@ body:has(.dashboard-modal[open]) {
 .accommodation-form .dashboard-control { font-size: 16px; }
 .accommodation-form textarea { resize: vertical; }
 .accommodation-optional, .accommodation-submit { border-top: 1px solid #E2E8F0; padding-top: 20px; }
-.accommodation-submit, .accommodation-status { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.accommodation-submit, .accommodation-summary-header { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .accommodation-submit { justify-content: space-between; }
-.accommodation-submit p, .accommodation-status { margin: 0; color: #334155; font-size: 14px; }
+.accommodation-submit p { margin: 0; color: #334155; font-size: 14px; }
 .accommodation-submit .btn-builder-orange { min-height: 44px; }
-.accommodation-status { margin-top: 20px; }
-.accommodation-status strong { padding: 5px 10px; border-radius: 6px; background: #EEF2FF; color: #3730A3; }
-.accommodation-details {
+.accommodation-summary-header { justify-content: space-between; }
+.accommodation-summary-header .dashboard-panel-title { margin: 0; }
+.accommodation-on-hold { border-color: #FDBA74; background: #FFF7ED; color: #9A3412; }
+.accommodation-summary {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  gap: 12px;
-  margin-block: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  margin-top: 20px;
 }
-.accommodation-details > div { min-width: 0; padding: 12px; border-radius: 8px; background: #F1F5F9; }
-.accommodation-details dt { color: #475569; font-size: 13px; }
-.accommodation-details dd { margin: 4px 0 0; color: #0F172A; font-weight: 600; overflow-wrap: anywhere; }
+.accommodation-summary-section { min-width: 0; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; }
+.accommodation-summary-section .dash-panel-title { font-size: 18px; }
+.accommodation-summary-section .team-roster-heading { align-items: center; }
+.accommodation-facts { margin: 10px 0 0; }
+.accommodation-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid #E2E8F0;
+}
+.accommodation-facts > div:last-child { border: 0; padding-bottom: 0; }
+.accommodation-facts dt, .accommodation-room-count { color: #475569; font-size: 14px; }
+.accommodation-facts dd { margin: 0; color: #0F172A; font-weight: 600; overflow-wrap: anywhere; }
+.accommodation-summary-roster { padding: 0; margin: 12px 0 0; list-style: none; gap: 8px; }
+.accommodation-summary-roster li { padding: 9px 12px; overflow-wrap: anywhere; }
+.accommodation-notes { grid-column: 1 / -1; }
+.accommodation-notes p { margin: 6px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.accommodation-summary-footer { display: flex; margin-top: 16px; }
 @container accommodation (max-width: 580px) {
-  .accommodation-layout, .accommodation-optional { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .accommodation-layout, .accommodation-optional, .accommodation-summary { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .accommodation-submit .btn-builder-orange { width: 100%; }
 }
 .accommodation-counts { margin-top: 12px; }
@@ -2254,3 +2272,14 @@ body:has(.dashboard-modal[open]) {
 .accommodation-consent h3 { margin: 0; font-size: 17px; }
 .accommodation-consent ul { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
 .accommodation-consent .accommodation-member { align-items: baseline; line-height: 1.45; }
+.accommodation-form-errors ul { margin: 6px 0 0; padding-inline-start: 1.25rem; list-style: disc; }
+.accommodation-form .dashboard-control[aria-invalid="true"] { border-color: #B91C1C; }
+.accommodation-queue-footer, .accommodation-queue-footer nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.accommodation-queue-footer { justify-content: space-between; margin-top: 12px; }
+.accommodation-queue-footer p { margin: 0; color: #475569; font-size: 14px; }
+.accommodation-queue-header { margin-bottom: 16px; }

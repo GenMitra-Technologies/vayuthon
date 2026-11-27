@@ -60,15 +60,15 @@ export function installFormValidation() {
     return fields.find(field => field.willValidate && !field.validity.valid);
   }
   const submit = (event: Event) => {
-    if (!(event.target instanceof HTMLFormElement)) return;
+    if (!(event.target instanceof HTMLFormElement) || event.target.dataset.formValidation === 'custom') return;
     const invalid = validateForm(event.target);
     if (invalid) {
       event.preventDefault(); event.stopImmediatePropagation();
       invalid.focus(); invalid.reportValidity();
     }
   };
-  const invalid = (event: Event) => { if (isControl(event.target)) validate(event.target, true); };
-  const edit = (event: Event) => { if (isControl(event.target) && event.target.form) validate(event.target, event.type === 'focusout'); };
+  const invalid = (event: Event) => { if (isControl(event.target) && event.target.form?.dataset.formValidation !== 'custom') validate(event.target, true); };
+  const edit = (event: Event) => { if (isControl(event.target) && event.target.form && event.target.form.dataset.formValidation !== 'custom') validate(event.target, event.type === 'focusout'); };
   const reset = (event: Event) => {
     if (event.target instanceof HTMLFormElement) controls(event.target).forEach(field => {
       if (ownedMessages.has(field)) { field.setCustomValidity(''); ownedMessages.delete(field); }
