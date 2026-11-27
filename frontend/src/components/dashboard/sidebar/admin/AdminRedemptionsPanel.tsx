@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import ModalPortal from '../../ModalPortal';
@@ -27,7 +28,8 @@ const AVAILABLE_PLANS = [
 export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptionsPanelProps) {
   const [stats, setStats] = useState<any>(null);
   const [items, setItems] = useState<RedemptionItemConfig[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(token));
+  const [loaded, setLoaded] = useState(false);
   const [savingConfig, setSavingConfig] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [filterPlan, setFilterPlan] = useState<string>('all');
@@ -51,42 +53,29 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
     if (!token) return;
     setLoading(true);
 
-    // Load items config from admin endpoint with content fallback
-    fetch(`${apiBase}/api/admin/redemptions/config`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.success && Array.isArray(d.items)) {
-          setItems(d.items);
-        } else {
-          fetch(`${apiBase}/api/content/redemptions/items`)
-            .then((r2) => r2.json())
-            .then((d2) => {
-              if (d2.success && Array.isArray(d2.items)) setItems(d2.items);
-            })
-            .catch(() => {});
-        }
-      })
-      .catch(() => {
-        fetch(`${apiBase}/api/content/redemptions/items`)
-          .then((r2) => r2.json())
-          .then((d2) => {
-            if (d2.success && Array.isArray(d2.items)) setItems(d2.items);
-          })
-          .catch(() => {});
+    const loadItems = async () => {
+      const response = await fetch(`${apiBase}/api/admin/redemptions/config`, {
+        headers: { Authorization: `Bearer ${token}` },
       });
-
-    // Load stats
-    fetch(`${apiBase}/api/admin/redemptions/stats`, {
+      const data = await response.json();
+      if (!data.success || !Array.isArray(data.items)) throw new Error('Perk settings unavailable');
+      setItems(data.items);
+    };
+    const itemsRequest = loadItems().catch(async () => {
+      const response = await fetch(`${apiBase}/api/content/redemptions/items`);
+      const data = await response.json();
+      if (data.success && Array.isArray(data.items)) setItems(data.items);
+    });
+    const statsRequest = fetch(`${apiBase}/api/admin/redemptions/stats`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.success) setStats(d.stats || d);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .then((response) => response.json())
+      .then((data) => { if (data.success) setStats(data.stats || data); });
+
+    void Promise.allSettled([itemsRequest, statsRequest]).then(() => {
+      setLoaded(true);
+      setLoading(false);
+    });
   };
 
   useEffect(() => {
@@ -253,6 +242,8 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
     </>,
     headerActionsHost,
   );
+
+  if (loading && !loaded) return <DashboardLoader>Loading redemptions…</DashboardLoader>;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

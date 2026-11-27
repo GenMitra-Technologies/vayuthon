@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import { resolveApiBase } from '../../../../utils/api-base';
 import React, { useEffect, useState } from "react";
 
@@ -11,7 +12,7 @@ export default function AdminCollegeRequests({
   onPendingCountChange?: (count: number) => void;
 }) {
   const [rows, setRows] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
@@ -256,7 +257,7 @@ export default function AdminCollegeRequests({
           </div>
         )}
 
-        {filteredRows.length === 0 ? (
+        {loading && rows.length === 0 ? <DashboardLoader>Loading contact change requests…</DashboardLoader> : filteredRows.length === 0 ? (
           <div
             style={{
               padding: "36px 16px",

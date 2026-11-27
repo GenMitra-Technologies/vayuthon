@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import React, { useState, useEffect } from 'react';
 import type { AuthUser, TeamData } from '../types';
 
@@ -182,13 +183,7 @@ export default function SquadPresentationView({
     scaleNumbers.push(i);
   }
 
-  if (loading) {
-    return (
-      <div style={{ padding: '36px', textAlign: 'center', color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
-        Connecting to live presentation stage…
-      </div>
-    );
-  }
+  if (loading) return <DashboardLoader>Connecting to the live presentation stage…</DashboardLoader>;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

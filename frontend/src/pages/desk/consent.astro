@@ -1,12 +1,18 @@
 ---
 import DashboardLayout from '../../layouts/DashboardLayout.astro';
 import DeskConsentStation from '../../components/privacy/DeskConsentStation';
+import '../../components/dashboard/dashboard-loader.css';
 ---
 
 <DashboardLayout title="Desk Consent & Parent Approval — VAYUTHON">
   <div class="dashboard-section" style="padding: 24px 0 64px;">
     <div class="container" style="max-width: 1400px; padding: 0 24px;">
-      <DeskConsentStation client:only="react" />
+      <DeskConsentStation client:only="react">
+        <div slot="fallback" class="dashboard-loader" role="status">
+          <span class="dashboard-loader__spinner" aria-hidden="true"></span>
+          <span>Opening the consent desk…</span>
+        </div>
+      </DeskConsentStation>
     </div>
   </div>
 </DashboardLayout>

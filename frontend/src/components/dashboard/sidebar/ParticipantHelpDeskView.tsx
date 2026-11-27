@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import React, { useState, useEffect } from 'react';
 import type { TeamData, AuthUser } from '../types';
 
@@ -9,7 +10,8 @@ interface ParticipantHelpDeskViewProps {
 
 export default function ParticipantHelpDeskView({ apiBase, team, user }: ParticipantHelpDeskViewProps) {
   const [tickets, setTickets] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -23,7 +25,7 @@ export default function ParticipantHelpDeskView({ apiBase, team, user }: Partici
 
   const loadTickets = () => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
-    if (!token) return;
+    if (!token) { setLoading(false); return; }
     setLoading(true);
     fetch(`${apiBase}/api/squad/tickets`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -33,7 +35,7 @@ export default function ParticipantHelpDeskView({ apiBase, team, user }: Partici
         if (d.success && Array.isArray(d.tickets)) setTickets(d.tickets);
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => { setLoaded(true); setLoading(false); });
   };
 
   useEffect(() => {
@@ -304,7 +306,7 @@ export default function ParticipantHelpDeskView({ apiBase, team, user }: Partici
           </button>
         </div>
 
-        {tickets.length === 0 ? (
+        {loading && !loaded ? <DashboardLoader>Loading help requests…</DashboardLoader> : tickets.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748B' }}>
             <div style={{ fontSize: '32px', marginBottom: '8px' }}>🎉</div>
             <p style={{ margin: 0, fontWeight: 700, color: '#1E293B', fontSize: '15px' }}>No open help requests</p>

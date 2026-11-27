@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import React, { useState, useEffect } from 'react';
 
 interface AdminAttributionPanelProps {
@@ -6,7 +7,7 @@ interface AdminAttributionPanelProps {
 }
 
 export default function AdminAttributionPanel({ apiBase, token }: AdminAttributionPanelProps) {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(token));
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'registrations' | 'viewers' | 'builder'>('registrations');
@@ -24,7 +25,7 @@ export default function AdminAttributionPanel({ apiBase, token }: AdminAttributi
   }, [token]);
 
   const fetchAttribution = async () => {
-    if (!token) return;
+    if (!token) { setLoading(false); return; }
     setLoading(true);
     setError(null);
     try {
@@ -62,6 +63,8 @@ export default function AdminAttributionPanel({ apiBase, token }: AdminAttributi
 
   const reg = data?.registrations || {};
   const viewers = data?.viewers || {};
+
+  if (loading && !data) return <DashboardLoader>Loading attribution analytics…</DashboardLoader>;
 
   return (
     <div style={{ padding: '4px 0 24px' }}>

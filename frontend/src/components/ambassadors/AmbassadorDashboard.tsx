@@ -1,3 +1,4 @@
+import DashboardLoader from '../dashboard/DashboardLoader';
 import { resolveApiBase } from '../../utils/api-base';
 import React, { useEffect, useState } from 'react';
 import { buildWhatsAppShareUrl } from '../../../../shared/referrals';
@@ -72,7 +73,7 @@ export default function AmbassadorDashboard({ onLogout }: { onLogout: () => void
           <button type="button" onClick={onLogout} style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '8px 12px', background: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>Log out</button>
         </div>
       </header>
-      {loading ? <p role="status">Loading your dashboard…</p> : error || !data ? (
+      {loading ? <DashboardLoader>Loading your dashboard…</DashboardLoader> : error || !data ? (
         <div role="alert" style={{ padding: 20, border: '1px solid #FCA5A5', borderRadius: 12, background: '#FEF2F2', color: '#991B1B', lineHeight: 1.5 }}>
           <strong>Ambassador Portal Unavailable:</strong> {errorMessage || 'Your ambassador session is unavailable. Sign in again or contact the event team if you think this is an error.'}
         </div>

@@ -1,3 +1,4 @@
+import DashboardLoader from '../dashboard/DashboardLoader';
 import React, { useState, useEffect } from "react";
 import ConsentFields from "./ConsentFields";
 import { allChoices, type ConsentChoices } from "../../../../shared/consent";
@@ -115,7 +116,7 @@ export default function MyPrivacy({
       {error && <p className="privacy-status" role="alert">{error}</p>}
       {message && <p className="privacy-status" role="status">{message}</p>}
       {loading ? (
-        <p className="privacy-copy">Loading privacy choices…</p>
+        <DashboardLoader>Loading privacy choices…</DashboardLoader>
       ) : (
         <>
           <ConsentFields

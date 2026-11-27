@@ -1,3 +1,4 @@
+import DashboardLoader from '../dashboard/DashboardLoader';
 import QrCameraFrame from '../dashboard/QrCameraFrame';
 import ModalPortal from '../dashboard/ModalPortal';
 import { useQrCamera } from '../dashboard/useQrCamera';
@@ -47,7 +48,8 @@ export default function DeskConsentStation() {
 
   const [authChecking, setAuthChecking] = useState(true);
   const [members, setMembers] = useState<any[]>([]);
-  const [loadingMembers, setLoadingMembers] = useState(false);
+  const [loadingMembers, setLoadingMembers] = useState(true);
+  const [loadedMembers, setLoadedMembers] = useState(false);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -148,6 +150,7 @@ export default function DeskConsentStation() {
     } catch (e: any) {
       setError(e.message);
     } finally {
+      setLoadedMembers(true);
       setLoadingMembers(false);
     }
   }
@@ -442,15 +445,7 @@ export default function DeskConsentStation() {
       (!s || `${m.name} ${m.email} ${m.college} ${m.teamId}`.toLowerCase().includes(s))
   );
 
-  // Auth checking indicator
-  if (authChecking) {
-    return (
-      <div style={{ textAlign: "center", padding: "80px 20px", fontFamily: "'JetBrains Mono', monospace" }}>
-        <div style={{ fontSize: "16px", fontWeight: 700, color: "#0B0F19" }}>VERIFYING AUTHORIZATION...</div>
-        <p style={{ color: "#64748B", fontSize: "13px", marginTop: "8px" }}>Checking staff access permissions</p>
-      </div>
-    );
-  }
+  if (authChecking) return <DashboardLoader>Checking desk access…</DashboardLoader>;
 
   // Access denied guard
   if (!user || !ALLOWED_ROLES.includes(user.role)) {
@@ -539,7 +534,7 @@ export default function DeskConsentStation() {
         </div>
       )}
 
-      {!selectedMinor && <>
+      {loadingMembers && !loadedMembers ? <DashboardLoader>Loading consent records…</DashboardLoader> : !selectedMinor && <>
       {/* M2: MINOR ADMIN STATS STRIP & FILTERS */}
       <section
         className="dashboard-panel"
@@ -1273,7 +1268,7 @@ export default function DeskConsentStation() {
       </section>
 
       {/* Adult member consent */}
-      {!selectedMinor && (
+      {!selectedMinor && (!loadingMembers || loadedMembers) && (
       <section
         className="dashboard-panel"
         style={{

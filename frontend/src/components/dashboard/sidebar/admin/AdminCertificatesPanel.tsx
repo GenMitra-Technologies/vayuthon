@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import { useCallback, useEffect, useState } from 'react';
 import CertificateEditor from './CertificateEditor';
 
@@ -77,7 +78,7 @@ export default function AdminCertificatesPanel({ apiBase, token }: { apiBase: st
           <p className="dashboard-panel-copy">
             Each eligible builder receives a winner or participation certificate based on the published podium. Issuing again replaces certificates for builders whose award status changed.
           </p>
-          {publication === 'loading' && <p role="status">Checking whether the official results are published…</p>}
+          {publication === 'loading' && <DashboardLoader compact>Checking official results…</DashboardLoader>}
           {publication === 'error' && <p role="alert">Couldn’t check the official results.</p>}
           {publication === 'unpublished' && <p role="status">Publish the official podium in Final Judging &amp; Results to enable issuance.</p>}
           {publication === 'published' && <p>Official results published.</p>}

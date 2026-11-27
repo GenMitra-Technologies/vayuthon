@@ -1,3 +1,4 @@
+import DashboardLoader from '../dashboard/DashboardLoader';
 import { resolveApiBase } from '../../utils/api-base';
 import React, { useState, useEffect } from 'react';
 
@@ -355,9 +356,7 @@ export default function AmbassadorPortal() {
             </button>
           </div>
         ) : loadingLb ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: '#64748B', fontSize: '14px' }}>
-            Loading standings…
-          </div>
+          <DashboardLoader>Loading standings…</DashboardLoader>
         ) : currentLeaderboard.length === 0 ? (
           <div
             style={{
