@@ -22,6 +22,7 @@ export default function AdminEmailProvider({ apiBase, token }: { apiBase: string
       .then(async (response) => {
         if (!response.ok) throw new Error('Unable to load email provider settings.');
         const data = await response.json() as ProviderSettings;
+        if (!Array.isArray(data?.available)) throw new Error('Invalid email provider settings.');
         setSettings(data);
         setChoice(data.provider ?? '');
       })
