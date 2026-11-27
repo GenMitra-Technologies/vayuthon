@@ -5,6 +5,7 @@ import {
   accommodationReceipt, accommodationRules, isAccommodationArrivalWindow, outstationOnlyMessage,
 } from '../../../../../shared/accommodation';
 import ActionDialog from '../ActionDialog';
+import AdminRequestWindow from './admin/AdminRequestWindow';
 
 type Status = 'pending' | 'approved' | 'on_hold';
 interface Member {
@@ -33,6 +34,7 @@ interface AccommodationRequest {
   teams?: { team_name: string; public_id: string };
 }
 interface RequestState {
+  requestsOpen?: boolean;
   eligible: boolean;
   teamName: string;
   roster: (Member & { isCaptain: boolean })[];
@@ -263,7 +265,7 @@ export function SquadAccommodation({ apiBase, token }: Props) {
         <h2 id="squad-accommodation-title" className="dashboard-panel-title">Accommodation</h2>
         {state?.request && <RequestStatus status={state.request.status} />}
       </div>
-      {!state?.request && <p className="dashboard-panel-copy">Outstation participants can submit one request per paid squad.</p>}
+      {!state?.request && state?.requestsOpen !== false && <p className="dashboard-panel-copy">Outstation participants can submit one request per paid squad.</p>}
       {error && !consentOpen && <p role="alert" className="dashboard-alert">{error}</p>}
       {!state && !error && <p role="status">Checking accommodation eligibility…</p>}
       {state?.request ? (
@@ -274,6 +276,8 @@ export function SquadAccommodation({ apiBase, token }: Props) {
             <a className="btn-builder-white" href="/accommodation/#stay-rules">View stay rules</a>
           </div>
         </>
+      ) : state?.requestsOpen === false ? (
+        <p className="dashboard-panel-copy">Accommodation requests are closed.</p>
       ) : state && !state.eligible ? (
         <p>Complete your squad payment to request accommodation.</p>
       ) : state?.eligible && state.roster.length > 0 && (
@@ -521,7 +525,10 @@ export function AdminAccommodation({ apiBase, token }: Props) {
     <section className="dashboard-panel" aria-label="Accommodation request queue">
       <div className="accommodation-summary-header accommodation-queue-header">
         <h3 className="dashboard-panel-title">Request queue</h3>
-        <button type="button" className="btn-builder-white" disabled={loading || busy} onClick={() => void load()}>Refresh requests</button>
+        <div className="accommodation-queue-actions" role="group" aria-label="Request queue actions">
+          <AdminRequestWindow apiBase={apiBase} token={token} kind="accommodation" />
+          <button type="button" className="btn-builder-white" disabled={loading || busy} onClick={() => void load()}>Refresh requests</button>
+        </div>
       </div>
       {error && !selected && <p role="alert" className="dashboard-alert">{error}</p>}
       {!requests && loading && <p role="status">Loading requests…</p>}

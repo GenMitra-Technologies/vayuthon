@@ -47,6 +47,8 @@ export const mockStorage = {
     squad_registration_limit: null,
     team_edits_enabled: true,
     team_edits_close_at: null,
+    accommodation_requests_enabled: true,
+    accommodation_requests_close_at: null,
     abandoned_reminders_enabled: false,
     abandoned_reminders_enabled_at: null,
     abandoned_reminders_config: {

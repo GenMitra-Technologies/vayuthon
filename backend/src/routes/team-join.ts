@@ -1,4 +1,4 @@
-import { areTeamEditsOpen } from '../utils/team-edits.ts';
+import { areTeamEditsOpen } from '../utils/edit-windows.ts';
 import { Hono } from "hono";
 import { z } from "zod/v4";
 import { requireAuth } from "../middleware/auth.ts";

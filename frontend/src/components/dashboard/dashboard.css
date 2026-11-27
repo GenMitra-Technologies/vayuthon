@@ -2310,3 +2310,52 @@ body:has(.dashboard-modal[open]) {
 .accommodation-queue-footer { justify-content: space-between; margin-top: 12px; }
 .accommodation-queue-footer p { margin: 0; color: #475569; font-size: 14px; }
 .accommodation-queue-header { margin-bottom: 16px; }
+
+.accommodation-queue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-request-settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.admin-request-settings-toggle input { margin: 0; accent-color: #0B0F19; }
+.admin-request-settings-deadline { width: 100%; }
+.admin-request-settings-deadline .dashboard-control { min-height: 36px; }
+.admin-request-settings-help { font-size: 12px; }
+
+.admin-squad-header-actions,
+.admin-squad-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.admin-squad-header-actions { gap: 8px; }
+.admin-squad-filter-group { gap: 6px; }
+
+.admin-squad-filter-label {
+  color: #64748B;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.admin-request-settings-form {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-request-settings-form .dashboard-form-actions {
+  margin-top: 0;
+  padding-top: 12px;
+  border-top: 1px solid #E2E8F0;
+}

@@ -10,6 +10,7 @@ const AdminConductPanel = lazy(() => import('./admin/AdminConductPanel'));
 const AdminJudgeAssignments = lazy(() => import('./admin/AdminJudgeAssignments'));
 const AdminJuryWorkflow = lazy(() => import('./admin/AdminJuryWorkflow'));
 const AdminRegistrationFollowUp = lazy(() => import('./admin/AdminRegistrationFollowUp'));
+const AdminRequestWindow = lazy(() => import('./admin/AdminRequestWindow'));
 const AdminConfigPanel = lazy(() => import('./admin/AdminConfigPanel'));
 const AdminPaymentsPanel = lazy(() => import('./admin/AdminPaymentsPanel'));
 const AdminCouponsPanel = lazy(() => import('./admin/AdminCouponsPanel'));
@@ -355,8 +356,16 @@ export default function AdminPanel({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          {(activeSubView === 'squads' || (activeSubView === 'config' && selectedTab === 'capacity')) && <a className="btn-builder-white" href="#admin/registrationFollowUp">Registration follow-up</a>}
-          {(activeSubView === 'squads' || activeSubView === 'registrationFollowUp') && <a className="btn-builder-white" href="#admin/config?tab=capacity">Registration capacity</a>}
+          {activeSubView === 'squads' && (
+            <div className="admin-squad-header-actions" role="group" aria-label="Registration controls">
+              <AdminDirectSquadPanel apiBase={apiBase} token={token || ''} onCreated={onRefresh} />
+              <a className="btn-builder-white" href="#admin/registrationFollowUp">Registration follow-up</a>
+              <a className="btn-builder-white" href="#admin/config?tab=capacity">Registration capacity</a>
+              {token && <AdminRequestWindow apiBase={apiBase} token={token} kind="teamEdits" />}
+            </div>
+          )}
+          {activeSubView === 'config' && selectedTab === 'capacity' && <a className="btn-builder-white" href="#admin/registrationFollowUp">Registration follow-up</a>}
+          {activeSubView === 'registrationFollowUp' && <a className="btn-builder-white" href="#admin/config?tab=capacity">Registration capacity</a>}
           {activeSubView === 'deliberation' && (
             selectedTab === 'assignments'
               ? <a className="btn-builder-white" href="#admin/deliberation">Jury workflow</a>
@@ -370,7 +379,7 @@ export default function AdminPanel({
             <a className="btn-builder-white" href="#admin/users?tab=workstreams">Coordinator workstreams</a>
           )}
           {showCoordinatorWorkstreams && <a className="btn-builder-white" href="#admin/users">Back to accounts</a>}
-          {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'badges', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'projectFeedback'].includes(activeSubView) && (
+          {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'badges', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'projectFeedback', 'accommodation'].includes(activeSubView) && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -393,9 +402,6 @@ export default function AdminPanel({
 
           {currentHeader.showExport && (
             <>
-              {activeSubView === 'squads' && (
-                <AdminDirectSquadPanel apiBase={apiBase} token={token || ''} onCreated={onRefresh} />
-              )}
               <button
                 type="button"
                 onClick={handleExportCsv}

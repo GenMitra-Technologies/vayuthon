@@ -1,4 +1,4 @@
-import { areTeamEditsOpen } from '../utils/team-edits.ts';
+import { areTeamEditsOpen, isEditWindowOpen } from '../utils/edit-windows.ts';
 import { accommodationAcknowledgments, accommodationCheckInDate, accommodationConsentVersion, isAccommodationArrivalWindow, outstationOnlyMessage } from '../../../shared/accommodation.ts';
 import { isAccommodationEligible } from '../services/database/accommodation.ts';
 import { validateSubmissionArtifacts } from '../../../shared/submission-paths.ts';
@@ -1135,12 +1135,18 @@ squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
     if (!squad || squad.edition_slug !== edition) {
       return c.json({ success: false, error: 'No squad registration found for this edition.' }, 404);
     }
+    const config = await db.getEventConfig(edition);
+    const requestsOpen = isEditWindowOpen(config.accommodation_requests_enabled, config.accommodation_requests_close_at);
     if (c.req.method === 'GET') {
+      c.header('Cache-Control', 'private, no-store');
       const request = await db.accommodation.get(edition, squad.id);
       const eligible = isAccommodationEligible(squad);
       const roster = eligible ? squad.participants.map(({ id, name, is_captain }: { id: string; name: string; is_captain: boolean }) =>
         ({ id, name, isCaptain: Boolean(is_captain) })) : [];
-      return c.json({ success: true, eligible, teamName: squad.team_name, roster, request });
+      return c.json({ success: true, eligible, requestsOpen, teamName: squad.team_name, roster, request });
+    }
+    if (!requestsOpen) {
+      return c.json({ success: false, error: 'Accommodation requests are closed.' }, 403);
     }
     if (!isAccommodationEligible(squad)) {
       return c.json({ success: false, error: 'Accommodation requests require a paid squad registration.' }, 403);
@@ -1188,6 +1194,9 @@ squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
     });
     return c.json({ success: true, request });
   } catch (error: any) {
+    if (error.code === 'P0001' && error.message === 'Accommodation requests are closed.') {
+      return c.json({ success: false, error: error.message }, 403);
+    }
     if (error.code === '42501') {
       return c.json({ success: false, error: 'Accommodation requests require a paid squad registration.' }, 403);
     }

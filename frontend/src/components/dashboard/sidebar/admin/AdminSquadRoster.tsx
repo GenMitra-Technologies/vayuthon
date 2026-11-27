@@ -154,12 +154,13 @@ export default function AdminSquadRoster({
           />
         </div>
 
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Track:</span>
+        <div className="admin-squad-filter-group" role="group" aria-label="Track">
+          <span className="admin-squad-filter-label">Track</span>
           {(['all', 'software', 'hardware', 'hybrid'] as const).map((m) => (
             <button
               key={m}
               type="button"
+              aria-pressed={mediumFilter === m}
               onClick={() => setMediumFilter(m)}
               style={{
                 padding: '4px 8px',
@@ -178,11 +179,14 @@ export default function AdminSquadRoster({
             </button>
           ))}
 
-          <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600, marginLeft: '4px' }}>Status:</span>
+        </div>
+        <div className="admin-squad-filter-group" role="group" aria-label="Status">
+          <span className="admin-squad-filter-label">Status</span>
           {(['all', 'confirmed', 'pending'] as const).map((s) => (
             <button
               key={s}
               type="button"
+              aria-pressed={statusFilter === s}
               onClick={() => setStatusFilter(s)}
               style={{
                 padding: '4px 8px',

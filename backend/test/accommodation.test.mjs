@@ -37,6 +37,22 @@ test('only paid squad members can request accommodation and only admins can revi
   squad.status = 'confirmed';
   assert.equal((await call(squadPath, 'POST', input)).status, 403);
   squad.amount_paid = 499;
+  const saveWindow = (enabled, deadline) => call('/api/admin/config', 'PATCH', {
+    accommodation_requests_enabled: enabled, accommodation_requests_close_at: deadline,
+  }, admin);
+  assert.equal((await saveWindow('false', null)).status, 400);
+  assert.equal((await saveWindow(true, 'invalid')).status, 400);
+  for (const [enabled, deadline] of [[false, '2099-12-01T18:00'], [true, '2000-12-01T18:00']]) {
+    assert.equal((await saveWindow(enabled, deadline)).status, 200);
+    assert.equal((await (await call(squadPath)).json()).requestsOpen, false);
+    const blocked = await call(squadPath, 'POST', input);
+    assert.equal(blocked.status, 403);
+    assert.equal((await blocked.json()).error, 'Accommodation requests are closed.');
+  }
+  const scheduled = await saveWindow(true, '2099-12-01T18:00');
+  assert.equal(scheduled.status, 200);
+  assert.equal((await scheduled.json()).config.accommodation_requests_close_at, '2099-12-01T12:30:00.000Z');
+  assert.equal((await (await call(squadPath)).json()).requestsOpen, true);
   assert.equal((await call(squadPath, 'POST', { ...input, outstation: false })).status, 400);
   const badCounts = await call(squadPath, 'POST', { ...input, boys: 2 });
   assert.equal(badCounts.status, 400);
@@ -74,6 +90,7 @@ test('only paid squad members can request accommodation and only admins can revi
   assert.equal(request.details.boys, 1);
   response = await call(squadPath, 'POST', { ...input, origin: 'Different city' });
   assert.deepEqual((await response.json()).request, request);
+  assert.equal((await saveWindow(true, '2000-12-01T18:00')).status, 200);
   response = await call(adminPath, 'GET', undefined, admin);
   const row = (await response.json()).requests.find((row) => row.team_id === squad.id);
   assert.equal(row.contact_phone, '9876543210');
@@ -91,6 +108,8 @@ test('only paid squad members can request accommodation and only admins can revi
   assert.equal((await call(reviewPath, 'PATCH', { status: 'approved', expectedStatus: 'on_hold' }, admin)).status, 200);
   assert.equal((await (await call(squadPath)).json()).request.status, 'approved');
 
+  assert.equal((await saveWindow(true, null)).status, 200);
+  assert.equal((await (await call(squadPath)).json()).requestsOpen, true);
   squad.amount_paid = 0;
   assert.equal((await call(squadPath, 'POST', input)).status, 403);
 });

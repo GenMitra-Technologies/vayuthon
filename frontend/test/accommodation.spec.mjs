@@ -16,6 +16,7 @@ test('squad accommodation form and admin review show the same request status', a
   let request = null;
   let invalidAdminResponse = true;
   let submissions = 0;
+  let accommodationEnabled = true;
   const otherRequests = Array.from({ length: 11 }, (_, index) => ({
     team_id: `other-${index}`, origin: 'Vijayawada', places: 2, status: 'approved',
     teams: { team_name: `Campus Squad ${index + 1}`, public_id: `SQ-${index + 1}` },
@@ -45,6 +46,14 @@ test('squad accommodation form and admin review show the same request status', a
         };
       }
       return reply({ eligible, teamName: team.teamName, roster, request });
+    }
+    if (url.pathname === '/api/admin/config') {
+      if (route.request().method() === 'PATCH') {
+        const settings = route.request().postDataJSON();
+        expect(settings).toEqual({ accommodation_requests_enabled: false });
+        accommodationEnabled = settings.accommodation_requests_enabled;
+      }
+      return reply({ config: { accommodation_requests_enabled: accommodationEnabled, accommodation_requests_close_at: null } });
     }
     if (url.pathname === '/api/admin/accommodation') return reply({ requests: invalidAdminResponse ? {} : [request, ...otherRequests] });
     if (url.pathname === '/api/admin/accommodation/stay-team') {
@@ -140,8 +149,29 @@ test('squad accommodation form and admin review show the same request status', a
   await page.reload();
   await expect(page.getByRole('alert').filter({ hasText: 'Unable to load accommodation requests' })).toBeVisible();
   invalidAdminResponse = false;
+  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Refresh requests' }).click();
   const queue = page.getByRole('region', { name: 'Accommodation request queue' });
+  const settingsButton = queue.getByRole('group', { name: 'Request queue actions' })
+    .getByRole('button', { name: 'Accommodation request settings' });
+  const settings = page.getByRole('dialog', { name: 'Accommodation request settings' });
+  await expect(settings).toHaveCount(0);
+  await settingsButton.click();
+  const allowRequests = settings.getByRole('checkbox', { name: 'Allow accommodation requests' });
+  const deadline = settings.getByLabel('Accommodation request deadline (IST)');
+  const saveSettings = settings.getByRole('button', { name: 'Save settings' });
+  await expect(allowRequests).toBeChecked();
+  await expect(deadline).toBeVisible();
+  await expect(saveSettings).toBeDisabled();
+  await allowRequests.uncheck();
+  await settings.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(settingsButton).toBeFocused();
+  await settingsButton.click();
+  await expect(allowRequests).toBeChecked();
+  await allowRequests.uncheck();
+  await saveSettings.click();
+  await expect(settings.getByRole('status')).toHaveText('Settings saved.');
+  await settings.getByRole('button', { name: 'Close', exact: true }).click();
   const table = queue.getByRole('table');
   await expect(table.getByRole('row')).toHaveCount(11);
   await queue.getByRole('button', { name: 'Next' }).click();

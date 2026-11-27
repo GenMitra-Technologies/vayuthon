@@ -76,10 +76,17 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
     rejects(withConsent(consent).replace('service_role', 'authenticated'), /permission denied/);
     assert.equal(sql(withConsent(consent)), '||f|');
     sql(`DELETE FROM accommodation_requests WHERE team_id = '${id}';`);
+    sql(`UPDATE event_config SET accommodation_requests_close_at = now() WHERE edition_slug = '2026';`);
+    rejects(withConsent(consent), /Accommodation requests are closed/);
+    sql(`UPDATE event_config SET accommodation_requests_enabled = false,
+      accommodation_requests_close_at = now() + interval '1 hour' WHERE edition_slug = '2026';`);
+    rejects(withConsent(consent), /Accommodation requests are closed/);
+    sql(`UPDATE event_config SET accommodation_requests_enabled = true WHERE edition_slug = '2026';`);
     assert.equal(sql(withConsent(consent)), 'Accommodation test|Captain|t|1');
     assert.equal(sql(withConsent({ ...consent, participantName: 'Retry' })), 'Accommodation test|Captain|t|1');
     rejects('SET ROLE authenticated; SELECT * FROM accommodation_requests;', /permission denied/);
     rejects(submit('Hyderabad', 1).replace('service_role', 'authenticated'), /permission denied/);
+    sql(`UPDATE event_config SET accommodation_requests_close_at = now() WHERE edition_slug = '2026';`);
     assert.equal(sql(`SET ROLE service_role; UPDATE accommodation_requests SET status = 'approved'
       WHERE team_id = '${id}' RETURNING status;`), 'approved');
   } finally {

@@ -381,11 +381,29 @@ test('coordinator incidents live with complaints and keep their own status workf
 test('admin workflows link directly to the settings that control them', async ({ page }) => {
   await mockDashboard(page, (route, url) => {
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/config' && route.request().method() === 'GET') {
+      return route.fulfill({ json: { success: true, config: { team_edits_enabled: true, team_edits_close_at: null } } });
+    }
     return route.fulfill({ json: { success: true, config: {}, squads: [], teams: [], unpaid: [], waitlist: [] } });
   });
 
   await page.goto(`${origin}/dashboard/#admin/squads`);
-  await page.getByRole('link', { name: 'Registration capacity' }).click();
+  const registrationControls = page.getByRole('group', { name: 'Registration controls' });
+  const openSettings = registrationControls.getByRole('button', { name: 'Team edit settings' });
+  const dialog = page.getByRole('dialog', { name: 'Team edit settings' });
+  await expect(dialog).toHaveCount(0);
+  await openSettings.click();
+  await expect(dialog.getByRole('checkbox', { name: 'Allow team edits' })).toBeChecked();
+  await expect(dialog.getByLabel('Team edit deadline (IST)')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(openSettings).toBeFocused();
+  await openSettings.click();
+  await dialog.getByRole('checkbox', { name: 'Allow team edits' }).uncheck();
+  await expect(dialog.getByRole('button', { name: 'Save settings' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await registrationControls.getByRole('link', { name: 'Registration capacity' }).click();
   await expect(page).toHaveURL(/#admin\/config\?tab=capacity$/);
   await expect(page.getByRole('tab', { name: 'Capacity & Reminders', selected: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Event Dates' }).click();
