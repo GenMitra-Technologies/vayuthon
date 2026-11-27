@@ -1,3 +1,4 @@
+import { accommodationCheckInDate, accommodationPolicy, accommodationReceipt } from '../../../shared/accommodation.ts';
 import { emailLink, escapeEmailHtml, renderEventEmail } from './event-email-template.ts';
 import { REGISTRATION_PLANS } from '../../../shared/registration-plans.ts';
 import { DatabaseService, mockStorage, type SupabaseEnv } from './supabase.ts';
@@ -624,6 +625,73 @@ export class ReminderService {
     }
 
     return { count: notifiedCount };
+  }
+
+  async processWorkflowEmails() {
+    const edition = this.env.EDITION_SLUG || '2026';
+    const siteUrl = (this.env.PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
+    const messages: Record<string, { heading: string; detail: string }> = {
+      accommodation_pending: { heading: 'Accommodation request received', detail: accommodationReceipt },
+      accommodation_approved: {
+        heading: 'Accommodation request approved',
+        detail: `Check in on ${accommodationCheckInDate} during your selected arrival window. ${accommodationPolicy.packing}`,
+      },
+      accommodation_on_hold: {
+        heading: 'Accommodation request on hold',
+        detail: 'Your allotment is awaiting confirmation. Check the Accommodation dashboard for the latest status.',
+      },
+      team_edit_deadline: { heading: 'Team edits close soon', detail: 'Review your squad details and make any corrections before the deadline.' },
+      team_join_pending: { heading: 'Squad join request needs review', detail: 'Open your dashboard to review the request.' },
+      team_join_approved: { heading: 'Squad join request approved', detail: 'The squad roster has been updated.' },
+      team_join_rejected: { heading: 'Squad join request declined', detail: 'The request has been closed.' },
+      team_transfer_awaiting_member: { heading: 'Squad transfer needs your response', detail: 'Review the proposed transfer in your dashboard.' },
+      team_transfer_awaiting_captain: { heading: 'Incoming squad transfer needs review', detail: 'The member accepted the proposed transfer. Open your dashboard to review it.' },
+      team_transfer_approved: { heading: 'Squad transfer approved', detail: 'The squad rosters have been updated.' },
+      team_transfer_rejected: { heading: 'Squad transfer declined', detail: 'The request has been closed.' },
+      team_captain_awaiting_member: { heading: 'Captaincy handover needs your response', detail: 'Review the proposed handover in your dashboard.' },
+      team_captain_approved: { heading: 'Captaincy handover approved', detail: 'The squad captain has been updated.' },
+      team_captain_rejected: { heading: 'Captaincy handover declined', detail: 'The request has been closed.' },
+    };
+    const formatDeadline = new Intl.DateTimeFormat('en-IN', {
+      dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
+    });
+
+    for (const job of await this.db.workflowEmails.claim(edition)) {
+      try {
+        const message = messages[job.event_type];
+        if (!message) throw new Error('Unknown workflow email type.');
+        const { heading } = message;
+        const detail = job.deadline
+          ? `Deadline: ${formatDeadline.format(new Date(job.deadline))} IST. ${message.detail}`
+          : message.detail;
+        const accommodation = job.event_type.startsWith('accommodation_');
+        const dashboardUrl = accommodation ? `${siteUrl}/dashboard/#accommodation` : `${siteUrl}/dashboard/`;
+        const subject = `${heading} · ${EVENT_NAME}`;
+        const squad = `Squad: ${job.team_name}`;
+        const result = await this.sendEmail({
+          to: job.recipient,
+          subject,
+          text: `${heading}\n\n${squad}\n\n${detail}\n\n${dashboardUrl}`,
+          html: renderEventEmail({
+            subject,
+            label: accommodation ? 'Accommodation' : 'Squad management',
+            heading,
+            body: `<p>${escapeEmailHtml(squad)}</p><p>${escapeEmailHtml(detail)}</p>`,
+            action: { url: dashboardUrl, label: accommodation ? 'Open accommodation dashboard' : 'Open squad dashboard' },
+          }),
+          templateType: job.event_type,
+          teamId: job.team_id,
+          metadata: { workflowEmailId: job.id },
+        });
+        if (result.success) {
+          await this.db.workflowEmails.markSent(job.id, job.attempts);
+        } else {
+          console.warn('[Workflow email] Delivery failed', { jobId: job.id, attempt: job.attempts });
+        }
+      } catch {
+        console.warn('[Workflow email] Processing failed', { jobId: job.id, attempt: job.attempts });
+      }
+    }
   }
 
   async sendPaymentConfirmationEmail(params: {

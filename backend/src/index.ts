@@ -298,6 +298,12 @@ export default Object.assign(app, {
       }
     }
 
+    try {
+      await new ReminderService(env).processWorkflowEmails();
+    } catch (err) {
+      console.error('[CRON] Failed to process workflow emails:', err);
+    }
+
     // Process abandoned reminders on scheduled runs
     try {
       const reminderService = new ReminderService(env);

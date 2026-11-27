@@ -1,3 +1,4 @@
+import { WorkflowEmailService } from './database/workflow-emails.ts';
 import { AccommodationService } from './database/accommodation.ts';
 import type { AdditionalStaffRole } from '../../../shared/staff-roles.ts';
 import type { PaymentCapture } from './payment-capture.ts';
@@ -74,6 +75,7 @@ export class DatabaseService {
   private readonly visitorsService: VisitorsService;
   private readonly feedbackService: FeedbackService;
   readonly accommodation: AccommodationService;
+  readonly workflowEmails: WorkflowEmailService;
   private readonly accountsService: AccountsService;
   private readonly submissionsService: SubmissionsService;
   private readonly staffAssignmentsService: StaffAssignmentsService;
@@ -134,6 +136,7 @@ export class DatabaseService {
       assertCanExecute: () => this.assertCanExecute(),
     };
     this.accommodation = new AccommodationService(connection);
+    this.workflowEmails = new WorkflowEmailService(connection);
     this.squadsService = new SquadsService(connection, this);
     this.participantConsentService = new ParticipantConsentService(connection, this);
     this.conductDataService = new ConductDataService(connection);

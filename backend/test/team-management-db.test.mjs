@@ -134,6 +134,9 @@ test("captain management: ownership, handover acceptance, transfers, history, pa
     ).notifications;
     assert.equal(destinationNotifications[0].kind, "transfer_approval");
     call(c2, "approve_transfer", { requestId: req });
+    assert.equal(run(`SELECT string_agg(event_type || ':' || recipient, ',' ORDER BY event_type, recipient)
+      FROM workflow_email_queue WHERE event_type LIKE 'team_transfer_%';`),
+    'team_transfer_approved:manage0@example.test,team_transfer_approved:manage1@example.test,team_transfer_approved:manage3@example.test,team_transfer_awaiting_captain:manage1@example.test,team_transfer_awaiting_member:manage3@example.test');
     assert.equal(
       run(`SELECT team_id FROM participants WHERE id='${ids[m2]}'`),
       dest,

@@ -42,6 +42,16 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
     rejects(submit('Hyderabad', 1), /require a paid squad/);
     sql(`UPDATE teams SET amount_paid = 499 WHERE id = '${id}';`);
     rejects(submit('Hyderabad', 2), /cannot exceed the squad roster/);
+    sql(`UPDATE event_config SET team_edits_close_at = now() + interval '12 hours',
+      accommodation_requests_close_at = now() + interval '12 hours' WHERE edition_slug = '2026';`);
+    const enqueueReminders = "SET ROLE service_role; SELECT enqueue_deadline_emails('2026');";
+    sql(enqueueReminders);
+    sql(enqueueReminders);
+    assert.equal(sql("SELECT string_agg(event_type, ',' ORDER BY event_type) FROM workflow_email_queue;"),
+      'team_edit_deadline');
+    sql("UPDATE event_config SET team_edits_enabled = false WHERE edition_slug = '2026';");
+    assert.equal(sql("SET ROLE service_role; SELECT event_type FROM claim_workflow_emails('2026');"),
+      '');
     assert.equal(sql(submit('Hyderabad', 1)), 'Hyderabad|pending');
     assert.equal(sql(submit('Other city', 1)), 'Hyderabad|pending');
     const memberId = sql(`SELECT id FROM participants WHERE team_id = '${id}';`);
@@ -58,9 +68,11 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
     assert.equal(sql(detailed([memberId])), '1||');
     sql(`DELETE FROM accommodation_requests WHERE team_id = '${id}';`);
     assert.equal(sql(detailed([memberId])), '1|Captain|9876543210');
+    const submitter = crypto.randomUUID();
+    sql(`INSERT INTO auth.users (id, email) VALUES ('${submitter}', 'submitter@example.test');`);
     const consent = {
       outstation: true, version: '2026-11-27', college: 'Test College', boys: 1, girls: 0,
-      participantId: 'test-actor', participantName: 'Captain', hasMinors: true, guardianPermission: true,
+      participantId: submitter, participantName: 'Captain', hasMinors: true, guardianPermission: true,
       acknowledgments: { rules: true, availability: true, bringables: true, belongings: true, contact: true },
     };
     const withConsent = (record) =>
@@ -82,6 +94,7 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
       accommodation_requests_close_at = now() + interval '1 hour' WHERE edition_slug = '2026';`);
     rejects(withConsent(consent), /Accommodation requests are closed/);
     sql(`UPDATE event_config SET accommodation_requests_enabled = true WHERE edition_slug = '2026';`);
+    sql('DELETE FROM workflow_email_queue;');
     assert.equal(sql(withConsent(consent)), 'Accommodation test|Captain|t|1');
     assert.equal(sql(withConsent({ ...consent, participantName: 'Retry' })), 'Accommodation test|Captain|t|1');
     rejects('SET ROLE authenticated; SELECT * FROM accommodation_requests;', /permission denied/);
@@ -89,6 +102,16 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
     sql(`UPDATE event_config SET accommodation_requests_close_at = now() WHERE edition_slug = '2026';`);
     assert.equal(sql(`SET ROLE service_role; UPDATE accommodation_requests SET status = 'approved'
       WHERE team_id = '${id}' RETURNING status;`), 'approved');
+    assert.equal(sql(`SELECT string_agg(event_type || ':' || recipient, ',' ORDER BY event_type, recipient)
+      FROM workflow_email_queue;`),
+    'accommodation_approved:stay@example.test,accommodation_approved:submitter@example.test,accommodation_pending:stay@example.test,accommodation_pending:submitter@example.test');
+    sql(`SET ROLE service_role; UPDATE accommodation_requests SET status = 'approved' WHERE team_id = '${id}';`);
+    assert.equal(sql("SET ROLE service_role; SELECT count(*) FROM claim_workflow_emails('2026');"), '4');
+    assert.equal(sql("SET ROLE service_role; SELECT count(*) FROM claim_workflow_emails('2026');"), '0');
+    sql(`UPDATE workflow_email_queue SET available_at = now();
+      UPDATE workflow_email_queue SET sent_at = now() WHERE event_type = 'accommodation_approved';`);
+    assert.equal(sql("SET ROLE service_role; SELECT count(*) FROM claim_workflow_emails('2026') WHERE attempts = 2;"), '2');
+    rejects("SET ROLE authenticated; SELECT * FROM claim_workflow_emails('2026');", /permission denied/);
   } finally {
     pg('dropdb', [db]);
   }
