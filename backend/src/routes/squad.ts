@@ -790,6 +790,28 @@ squadRouter.get('/presentation/results', async (c) => {
   }
 });
 
+squadRouter.get('/project-report', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const edition = c.env.EDITION_SLUG || '2026';
+  try {
+    const team = await db.getTeamForUser(user.id, user.email, 'id, edition_slug');
+    if (!team || team.edition_slug !== edition) return c.json({ report: null });
+    const report = await db.projectReportOperation({
+      p_edition: edition,
+      p_action: 'read',
+      p_actor: user.id,
+      p_email: user.email.trim().toLowerCase(),
+      p_team: team.id,
+    });
+    return c.json({ report });
+  } catch (error) {
+    console.error('[ProjectReports] Squad read failed:', error);
+    return c.json({ error: 'Could not load the project report.' }, 500);
+  }
+});
+
 /**
  * GET /api/squad/feedback
  * Returns constructive judge feedback immediately after official results are published.

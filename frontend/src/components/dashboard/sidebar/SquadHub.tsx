@@ -5,6 +5,7 @@ import type { TeamData, AuthUser, DashboardTab } from '../types';
 import SponsorZone from './SponsorZone';
 import { formatEventTime, getSubmissionWindow } from '../submission-window';
 import SquadJourney from './SquadJourney';
+import ProjectReport from './ProjectReport';
 
 interface SquadHubProps {
   user: AuthUser | null;
@@ -109,6 +110,7 @@ export default function SquadHub({
     <SponsorZone apiBase={apiBase}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
         <NextStep {...nextStep} onAction={() => handleNavigateTab(nextStep.tab)} />
+        {token && ['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus) && <ProjectReport key={team.id} apiBase={apiBase} token={token} />}
         {eventDay && isConfirmed && (
           <section className="dash-card squad-shortcuts" aria-label="Event day shortcuts">
             <div className="squad-shortcut-actions">

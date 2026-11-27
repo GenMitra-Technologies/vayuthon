@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { DatabaseService } from '../services/supabase.ts';
 import {
   AutoAssignJudgesSchema,
@@ -12,6 +13,59 @@ import {
 
 // Mounted after the admin router's shared authorization middleware.
 export const adminJudgingRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+const reportCommand = z.object({
+  action: z.enum(['generate', 'detail', 'save', 'approve', 'publish', 'publish_batch', 'reopen', 'correct', 'notify']),
+  teamId: z.string().uuid().optional(),
+  revision: z.number().int().nonnegative().optional(),
+  notes: z.object({
+    strengths: z.string().trim().max(700),
+    improvements: z.string().trim().max(700),
+    nextSteps: z.string().trim().max(700),
+  }).optional(),
+  reason: z.string().trim().min(5).max(500).optional(),
+  batch: z.array(z.object({ teamId: z.string().uuid(), revision: z.number().int().nonnegative() })).min(1).optional(),
+}).refine(data => data.action === 'generate' || (data.action === 'publish_batch' ? Boolean(data.batch) : Boolean(data.teamId)));
+
+adminJudgingRouter.get('/project-reports', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  try {
+    const result = await new DatabaseService(c.env).projectReportOperation({
+      p_edition: c.env.EDITION_SLUG || '2026',
+      p_action: 'list',
+      p_actor: c.get('user').id,
+    });
+    return c.json(result);
+  } catch (error) {
+    console.error('[ProjectReports] List failed:', error);
+    return c.json({ error: 'Could not load project reports.' }, 500);
+  }
+});
+
+adminJudgingRouter.post('/project-reports', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const command = reportCommand.safeParse(await c.req.json().catch(() => null));
+  if (!command.success) return c.json({ error: 'Invalid report request.' }, 400);
+  const { action, teamId, revision, notes, reason, batch } = command.data;
+  if (['save', 'approve', 'correct'].includes(action) && !notes) {
+    return c.json({ error: 'Report feedback is required.' }, 400);
+  }
+  try {
+    const result = await new DatabaseService(c.env).projectReportOperation({
+      p_edition: c.env.EDITION_SLUG || '2026',
+      p_action: action,
+      p_actor: c.get('user').id,
+      p_team: teamId,
+      p_revision: revision,
+      p_notes: notes,
+      p_reason: reason,
+      p_batch: batch,
+    });
+    return c.json(result);
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : 'Could not update the report.' }, 400);
+  }
+});
 
 /**
  * GET /api/admin/judges/expertise

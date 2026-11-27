@@ -1,4 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
+import AdminProjectReports from './AdminProjectReports';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 type SubmissionRow = {
@@ -60,7 +61,7 @@ function safeUrl(value?: string | null) {
 }
 
 export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab }: { apiBase: string; token: string; selectedTab?: string | null }) {
-  const activeView = selectedTab === 'settings' ? 'settings' : 'submissions';
+  const activeView = selectedTab === 'settings' || selectedTab === 'reports' ? selectedTab : 'submissions';
   const [squads, setSquads] = useState<SubmissionRow[]>([]);
   const [startAt, setStartAt] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -97,7 +98,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
     } finally { setLoading(false); }
   }, [apiBase, token]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (activeView !== 'reports') void load(); }, [activeView, load]);
 
   const submittedCount = squads.filter(squad => Boolean(squad.submission)).length;
   const documentationSubmittedCount = squads.filter(squad => Boolean(squad.documentationSubmission)).length;
@@ -196,7 +197,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
     </button>
   );
 
-  return <section className="dashboard-workspace admin-submission-content" aria-busy={loading} style={{ gap: 10 }}>
+  return <section className="dashboard-workspace admin-submission-content" aria-busy={activeView !== 'reports' && loading} style={{ gap: 10 }}>
     <div role="group" aria-label="Project submissions views" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
       <button
         type="button"
@@ -214,8 +215,11 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
       >
         Submission windows
       </button>
+      <a className={activeView === 'reports' ? 'btn-builder-orange' : 'btn-builder-white'}
+        aria-current={activeView === 'reports' ? 'page' : undefined}
+        href="#admin/submissions?tab=reports">Project reports</a>
     </div>
-    {notice && (
+    {activeView !== 'reports' && notice && (
       <p
         className={notice.type === 'error' ? 'dash-alert-error' : 'dash-alert-success'}
         role={notice.type === 'error' ? 'alert' : 'status'}
@@ -224,7 +228,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
         {notice.text}
       </p>
     )}
-    {activeView === 'settings' ? (
+    {activeView === 'reports' ? <AdminProjectReports apiBase={apiBase} token={token} /> : activeView === 'settings' ? (
       <>
         <div className="dashboard-panel" style={{ padding: 16, borderRadius: 11, boxShadow: '2px 2px 0 #0B0F19' }}>
           <div className="dashboard-eyebrow">// PHASE 1 · DOCUMENTATION LINK</div>

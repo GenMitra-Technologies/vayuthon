@@ -631,6 +631,7 @@ export class ReminderService {
     const edition = this.env.EDITION_SLUG || '2026';
     const siteUrl = (this.env.PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
     const messages: Record<string, { heading: string; detail: string }> = {
+      project_report_ready: { heading: 'Your Vayuthon Project Report is ready', detail: 'Sign in to read your project feedback and save a copy from the Squad Dashboard.' },
       waitlist_signup: { heading: 'You’re on the waitlist', detail: 'We’ll email you if spots open up.' },
       accommodation_pending: { heading: 'Accommodation request received', detail: accommodationReceipt },
       accommodation_approved: {
@@ -663,6 +664,7 @@ export class ReminderService {
         if (!message) throw new Error('Unknown workflow email type.');
         const { heading } = message;
         const waitlist = job.event_type === 'waitlist_signup';
+        const projectReport = job.event_type === 'project_report_ready';
         const detail = job.deadline
           ? `Deadline: ${formatDeadline.format(new Date(job.deadline))} IST. ${message.detail}`
           : message.detail;
@@ -671,7 +673,7 @@ export class ReminderService {
           ? { url: siteUrl, label: 'Visit event website' }
           : accommodation
             ? { url: `${siteUrl}/dashboard/#accommodation`, label: 'Open accommodation dashboard' }
-            : { url: `${siteUrl}/dashboard/`, label: 'Open squad dashboard' };
+            : { url: `${siteUrl}/dashboard/${projectReport ? '#squad' : ''}`, label: 'Open squad dashboard' };
         const subject = `${heading} · ${EVENT_NAME}`;
         const squad = job.team_id ? `Squad: ${job.team_name}` : '';
         const result = await this.sendEmail({
@@ -680,7 +682,7 @@ export class ReminderService {
           text: [heading, squad, detail, action.url].filter(Boolean).join('\n\n'),
           html: renderEventEmail({
             subject,
-            label: waitlist ? 'Registration waitlist' : accommodation ? 'Accommodation' : 'Squad management',
+            label: projectReport ? 'Project report' : waitlist ? 'Registration waitlist' : accommodation ? 'Accommodation' : 'Squad management',
             heading,
             body: `${squad ? `<p>${escapeEmailHtml(squad)}</p>` : ''}<p>${escapeEmailHtml(detail)}</p>`,
             action,

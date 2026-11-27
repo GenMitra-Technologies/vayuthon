@@ -172,6 +172,27 @@ export class DatabaseService {
     }
   }
 
+  async projectReportOperation(args: {
+    p_edition: string;
+    p_action: string;
+    p_actor: string;
+    p_team?: string;
+    p_revision?: number;
+    p_notes?: Record<string, string>;
+    p_reason?: string;
+    p_email?: string;
+    p_batch?: { teamId: string; revision: number }[];
+  }) {
+    this.assertCanExecute();
+    if (!this.client) {
+      if (args.p_action === 'read') return null;
+      throw new Error('Project reports require a connected database.');
+    }
+    const { data, error } = await this.client.rpc('project_report_operation', args);
+    if (error) throw new Error(error.message);
+    return data;
+  }
+
   async teamJoinCommand(actor: string, edition: string, action: string, payload: Record<string, unknown>, management = false) {
     return this.squadsService.teamJoinCommand(actor, edition, action, payload, management);
   }
