@@ -1,3 +1,4 @@
+import { areTeamEditsOpen } from '../utils/team-edits.ts';
 import { Hono } from "hono";
 import { z } from "zod/v4";
 import { requireAuth } from "../middleware/auth.ts";
@@ -116,7 +117,7 @@ teamJoinRouter.post("/", async (c) => {
   try {
     const db = new DatabaseService(c.env);
     const edition = c.env.EDITION_SLUG || "2026";
-    if (lockedActions.has(action) && (await db.getEventConfig(edition)).team_edits_enabled === false) {
+    if (lockedActions.has(action) && !areTeamEditsOpen(await db.getEventConfig(edition))) {
       return c.json({ success: false, error: "Team edits are closed." }, 403);
     }
     const result = await db.teamJoinCommand(

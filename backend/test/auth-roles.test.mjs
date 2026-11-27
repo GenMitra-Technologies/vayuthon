@@ -1018,26 +1018,34 @@ test('Squad Roster: Team captain can edit any member, non-captain can only edit 
   assert.equal(forbiddenBody.success, false);
   assert.match(forbiddenBody.error, /Teammates can only edit their own participant details/);
 
-  const saveTeamEditSetting = (enabled) => app.request('/api/admin/config', {
+  const saveTeamEditSetting = (enabled, deadline) => app.request('/api/admin/config', {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ team_edits_enabled: enabled }),
+    body: JSON.stringify({ team_edits_enabled: enabled, team_edits_close_at: deadline }),
   }, mockEnv);
 
   assert.equal((await saveTeamEditSetting('false')).status, 400);
   try {
-    assert.equal((await saveTeamEditSetting(false)).status, 200);
+    const scheduled = await saveTeamEditSetting(true, '2099-12-01T18:00');
+    assert.equal(scheduled.status, 200);
+    assert.equal((await scheduled.json()).config.team_edits_close_at, '2099-12-01T12:30:00.000Z');
     const headers = { Authorization: `Bearer ${capUser.session.access_token}`, 'Content-Type': 'application/json' };
-    const roster = await app.request('/api/squad/team', { headers }, mockEnv);
-    assert.equal((await roster.json()).team.teamEditsEnabled, false);
+    const getRoster = () => app.request('/api/squad/team', { headers }, mockEnv);
+    assert.equal((await (await getRoster()).json()).team.teamEditsEnabled, true);
 
-    for (const [path, method] of [['/api/squad/participants', 'POST'], [`/api/squad/participants/${member1Part.id}`, 'PATCH']]) {
-      const response = await app.request(path, { method, headers, body: JSON.stringify({ name: 'Locked Edit' }) }, mockEnv);
-      assert.equal(response.status, 403);
-      assert.equal((await response.json()).error, 'Team edits are closed.');
+    for (const [enabled, deadline] of [[false, '2099-12-01T18:00'], [true, '2000-12-01T18:00']]) {
+      assert.equal((await saveTeamEditSetting(enabled, deadline)).status, 200);
+      assert.equal((await (await getRoster()).json()).team.teamEditsEnabled, false);
+      for (const [path, method] of [['/api/squad/participants', 'POST'], [`/api/squad/participants/${member1Part.id}`, 'PATCH']]) {
+        const response = await app.request(path, { method, headers, body: JSON.stringify({ name: 'Locked Edit' }) }, mockEnv);
+        assert.equal(response.status, 403);
+        assert.equal((await response.json()).error, 'Team edits are closed.');
+      }
     }
+    assert.equal((await saveTeamEditSetting(true, null)).status, 200);
+    assert.equal((await (await getRoster()).json()).team.teamEditsEnabled, true);
   } finally {
-    assert.equal((await saveTeamEditSetting(true)).status, 200);
+    assert.equal((await saveTeamEditSetting(true, null)).status, 200);
   }
 });
 

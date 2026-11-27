@@ -50,6 +50,8 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
   const [durationHours, setDurationHours] = useState(24);
   const [teamEditsEnabled, setTeamEditsEnabled] = useState(true);
   const [savedTeamEditsEnabled, setSavedTeamEditsEnabled] = useState(true);
+  const [teamEditsCloseAt, setTeamEditsCloseAt] = useState('');
+  const [savedTeamEditsCloseAt, setSavedTeamEditsCloseAt] = useState('');
   const [registrationOpenAt, setRegistrationOpenAt] = useState('');
   const [registrationCloseAt, setRegistrationCloseAt] = useState('');
   const [registrationFee, setRegistrationFee] = useState(499);
@@ -136,6 +138,9 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
         if (cfg.durationHours) setDurationHours(cfg.durationHours);
         setTeamEditsEnabled(cfg.teamEditsEnabled !== false);
         setSavedTeamEditsEnabled(cfg.teamEditsEnabled !== false);
+        const teamEditsDeadline = toIstDateTimeLocal(cfg.teamEditsCloseAt);
+        setTeamEditsCloseAt(teamEditsDeadline);
+        setSavedTeamEditsCloseAt(teamEditsDeadline);
         setRegistrationOpenAt(toIstDateTimeLocal(cfg.registrationOpenAt));
         setRegistrationCloseAt(toIstDateTimeLocal(cfg.registrationCloseAt));
         if (cfg.registrationFee !== undefined) setRegistrationFee(cfg.registrationFee);
@@ -215,6 +220,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
           event_date: eventDate,
           duration_hours: Number(durationHours),
           ...(teamEditsEnabled !== savedTeamEditsEnabled && { team_edits_enabled: teamEditsEnabled }),
+          ...(teamEditsCloseAt !== savedTeamEditsCloseAt && { team_edits_close_at: teamEditsCloseAt || null }),
           registration_open_at: registrationOpenAt || null,
           registration_close_at: registrationCloseAt || null,
           registration_fee: Number(registrationFee),
@@ -501,7 +507,15 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
                 Allow team edits
               </label>
               <p id="team-edit-setting-description" style={{ fontSize: '11.5px', color: '#64748B', margin: '6px 0 0' }}>
-                Let participants update registered team details and rosters. New squad registration follows its own window.
+                Turn off to lock team edits immediately. New squad registration follows its own window.
+              </p>
+              <label className="dashboard-field" style={{ marginTop: '12px' }}>
+                Team edit deadline (IST)
+                <input className="dashboard-control" type="datetime-local" value={teamEditsCloseAt}
+                  onChange={event => setTeamEditsCloseAt(event.target.value)} aria-describedby="team-edit-deadline-description" />
+              </label>
+              <p id="team-edit-deadline-description" style={{ fontSize: '11.5px', color: '#64748B', margin: '6px 0 0' }}>
+                Team edits lock automatically at this time. Clear the deadline to use the toggle alone.
               </p>
             </div>
 

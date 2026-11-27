@@ -1,3 +1,4 @@
+import { areTeamEditsOpen } from '../utils/team-edits.ts';
 import { accommodationAcknowledgments, accommodationCheckInDate, accommodationConsentVersion, isAccommodationArrivalWindow, outstationOnlyMessage } from '../../../shared/accommodation.ts';
 import { isAccommodationEligible } from '../services/database/accommodation.ts';
 import { validateSubmissionArtifacts } from '../../../shared/submission-paths.ts';
@@ -82,7 +83,7 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
     id: team.id,
     publicId: team.public_id,
     teamName: team.team_name,
-    teamEditsEnabled: config?.team_edits_enabled !== false,
+    teamEditsEnabled: areTeamEditsOpen(config),
     plan: team.registration_plan || null,
     problemStatementTitle: team.problem_statement_title,
     solutionMedium: team.solution_medium,
@@ -549,7 +550,7 @@ squadRouter.get('/my-team', async (c) => {
       id: team.id,
       publicId: team.public_id,
       teamName: team.team_name,
-      teamEditsEnabled: config?.team_edits_enabled !== false,
+      teamEditsEnabled: areTeamEditsOpen(config),
       problemStatementTitle: team.problem_statement_title,
       solutionMedium: team.solution_medium,
       captain: {
@@ -935,7 +936,7 @@ squadRouter.patch('/participants/:id', async (c) => {
 
     const body = await c.req.json();
     const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
-    if (config.team_edits_enabled === false) {
+    if (!areTeamEditsOpen(config)) {
       return c.json({ success: false, error: 'Team edits are closed.' }, 403);
     }
 
@@ -981,7 +982,7 @@ squadRouter.post('/participants', async (c) => {
 
     const body = await c.req.json();
     const config = await db.getEventConfig(team.edition_slug || editionSlug);
-    if (config.team_edits_enabled === false) {
+    if (!areTeamEditsOpen(config)) {
       return c.json({ success: false, error: 'Team edits are closed.' }, 403);
     }
 

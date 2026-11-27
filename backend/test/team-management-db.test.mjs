@@ -243,7 +243,11 @@ test("captain management: ownership, handover acceptance, transfers, history, pa
     assert.doesNotThrow(() => call(m1, "edit_team", edit));
     run(`UPDATE event_config SET team_edits_enabled=false WHERE edition_slug='2026'`);
     assert.throws(() => call(m1, "edit_team", edit), /Team edits are closed/);
-    run(`UPDATE event_config SET team_edits_enabled=true WHERE edition_slug='2026'`);
+    run(`UPDATE event_config SET team_edits_enabled=true,team_edits_close_at=now()+interval '1 hour' WHERE edition_slug='2026'`);
+    assert.doesNotThrow(() => call(m1, "edit_team", edit));
+    run(`UPDATE event_config SET team_edits_close_at=now() WHERE edition_slug='2026'`);
+    assert.throws(() => call(m1, "edit_team", edit), /Team edits are closed/);
+    run(`UPDATE event_config SET team_edits_close_at=NULL WHERE edition_slug='2026'`);
     assert.doesNotThrow(() => call(m1, "edit_team", edit));
   } finally {
     try {

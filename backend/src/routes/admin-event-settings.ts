@@ -50,6 +50,7 @@ const handleUpdateEventConfig = async (c: any) => {
     'fee_unit',
     'squad_registration_limit',
     'team_edits_enabled',
+    'team_edits_close_at',
     'abandoned_reminders_enabled',
     'abandoned_reminders_enabled_at',
     'abandoned_reminders_config',
@@ -82,6 +83,7 @@ const handleUpdateEventConfig = async (c: any) => {
   ];
 
   const timestampFields = new Set([
+    'team_edits_close_at',
     'start_at',
     'end_at',
     'registration_open_at',
@@ -211,7 +213,8 @@ const handleUpdateEventConfig = async (c: any) => {
   if (documentationEnd && submissionStart && new Date(String(documentationEnd)).getTime() > new Date(String(submissionStart)).getTime()) {
     return c.json({ success: false, error: 'Phase 1 documentation must end before Phase 2 project links begin.' }, 400);
   }
-  if ('team_edits_enabled' in filteredUpdates && !('team_edits_enabled' in currentConfig)) {
+  if (('team_edits_enabled' in filteredUpdates && !('team_edits_enabled' in currentConfig))
+    || ('team_edits_close_at' in filteredUpdates && !('team_edits_close_at' in currentConfig))) {
     return c.json({ success: false, error: 'Apply the team-edit settings migration before updating this setting.' }, 503);
   }
   if ('squad_registration_limit' in filteredUpdates && !('squad_registration_limit' in currentConfig)) {
