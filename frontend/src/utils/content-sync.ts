@@ -205,7 +205,10 @@ export async function syncPrizesPodium(
             const title = String(prize.rank_or_title || 'Special Prize');
             const sponsorPrefix = `${sponsor} Perk: `;
             const heading = sponsor && title.startsWith(sponsorPrefix) ? title.slice(sponsorPrefix.length) : title;
-            const reward = prize.reward_description || prize.cash_amount;
+            const rewardDescription = String(prize.reward_description ?? '').trim();
+            const amount = String(prize.cash_amount ?? '').trim() || rewardDescription;
+            const details = [...new Set([String(prize.description ?? '').trim(), rewardDescription])]
+              .filter((detail) => detail && detail !== amount);
             return `
               <article class="neo-card prize-card">
                 <div>
@@ -214,8 +217,8 @@ export async function syncPrizesPodium(
                     <span class="prize-card-icon" aria-hidden="true">${escapeHtml(prize.icon_or_emoji || '🎁')}</span>
                   </div>
                   <h3>${escapeHtml(heading)}</h3>
-                  ${reward ? `<div class="prize-amount">${escapeHtml(reward)}</div>` : ''}
-                  ${prize.description ? `<p class="prize-card-copy">${escapeHtml(prize.description)}</p>` : ''}
+                  ${amount ? `<div class="prize-amount">${escapeHtml(amount)}</div>` : ''}
+                  ${details.map((detail) => `<p class="prize-card-copy">${escapeHtml(detail)}</p>`).join('')}
                 </div>
                 ${prize.eligibility_criteria
                   ? `<p class="prize-perks">${escapeHtml(prize.eligibility_criteria)}</p>` : ''}

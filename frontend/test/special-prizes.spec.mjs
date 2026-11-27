@@ -15,15 +15,18 @@ test('published ElevenLabs perks are ordered in special prizes and leave podium 
   await page.setViewportSize({ width: 1280, height: 900 });
   const participant = {
     ...special, id: 'participant', rank_or_title: 'ElevenLabs Perk: Every Participant', display_order: 3,
+    cash_amount: '131k credits',
     reward_description: '1 month of ElevenLabs Creator tier, free, for every registered participant.',
     eligibility_criteria: 'Claim instructions will be shared with registered participants before the event on 19 Dec.',
   };
   const winner = {
     ...special, id: 'winner', rank_or_title: 'ElevenLabs Perk: Overall Winning Team', display_order: 4,
+    cash_amount: '600k credits/month',
     reward_description: '3 months of ElevenLabs Pro tier for each member of the overall winning team, in addition to the main prize.',
     eligibility_criteria: 'Awarded to the overall winning team.',
   };
-  const awards = [{ ...special }, winner, participant];
+  const project = { ...special, cash_amount: '1.8M credits/month' };
+  const awards = [project, winner, participant];
   const publicPrizes = [podium, ...awards, { ...special, category: 'track_bounty', is_active: true }];
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
@@ -48,9 +51,10 @@ test('published ElevenLabs perks are ordered in special prizes and leave podium 
     await expect(podiumCards.getByText(title, { exact: true })).toHaveCount(0);
   }
   const cards = specialPrizes.getByRole('article');
-  for (const [index, prize] of [participant, winner, special].entries()) {
+  for (const [index, prize] of [participant, winner, project].entries()) {
     await expect(cards.nth(index).getByText('ElevenLabs', { exact: true })).toBeVisible();
-    await expect(cards.nth(index)).toContainText(prize.reward_description);
+    await expect(cards.nth(index).locator('.prize-amount')).toHaveText(prize.cash_amount);
+    await expect(cards.nth(index).locator('.prize-card-copy')).toContainText(prize.reward_description);
     await expect(cards.nth(index)).toContainText(prize.eligibility_criteria);
   }
 
