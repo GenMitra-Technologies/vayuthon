@@ -1091,3 +1091,30 @@ test('Super Admin grants staff access directly from the selected user’s Action
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'More actions for Staff Account' })).toBeFocused();
 });
+
+test('email delivery opens from Communications and saves its own provider setting', async ({ page }) => {
+  let provider = null;
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/config/email-provider') {
+      if (route.request().method() === 'PATCH') {
+        expect(route.request().postDataJSON()).toEqual({ provider: 'zoho-cpaas' });
+        provider = 'zoho-cpaas';
+        return route.fulfill({ json: { provider } });
+      }
+      return route.fulfill({ json: { provider, defaultProvider: 'zoho', available: ['zoho', 'zoho-cpaas'] } });
+    }
+    return route.fulfill({ json: { success: true, config: {} } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/config`);
+  await expect(page.getByRole('tab', { name: 'Registration Status & Window' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Delivery provider' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Email Delivery', exact: true }).click();
+  await expect(page).toHaveURL(/#admin\/emailDelivery$/);
+  await page.getByRole('combobox', { name: 'Delivery provider' }).selectOption('zoho-cpaas');
+  await page.getByRole('button', { name: 'Save email provider' }).click();
+  await expect(page.getByText('Current: Zoho CPaaS API')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Delivery provider' })).toHaveValue('zoho-cpaas');
+});
