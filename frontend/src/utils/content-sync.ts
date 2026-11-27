@@ -57,7 +57,7 @@ function showPublicAnnouncementAlert(announcements: any[]) {
   if (!alert) return;
 
   const dialog = document.createElement('dialog');
-  dialog.className = 'dashboard-event-notice dashboard-event-dialog public-announcement-dialog';
+  dialog.className = 'neo-card public-announcement-dialog';
   dialog.dataset.severity = announcementSeverity(alert.severity);
   dialog.setAttribute('aria-labelledby', 'public-announcement-title');
   dialog.setAttribute('aria-describedby', 'public-announcement-message');
@@ -65,6 +65,10 @@ function showPublicAnnouncementAlert(announcements: any[]) {
   const title = document.createElement('h2');
   title.id = 'public-announcement-title';
   title.textContent = alert.title || 'Event alert';
+  const severity = document.createElement('span');
+  severity.className = 'announcement-severity';
+  severity.dataset.severity = dialog.dataset.severity;
+  severity.textContent = dialog.dataset.severity === 'info' ? 'Announcement' : dialog.dataset.severity;
   const message = document.createElement('p');
   message.id = 'public-announcement-message';
   message.textContent = alert.message;
@@ -74,7 +78,7 @@ function showPublicAnnouncementAlert(announcements: any[]) {
   if (href) {
     const link = document.createElement('a');
     link.href = href;
-    link.className = 'btn-builder-white';
+    link.className = 'btn-builder-orange';
     link.textContent = alert.action_text || 'Open link';
     actions.append(link);
   }
@@ -84,12 +88,12 @@ function showPublicAnnouncementAlert(announcements: any[]) {
   dismiss.textContent = 'Dismiss alert';
   dismiss.autofocus = true;
   dismiss.addEventListener('click', () => dialog.close());
-  actions.append(dismiss);
+  actions.prepend(dismiss);
   dialog.addEventListener('close', () => {
     sessionStorage.setItem(`vayuthon_public_alert:${alert.id}`, 'true');
     dialog.remove();
   }, { once: true });
-  dialog.append(title, message, actions);
+  dialog.append(title, severity, message, actions);
   document.body.append(dialog);
   dialog.showModal();
 }

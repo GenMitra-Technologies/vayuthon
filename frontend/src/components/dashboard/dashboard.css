@@ -2422,3 +2422,21 @@ body:has(.dashboard-modal[open]) {
 
 .admin-announcement-history[open] > summary { margin-bottom: 12px; }
 .admin-announcement-history > .dashboard-list-card + .dashboard-workspace { margin-top: 10px; }
+
+.dashboard-announcement-banner,
+.dashboard-announcement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.dashboard-announcement-banner { justify-content: space-between; }
+.dashboard-announcement-copy { flex: 1 1 250px; min-width: 0; }
+.dashboard-announcement-copy p,
+.dashboard-action-dialog > .dashboard-announcement-message {
+  margin: 7px 0 0;
+  color: #475569;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

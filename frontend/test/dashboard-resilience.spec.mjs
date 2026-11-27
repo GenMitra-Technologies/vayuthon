@@ -1159,7 +1159,7 @@ test('event alerts open a dialog and dashboard banners render with their severit
   await page.goto(`${origin}/dashboard/#admin/announcements`);
   const alert = page.getByRole('dialog', { name: 'Event alert' });
   await expect(alert).toBeVisible();
-  await expect(alert).toHaveAttribute('data-severity', 'warning');
+  await expect(alert.getByText('warning', { exact: true })).toHaveAttribute('data-severity', 'warning');
   await expect(alert.getByRole('link', { name: 'View entrance' })).toHaveAttribute('href', '/venue/');
   await page.keyboard.press('Escape');
   await expect(alert).toBeHidden();

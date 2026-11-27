@@ -589,9 +589,10 @@ import Layout from '../layouts/Layout.astro';
               <div class="dashboard-event-notice" data-severity="${severity}">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                   <strong style="color: #0B0F19; font-size: 12.5px;">${escapeHtml(a.title || (a.type === 'modal_alert' ? 'Event alert' : 'Event announcement'))}</strong>
-                  <span style="font-family: monospace; font-size: 10px; color: #64748B;">${timeStr}</span>
+                  <span class="announcement-severity" data-severity="${severity}">${severity === 'info' ? 'Announcement' : severity}</span>
                 </div>
                 <p>${escapeHtml(a.message)}</p>
+                <time style="font-family: monospace; font-size: 10px; color: #64748B;">${timeStr}</time>
                 ${link ? `<a href="${escapeHtml(link)}">${escapeHtml(a.action_text || 'Open link')}</a>` : ''}
               </div>
             `;
