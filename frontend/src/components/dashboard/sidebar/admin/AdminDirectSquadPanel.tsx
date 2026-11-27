@@ -6,7 +6,7 @@ import ModalPortal from '../../ModalPortal';
 type ParticipantStatus = 'student' | 'alumni' | 'professional' | 'independent';
 type Member = { name: string; email: string; phone: string; participantStatus: ParticipantStatus; college: string; degree: string; graduationYear: string; organization: string; jobRole: string; isCaptain: boolean };
 type RegistrationPlan = { id: 'team_pass' | 'team_pass_meals'; name: string; price: number; mealsIncluded: boolean };
-type DeskConfig = { enabled: boolean; editionSlug: string; fee: number; plans: RegistrationPlan[]; currency: string; minTeamSize: number; maxTeamSize: number; paymentMode: 'portal' | 'cash' | 'both'; portalCheckoutEnabled: boolean; gateways: Array<'razorpay' | 'cashfree'> };
+type DeskConfig = { enabled: boolean; editionSlug: string; plans: RegistrationPlan[]; currency: string; minTeamSize: number; maxTeamSize: number; paymentMode: 'portal' | 'cash' | 'both'; portalCheckoutEnabled: boolean; gateways: Array<'razorpay' | 'cashfree'> };
 const emptyMember = (isCaptain = false): Member => ({ name: '', email: '', phone: '', participantStatus: 'student', college: '', degree: '', graduationYear: '2026', organization: '', jobRole: '', isCaptain });
 const blankRoster = (size: number) => Array.from({ length: Math.max(1, Math.min(5, size)) }, (_value, index) => emptyMember(index === 0));
 const control: React.CSSProperties = { width: '100%', minHeight: 38, padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: 7, color: '#0B0F19', background: '#FFFFFF', font: '12px Inter, sans-serif' };
@@ -20,7 +20,7 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
   const [medium, setMedium] = useState('software');
   const [plan, setPlan] = useState<RegistrationPlan['id']>('team_pass');
   const [members, setMembers] = useState<Member[]>([emptyMember(true)]);
-  const [paymentChoice, setPaymentChoice] = useState('cash');
+  const [paymentChoice, setPaymentChoice] = useState('cash_on_site');
   const [collectionMethod, setCollectionMethod] = useState<'cash' | 'upi'>('cash');
   const [utr, setUtr] = useState('');
   const [attested, setAttested] = useState(false);
@@ -39,14 +39,14 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
         if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load registration settings.');
         setConfig(data.spotRegistration);
         setMembers(blankRoster(data.spotRegistration.minTeamSize));
-        if (data.spotRegistration.paymentMode === 'portal') setPaymentChoice(data.spotRegistration.gateways?.[0] || 'razorpay');
+        if (data.spotRegistration.enabled && data.spotRegistration.paymentMode === 'portal') setPaymentChoice(data.spotRegistration.gateways?.[0] || '');
       })
       .catch((error) => setNotice({ type: 'error', text: error.message || 'Unable to load registration settings.' }))
       .finally(() => setLoading(false));
   }, [apiBase, token]);
 
-  const allowsCash = true;
-  const gateways = useMemo(() => config?.portalCheckoutEnabled ? config.gateways : [], [config]);
+  const allowsCash = !config?.enabled || config.paymentMode !== 'portal';
+  const gateways = useMemo(() => config?.portalCheckoutEnabled && (!config.enabled || config.paymentMode !== 'cash') ? config.gateways : [], [config]);
   const allowsPortal = gateways.length > 0;
   const addMember = () => setMembers((current) => current.length >= (config?.maxTeamSize || 5) ? current : [...current, emptyMember()]);
   const updateMember = (index: number, changes: Partial<Member>) => setMembers((current) => current.map((member, position) => position === index ? { ...member, ...changes } : member));
@@ -60,6 +60,7 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
     if (!attested) { setNotice({ type: 'error', text: 'Confirm that the captain gave consent in person before registering.' }); return; }
     const selectedPlan = config.plans.find((item) => item.id === plan);
     if (!selectedPlan) { setNotice({ type: 'error', text: 'Choose a valid registration plan.' }); return; }
+    if (paymentChoice === 'cash_on_site' && !allowsCash) { setNotice({ type: 'error', text: 'Choose an enabled payment method.' }); return; }
     if (selectedPlan.price > 0 && paymentChoice === 'cash_on_site' && collectionMethod === 'upi' && utr.trim().length < 6) { setNotice({ type: 'error', text: 'Enter the UPI UTR number (at least 6 characters).' }); return; }
     if (selectedPlan.price > 0 && paymentChoice !== 'cash_on_site' && !gateways.includes(paymentChoice as 'razorpay' | 'cashfree')) { setNotice({ type: 'error', text: 'Choose an enabled payment gateway.' }); return; }
 
@@ -72,6 +73,7 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
         theme: 'Open Innovation', attribution: { device: 'unknown' },
         consents: { event_processing: true, age_18_declaration: true }, captainConsent: true,
         adminConsentAttestation: attested,
+        expectedPrice: selectedPlan.price,
         preferredProvider: selectedPlan.price <= 0 ? 'free_exemption' : paymentChoice,
         collectionMethod, collectionReference: collectionMethod === 'upi' ? utr.trim() : '',
         participants: members.map((member) => ({

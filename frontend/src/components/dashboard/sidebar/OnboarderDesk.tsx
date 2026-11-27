@@ -7,7 +7,7 @@ interface OnboarderDeskProps {
 
 interface SpotRegistrationConfig {
   enabled: boolean;
-  fee: number;
+  plans: { id: string; name: string; price: number }[];
   currency: string;
   minTeamSize: number;
   maxTeamSize: number;
@@ -124,7 +124,7 @@ export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
         <p className="dashboard-panel-copy">Create only the captain’s account here. The captain signs in, enters their own squad roster, selects the allowed payment method, and accepts the authorization personally.</p>
         <div style={{ marginTop: '16px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <span className="dashboard-status-pill dashboard-status-success">OPEN NOW</span>
-          <span className="dashboard-status-pill">{config.currency === 'INR' ? '₹' : `${config.currency} `}{config.fee} / squad</span>
+           {config.plans?.map(plan => <span key={plan.id} className="dashboard-status-pill">{plan.name} · {config.currency === 'INR' ? '₹' : `${config.currency} `}{plan.price.toLocaleString('en-IN')} / squad</span>)}
           <span className="dashboard-status-pill">{config.minTeamSize}–{config.maxTeamSize} builders</span>
           <span className="dashboard-status-pill">{config.paymentMode === 'both' ? 'PORTAL OR CASH' : config.paymentMode === 'cash' ? 'CASH ONLY' : 'PORTAL ONLY'}</span>
         </div>

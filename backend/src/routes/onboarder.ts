@@ -5,7 +5,7 @@ import { RegisterTeamInputSchema } from '../types/index.ts';
 import { consentEvidence, modalConsentEvents } from '../services/consent.ts';
 import { PaymentService } from '../services/payment-service.ts';
 import { confirmOnSitePaymentWithEmail } from './payments.ts';
-import { getRegistrationPlan } from '../../../shared/registration-plans.ts';
+import { getRegistrationPlan, getSpotRegistrationPlans } from '../../../shared/registration-plans.ts';
 
 export const onboarderRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -22,10 +22,9 @@ onboarderRouter.get('/config', async (c) => {
     spotRegistration: {
       enabled: Boolean(config.spot_registration_enabled),
       editionSlug: config.edition_slug || c.env.EDITION_SLUG || '2026',
-      fee: Number(config.spot_registration_fee || 0),
       feeUnit: 'per_team',
       paymentMode: config.spot_registration_payment_mode || 'both',
-      plans: ['team_pass', 'team_pass_meals'].map((id) => getRegistrationPlan(id, config.registration_plans)).filter(Boolean),
+      plans: getSpotRegistrationPlans(config.spot_registration_enabled ? config : { registration_plans: config.registration_plans, spot_registration_surcharge: 0 }),
       currency: config.currency || 'INR',
       minTeamSize: config.min_team_size,
       maxTeamSize: config.max_team_size,
@@ -56,12 +55,24 @@ onboarderRouter.post('/squads/register', async (c) => {
     return c.json({ success: false, error: `Squad size must be between ${config.min_team_size} and ${config.max_team_size} builders.` }, 400);
   }
 
-  const selectedPlan = getRegistrationPlan(input.plan || 'team_pass', config.registration_plans);
+  const isSpot = Boolean(config.spot_registration_enabled);
+  const spotPlans = isSpot ? getSpotRegistrationPlans(config) : [];
+  const teamPass = spotPlans.find(plan => plan.id === 'team_pass');
+  const meals = spotPlans.find(plan => plan.id === 'team_pass_meals');
+  const selectedPlan = isSpot
+    ? spotPlans.find(plan => plan.id === input.plan)
+    : getRegistrationPlan(input.plan || 'team_pass', config.registration_plans);
+  if (isSpot && (!teamPass || !meals)) return c.json({ success: false, error: 'Both spot registration plans must be available.' }, 409);
   if (!selectedPlan) return c.json({ success: false, error: 'Select a valid squad registration plan.' }, 400);
   const fee = selectedPlan.price;
+  if ((isSpot || input.expectedPrice !== undefined) && input.expectedPrice !== fee) return c.json({ success: false, error: 'Spot prices changed. Refresh and review the prices before continuing.' }, 409);
   if (!Number.isFinite(fee) || fee < 0) return c.json({ success: false, error: 'The configured squad fee is invalid.' }, 409);
   const provider = fee <= 0 ? 'free_exemption' : input.preferredProvider;
   const isCashCollection = provider === 'cash_on_site';
+  const mode = config.spot_registration_payment_mode || 'both';
+  if (isSpot && (isCashCollection ? mode === 'portal' : mode === 'cash')) {
+    return c.json({ success: false, error: 'The selected payment method is disabled for spot registration.' }, 403);
+  }
   if (!isCashCollection && fee > 0 && !['razorpay', 'cashfree'].includes(provider)) return c.json({ success: false, error: 'Select a valid payment method.' }, 400);
   if (fee > 0 && !isCashCollection && (!config.public_checkout_enabled || !config.enabled_payment_gateways?.includes(provider))) {
     return c.json({ success: false, error: 'The selected online payment gateway is not enabled.' }, 403);
@@ -69,7 +80,7 @@ onboarderRouter.post('/squads/register', async (c) => {
 
   const collectionMethod = body.collectionMethod === 'upi' ? 'upi' : 'cash';
   const collectionReference = typeof body.collectionReference === 'string' ? body.collectionReference.trim() : '';
-  if (isCashCollection && collectionMethod === 'upi' && collectionReference.length < 6) return c.json({ success: false, error: 'Enter the UPI UTR number (at least 6 characters).' }, 400);
+  if (isCashCollection && collectionMethod === 'upi' && (collectionReference.length < 6 || collectionReference.length > 64)) return c.json({ success: false, error: 'Enter the UPI UTR number (6 to 64 characters).' }, 400);
   const captain = input.participants.find((participant) => participant.isCaptain)!;
   const evidence = await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT);
   let order: any = null;
@@ -110,6 +121,11 @@ onboarderRouter.post('/squads/register', async (c) => {
       provider,
       plan: selectedPlan.id,
       isAdminRegistration: true,
+      spotPrices: teamPass && meals ? {
+        teamPass: teamPass.price,
+        meals: meals.price,
+        surcharge: selectedPlan.id === meals.id ? meals.surcharge : teamPass.surcharge,
+      } : undefined,
       attribution: { ...(input.attribution || {}), source: 'admin_direct_registration', recordedBy: actor.id },
     });
     createdTeamId = created.team_id;

@@ -4,6 +4,7 @@ import type { SolutionMedium } from './types';
 interface Step1IdentityProps {
   fieldPrefix: string;
   plan: 'team_pass' | 'team_pass_meals';
+  planPrices: Partial<Record<'team_pass' | 'team_pass_meals', number>>;
   setPlan: (val: 'team_pass' | 'team_pass_meals') => void;
   teamName: string;
   setTeamName: (val: string) => void;
@@ -24,6 +25,7 @@ export default function Step1Identity({
   fieldPrefix,
   plan,
   setPlan,
+  planPrices,
   teamName,
   setTeamName,
   solutionMedium,
@@ -49,7 +51,7 @@ export default function Step1Identity({
             {
               id: 'team_pass' as const,
               title: 'Team Pass',
-              price: '₹499',
+              price: planPrices.team_pass,
               badge: 'STANDARD SPRINT',
               badgeBg: '#EEF2FF',
               badgeColor: '#4F46E5',
@@ -60,7 +62,7 @@ export default function Step1Identity({
             {
               id: 'team_pass_meals' as const,
               title: 'Team Pass + Meals',
-              price: '₹1,199',
+              price: planPrices.team_pass_meals,
               badge: '★ MEALS INCLUDED',
               badgeBg: '#FFF7ED',
               badgeColor: '#C2410C',
@@ -118,7 +120,7 @@ export default function Step1Identity({
                     {item.title}
                   </strong>
                   <div style={{ fontSize: '26px', fontWeight: 900, fontFamily: "'Space Grotesk', sans-serif", color: isSelected ? 'var(--brand-orange, #FF5500)' : '#0B0F19', margin: '4px 0 10px' }}>
-                    {item.price}{' '}
+                    {item.price === undefined ? 'Price unavailable' : `₹${item.price.toLocaleString('en-IN')}`}{' '}
                     <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', fontFamily: 'inherit' }}>
                       / squad (1–5 builders)
                     </span>

@@ -156,7 +156,7 @@ export default function RegistrationSuccess({
           ) : (
             <>
               <div style={{ fontSize: '13px', color: '#64748B', marginBottom: '8px' }}>
-                {successData.payment.plan?.name || 'Registration Plan'} · price paid after coupon
+                {successData.payment.plan?.name || 'Registration Plan'}{successData.payment.discount ? ' · after coupon' : ''}
               </div>
               {successData.payment.discount ? <div style={{ fontSize: 13, color: '#64748B', marginBottom: 4 }}>
                 ₹{successData.payment.originalFee} − coupon {successData.payment.couponCode} (−₹{successData.payment.discount})
@@ -164,18 +164,24 @@ export default function RegistrationSuccess({
               <div style={{ fontSize: '28px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif", marginBottom: '16px' }}>
                 ₹{successData.payment.fee} <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748B' }}>/ team</span>
               </div>
-              <button
-                type="button"
-                onClick={onLaunchPayment}
-                disabled={verifyingPayment}
-                className="btn-builder-orange"
-                style={{ padding: '13px 32px', fontSize: '15px', cursor: 'pointer' }}
-              >
-                {verifyingPayment ? 'Opening secure checkout…' : `Pay ₹${successData.payment.fee} via ${successData.payment.provider} →`}
-              </button>
-              <p style={{ fontSize: '12px', color: '#64748B', marginTop: '10px' }}>
-                You will complete payment in the secure gateway. The event API verifies its final status before confirmation.
-              </p>
+              {successData.payment.provider === 'cash_on_site' ? (
+                <p>Pay by cash or UPI at the registration desk. Staff will confirm your payment.</p>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={onLaunchPayment}
+                    disabled={verifyingPayment}
+                    className="btn-builder-orange"
+                    style={{ padding: '13px 32px', fontSize: '15px', cursor: 'pointer' }}
+                  >
+                    {verifyingPayment ? 'Opening secure checkout…' : `Pay ₹${successData.payment.fee} via ${successData.payment.provider} →`}
+                  </button>
+                  <p style={{ fontSize: '12px', color: '#64748B', marginTop: '10px' }}>
+                    You will complete payment in the secure gateway. The event API verifies its final status before confirmation.
+                  </p>
+                </>
+              )}
             </>
           )}
         </div>

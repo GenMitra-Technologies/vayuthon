@@ -1,3 +1,4 @@
+import { MAX_SPOT_REGISTRATION_SURCHARGE, SPOT_SURCHARGE_AMOUNT_KEYS } from '../../../shared/registration-plans.ts';
 import { workflowEmailSettingKeys } from '../../../shared/workflow-email-settings.ts';
 import { Hono } from 'hono';
 import { registrationLimitError } from '../../../shared/registration-capacity.ts';
@@ -37,7 +38,8 @@ const handleUpdateEventConfig = async (c: any) => {
     'public_checkout_enabled',
     'enabled_payment_gateways',
     'spot_registration_enabled',
-    'spot_registration_fee',
+    'spot_registration_surcharge_mode',
+    ...SPOT_SURCHARGE_AMOUNT_KEYS,
     'spot_registration_payment_mode',
     'project_feedback_enabled',
     'presentation_ranking_enabled',
@@ -205,6 +207,21 @@ const handleUpdateEventConfig = async (c: any) => {
 
   // Verify event-time invariants across current config and incoming updates
   const currentConfig = await db.getEventConfig(editionSlug);
+  const spotSurchargeSettings = ['spot_registration_surcharge_mode', ...SPOT_SURCHARGE_AMOUNT_KEYS];
+  if (spotSurchargeSettings.some(key => key in filteredUpdates && !(key in currentConfig))) {
+    return c.json({ success: false, error: 'Apply the spot pricing migration before updating the surcharge.' }, 503);
+  }
+  const surchargeMode = filteredUpdates.spot_registration_surcharge_mode;
+  if ('spot_registration_surcharge_mode' in filteredUpdates && surchargeMode !== 'shared' && surchargeMode !== 'per_plan') {
+    return c.json({ success: false, error: 'Choose shared or per-plan spot surcharges.' }, 400);
+  }
+  for (const key of SPOT_SURCHARGE_AMOUNT_KEYS) {
+    if (!(key in filteredUpdates)) continue;
+    const surcharge = filteredUpdates[key];
+    if (typeof surcharge !== 'number' || !Number.isInteger(surcharge) || surcharge < 0 || surcharge > MAX_SPOT_REGISTRATION_SURCHARGE) {
+      return c.json({ success: false, error: 'Enter a valid non-negative surcharge in whole rupees.' }, 400);
+    }
+  }
   const submissionStart = 'submission_open_at' in filteredUpdates ? filteredUpdates.submission_open_at : currentConfig.submission_open_at;
   const submissionEnd = 'submission_deadline' in filteredUpdates ? filteredUpdates.submission_deadline : currentConfig.submission_deadline;
   if (('submission_open_at' in filteredUpdates || 'submission_deadline' in filteredUpdates) && Boolean(submissionStart) !== Boolean(submissionEnd)) {

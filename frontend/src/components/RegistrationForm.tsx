@@ -1,3 +1,4 @@
+import { REGISTRATION_PLANS, type RegistrationPlan } from '../../../shared/registration-plans';
 import { resolveApiBase } from '../utils/api-base';
 import { capacityMessage, CAPACITY_FULL_MESSAGE, type RegistrationCapacity } from '../../../shared/registration-capacity';
 import { allChoices, type ConsentChoices } from '../../../shared/consent';
@@ -49,6 +50,10 @@ export default function RegistrationForm({
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [teamName, setTeamName] = useState('');
   const [plan, setPlan] = useState<'team_pass' | 'team_pass_meals'>('team_pass');
+  const [spotPlans, setSpotPlans] = useState<(RegistrationPlan & { surcharge: number })[]>([]);
+  const planPrices = spotPaymentMode
+    ? Object.fromEntries(spotPlans.map(item => [item.id, item.price]))
+    : { team_pass: REGISTRATION_PLANS.team_pass.price, team_pass_meals: REGISTRATION_PLANS.team_pass_meals.price };
   const [problemTitle, setProblemTitle] = useState('');
   const [solutionMedium, setSolutionMedium] = useState<SolutionMedium>('software');
   const [hardwareDetails, setHardwareDetails] = useState('');
@@ -105,7 +110,12 @@ export default function RegistrationForm({
           if (data.config?.completingPaymentCount !== undefined) {
             setCompletingPaymentCount(data.config.completingPaymentCount);
           }
-          if (!propGateways?.length && Array.isArray(data.config?.enabledPaymentGateways)) {
+          if (spotPaymentMode) {
+            setSpotPlans(data.config?.spotRegistrationPlans || []);
+            setGateways(data.config?.publicCheckoutEnabled
+              ? (data.config?.enabledPaymentGateways || []).filter((gateway: string) => gateway === 'razorpay' || gateway === 'cashfree')
+              : []);
+          } else if (!propGateways?.length && Array.isArray(data.config?.enabledPaymentGateways)) {
             const valid = data.config.enabledPaymentGateways.filter(
               (g: string) => g === 'razorpay' || g === 'cashfree'
             );
@@ -119,10 +129,10 @@ export default function RegistrationForm({
     loadConfig();
     window.addEventListener('focus', loadConfig);
     return () => window.removeEventListener('focus', loadConfig);
-  }, [propGateways]);
+  }, [propGateways, spotPaymentMode]);
 
   useEffect(() => {
-    if (spotPaymentMode === 'cash') {
+    if (spotPaymentMode === 'cash' || (spotPaymentMode === 'both' && (!gateways.length || preferredProvider === 'cash_on_site'))) {
       setPreferredProvider('cash_on_site');
     } else if (gateways.length > 0 && !gateways.includes(preferredProvider as any)) {
       setPreferredProvider(gateways[0]);
@@ -145,9 +155,6 @@ export default function RegistrationForm({
     },
   ]);
 
-  useEffect(() => {
-    if (spotPaymentMode === 'cash') setPreferredProvider('cash_on_site');
-  }, [spotPaymentMode]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -335,6 +342,14 @@ export default function RegistrationForm({
     }
     if (!choices.event_processing || !choices.age_18_declaration) { setErrorMsg('Consent is required.'); return; }
 
+    if (spotPaymentMode && (spotPlans.length !== 2 || planPrices[plan] === undefined)) {
+      setErrorMsg('Spot prices are unavailable. Refresh and try again.');
+      return;
+    }
+    if (spotPaymentMode === 'portal' && gateways.length === 0) {
+      setErrorMsg('No online payment gateway is enabled for spot registration.');
+      return;
+    }
     if (registrationCapacity?.full) { setErrorMsg(CAPACITY_FULL_MESSAGE); return; }
     setLoading(true);
 
@@ -371,6 +386,7 @@ export default function RegistrationForm({
 
       const payload = {
         plan,
+        expectedPrice: spotPaymentMode ? planPrices[plan] : undefined,
         teamName: teamName.trim(),
         problemStatementTitle: problemTitle.trim(),
         solutionMedium,
@@ -740,6 +756,7 @@ export default function RegistrationForm({
           fieldPrefix={fieldPrefix}
           plan={plan}
           setPlan={setPlan}
+          planPrices={planPrices}
           teamName={teamName}
           setTeamName={setTeamName}
           solutionMedium={solutionMedium}
@@ -776,6 +793,8 @@ export default function RegistrationForm({
       {currentStep === 3 && (
         <Step3Review
           plan={plan}
+          planPrice={planPrices[plan]}
+          spotSurcharge={spotPaymentMode ? spotPlans.find(item => item.id === plan)?.surcharge : undefined}
           teamName={teamName}
           solutionMedium={solutionMedium}
           problemTitle={problemTitle}

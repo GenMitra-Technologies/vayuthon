@@ -398,7 +398,7 @@ test('Onboarder: provisions a captain who can complete spot registration after p
   await db.updateConfig('2026', {
     status: 'REGISTRATION_CLOSED',
     spot_registration_enabled: true,
-    spot_registration_fee: 250,
+    spot_registration_surcharge: 299,
   });
 
   const captainEmail = `walkin_${suffix}@example.com`;
@@ -423,6 +423,7 @@ test('Onboarder: provisions a captain who can complete spot registration after p
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${captain.session.access_token}` },
     body: JSON.stringify({
+      plan: 'team_pass', expectedPrice: 798,
       teamName: `Walk-in Squad ${suffix}`, problemStatementTitle: 'Make on-site registration reliable', solutionMedium: 'software', captainConsent: true, consents: requiredConsents, preferredProvider: 'cash_on_site',
       participants: [{ name: 'Walk-in Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
     }),
@@ -432,6 +433,8 @@ test('Onboarder: provisions a captain who can complete spot registration after p
   assert.equal(body.success, true);
   assert.equal(body.status, 'pending_payment');
   assert.equal(body.payment.provider, 'cash_on_site');
+  assert.equal(body.payment.fee, 798);
+  assert.equal(body.payment.plan.id, 'team_pass');
 });
 
 test('Cash-on-site squads receive no check-in pass until an onboarder confirms payment', async () => {
@@ -448,13 +451,14 @@ test('Cash-on-site squads receive no check-in pass until an onboarder confirms p
     email: captainEmail, password: 'captainPassword123', fullName: 'Cash Captain', consents: requiredConsents, role: 'captain', spotRegistrationAuthorized: true,
   });
   await db.updateConfig('2026', {
-    status: 'REGISTRATION_CLOSED', spot_registration_enabled: true, spot_registration_fee: 250, spot_registration_payment_mode: 'both',
+    status: 'REGISTRATION_CLOSED', spot_registration_enabled: true, spot_registration_surcharge: 299, spot_registration_payment_mode: 'both',
   });
 
   const registration = await app.request('/api/squad/spot-register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${captain.session.access_token}` },
     body: JSON.stringify({
+      plan: 'team_pass', expectedPrice: 798,
       teamName: `Cash-gated Squad ${suffix}`, problemStatementTitle: 'Gate QR passes on payment confirmation', solutionMedium: 'software', captainConsent: true, consents: requiredConsents, preferredProvider: 'cash_on_site',
       participants: [{ name: 'Cash Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
     }),
@@ -485,6 +489,15 @@ test('Cash-on-site squads receive no check-in pass until an onboarder confirms p
     body: JSON.stringify({ method: 'cash' }),
   }, mockEnv);
   assert.equal(confirmation.status, 200);
+
+  const paidReceipt = await app.request('/api/squad/receipt', {
+    headers: { Authorization: `Bearer ${captain.session.access_token}` },
+  }, mockEnv);
+  assert.equal(paidReceipt.status, 200);
+  const { receipt } = await paidReceipt.json();
+  assert.equal(receipt.payment.plan, 'team_pass');
+  assert.equal(receipt.payment.amount, 798);
+  assert.equal(receipt.payment.spotRegistrationSurcharge, 299);
 
   const issuedPass = await app.request('/api/squad/checkin-pass', {
     headers: { Authorization: `Bearer ${captain.session.access_token}` },
@@ -625,12 +638,13 @@ test('Onboarder: dashboard portal setting permits spot checkout without the lega
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const captainEmail = `portal_walkin_${suffix}@example.com`;
   const captain = await db.signUpUser({ email: captainEmail, password: 'captainPassword123', fullName: 'Portal Walk-in Captain', consents: requiredConsents, role: 'captain', spotRegistrationAuthorized: true });
-  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED', spot_registration_enabled: true, spot_registration_fee: 250, spot_registration_payment_mode: 'both' });
+  await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED', spot_registration_enabled: true, spot_registration_surcharge: 0, spot_registration_payment_mode: 'both', public_checkout_enabled: true, enabled_payment_gateways: ['razorpay'] });
 
   const response = await app.request('/api/squad/spot-register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${captain.session.access_token}` },
     body: JSON.stringify({
+      plan: 'team_pass_meals', expectedPrice: 1199,
       teamName: `Portal Walk-in Squad ${suffix}`, problemStatementTitle: 'Verify dashboard-controlled portal checkout', solutionMedium: 'software', captainConsent: true, consents: requiredConsents, preferredProvider: 'razorpay',
       participants: [{ name: 'Portal Walk-in Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
     }),
@@ -640,6 +654,56 @@ test('Onboarder: dashboard portal setting permits spot checkout without the lega
   const body = await response.json();
   assert.equal(body.success, true);
   assert.equal(body.payment.provider, 'razorpay');
+  assert.equal(body.payment.fee, 1199);
+  assert.equal(body.payment.plan.id, 'team_pass_meals');
+});
+
+test('Admin-assisted spot registration validates and collects the configured plan price', async () => {
+  const db = new DatabaseService(mockEnv);
+  const admin = await db.signUpUser({
+    email: `spot-admin-${crypto.randomUUID()}@example.test`, password: 'adminPassword123',
+    fullName: 'Desk Admin', consents: requiredConsents, role: 'admin',
+  });
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.session.access_token}` };
+  const captainEmail = `spot-squad-${crypto.randomUUID()}@example.test`;
+  const previous = { ...mockStorage.config };
+  try {
+    const save = (updates) => app.request('/api/admin/config', { method: 'PATCH', headers, body: JSON.stringify(updates) }, mockEnv);
+    assert.equal((await save({ spot_registration_surcharge: -1 })).status, 400);
+    assert.equal((await save({ spot_team_pass_meals_surcharge: 2.5 })).status, 400);
+    assert.equal((await save({ spot_registration_surcharge_mode: 'invalid' })).status, 400);
+    const saved = await save({
+      spot_registration_enabled: true, spot_registration_payment_mode: 'cash',
+      spot_registration_surcharge_mode: 'per_plan', spot_team_pass_surcharge: 349, spot_team_pass_meals_surcharge: 449,
+    });
+    assert.equal(saved.status, 200, await saved.clone().text());
+    const config = await app.request('/api/onboarder/config', { headers }, mockEnv);
+    assert.deepEqual((await config.json()).spotRegistration.plans.map(plan => plan.price), [848, 1648]);
+    const register = (expectedPrice) => app.request('/api/onboarder/squads/register', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        plan: 'team_pass_meals', expectedPrice, teamName: `Walk-in Meals ${Date.now()}`,
+        problemStatementTitle: 'Provide affordable meals at the venue', solutionMedium: 'software',
+        captainConsent: true, adminConsentAttestation: true, consents: requiredConsents,
+        preferredProvider: 'cash_on_site', collectionMethod: 'upi', collectionReference: 'UPIDESPOT123',
+        participants: [{ name: 'Meals Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
+      }),
+    }, mockEnv);
+    assert.equal((await register(1199)).status, 409);
+    const response = await register(1648);
+    assert.equal(response.status, 201, await response.clone().text());
+    const result = await response.json();
+    assert.equal(result.status, 'confirmed');
+    assert.equal(result.payment.fee, 1648);
+    const team = await db.getTeamById(result.teamId);
+    assert.equal(team.registration_plan, 'team_pass_meals');
+    assert.equal(team.spot_team_pass_meals_price, 1648);
+    assert.equal((await save({ spot_registration_surcharge_mode: 'shared', spot_registration_surcharge: 0 })).status, 200);
+    const payment = await db.getPayment(result.payment.orderId);
+    assert.equal(payment.spot_registration_surcharge, 449);
+  } finally {
+    Object.assign(mockStorage.config, previous);
+  }
 });
 
 test('Onboarder: participant cannot use staff-only spot registration', async () => {

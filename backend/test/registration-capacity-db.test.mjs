@@ -28,11 +28,47 @@ test('database capacity guard counts confirmed and checked-in, ignores pending, 
  const results = await Promise.allSettled(['race-a','race-b'].map(name => asyncExec('psql', [...args, '-c', insert(name,'confirmed')])));
  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
  assert.equal(run(`SELECT count(*) FROM teams WHERE status='confirmed'`), '1');
-
+ await t.test('spot plans lock the checkout amount and meals upgrade price', () => {
+   run(`UPDATE event_config SET squad_registration_limit = NULL, min_team_size = 1,
+     spot_registration_enabled = true, spot_registration_payment_mode = 'both',
+     public_checkout_enabled = true, enabled_payment_gateways = '["razorpay"]',
+     spot_registration_surcharge_mode = 'per_plan', spot_team_pass_surcharge = 299,
+     spot_team_pass_meals_surcharge = 449 WHERE edition_slug = '2026';`);
+   const register = (name, plan, price, provider, base = 798, meals = 1648) =>
+     `SET ROLE service_role; SELECT create_priced_spot_team(
+       '2026', '${name}', 'Useful project', 'software', 'Captain',
+       '${name}@example.test', '9876543210', true,
+       '[{"name":"Captain","email":"${name}@example.test","phone":"9876543210","is_captain":true}]',
+       ${price}, 'order-${name}', '${provider}', '${plan}', ${base}, ${meals});`;
+   assert.throws(() => run(register('stale-spot', 'team_pass', 499, 'cash_on_site')), /Spot prices changed/);
+   assert.throws(() => run(register('disabled-spot', 'team_pass', 798, 'cashfree')), /gateway is not enabled/);
+   const base = JSON.parse(run(register('spot-base', 'team_pass', 798, 'cash_on_site')));
+   const meals = JSON.parse(run(register('spot-meals', 'team_pass_meals', 1648, 'razorpay')));
+   assert.equal(base.status, 'pending_payment');
+   assert.equal(meals.status, 'pending_payment');
+   const upgrade = `SET ROLE service_role; SELECT upgrade_team_registration_plan('${base.team_id}', NULL);`;
+   assert.throws(() => run(upgrade), /Confirm the original spot payment/);
+   run(`UPDATE event_config SET spot_registration_surcharge_mode = 'shared', spot_registration_surcharge = 0 WHERE edition_slug = '2026';`);
+   const samePrice = JSON.parse(run(register('spot-online-rate', 'team_pass', 499, 'cash_on_site', 499, 1199)));
+   assert.equal(samePrice.status, 'pending_payment');
+   assert.equal(run("SELECT amount_subunits, spot_registration_surcharge FROM payments WHERE order_id = 'order-spot-meals';"), '164800|449');
+   run(`SET ROLE service_role;
+     INSERT INTO payments(team_id, edition_slug, provider, order_id, amount, amount_subunits, currency, receipt)
+     VALUES ('${meals.team_id}', '2026', 'razorpay', 'retry-spot-meals', 1648, 164800, 'INR', 'retry-spot');`);
+   assert.equal(run("SELECT registration_plan, spot_registration_surcharge FROM payments WHERE order_id = 'retry-spot-meals';"), 'team_pass_meals|449');
+   run(`SET ROLE service_role; SELECT confirm_gateway_payment('retry-spot-meals', 'spot-gateway-payment', NULL, 164800, 'INR');
+     SELECT confirm_on_site_payment('order-spot-base', 'staff', 'upi', 'UTR123456');`);
+   const request = JSON.parse(run(upgrade));
+   assert.equal(request.balanceDue, 700);
+   assert.equal(request.originalPrice, 1498);
+   assert.equal(run(`SELECT amount::integer, spot_registration_surcharge FROM payments WHERE order_id = '${request.paymentOrderId}';`), '700|0');
+   run(`SET ROLE service_role; SELECT confirm_on_site_payment('${request.paymentOrderId}', 'staff', 'cash', NULL);`);
+   assert.equal(run(`SELECT registration_plan, registration_plan_id, original_price::integer, amount_paid::integer
+     FROM teams WHERE id = '${base.team_id}';`), 'team_pass_meals|team_pass_meals|1498|1498');
+   assert.equal(run(`SELECT registration_plan, status FROM teams WHERE id = '${meals.team_id}';`), 'team_pass_meals|confirmed');
+ });
 
  await t.test('payment confirmations are atomic and idempotent', async () => {
-   const paymentMigration = new URL('../../supabase/migrations/20261123000001_atomic_payment_confirmation.sql', import.meta.url);
-   run(readFileSync(paymentMigration, 'utf8'));
    run("UPDATE public.event_config SET squad_registration_limit = NULL WHERE edition_slug = '2026';");
    run(insert('gateway-capture') + insert('onsite-capture'));
    run(`INSERT INTO public.payments(team_id, edition_slug, provider, order_id, amount, amount_subunits, currency, receipt)

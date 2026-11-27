@@ -1,3 +1,4 @@
+import { getSpotRegistrationPlans } from '../../../shared/registration-plans.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import {
@@ -69,7 +70,7 @@ configRouter.get('/', async (c) => {
       showPartnershipCategoriesWithSponsors: Boolean(config.show_partnership_categories_with_sponsors),
       publicCheckoutEnabled: Boolean(config.public_checkout_enabled),
       spotRegistrationEnabled: Boolean(config.spot_registration_enabled),
-      spotRegistrationFee: Number(config.spot_registration_fee || 0),
+      spotRegistrationPlans: getSpotRegistrationPlans(config),
       spotRegistrationPaymentMode: config.spot_registration_payment_mode || 'both',
       projectFeedbackEnabled: Boolean(config.project_feedback_enabled),
       visitorRegistrationEnabled: config.visitor_registration_enabled !== false,

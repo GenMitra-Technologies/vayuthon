@@ -1,3 +1,4 @@
+import { SPOT_REGISTRATION_SURCHARGE_LABEL } from '../../../../shared/registration-plans';
 import { affiliationSummary } from '../../../../shared/participant-affiliation';
 import ConsentModal from '../privacy/ConsentModal';
 import type { ConsentChoices } from '../../../../shared/consent';
@@ -5,6 +6,8 @@ import React from 'react';
 import type { Participant, PaymentProvider, SolutionMedium } from './types';
 
 interface Step3ReviewProps {
+  planPrice?: number;
+  spotSurcharge?: number;
   plan: 'team_pass' | 'team_pass_meals';
   teamName: string;
   solutionMedium: SolutionMedium;
@@ -28,6 +31,8 @@ interface Step3ReviewProps {
 
 export default function Step3Review({
   plan,
+  planPrice,
+  spotSurcharge = 0,
   teamName,
   solutionMedium,
   problemTitle,
@@ -65,7 +70,7 @@ export default function Step3Review({
         marginBottom: '20px',
       }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '16px' }}>
-          <div><span style={{ fontSize: 11, color: '#64748B', fontWeight: 700 }}>SELECTED PLAN</span><div style={{ fontSize: 18, fontWeight: 800 }}>{plan === 'team_pass_meals' ? 'Team Pass + Meals — ₹1,199 per team' : 'Team Pass — ₹499 per team'}</div></div>
+          <div><span style={{ fontSize: 11, color: '#64748B', fontWeight: 700 }}>SELECTED PLAN</span><div style={{ fontSize: 18, fontWeight: 800 }}>{plan === 'team_pass_meals' ? 'Team Pass + Meals' : 'Team Pass'}{planPrice === undefined ? ' · Price unavailable' : ` · ₹${planPrice.toLocaleString('en-IN')} per squad`}</div>{spotSurcharge > 0 && <small>Includes ₹{spotSurcharge.toLocaleString('en-IN')} {SPOT_REGISTRATION_SURCHARGE_LABEL}</small>}</div>
           <div>
             <span style={{ fontSize: '11px', fontFamily: "'JetBrains Mono', monospace", color: '#64748B', fontWeight: 700 }}>
               SQUAD NAME
@@ -162,7 +167,7 @@ export default function Step3Review({
               )}
             </>
           )}
-          {spotPaymentMode && spotPaymentMode !== 'portal' && <option value="cash_on_site">Cash to Onboarder (confirmation at desk)</option>}
+          {spotPaymentMode && spotPaymentMode !== 'portal' && <option value="cash_on_site">Cash or UPI at the desk</option>}
         </select>
       </div>
 
@@ -179,7 +184,7 @@ export default function Step3Review({
         </button>
         <button
           type="button"
-          disabled={loading}
+          disabled={loading || planPrice === undefined || (spotPaymentMode === 'portal' && !enabledGateways?.length)}
           onClick={() => setModalOpen(true)}
           className="btn-builder-orange"
           style={{
@@ -190,7 +195,7 @@ export default function Step3Review({
             border: 'none',
           }}
         >
-          {loading ? 'Submitting Registration...' : (plan === 'team_pass_meals' ? 'Confirm & Proceed to Payment (₹1,199) →' : 'Confirm & Proceed to Payment (₹499) →')}
+          {loading ? 'Submitting Registration...' : planPrice === undefined ? 'Price unavailable' : `Confirm & Proceed to Payment (₹${planPrice.toLocaleString('en-IN')}) →`}
         </button>
       </div>
     </div>

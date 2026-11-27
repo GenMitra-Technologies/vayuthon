@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { getRegistrationPlan } from '../../../../../shared/registration-plans';
+import { getRegistrationPlan, SPOT_REGISTRATION_SURCHARGE_LABEL } from '../../../../../shared/registration-plans';
 import { formatEventTime } from '../submission-window';
 import './payment-receipt.css';
 
@@ -19,6 +19,7 @@ export interface PaymentReceiptData {
     collectionMethod?: 'cash' | 'upi';
     plan?: string;
     upgrade?: boolean;
+    spotRegistrationSurcharge?: number;
     originalPrice?: number | string | null;
     couponDiscount?: number | string;
     paidAt?: string | null;
@@ -45,7 +46,9 @@ function ReceiptDocument({ receipt }: { receipt: PaymentReceiptData }) {
   const showDiscount = discount > 0 && Math.round((original - discount) * 100) === Math.round(payment.amount * 100);
   const plan = getRegistrationPlan(payment.plan);
   const description = payment.upgrade ? 'Team Pass + Meals upgrade' : plan?.name || 'Squad registration';
-  const charge = formatAmount.format(showDiscount ? original : payment.amount);
+  const surcharge = payment.upgrade ? 0 : payment.spotRegistrationSurcharge ?? 0;
+  const subtotal = showDiscount ? original : payment.amount;
+  const charge = formatAmount.format(subtotal - surcharge);
   const collectionMethod = payment.collectionMethod === 'upi' ? 'On-site UPI'
     : payment.collectionMethod === 'cash' ? 'Cash'
     : payment.provider === 'cash_on_site' ? 'On-site collection' : null;
@@ -94,11 +97,16 @@ function ReceiptDocument({ receipt }: { receipt: PaymentReceiptData }) {
               <td>1</td>
               <td>{charge}</td>
             </tr>
+            {surcharge > 0 && <tr>
+              <th scope="row">{SPOT_REGISTRATION_SURCHARGE_LABEL}</th>
+              <td>1</td>
+              <td>{formatAmount.format(surcharge)}</td>
+            </tr>}
           </tbody>
         </table>
 
         <dl className="receipt-pairs receipt-summary" aria-label="Invoice totals">
-          <div><dt>Subtotal</dt><dd>{charge}</dd></div>
+          <div><dt>Subtotal</dt><dd>{formatAmount.format(subtotal)}</dd></div>
           {showDiscount && <div><dt>Discount</dt><dd>{formatAmount.format(-discount)}</dd></div>}
           <div><dt>Invoice total</dt><dd>{total}</dd></div>
           <div className="receipt-paid-amount"><dt>Amount paid</dt><dd>{total}</dd></div>

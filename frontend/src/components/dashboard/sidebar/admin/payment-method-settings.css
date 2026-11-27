@@ -1,0 +1,151 @@
+.payment-settings {
+  display: grid;
+  gap: 20px;
+}
+
+.payment-settings__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 20px;
+}
+
+.payment-settings__header .dashboard-panel-copy {
+  margin-bottom: 0;
+}
+
+.payment-settings__grid,
+.payment-settings__choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 10px;
+}
+
+.payment-settings__grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  align-items: start;
+  gap: 18px;
+}
+
+.payment-settings__controls {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.payment-settings__modes {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.payment-settings__modes legend,
+.payment-settings__field {
+  color: #0b0f19;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.payment-settings__modes legend {
+  margin-bottom: 8px;
+}
+
+.payment-settings__availability,
+.payment-settings__choice {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  color: #0b0f19;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.payment-settings__choice,
+.payment-settings__field input,
+.payment-settings__field select {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.payment-settings__choice:has(input:checked) {
+  border-color: #0b0f19;
+  background: #fff7ed;
+}
+
+.payment-settings__field {
+  display: grid;
+  gap: 5px;
+}
+
+.payment-settings__field input,
+.payment-settings__field select {
+  width: 100%;
+  min-width: 0;
+  color: #0b0f19;
+  font: inherit;
+  font-weight: 500;
+}
+
+.payment-settings__hint {
+  margin: 0;
+  color: #475569;
+  font-size: 12px;
+}
+
+.payment-settings__preview {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.payment-settings__preview h3 {
+  margin: 0;
+  color: #0b0f19;
+  font-size: 14px;
+}
+
+.payment-settings__plan {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #cbd5e1;
+  color: #0b0f19;
+  font-size: 13px;
+}
+
+.payment-settings__plan small {
+  display: block;
+  margin-top: 4px;
+  color: #475569;
+}
+
+.payment-settings__total {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-settings__preview p {
+  margin: 8px 0 0;
+  color: #475569;
+  font-size: 13px;
+}
+
+.payment-settings__choice:has(input:disabled) {
+  background: #f8fafc;
+  color: #475569;
+  cursor: default;
+}

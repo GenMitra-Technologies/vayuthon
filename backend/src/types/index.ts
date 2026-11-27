@@ -102,6 +102,7 @@ export type PageViewInput = z.infer<typeof PageViewInputSchema>;
 
 export const RegisterTeamInputSchema = z.object({
   plan: z.enum(['team_pass', 'team_pass_meals']).optional(),
+  expectedPrice: z.number().int().nonnegative().optional(),
   editionSlug: z.string().default('2026'),
   teamName: z.string().min(3, 'Team name must be at least 3 characters').max(60).trim(),
   problemStatementTitle: z.string().min(5, 'Problem statement must be at least 5 characters').max(250).trim(),

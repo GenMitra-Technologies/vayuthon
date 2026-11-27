@@ -1,4 +1,5 @@
 import { listAdminRegistrations, type AdminRegistrationView } from '../admin-roster.ts';
+import { REGISTRATION_PLANS } from '../../../../shared/registration-plans.ts';
 import { csvCell } from '../../utils/csv.ts';
 import { capacityFromCount, CAPACITY_FULL_MESSAGE } from '../../../../shared/registration-capacity.ts';
 import { generateSquadReferralCode } from '../../../../shared/referrals.ts';
@@ -153,6 +154,7 @@ export class RegistrationService {
     originalPrice?: number;
     couponDiscount?: number;
     isSpotRegistration?: boolean;
+    spotPrices?: { teamPass: number; meals: number; surcharge: number };
     isAdminRegistration?: boolean;
     attribution?: Record<string, unknown>;
   }) {
@@ -176,7 +178,7 @@ export class RegistrationService {
 
     if (this.connection.isLive && this.connection.client) {
       const isSpotRegistration = params.isSpotRegistration && !params.isAdminRegistration;
-      const functionName = params.isAdminRegistration
+      const functionName = params.spotPrices ? 'create_priced_spot_team' : params.isAdminRegistration
         ? 'create_admin_team_with_participants'
         : isSpotRegistration ? 'create_spot_team_with_participants' : 'create_team_with_participants';
       const registration = {
@@ -193,8 +195,12 @@ export class RegistrationService {
         p_order_id: params.orderId,
         p_provider: params.provider,
       };
-      // The spot RPC has a separate signature and does not accept squad plans.
-      const { data, error } = await this.connection.client.rpc(functionName, isSpotRegistration ? registration : {
+      const { data, error } = await this.connection.client.rpc(functionName, params.spotPrices ? {
+        ...registration,
+        p_registration_plan: params.plan,
+        p_team_pass_price: params.spotPrices.teamPass,
+        p_meals_price: params.spotPrices.meals,
+      } : isSpotRegistration ? registration : {
         ...registration,
         p_registration_plan: params.plan || 'team_pass',
         p_original_price: params.originalPrice ?? params.fee,
@@ -354,6 +360,11 @@ export class RegistrationService {
       team_name: params.teamName.trim(),
       registration_plan: params.plan || null,
       original_price: params.originalPrice ?? params.fee,
+      spot_registration_surcharge: params.spotPrices?.surcharge,
+      spot_team_pass_price: params.spotPrices?.teamPass,
+      spot_team_pass_meals_price: params.spotPrices
+        ? REGISTRATION_PLANS.team_pass_meals.price + params.spotPrices.surcharge
+        : undefined,
       coupon_discount: params.couponDiscount ?? 0,
       amount_paid: 0,
       problem_statement_title: params.problemStatement.trim(),
@@ -432,6 +443,7 @@ export class RegistrationService {
         provider: params.provider,
         amount: params.fee,
         registration_plan: params.plan || null,
+        spot_registration_surcharge: params.spotPrices?.surcharge,
         original_amount: params.originalPrice ?? params.fee,
         discount_amount: params.couponDiscount ?? 0,
         amount_subunits: Math.round(params.fee * 100),
@@ -486,19 +498,23 @@ export class RegistrationService {
     if (!team) throw new Error('Squad not found.');
     if (team.registration_plan !== 'team_pass') throw new Error('Only Team Pass registrations can be upgraded.');
     const paid = Number(team.amount_paid || 0);
-    const balance = Math.max(0, 1199 - paid);
+    if (team.spot_team_pass_price != null && (!['confirmed', 'checked_in'].includes(team.status) || paid < team.spot_team_pass_price)) {
+      throw new Error('Confirm the original spot payment before requesting a meals upgrade.');
+    }
+    const mealsPrice = team.spot_team_pass_meals_price ?? REGISTRATION_PLANS.team_pass_meals.price;
+    const balance = Math.max(0, mealsPrice - paid);
     const existing = (mockStorage.payments as any[]).find((row) => row.team_id === teamId && row.upgrade_for_plan === 'team_pass_meals' && ['created', 'processing'].includes(row.status));
-    if (existing) return { teamId, teamName: team.team_name, plan: 'team_pass_meals', originalPrice: 1199, amountPaid: paid, balanceDue: Number(existing.amount), paymentOrderId: existing.order_id, alreadyPending: true };
+    if (existing) return { teamId, teamName: team.team_name, plan: 'team_pass_meals', originalPrice: mealsPrice, amountPaid: paid, balanceDue: Number(existing.amount), paymentOrderId: existing.order_id, alreadyPending: true };
     if (balance === 0) {
-      team.registration_plan = 'team_pass_meals'; team.original_price = 1199; team.coupon_discount = 0;
+      team.registration_plan = 'team_pass_meals'; team.registration_plan_id = 'team_pass_meals'; team.original_price = mealsPrice; team.coupon_discount = 0;
       (mockStorage.teamChangeAudit as any[]).push({ id: crypto.randomUUID(), team_id: teamId, actor_id: actorId, action: 'registration_plan_upgraded', details: { from: 'team_pass', to: 'team_pass_meals', balancePaid: 0, originalPrice: Number(team.original_price || 499), amountPaid: paid, entitlementChange: true }, created_at: new Date().toISOString() });
-      return { teamId, teamName: team.team_name, plan: 'team_pass_meals', originalPrice: 1199, amountPaid: paid, balanceDue: 0, paymentOrderId: null };
+      return { teamId, teamName: team.team_name, plan: 'team_pass_meals', originalPrice: mealsPrice, amountPaid: paid, balanceDue: 0, paymentOrderId: null };
     }
     const orderId = `cash_upgrade_${crypto.randomUUID()}`;
     const payment = { id: crypto.randomUUID(), team_id: teamId, edition_slug: team.edition_slug || '2026', provider: 'cash_on_site', order_id: orderId, amount: balance, amount_subunits: balance * 100, currency: 'INR', status: 'created', receipt: `UPG-${teamId.slice(0, 8)}`, registration_plan: 'team_pass_meals', original_amount: balance, discount_amount: 0, upgrade_for_plan: 'team_pass_meals', created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
     (mockStorage.payments as any[]).push(payment);
-    (mockStorage.teamChangeAudit as any[]).push({ id: crypto.randomUUID(), team_id: teamId, actor_id: actorId, action: 'registration_plan_upgrade_requested', details: { from: 'team_pass', to: 'team_pass_meals', balanceDue: balance, originalPrice: 1199, amountAlreadyPaid: paid, paymentOrderId: orderId }, created_at: new Date().toISOString() });
-    return { teamId, teamName: team.team_name, plan: 'team_pass_meals', originalPrice: 1199, amountPaid: paid, balanceDue: balance, paymentOrderId: orderId };
+    (mockStorage.teamChangeAudit as any[]).push({ id: crypto.randomUUID(), team_id: teamId, actor_id: actorId, action: 'registration_plan_upgrade_requested', details: { from: 'team_pass', to: 'team_pass_meals', balanceDue: balance, originalPrice: mealsPrice, amountAlreadyPaid: paid, paymentOrderId: orderId }, created_at: new Date().toISOString() });
+    return { teamId, teamName: team.team_name, plan: 'team_pass_meals', originalPrice: mealsPrice, amountPaid: paid, balanceDue: balance, paymentOrderId: orderId };
   }
 
   async cancelRegistrationPlanUpgrade(teamId: string, orderId: string, actorId: string) {

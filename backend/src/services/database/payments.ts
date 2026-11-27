@@ -291,6 +291,10 @@ export class PaymentsService {
     const payment = {
       id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       ...record,
+      ...(matchedTeam?.spot_registration_surcharge == null ? {} : {
+        spot_registration_surcharge: matchedTeam.spot_registration_surcharge,
+        registration_plan: matchedTeam.registration_plan,
+      }),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -374,9 +378,10 @@ export class PaymentsService {
     payment.verified_at = new Date().toISOString();
     if (payment.upgrade_for_plan === 'team_pass_meals') {
       team.registration_plan = 'team_pass_meals';
-      team.original_price = REGISTRATION_PLANS.team_pass_meals.price;
+      team.registration_plan_id = 'team_pass_meals';
+      team.original_price = team.spot_team_pass_meals_price ?? REGISTRATION_PLANS.team_pass_meals.price;
       team.coupon_discount = 0;
-      team.amount_paid = REGISTRATION_PLANS.team_pass_meals.price;
+      team.amount_paid = team.original_price;
     } else {
       if (team.status !== 'checked_in') team.status = 'confirmed';
       team.amount_paid = payment.amount;

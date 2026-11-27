@@ -313,6 +313,7 @@ export class DatabaseService {
     originalPrice?: number;
     couponDiscount?: number;
     isSpotRegistration?: boolean;
+    spotPrices?: { teamPass: number; meals: number; surcharge: number };
     isAdminRegistration?: boolean;
     attribution?: Record<string, unknown>;
   }) {

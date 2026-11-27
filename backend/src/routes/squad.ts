@@ -1,3 +1,5 @@
+import { dispatchConfirmationEmailSafe } from './payments.ts';
+import { getSpotRegistrationPlans } from '../../../shared/registration-plans.ts';
 import { areTeamEditsOpen, isEditWindowOpen } from '../utils/edit-windows.ts';
 import { accommodationAcknowledgments, accommodationCheckInDate, accommodationConsentVersion, isAccommodationArrivalWindow, outstationOnlyMessage } from '../../../shared/accommodation.ts';
 import { isAccommodationEligible } from '../services/database/accommodation.ts';
@@ -18,7 +20,6 @@ import {
 } from '../types/index.ts';
 import { RegisterTeamInputSchema } from '../types/index.ts';
 import { PaymentService } from '../services/payment-service.ts';
-import { ReminderService } from '../services/reminder-service.ts';
 
 export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -339,7 +340,7 @@ squadRouter.post('/payment/retry', async (c) => {
           capturedAmountSubunits: existingOrder.amountPaidSubunits || existingOrder.amountSubunits,
           capturedCurrency: existingOrder.currency,
         });
-        if (!paymentResult.duplicate) await new ReminderService(c.env).dispatchAmbassadorMilestones(team.id);
+        if (!paymentResult.duplicate) await dispatchConfirmationEmailSafe(c.env, db, team.id, Number(targetPayment.amount));
         return c.json({ success: true, status: 'confirmed', alreadyPaid: true });
       }
       if (existingOrder.status !== 'created' && existingOrder.status !== 'attempted') {
@@ -371,7 +372,7 @@ squadRouter.post('/payment/retry', async (c) => {
         capturedAmountSubunits: existingOrder.amount ? Math.round(existingOrder.amount * 100) : undefined,
         capturedCurrency: existingOrder.currency || undefined,
       });
-      if (!paymentResult.duplicate) await new ReminderService(c.env).dispatchAmbassadorMilestones(team.id);
+      if (!paymentResult.duplicate) await dispatchConfirmationEmailSafe(c.env, db, team.id, Number(targetPayment.amount));
       return c.json({ success: true, status: 'confirmed', alreadyPaid: true });
       }
 
@@ -463,11 +464,21 @@ squadRouter.post('/spot-register', async (c) => {
   if (input.participants.length < config.min_team_size || input.participants.length > config.max_team_size) {
     return c.json({ success: false, error: `Squad size must be between ${config.min_team_size} and ${config.max_team_size} members.` }, 400);
   }
-  const fee = Number(config.spot_registration_fee || 0);
+  const plans = getSpotRegistrationPlans(config);
+  const teamPass = plans.find(plan => plan.id === 'team_pass');
+  const meals = plans.find(plan => plan.id === 'team_pass_meals');
+  const selectedPlan = plans.find(plan => plan.id === input.plan);
+  if (!teamPass || !meals || !selectedPlan) return c.json({ success: false, error: 'Select an available spot registration plan.' }, 400);
+  const fee = selectedPlan.price;
+  if (input.expectedPrice !== fee) return c.json({ success: false, error: 'Spot prices changed. Refresh and review the prices before continuing.' }, 409);
   const mode = config.spot_registration_payment_mode || 'both';
-  const requestedProvider = fee > 0 ? input.preferredProvider : 'free_exemption';
+  const requestedProvider = input.preferredProvider;
   if (requestedProvider === 'cash_on_site' && !['cash', 'both'].includes(mode)) return c.json({ success: false, error: 'Cash payment is not enabled for on-site registration.' }, 403);
   if (requestedProvider !== 'cash_on_site' && fee > 0 && !['portal', 'both'].includes(mode)) return c.json({ success: false, error: 'Portal payment is not enabled for on-site registration.' }, 403);
+  if (requestedProvider !== 'cash_on_site' && (
+    !['razorpay', 'cashfree'].includes(requestedProvider) || config.public_checkout_enabled !== true
+    || !config.enabled_payment_gateways?.includes(requestedProvider)
+  )) return c.json({ success: false, error: 'The selected online payment gateway is not enabled.' }, 403);
   const captain = input.participants.find((participant) => participant.isCaptain)!;
   let orderResult: any;
   try {
@@ -479,12 +490,14 @@ squadRouter.post('/spot-register', async (c) => {
       captainName: captain.name, captainEmail: captain.email!, captainPhone: captain.phone!, captainConsent: input.captainConsent,
       participants: input.participants.map((participant) => ({ name: participant.name, email: participant.email, phone: participant.phone, participant_status: participant.participantStatus, organization: participant.organization, job_role: participant.jobRole, college_id: participant.collegeId || undefined, college: participant.college, degree: participant.degree, graduation_year: participant.graduationYear, is_captain: participant.isCaptain })),
       fee, orderId: orderResult?.orderId || null, provider: requestedProvider, isSpotRegistration: true,
+      plan: selectedPlan.id, spotPrices: { teamPass: teamPass.price, meals: meals.price, surcharge: selectedPlan.surcharge },
     });
     await db.recordConsentEvents(modalConsentEvents(captain.email!, input.editionSlug, input.consents, 'self_web', evidence, user.id));
     const memberLinks = await db.confirmations().initialize(result.team_id, captain.email!, evidence);
     c.header('Cache-Control', 'no-store');
-    return c.json({ success: true, memberLinks, teamId: result.team_id, teamName: input.teamName, status: result.status, payment: { required: fee > 0, fee, feeUnit: 'per_team', currency: config.currency || 'INR', provider: requestedProvider, orderId: orderResult?.orderId, amountSubunits: orderResult?.amountSubunits, paymentSessionId: orderResult?.paymentSessionId, checkoutKeyId: orderResult?.checkoutKeyId, status: fee > 0 ? 'unpaid' : 'paid' } }, 201);
+    return c.json({ success: true, memberLinks, teamId: result.team_id, teamName: input.teamName, status: result.status, payment: { required: fee > 0, fee, plan: selectedPlan, feeUnit: 'per_team', currency: config.currency || 'INR', provider: requestedProvider, orderId: orderResult?.orderId, amountSubunits: orderResult?.amountSubunits, paymentSessionId: orderResult?.paymentSessionId, checkoutKeyId: orderResult?.checkoutKeyId, status: fee > 0 ? 'unpaid' : 'paid' } }, 201);
   } catch (err: any) {
+    if (/^Spot prices changed\./.test(err.message)) return c.json({ success: false, error: err.message }, 409);
     return c.json({ success: false, error: 'Spot registration failed', message: err.message }, 400);
   }
 });
@@ -1011,7 +1024,7 @@ squadRouter.get('/receipt', async (c) => {
 
   try {
     const [team, config] = await Promise.all([
-      db.getTeamForUser(user.id, user.email, 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, status, table_number, created_at, participants(name, email, college, degree, graduation_year, is_captain), payments(order_id, invoice_number, payment_id, provider, amount, currency, status, verified_at, created_at, registration_plan, original_amount, discount_amount, upgrade_for_plan, collection_method, collection_reference)'),
+      db.getTeamForUser(user.id, user.email, 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, status, table_number, created_at, participants(name, email, college, degree, graduation_year, is_captain), payments(order_id, invoice_number, payment_id, provider, amount, currency, status, verified_at, created_at, registration_plan, original_amount, discount_amount, spot_registration_surcharge, upgrade_for_plan, collection_method, collection_reference)'),
       db.getEventConfig(editionSlug).catch(() => null),
     ]);
 
@@ -1055,6 +1068,7 @@ squadRouter.get('/receipt', async (c) => {
         amount: Number(payment.amount),
         plan: payment.registration_plan || null,
         upgrade: Boolean(payment.upgrade_for_plan),
+        spotRegistrationSurcharge: Number(payment.spot_registration_surcharge ?? 0),
         originalPrice: payment.original_amount ?? null,
         couponDiscount: payment.discount_amount ?? 0,
         currency: payment.currency || config?.currency || 'INR',
