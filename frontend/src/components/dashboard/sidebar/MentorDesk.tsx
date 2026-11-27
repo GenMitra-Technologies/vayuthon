@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import { resolveApiBase } from '../../../utils/api-base';
 import React, { useState, useEffect, useRef } from 'react';
 import type { MentorTeam } from '../types';
@@ -260,7 +261,7 @@ export default function MentorDesk({ teams, loading, userId, activeView, onViewC
             {' '}Show resolved requests
           </label>
           {!ticketsLoaded ? (
-            !loadError && <p role="status">Loading help requests…</p>
+            !loadError && <DashboardLoader>Loading help requests…</DashboardLoader>
           ) : visibleTickets.length === 0 ? (
             <div style={{ background: '#FFFFFF', border: '1px dashed #CBD5E1', borderRadius: '14px', padding: '36px', textAlign: 'center', color: '#64748B' }}>
               <p style={{ margin: '4px 0 0', fontSize: '13px' }}>No help requests match these filters.</p>

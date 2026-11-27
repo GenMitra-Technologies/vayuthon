@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import ActionDialog from '../../ActionDialog';
 import React, { useEffect, useState } from 'react';
 
@@ -189,7 +190,7 @@ export default function AdminCouponsPanel({ apiBase, token }: { apiBase: string;
           </div>
         </header>
 
-        {loading && <p role="status">Loading coupons…</p>}
+        {loading && <DashboardLoader>Loading coupons…</DashboardLoader>}
         {loadError && (
           <div>
             <p className="dashboard-alert" role="alert">{loadError}</p>

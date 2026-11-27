@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import { useCallback, useEffect, useState } from 'react';
 
 type Workstream = 'operations' | 'content' | 'both';
@@ -82,7 +83,7 @@ export default function AdminCoordinatorWorkstreams({ apiBase, token }: { apiBas
         </button>
       </div>
       <p className="dashboard-panel-copy">Operations coordinators can receive tasks and manage incidents. Content coordinators can publish or hide event content.</p>
-      {loading && <p role="status">Loading coordinator workstreams…</p>}
+      {loading && <DashboardLoader>Loading coordinator workstreams…</DashboardLoader>}
       {loadError && <p role="alert">{loadError}</p>}
       {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
       {!loading && !loadError && (

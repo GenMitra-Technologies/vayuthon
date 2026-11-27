@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import React, { useState, useEffect } from 'react';
 import type { AuthUser, TeamData } from '../types';
 
@@ -74,9 +75,7 @@ export default function JudgeDeliberationView({ user, apiBase, token }: JudgeDel
 
   if (loading && !session) {
     return (
-      <div style={{ textAlign: 'center', padding: '60px 20px', color: '#64748B' }}>
-        Loading final winners deliberation…
-      </div>
+      <DashboardLoader>Loading final winners deliberation…</DashboardLoader>
     );
   }
 

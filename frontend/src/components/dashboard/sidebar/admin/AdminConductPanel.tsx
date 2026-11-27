@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import ConfirmActionDialog from "../../ConfirmActionDialog";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -271,7 +272,7 @@ export default function AdminConductPanel({
               </button>
             </>
           ) : (
-            <p role="status">Loading confidential organiser workspace…</p>
+            <DashboardLoader>Loading confidential organiser workspace…</DashboardLoader>
           )}
         </div>
       </div>

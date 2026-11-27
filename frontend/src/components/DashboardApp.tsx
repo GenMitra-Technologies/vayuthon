@@ -1,3 +1,4 @@
+import DashboardLoader from './dashboard/DashboardLoader';
 import { SquadAccommodation } from './dashboard/sidebar/AccommodationWorkspace';
 import { useDashboardHash } from './dashboard/use-dashboard-hash';
 import { getAdminHash, isAdminSubView } from './dashboard/admin-navigation';
@@ -876,10 +877,7 @@ export default function DashboardApp() {
 
   if (loading || !token) {
     return (
-      <div style={{ textAlign: 'center', padding: '80px 20px', fontFamily: "'JetBrains Mono', monospace" }}>
-        <div style={{ fontSize: '16px', fontWeight: 700, color: '#0B0F19' }}>INITIALIZING VAYUTHON PORTAL...</div>
-        <p style={{ color: '#64748B', fontSize: '13px', marginTop: '8px' }}>Verifying authenticated session credentials</p>
-      </div>
+      <DashboardLoader>Opening your workspace…</DashboardLoader>
     );
   }
 
@@ -960,7 +958,7 @@ export default function DashboardApp() {
         {/* Right Main Area */}
         <main className="dash-main-area">
           <WorkspaceBoundary workspace={effectiveTab === 'admin' ? `admin:${adminSubView}` : effectiveTab}>
-          <Suspense fallback={<p className="workspace-loading" role="status">Loading workspace…</p>}>
+          <Suspense fallback={<DashboardLoader>Loading workspace…</DashboardLoader>}>
           {!alertDismissed && urgentAlert && user && !isAdminRole(user.role) && activeTab !== 'admin' && (
             <div style={{
               padding: '12px 18px',
@@ -1115,7 +1113,7 @@ export default function DashboardApp() {
             team && submissionLoadStatus !== 'ready' ? (
               <section className="dash-card">
                 {submissionLoadStatus === 'loading' ? (
-                  <p role="status">Loading project submissions…</p>
+                  <DashboardLoader>Loading project submissions…</DashboardLoader>
                 ) : (
                   <>
                     <p role="alert">{submissionLoadError || 'Could not load your project submissions. Try again in a moment.'}</p>

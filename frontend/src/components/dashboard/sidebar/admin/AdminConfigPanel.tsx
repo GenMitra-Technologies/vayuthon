@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import { registrationLimitError, capacityMessage, capacityPercentFilled, type RegistrationCapacity } from '../../../../../../shared/registration-capacity';
 import React, { useState, useEffect } from 'react';
 import { toIstDateTimeLocal } from './ist-date-time';
@@ -278,9 +279,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
 
   if (loading) {
     return (
-      <div style={{ padding: '30px', textAlign: 'center', fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', color: '#64748B' }}>
-        Loading event configuration...
-      </div>
+      <DashboardLoader>Loading event configuration…</DashboardLoader>
     );
   }
 

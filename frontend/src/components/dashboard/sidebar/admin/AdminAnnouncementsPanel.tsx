@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import React, { useState, useEffect } from 'react';
 
 interface AnnouncementItem {
@@ -329,7 +330,7 @@ export default function AdminAnnouncementsPanel({ apiBase, token }: AdminAnnounc
 
       {/* Announcements List */}
       {loading ? (
-        <div style={{ padding: '24px', textAlign: 'center', fontSize: '12px', color: '#64748B' }}>Loading broadcasts...</div>
+        <DashboardLoader>Loading broadcasts…</DashboardLoader>
       ) : announcements.length === 0 ? (
         <div style={{ padding: '24px', textAlign: 'center', fontSize: '12px', color: '#64748B' }}>No broadcast notices published yet.</div>
       ) : (

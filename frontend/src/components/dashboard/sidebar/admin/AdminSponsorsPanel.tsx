@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import React, { useEffect, useState } from 'react';
 
 type Tier = 'title' | 'platinum' | 'diamond' | 'gold' | 'silver' | 'associate' | 'partner' | 'technology' | 'prize' | 'hardware' | 'knowledge' | 'community';
@@ -462,7 +463,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
 
       {/* Sponsor Records List */}
       {loading ? (
-        <p className="dashboard-empty">Loading sponsor records…</p>
+        <DashboardLoader>Loading sponsor records…</DashboardLoader>
       ) : (
         <>
           <div className="dashboard-list-stack">

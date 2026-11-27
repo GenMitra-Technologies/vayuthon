@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -224,11 +225,11 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
       document.body,
     ) : message && <p role={message.error ? 'alert' : 'status'}>{message.text}</p>}
     {tab === 'desk' ? <EventBadgeDesk apiBase={apiBase} token={token} admin /> : <>
-      {load === 'loading' && <p role="status">Loading badge layouts and batches…</p>}
+      {load === 'loading' && <DashboardLoader>Loading badge layouts and batches…</DashboardLoader>}
       {load === 'failed' && <button type="button" className="btn-builder-white" onClick={() => void refresh()}>Retry loading</button>}
       {load === 'ready' && tab === 'versions' && <section className="dashboard-panel badge-controls badge-saved-designs" aria-labelledby="badge-saved-designs-title">
         <h3 id="badge-saved-designs-title" className="dashboard-panel-title">Saved designs</h3>
-        {versionLoad === 'loading' && <p role="status">Loading saved designs…</p>}
+        {versionLoad === 'loading' && <DashboardLoader compact>Loading saved designs…</DashboardLoader>}
         {versionLoad === 'failed' && <div className="badge-actions">
           <p>Could not load saved designs.</p>
           <button type="button" className="btn-builder-white" onClick={() => void refreshVersions()}>Retry saved designs</button>
@@ -248,7 +249,7 @@ export default function AdminBadgesPanel({ apiBase, token }: { apiBase: string; 
               {matchingPreview?.error ? <div className="badge-actions">
                 <p role="alert">{matchingPreview.error}</p>
                 <button type="button" className="btn-builder-white" onClick={() => setPreviewRetry(attempt => attempt + 1)}>Retry preview</button>
-              </div> : !previewLayout ? <p role="status">Loading design preview…</p> : <>
+              </div> : !previewLayout ? <DashboardLoader compact>Loading design preview…</DashboardLoader> : <>
                 <BadgeDesignPreview layout={previewLayout} />
                 <div className="badge-design-library__preview-footer">
                   <p>{previewLayout.width} × {previewLayout.height} mm · {previewLayout.flip ? 'Front and back' : 'Front only'}</p>

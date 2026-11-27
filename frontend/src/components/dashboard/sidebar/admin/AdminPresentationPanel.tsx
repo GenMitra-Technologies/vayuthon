@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import DashboardTable from '../../DashboardTable';
 import DashboardStatus from '../../DashboardStatus';
 import React, { useState, useEffect } from 'react';
@@ -245,9 +246,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
 
   if (loading) {
     return (
-      <div style={{ padding: '36px', textAlign: 'center', color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
-        Loading presentation controls…
-      </div>
+      <DashboardLoader>Loading presentation controls…</DashboardLoader>
     );
   }
 

@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import React, { useEffect, useState } from 'react';
 
 const resources = [
@@ -69,7 +70,7 @@ export default function CoordinatorContentDesk({ apiBase, token }: { apiBase: st
     </div>
     {error && <p className="dashboard-alert">{error}</p>}
     <div className="dashboard-list">
-      {loading ? <p className="dashboard-empty">Loading {resource}…</p> : items.length ? items.map((item) => <article key={item.id} className="dashboard-list-card">
+      {loading ? <DashboardLoader>Loading {resource}…</DashboardLoader> : items.length ? items.map((item) => <article key={item.id} className="dashboard-list-card">
         <div className="dashboard-list-card-copy"><strong>{labelFor(resource, item)}</strong><span>Status: {item.is_active ? 'Published' : 'Hidden'}</span></div>
         <button className="btn-builder-white" type="button" disabled={saving === item.id} onClick={() => setPublished(item)}>{item.is_active ? 'Unpublish' : 'Publish'}</button>
       </article>) : <p className="dashboard-empty">No {resource} items.</p>}

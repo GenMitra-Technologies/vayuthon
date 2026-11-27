@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
@@ -59,7 +60,7 @@ export default function AdminProjectFeedback({ apiBase, token }: { apiBase: stri
     <section className="dashboard-panel" aria-labelledby="project-feedback-settings">
       <h3 className="dashboard-panel-title" id="project-feedback-settings">Public feedback &amp; squad QR codes</h3>
       <p className="dashboard-panel-copy">Opening feedback makes squad QR codes available in the builder dashboard. Closing feedback makes public feedback links unavailable.</p>
-      {loading && <p role="status">Loading project feedback settings…</p>}
+      {loading && <DashboardLoader>Loading project feedback settings…</DashboardLoader>}
       {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
       {!loading && saved === null && <button type="button" className="btn-builder-white" onClick={() => void load()}>Try again</button>}
       {saved !== null && (

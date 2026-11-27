@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import React, { useState, useEffect, useCallback } from 'react';
 import ActionDialog from '../../ActionDialog';
 
@@ -86,7 +87,7 @@ function PrizeDisplaySettings({ apiBase, token }: { apiBase: string; token: stri
     <section className="dashboard-panel" aria-labelledby="prize-display-title">
       <h3 id="prize-display-title" className="dashboard-panel-title">Public prize display</h3>
       <p className="dashboard-panel-copy">Set the total prize text shown on the event website.</p>
-      {loading && <p role="status">Loading public prize text…</p>}
+      {loading && <DashboardLoader compact>Loading public prize text…</DashboardLoader>}
       {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
       {!loading && savedText === null && <button className="btn-builder-white" type="button" onClick={() => void load()}>Try again</button>}
       {savedText !== null && (
@@ -497,7 +498,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
 
       {/* Prize Cards Grid */}
       {loading ? (
-        <div style={{ padding: '24px', textAlign: 'center', fontSize: '12px', color: '#64748B' }}>Loading prizes...</div>
+        <DashboardLoader>Loading prizes…</DashboardLoader>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
           {prizes.map((p) => (

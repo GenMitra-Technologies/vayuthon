@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import React, { useEffect, useState } from "react";
 import { feedbackCsvCell } from "../../../../utils/feedback-csv";
 import "../../../../styles/event-feedback.css";
@@ -595,11 +596,9 @@ export default function AdminFeedbackPanel({
           </button>
         </div>
       )}
-      {loading && (
-        <p role="status" className="feedback-muted">
-          {data ? "Updating responses…" : "Loading feedback…"}
-        </p>
-      )}
+      {loading && (data
+        ? <p role="status" className="feedback-muted">Updating responses…</p>
+        : <DashboardLoader>Loading feedback…</DashboardLoader>)}
       {data && (
         <div aria-busy={loading}>
           <p className="feedback-result-count">

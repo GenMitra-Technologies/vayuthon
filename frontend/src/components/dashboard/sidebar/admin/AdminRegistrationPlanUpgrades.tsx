@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import { useCallback, useEffect, useState } from 'react';
 import DashboardStatus from '../../DashboardStatus';
 import ModalPortal from '../../ModalPortal';
@@ -126,7 +127,7 @@ export default function AdminRegistrationPlanUpgrades({ apiBase, token, squadId 
       )}
 
       {loading ? (
-        <p className="dashboard-empty" role="status">Loading registrations…</p>
+        <DashboardLoader>Loading registrations…</DashboardLoader>
       ) : eligible.length === 0 ? (
         <p className="dashboard-empty">{squadId ? 'This squad has no Team Pass upgrade available.' : 'No Team Pass registrations are available to upgrade.'}</p>
       ) : (

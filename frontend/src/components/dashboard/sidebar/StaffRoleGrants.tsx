@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import ActionDialog from '../ActionDialog';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ADDITIONAL_STAFF_ROLES, type AdditionalStaffRole } from '../../../../../shared/staff-roles';
@@ -103,7 +104,7 @@ export default function StaffRoleGrants({ token, target, onClose }: {
 
   const controls = (
     <>
-      {busy && !account && <p role="status">Loading staff access…</p>}
+      {busy && !account && <DashboardLoader compact>Loading staff access…</DashboardLoader>}
       {account && (
         <div className="helpdesk-message">
           <strong>{account.fullName} ({account.email})</strong>

@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import React, { useState, useEffect } from 'react';
 import type { TeamData, SquadComplaint } from '../types';
 
@@ -211,7 +212,7 @@ export default function SquadComplaintsView({ team, apiBase, token }: SquadCompl
         {historyError ? (
           <p className="dash-alert-error" role="alert">{historyError}</p>
         ) : loading ? (
-          <p className="dash-workspace-loading" role="status">Loading concerns…</p>
+          <DashboardLoader>Loading concerns…</DashboardLoader>
         ) : complaints.length === 0 ? (
           <p className="dash-subtitle">You haven’t reported any concerns yet.</p>
         ) : (

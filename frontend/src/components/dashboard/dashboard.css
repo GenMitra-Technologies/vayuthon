@@ -991,8 +991,6 @@
 .dash-roster { margin-top: 18px; border-top: 1px solid #E2E8F0; }
 .dash-roster-row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #F1F5F9; }
 .dash-roster-row strong { display: block; color: #0B0F19; font-size: 13px; }
-.dash-workspace-loading { display: flex; align-items: center; gap: 9px; min-height: 72px; color: #64748B; font: 600 12px 'JetBrains Mono', monospace; }
-.dash-loading-mark { color: #FF5500; letter-spacing: 2px; font-weight: 900; }
 
 .dash-grid-stats {
   display: grid;

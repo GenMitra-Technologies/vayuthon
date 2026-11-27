@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import DashboardTable from '../../DashboardTable';
 import DashboardStatus from '../../DashboardStatus';
 import React, { useState, useEffect } from 'react';
@@ -971,7 +972,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
       <div id="admin-college-tabpanel" role="tabpanel" aria-labelledby={`admin-college-tab-${activeTab}`}>
       {showRecordState && (
         <div className="admin-college-record-state">
-          {recordStatus === 'loading' ? <p role="status">Loading {isDirectory ? 'colleges' : 'rankings'}…</p> : (
+          {recordStatus === 'loading' ? <DashboardLoader>Loading {isDirectory ? 'colleges' : 'rankings'}…</DashboardLoader> : (
             <>
               <p role="alert">Couldn’t load {isDirectory ? 'colleges' : 'rankings'}.</p>
               <button type="button" className="btn-builder-white" onClick={() => void refreshRecords()}>Try again</button>
@@ -1933,7 +1934,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
             </span>
           </div>
 
-          {loadingContacts && <p role="status">Loading published contacts…</p>}
+          {loadingContacts && <DashboardLoader compact>Loading published contacts…</DashboardLoader>}
           {!loadingContacts && !contactsLoaded && <button type="button" className="btn-builder-white" onClick={() => void fetchCredibility()}>Reload published contacts</button>}
           {contactsLoaded && <form onSubmit={handleSaveHelpdesk} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 14px' }}>

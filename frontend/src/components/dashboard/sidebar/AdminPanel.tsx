@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import { AdminAccommodation } from './AccommodationWorkspace';
 import AdminOverview, { AdminRegistrationStats } from './admin/AdminOverview';
 import type { SquadRegistration } from './admin/admin-roster-types';
@@ -321,7 +322,7 @@ export default function AdminPanel({
             <p role="alert">Couldn’t load admin records.</p>
             <button type="button" className="btn-builder-orange" onClick={onRefresh}>Try again</button>
           </>
-        ) : <p role="status">Loading admin records…</p>}
+        ) : <DashboardLoader>Loading admin records…</DashboardLoader>}
       </section>
   ) : null;
 

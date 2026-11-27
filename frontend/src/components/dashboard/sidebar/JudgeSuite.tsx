@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import React, { useEffect, useRef, useState } from "react";
 import {
   createJudgeDraft,
@@ -300,9 +301,7 @@ export default function JudgeSuite({
       </div>
       {queueError && <p className="judge-studio-info" role="alert">Could not load the judging queue. Use Refresh queue to try again.</p>}
       {stageOpen === null && !queueError && (
-        <p className="judge-studio-info" role="status">
-          Loading your assigned teams…
-        </p>
+        <DashboardLoader>Loading your assigned teams…</DashboardLoader>
       )}
       {stageOpen === false && !queueError && (
         <p className="judge-studio-info" role="status">

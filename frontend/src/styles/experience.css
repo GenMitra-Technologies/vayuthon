@@ -121,15 +121,9 @@ main :where(h1, h2, h3, [id]) { scroll-margin-top: 12px; }
   }
 }
 
-.workspace-loading { display: grid; gap: 14px; max-width: 760px; padding: 24px; border: 1px solid var(--border-light); border-radius: 12px; background: #fff; }
-.workspace-loading-label { color: var(--text-body); font-size: 14px; font-weight: 600; }
-.workspace-loading-line { display: block; height: 14px; border-radius: 5px; background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; }
-.workspace-loading-line-short { width: 65%; }
 @media (prefers-reduced-motion: no-preference) {
-  .workspace-loading-line { animation: workspace-loading 1.6s ease-in-out infinite; }
   .dashboard-main { animation: workspace-arrive 220ms ease-out; }
 }
-@keyframes workspace-loading { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes workspace-arrive { from { opacity: .7; } to { opacity: 1; } }
 
 @media screen and (prefers-reduced-motion: no-preference) {

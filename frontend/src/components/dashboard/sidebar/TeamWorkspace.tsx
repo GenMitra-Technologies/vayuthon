@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import AffiliationFields from '../../registration/AffiliationFields';
 import { affiliationError, normalizeAffiliation, affiliationSummary, type ParticipantStatus } from '../../../../../shared/participant-affiliation';
 import MemberActions from './MemberActions';
@@ -92,10 +93,12 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
   const [addDegree, setAddDegree] = useState('');
   const [addGradYear, setAddGradYear] = useState<number>(2026);
 
+  if (!team && loading) return <DashboardLoader>Loading team details…</DashboardLoader>;
+
   if (!team) {
     return (
       <div className="dash-card" style={{ padding: '40px 24px', textAlign: 'center' }}>
-        <h2 className="dash-panel-title">{loading ? 'Loading team details…' : 'No Squad Registered'}</h2>
+        <h2 className="dash-panel-title">No Squad Registered</h2>
         <p className="dash-subtitle">{loading ? 'Fetching your latest squad roster.' : 'Create or join a squad to view and manage your team roster.'}</p>
       </div>
     );

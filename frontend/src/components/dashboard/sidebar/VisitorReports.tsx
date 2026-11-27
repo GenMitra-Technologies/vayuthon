@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import { useCallback, useEffect, useState } from 'react';
 import DashboardStatus from '../DashboardStatus';
 import DashboardTable from '../DashboardTable';
@@ -73,7 +74,7 @@ export function VisitorReport({ apiBase, token, endpoint, view, admin = false }:
           {error ? 'Try again' : 'Refresh'}
         </button>
       </div>
-      {loading && <p role="status">Loading visitor records…</p>}
+      {loading && <DashboardLoader>Loading visitor records…</DashboardLoader>}
       {error && <p className="visitor-error" role="alert">{error}</p>}
       {!loading && !error && (collections ? (
         <div className="visitor-stat-grid">

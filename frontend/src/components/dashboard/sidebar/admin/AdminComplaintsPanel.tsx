@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import ActionDialog from '../../ActionDialog';
 import React, { useState, useEffect } from 'react';
 import type { SquadComplaint, CoordinatorActionRecord } from '../../types';
@@ -314,7 +315,7 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
 
           {/* Complaints Table/Cards */}
           {loading ? (
-            <p role="status">Loading complaints queue…</p>
+            <DashboardLoader>Loading complaints queue…</DashboardLoader>
           ) : filteredComplaints.length === 0 ? (
             !error && <p className="dashboard-empty">No complaints match the selected filters.</p>
           ) : (

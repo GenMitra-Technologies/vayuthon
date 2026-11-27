@@ -1,0 +1,43 @@
+.dashboard-loader {
+  box-sizing: border-box;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  width: 100%;
+  min-block-size: clamp(12rem, 36vh, 22rem);
+  padding: 24px 16px;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.dashboard-loader--compact {
+  min-block-size: 6rem;
+  padding: 16px;
+}
+
+.dashboard-loader__spinner {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  border: 3px solid #cbd5e1;
+  border-top-color: #c2410c;
+  border-radius: 50%;
+}
+
+.dashboard-loader--compact .dashboard-loader__spinner {
+  width: 22px;
+  height: 22px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-loader__spinner {
+    animation: dashboard-loader-spin 800ms linear infinite;
+  }
+}
+
+@keyframes dashboard-loader-spin {
+  to { transform: rotate(360deg); }
+}

@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import { useCallback, useEffect, useState } from 'react';
 
 interface AssignmentMatrix {
@@ -90,7 +91,7 @@ export default function AdminJudgeAssignments({ apiBase, token, squadId }: { api
         </div>
       </div>
       {data?.round?.kind === 'final' && <p className="dashboard-panel-copy">Final-round assignments come from the shared finalist panel. Manage that panel in the jury workflow.</p>}
-      {loading && <p role="status">Loading judge assignments…</p>}
+      {loading && <DashboardLoader>Loading judge assignments…</DashboardLoader>}
       {loadError && <p role="alert">{loadError}</p>}
       {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
       {!loading && !loadError && (

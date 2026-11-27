@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import React, { useEffect, useState } from "react";
 import "../../../../styles/jury-workflow.css";
 
@@ -243,7 +244,7 @@ export default function AdminJuryWorkflow({
             </button>
           </p>
         ) : (
-          <p role="status">Loading jury workflow…</p>
+          <DashboardLoader>Loading jury workflow…</DashboardLoader>
         )}
       </div>
     );

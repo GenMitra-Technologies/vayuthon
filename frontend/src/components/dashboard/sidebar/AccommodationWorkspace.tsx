@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import {
@@ -531,7 +532,7 @@ export function AdminAccommodation({ apiBase, token }: Props) {
         </div>
       </div>
       {error && !selected && <p role="alert" className="dashboard-alert">{error}</p>}
-      {!requests && loading && <p role="status">Loading requests…</p>}
+      {!requests && loading && <DashboardLoader>Loading requests…</DashboardLoader>}
       {requests && (
         <>
           <div className="dashboard-queue-filters">

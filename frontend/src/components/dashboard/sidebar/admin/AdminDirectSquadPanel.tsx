@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCashfreeMode, loadCashfreeCheckout } from '../../../../utils/cashfree';
 import { openRazorpayCheckout } from '../../../../utils/razorpay';
@@ -149,7 +150,7 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
       <div className="admin-direct-squad__dialog">
         <div className="admin-direct-squad__dialog-head"><div><div className="dashboard-eyebrow">// ADMIN SQUAD REGISTRATION</div><h2>Register a squad</h2><p>Available even when public and on-site registration are closed.</p></div><button ref={closeButton} type="button" aria-label="Close dialog" disabled={saving} onClick={() => setExpanded(false)}>×</button></div>
         {expanded && feedback}
-        {loading && <p role="status">Loading squad registration settings…</p>}
+        {loading && <DashboardLoader compact>Loading squad registration settings…</DashboardLoader>}
         <p className="dashboard-panel-copy">Enter the roster and record the captain’s in-person consent. Cash/UPI is confirmed when collected; portal payments are confirmed only after gateway verification.</p>
         <form onSubmit={submit} className="admin-direct-squad__form">
       <div className="admin-direct-squad__fields">

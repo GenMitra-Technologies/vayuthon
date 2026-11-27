@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 type SubmissionRow = {
@@ -274,7 +275,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
           <span aria-hidden="true">•</span>
           <span><strong>Phase 2 project links:</strong> {submittedCount} submitted · {Math.max(0, squads.length - submittedCount)} missing</span>
         </div>
-        {loading ? <p className="dashboard-empty">Loading squad submissions…</p> : visibleSquads.length === 0 ? <p className="dashboard-empty">No squads match this view.</p> : (
+        {loading ? <DashboardLoader>Loading squad submissions…</DashboardLoader> : visibleSquads.length === 0 ? <p className="dashboard-empty">No squads match this view.</p> : (
           <div style={{ display: 'grid', gap: 7 }}>
             {visibleSquads.map(squad => {
               const submission = squad.submission;

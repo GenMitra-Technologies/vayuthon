@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import React, { useEffect, useState } from 'react';
 
 interface OnboarderDeskProps {
@@ -50,7 +51,7 @@ export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
   }, [apiBase, token]);
 
   if (loading) {
-    return <section className="dashboard-panel"><p className="dashboard-panel-copy">Loading on-site registration settings…</p></section>;
+    return <section className="dashboard-panel"><DashboardLoader>Loading on-site registration settings…</DashboardLoader></section>;
   }
 
   if (error) {

@@ -1,16 +1,16 @@
 ---
 import DashboardLayout from '../layouts/DashboardLayout.astro';
 import DashboardApp from '../components/DashboardApp';
+import '../components/dashboard/dashboard-loader.css';
 ---
 
 <DashboardLayout title="Dashboard Hub — VAYUTHON">
   <div class="dashboard-section dashboard-workspace-section">
     <div class="container" style="max-width: 1560px; padding: 0 24px;">
       <DashboardApp client:only="react">
-        <div slot="fallback" class="workspace-loading" role="status" aria-live="polite">
-          <span class="workspace-loading-label">Opening your workspace…</span>
-          <span class="workspace-loading-line" aria-hidden="true"></span>
-          <span class="workspace-loading-line workspace-loading-line-short" aria-hidden="true"></span>
+        <div slot="fallback" class="dashboard-loader" role="status">
+          <span class="dashboard-loader__spinner" aria-hidden="true"></span>
+          <span>Opening your workspace…</span>
         </div>
       </DashboardApp>
     </div>

@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import React, { useState, useEffect } from 'react';
 
 interface RuleItem {
@@ -275,7 +276,7 @@ export default function AdminRulesPanel({ apiBase, token }: AdminRulesPanelProps
 
       {/* Rules List */}
       {loading ? (
-        <div style={{ padding: '24px', textAlign: 'center', fontSize: '12px', color: '#64748B' }}>Loading rulebook...</div>
+        <DashboardLoader>Loading rulebook…</DashboardLoader>
       ) : rules.length === 0 ? (
         <div style={{ padding: '24px', textAlign: 'center', fontSize: '12px', color: '#64748B' }}>No rule sections found.</div>
       ) : (

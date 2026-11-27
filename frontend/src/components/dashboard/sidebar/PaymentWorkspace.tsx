@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import PaymentReceipt, { getInvoiceNumber, type PaymentReceiptData } from './PaymentReceipt';
@@ -18,7 +19,7 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
   const [message, setMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
   useEffect(() => { if (team?.id) QRCode.toDataURL(`team:${team.id}`, { width: 180, margin: 1 }).then(setQr).catch(() => setQr('')); }, [team?.id]);
   if (!team) return <div className="dashboard-panel dashboard-workspace-panel"><h2 className="dashboard-panel-title">No payment record</h2><p className="dashboard-panel-copy">Payment details are available after a squad is registered.</p></div>;
-  if (!('payment' in team)) return <div className="dashboard-panel dashboard-workspace-panel dash-workspace-loading"><span className="dash-loading-mark">•••</span><p>Loading payment status…</p></div>;
+  if (!('payment' in team)) return <DashboardLoader>Loading payment status…</DashboardLoader>;
   const payment = team.payment;
   const isOnSiteCollection = payment?.provider === 'cash_on_site';
   const isPaid = payment?.status === 'success';

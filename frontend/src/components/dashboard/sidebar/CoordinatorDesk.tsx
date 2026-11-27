@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import ActionDialog from '../ActionDialog';
 import React, { useEffect, useState } from 'react';
 
@@ -42,7 +43,7 @@ export default function CoordinatorDesk({ apiBase, token, view }: { apiBase: str
       {error ? <>
         <p role="alert">{error}</p>
         <button className="btn-builder-white" type="button" onClick={load}>Try again</button>
-      </> : <p role="status">Loading coordinator operations…</p>}
+      </> : <DashboardLoader>Loading coordinator operations…</DashboardLoader>}
     </section>
   );
 

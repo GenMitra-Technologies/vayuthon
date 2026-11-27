@@ -1,3 +1,4 @@
+import DashboardLoader from '../DashboardLoader';
 import React, { useState, useEffect } from 'react';
 import type { TeamData, AuthUser } from '../types';
 import { createCertificateSvg } from '../../../utils/certificate-svg';
@@ -106,9 +107,7 @@ export default function ParticipantCredentialsView({ apiBase, team, user }: Part
       </div>
 
       {loading && (
-        <div style={{ textAlign: 'center', padding: '40px', color: '#64748B' }}>
-          Loading your certificates…
-        </div>
+        <DashboardLoader>Loading your certificates…</DashboardLoader>
       )}
 
       {!loading && loadError && (

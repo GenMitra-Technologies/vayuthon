@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import React, { useState, useEffect } from 'react';
 
 interface ScheduleItem {
@@ -329,7 +330,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
 
       {/* Milestones List */}
       {loading ? (
-        <div style={{ padding: '24px', textAlign: 'center', fontSize: '12px', color: '#64748B' }}>Loading schedule...</div>
+        <DashboardLoader>Loading schedule…</DashboardLoader>
       ) : filteredItems.length === 0 ? (
         <div style={{ padding: '24px', textAlign: 'center', fontSize: '12px', color: '#64748B' }}>No milestones found for selected day filter.</div>
       ) : (

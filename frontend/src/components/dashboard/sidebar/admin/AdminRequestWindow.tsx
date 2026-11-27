@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import { workflowEmailSettings } from '../../../../../../shared/workflow-email-settings';
 import { useEffect, useState, type FormEvent } from 'react';
 import ActionDialog from '../../ActionDialog';
@@ -143,7 +144,7 @@ function AdminRequestWindowDialog({ apiBase, token, kind, onClose }: Props & { o
           </div>
         </form>
       ) : error ? <p className="dashboard-alert" role="alert">{error}</p>
-        : <p className="dashboard-panel-copy" role="status">Loading settings…</p>}
+        : <DashboardLoader compact>Loading settings…</DashboardLoader>}
     </ActionDialog>
   );
 }

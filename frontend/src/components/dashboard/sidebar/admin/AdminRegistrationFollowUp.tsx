@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import { useCallback, useEffect, useState } from 'react';
 
 interface UnpaidSquad {
@@ -78,7 +79,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token }: { apiBase:
             {loadError ? 'Try again' : 'Refresh follow-up'}
           </button>
         </div>
-        {loading && <p role="status">Loading registration follow-up…</p>}
+        {loading && <DashboardLoader>Loading registration follow-up…</DashboardLoader>}
         {loadError && <p role="alert">{loadError}</p>}
         {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
         {!loading && !loadError && data && (

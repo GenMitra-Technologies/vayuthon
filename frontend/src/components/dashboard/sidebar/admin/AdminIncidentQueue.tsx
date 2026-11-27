@@ -1,3 +1,4 @@
+import DashboardLoader from '../../DashboardLoader';
 import { useCallback, useEffect, useState } from 'react';
 
 type Incident = {
@@ -73,7 +74,7 @@ export default function AdminIncidentQueue({ apiBase, token }: { apiBase: string
         </button>
       </div>
       <label><input type="checkbox" checked={openOnly} onChange={(event) => setOpenOnly(event.target.checked)} /> Open incidents only</label>
-      {loading && <p role="status">Loading incidents…</p>}
+      {loading && <DashboardLoader>Loading incidents…</DashboardLoader>}
       {loadError && <p role="alert">{loadError}</p>}
       {updateError && <p role="alert">{updateError}</p>}
       {!loading && !loadError && (
