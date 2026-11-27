@@ -811,6 +811,7 @@ test('COMPLETE SQL LIFECYCLE: Join Codes, Requests, Handover, Transfer, and Guar
       CREATE TABLE auth.users (
         id uuid PRIMARY KEY,
         email text,
+        email_confirmed_at timestamptz,
         raw_user_meta_data jsonb DEFAULT '{}',
         raw_app_meta_data jsonb DEFAULT '{}',
         created_at timestamptz DEFAULT now()
