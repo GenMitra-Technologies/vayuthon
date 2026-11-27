@@ -1,3 +1,4 @@
+import { workflowEmailSettingKeys } from '../../../../shared/workflow-email-settings.ts';
 import type { AdditionalStaffRole } from '../../../../shared/staff-roles.ts';
 import { REGISTRATION_PLANS } from '../../../../shared/registration-plans.ts';
 import { DEFAULT_REFERRAL_MILESTONES } from '../../../../shared/referrals.ts';
@@ -49,6 +50,7 @@ export const mockStorage = {
     team_edits_close_at: null,
     accommodation_requests_enabled: true,
     accommodation_requests_close_at: null,
+    ...Object.fromEntries(workflowEmailSettingKeys.map(key => [key, true])),
     abandoned_reminders_enabled: false,
     abandoned_reminders_enabled_at: null,
     abandoned_reminders_config: {

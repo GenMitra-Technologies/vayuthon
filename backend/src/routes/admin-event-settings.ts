@@ -1,3 +1,4 @@
+import { workflowEmailSettingKeys } from '../../../shared/workflow-email-settings.ts';
 import { Hono } from 'hono';
 import { registrationLimitError } from '../../../shared/registration-capacity.ts';
 import { ReminderService } from '../services/reminder-service.ts';
@@ -82,6 +83,7 @@ const handleUpdateEventConfig = async (c: any) => {
     'live_stream_status',
     'live_stream_description',
     'certificate_template',
+    ...workflowEmailSettingKeys,
   ];
 
   const timestampFields = new Set([
@@ -186,6 +188,9 @@ const handleUpdateEventConfig = async (c: any) => {
     }
   }
 
+  if (workflowEmailSettingKeys.some(key => key in filteredUpdates && typeof filteredUpdates[key] !== 'boolean')) {
+    return c.json({ success: false, error: 'Email notification settings must be boolean.' }, 400);
+  }
   if ('accommodation_requests_enabled' in filteredUpdates && typeof filteredUpdates.accommodation_requests_enabled !== 'boolean') {
     return c.json({ success: false, error: 'Allow accommodation requests must be a boolean.' }, 400);
   }
@@ -218,6 +223,9 @@ const handleUpdateEventConfig = async (c: any) => {
   }
   if (documentationEnd && submissionStart && new Date(String(documentationEnd)).getTime() > new Date(String(submissionStart)).getTime()) {
     return c.json({ success: false, error: 'Phase 1 documentation must end before Phase 2 project links begin.' }, 400);
+  }
+  if (workflowEmailSettingKeys.some(key => key in filteredUpdates && !(key in currentConfig))) {
+    return c.json({ success: false, error: 'Apply the workflow email settings migration before updating these settings.' }, 503);
   }
   if (['accommodation_requests_enabled', 'accommodation_requests_close_at'].some(key => key in filteredUpdates && !(key in currentConfig))) {
     return c.json({ success: false, error: 'Apply the accommodation request settings migration before updating these settings.' }, 503);

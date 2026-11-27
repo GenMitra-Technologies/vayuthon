@@ -1,3 +1,4 @@
+import { workflowEmailSettings } from '../../../../../../shared/workflow-email-settings';
 import { useEffect, useState, type FormEvent } from 'react';
 import ActionDialog from '../../ActionDialog';
 import { toIstDateTimeLocal } from './ist-date-time';
@@ -20,14 +21,16 @@ const windows = {
 } as const;
 
 type Props = { apiBase: string; token: string; kind: keyof typeof windows };
-type WindowSettings = { enabled: boolean; deadline: string };
+type WindowSettings = { enabled: boolean; deadline: string; emails: Record<string, boolean> };
 
 function AdminRequestWindowDialog({ apiBase, token, kind, onClose }: Props & { onClose: () => void }) {
   const fields = windows[kind];
+  const emailOptions = workflowEmailSettings[kind];
   const url = `${apiBase}/api/admin/config`;
   const [saved, setSaved] = useState<WindowSettings | null>(null);
   const [enabled, setEnabled] = useState(true);
   const [deadline, setDeadline] = useState('');
+  const [emails, setEmails] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -53,16 +56,20 @@ function AdminRequestWindowDialog({ apiBase, token, kind, onClose }: Props & { o
         const settings = {
           enabled: data.config[fields.enabledKey],
           deadline: toIstDateTimeLocal(data.config[fields.deadlineKey]),
+          emails: Object.fromEntries(Object.keys(emailOptions).map(key => [key, data.config[key] !== false])),
         };
         setSaved(settings);
         setEnabled(settings.enabled);
         setDeadline(settings.deadline);
+        setEmails(settings.emails);
       } catch (error) {
         if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Unable to load these settings.');
       }
     })();
     return () => controller.abort();
-  }, [url, token, fields]);
+  }, [url, token, fields, emailOptions]);
+
+  const emailUpdates = Object.entries(emails).filter(([key, value]) => value !== saved?.emails[key]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,6 +84,7 @@ function AdminRequestWindowDialog({ apiBase, token, kind, onClose }: Props & { o
         body: JSON.stringify({
           ...(enabled !== saved.enabled && { [fields.enabledKey]: enabled }),
           ...(deadline !== saved.deadline && { [fields.deadlineKey]: deadline || null }),
+          ...Object.fromEntries(emailUpdates),
         }),
       });
       const data = await response.json();
@@ -84,10 +92,12 @@ function AdminRequestWindowDialog({ apiBase, token, kind, onClose }: Props & { o
       const settings = {
         enabled: data.config[fields.enabledKey],
         deadline: toIstDateTimeLocal(data.config[fields.deadlineKey]),
+        emails: Object.fromEntries(Object.keys(emailOptions).map(key => [key, data.config[key] !== false])),
       };
       setSaved(settings);
       setEnabled(settings.enabled);
       setDeadline(settings.deadline);
+      setEmails(settings.emails);
       setNotice('Settings saved.');
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Unable to save these settings.');
@@ -96,7 +106,7 @@ function AdminRequestWindowDialog({ apiBase, token, kind, onClose }: Props & { o
     }
   }
 
-  const dirty = saved !== null && (enabled !== saved.enabled || deadline !== saved.deadline);
+  const dirty = saved !== null && (enabled !== saved.enabled || deadline !== saved.deadline || emailUpdates.length > 0);
   return (
     <ActionDialog title={fields.title} onClose={onClose} busy={saving} maxWidth="520px">
       {saved ? (
@@ -111,6 +121,16 @@ function AdminRequestWindowDialog({ apiBase, token, kind, onClose }: Props & { o
               onChange={event => setDeadline(event.target.value)} />
           </label>
           <p className="dashboard-panel-copy admin-request-settings-help">Turn off to close immediately. Leave the deadline blank to use the toggle alone.</p>
+          <fieldset className="admin-workflow-email-settings">
+            <legend>Email notifications</legend>
+            {Object.entries(emailOptions).map(([key, label]) => (
+              <label className="admin-request-settings-toggle" key={key}>
+                <input type="checkbox" checked={emails[key] ?? true} disabled={saving}
+                  onChange={event => setEmails({ ...emails, [key]: event.target.checked })} />
+                {label}
+              </label>
+            ))}
+          </fieldset>
           {error && <p className="dashboard-alert" role="alert">{error}</p>}
           {notice && <p className="payment-workspace-message is-success" role="status">{notice}</p>}
           <div className="dashboard-form-actions">

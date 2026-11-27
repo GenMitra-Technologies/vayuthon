@@ -17,6 +17,7 @@ test('squad accommodation form and admin review show the same request status', a
   let invalidAdminResponse = true;
   let submissions = 0;
   let accommodationEnabled = true;
+  let receivedEmailsEnabled = true;
   const otherRequests = Array.from({ length: 11 }, (_, index) => ({
     team_id: `other-${index}`, origin: 'Vijayawada', places: 2, status: 'approved',
     teams: { team_name: `Campus Squad ${index + 1}`, public_id: `SQ-${index + 1}` },
@@ -50,10 +51,11 @@ test('squad accommodation form and admin review show the same request status', a
     if (url.pathname === '/api/admin/config') {
       if (route.request().method() === 'PATCH') {
         const settings = route.request().postDataJSON();
-        expect(settings).toEqual({ accommodation_requests_enabled: false });
+        expect(settings).toEqual({ accommodation_requests_enabled: false, accommodation_received_emails_enabled: false });
         accommodationEnabled = settings.accommodation_requests_enabled;
+        receivedEmailsEnabled = settings.accommodation_received_emails_enabled;
       }
-      return reply({ config: { accommodation_requests_enabled: accommodationEnabled, accommodation_requests_close_at: null } });
+      return reply({ config: { accommodation_requests_enabled: accommodationEnabled, accommodation_requests_close_at: null, accommodation_received_emails_enabled: receivedEmailsEnabled } });
     }
     if (url.pathname === '/api/admin/accommodation') return reply({ requests: invalidAdminResponse ? {} : [request, ...otherRequests] });
     if (url.pathname === '/api/admin/accommodation/stay-team') {
@@ -169,8 +171,12 @@ test('squad accommodation form and admin review show the same request status', a
   await settingsButton.click();
   await expect(allowRequests).toBeChecked();
   await allowRequests.uncheck();
+  const receivedEmails = settings.getByRole('checkbox', { name: 'Request received', exact: true });
+  await expect(receivedEmails).toBeChecked();
+  await receivedEmails.uncheck();
   await saveSettings.click();
   await expect(settings.getByRole('status')).toHaveText('Settings saved.');
+  await expect(receivedEmails).not.toBeChecked();
   await settings.getByRole('button', { name: 'Close', exact: true }).click();
   const table = queue.getByRole('table');
   await expect(table.getByRole('row')).toHaveCount(11);

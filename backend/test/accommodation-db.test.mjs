@@ -45,6 +45,10 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
     sql(`UPDATE event_config SET team_edits_close_at = now() + interval '12 hours',
       accommodation_requests_close_at = now() + interval '12 hours' WHERE edition_slug = '2026';`);
     const enqueueReminders = "SET ROLE service_role; SELECT enqueue_deadline_emails('2026');";
+    sql("SET ROLE service_role; UPDATE event_config SET team_deadline_emails_enabled = false WHERE edition_slug = '2026';");
+    sql(enqueueReminders);
+    assert.equal(sql("SELECT count(*) FROM workflow_email_queue;"), '0');
+    sql("SET ROLE service_role; UPDATE event_config SET team_deadline_emails_enabled = true WHERE edition_slug = '2026';");
     sql(enqueueReminders);
     sql(enqueueReminders);
     assert.equal(sql("SELECT string_agg(event_type, ',' ORDER BY event_type) FROM workflow_email_queue;"),
@@ -111,6 +115,14 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
     sql(`UPDATE workflow_email_queue SET available_at = now();
       UPDATE workflow_email_queue SET sent_at = now() WHERE event_type = 'accommodation_approved';`);
     assert.equal(sql("SET ROLE service_role; SELECT count(*) FROM claim_workflow_emails('2026') WHERE attempts = 2;"), '2');
+    sql(`SET ROLE service_role; UPDATE event_config SET accommodation_received_emails_enabled = false,
+      accommodation_on_hold_emails_enabled = false WHERE edition_slug = '2026';
+      UPDATE accommodation_requests SET status = 'on_hold' WHERE team_id = '${id}';
+      UPDATE event_config SET accommodation_received_emails_enabled = true,
+        accommodation_on_hold_emails_enabled = true WHERE edition_slug = '2026';`);
+    assert.equal(sql("SELECT count(*) FROM workflow_email_queue WHERE suppressed_at IS NOT NULL;"), '4');
+    sql("UPDATE workflow_email_queue SET available_at = now();");
+    assert.equal(sql("SET ROLE service_role; SELECT count(*) FROM claim_workflow_emails('2026');"), '0');
     rejects("SET ROLE authenticated; SELECT * FROM claim_workflow_emails('2026');", /permission denied/);
   } finally {
     pg('dropdb', [db]);
