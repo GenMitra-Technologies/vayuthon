@@ -895,8 +895,8 @@ export class DatabaseService {
     return this.eventContentService.deleteRule(id);
   }
 
-  async getAnnouncements(editionSlug: string, all = false) {
-    return this.eventContentService.getAnnouncements(editionSlug, all);
+  async getAnnouncements(editionSlug: string, all = false, audiences?: string[]) {
+    return this.eventContentService.getAnnouncements(editionSlug, all, audiences);
   }
 
   async createAnnouncement(editionSlug: string, annData: Record<string, any>) {

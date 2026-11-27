@@ -1,3 +1,4 @@
+import { requireAuth } from '../middleware/auth.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { CommunityVoteSchema } from '../types/index.ts';
@@ -163,6 +164,24 @@ contentRouter.get('/announcements', async (c) => {
   const db = new DatabaseService(c.env);
   const announcements = await db.getAnnouncements(editionSlug, false);
   return c.json({ success: true, announcements });
+});
+
+contentRouter.get('/dashboard-announcements', requireAuth(), async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const audiences = ['all'];
+  const { role } = c.get('user');
+  if (role === 'captain') audiences.push('captains');
+  if (role === 'judge') audiences.push('judges');
+  const db = new DatabaseService(c.env);
+  const announcements = await db.getAnnouncements(c.env.EDITION_SLUG || '2026', false, audiences);
+  return c.json({
+    success: true,
+    announcements: announcements.map(announcement => ({
+      ...announcement,
+      title: announcement.title || (announcement.type === 'modal_alert' ? 'Event alert' : 'Event announcement'),
+      priority: announcement.priority || (announcement.severity === 'urgent' ? 'urgent' : 'normal'),
+    })),
+  });
 });
 
 /**

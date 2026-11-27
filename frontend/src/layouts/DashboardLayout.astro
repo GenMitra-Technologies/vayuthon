@@ -825,47 +825,68 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     let announcementsData: any[] = [];
     let requestNotifications: any[] = [];
 
+    let targetedAnnouncements: any[] = [];
+    let notificationToken: string | null = null;
+
+    function notificationReadKey() {
+      const storedUser = localStorage.getItem('vayuthon_user');
+      const id = storedUser ? JSON.parse(storedUser)?.id : null;
+      return id ? `vayuthon_last_read_announcement:${id}` : 'vayuthon_last_read_announcement';
+    }
+
     async function loadHeaderAnnouncements() {
       try {
-        const storedUser = localStorage.getItem('vayuthon_user');
-        const role = storedUser ? JSON.parse(storedUser)?.role : (window.location.hash.startsWith('#admin') ? 'admin' : null);
-        if (role === 'admin' || role === 'super_admin' || window.location.hash.startsWith('#admin')) {
-          const notifContainer = document.querySelector('.app-notif-container') as HTMLElement | null;
-          if (notifContainer) notifContainer.style.display = 'none';
-          if (mobileNotifBtn) mobileNotifBtn.style.display = 'none';
-          return;
-        }
-
         const apiBase = resolveApiBase();
         const token = localStorage.getItem('vayuthon_token');
+        const storedUser = localStorage.getItem('vayuthon_user');
+        const role = storedUser ? JSON.parse(storedUser)?.role : null;
         const isBuilder = role === 'captain' || role === 'participant';
-        const [announcementResult, requestResult] = await Promise.all([
-          fetch(`${apiBase}/api/content/announcements`),
-          token && isBuilder ? fetch(`${apiBase}/api/team-join`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ action: 'notifications' }),
-          }) : Promise.resolve(null),
-        ]);
-        if (announcementResult?.ok) {
-          const data = await announcementResult.json();
-          if (data.success && Array.isArray(data.announcements)) announcementsData = data.announcements;
+        if (notificationToken !== token) {
+          notificationToken = token;
+          announcementsData = [];
+          targetedAnnouncements = [];
+          requestNotifications = [];
+          renderHeaderAnnouncements();
         }
-        if (requestResult?.ok) {
-          const data = await requestResult.json();
-          if (data.success && Array.isArray(data.notifications)) requestNotifications = data.notifications;
+        const authHeaders = { Authorization: `Bearer ${token}` };
+        async function read(url: string, options?: RequestInit) {
+          const response = await fetch(url, options);
+          return response.ok ? response.json() : null;
+        }
+        const [announcementResult, requestResult, targetedResult] = await Promise.allSettled([
+          token ? read(`${apiBase}/api/content/dashboard-announcements`, { headers: authHeaders }) : null,
+          token && isBuilder ? read(`${apiBase}/api/team-join`, {
+            method: 'POST',
+            headers: { ...authHeaders, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'notifications' }),
+          }) : null,
+          token ? read(`${apiBase}/api/broadcasts`, { headers: authHeaders }) : null,
+        ]);
+        if (token !== localStorage.getItem('vayuthon_token')) return;
+        if (announcementResult.status === 'fulfilled') {
+          announcementsData = Array.isArray(announcementResult.value?.announcements) ? announcementResult.value.announcements : [];
+        }
+        if (requestResult.status === 'fulfilled' && Array.isArray(requestResult.value?.notifications)) {
+          requestNotifications = requestResult.value.notifications;
+        }
+        if (targetedResult.status === 'fulfilled') {
+          targetedAnnouncements = Array.isArray(targetedResult.value?.announcements) ? targetedResult.value.announcements : [];
         }
         renderHeaderAnnouncements();
-      } catch (e) {}
+      } catch {}
     }
 
     function renderHeaderAnnouncements() {
-      const lastRead = localStorage.getItem('vayuthon_last_read_announcement');
+      const lastRead = localStorage.getItem(notificationReadKey());
+      const announcements = [
+        ...(notificationToken === localStorage.getItem('vayuthon_token') ? targetedAnnouncements : []),
+        ...announcementsData,
+      ].sort((a, b) => Date.parse(b.published_at || b.created_at || '') - Date.parse(a.published_at || a.created_at || ''));
       let unread = requestNotifications.length;
       if (!lastRead) {
-        unread += announcementsData.length;
+        unread += announcements.length;
       } else {
-        unread += announcementsData.filter((a) => (a.published_at || a.created_at || '') > lastRead).length;
+        unread += announcements.filter(a => Date.parse(a.published_at || a.created_at || '') > Date.parse(lastRead)).length;
       }
 
       if (notifBadge) {
@@ -886,7 +907,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       }
 
       if (notifList) {
-        if (announcementsData.length === 0 && requestNotifications.length === 0) {
+        if (announcements.length === 0 && requestNotifications.length === 0) {
           notifList.innerHTML = '<div style="padding: 20px; text-align: center; color: #64748B; font-size: 12px;">No notifications right now.</div>';
         } else {
           const requests = requestNotifications.map((item) => `
@@ -896,8 +917,9 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
               <div class="app-notif-item-time">${escapeHtml(item.actionLabel || 'Review in Team Details')}</div>
             </button>
           `).join('');
-          const announcements = announcementsData.map((a) => {
+          const announcementMarkup = announcements.map((a) => {
             const isUrgent = a.priority === 'urgent' || a.priority === 'high' || a.is_pinned;
+            const link = typeof a.link === 'string' && /^https?:\/\//i.test(a.link) ? a.link : null;
             const timeStr = a.published_at ? new Date(a.published_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Broadcast';
             return `
               <div class="app-notif-item ${isUrgent ? 'is-urgent' : ''}">
@@ -906,11 +928,12 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
                   ${isUrgent ? '<span style="font-size: 9px; font-weight: 800; color: #B91C1C; background: #FEE2E2; padding: 2px 6px; border-radius: 4px; font-family: monospace;">URGENT</span>' : ''}
                 </div>
                 <p class="app-notif-item-msg">${escapeHtml(a.message)}</p>
+                ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ''}
                 <div class="app-notif-item-time">${timeStr}</div>
               </div>
             `;
           }).join('');
-          notifList.innerHTML = requests + announcements;
+          notifList.innerHTML = requests + announcementMarkup;
           notifList.querySelectorAll('[data-team-notification]').forEach((item) => {
             item.addEventListener('click', () => {
               if (notifDropdown) notifDropdown.style.display = 'none';
@@ -928,7 +951,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         notifDropdown.style.display = 'none';
       } else {
         notifDropdown.style.display = 'flex';
-        localStorage.setItem('vayuthon_last_read_announcement', new Date().toISOString());
+        localStorage.setItem(notificationReadKey(), new Date().toISOString());
         renderHeaderAnnouncements();
       }
     }

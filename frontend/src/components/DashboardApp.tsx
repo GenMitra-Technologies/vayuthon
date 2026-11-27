@@ -155,16 +155,24 @@ export default function DashboardApp() {
   const [alertDismissed, setAlertDismissed] = useState(false);
 
   useEffect(() => {
-    fetch(`${apiBase}/api/content/announcements`)
+    setUrgentAlert(null);
+    setAlertDismissed(false);
+    if (!token) return;
+    const controller = new AbortController();
+    fetch(`${apiBase}/api/content/dashboard-announcements`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    })
       .then((res) => res.json())
       .then((data) => {
-        if (data.success && Array.isArray(data.announcements)) {
+        if (!controller.signal.aborted && data.success && Array.isArray(data.announcements)) {
           const urgent = data.announcements.find((a: any) => a.priority === 'urgent' || a.is_pinned);
           if (urgent) setUrgentAlert({ title: urgent.title, message: urgent.message });
         }
       })
       .catch(() => { });
-  }, [apiBase]);
+    return () => controller.abort();
+  }, [apiBase, token]);
   // Deliverables submission state
   const [subTitle, setSubTitle] = useState('');
   const [subSummary, setSubSummary] = useState('');
@@ -972,9 +980,9 @@ export default function DashboardApp() {
               gap: '12px',
               boxShadow: '0 2px 4px rgba(239, 68, 68, 0.1)',
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                 <span style={{ fontSize: '18px' }}>🚨</span>
-                <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#991B1B' }}>
+                <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#991B1B', minWidth: 0, overflowWrap: 'anywhere' }}>
                   <strong>{urgentAlert.title}:</strong> {urgentAlert.message}
                 </span>
               </div>
