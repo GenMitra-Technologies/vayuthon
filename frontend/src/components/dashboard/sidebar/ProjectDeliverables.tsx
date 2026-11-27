@@ -1,3 +1,4 @@
+import ActionDialog from '../ActionDialog';
 import { formatEventTime, getSubmissionWindow } from '../submission-window';
 import { getSubmissionPath, getSubmissionRequirements, submissionFields, submissionPathFields, type SubmissionArtifacts, type SubmissionField } from '../../../../../shared/submission-paths';
 import React, { useEffect, useState } from 'react';
@@ -38,6 +39,8 @@ const pathExamples = {
   },
 };
 
+type ProjectDetails = Pick<TeamData, 'problemStatementTitle' | 'solutionMedium'>;
+
 interface ProjectDeliverablesProps {
   user: AuthUser | null;
   team: TeamData | null;
@@ -64,6 +67,7 @@ interface ProjectDeliverablesProps {
   submittingProject: boolean;
   projectSubmissionNotice: { type: 'success' | 'error'; text: string } | null;
   onSubmitProject: (e: React.FormEvent) => void;
+  onSaveProjectDetails: (details: ProjectDetails) => Promise<void>;
 }
 
 export default function ProjectDeliverables({
@@ -92,6 +96,7 @@ export default function ProjectDeliverables({
   submittingProject,
   projectSubmissionNotice,
   onSubmitProject,
+  onSaveProjectDetails,
 }: ProjectDeliverablesProps) {
   const path = getSubmissionPath(team?.solutionMedium);
   const requirements = getSubmissionRequirements(path);
@@ -136,6 +141,32 @@ export default function ProjectDeliverables({
       </div>
     );
   };
+
+  const [draft, setDraft] = useState<ProjectDetails | null>(null);
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [detailsError, setDetailsError] = useState('');
+  const [detailsSaved, setDetailsSaved] = useState(false);
+
+  async function saveProjectDetails(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft || savingDetails) return;
+    const details = { ...draft, problemStatementTitle: draft.problemStatementTitle.trim() };
+    if (details.problemStatementTitle.length < 5) {
+      setDetailsError('Enter a problem statement of at least 5 characters.');
+      return;
+    }
+    setSavingDetails(true);
+    setDetailsError('');
+    try {
+      await onSaveProjectDetails(details);
+      setDraft(null);
+      setDetailsSaved(true);
+    } catch (error) {
+      setDetailsError(error instanceof Error ? error.message : 'Could not save project details.');
+    } finally {
+      setSavingDetails(false);
+    }
+  }
 
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -210,10 +241,61 @@ export default function ProjectDeliverables({
     );
   }
 
+  const captainEmail = team.captain?.email?.trim().toLowerCase();
+  const isCaptain = team.captain?.isMe || Boolean(captainEmail && user?.email?.trim().toLowerCase() === captainEmail);
   const completedPhases = Number(Boolean(team.documentationSubmission)) + Number(Boolean(team.submission));
 
   return (
     <div className="submission-workspace">
+      <section className="dash-card" aria-labelledby="project-overview">
+        <header className="submission-checklist-header">
+          <div>
+            <h2 id="project-overview" className="dash-panel-title">Project overview</h2>
+            <div className="submission-project-meta">
+              {team.solutionMedium && <span className="submission-checklist-progress">Track · {examples.label}</span>}
+            </div>
+          </div>
+          {isCaptain && (
+            <button type="button" className="btn-builder-white" onClick={() => {
+              setDetailsError('');
+              setDetailsSaved(false);
+              setDraft({ problemStatementTitle: team.problemStatementTitle || '', solutionMedium: team.solutionMedium || path });
+            }}>Edit project details</button>
+          )}
+        </header>
+        <div className="submission-phase submission-problem">
+          <div className="submission-phase-header"><h3>Problem statement</h3></div>
+          <p className="submission-phase-content">{team.problemStatementTitle?.trim() || 'Pending'}</p>
+        </div>
+        {detailsSaved && <p className="payment-workspace-message is-success" role="status">Project details saved.</p>}
+      </section>
+      {draft && (
+        <ActionDialog title="Edit project details" busy={savingDetails} onClose={() => setDraft(null)}
+          description="Corrections are available before registration closes. Contact event staff if your team has checked in or been evaluated.">
+          <form className="dashboard-form" onSubmit={saveProjectDetails}>
+            <div className="dashboard-form-grid">
+              <label className="dashboard-field dashboard-field-wide">
+                <span>Track</span>
+                <select className="dashboard-control" value={draft.solutionMedium}
+                  onChange={(event) => setDraft({ ...draft, solutionMedium: event.target.value })} required>
+                  {Object.entries(pathExamples).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+              <label className="dashboard-field dashboard-field-wide">
+                <span>Problem statement</span>
+                <textarea className="dashboard-control" value={draft.problemStatementTitle}
+                  onChange={(event) => setDraft({ ...draft, problemStatementTitle: event.target.value })}
+                  minLength={5} maxLength={250} rows={3} required />
+              </label>
+            </div>
+            {detailsError && <p role="alert" className="payment-workspace-message is-error">{detailsError}</p>}
+            <div className="dashboard-form-actions">
+              <button type="button" className="btn-builder-white" disabled={savingDetails} onClick={() => setDraft(null)}>Cancel</button>
+              <button type="submit" className="btn-builder-orange" disabled={savingDetails}>{savingDetails ? 'Saving…' : 'Save project details'}</button>
+            </div>
+          </form>
+        </ActionDialog>
+      )}
       <section className="dash-card" aria-labelledby="submission-checklist">
         <header className="submission-checklist-header">
           <div>

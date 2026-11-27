@@ -439,6 +439,25 @@ export default function DashboardApp() {
     }
   };
 
+  async function saveTeamDetails(
+    action: 'edit_team_name' | 'edit_project_details',
+    details: Partial<Pick<TeamData, 'teamName' | 'problemStatementTitle' | 'solutionMedium'>>,
+  ) {
+    if (!token || !team) throw new Error('Sign in to edit team details.');
+    const response = await fetch(`${apiBase}/api/team-join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, teamId: team.id, ...details }),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.success) throw new Error(data?.error || 'Could not save changes.');
+    setTeam((current) => current?.id === team.id ? { ...current, ...details } : current);
+    const updatedProblem = details.problemStatementTitle;
+    if (updatedProblem && !team.submission) {
+      setSubTitle((current) => current === team.problemStatementTitle ? updatedProblem : current);
+    }
+  }
+
   const fetchMyTeam = async (authToken: string, scope: 'overview' | 'team' | 'payment' | 'submission' = 'overview') => {
     if (scope === 'team') setTeamDetailsLoading(true);
     if (scope === 'submission') {
@@ -1018,6 +1037,7 @@ export default function DashboardApp() {
               apiBase={apiBase}
               token={token}
               user={user}
+              onSaveTeamName={(teamName) => saveTeamDetails('edit_team_name', { teamName })}
               onTeamUpdated={() => {
                 if (token) {
                   fetchMe(token);
@@ -1135,6 +1155,7 @@ export default function DashboardApp() {
               submittingProject={submittingProject}
               projectSubmissionNotice={projectSubmissionNotice}
               onSubmitProject={handleSubmitProject}
+              onSaveProjectDetails={(details) => saveTeamDetails('edit_project_details', details)}
             />
           )}
 

@@ -1904,6 +1904,9 @@
 
 .submission-workspace { display: grid; gap: 16px; }
 .submission-workspace > .dash-card { margin-bottom: 0; }
+.submission-project-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 6px; }
+.submission-problem { margin-top: 16px; }
+.submission-problem .submission-phase-content { margin: 6px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .submission-checklist-header, .submission-phase-header {
   display: flex;
   align-items: flex-start;

@@ -29,7 +29,9 @@ export class SquadsService {
       if (error) throw new Error(error.message);
       return data as Record<string, unknown>;
     }
-    const { data, error } = await this.connection.client.rpc(management ? 'team_manage_command' : 'team_join_command', { p_actor: actor, p_edition: edition, p_action: action, p_payload: payload });
+    const isDetailEdit = action === 'edit_team_name' || action === 'edit_project_details';
+    const command = isDetailEdit ? 'team_edit_details' : management ? 'team_manage_command' : 'team_join_command';
+    const { data, error } = await this.connection.client.rpc(command, { p_actor: actor, p_edition: edition, p_action: action, p_payload: payload });
     if (error) throw new Error(error.message);
     if (action === 'approve' && typeof payload.requestId === 'string') {
       try {

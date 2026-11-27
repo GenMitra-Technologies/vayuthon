@@ -4,6 +4,7 @@ import MemberActions from './MemberActions';
 import TeamManagement from './TeamManagement';
 import TeamJoin from './TeamJoin';
 import React, { useEffect, useState } from 'react';
+import ActionDialog from '../ActionDialog';
 import ModalPortal from '../ModalPortal';
 import type { TeamData, AuthUser, TeamParticipant } from '../types';
 import {
@@ -20,10 +21,36 @@ interface TeamWorkspaceProps {
   apiBase?: string;
   token?: string | null;
   user?: AuthUser | null;
+  onSaveTeamName: (name: string) => Promise<void>;
   onTeamUpdated?: () => void;
 }
 
-export default function TeamWorkspace({ team, loading = false, apiBase = '', token, user, onTeamUpdated }: TeamWorkspaceProps) {
+export default function TeamWorkspace({ team, loading = false, apiBase = '', token, user, onSaveTeamName, onTeamUpdated }: TeamWorkspaceProps) {
+  const [teamNameDraft, setTeamNameDraft] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [renameError, setRenameError] = useState('');
+
+  async function renameTeam(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (teamNameDraft === null || renaming) return;
+    const name = teamNameDraft.trim();
+    if (name.length < 3 || name.length > 60) {
+      setRenameError('Enter a team name of 3 to 60 characters.');
+      return;
+    }
+    setRenaming(true);
+    setRenameError('');
+    try {
+      await onSaveTeamName(name);
+      setTeamNameDraft(null);
+      setSuccessMsg('Team name saved.');
+    } catch (error) {
+      setRenameError(error instanceof Error ? error.message : 'Could not save the team name.');
+    } finally {
+      setRenaming(false);
+    }
+  }
+
   const [memberLinks, setMemberLinks] = useState<Record<string, string>>({});
   const [generatingLink, setGeneratingLink] = useState<string | null>(null);
 
@@ -298,6 +325,12 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
           }}>
             {participants.length} of 5 members
           </span>
+          {isCaptain && (
+            <button type="button" className="btn-builder-white" onClick={() => {
+              setRenameError('');
+              setTeamNameDraft(team.teamName);
+            }}>Edit team name</button>
+          )}
           {isCaptain && canAddMore && (
             <button
               type="button"
@@ -320,10 +353,26 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
         </div>
       </div>
 
+      {teamNameDraft !== null && (
+        <ActionDialog title="Edit team name" busy={renaming} onClose={() => setTeamNameDraft(null)}
+          description="Captains can rename their team while registration is open.">
+          <form className="dashboard-form" onSubmit={renameTeam}>
+            <label className="dashboard-field">
+              <span>Team name</span>
+              <input className="dashboard-control" value={teamNameDraft}
+                onChange={(event) => setTeamNameDraft(event.target.value)} minLength={3} maxLength={60} required />
+            </label>
+            {renameError && <p role="alert" className="payment-workspace-message is-error">{renameError}</p>}
+            <div className="dashboard-form-actions">
+              <button type="button" className="btn-builder-white" disabled={renaming} onClick={() => setTeamNameDraft(null)}>Cancel</button>
+              <button type="submit" className="btn-builder-orange" disabled={renaming}>{renaming ? 'Saving…' : 'Save team name'}</button>
+            </div>
+          </form>
+        </ActionDialog>
+      )}
+
       <div className="dash-detail-grid team-details-facts">
         <Detail label="Public ID" value={team.publicId || 'VAYU-2026-SQ'} />
-        <Detail label="Challenge" value={team.problemStatementTitle} />
-        <Detail label="Track" value={team.solutionMedium?.toUpperCase()} />
         <Detail label="Allocated Desk" value={team.tableNumber || 'Assigned at Check-in'} />
       </div>
 

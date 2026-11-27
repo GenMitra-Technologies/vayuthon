@@ -25,19 +25,9 @@ export default function TeamManagement({
   apiBase: string;
   onUpdated?: () => void;
 }) {
-  const captainEmail = team.captain?.email?.trim().toLowerCase() || "";
-  const captain = Boolean(
-    team.captain?.isMe ||
-      (user?.email && captainEmail &&
-        user.email.trim().toLowerCase() === captainEmail),
-  );
-  const [open, setOpen] = useState(false),
-    [busy, setBusy] = useState(false),
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
-  const [name, setName] = useState(team.teamName),
-    [challenge, setChallenge] = useState(team.problemStatementTitle),
-    [medium, setMedium] = useState(team.solutionMedium);
   const [requests, setRequests] = useState<Change[]>([]);
   const [accepting, setAccepting] = useState<Change | null>(null);
   async function command(
@@ -63,9 +53,6 @@ export default function TeamManagement({
     setRequests(Array.isArray(result.requests) ? result.requests : []);
   }
   useEffect(() => {
-    setName(team.teamName);
-    setChallenge(team.problemStatementTitle);
-    setMedium(team.solutionMedium);
     load().catch((e) => setError(e.message));
   }, [team.id, user?.id, token]);
   async function run(
@@ -93,15 +80,14 @@ export default function TeamManagement({
     <details className="team-join-panel team-settings-panel team-settings-disclosure" aria-label="Team management">
       <summary className="team-tool-summary">
         <div>
-          <h3>Team settings</h3>
+          <h3>Team management</h3>
           <p className="team-section-hint">
-            Update the team name, challenge, or track.
+            Manage captaincy handovers and member transfers.
           </p>
         </div>
         <span aria-hidden="true">＋</span>
       </summary>
       <div className="team-tool-content">
-      {captain && <button type="button" className="btn-builder-white" disabled={busy} onClick={() => setOpen((v) => !v)} aria-expanded={open}>{open ? "Close editor" : "Edit team"}</button>}
       {error && !accepting && (
         <p role="alert" className="payment-workspace-message is-error">
           {error}
@@ -111,71 +97,6 @@ export default function TeamManagement({
         <p role="status" className="payment-workspace-message is-success">
           {message}
         </p>
-      )}
-      {captain && open && (
-        <>
-          <p className="team-management-copy">
-            Edit these details before registration closes. If your team has
-            already checked in or been evaluated, contact event staff.
-          </p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              run(
-                "edit_team",
-                {
-                  teamId: team.id,
-                  teamName: name,
-                  problemStatementTitle: challenge,
-                  solutionMedium: medium,
-                },
-                "Team details saved.",
-              );
-            }}
-            className="team-management-form"
-          >
-            <label>
-              Team name
-              <input
-                required
-                minLength={3}
-                maxLength={60}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <label>
-              Challenge / project idea
-              <input
-                required
-                minLength={5}
-                maxLength={250}
-                value={challenge}
-                onChange={(e) => setChallenge(e.target.value)}
-              />
-            </label>
-            <label>
-              Track
-              <select
-                aria-label="Track"
-                value={medium}
-                onChange={(e) => setMedium(e.target.value)}
-              >
-                <option value="software">Software</option>
-                <option value="hardware">Hardware</option>
-                <option value="hybrid">Hybrid</option>
-                <option value="deeptech_other">Deep tech / Other</option>
-              </select>
-            </label>
-            <button
-              type="submit"
-              className="btn-builder-orange"
-              disabled={busy}
-            >
-              Save team details
-            </button>
-          </form>
-        </>
       )}
       <details
         className="team-disclosure team-pending-changes"

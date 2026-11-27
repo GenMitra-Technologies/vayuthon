@@ -13,7 +13,7 @@ test.use({ channel: 'chrome' });
 
 for (const { path, values, absent } of cases) {
   test(`${path} displays its fields, blocks missing evidence, and reloads saved artifacts`, async ({ page }) => {
-    const team = { id: 'team', teamName: 'Test Squad', solutionMedium: path, status: 'confirmed', participants: [], captain: { isMe: true } };
+    const team = { id: 'team', teamName: 'Test Squad', problemStatementTitle: 'Improve campus mobility', solutionMedium: path, status: 'confirmed', participants: [], captain: { isMe: true } };
     const submitted = [];
     await page.addInitScript(({ user }) => {
       localStorage.setItem('vayuthon_user', JSON.stringify(user));
@@ -24,6 +24,21 @@ for (const { path, values, absent } of cases) {
       if (!url.pathname.startsWith('/api/')) return url.origin === origin ? route.continue() : route.abort();
       if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
       if (url.pathname === '/api/config') return route.fulfill({ json: { success: true, config: { status: 'DEVELOPMENT', submissionStartAt: new Date(Date.now() - 60_000).toISOString(), submissionDeadline: new Date(Date.now() + 300_000).toISOString() } } });
+      if (url.pathname === '/api/team-join') {
+        const { action, teamId, ...details } = route.request().postDataJSON();
+        if (action === 'changes') return route.fulfill({ json: { success: true, requests: [] } });
+        if (action === 'notifications') return route.fulfill({ json: { success: true, notifications: [] } });
+        if (action === 'overview') return route.fulfill({ json: { success: true, requests: [] } });
+        expect(teamId).toBe(team.id);
+        if (action === 'edit_team_name') {
+          expect(Object.keys(details)).toEqual(['teamName']);
+        } else {
+          expect(action).toBe('edit_project_details');
+          expect(Object.keys(details).sort()).toEqual(['problemStatementTitle', 'solutionMedium']);
+        }
+        Object.assign(team, details);
+        return route.fulfill({ json: { success: true } });
+      }
       if (url.pathname === '/api/squad/submit-project') {
         const data = route.request().postDataJSON();
         submitted.push(data);
@@ -34,7 +49,7 @@ for (const { path, values, absent } of cases) {
         };
         return route.fulfill({ json: { success: true, submission: team.submission } });
       }
-      if (url.pathname === '/api/squad/overview' || url.pathname === '/api/squad/submission') {
+      if (['/api/squad/overview', '/api/squad/submission', '/api/squad/team'].includes(url.pathname)) {
         return route.fulfill({ json: { success: true, team } });
       }
       return route.fulfill({ json: { success: true } });
@@ -42,6 +57,38 @@ for (const { path, values, absent } of cases) {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${origin}/dashboard/#deliverables`);
+    const overview = page.getByRole('region', { name: 'Project overview' });
+    await expect(overview).toContainText('Improve campus mobility');
+    await expect(overview).toContainText('Track');
+    if (path === 'software') {
+      const editor = page.getByRole('dialog', { name: 'Edit project details' });
+      await page.getByLabel(/project title/i).fill('Unsaved project draft');
+      await overview.getByRole('button', { name: 'Edit project details' }).click();
+      await expect(editor.getByLabel('Team name')).toHaveCount(0);
+      await editor.getByLabel('Problem statement').fill('Improve public transport');
+      await editor.getByLabel('Track').selectOption('hardware');
+      await editor.getByRole('button', { name: 'Save project details' }).click();
+      await expect(overview).toContainText('Project details saved.');
+      await expect(overview).toContainText('Improve public transport');
+      await expect(overview).toContainText('Hardware');
+      await expect(page.getByLabel(/project title/i)).toHaveValue('Unsaved project draft');
+      await page.reload();
+      await expect(overview).toContainText('Improve public transport');
+      await overview.getByRole('button', { name: 'Edit project details' }).click();
+      await editor.getByLabel('Track').selectOption('software');
+      await editor.getByRole('button', { name: 'Save project details' }).click();
+      await expect(overview).toContainText('Software');
+      await page.goto(`${origin}/dashboard/#team`);
+      await page.getByRole('button', { name: 'Edit team name' }).click();
+      const rename = page.getByRole('dialog', { name: 'Edit team name' });
+      await rename.getByLabel('Team name').fill('Updated Squad');
+      await rename.getByRole('button', { name: 'Save team name' }).click();
+      await expect(page.getByRole('heading', { name: 'Updated Squad' })).toBeVisible();
+      await page.goto(`${origin}/dashboard/#deliverables`);
+      await expect(overview).toContainText('Improve public transport');
+
+    }
+
     await page.getByLabel(/project title/i).fill('Squad prototype');
     await page.getByLabel(/summary & problem solved/i).fill('A working project with evidence for evaluation.');
     await expect(page.getByRole('textbox', { name: absent, exact: true })).toHaveCount(0);

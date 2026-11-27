@@ -89,6 +89,16 @@ test("captain management: ownership, handover acceptance, transfers, history, pa
       run(`SELECT team_name FROM teams WHERE id='${source}'`),
       "Renamed Team",
     );
+    const splitEdit = (actor, action, details) => run(
+      `SET ROLE service_role; SELECT team_edit_details('${actor}', '2026', '${action}', '${JSON.stringify({ teamId: source, ...details })}');`,
+    );
+    assert.throws(() => splitEdit(m1, "edit_team_name", { teamName: "Unauthorized name" }));
+    splitEdit(c1, "edit_team_name", { teamName: "Name Only" });
+    splitEdit(c1, "edit_project_details", { problemStatementTitle: "Revised project challenge", solutionMedium: "hardware" });
+    assert.equal(
+      run(`SELECT team_name, problem_statement_title, solution_medium FROM teams WHERE id='${source}'`),
+      "Name Only|Revised project challenge|hardware",
+    );
     const code = JSON.parse(
       run(
         `SET ROLE service_role;SELECT team_join_command('${c2}','2026','rotate','{"teamId":"${dest}"}')`,
@@ -209,7 +219,7 @@ test("captain management: ownership, handover acceptance, transfers, history, pa
       ),
       "2",
     );
-    assert.equal(run(`SELECT count(*) FROM team_change_audit`), "8");
+    assert.equal(run(`SELECT count(*) FROM team_change_audit`), "10");
     run(`UPDATE event_config SET min_team_size=2 WHERE edition_slug='2026'`);
     assert.throws(() =>
       call(c2, "remove_member", { teamId: dest, participantId: ids[m2] }),

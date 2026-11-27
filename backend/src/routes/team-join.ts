@@ -17,10 +17,16 @@ const code = z
   .trim()
   .toUpperCase()
   .regex(/^[A-F0-9]{16}$/, "Enter the 16-character team code");
+const solutionMedium = z.enum(["software", "hardware", "hybrid", "deeptech_other"]);
+const teamName = z.string().trim().min(3).max(60);
+const problemStatementTitle = z.string().trim().min(5).max(250);
+
 const managementActions = new Set([
   "notifications",
   "changes",
   "edit_team",
+  "edit_team_name",
+  "edit_project_details",
   "remove_member",
   "handover",
   "transfer_member",
@@ -36,16 +42,13 @@ const input = z.discriminatedUnion("action", [
     .object({
       action: z.literal("edit_team"),
       teamId: z.string().uuid(),
-      teamName: z.string().trim().min(3).max(60),
-      problemStatementTitle: z.string().trim().min(5).max(250),
-      solutionMedium: z.enum([
-        "software",
-        "hardware",
-        "hybrid",
-        "deeptech_other",
-      ]),
+      teamName,
+      problemStatementTitle,
+      solutionMedium,
     })
     .strict(),
+  z.object({ action: z.literal("edit_team_name"), teamId: z.string().uuid(), teamName }).strict(),
+  z.object({ action: z.literal("edit_project_details"), teamId: z.string().uuid(), problemStatementTitle, solutionMedium }).strict(),
   ...(["remove_member", "handover"] as const).map((action) =>
     z
       .object({
