@@ -1,3 +1,4 @@
+import { defaultEmailProvider, zohoSendMailToken } from './email-providers.ts';
 import { accommodationCheckInDate, accommodationPolicy, accommodationReceipt } from '../../../shared/accommodation.ts';
 import { emailLink, escapeEmailHtml, renderEventEmail } from './event-email-template.ts';
 import { REGISTRATION_PLANS } from '../../../shared/registration-plans.ts';
@@ -88,14 +89,50 @@ export class ReminderService {
 
     const isProduction = (this.env.ENVIRONMENT || '').toLowerCase() === 'production';
 
-    const configuredProvider = this.env.EMAIL_PROVIDER?.trim().toLowerCase();
-    const provider = configuredProvider || (
-      this.env.SENDGRID_API_KEY ? 'sendgrid' :
-        this.env.RESEND_API_KEY ? 'resend' :
-          this.env.BREVO_API_KEY ? 'brevo' : undefined
-    );
+    let config;
+    try {
+      config = await this.db.getEventConfig(editionSlug);
+    } catch {
+      return { success: false, error: 'Unable to read the application email settings.' };
+    }
+    const configuredProvider = config.app_email_provider || this.env.EMAIL_PROVIDER?.trim().toLowerCase();
+    const provider = config.app_email_provider || defaultEmailProvider(this.env);
 
-    if (provider === 'zoho') {
+    if (provider === 'zoho-cpaas') {
+      const token = zohoSendMailToken(this.env);
+      if (!token) {
+        result = { success: false, error: 'Missing ZOHO_SEND_MAIL_TOKEN' };
+      } else {
+        try {
+          const response = await fetch('https://cpaas.zoho.in/v1.1/email', {
+            method: 'POST',
+            redirect: 'error',
+            signal: AbortSignal.timeout(15_000),
+            headers: {
+              Accept: 'application/json',
+              'Content-Type': 'application/json',
+              Authorization: `Zoho-enczapikey ${token}`,
+            },
+            body: JSON.stringify({
+              from: { address: this.env.ZOHO_CPAAS_FROM_EMAIL?.trim() || 'vayuthon@genmitra.com', name: EVENT_NAME },
+              to: [{ email_address: { address: payload.to } }],
+              subject: payload.subject,
+              ...(payload.text ? { textbody: payload.text } : {}),
+              ...(payload.html ? { htmlbody: payload.html } : {}),
+            }),
+          });
+          if (response.ok) {
+            const data = await response.json().catch(() => null) as { request_id?: string } | null;
+            result = { success: true, id: data?.request_id };
+          } else {
+            result = { success: false, error: `Zoho CPaaS HTTP ${response.status}` };
+          }
+        } catch {
+          result = { success: false, error: 'Zoho CPaaS delivery request failed.' };
+        }
+      }
+      if (!result.success) console.warn(`[ReminderService] ${result.error}`);
+    } else if (provider === 'zoho') {
       const host = this.env.ZOHO_SMTP_HOST?.trim();
       const username = this.env.ZOHO_SMTP_USER?.trim();
       const password = this.env.ZOHO_SMTP_PASS;
@@ -224,7 +261,7 @@ export class ReminderService {
         success: false,
         error: supported
           ? `Missing ${configuredProvider.toUpperCase()}_API_KEY`
-          : 'Unsupported EMAIL_PROVIDER. Use zoho, brevo, resend, or sendgrid.',
+          : 'Unsupported EMAIL_PROVIDER. Use zoho, zoho-cpaas, brevo, resend, or sendgrid.',
       };
       console.warn(`[ReminderService] Email delivery skipped: ${result.error}`);
     } else if (this.env.ALLOW_SIMULATED_EMAILS === 'true' && !isProduction) {

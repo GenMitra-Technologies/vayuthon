@@ -1,6 +1,8 @@
 import { MAX_SPOT_REGISTRATION_SURCHARGE, SPOT_SURCHARGE_AMOUNT_KEYS } from '../../../shared/registration-plans.ts';
 import { workflowEmailSettingKeys } from '../../../shared/workflow-email-settings.ts';
 import { Hono } from 'hono';
+import { emailProviders } from '../../../shared/email-providers.ts';
+import { defaultEmailProvider, emailProviderConfigured } from '../services/email-providers.ts';
 import { registrationLimitError } from '../../../shared/registration-capacity.ts';
 import { ReminderService } from '../services/reminder-service.ts';
 import { DatabaseService } from '../services/supabase.ts';
@@ -8,6 +10,38 @@ import { parseToTimestamptz } from '../utils/timezone.ts';
 
 // Mounted after the admin router's shared authorization middleware.
 export const adminEventSettingsRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+adminEventSettingsRouter.get('/config/email-provider', async (c) => {
+  const config = await new DatabaseService(c.env).getEventConfig(c.env.EDITION_SLUG || '2026');
+  return c.json({
+    provider: config.app_email_provider ?? null,
+    defaultProvider: defaultEmailProvider(c.env) ?? null,
+    available: emailProviders.filter(({ value }) => emailProviderConfigured(value, c.env)).map(({ value }) => value),
+  });
+});
+
+adminEventSettingsRouter.patch('/config/email-provider', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const provider: unknown = body?.provider;
+  const option = emailProviders.find(({ value }) => value === provider);
+  if (provider !== null && !option) {
+    return c.json({ error: 'Choose a supported email provider.' }, 400);
+  }
+  if (option && !emailProviderConfigured(option.value, c.env)) {
+    return c.json({ error: 'Set up this provider’s Worker credentials before switching.' }, 400);
+  }
+  const edition = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const config = await db.getEventConfig(edition);
+  if (!('app_email_provider' in config)) {
+    return c.json({ error: 'Apply the application email provider migration before switching.' }, 503);
+  }
+  const updated = await db.updateConfig(edition, { app_email_provider: provider });
+  if (updated?.app_email_provider !== provider) {
+    return c.json({ error: 'Could not save the email provider.' }, 503);
+  }
+  return c.json({ provider: updated.app_email_provider });
+});
 
 /**
  * GET /api/admin/config

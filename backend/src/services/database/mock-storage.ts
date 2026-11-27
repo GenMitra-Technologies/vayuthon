@@ -50,6 +50,7 @@ export const mockStorage = {
     team_edits_close_at: null,
     accommodation_requests_enabled: true,
     accommodation_requests_close_at: null,
+    app_email_provider: null,
     ...Object.fromEntries(workflowEmailSettingKeys.map(key => [key, true])),
     abandoned_reminders_enabled: false,
     abandoned_reminders_enabled_at: null,
