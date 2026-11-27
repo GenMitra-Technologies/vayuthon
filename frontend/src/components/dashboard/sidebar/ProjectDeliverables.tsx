@@ -247,26 +247,24 @@ export default function ProjectDeliverables({
 
   return (
     <div className="submission-workspace">
-      <section className="dash-card" aria-labelledby="project-overview">
-        <header className="submission-checklist-header">
-          <div>
-            <h2 id="project-overview" className="dash-panel-title">Project overview</h2>
-            <div className="submission-project-meta">
-              {team.solutionMedium && <span className="submission-checklist-progress">Track · {examples.label}</span>}
-            </div>
+      <section className="dash-card project-overview" aria-labelledby="project-overview">
+        <header className="project-overview-header">
+          <h2 id="project-overview" className="dash-panel-title">Project overview</h2>
+          <div className="project-overview-actions">
+            {team.solutionMedium && <span className="submission-checklist-progress">Track · {examples.label}</span>}
+            {isCaptain && (
+              <button type="button" className="btn-builder-white" onClick={() => {
+                setDetailsError('');
+                setDetailsSaved(false);
+                setDraft({ problemStatementTitle: team.problemStatementTitle || '', solutionMedium: team.solutionMedium || path });
+              }}>Edit project details</button>
+            )}
           </div>
-          {isCaptain && (
-            <button type="button" className="btn-builder-white" onClick={() => {
-              setDetailsError('');
-              setDetailsSaved(false);
-              setDraft({ problemStatementTitle: team.problemStatementTitle || '', solutionMedium: team.solutionMedium || path });
-            }}>Edit project details</button>
-          )}
         </header>
-        <div className="submission-phase submission-problem">
-          <div className="submission-phase-header"><h3>Problem statement</h3></div>
-          <p className="submission-phase-content">{team.problemStatementTitle?.trim() || 'Pending'}</p>
-        </div>
+        <dl className="project-overview-problem">
+          <dt>Problem statement</dt>
+          <dd>{team.problemStatementTitle?.trim() || 'No problem statement on file.'}</dd>
+        </dl>
         {detailsSaved && <p className="payment-workspace-message is-success" role="status">Project details saved.</p>}
       </section>
       {draft && (
