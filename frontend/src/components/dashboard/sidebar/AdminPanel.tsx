@@ -49,6 +49,7 @@ interface AdminPanelProps {
   userRole?: AuthUser['role'];
   onRoleChange: (userId: string, newRole: string) => Promise<void>;
   onRefresh?: () => void;
+  refreshVersion?: number;
   onTableSaved: (teamId: string, tableNumber: string | null) => void;
   token?: string | null;
   activeSubView: AdminSubView;
@@ -66,6 +67,7 @@ export default function AdminPanel({
   userRole,
   onRoleChange,
   onRefresh,
+  refreshVersion = 0,
   onTableSaved,
   token,
   activeSubView,
@@ -400,7 +402,7 @@ export default function AdminPanel({
               gap: '5px',
               borderRadius: '6px',
             }}
-            title="Refresh telemetry"
+            title={activeSubView === 'announcements' ? 'Refresh announcements' : 'Refresh telemetry'}
           >
             <span>⟳</span>
             <span>Refresh</span>
@@ -545,7 +547,7 @@ export default function AdminPanel({
       {activeSubView === 'rules' && <AdminRulesPanel apiBase={apiBase} token={token || ''} />}
 
       {activeSubView === 'announcements' && (
-        <AdminAnnouncementsWorkspace apiBase={apiBase} token={token} />
+        <AdminAnnouncementsWorkspace apiBase={apiBase} token={token} refreshVersion={refreshVersion} />
       )}
 
       {/* SUBVIEW 9: LIVE PRESENTATION & PEER RANKING */}

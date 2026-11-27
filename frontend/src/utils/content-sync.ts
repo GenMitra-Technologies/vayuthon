@@ -4,6 +4,7 @@
  * Preserves static offline fallbacks if the API is unreachable.
  */
 
+import { announcementLink, announcementSeverity } from './announcement-display';
 import { resolveApiBase as getApiBase } from './api-base';
 
 export { getApiBase };
@@ -47,6 +48,52 @@ function updateScheduleSummary(items: any[]): void {
   if (nightFirecamp) nightFirecamp.hidden = !(hasNightActivity && hasFirecamp);
 }
 
+function showPublicAnnouncementAlert(announcements: any[]) {
+  if (document.querySelector('.public-announcement-dialog')) return;
+  const alert = announcements.find(item =>
+    item.is_active && item.type === 'modal_alert' && item.id && item.message
+    && !sessionStorage.getItem(`vayuthon_public_alert:${item.id}`),
+  );
+  if (!alert) return;
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'dashboard-event-notice dashboard-event-dialog public-announcement-dialog';
+  dialog.dataset.severity = announcementSeverity(alert.severity);
+  dialog.setAttribute('aria-labelledby', 'public-announcement-title');
+  dialog.setAttribute('aria-describedby', 'public-announcement-message');
+
+  const title = document.createElement('h2');
+  title.id = 'public-announcement-title';
+  title.textContent = alert.title || 'Event alert';
+  const message = document.createElement('p');
+  message.id = 'public-announcement-message';
+  message.textContent = alert.message;
+  const actions = document.createElement('div');
+  actions.className = 'public-announcement-actions';
+  const href = announcementLink(alert.action_url);
+  if (href) {
+    const link = document.createElement('a');
+    link.href = href;
+    link.className = 'btn-builder-white';
+    link.textContent = alert.action_text || 'Open link';
+    actions.append(link);
+  }
+  const dismiss = document.createElement('button');
+  dismiss.type = 'button';
+  dismiss.className = 'btn-builder-white';
+  dismiss.textContent = 'Dismiss alert';
+  dismiss.autofocus = true;
+  dismiss.addEventListener('click', () => dialog.close());
+  actions.append(dismiss);
+  dialog.addEventListener('close', () => {
+    sessionStorage.setItem(`vayuthon_public_alert:${alert.id}`, 'true');
+    dialog.remove();
+  }, { once: true });
+  dialog.append(title, message, actions);
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 /**
  * Syncs the global top announcement ticker with active announcements
  */
@@ -58,8 +105,11 @@ export async function syncLayoutTicker(customBase?: string): Promise<void> {
     const data = await res.json();
     if (!data.success || !Array.isArray(data.announcements) || data.announcements.length === 0) return;
 
-    // Find the latest active announcement or ticker
-    const activeItem = data.announcements.find((a: any) => a.is_active && (a.category === 'ticker' || a.category === 'broadcast' || a.category === 'banner')) || data.announcements[0];
+    showPublicAnnouncementAlert(data.announcements);
+
+    const activeItem = data.announcements.find((item: any) =>
+      item.is_active && (item.type ?? item.category) === 'ticker',
+    );
     if (!activeItem || !activeItem.message) return;
 
     // Update announcement texts in both marquee tracks
@@ -70,9 +120,10 @@ export async function syncLayoutTicker(customBase?: string): Promise<void> {
         textSpan.textContent = activeItem.message;
       }
       const badge = part.querySelector('.strip-badge');
-      if (badge && activeItem.severity === 'urgent') {
-        badge.textContent = 'URGENT ALERT';
-        (badge as HTMLElement).style.background = '#DC2626';
+      if (badge && announcementSeverity(activeItem.severity) !== 'info') {
+        const severity = announcementSeverity(activeItem.severity);
+        badge.textContent = { urgent: 'URGENT ALERT', warning: 'WARNING', success: 'UPDATE', info: '' }[severity];
+        badge.setAttribute('data-announcement-severity', severity);
       }
     });
 

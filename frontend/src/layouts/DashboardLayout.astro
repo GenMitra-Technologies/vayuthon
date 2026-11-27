@@ -416,6 +416,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
   </footer>
 
   <script>
+    import { announcementLink, announcementSeverity } from '../utils/announcement-display';
     import { resolveApiBase } from '../utils/api-base';
     // Elements
     const hamburgerBtn = document.getElementById('appHeaderHamburgerBtn');
@@ -585,17 +586,6 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (coordinatorBtn) coordinatorBtn.style.display = 'flex';
       }
       if (profileDropdownBtn) profileDropdownBtn.style.display = 'flex';
-
-      // Hide notifications bell for admin and super_admin only
-      const isAdmin = role === 'admin' || role === 'super_admin';
-      const notifContainer = document.querySelector('.app-notif-container') as HTMLElement | null;
-      if (notifContainer) {
-        notifContainer.style.display = isAdmin ? 'none' : 'inline-flex';
-      }
-      const mobileNotifBtn = document.getElementById('appMobileNotifBtn');
-      if (mobileNotifBtn) {
-        mobileNotifBtn.style.display = isAdmin ? 'none' : 'inline-flex';
-      }
     }
 
     // Sign out logic
@@ -919,16 +909,17 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
           `).join('');
           const announcementMarkup = announcements.map((a) => {
             const isUrgent = a.priority === 'urgent' || a.priority === 'high' || a.is_pinned;
-            const link = typeof a.link === 'string' && /^https?:\/\//i.test(a.link) ? a.link : null;
+            const link = announcementLink(a.link ?? a.action_url);
+            const severity = announcementSeverity(isUrgent ? 'urgent' : a.severity);
             const timeStr = a.published_at ? new Date(a.published_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Broadcast';
             return `
-              <div class="app-notif-item ${isUrgent ? 'is-urgent' : ''}">
+              <div class="app-notif-item ${isUrgent ? 'is-urgent' : ''}" data-announcement-severity="${severity}">
                 <div class="app-notif-item-title">
                   <span>${escapeHtml(a.title)}</span>
                   ${isUrgent ? '<span style="font-size: 9px; font-weight: 800; color: #B91C1C; background: #FEE2E2; padding: 2px 6px; border-radius: 4px; font-family: monospace;">URGENT</span>' : ''}
                 </div>
                 <p class="app-notif-item-msg">${escapeHtml(a.message)}</p>
-                ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ''}
+                ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(a.action_text || 'Open link')}</a>` : ''}
                 <div class="app-notif-item-time">${timeStr}</div>
               </div>
             `;

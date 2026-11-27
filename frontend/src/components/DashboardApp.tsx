@@ -1,3 +1,4 @@
+import DashboardAnnouncements from './dashboard/DashboardAnnouncements';
 import DashboardLoader from './dashboard/DashboardLoader';
 import { SquadAccommodation } from './dashboard/sidebar/AccommodationWorkspace';
 import { useDashboardHash } from './dashboard/use-dashboard-hash';
@@ -151,28 +152,6 @@ export default function DashboardApp() {
   const [spotPaymentMode, setSpotPaymentMode] = useState<'portal' | 'cash' | 'both'>('both');
   const [enabledGateways, setEnabledGateways] = useState<Array<'razorpay' | 'cashfree'>>(['razorpay', 'cashfree']);
   const [projectFeedbackEnabled, setProjectFeedbackEnabled] = useState(false);
-  const [urgentAlert, setUrgentAlert] = useState<{ title: string; message: string } | null>(null);
-  const [alertDismissed, setAlertDismissed] = useState(false);
-
-  useEffect(() => {
-    setUrgentAlert(null);
-    setAlertDismissed(false);
-    if (!token) return;
-    const controller = new AbortController();
-    fetch(`${apiBase}/api/content/dashboard-announcements`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: controller.signal,
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (!controller.signal.aborted && data.success && Array.isArray(data.announcements)) {
-          const urgent = data.announcements.find((a: any) => a.priority === 'urgent' || a.is_pinned);
-          if (urgent) setUrgentAlert({ title: urgent.title, message: urgent.message });
-        }
-      })
-      .catch(() => { });
-    return () => controller.abort();
-  }, [apiBase, token]);
   // Deliverables submission state
   const [subTitle, setSubTitle] = useState('');
   const [subSummary, setSubSummary] = useState('');
@@ -967,42 +946,8 @@ export default function DashboardApp() {
         <main className="dash-main-area">
           <WorkspaceBoundary workspace={effectiveTab === 'admin' ? `admin:${adminSubView}` : effectiveTab}>
           <Suspense fallback={<DashboardLoader>Loading workspace…</DashboardLoader>}>
-          {!alertDismissed && urgentAlert && user && !isAdminRole(user.role) && activeTab !== 'admin' && (
-            <div style={{
-              padding: '12px 18px',
-              background: '#FEF2F2',
-              border: '1.5px solid #F87171',
-              borderRadius: '12px',
-              marginBottom: '20px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              boxShadow: '0 2px 4px rgba(239, 68, 68, 0.1)',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                <span style={{ fontSize: '18px' }}>🚨</span>
-                <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#991B1B', minWidth: 0, overflowWrap: 'anywhere' }}>
-                  <strong>{urgentAlert.title}:</strong> {urgentAlert.message}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAlertDismissed(true)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#991B1B',
-                  fontSize: '16px',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  padding: '2px 8px',
-                }}
-                aria-label="Dismiss alert"
-              >
-                ✕
-              </button>
-            </div>
+          {token && user && !blurDashboardContent && (
+            <DashboardAnnouncements key={token} apiBase={apiBase} token={token} />
           )}
 
           <div className={`dashboard-content-shell${blurDashboardContent ? ' has-profile-reminder' : ''}`}>
@@ -1402,6 +1347,7 @@ export default function DashboardApp() {
               onTableSaved={(teamId, tableNumber) => setAdminRegistrations((teams) =>
                 teams.map((team) => team.id === teamId ? { ...team, tableNumber } : team)
               )}
+              refreshVersion={adminRefresh}
               onRefresh={() => setAdminRefresh((version) => version + 1)}
               token={token}
               activeSubView={adminSubView}

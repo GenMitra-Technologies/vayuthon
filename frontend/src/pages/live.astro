@@ -321,6 +321,7 @@ import Layout from '../layouts/Layout.astro';
 
   <!-- Client-side Stream Controller Script -->
   <script>
+    import { announcementLink, announcementSeverity } from '../utils/announcement-display';
     import { getApiBase } from '../utils/content-sync';
 
     const pending = new Set<string>();
@@ -580,15 +581,18 @@ import Layout from '../layouts/Layout.astro';
             return;
           }
           announcementsFeed.innerHTML = data.announcements.map((a: any) => {
-            const isUrgent = a.priority === 'urgent' || a.priority === 'high';
-            const timeStr = a.published_at ? new Date(a.published_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : 'Broadcast';
+            const severity = announcementSeverity(a.priority === 'urgent' || a.priority === 'high' ? 'urgent' : a.severity);
+            const link = announcementLink(a.action_url);
+            const published = a.published_at || a.created_at;
+            const timeStr = published ? new Date(published).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : 'Broadcast';
             return `
-              <div style="padding: 10px 12px; border-radius: 8px; background: ${isUrgent ? '#FFF1EB' : '#F8FAFC'}; border: 1px solid ${isUrgent ? '#FED7AA' : '#E2E8F0'}; font-size: 12px;">
+              <div class="dashboard-event-notice" data-severity="${severity}">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                  <strong style="color: #0B0F19; font-size: 12.5px;">${escapeHtml(a.title)}</strong>
+                  <strong style="color: #0B0F19; font-size: 12.5px;">${escapeHtml(a.title || (a.type === 'modal_alert' ? 'Event alert' : 'Event announcement'))}</strong>
                   <span style="font-family: monospace; font-size: 10px; color: #64748B;">${timeStr}</span>
                 </div>
-                <p style="margin: 0; color: #475569; line-height: 1.4; font-size: 11.5px;">${escapeHtml(a.message)}</p>
+                <p>${escapeHtml(a.message)}</p>
+                ${link ? `<a href="${escapeHtml(link)}">${escapeHtml(a.action_text || 'Open link')}</a>` : ''}
               </div>
             `;
           }).join('');

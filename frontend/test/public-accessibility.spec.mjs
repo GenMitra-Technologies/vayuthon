@@ -193,3 +193,25 @@ test('custom announcement ticker slows down for long messages and respects reduc
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(ticker).toHaveCSS('animation-name', 'none');
 });
+
+test('a public alert opens a dialog without taking over the website ticker', async ({ page }) => {
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/content/announcements') {
+      return route.fulfill({ json: { success: true, announcements: [{
+        id: 'public-alert', is_active: true, type: 'modal_alert', severity: 'warning',
+        message: 'Please use the east entrance.', action_url: '/venue/', action_text: 'See directions',
+      }] } });
+    }
+    return url.origin === origin ? route.continue() : route.abort();
+  });
+
+  await page.goto(origin);
+  const dialog = page.getByRole('dialog', { name: 'Event alert' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'See directions' })).toHaveAttribute('href', '/venue/');
+  await expect(page.locator('.builder-strip-track')).not.toContainText('Please use the east entrance.');
+  await dialog.getByRole('button', { name: 'Dismiss alert' }).click();
+  await page.reload();
+  await expect(dialog).toBeHidden();
+});

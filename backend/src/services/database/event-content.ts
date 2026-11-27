@@ -613,17 +613,10 @@ export class EventContentService {
     };
 
     if (this.connection.isLive && this.connection.client) {
-      try {
-        const { data, error } = await this.connection.client
-          .from('announcements')
-          .insert(annRecord)
-          .select('*')
-          .single();
-        if (!error && data) return data;
-        if (error) console.warn('[DatabaseService] createAnnouncement live error:', error.message);
-      } catch (err: any) {
-        console.warn('[DatabaseService] createAnnouncement live error:', err.message);
-      }
+      const { data, error } = await this.connection.client.from('announcements')
+        .insert(annRecord).select('*').single();
+      if (error || !data) throw new Error('Could not save the announcement.');
+      return data;
     }
 
     const fallbackAnn = {
@@ -642,17 +635,10 @@ export class EventContentService {
     };
 
     if (this.connection.isLive && this.connection.client) {
-      try {
-        const { data, error } = await this.connection.client
-          .from('announcements')
-          .update(updatePayload)
-          .eq('id', id)
-          .select('*')
-          .single();
-        if (!error && data) return data;
-      } catch (err: any) {
-        console.warn('[DatabaseService] updateAnnouncement live error:', err.message);
-      }
+      const { data, error } = await this.connection.client.from('announcements')
+        .update(updatePayload).eq('id', id).select('*').single();
+      if (error || !data) throw new Error('Could not update the announcement.');
+      return data;
     }
 
     const ann = (mockStorage.announcements as any[]).find((a) => a.id === id);
@@ -664,12 +650,10 @@ export class EventContentService {
   async deleteAnnouncement(id: string) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      try {
-        const { error } = await this.connection.client.from('announcements').delete().eq('id', id);
-        if (!error) return true;
-      } catch (err: any) {
-        console.warn('[DatabaseService] deleteAnnouncement live error:', err.message);
-      }
+      const { data, error } = await this.connection.client.from('announcements')
+        .delete().eq('id', id).select('id');
+      if (error) throw new Error('Could not delete the announcement.');
+      return Boolean(data?.length);
     }
 
     const index = (mockStorage.announcements as any[]).findIndex((a) => a.id === id);

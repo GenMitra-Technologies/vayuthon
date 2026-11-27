@@ -20,7 +20,7 @@ function audienceLabel(audience: Broadcast['audience']) {
   return `${squads} · ${audience.members === 'all' ? 'All members' : 'Captains'}`;
 }
 
-export default function AdminTargetedBroadcasts({ apiBase, token }: { apiBase: string; token: string }) {
+export default function AdminTargetedBroadcasts({ apiBase, token, refreshVersion }: { apiBase: string; token: string; refreshVersion: number }) {
   const [history, setHistory] = useState<Broadcast[]>([]);
   const [roles, setRoles] = useState<string[]>([]);
   const [kind, setKind] = useState<'confirmed' | 'selected' | 'roles'>('confirmed');
@@ -68,7 +68,7 @@ export default function AdminTargetedBroadcasts({ apiBase, token }: { apiBase: s
       if (!controller.signal.aborted) setStatus(error instanceof Error ? error.message : 'Could not load broadcast history.');
     });
     return () => controller.abort();
-  }, [base, token]);
+  }, [base, token, refreshVersion]);
 
   useEffect(() => {
     if (kind !== 'selected') return;

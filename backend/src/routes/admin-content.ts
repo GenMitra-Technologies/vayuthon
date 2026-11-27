@@ -295,5 +295,6 @@ adminContentRouter.delete('/announcements/:id', async (c) => {
   const id = c.req.param('id');
   const db = new DatabaseService(c.env);
   const deleted = await db.deleteAnnouncement(id);
-  return c.json({ success: deleted });
+  if (!deleted) return c.json({ success: false, error: 'Announcement not found.' }, 404);
+  return c.json({ success: true });
 });

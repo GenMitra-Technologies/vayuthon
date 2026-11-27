@@ -2,7 +2,7 @@ import { useState } from 'react';
 import AdminAnnouncementsPanel, { type EventAnnouncementChannel } from './AdminAnnouncementsPanel';
 import AdminTargetedBroadcasts from './AdminTargetedBroadcasts';
 
-export default function AdminAnnouncementsWorkspace({ apiBase, token }: { apiBase: string; token?: string | null }) {
+export default function AdminAnnouncementsWorkspace({ apiBase, token, refreshVersion }: { apiBase: string; token?: string | null; refreshVersion: number }) {
   const [delivery, setDelivery] = useState<'targeted' | EventAnnouncementChannel>('targeted');
   const showTargeted = Boolean(token) && delivery === 'targeted';
   const eventChannel = delivery === 'targeted' ? 'ticker' : delivery;
@@ -23,11 +23,11 @@ export default function AdminAnnouncementsWorkspace({ apiBase, token }: { apiBas
       </header>
       {token && (
         <div hidden={!showTargeted}>
-          <AdminTargetedBroadcasts apiBase={apiBase} token={token} />
+          <AdminTargetedBroadcasts apiBase={apiBase} token={token} refreshVersion={refreshVersion} />
         </div>
       )}
       <div hidden={showTargeted}>
-        <AdminAnnouncementsPanel apiBase={apiBase} token={token} channel={eventChannel} />
+        <AdminAnnouncementsPanel apiBase={apiBase} token={token} refreshVersion={refreshVersion} channel={eventChannel} />
       </div>
     </section>
   );

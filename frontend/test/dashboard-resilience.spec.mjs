@@ -1119,3 +1119,56 @@ test('email delivery opens from Communications and saves its own provider settin
   await page.reload();
   await expect(page.getByRole('combobox', { name: 'Delivery provider' })).toHaveValue('zoho-cpaas');
 });
+
+test('announcement refresh reloads both histories while keeping the draft', async ({ page }) => {
+  const reads = { event: 0, targeted: 0 };
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/broadcasts') {
+      reads.targeted++;
+      return route.fulfill({ json: { broadcasts: [], roles: ['captain'] } });
+    }
+    if (url.pathname === '/api/admin/announcements') {
+      reads.event++;
+      return route.fulfill({ json: { announcements: [] } });
+    }
+    return route.fulfill({ json: { success: true, config: {} } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/announcements`);
+  await page.getByLabel('Title', { exact: true }).fill('Draft notice');
+  await expect.poll(() => reads).toEqual({ event: 1, targeted: 1 });
+  await page.getByRole('button', { name: /Refresh/ }).click();
+  await expect.poll(() => reads).toEqual({ event: 2, targeted: 2 });
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Draft notice');
+});
+
+test('event alerts open a dialog and dashboard banners render with their severity and action', async ({ page }) => {
+  const notices = [
+    { id: 'banner', type: 'dashboard_banner', title: 'Event announcement', message: 'Lunch is ready.', severity: 'success', action_url: '/schedule/', action_text: 'View schedule' },
+    { id: 'alert', type: 'modal_alert', title: 'Event alert', message: 'Use the east entrance.', severity: 'warning', action_url: '/venue/', action_text: 'View entrance' },
+  ];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/content/dashboard-announcements') return route.fulfill({ json: { announcements: notices } });
+    if (url.pathname === '/api/admin/broadcasts') return route.fulfill({ json: { broadcasts: [], roles: ['captain'] } });
+    if (url.pathname === '/api/broadcasts') return route.fulfill({ json: { announcements: [] } });
+    return route.fulfill({ json: { success: true, config: {} } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/announcements`);
+  const alert = page.getByRole('dialog', { name: 'Event alert' });
+  await expect(alert).toBeVisible();
+  await expect(alert).toHaveAttribute('data-severity', 'warning');
+  await expect(alert.getByRole('link', { name: 'View entrance' })).toHaveAttribute('href', '/venue/');
+  await page.keyboard.press('Escape');
+  await expect(alert).toBeHidden();
+
+  const banner = page.getByRole('region', { name: 'Event announcement' });
+  await expect(banner).toHaveAttribute('data-severity', 'success');
+  await expect(banner.getByRole('link', { name: 'View schedule' })).toHaveAttribute('href', '/schedule/');
+  await banner.getByRole('button', { name: 'Dismiss banner' }).click();
+  await expect(banner).toBeHidden();
+  await page.locator('#appHeaderNotifBtn').click();
+  await expect(page.locator('#appHeaderNotifList').getByRole('link', { name: 'View entrance' })).toHaveAttribute('href', '/venue/');
+});
