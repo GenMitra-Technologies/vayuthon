@@ -1,3 +1,5 @@
+import { broadcastFeedRouter } from './routes/targeted-broadcasts.ts';
+import { processBroadcastEmails } from './services/targeted-broadcasts.ts';
 import { teamJoinRouter } from './routes/team-join.ts';
 import { memberConsentRouter } from './routes/member-consent.ts';
 import { privacyRouter } from './routes/privacy.ts';
@@ -254,6 +256,7 @@ app.route('/api/coordinator', coordinatorRouter);
 app.route('/api/onboarder', onboarderRouter);
 app.route('/api/helpdesk', helpdeskRouter);
 app.route('/api/content', contentRouter);
+app.route('/api/broadcasts', broadcastFeedRouter);
 app.route('/api/feedback', feedbackRouter);
 app.route('/api/event-feedback', eventFeedbackRouter);
 app.route('/api/leaderboard', leaderboardRouter);
@@ -302,6 +305,14 @@ export default Object.assign(app, {
       await new ReminderService(env).processWorkflowEmails();
     } catch (err) {
       console.error('[CRON] Failed to process workflow emails:', err);
+    }
+
+    if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        await processBroadcastEmails(env);
+      } catch (err) {
+        console.error('[CRON] Failed to process broadcast emails:', err);
+      }
     }
 
     // Process abandoned reminders on scheduled runs

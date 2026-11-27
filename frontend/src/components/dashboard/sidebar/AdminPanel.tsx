@@ -23,7 +23,7 @@ const AdminSchedulePanel = lazy(() => import('./admin/AdminSchedulePanel'));
 const AdminPrizesPanel = lazy(() => import('./admin/AdminPrizesPanel'));
 const AdminSponsorsPanel = lazy(() => import('./admin/AdminSponsorsPanel'));
 const AdminRulesPanel = lazy(() => import('./admin/AdminRulesPanel'));
-const AdminAnnouncementsPanel = lazy(() => import('./admin/AdminAnnouncementsPanel'));
+const AdminAnnouncementsWorkspace = lazy(() => import('./admin/AdminAnnouncementsWorkspace'));
 const AdminVisitorPanel = lazy(() => import('./admin/AdminVisitorPanel'));
 const AdminBadgesPanel = lazy(() => import('./admin/AdminBadgesPanel'));
 const AdminCertificatesPanel = lazy(() => import('./admin/AdminCertificatesPanel'));
@@ -266,7 +266,7 @@ export default function AdminPanel({
     announcements: {
       tag: 'LIVE BROADCASTS',
       title: 'Announcements & Live Updates',
-      subtitle: 'Post announcements and updates directly to participants’ screens.',
+      subtitle: 'Send private broadcasts to selected recipients or publish event-wide announcements.',
       showExport: false,
     },
     presentation: {
@@ -544,8 +544,9 @@ export default function AdminPanel({
       {/* SUBVIEW 7: RULES & GUIDELINES */}
       {activeSubView === 'rules' && <AdminRulesPanel apiBase={apiBase} token={token || ''} />}
 
-      {/* SUBVIEW 8: ANNOUNCEMENTS & TICKER */}
-      {activeSubView === 'announcements' && <AdminAnnouncementsPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'announcements' && (
+        <AdminAnnouncementsWorkspace apiBase={apiBase} token={token} />
+      )}
 
       {/* SUBVIEW 9: LIVE PRESENTATION & PEER RANKING */}
       {activeSubView === 'presentation' && <AdminPresentationPanel apiBase={apiBase} token={token || ''} />}

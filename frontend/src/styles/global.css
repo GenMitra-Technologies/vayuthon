@@ -2055,11 +2055,15 @@ body[data-role="super_admin"] #appHeaderNotifDropdown {
   max-height: 340px;
 }
 .app-notif-item {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid #E2E8F0;
   background: #F8FAFC;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 .app-notif-item.is-urgent {
   border: 1.5px solid #FCA5A5;
@@ -2072,13 +2076,18 @@ body[data-role="super_admin"] #appHeaderNotifDropdown {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   font-size: 12.5px;
+}
+.app-notif-item-title > :first-child {
+  min-width: 0;
 }
 .app-notif-item-msg {
   color: #475569;
   line-height: 1.4;
   margin: 0;
   font-size: 12px;
+  white-space: pre-wrap;
 }
 .app-notif-item-time {
   font-family: var(--font-mono);

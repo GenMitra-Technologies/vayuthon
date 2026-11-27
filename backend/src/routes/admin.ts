@@ -1,3 +1,4 @@
+import { adminBroadcastRouter } from './targeted-broadcasts.ts';
 import { adminAccommodationRouter } from './admin-accommodation.ts';
 import { adminBadgesRouter } from './admin-badges.ts';
 import { adminAttributionRouter } from './admin-attribution.ts';
@@ -47,3 +48,4 @@ adminRouter.route('/feedback', adminFeedbackRouter);
 adminRouter.route('/jury-workflow', juryWorkflowRouter);
 adminRouter.route('/conduct', conductRouter);
 adminRouter.route('/badges', adminBadgesRouter);
+adminRouter.route('/broadcasts', adminBroadcastRouter);

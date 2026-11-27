@@ -570,7 +570,7 @@ export class EventContentService {
   // ==========================================================================
   // ANNOUNCEMENTS & TICKER MANAGEMENT
   // ==========================================================================
-  async getAnnouncements(editionSlug: string, all = false) {
+  async getAnnouncements(editionSlug: string, all = false, audiences = ['all', 'public']) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
       try {
@@ -580,7 +580,7 @@ export class EventContentService {
           .eq('edition_slug', editionSlug)
           .order('created_at', { ascending: false });
         if (!all) {
-          query = query.eq('is_active', true);
+          query = query.eq('is_active', true).in('target_audience', audiences);
         }
         const { data, error } = await query;
         if (!error && data) return data;
@@ -592,7 +592,7 @@ export class EventContentService {
       }
     }
     return (mockStorage.announcements as any[])
-      .filter((a) => a.edition_slug === editionSlug && (all || a.is_active))
+      .filter((a) => a.edition_slug === editionSlug && (all || (a.is_active && audiences.includes(a.target_audience))))
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
