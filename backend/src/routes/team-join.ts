@@ -35,6 +35,12 @@ const managementActions = new Set([
   "reject_change",
   "cancel_change",
 ]);
+// Declining or withdrawing a pending request remains available while edits are locked.
+const lockedActions = new Set([
+  "edit_team", "edit_team_name", "edit_project_details", "remove_member", "handover",
+  "transfer_member", "accept_change", "approve_transfer", "preview", "request", "rotate", "approve",
+]);
+
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("notifications") }).strict(),
   z.object({ action: z.literal("changes") }).strict(),
@@ -108,9 +114,14 @@ teamJoinRouter.post("/", async (c) => {
     );
   const { action, ...payload } = parsed.data;
   try {
-    const result = await new DatabaseService(c.env).teamJoinCommand(
+    const db = new DatabaseService(c.env);
+    const edition = c.env.EDITION_SLUG || "2026";
+    if (lockedActions.has(action) && (await db.getEventConfig(edition)).team_edits_enabled === false) {
+      return c.json({ success: false, error: "Team edits are closed." }, 403);
+    }
+    const result = await db.teamJoinCommand(
       c.get("user").id,
-      c.env.EDITION_SLUG || "2026",
+      edition,
       action,
       payload,
       managementActions.has(action),

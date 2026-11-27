@@ -48,6 +48,8 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
   const [status, setStatus] = useState('REGISTRATION_OPEN');
   const [eventDate, setEventDate] = useState('2026-12-19');
   const [durationHours, setDurationHours] = useState(24);
+  const [teamEditsEnabled, setTeamEditsEnabled] = useState(true);
+  const [savedTeamEditsEnabled, setSavedTeamEditsEnabled] = useState(true);
   const [registrationOpenAt, setRegistrationOpenAt] = useState('');
   const [registrationCloseAt, setRegistrationCloseAt] = useState('');
   const [registrationFee, setRegistrationFee] = useState(499);
@@ -132,6 +134,8 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
         if (cfg.status) setStatus(cfg.status);
         if (cfg.eventDate) setEventDate(cfg.eventDate);
         if (cfg.durationHours) setDurationHours(cfg.durationHours);
+        setTeamEditsEnabled(cfg.teamEditsEnabled !== false);
+        setSavedTeamEditsEnabled(cfg.teamEditsEnabled !== false);
         setRegistrationOpenAt(toIstDateTimeLocal(cfg.registrationOpenAt));
         setRegistrationCloseAt(toIstDateTimeLocal(cfg.registrationCloseAt));
         if (cfg.registrationFee !== undefined) setRegistrationFee(cfg.registrationFee);
@@ -210,6 +214,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
           current_phase: status,
           event_date: eventDate,
           duration_hours: Number(durationHours),
+          ...(teamEditsEnabled !== savedTeamEditsEnabled && { team_edits_enabled: teamEditsEnabled }),
           registration_open_at: registrationOpenAt || null,
           registration_close_at: registrationCloseAt || null,
           registration_fee: Number(registrationFee),
@@ -488,6 +493,16 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
                   </div>
                 );
               })()}
+            </div>
+
+            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+              <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px', fontWeight: 800 }}>
+                <input type="checkbox" checked={teamEditsEnabled} onChange={event => setTeamEditsEnabled(event.target.checked)} aria-describedby="team-edit-setting-description" />
+                Allow team edits
+              </label>
+              <p id="team-edit-setting-description" style={{ fontSize: '11.5px', color: '#64748B', margin: '6px 0 0' }}>
+                Let participants update registered team details and rosters. New squad registration follows its own window.
+              </p>
             </div>
 
             <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>

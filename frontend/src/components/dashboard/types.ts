@@ -85,6 +85,7 @@ export interface TeamDocumentationSubmission {
 }
 
 export interface TeamData {
+  teamEditsEnabled?: boolean;
   hasPaymentReceipt?: boolean;
   id: string;
   publicId?: string;

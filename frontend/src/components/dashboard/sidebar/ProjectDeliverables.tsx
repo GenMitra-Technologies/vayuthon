@@ -242,6 +242,7 @@ export default function ProjectDeliverables({
   }
 
   const captainEmail = team.captain?.email?.trim().toLowerCase();
+  const teamEditsEnabled = team.teamEditsEnabled !== false;
   const isCaptain = team.captain?.isMe || Boolean(captainEmail && user?.email?.trim().toLowerCase() === captainEmail);
   const completedPhases = Number(Boolean(team.documentationSubmission)) + Number(Boolean(team.submission));
 
@@ -252,7 +253,7 @@ export default function ProjectDeliverables({
           <h2 id="project-overview" className="dash-panel-title">Project overview</h2>
           <div className="project-overview-actions">
             {team.solutionMedium && <span className="submission-checklist-progress">Track · {examples.label}</span>}
-            {isCaptain && (
+            {teamEditsEnabled && isCaptain && (
               <button type="button" className="btn-builder-white" onClick={() => {
                 setDetailsError('');
                 setDetailsSaved(false);
@@ -265,11 +266,12 @@ export default function ProjectDeliverables({
           <dt>Problem statement</dt>
           <dd>{team.problemStatementTitle?.trim() || 'No problem statement on file.'}</dd>
         </dl>
+        {!teamEditsEnabled && isCaptain && <p className="dash-subtitle">Team edits are closed.</p>}
         {detailsSaved && <p className="payment-workspace-message is-success" role="status">Project details saved.</p>}
       </section>
-      {draft && (
+      {teamEditsEnabled && draft && (
         <ActionDialog title="Edit project details" busy={savingDetails} onClose={() => setDraft(null)}
-          description="Corrections are available before registration closes. Contact event staff if your team has checked in or been evaluated.">
+          description="Contact event staff if your team has checked in or been evaluated.">
           <form className="dashboard-form" onSubmit={saveProjectDetails}>
             <div className="dashboard-form-grid">
               <label className="dashboard-field dashboard-field-wide">

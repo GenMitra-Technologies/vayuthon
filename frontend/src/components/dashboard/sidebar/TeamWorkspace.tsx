@@ -104,6 +104,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
   const participants = team.participants || [];
   const cleanUserEmail = user?.email?.trim().toLowerCase();
   const cleanCaptainEmail = team.captain?.email?.trim().toLowerCase();
+  const teamEditsEnabled = team.teamEditsEnabled !== false;
   const isCaptain = Boolean(
     team.captain?.isMe ||
     user?.role === 'admin' ||
@@ -307,7 +308,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
           <p className="dash-eyebrow">YOUR SQUAD</p>
           <h2 className="dash-panel-title">{team.teamName}</h2>
           <p className="dash-subtitle">
-            {isCaptain
+            {!teamEditsEnabled ? 'Team edits are closed.' : isCaptain
               ? 'Keep your squad roster and details up to date.'
               : 'See your squad and update your own details. Your captain manages the roster.'}
           </p>
@@ -325,13 +326,13 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
           }}>
             {participants.length} of 5 members
           </span>
-          {isCaptain && (
+          {teamEditsEnabled && isCaptain && (
             <button type="button" className="btn-builder-white" onClick={() => {
               setRenameError('');
               setTeamNameDraft(team.teamName);
             }}>Edit team name</button>
           )}
-          {isCaptain && canAddMore && (
+          {teamEditsEnabled && isCaptain && canAddMore && (
             <button
               type="button"
               onClick={() => { setIsAddingMember(true); setEditingMember(null); setErrorMsg(''); setSuccessMsg(''); }}
@@ -353,9 +354,9 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
         </div>
       </div>
 
-      {teamNameDraft !== null && (
+      {teamEditsEnabled && teamNameDraft !== null && (
         <ActionDialog title="Edit team name" busy={renaming} onClose={() => setTeamNameDraft(null)}
-          description="Captains can rename their team while registration is open.">
+          description="The updated name will appear in your squad roster.">
           <form className="dashboard-form" onSubmit={renameTeam}>
             <label className="dashboard-field">
               <span>Team name</span>
@@ -390,7 +391,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
 
       <div className="team-roster-heading">
         <div><h3>Your teammates</h3><p>Contact information and confirmation status</p></div>
-        {isCaptain && canAddMore && <span className="team-roster-capacity">{5 - participants.length} {5 - participants.length === 1 ? 'spot' : 'spots'} left</span>}
+        {teamEditsEnabled && isCaptain && canAddMore && <span className="team-roster-capacity">{5 - participants.length} {5 - participants.length === 1 ? 'spot' : 'spots'} left</span>}
       </div>
       <div className="dash-roster team-details-roster">
         {participants.map((member) => {
@@ -493,7 +494,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
                       {generatingLink === member.id ? 'Copying…' : 'Copy link'}
                     </button>
                   ) : <span style={{ fontSize: '11px', color: '#64748B' }}>Ask captain for link</span>
-                ) : canEditThisMember ? (
+                ) : !teamEditsEnabled ? null : canEditThisMember ? (
                   <button
                     type="button"
                     onClick={() => startEdit(member)}
@@ -513,7 +514,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
                     Captain only
                   </span>
                 )}
-                {isCaptain && !member.isCaptain && member.email.trim().toLowerCase() !== cleanCaptainEmail && (
+                {teamEditsEnabled && isCaptain && !member.isCaptain && member.email.trim().toLowerCase() !== cleanCaptainEmail && (
                   <MemberActions team={team} member={member} apiBase={apiBase} token={token} onUpdated={onTeamUpdated} onMessage={setSuccessMsg} />
                 )}
               </div>
@@ -522,18 +523,20 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
         })}
       </div>
 
-      <div className="team-tools-heading"><h3>Squad tools</h3><p>Manage members and update squad information.</p></div>
-      <div className="team-workspace-tools">
-        <TeamJoin apiBase={apiBase} token={token} user={user} teamId={team.id} canManage={isCaptain} onUpdated={onTeamUpdated} />
-        <TeamManagement team={team} user={user} token={token} apiBase={apiBase} onUpdated={onTeamUpdated} />
-      </div>
+      {teamEditsEnabled && (<>
+        <div className="team-tools-heading"><h3>Squad tools</h3><p>Manage members and update squad information.</p></div>
+        <div className="team-workspace-tools">
+          <TeamJoin apiBase={apiBase} token={token} user={user} teamId={team.id} canManage={isCaptain} onUpdated={onTeamUpdated} />
+          <TeamManagement team={team} user={user} token={token} apiBase={apiBase} onUpdated={onTeamUpdated} />
+        </div>
+      </>)}
       <div className="team-parent-note">
         <div><strong>Participants under 18</strong><p>Bring a signed parent or guardian permission form.</p></div>
         <a href="/parent-form" target="_blank" rel="noreferrer">Open parent form ↗</a>
       </div>
 
       {/* Edit Member Modal */}
-      {editingMember && (
+      {teamEditsEnabled && editingMember && (
         <ModalPortal
           isOpen={Boolean(editingMember)}
           onClose={cancelEdit}
@@ -610,7 +613,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
       )}
 
       {/* Add Member Modal */}
-      {isAddingMember && (
+      {teamEditsEnabled && isAddingMember && (
         <ModalPortal
           isOpen={isAddingMember}
           onClose={() => setIsAddingMember(false)}

@@ -240,7 +240,11 @@ test("captain management: ownership, handover acceptance, transfers, history, pa
     run(
       `UPDATE event_config SET registration_close_at=now()-interval '1 hour' WHERE edition_slug='2026'`,
     );
-    assert.throws(() => call(m1, "edit_team", edit));
+    assert.doesNotThrow(() => call(m1, "edit_team", edit));
+    run(`UPDATE event_config SET team_edits_enabled=false WHERE edition_slug='2026'`);
+    assert.throws(() => call(m1, "edit_team", edit), /Team edits are closed/);
+    run(`UPDATE event_config SET team_edits_enabled=true WHERE edition_slug='2026'`);
+    assert.doesNotThrow(() => call(m1, "edit_team", edit));
   } finally {
     try {
       execFileSync("dropdb", ["-h", "/tmp", database], { stdio: "pipe" });

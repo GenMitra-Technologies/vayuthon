@@ -6,7 +6,10 @@ import { DatabaseService } from "../src/services/supabase.ts";
 
 test("join API validates payloads and uses the authenticated actor, never client identity", async () => {
   const originalAuth = DatabaseService.prototype.getUserByToken,
-    originalCommand = DatabaseService.prototype.teamJoinCommand;
+    originalCommand = DatabaseService.prototype.teamJoinCommand,
+    originalConfig = DatabaseService.prototype.getEventConfig;
+  let teamEditsEnabled = true;
+  DatabaseService.prototype.getEventConfig = async () => ({ team_edits_enabled: teamEditsEnabled });
   const actor = crypto.randomUUID(),
     teamId = crypto.randomUUID();
   let calls = [];
@@ -94,6 +97,16 @@ test("join API validates payloads and uses the authenticated actor, never client
       ).status,
       400,
     );
+    teamEditsEnabled = false;
+    const callCount = calls.length;
+    const rename = await send({ action: "edit_team_name", teamId, teamName: "Locked Team" });
+    assert.equal(rename.status, 403);
+    assert.equal((await rename.json()).error, "Team edits are closed.");
+    assert.equal((await send({ action: "approve", requestId: crypto.randomUUID() })).status, 403);
+    assert.equal(calls.length, callCount);
+    assert.equal((await send({ action: "overview", teamId })).status, 200);
+    teamEditsEnabled = true;
+
     DatabaseService.prototype.teamJoinCommand = async () => {
       throw Error("Only the designated captain can manage join requests");
     };
@@ -101,5 +114,6 @@ test("join API validates payloads and uses the authenticated actor, never client
   } finally {
     DatabaseService.prototype.getUserByToken = originalAuth;
     DatabaseService.prototype.teamJoinCommand = originalCommand;
+    DatabaseService.prototype.getEventConfig = originalConfig;
   }
 });

@@ -45,6 +45,7 @@ export const mockStorage = {
     documentation_submission_open_at: null,
     documentation_submission_deadline: null,
     squad_registration_limit: null,
+    team_edits_enabled: true,
     abandoned_reminders_enabled: false,
     abandoned_reminders_enabled_at: null,
     abandoned_reminders_config: {

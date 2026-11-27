@@ -51,6 +51,7 @@ configRouter.get('/', async (c) => {
       documentationSubmissionStartAt: config.documentation_submission_open_at || null,
       documentationSubmissionDeadline: config.documentation_submission_deadline || null,
       registrationCapacity,
+      teamEditsEnabled: config.team_edits_enabled !== false,
       completingPaymentSignalEnabled: Boolean(config.completing_payment_signal_enabled),
       completingPaymentCount,
       waitlistCount,

@@ -49,6 +49,7 @@ const handleUpdateEventConfig = async (c: any) => {
     'visitor_payment_mode',
     'fee_unit',
     'squad_registration_limit',
+    'team_edits_enabled',
     'abandoned_reminders_enabled',
     'abandoned_reminders_enabled_at',
     'abandoned_reminders_config',
@@ -180,6 +181,10 @@ const handleUpdateEventConfig = async (c: any) => {
     }
   }
 
+  if ('team_edits_enabled' in filteredUpdates && typeof filteredUpdates.team_edits_enabled !== 'boolean') {
+    return c.json({ success: false, error: 'Allow team edits must be a boolean.' }, 400);
+  }
+
   if ('squad_registration_limit' in filteredUpdates) {
     const error = registrationLimitError(filteredUpdates.squad_registration_limit);
     if (error) return c.json({ success: false, error }, 400);
@@ -205,6 +210,9 @@ const handleUpdateEventConfig = async (c: any) => {
   }
   if (documentationEnd && submissionStart && new Date(String(documentationEnd)).getTime() > new Date(String(submissionStart)).getTime()) {
     return c.json({ success: false, error: 'Phase 1 documentation must end before Phase 2 project links begin.' }, 400);
+  }
+  if ('team_edits_enabled' in filteredUpdates && !('team_edits_enabled' in currentConfig)) {
+    return c.json({ success: false, error: 'Apply the team-edit settings migration before updating this setting.' }, 503);
   }
   if ('squad_registration_limit' in filteredUpdates && !('squad_registration_limit' in currentConfig)) {
     return c.json({ success: false, error: 'Apply the registration-capacity migration before updating this setting.' }, 503);

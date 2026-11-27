@@ -82,6 +82,7 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
     id: team.id,
     publicId: team.public_id,
     teamName: team.team_name,
+    teamEditsEnabled: config?.team_edits_enabled !== false,
     plan: team.registration_plan || null,
     problemStatementTitle: team.problem_statement_title,
     solutionMedium: team.solution_medium,
@@ -540,6 +541,7 @@ squadRouter.get('/my-team', async (c) => {
     );
   }
 
+  const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026').catch(() => null);
   const payment = displayedPayment(team.payments);
   return c.json({
     success: true,
@@ -547,6 +549,7 @@ squadRouter.get('/my-team', async (c) => {
       id: team.id,
       publicId: team.public_id,
       teamName: team.team_name,
+      teamEditsEnabled: config?.team_edits_enabled !== false,
       problemStatementTitle: team.problem_statement_title,
       solutionMedium: team.solution_medium,
       captain: {
@@ -906,7 +909,7 @@ squadRouter.patch('/participants/:id', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
-  const team = await db.getTeamForUser(user.id, user.email, 'id, registration_plan, captain_name, captain_email, captain_user_id, status, participants(*)');
+    const team = await db.getTeamForUser(user.id, user.email, 'id, edition_slug, registration_plan, captain_name, captain_email, captain_user_id, status, participants(*)');
     if (!team) {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
@@ -931,6 +934,11 @@ squadRouter.patch('/participants/:id', async (c) => {
     }
 
     const body = await c.req.json();
+    const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
+    if (config.team_edits_enabled === false) {
+      return c.json({ success: false, error: 'Team edits are closed.' }, 403);
+    }
+
     const parsed = UpdateParticipantInputSchema.safeParse(body);
     if (!parsed.success) {
       return c.json({ success: false, error: 'Invalid input', details: parsed.error.flatten() }, 400);
@@ -961,7 +969,7 @@ squadRouter.post('/participants', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
 
   try {
-    const team = await db.getTeamForUser(user.id, user.email, 'id, captain_name, captain_email, captain_user_id, status, participants(id)');
+    const team = await db.getTeamForUser(user.id, user.email, 'id, edition_slug, captain_name, captain_email, captain_user_id, status, participants(id)');
     if (!team) {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
@@ -972,12 +980,17 @@ squadRouter.post('/participants', async (c) => {
     }
 
     const body = await c.req.json();
+    const config = await db.getEventConfig(team.edition_slug || editionSlug);
+    if (config.team_edits_enabled === false) {
+      return c.json({ success: false, error: 'Team edits are closed.' }, 403);
+    }
+
     const parsed = AddParticipantInputSchema.safeParse(body);
     if (!parsed.success) {
       return c.json({ success: false, error: 'Invalid participant data', details: parsed.error.flatten() }, 400);
     }
 
-    const participant = await db.addParticipantToSquad(team.id, editionSlug, parsed.data);
+    const participant = await db.addParticipantToSquad(team.id, team.edition_slug || editionSlug, parsed.data);
     const memberLink = await db.confirmations().createLink(participant.id);
     c.header('Cache-Control', 'no-store');
     return c.json({ success: true, participant, memberLink }, 201);
