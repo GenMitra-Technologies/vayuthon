@@ -418,6 +418,7 @@ test('admin workflows link directly to the settings that control them', async ({
   await expect(page.getByRole('button', { name: 'Submission windows', pressed: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Announcements', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Could not load broadcast history.' })).toBeVisible();
   await page.getByRole('link', { name: 'Live broadcast settings' }).click();
   await expect(page.getByRole('tab', { name: /Live Broadcast/, selected: true })).toBeVisible();
 });

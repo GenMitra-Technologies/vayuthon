@@ -55,6 +55,9 @@ export default function AdminTargetedBroadcasts({ apiBase, token }: { apiBase: s
 
   async function loadHistory(signal?: AbortSignal) {
     const data = await request('', undefined, signal);
+    if (!Array.isArray(data?.broadcasts) || !Array.isArray(data?.roles)) {
+      throw new Error('Could not load broadcast history. Try refreshing history.');
+    }
     setHistory(data.broadcasts);
     setRoles(data.roles);
   }
