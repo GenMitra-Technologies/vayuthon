@@ -1,4 +1,3 @@
-import AdminEmailProvider from './AdminEmailProvider';
 import DashboardLoader from '../../DashboardLoader';
 import { registrationLimitError, capacityMessage, capacityPercentFilled, type RegistrationCapacity } from '../../../../../../shared/registration-capacity';
 import React, { useState, useEffect } from 'react';
@@ -303,8 +302,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
           <button type="button" onClick={() => setMsg(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 800 }}>✕</button>
         </div>
       )}
-
-      <AdminEmailProvider apiBase={apiBase} token={getAuthToken()} />
 
       <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {/* Top Header & Quick Action */}

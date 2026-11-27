@@ -12,6 +12,7 @@ const AdminJudgeAssignments = lazy(() => import('./admin/AdminJudgeAssignments')
 const AdminJuryWorkflow = lazy(() => import('./admin/AdminJuryWorkflow'));
 const AdminRegistrationFollowUp = lazy(() => import('./admin/AdminRegistrationFollowUp'));
 const AdminRequestWindow = lazy(() => import('./admin/AdminRequestWindow'));
+const AdminEmailProvider = lazy(() => import('./admin/AdminEmailProvider'));
 const AdminConfigPanel = lazy(() => import('./admin/AdminConfigPanel'));
 const AdminPaymentsPanel = lazy(() => import('./admin/AdminPaymentsPanel'));
 const AdminCouponsPanel = lazy(() => import('./admin/AdminCouponsPanel'));
@@ -171,6 +172,11 @@ export default function AdminPanel({
       title: 'Project Submission Review',
       subtitle: 'Manage both timed phases: documentation URLs first, then project repository and demo links.',
       showExport: false,
+    },
+    emailDelivery: {
+      tag: 'COMMUNICATIONS',
+      title: 'Email Delivery',
+      subtitle: 'Manage the provider that sends application notifications.',
     },
     projectFeedback: {
       tag: 'COMMUNICATIONS',
@@ -380,7 +386,7 @@ export default function AdminPanel({
             <a className="btn-builder-white" href="#admin/users?tab=workstreams">Coordinator workstreams</a>
           )}
           {showCoordinatorWorkstreams && <a className="btn-builder-white" href="#admin/users">Back to accounts</a>}
-          {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'badges', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'projectFeedback', 'accommodation'].includes(activeSubView) && (
+          {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'badges', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'emailDelivery', 'projectFeedback', 'accommodation'].includes(activeSubView) && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -498,6 +504,7 @@ export default function AdminPanel({
       )}
 
       {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}
+      {activeSubView === 'emailDelivery' && <AdminEmailProvider apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'projectFeedback' && <AdminProjectFeedback apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'feedback' && <AdminFeedbackPanel apiBase={apiBase} token={token || ''} />}
       {(activeSubView === 'colleges' || activeSubView === 'leaderboard') && (
