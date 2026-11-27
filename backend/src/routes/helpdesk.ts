@@ -4,7 +4,7 @@ import { requireAuth } from '../middleware/auth.ts';
 import { PaymentService } from '../services/payment-service.ts';
 import { sha256 } from '../services/consent.ts';
 import { getRegistrationPlan } from '../../../shared/registration-plans.ts';
-import { dispatchConfirmationEmailSafe } from './payments.ts';
+import { confirmOnSitePaymentWithEmail, dispatchConfirmationEmailSafe } from './payments.ts';
 
 export const helpdeskRouter = new Hono<{ Bindings: Record<string, string> }>();
 const staffOnly = requireAuth(['helpdesk', 'admin', 'super_admin'], { allowStaffGrants: true });
@@ -160,7 +160,7 @@ helpdeskRouter.post('/cash-payments/:orderId/confirm', staffOnly, async (c) => {
   const reference = typeof body.reference === 'string' ? body.reference.trim() : '';
   if (method === 'upi' && reference.length < 6) return c.json({ success: false, error: 'Enter the UTR number for a UPI payment.' }, 400);
   try {
-    const result = await new DatabaseService(c.env).confirmCashPayment(orderId, c.get('user').id, method, reference || undefined);
+    const result = await confirmOnSitePaymentWithEmail(c.env, new DatabaseService(c.env), orderId, c.get('user').id, method, reference || undefined);
     return c.json({ ...result, message: result.duplicate ? 'Payment was already confirmed.' : 'Payment recorded and squad confirmed.' });
   } catch (error: any) {
     return c.json({ success: false, error: error.message || 'Unable to record this collection.' }, 400);

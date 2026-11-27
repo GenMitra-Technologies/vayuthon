@@ -4,6 +4,7 @@ import { DatabaseService } from '../services/supabase.ts';
 import { RegisterTeamInputSchema } from '../types/index.ts';
 import { consentEvidence, modalConsentEvents } from '../services/consent.ts';
 import { PaymentService } from '../services/payment-service.ts';
+import { confirmOnSitePaymentWithEmail } from './payments.ts';
 import { getRegistrationPlan } from '../../../shared/registration-plans.ts';
 
 export const onboarderRouter = new Hono<{ Bindings: Record<string, string> }>();
@@ -116,7 +117,7 @@ onboarderRouter.post('/squads/register', async (c) => {
     const memberLinks = await db.confirmations().initialize(created.team_id, captain.email!, evidence);
     let paymentStatus = fee <= 0 ? 'success' : 'created';
     if (isCashCollection && fee > 0) {
-      await db.confirmCashPayment(order.orderId, actor.id, collectionMethod, collectionReference || undefined);
+      await confirmOnSitePaymentWithEmail(c.env, db, order.orderId, actor.id, collectionMethod, collectionReference || undefined);
       paymentStatus = 'success';
     }
     return c.json({ success: true, teamId: created.team_id, teamName: input.teamName, status: paymentStatus === 'success' ? 'confirmed' : 'pending_payment', memberLinks, payment: {
@@ -173,7 +174,7 @@ onboarderRouter.post('/cash-payments/:orderId/confirm', async (c) => {
     const method = body.method === 'upi' ? 'upi' : 'cash';
     const reference = typeof body.reference === 'string' ? body.reference.trim() : '';
     if (method === 'upi' && (reference.length < 6 || reference.length > 64)) return c.json({ success: false, error: 'Enter a UPI UTR between 6 and 64 characters.' }, 400);
-    const result = await new DatabaseService(c.env).confirmCashPayment(orderId, c.get('user').id, method, reference || undefined);
+    const result = await confirmOnSitePaymentWithEmail(c.env, new DatabaseService(c.env), orderId, c.get('user').id, method, reference || undefined);
     return c.json({ message: result.duplicate ? 'Cash payment was already confirmed.' : 'Cash payment received and squad confirmed.', ...result });
   } catch (err: any) {
     return c.json({ success: false, error: err.message || 'Unable to confirm cash payment.' }, 400);

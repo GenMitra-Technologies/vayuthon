@@ -2,7 +2,7 @@ import type { DatabaseConnection } from './connection.ts';
 
 interface WorkflowEmail {
   id: number;
-  team_id: string;
+  team_id: string | null;
   team_name: string;
   recipient: string;
   event_type: string;

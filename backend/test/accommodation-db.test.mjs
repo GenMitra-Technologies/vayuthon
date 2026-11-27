@@ -124,6 +124,14 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
     sql("UPDATE workflow_email_queue SET available_at = now();");
     assert.equal(sql("SET ROLE service_role; SELECT count(*) FROM claim_workflow_emails('2026');"), '0');
     rejects("SET ROLE authenticated; SELECT * FROM claim_workflow_emails('2026');", /permission denied/);
+    sql(`SET ROLE service_role;
+      INSERT INTO registration_waitlist (edition_slug, name, email, phone)
+      VALUES ('2026', 'Waitlisted captain', 'waitlist@example.test', '9876543210');
+      UPDATE registration_waitlist SET status = 'notified' WHERE email = 'waitlist@example.test';`);
+    assert.equal(sql(`SET ROLE service_role;
+      SELECT event_type, recipient, team_id IS NULL
+      FROM claim_workflow_emails('2026');`), 'waitlist_signup|waitlist@example.test|t');
+    assert.equal(sql("SET ROLE service_role; SELECT count(*) FROM claim_workflow_emails('2026');"), '0');
   } finally {
     pg('dropdb', [db]);
   }

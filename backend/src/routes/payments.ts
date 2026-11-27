@@ -27,6 +27,26 @@ export async function dispatchConfirmationEmailSafe(env: any, db: DatabaseServic
   }
 }
 
+export async function confirmOnSitePaymentWithEmail(
+  env: Record<string, string>,
+  db: DatabaseService,
+  orderId: string,
+  actorId: string,
+  method: 'cash' | 'upi',
+  reference?: string,
+) {
+  const result = await db.confirmCashPayment(orderId, actorId, method, reference);
+  if (!result.duplicate) {
+    try {
+      const payment = await db.getPayment(orderId);
+      if (payment) await dispatchConfirmationEmailSafe(env, db, result.teamId, Number(payment.amount));
+    } catch {
+      console.warn('[Payments] On-site confirmation email dispatch failed');
+    }
+  }
+  return result;
+}
+
 export const paymentsRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 function refundResponse(result: Awaited<ReturnType<DatabaseService['recordGatewayRefund']>>) {

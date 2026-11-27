@@ -631,6 +631,7 @@ export class ReminderService {
     const edition = this.env.EDITION_SLUG || '2026';
     const siteUrl = (this.env.PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
     const messages: Record<string, { heading: string; detail: string }> = {
+      waitlist_signup: { heading: 'You’re on the waitlist', detail: 'We’ll email you if spots open up.' },
       accommodation_pending: { heading: 'Accommodation request received', detail: accommodationReceipt },
       accommodation_approved: {
         heading: 'Accommodation request approved',
@@ -661,26 +662,31 @@ export class ReminderService {
         const message = messages[job.event_type];
         if (!message) throw new Error('Unknown workflow email type.');
         const { heading } = message;
+        const waitlist = job.event_type === 'waitlist_signup';
         const detail = job.deadline
           ? `Deadline: ${formatDeadline.format(new Date(job.deadline))} IST. ${message.detail}`
           : message.detail;
         const accommodation = job.event_type.startsWith('accommodation_');
-        const dashboardUrl = accommodation ? `${siteUrl}/dashboard/#accommodation` : `${siteUrl}/dashboard/`;
+        const action = waitlist
+          ? { url: siteUrl, label: 'Visit event website' }
+          : accommodation
+            ? { url: `${siteUrl}/dashboard/#accommodation`, label: 'Open accommodation dashboard' }
+            : { url: `${siteUrl}/dashboard/`, label: 'Open squad dashboard' };
         const subject = `${heading} · ${EVENT_NAME}`;
-        const squad = `Squad: ${job.team_name}`;
+        const squad = job.team_id ? `Squad: ${job.team_name}` : '';
         const result = await this.sendEmail({
           to: job.recipient,
           subject,
-          text: `${heading}\n\n${squad}\n\n${detail}\n\n${dashboardUrl}`,
+          text: [heading, squad, detail, action.url].filter(Boolean).join('\n\n'),
           html: renderEventEmail({
             subject,
-            label: accommodation ? 'Accommodation' : 'Squad management',
+            label: waitlist ? 'Registration waitlist' : accommodation ? 'Accommodation' : 'Squad management',
             heading,
-            body: `<p>${escapeEmailHtml(squad)}</p><p>${escapeEmailHtml(detail)}</p>`,
-            action: { url: dashboardUrl, label: accommodation ? 'Open accommodation dashboard' : 'Open squad dashboard' },
+            body: `${squad ? `<p>${escapeEmailHtml(squad)}</p>` : ''}<p>${escapeEmailHtml(detail)}</p>`,
+            action,
           }),
           templateType: job.event_type,
-          teamId: job.team_id,
+          teamId: job.team_id ?? undefined,
           metadata: { workflowEmailId: job.id },
         });
         if (result.success) {
