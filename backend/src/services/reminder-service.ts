@@ -102,12 +102,16 @@ export class ReminderService {
       const token = zohoSendMailToken(this.env);
       if (!token) {
         result = { success: false, error: 'Missing ZOHO_SEND_MAIL_TOKEN' };
+        console.warn('[ReminderService] Missing ZOHO_SEND_MAIL_TOKEN');
       } else {
+        const endpoint = new URL('https://cpaas.zoho.in/v1.1/email');
+        const startedAt = Date.now();
+        const signal = AbortSignal.timeout(15_000);
         try {
-          const response = await fetch('https://cpaas.zoho.in/v1.1/email', {
+          const response = await fetch(endpoint, {
             method: 'POST',
-            redirect: 'error',
-            signal: AbortSignal.timeout(15_000),
+            redirect: 'manual',
+            signal,
             headers: {
               Accept: 'application/json',
               'Content-Type': 'application/json',
@@ -125,13 +129,38 @@ export class ReminderService {
             const data = await response.json().catch(() => null) as { request_id?: string } | null;
             result = { success: true, id: data?.request_id };
           } else {
+            const redirected = [301, 302, 303, 307, 308].includes(response.status);
+            const details = redirected ? null : await response.json().catch(() => null) as {
+              data?: { error_code?: unknown };
+              error?: { code?: unknown };
+            } | null;
+            const code = details?.data?.error_code ?? details?.error?.code;
+            console.warn('[ReminderService] Zoho CPaaS rejected request', {
+              hostname: endpoint.hostname,
+              elapsedMs: Date.now() - startedAt,
+              status: response.status,
+              redirected,
+              zohoCode: typeof code === 'string' && /^(?:TM|EM)_[0-9]{3,8}$/.test(code) ? code : undefined,
+            });
             result = { success: false, error: `Zoho CPaaS HTTP ${response.status}` };
           }
-        } catch {
+        } catch (error) {
+          const message = error instanceof Error ? error.message : '';
+          let reason = 'unknown';
+          if (signal.aborted) reason = 'timeout';
+          else if (/header|invalid character|bytestring/i.test(message)) reason = 'invalid_request';
+          else if (/dns|resolve host/i.test(message)) reason = 'dns';
+          else if (/tls|ssl|certificate/i.test(message)) reason = 'tls';
+          else if (/network|connect|fetch failed/i.test(message)) reason = 'network';
+          console.warn('[ReminderService] Zoho CPaaS delivery request failed', {
+            hostname: endpoint.hostname,
+            elapsedMs: Date.now() - startedAt,
+            reason,
+            exceptionType: error instanceof TypeError ? 'TypeError' : error instanceof DOMException ? 'DOMException' : error instanceof Error ? 'Error' : 'unknown',
+          });
           result = { success: false, error: 'Zoho CPaaS delivery request failed.' };
         }
       }
-      if (!result.success) console.warn(`[ReminderService] ${result.error}`);
     } else if (provider === 'zoho') {
       const host = this.env.ZOHO_SMTP_HOST?.trim();
       const username = this.env.ZOHO_SMTP_USER?.trim();
