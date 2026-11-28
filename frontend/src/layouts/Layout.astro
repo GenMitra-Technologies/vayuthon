@@ -170,7 +170,7 @@ const structuredData = {
   <meta name="twitter:image" content={socialImage} />
   <meta name="twitter:image:alt" content={imageAlt} />
   {preloadImage && <link rel="preload" as="image" href={preloadImage} type="image/webp" fetchpriority="high" />}
-  {isIndexable && <script type="application/ld+json" set:html={JSON.stringify(structuredData)}></script>}
+  {isIndexable && <script type="application/ld+json" set:html={JSON.stringify(structuredData).replace(/</g, '\\u003c')}></script>}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -181,7 +181,7 @@ const structuredData = {
         if (h.indexOf('staging') !== -1 || h.indexOf('pages.dev') !== -1) {
           window.PUBLIC_API_URL = 'https://vayuthon-v2-api-staging.genmitratechnologies.workers.dev';
         } else if (h === 'localhost' || h === '127.0.0.1') {
-          window.PUBLIC_API_URL = 'http://localhost:8787';
+          window.PUBLIC_API_URL = 'http://' + h + ':8787';
         }
       }
       if (localStorage.getItem('vayuthon_token')) {
@@ -833,6 +833,7 @@ const structuredData = {
   </button>
 
   <script>
+    import { clearBrowserSession, signOutAndOpenLogin, renewBrowserSession, upgradeLegacyBrowserSession } from '../utils/browser-session';
     import { resolveApiBase } from '../utils/api-base';
     import { subscribeToLiveConfig } from '../utils/live-config';
     import type { EventConfigData } from '../utils/runtime-config';
@@ -849,141 +850,181 @@ const structuredData = {
       }
     } catch (_) {}
 
-    // 2. Dynamic navigation state: update navigation according to authenticated user and role
-    try {
-      const token = localStorage.getItem('vayuthon_token');
-      const userRaw = localStorage.getItem('vayuthon_user');
-      const dashLink = document.getElementById('nav-dash-link');
-      const dashText = document.getElementById('nav-dash-text');
-      const navBadge = document.getElementById('nav-user-badge');
-      const rolePill = document.getElementById('nav-role-pill');
-      const regBtn = document.querySelector('.nav-action-register');
-      const navSignOutBtn = document.getElementById('navSignOutBtn');
-      const drawerDashLink = document.getElementById('mobileDrawerDashLink');
-      const drawerDashText = document.getElementById('mobileDrawerDashText');
-      const mobileDrawerRegBtn = document.getElementById('mobileDrawerRegBtn');
-      const mobileDrawerUserRow = document.getElementById('mobileDrawerUserRow');
-      const mobileDrawerAvatar = document.getElementById('mobileDrawerAvatar');
-      const mobileDrawerUserName = document.getElementById('mobileDrawerUserName');
-      const mobileDrawerRolePill = document.getElementById('mobileDrawerRolePill');
-      const signOutBtn = document.getElementById('mobileDrawerSignOutBtn');
-
-      if (token) {
-        document.documentElement.classList.add('user-logged-in');
-
-        let role = 'participant';
-        let fullName = 'Builder';
-        try {
-          if (userRaw) {
-            const u = JSON.parse(userRaw);
-            if (u.role) role = u.role;
-            if (u.fullName) fullName = u.fullName;
-          }
-        } catch {}
-
-        const roleConfig: Record<string, { label: string; url: string; badge: string; bg: string; color: string; border: string }> = {
-          admin: { label: 'Admin Panel', url: '/dashboard#admin', badge: 'ADMIN', bg: '#FEE2E2', color: '#DC2626', border: '#FCA5A5' },
-          judge: { label: 'Judge Suite', url: '/dashboard#judgeQueue', badge: 'JUDGE', bg: '#EEF2FF', color: '#4F46E5', border: '#C7D2FE' },
-          mentor: { label: 'Mentor Hub', url: '/dashboard#mentorTickets', badge: 'MENTOR', bg: '#FEF3C7', color: '#D97706', border: '#FDE68A' },
-          volunteer: { label: 'Volunteer Desk', url: '/dashboard#volunteer', badge: 'VOLUNTEER', bg: '#F3E8FF', color: '#9333EA', border: '#D8B4FE' },
-          onboarder: { label: 'Onboarder Desk', url: '/dashboard#onboarderOverview', badge: 'ONBOARDER', bg: '#DCFCE7', color: '#15803D', border: '#86EFAC' },
-          coordinator: { label: 'Operations Desk', url: '/dashboard#coordinator', badge: 'COORDINATOR', bg: '#E0F2FE', color: '#0369A1', border: '#7DD3FC' },
-          captain: { label: 'Squad Hub', url: '/dashboard#squad', badge: 'CAPTAIN', bg: '#FFF1EB', color: '#FF5500', border: '#FFD9CC' },
-          participant: { label: 'Builder Hub', url: '/dashboard#squad', badge: 'BUILDER', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
-        };
-
-        const currentCfg = roleConfig[role] || roleConfig.participant;
-
-        // When logged in, hide registration buttons completely (users are already registered & authenticated)
-        if (regBtn) {
-          (regBtn as HTMLElement).style.setProperty('display', 'none', 'important');
-        }
-        if (mobileDrawerRegBtn) {
-          (mobileDrawerRegBtn as HTMLElement).style.setProperty('display', 'none', 'important');
-        }
-
-        if (dashLink && dashText) {
-          dashText.textContent = currentCfg.label;
-          dashLink.setAttribute('href', currentCfg.url);
-          dashLink.classList.remove('btn-builder-white');
-          dashLink.classList.add('btn-builder');
-        }
-
-        if (navBadge && rolePill) {
-          navBadge.style.display = 'inline-flex';
-          rolePill.textContent = currentCfg.badge;
-          rolePill.style.background = currentCfg.bg;
-          rolePill.style.color = currentCfg.color;
-          rolePill.style.border = `1px solid ${currentCfg.border}`;
-        }
-
-        const handleSignOut = () => {
-          localStorage.removeItem('vayuthon_token');
-      for (let queueIndex = sessionStorage.length - 1; queueIndex >= 0; queueIndex--) { const queueName = sessionStorage.key(queueIndex); if (queueName?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(queueName); }
-          localStorage.removeItem('vayuthon_user');
-          document.documentElement.classList.remove('user-logged-in');
-          window.location.href = '/login';
-        };
-
-        if (navSignOutBtn) {
-          navSignOutBtn.style.display = 'inline-flex';
-          navSignOutBtn.onclick = handleSignOut;
-        }
-
-        if (drawerDashLink && drawerDashText) {
-          drawerDashText.textContent = currentCfg.label;
-          drawerDashLink.setAttribute('href', currentCfg.url);
-        }
-
-        if (mobileDrawerUserRow && mobileDrawerRolePill && mobileDrawerUserName && mobileDrawerAvatar) {
-          mobileDrawerUserRow.style.display = 'flex';
-          mobileDrawerUserName.textContent = fullName;
-          mobileDrawerAvatar.textContent = (fullName.charAt(0) || 'B').toUpperCase();
-          mobileDrawerRolePill.textContent = currentCfg.badge;
-          mobileDrawerRolePill.style.background = currentCfg.bg;
-          mobileDrawerRolePill.style.color = currentCfg.color;
-          mobileDrawerRolePill.style.border = `1px solid ${currentCfg.border}`;
-        }
-
-        if (signOutBtn) {
-          signOutBtn.style.display = 'flex';
-          signOutBtn.onclick = handleSignOut;
-        }
-      } else {
-        document.documentElement.classList.remove('user-logged-in');
-
-        if (regBtn) {
-          (regBtn as HTMLElement).style.removeProperty('display');
-        }
-        if (mobileDrawerRegBtn) {
-          (mobileDrawerRegBtn as HTMLElement).style.removeProperty('display');
-        }
-        if (dashLink && dashText) {
-          dashText.textContent = 'Portal Login';
-          dashLink.setAttribute('href', '/login');
-          dashLink.classList.remove('btn-builder');
-          dashLink.classList.add('btn-builder-white');
-        }
-        if (navBadge) {
-          navBadge.style.display = 'none';
-        }
-        if (navSignOutBtn) {
-          navSignOutBtn.style.display = 'none';
-        }
-        if (drawerDashLink && drawerDashText) {
-          drawerDashText.textContent = 'Portal Login';
-          drawerDashLink.setAttribute('href', '/login');
-        }
-        if (mobileDrawerUserRow) {
-          mobileDrawerUserRow.style.display = 'none';
-        }
-        if (signOutBtn) {
-          signOutBtn.style.display = 'none';
-        }
-      }
-    } catch (e) {
-      // safe fallback
+    function handleSignOut() {
+      void signOutAndOpenLogin(resolveApiBase());
     }
+
+    function renderNavigationSession() {
+      try {
+        const token = localStorage.getItem('vayuthon_token');
+        const userRaw = localStorage.getItem('vayuthon_user');
+        const dashLink = document.getElementById('nav-dash-link');
+        const dashText = document.getElementById('nav-dash-text');
+        const navBadge = document.getElementById('nav-user-badge');
+        const rolePill = document.getElementById('nav-role-pill');
+        const regBtn = document.querySelector('.nav-action-register');
+        const navSignOutBtn = document.getElementById('navSignOutBtn');
+        const drawerDashLink = document.getElementById('mobileDrawerDashLink');
+        const drawerDashText = document.getElementById('mobileDrawerDashText');
+        const mobileDrawerRegBtn = document.getElementById('mobileDrawerRegBtn');
+        const mobileDrawerUserRow = document.getElementById('mobileDrawerUserRow');
+        const mobileDrawerAvatar = document.getElementById('mobileDrawerAvatar');
+        const mobileDrawerUserName = document.getElementById('mobileDrawerUserName');
+        const mobileDrawerRolePill = document.getElementById('mobileDrawerRolePill');
+        const signOutBtn = document.getElementById('mobileDrawerSignOutBtn');
+
+        if (token) {
+          document.documentElement.classList.add('user-logged-in');
+
+          let role = 'participant';
+          let fullName = 'Builder';
+          try {
+            if (userRaw) {
+              const u = JSON.parse(userRaw);
+              if (u.role) role = u.role;
+              if (u.fullName) fullName = u.fullName;
+            }
+          } catch {}
+
+          const roleConfig: Record<string, { label: string; url: string; badge: string; bg: string; color: string; border: string }> = {
+            admin: { label: 'Admin Panel', url: '/dashboard#admin', badge: 'ADMIN', bg: '#FEE2E2', color: '#DC2626', border: '#FCA5A5' },
+            judge: { label: 'Judge Suite', url: '/dashboard#judgeQueue', badge: 'JUDGE', bg: '#EEF2FF', color: '#4F46E5', border: '#C7D2FE' },
+            mentor: { label: 'Mentor Hub', url: '/dashboard#mentorTickets', badge: 'MENTOR', bg: '#FEF3C7', color: '#D97706', border: '#FDE68A' },
+            volunteer: { label: 'Volunteer Desk', url: '/dashboard#volunteer', badge: 'VOLUNTEER', bg: '#F3E8FF', color: '#9333EA', border: '#D8B4FE' },
+            onboarder: { label: 'Onboarder Desk', url: '/dashboard#onboarderOverview', badge: 'ONBOARDER', bg: '#DCFCE7', color: '#15803D', border: '#86EFAC' },
+            coordinator: { label: 'Operations Desk', url: '/dashboard#coordinator', badge: 'COORDINATOR', bg: '#E0F2FE', color: '#0369A1', border: '#7DD3FC' },
+            captain: { label: 'Squad Hub', url: '/dashboard#squad', badge: 'CAPTAIN', bg: '#FFF1EB', color: '#FF5500', border: '#FFD9CC' },
+            participant: { label: 'Builder Hub', url: '/dashboard#squad', badge: 'BUILDER', bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' },
+          };
+
+          const currentCfg = roleConfig[role === 'super_admin' ? 'admin' : role] || roleConfig.participant;
+
+          // When logged in, hide registration buttons completely (users are already registered & authenticated)
+          if (regBtn) {
+            (regBtn as HTMLElement).style.setProperty('display', 'none', 'important');
+          }
+          if (mobileDrawerRegBtn) {
+            (mobileDrawerRegBtn as HTMLElement).style.setProperty('display', 'none', 'important');
+          }
+
+          if (dashLink && dashText) {
+            dashText.textContent = currentCfg.label;
+            dashLink.setAttribute('href', currentCfg.url);
+            dashLink.classList.remove('btn-builder-white');
+            dashLink.classList.add('btn-builder');
+          }
+
+          if (navBadge && rolePill) {
+            navBadge.style.display = 'inline-flex';
+            rolePill.textContent = currentCfg.badge;
+            rolePill.style.background = currentCfg.bg;
+            rolePill.style.color = currentCfg.color;
+            rolePill.style.border = `1px solid ${currentCfg.border}`;
+          }
+
+          if (navSignOutBtn) {
+            navSignOutBtn.style.display = 'inline-flex';
+            navSignOutBtn.onclick = handleSignOut;
+          }
+
+          if (drawerDashLink && drawerDashText) {
+            drawerDashText.textContent = currentCfg.label;
+            drawerDashLink.setAttribute('href', currentCfg.url);
+          }
+
+          if (mobileDrawerUserRow && mobileDrawerRolePill && mobileDrawerUserName && mobileDrawerAvatar) {
+            mobileDrawerUserRow.style.display = 'flex';
+            mobileDrawerUserName.textContent = fullName;
+            mobileDrawerAvatar.textContent = (fullName.charAt(0) || 'B').toUpperCase();
+            mobileDrawerRolePill.textContent = currentCfg.badge;
+            mobileDrawerRolePill.style.background = currentCfg.bg;
+            mobileDrawerRolePill.style.color = currentCfg.color;
+            mobileDrawerRolePill.style.border = `1px solid ${currentCfg.border}`;
+          }
+
+          if (signOutBtn) {
+            signOutBtn.style.display = 'flex';
+            signOutBtn.onclick = handleSignOut;
+          }
+        } else {
+          document.documentElement.classList.remove('user-logged-in');
+
+          if (regBtn) {
+            (regBtn as HTMLElement).style.removeProperty('display');
+          }
+          if (mobileDrawerRegBtn) {
+            (mobileDrawerRegBtn as HTMLElement).style.removeProperty('display');
+          }
+          if (dashLink && dashText) {
+            dashText.textContent = 'Portal Login';
+            dashLink.setAttribute('href', '/login');
+            dashLink.classList.remove('btn-builder');
+            dashLink.classList.add('btn-builder-white');
+          }
+          if (navBadge) {
+            navBadge.style.display = 'none';
+          }
+          if (navSignOutBtn) {
+            navSignOutBtn.style.display = 'none';
+          }
+          if (drawerDashLink && drawerDashText) {
+            drawerDashText.textContent = 'Portal Login';
+            drawerDashLink.setAttribute('href', '/login');
+          }
+          if (mobileDrawerUserRow) {
+            mobileDrawerUserRow.style.display = 'none';
+          }
+          if (signOutBtn) {
+            signOutBtn.style.display = 'none';
+          }
+        }
+      } catch (e) {
+        // safe fallback
+      }
+    }
+
+    let checkingNavigationSession = false;
+    async function verifyNavigationSession() {
+      if (document.visibilityState !== 'visible' || checkingNavigationSession) return;
+      const activeToken = localStorage.getItem('vayuthon_token');
+      if (!activeToken) return;
+      checkingNavigationSession = true;
+      try {
+        const apiBase = resolveApiBase();
+        const response = await fetch(`${apiBase}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${activeToken}` },
+          signal: AbortSignal.timeout(10000),
+          cache: 'no-store',
+        });
+        if (localStorage.getItem('vayuthon_token') !== activeToken) return;
+        if (response.ok) {
+          await upgradeLegacyBrowserSession(apiBase, activeToken);
+          return;
+        }
+        if (response.status !== 401) return;
+        if (await renewBrowserSession(apiBase, activeToken) === null && localStorage.getItem('vayuthon_token') === activeToken) {
+          clearBrowserSession();
+          renderNavigationSession();
+        }
+      } catch {} finally {
+        checkingNavigationSession = false;
+      }
+    }
+    renderNavigationSession();
+    void verifyNavigationSession();
+    document.addEventListener('visibilitychange', verifyNavigationSession);
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) {
+        renderNavigationSession();
+        void verifyNavigationSession();
+      }
+    });
+    window.addEventListener('storage', event => {
+      if (event.storageArea === localStorage && (event.key === 'vayuthon_token' || event.key === null)) {
+        renderNavigationSession();
+        void verifyNavigationSession();
+      }
+    });
 
     // 3. Mobile drawer toggle & accessibility controller
     const mobileBtn = document.getElementById('mobileNavBtn');

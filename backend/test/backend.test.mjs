@@ -384,6 +384,15 @@ test('PATCH /api/admin/config allows admin to configure YouTube live stream URL,
   }, mockEnv);
   assert.equal(invalidStatusRes.status, 400);
 
+  for (const url of ['javascript:alert(1)', 'https://youtube.com.example.test/watch?v=dQw4w9WgXcQ']) {
+    const invalidUrl = await app.request('/api/admin/config', {
+      method: 'PATCH',
+      headers: adminHeaders,
+      body: JSON.stringify({ live_stream_url: url }),
+    }, mockEnv);
+    assert.equal(invalidUrl.status, 400);
+  }
+
   // 2. Successful update with YouTube URL and status
   const updateRes = await app.request('/api/admin/config', {
     method: 'PATCH',

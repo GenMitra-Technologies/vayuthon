@@ -322,6 +322,7 @@ import Layout from '../layouts/Layout.astro';
   <!-- Client-side Stream Controller Script -->
   <script>
     import { announcementLink, announcementSeverity } from '../utils/announcement-display';
+    import { youtubeEmbedUrl } from '../../../shared/youtube-stream';
     import { getApiBase } from '../utils/content-sync';
 
     const pending = new Set<string>();
@@ -365,43 +366,6 @@ import Layout from '../layouts/Layout.astro';
     /**
      * Converts any YouTube video link, short link, live link, or embed into a privacy-enhanced embed URL
      */
-    function parseYouTubeEmbed(rawUrl: string): string {
-      const url = (rawUrl || '').trim();
-      if (!url) return '';
-
-      // Already privacy embed
-      if (url.includes('youtube-nocookie.com/embed/')) {
-        return url.includes('?') ? url : `${url}?autoplay=1&mute=0&rel=0`;
-      }
-      // Standard embed
-      if (url.includes('youtube.com/embed/')) {
-        const converted = url.replace('youtube.com/embed/', 'youtube-nocookie.com/embed/');
-        return converted.includes('?') ? converted : `${converted}?autoplay=1&mute=0&rel=0`;
-      }
-      // youtu.be/ID
-      const shortMatch = url.match(/youtu\.be\/([a-zA-Z0-9_-]+)/);
-      if (shortMatch) {
-        return `https://www.youtube-nocookie.com/embed/${shortMatch[1]}?autoplay=1&mute=0&rel=0`;
-      }
-      // youtube.com/live/ID
-      const liveMatch = url.match(/youtube\.com\/live\/([a-zA-Z0-9_-]+)/);
-      if (liveMatch) {
-        return `https://www.youtube-nocookie.com/embed/${liveMatch[1]}?autoplay=1&mute=0&rel=0`;
-      }
-      // youtube.com/watch?v=ID
-      const watchMatch = url.match(/[?&]v=([a-zA-Z0-9_-]+)/);
-      if (watchMatch) {
-        return `https://www.youtube-nocookie.com/embed/${watchMatch[1]}?autoplay=1&mute=0&rel=0`;
-      }
-      // Plain 11-char ID
-      if (/^[a-zA-Z0-9_-]{11}$/.test(url)) {
-        return `https://www.youtube-nocookie.com/embed/${url}?autoplay=1&mute=0&rel=0`;
-      }
-
-      // If it's a generic valid URL, return as-is
-      return url;
-    }
-
     // Fetch dynamic event config to configure stream URL and status
     async function initLiveStreamConfig() {
       try {
@@ -424,7 +388,7 @@ import Layout from '../layouts/Layout.astro';
           if (liveLocationPill) liveLocationPill.textContent = `📍 ${cfg.venue_name || cfg.venue?.name}`;
         }
 
-        const embedUrl = parseYouTubeEmbed(rawUrl);
+        const embedUrl = youtubeEmbedUrl(rawUrl);
 
         if (status === 'live' && embedUrl) {
           // LIVE ON AIR

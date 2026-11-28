@@ -1,3 +1,4 @@
+import { readSessionBearer } from '../services/browser-session.ts';
 import type { Context, Next } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { timingSafeEqual } from '../utils/crypto.ts';
@@ -25,19 +26,11 @@ declare module 'hono' {
  */
 export function requireAuth(allowedRoles?: AppRole[], { allowStaffGrants = false } = {}) {
   return async (c: Context<{ Bindings: Record<string, string> }>, next: Next) => {
-    const authHeader = c.req.header('Authorization');
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return c.json(
-        { success: false, error: 'Unauthorized: Missing or invalid Authorization header.' },
-        401
-      );
-    }
-
-    const token = authHeader.substring(7).trim();
+    const token = readSessionBearer(c);
     if (!token) {
       return c.json(
-        { success: false, error: 'Unauthorized: Bearer token cannot be empty.' },
-        401
+        { success: false, error: 'Unauthorized: Missing or invalid session. Please sign in again.' },
+        401,
       );
     }
 

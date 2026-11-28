@@ -262,6 +262,8 @@ const templatesData = templateConfigs.map((cfg) => {
             <iframe
               id="previewFrame"
               title="Email Template Preview"
+              sandbox=""
+              data-templates={JSON.stringify(templatesData)}
               style="width: 100%; max-width: 680px; height: 750px; border: none; border-radius: 8px; background: #FFFFFF; box-shadow: 0 4px 20px rgba(0,0,0,0.08); transition: max-width 0.25s ease;"
             ></iframe>
 
@@ -280,11 +282,12 @@ const templatesData = templateConfigs.map((cfg) => {
   </section>
 
   <!-- Client-side Template Switcher Script -->
-  <script is:inline define:vars={{ templatesData }}>
+  <script is:inline>
+    const previewFrame = document.getElementById('previewFrame');
+    const templatesData = JSON.parse(previewFrame.dataset.templates);
     let currentId = templatesData[0].id;
     let isRawMode = false;
 
-    const previewFrame = document.getElementById('previewFrame');
     const rawCodeContainer = document.getElementById('rawCodeContainer');
     const rawCodePre = document.getElementById('rawCodePre');
     const activeBadge = document.getElementById('activeBadge');
@@ -317,11 +320,7 @@ const templatesData = templateConfigs.map((cfg) => {
         activeDashboardLink.style.display = 'none';
       }
 
-      // Write preview HTML to iframe
-      const doc = previewFrame.contentDocument || previewFrame.contentWindow.document;
-      doc.open();
-      doc.write(tmpl.previewHtml);
-      doc.close();
+      previewFrame.srcdoc = tmpl.previewHtml;
 
       // Highlight active sidebar button
       document.querySelectorAll('.tmpl-select-btn').forEach((btn) => {

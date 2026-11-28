@@ -533,6 +533,14 @@ export class DatabaseService {
     return this.accountsService.recoverPassword(tokenHash, password);
   }
 
+  refreshBrowserSession(refreshToken: string) {
+    return this.accountsService.refreshBrowserSession(refreshToken);
+  }
+
+  revokeBrowserSession(accessToken: string) {
+    return this.accountsService.revokeBrowserSession(accessToken);
+  }
+
   async getUserByToken(token: string) {
     return this.accountsService.getUserByToken(token);
   }

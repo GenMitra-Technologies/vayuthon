@@ -1,3 +1,5 @@
+import { monitorDashboardSession } from '../../utils/dashboard-session';
+import { clearBrowserSession, openDashboardSignIn, renewBrowserSession, upgradeLegacyBrowserSession } from '../../utils/browser-session';
 import DashboardLoader from '../dashboard/DashboardLoader';
 import QrCameraFrame from '../dashboard/QrCameraFrame';
 import ModalPortal from '../dashboard/ModalPortal';
@@ -36,15 +38,9 @@ export default function DeskConsentStation() {
     return localStorage.getItem("vayuthon_token");
   });
 
-  const [user, setUser] = useState<any>(() => {
-    if (typeof window === "undefined") return null;
-    try {
-      const stored = localStorage.getItem("vayuthon_user");
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState<any>(null);
+  const [authUnavailable, setAuthUnavailable] = useState(false);
+  const [retryAuth, setRetryAuth] = useState(0);
 
   const [authChecking, setAuthChecking] = useState(true);
   const [members, setMembers] = useState<any[]>([]);
@@ -91,31 +87,63 @@ export default function DeskConsentStation() {
     }
   }, []);
 
-  // Auth verification
+  function expireSession() {
+    clearBrowserSession();
+    setToken(null);
+    setUser(null);
+    openDashboardSignIn();
+  }
+
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const currentToken = localStorage.getItem("vayuthon_token");
+    if (!token) return;
+    return monitorDashboardSession(apiBase, token, expireSession, setToken);
+  }, [apiBase, token]);
+
+  useEffect(() => {
+    const currentToken = localStorage.getItem('vayuthon_token');
     if (!currentToken) {
-      window.location.replace("/login");
+      expireSession();
       return;
     }
-    setToken(currentToken);
-
-    fetch(`${apiBase}/api/auth/me`, {
-      headers: { Authorization: `Bearer ${currentToken}` },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.user) {
-          setUser(data.user);
-          localStorage.setItem("vayuthon_user", JSON.stringify(data.user));
+    const controller = new AbortController();
+    setAuthChecking(true);
+    setAuthUnavailable(false);
+    async function verify(accessToken: string, allowRenewal = true): Promise<void> {
+      try {
+        const response = await fetch(`${apiBase}/api/auth/me`, {
+          cache: 'no-store',
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (controller.signal.aborted || localStorage.getItem('vayuthon_token') !== accessToken) return;
+        if (response.status === 401) {
+          const next = allowRenewal ? await renewBrowserSession(apiBase, accessToken) : null;
+          if (controller.signal.aborted) return;
+          if (next) return verify(next, false);
+          if (localStorage.getItem('vayuthon_token') !== accessToken) return;
+          if (next === null) {
+            expireSession();
+            return;
+          }
         }
-      })
-      .catch(() => {})
-      .finally(() => {
-        setAuthChecking(false);
-      });
-  }, [apiBase]);
+        if (!response.ok) throw new Error();
+        const { user: account } = await response.json();
+        if (!account) throw new Error();
+        accessToken = await upgradeLegacyBrowserSession(apiBase, accessToken);
+        if (!controller.signal.aborted && localStorage.getItem('vayuthon_token') === accessToken) {
+          setToken(accessToken);
+          setUser(account);
+          window.dispatchEvent(new CustomEvent('vayuthon:sync-dashboard', { detail: { user: account } }));
+        }
+      } catch {
+        if (!controller.signal.aborted) setAuthUnavailable(true);
+      } finally {
+        if (!controller.signal.aborted) setAuthChecking(false);
+      }
+    }
+    void verify(currentToken);
+    return () => controller.abort();
+  }, [apiBase, retryAuth]);
 
   const headers = {
     Authorization: `Bearer ${token}`,
@@ -446,6 +474,13 @@ export default function DeskConsentStation() {
   );
 
   if (authChecking) return <DashboardLoader>Checking desk access…</DashboardLoader>;
+
+  if (authUnavailable) return (
+    <section className="dashboard-panel">
+      <h1>Couldn’t verify desk access</h1>
+      <button type="button" className="btn-builder-orange" onClick={() => setRetryAuth(value => value + 1)}>Try again</button>
+    </section>
+  );
 
   // Access denied guard
   if (!user || !ALLOWED_ROLES.includes(user.role)) {

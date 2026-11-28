@@ -41,17 +41,8 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         if (h.indexOf('staging') !== -1 || h.indexOf('pages.dev') !== -1) {
           window.PUBLIC_API_URL = 'https://vayuthon-v2-api-staging.genmitratechnologies.workers.dev';
         } else if (h === 'localhost' || h === '127.0.0.1') {
-          window.PUBLIC_API_URL = 'http://localhost:8787';
+          window.PUBLIC_API_URL = 'http://' + h + ':8787';
         }
-      }
-      var stored = localStorage.getItem('vayuthon_user');
-      if (stored) {
-        var u = JSON.parse(stored);
-        if (u && u.role) {
-          document.documentElement.setAttribute('data-role', u.role);
-        }
-      } else if (window.location.hash.indexOf('admin') !== -1) {
-        document.documentElement.setAttribute('data-role', 'admin');
       }
     } catch (e) {}
   </script>
@@ -417,6 +408,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 
   <script>
     import { announcementLink, announcementSeverity } from '../utils/announcement-display';
+    import { signOutAndOpenLogin } from '../utils/browser-session';
     import { resolveApiBase } from '../utils/api-base';
     // Elements
     const hamburgerBtn = document.getElementById('appHeaderHamburgerBtn');
@@ -589,12 +581,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     }
 
     // Sign out logic
-    const performSignOut = () => {
-      localStorage.removeItem('vayuthon_token');
-      for (let queueIndex = sessionStorage.length - 1; queueIndex >= 0; queueIndex--) { const queueName = sessionStorage.key(queueIndex); if (queueName?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(queueName); }
-      localStorage.removeItem('vayuthon_user');
-      window.location.href = '/login';
-    };
+    const performSignOut = () => { void signOutAndOpenLogin(resolveApiBase()); };
 
     const desktopLogoutBtn = document.getElementById('appHeaderLogoutBtn');
     desktopLogoutBtn?.addEventListener('click', performSignOut);
@@ -715,76 +702,6 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     }
 
     // Role tabs mapping to ensure direct URLs and refreshes land on allowed sections
-    const roleTabs: Record<string, string[]> = {
-      captain: ['squad', 'team', 'payment', 'referrals', 'checkinPass', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation', 'network'],
-      participant: ['squad', 'team', 'payment', 'referrals', 'checkinPass', 'mentorTickets', 'credentials', 'register', 'deliverables', 'presentation', 'network'],
-      judge: ['judge', 'judgeQueue', 'deliberation', 'presentation', 'network'],
-      mentor: ['mentor', 'mentorTeams', 'mentorTickets', 'presentation', 'network'],
-      volunteer: ['volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
-      onboarder: ['onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
-      coordinator: ['coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
-      ambassador: ['profile'],
-      helpdesk: ['helpdesk'],
-      super_admin: [
-        'admin',
-        'presentation',
-        'network',
-        'judge', 'judgeQueue', 'deliberation',
-        'mentor', 'mentorTeams', 'mentorTickets',
-        'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster',
-        'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections',
-        'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent'
-      ],
-      admin: [
-        'admin',
-        'presentation',
-        'network',
-        'judge', 'judgeQueue', 'deliberation',
-        'mentor', 'mentorTeams', 'mentorTickets',
-        'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster',
-        'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections',
-        'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent'
-      ],
-    };
-
-    const defaultTabs: Record<string, string> = {
-      super_admin: 'admin',
-      admin: 'admin',
-      judge: 'judgeQueue',
-      mentor: 'mentorTickets',
-      volunteer: 'volunteer',
-      onboarder: 'onboarderOverview',
-      coordinator: 'coordinator',
-      ambassador: 'profile',
-      helpdesk: 'helpdesk',
-      captain: 'squad',
-      participant: 'squad',
-    };
-
-    // Initialize from localStorage immediately
-    try {
-      const storedUser = localStorage.getItem('vayuthon_user');
-      if (storedUser) {
-        const u = JSON.parse(storedUser);
-        const role = u.role || 'participant';
-        if (userAvatarEl) userAvatarEl.textContent = (u.fullName?.charAt(0) || 'B').toUpperCase();
-        if (userNameEl) userNameEl.textContent = u.fullName || 'Builder';
-        updateRoleBadge(role);
-        applyRoleVisibility(u, null);
-
-        const allowed = [...(roleTabs[role] || ['squad']), ...(roleTabs[role] ? ['profile', 'privacy', 'eventFeedback'] : [])];
-        const defaultTab = defaultTabs[role] || 'squad';
-        let rawHash = window.location.hash.replace('#', '');
-        let baseTab = rawHash.split(/[\/\?#&]/)[0];
-        if (!rawHash || (!allowed.includes(baseTab) && !allowed.includes(rawHash))) {
-          baseTab = defaultTab;
-        } else {
-          baseTab = allowed.includes(baseTab) ? baseTab : rawHash;
-        }
-        updateActiveTabUI(baseTab);
-      }
-    } catch (e) {}
-
     // Synchronize with React state changes
     window.addEventListener('vayuthon:sync-dashboard', ((e: CustomEvent) => {
       const data = e.detail;

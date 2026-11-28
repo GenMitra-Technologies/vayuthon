@@ -14,7 +14,7 @@ interface DashboardData {
   contestEndAt: string | null;
 }
 
-export default function AmbassadorDashboard({ onLogout }: { onLogout: () => void }) {
+export default function AmbassadorDashboard({ onLogout, token }: { onLogout: () => void; token: string }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -23,21 +23,10 @@ export default function AmbassadorDashboard({ onLogout }: { onLogout: () => void
   const apiBase = resolveApiBase();
 
   useEffect(() => {
-    const token = localStorage.getItem('vayuthon_token') || '';
-    if (!token) {
-      window.location.replace('/login?redirect=%2Fdashboard%3Fworkspace%3Dambassador');
-      return;
-    }
     fetch(`${apiBase}/api/ambassadors/me`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok || !result.success) {
-          if (response.status === 401) {
-            localStorage.removeItem('vayuthon_token');
-            localStorage.removeItem('vayuthon_user');
-            window.location.replace('/login?redirect=%2Fdashboard%3Fworkspace%3Dambassador');
-            return;
-          }
           if (response.status === 403) {
             setErrorMessage(result.error || 'Your ambassador profile is currently pending approval or not linked. Please contact the event team if your application was already approved.');
             setError(true);
@@ -49,7 +38,7 @@ export default function AmbassadorDashboard({ onLogout }: { onLogout: () => void
       })
       .catch(() => setError(true))
       .finally(() => setLoading(false));
-  }, [apiBase]);
+  }, [apiBase, token]);
 
   const copyLink = async () => {
     if (!data?.referralLink) return;

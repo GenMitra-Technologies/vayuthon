@@ -72,10 +72,11 @@ test('SPOC login preserves password authentication and college portal access', a
   let credentials;
   await page.route('**/api/auth/login', async route => {
     credentials = route.request().postDataJSON();
-    await route.fulfill({ json: { success: true, session: { access_token: 'test-spoc-session' } } });
+    expect(route.request().headers()['x-vayuthon-session']).toBe('faculty');
+    await route.fulfill({ json: { success: true, session: { handle: 'cookie:faculty:00000000-0000-4000-8000-000000000022' } } });
   });
   await page.route('**/api/colleges/portal', async route => {
-    expect(route.request().headers().authorization).toBe('Bearer test-spoc-session');
+    expect(route.request().headers().authorization).toBe('Bearer cookie:faculty:00000000-0000-4000-8000-000000000022');
     await route.fulfill({ json: { success: false, error: 'Your college is awaiting approval.' }, status: 403 });
   });
   await page.getByLabel('SPOC email').fill('faculty@college.edu');
@@ -83,4 +84,18 @@ test('SPOC login preserves password authentication and college portal access', a
   await page.getByRole('button', { name: 'Sign in to SPOC portal' }).click();
   await expect(page.getByRole('alert')).toContainText('Your college is awaiting approval.');
   expect(credentials).toEqual({ email: 'faculty@college.edu', password: 'password123' });
+});
+
+test('ambassador sign-in uses the shared login and requests ambassador access', async ({ page }) => {
+  let mode;
+  await page.route('**/api/auth/login', async route => {
+    mode = route.request().headers()['x-vayuthon-session'];
+    await route.fulfill({ status: 401, json: { success: false, error: 'Invalid email or password' } });
+  });
+  await page.goto(`${origin}/ambassadors/login/`);
+  await page.getByLabel(/^email address$/i).fill('ambassador@example.test');
+  await page.getByLabel(/^password$/i).fill('test-password');
+  await page.getByRole('button', { name: 'Sign In to Dashboard' }).click();
+  await expect(page.getByText('Invalid email or password', { exact: true })).toBeVisible();
+  expect(mode).toBe('ambassador');
 });

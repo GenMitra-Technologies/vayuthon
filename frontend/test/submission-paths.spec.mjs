@@ -207,7 +207,7 @@ test('an invited participant returns from sign-in to the team code form', async 
     const url = new URL(route.request().url());
     if (!url.pathname.startsWith('/api/')) return url.origin === origin ? route.continue() : route.abort();
     if (url.pathname === '/api/auth/login') {
-      return route.fulfill({ json: { success: true, user: invitee, session: { access_token: 'test-token' } } });
+      return route.fulfill({ json: { success: true, user: invitee, session: { handle: 'cookie:00000000-0000-4000-8000-000000000021' } } });
     }
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: invitee } });
     if (url.pathname === '/api/squad/overview') return route.fulfill({ status: 404, json: { success: false } });

@@ -215,3 +215,32 @@ test('a public alert opens a dialog without taking over the website ticker', asy
   await page.reload();
   await expect(dialog).toBeHidden();
 });
+
+test('live playback accepts only a recognized YouTube source', async ({ page }) => {
+  let streamUrl = 'https://youtube.com.example.test/watch?v=dQw4w9WgXcQ';
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/config') {
+      return route.fulfill({ json: { success: true, config: {
+        live_stream_status: 'live', live_stream_url: streamUrl, live_stream_title: 'Demo stream',
+      } } });
+    }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { success: true, announcements: [], schedule: [] } });
+    if (url.hostname === 'www.youtube-nocookie.com') return route.fulfill({ body: '' });
+    return url.origin === origin ? route.continue() : route.abort();
+  });
+  await page.goto(`${origin}/live/`);
+  await expect(page.getByRole('heading', { name: 'Demo stream' }).first()).toBeVisible();
+  const player = page.locator('#liveStreamIframe');
+  await expect(player).not.toHaveAttribute('src', /example\.test/);
+  streamUrl = 'https://youtu.be/dQw4w9WgXcQ';
+  await page.reload();
+  await expect(player).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?/);
+});
+
+test('email templates render in a sandboxed preview', async ({ page }) => {
+  await page.goto(`${origin}/email-preview/`);
+  const frame = page.locator('#previewFrame');
+  await expect(frame).toHaveAttribute('sandbox', '');
+  await expect(frame).toHaveAttribute('srcdoc', /<html|<!DOCTYPE html/i);
+});

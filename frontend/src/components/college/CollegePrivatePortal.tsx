@@ -1,5 +1,6 @@
+import { requestBrowserSignIn } from '../../utils/browser-session';
 import { resolveApiBase } from '../../utils/api-base';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import './college-portal.css';
 
 export default function CollegePrivatePortal() {
@@ -15,6 +16,31 @@ export default function CollegePrivatePortal() {
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
   const apiBase = resolveApiBase();
+
+  useEffect(() => {
+    if (!activeToken) return;
+    const controller = new AbortController();
+    async function verify() {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const response = await fetch(`${apiBase}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${activeToken}` },
+          cache: 'no-store',
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+        });
+        if (!controller.signal.aborted && response.status === 401) {
+          clearPortalAccess('Your SPOC session expired. Sign in again.');
+        }
+      } catch {}
+    }
+    document.addEventListener('visibilitychange', verify);
+    const interval = window.setInterval(verify, 60000);
+    return () => {
+      controller.abort();
+      document.removeEventListener('visibilitychange', verify);
+      window.clearInterval(interval);
+    };
+  }, [activeToken, apiBase]);
 
   const loadPortal = async (token: string) => {
     if (!token.trim()) return;
@@ -40,14 +66,13 @@ export default function CollegePrivatePortal() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`${apiBase}/api/auth/login`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.session?.access_token) throw new Error(data.error || 'Sign in failed');
+      const { response, data, reference } = await requestBrowserSignIn(apiBase, '/api/auth/login', {
+        email: email.trim().toLowerCase(),
+        password,
+      }, 'faculty');
+      if (!response.ok || !data.success || !reference) throw new Error(data.error || 'Sign in failed');
       setPassword('');
-      await loadPortal(data.session.access_token);
+      await loadPortal(reference);
     } catch (error: any) { setErrorMsg(error.message || 'Sign in failed'); }
     finally { setLoading(false); }
   };
@@ -65,6 +90,25 @@ export default function CollegePrivatePortal() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  function clearPortalAccess(message: string | null = null) {
+    setPortalData(null);
+    setActiveToken(null);
+    setPendingAttendanceOnly(false);
+    setErrorMsg(message);
+  }
+
+  async function signOut() {
+    const accessToken = activeToken;
+    clearPortalAccess();
+    if (!accessToken) return;
+    await fetch(`${apiBase}/api/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Authorization: `Bearer ${accessToken}`, 'X-Requested-With': 'XMLHttpRequest' },
+      signal: AbortSignal.timeout(3000),
+    }).catch(() => {});
+  }
+
   const handleToggleCircular = async () => {
     if (!activeToken || !portalData) return;
     setUpdatingStatus(true);
@@ -75,6 +119,10 @@ export default function CollegePrivatePortal() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeToken}` },
         body: JSON.stringify({ circularIssued: !current }),
       });
+      if (res.status === 401) {
+        clearPortalAccess('Your SPOC session expired. Sign in again.');
+        return;
+      }
       const data = await res.json();
       if (res.ok && data.success) {
         setPortalData((prev: any) => ({
@@ -126,6 +174,7 @@ export default function CollegePrivatePortal() {
         <p style={{ color: '#64748B', fontSize: '15px', maxWidth: '640px', margin: '0 auto', lineHeight: 1.55 }}>
           Private, isolated institutional analytics and circular kit for authorized Institution SPOCs of <strong>VAYUTHON 2026</strong>.
         </p>
+        {portalData && <button type="button" className="btn-builder-white" onClick={signOut}>Sign out of SPOC portal</button>}
       </div>
 
       {!portalData && (

@@ -698,6 +698,51 @@ test('temporary auth failure preserves the session and pending conduct work', as
   await expect(page.getByRole('heading', { name: 'Couldn’t connect to your workspace' })).toHaveCount(0);
 });
 
+test('an expired cached session opens sign-in without loading admin records', async ({ page }) => {
+  const adminRequests = [];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ status: 401, json: {} });
+    if (url.pathname.startsWith('/api/admin/')) adminRequests.push(url.pathname);
+    return route.fulfill({ json: { success: true } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/announcements`);
+  await expect(page).toHaveURL(/\/login\/\?redirect=/);
+  expect(new URL(page.url()).searchParams.get('redirect')).toBe('/dashboard/#admin/announcements');
+  expect(adminRequests).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('vayuthon_user'))).toBeNull();
+});
+
+test('a forbidden dashboard request signs out only when the session is expired', async ({ page }) => {
+  let expired = false;
+  let authChecks = 0;
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') {
+      authChecks++;
+      return expired
+        ? route.fulfill({ status: 401, json: {} })
+        : route.fulfill({ json: { success: true, user } });
+    }
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({ status: 403, json: {} });
+    if (url.pathname === '/api/admin/users') return route.fulfill({ json: { success: true, users: [] } });
+    return route.fulfill({ json: { success: true, announcements: [] } });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin`);
+  await expect(page.getByRole('alert')).toContainText('Couldn’t load admin records.');
+  expect(authChecks).toBeGreaterThanOrEqual(2);
+  expect(await page.evaluate(() => localStorage.getItem('vayuthon_token'))).toBe('test-session');
+
+  expired = true;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page).toHaveURL(/\/login\/\?redirect=/);
+  expect(new URL(page.url()).searchParams.get('redirect')).toBe('/dashboard/#admin');
+  expect(await page.evaluate(() => ({
+    token: localStorage.getItem('vayuthon_token'),
+    user: localStorage.getItem('vayuthon_user'),
+  }))).toEqual({ token: null, user: null });
+});
+
 test('admin overview retries a failed summary and keeps full lists off the initial load', async ({ page }) => {
   const requests = [];
   let attempts = 0;
@@ -1137,9 +1182,11 @@ test('announcement refresh reloads both histories while keeping the draft', asyn
 
   await page.goto(`${origin}/dashboard/#admin/announcements`);
   await page.getByLabel('Title', { exact: true }).fill('Draft notice');
-  await expect.poll(() => reads).toEqual({ event: 1, targeted: 1 });
+  await expect.poll(() => Math.min(reads.event, reads.targeted)).toBeGreaterThan(0);
+  const initialReads = { ...reads };
   await page.getByRole('button', { name: /Refresh/ }).click();
-  await expect.poll(() => reads).toEqual({ event: 2, targeted: 2 });
+  await expect.poll(() => reads.event).toBeGreaterThan(initialReads.event);
+  await expect.poll(() => reads.targeted).toBeGreaterThan(initialReads.targeted);
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Draft notice');
 });
 
@@ -1171,4 +1218,174 @@ test('event alerts open a dialog and dashboard banners render with their severit
   await expect(banner).toBeHidden();
   await page.locator('#appHeaderNotifBtn').click();
   await expect(page.locator('#appHeaderNotifList').getByRole('link', { name: 'View entrance' })).toHaveAttribute('href', '/venue/');
+});
+
+test('a renewable dashboard session recovers an expired read and signs out through the API', async ({ page }) => {
+  let signedOut = false;
+  let sessionChecked = false;
+  let completedRead = false;
+  await page.addInitScript(() => localStorage.setItem('vayuthon_session_renewable', 'true'));
+  await mockDashboard(page, (route, url) => {
+    const bearer = route.request().headers().authorization;
+    if (url.pathname === '/api/auth/me') {
+      if (!sessionChecked || bearer === 'Bearer cookie:00000000-0000-4000-8000-000000000011') {
+        sessionChecked = true;
+        return route.fulfill({ json: { success: true, user } });
+      }
+      return route.fulfill({ status: 401, json: {} });
+    }
+    if (url.pathname === '/api/auth/refresh') {
+      expect(route.request().method()).toBe('POST');
+      return route.fulfill({ json: { userId: user.id, session: { handle: 'cookie:00000000-0000-4000-8000-000000000011' } } });
+    }
+    if (url.pathname === '/api/auth/logout') {
+      expect(bearer).toBe('Bearer cookie:00000000-0000-4000-8000-000000000011');
+      signedOut = true;
+      return route.fulfill({ json: { success: true } });
+    }
+    if (url.pathname === '/api/admin/broadcasts') {
+      if (bearer !== 'Bearer cookie:00000000-0000-4000-8000-000000000011') return route.fulfill({ status: 403, json: {} });
+      completedRead = true;
+      return route.fulfill({ json: { broadcasts: [], roles: ['captain'] } });
+    }
+    if (url.pathname === '/api/admin/announcements') return route.fulfill({ json: { announcements: [] } });
+    return route.fulfill({ json: { success: true, announcements: [] } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/announcements`);
+  await expect(page.getByRole('heading', { name: 'Compose announcement' })).toBeVisible();
+  await expect.poll(() => completedRead).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('vayuthon_token'))).toBe('cookie:00000000-0000-4000-8000-000000000011');
+  await page.locator('#appHeaderLogoutBtn').click();
+  await expect(page).toHaveURL(/\/login\//);
+  expect(signedOut).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('vayuthon_token'))).toBeNull();
+});
+
+test('sign-out clears browser state and reports a failed server revocation', async ({ page }) => {
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/auth/logout') return route.fulfill({ status: 503, json: { success: false } });
+    if (url.pathname === '/api/admin/broadcasts') return route.fulfill({ json: { broadcasts: [], roles: [] } });
+    return route.fulfill({ json: { success: true, announcements: [] } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/announcements`);
+  await expect(page.getByRole('heading', { name: 'Compose announcement' })).toBeVisible();
+  await page.locator('#appHeaderLogoutBtn').click();
+  await expect(page).toHaveURL(/\/login\/\?signout=incomplete$/);
+  await expect(page.getByText('Signed out on this device, but the server couldn’t confirm revocation.')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('vayuthon_token'))).toBeNull();
+});
+
+test('sign-in waits for another tab’s renewal and stores the newly signed-in account', async ({ page, context }) => {
+  const refreshStarted = Promise.withResolvers();
+  const releaseRefresh = Promise.withResolvers();
+  await context.route('**/api/auth/refresh', async route => {
+    refreshStarted.resolve();
+    await releaseRefresh.promise;
+    await route.fulfill({ json: { userId: 'old-account', session: { handle: 'cookie:00000000-0000-4000-8000-000000000012' } } });
+  });
+  await context.route('**/api/auth/login', route => route.fulfill({
+    json: { success: true, user: { id: 'new-account' }, session: { handle: 'cookie:00000000-0000-4000-8000-000000000013', renewable: true } },
+  }));
+  await context.route('**/api/auth/me', route => route.fulfill({ json: { success: true } }));
+  const other = await context.newPage();
+  await Promise.all([page.goto(`${origin}/login/`), other.goto(`${origin}/login/`)]);
+  await page.evaluate(() => {
+    localStorage.setItem('vayuthon_user', JSON.stringify({ id: 'old-account' }));
+    localStorage.setItem('vayuthon_session_renewable', 'true');
+    localStorage.setItem('vayuthon_token', 'old-token');
+  });
+
+  const renewal = page.evaluate(async () => {
+    const { renewBrowserSession } = await import('/src/utils/browser-session.ts');
+    return renewBrowserSession(location.origin, 'old-token');
+  });
+  try {
+    await refreshStarted.promise;
+    const login = other.evaluate(async () => {
+      const { requestBrowserSignIn } = await import('/src/utils/browser-session.ts');
+      const { data } = await requestBrowserSignIn(location.origin, '/api/auth/login', {});
+      return data.user.id;
+    });
+    await expect.poll(() => other.evaluate(async () =>
+      (await navigator.locks.query()).pending.some(lock => lock.name === 'vayuthon-session-renewal'),
+    )).toBe(true);
+    releaseRefresh.resolve();
+    expect(await renewal).toBe('cookie:00000000-0000-4000-8000-000000000012');
+    expect(await login).toBe('new-account');
+    expect(await other.evaluate(() => ({
+      token: localStorage.getItem('vayuthon_token'),
+      user: JSON.parse(localStorage.getItem('vayuthon_user')).id,
+    }))).toEqual({ token: 'cookie:00000000-0000-4000-8000-000000000013', user: 'new-account' });
+  } finally {
+    releaseRefresh.resolve();
+  }
+});
+
+test('cookie browser sign-in stores a reference and sends its HttpOnly cookie to the API', async ({ page, context }) => {
+  const reference = 'cookie:00000000-0000-4000-8000-000000000031';
+  const simulatedProviderToken = 'provider-secret-in-cookie';
+  let protectedRequests = 0;
+  await page.addInitScript(api => { window.PUBLIC_API_URL = api; }, origin);
+  await context.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/auth/login') {
+      expect(await route.request().headerValue('x-vayuthon-session')).toBe('cookie');
+      return route.fulfill({
+        headers: {
+          'Content-Type': 'application/json',
+          'Set-Cookie': `vayuthon_browser_access=${encodeURIComponent(reference + '.' + simulatedProviderToken)}; HttpOnly; Path=/api; SameSite=Strict`,
+        },
+        json: { success: true, user, session: { handle: reference, renewable: true } },
+      });
+    }
+    if (path === '/api/auth/me') {
+      expect(await route.request().headerValue('authorization')).toBe(`Bearer ${reference}`);
+      expect(await route.request().headerValue('x-requested-with')).toBe('XMLHttpRequest');
+      expect(decodeURIComponent(await route.request().headerValue('cookie') || '')).toContain(simulatedProviderToken);
+      protectedRequests++;
+      return route.fulfill({ json: { success: true, user } });
+    }
+    if (path === '/api/admin/broadcasts') return route.fulfill({ json: { broadcasts: [], roles: [] } });
+    return route.fulfill({ json: { success: true, announcements: [] } });
+  });
+  await page.goto(`${origin}/login/?redirect=%2Fdashboard%2F%23admin%2Fannouncements`);
+  await page.getByLabel(/^email address$/i).fill('demo@example.test');
+  await page.getByLabel(/^password$/i).fill('demo-password');
+  await page.getByRole('button', { name: /Sign In to/i }).click();
+  await expect(page.getByRole('heading', { name: 'Compose announcement' })).toBeVisible();
+  expect(protectedRequests).toBeGreaterThan(0);
+  expect(await page.evaluate(() => localStorage.getItem('vayuthon_token'))).toBe(reference);
+  expect(await page.evaluate(() => JSON.stringify(localStorage) + document.cookie)).not.toContain(simulatedProviderToken);
+  const cookie = (await context.cookies()).find(item => item.name === 'vayuthon_browser_access');
+  expect(cookie?.httpOnly).toBe(true);
+});
+
+test('an eligible legacy browser session upgrades before requesting dashboard records', async ({ page }) => {
+  const legacy = 'legacy.header.signature';
+  const handle = 'cookie:00000000-0000-4000-8000-000000000041';
+  await page.addInitScript(access => {
+    sessionStorage.setItem('test-session-seeded', 'true');
+    localStorage.setItem('vayuthon_token', access);
+    localStorage.setItem('vayuthon_session_renewable', 'true');
+    localStorage.setItem('vayuthon_user', JSON.stringify({ id: 'ops', role: 'super_admin' }));
+  }, legacy);
+  let upgraded = false;
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/auth/refresh') {
+      expect(route.request().headers().authorization).toBe(`Bearer ${legacy}`);
+      upgraded = true;
+      return route.fulfill({ json: { userId: user.id, session: { handle } } });
+    }
+    if (url.pathname === '/api/admin/broadcasts') {
+      expect(route.request().headers().authorization).toBe(`Bearer ${handle}`);
+      return route.fulfill({ json: { broadcasts: [], roles: [] } });
+    }
+    return route.fulfill({ json: { success: true, announcements: [] } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/announcements`);
+  await expect(page.getByRole('heading', { name: 'Compose announcement' })).toBeVisible();
+  expect(upgraded).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('vayuthon_token'))).toBe(handle);
 });

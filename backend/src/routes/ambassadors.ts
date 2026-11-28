@@ -1,3 +1,4 @@
+import { handleSignIn } from './sign-in.ts';
 import { Hono } from 'hono';
 import { z } from 'zod/v4';
 import { DatabaseService } from '../services/supabase.ts';
@@ -141,20 +142,8 @@ ambassadorsRouter.get('/access-config', async (c) => {
   return c.json({ forgotPasswordEnabled: config?.ambassador_self_service_password_reset_enabled === true });
 });
 
-ambassadorsRouter.post('/login', async (c) => {
-  const body = await c.req.json().catch(() => null);
-  const parsed = z.object({ email: z.string().trim().email().max(150), password: z.string().min(1).max(100) }).safeParse(body);
-  if (!parsed.success) return c.json({ success: false, error: 'Invalid email or password.' }, 401);
-  const db = new DatabaseService(c.env);
-  try {
-    const result = await db.signInUser(parsed.data);
-    const ambassador = await db.getAmbassadorForAuthUser(result.user.id);
-    if (!ambassador || ambassador.status !== 'approved') return c.json({ success: false, error: 'Invalid email or password.' }, 401);
-    return c.json({ success: true, user: result.user, session: result.session });
-  } catch {
-    return c.json({ success: false, error: 'Invalid email or password.' }, 401);
-  }
-});
+// Keep the existing endpoint for clients that still use the ambassador URL.
+ambassadorsRouter.post('/login', c => handleSignIn(c, true));
 
 ambassadorsRouter.get('/me', requireAuth(), async (c) => {
   const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';

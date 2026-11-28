@@ -4,6 +4,8 @@ import { SquadAccommodation } from './dashboard/sidebar/AccommodationWorkspace';
 import { useDashboardHash } from './dashboard/use-dashboard-hash';
 import { getAdminHash, isAdminSubView } from './dashboard/admin-navigation';
 import AmbassadorDashboard from './ambassadors/AmbassadorDashboard';
+import { monitorDashboardSession } from '../utils/dashboard-session';
+import { clearBrowserSession, signOutAndOpenLogin, openDashboardSignIn, renewBrowserSession, upgradeLegacyBrowserSession } from '../utils/browser-session';
 import { resolveApiBase } from '../utils/api-base';
 import { getDefaultTabForRole, isAdminRole, isTabAllowedForRole, parseDashboardHash } from './dashboard/dashboard-routing';
 import { readSubmissionArtifacts, validateSubmissionArtifacts, type SubmissionArtifacts } from '../../../shared/submission-paths';
@@ -177,8 +179,8 @@ export default function DashboardApp() {
     const storedUser = localStorage.getItem('vayuthon_user');
 
     if (!storedToken) {
-      const { pathname, search, hash } = window.location;
-      window.location.href = `/login/?redirect=${encodeURIComponent(pathname + search + hash)}`;
+      clearBrowserSession();
+      openDashboardSignIn();
       return;
     }
 
@@ -234,13 +236,18 @@ export default function DashboardApp() {
     window.addEventListener('vayuthon:switch-tab', handleSwitchTab);
     window.addEventListener('hashchange', handleHashChange);
 
-    fetchMe(storedToken);
+    void fetchMe(storedToken);
 
     return () => {
       window.removeEventListener('vayuthon:switch-tab', handleSwitchTab);
       window.removeEventListener('hashchange', handleHashChange);
     };
   }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    return monitorDashboardSession(apiBase, token, expireSession, setToken);
+  }, [apiBase, token]);
 
   const fetchEventConfig = async () => {
     try {
@@ -264,8 +271,9 @@ export default function DashboardApp() {
     } catch (e) { }
   };
 
-  // Synchronize active tab, user, and team state to the header dropdown
+  // Synchronize the verified account and workspace to the header dropdown.
   useEffect(() => {
+    if (loading || sessionUnavailable || !token) return;
     window.dispatchEvent(
       new CustomEvent('vayuthon:sync-dashboard', {
         detail: {
@@ -279,7 +287,7 @@ export default function DashboardApp() {
         },
       })
     );
-  }, [activeTab, user, team, deliberationActive, judgeAssignmentCount, mentorAssignmentCount, volunteerSummary.totalParticipants, showAmbassador]);
+  }, [activeTab, user, team, deliberationActive, judgeAssignmentCount, mentorAssignmentCount, volunteerSummary.totalParticipants, showAmbassador, loading, sessionUnavailable, token]);
 
   // Deep-linkable hash synchronization for active tab and admin subviews
   useEffect(() => {
@@ -326,30 +334,34 @@ export default function DashboardApp() {
     }
   }, [loading, team, activeTab, user?.role, showAmbassador]);
 
-  const fetchMe = async (authToken: string) => {
+  const fetchMe = async (authToken: string, allowRenewal = true): Promise<void> => {
     setLoading(true);
     setSessionUnavailable(false);
     try {
       const res = await fetch(`${apiBase}/api/auth/me`, {
+        cache: 'no-store',
         signal: AbortSignal.timeout(10000),
         headers: { Authorization: `Bearer ${authToken}` },
       });
+      if (localStorage.getItem('vayuthon_token') !== authToken) return;
       if (res.status === 401) {
-        localStorage.removeItem('vayuthon_token');
-        localStorage.removeItem('vayuthon_user');
-        for (let index = sessionStorage.length - 1; index >= 0; index--) {
-          const key = sessionStorage.key(index);
-          if (key?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(key);
+        const next = allowRenewal ? await renewBrowserSession(apiBase, authToken) : null;
+        if (next) {
+          setToken(next);
+          await fetchMe(next, false);
+        } else if (localStorage.getItem('vayuthon_token') === authToken) {
+          if (next === null) expireSession();
+          else setSessionUnavailable(true);
         }
-        const { pathname, search, hash } = window.location;
-        setToken(null);
-        setUser(null);
-        window.location.replace(`/login/?redirect=${encodeURIComponent(pathname + search + hash)}`);
         return;
       }
       if (!res.ok) throw new Error('Unable to verify session');
       const data = await res.json();
+      if (localStorage.getItem('vayuthon_token') !== authToken) return;
       const account: AuthUser = data.user;
+      authToken = await upgradeLegacyBrowserSession(apiBase, authToken);
+      if (localStorage.getItem('vayuthon_token') !== authToken) return;
+      setToken(authToken);
       primaryRoleRef.current = account.role;
       setProfileComplete(account.profileComplete === true || account.isSystemToken === true);
       setProfileCompletionLoading(false);
@@ -699,11 +711,17 @@ export default function DashboardApp() {
     } catch (e) { }
   };
 
+  function expireSession() {
+    clearBrowserSession();
+    setToken(null);
+    setUser(null);
+    openDashboardSignIn();
+  }
+
   const handleLogout = () => {
-    localStorage.removeItem('vayuthon_token');
-    for (let queueIndex = sessionStorage.length - 1; queueIndex >= 0; queueIndex--) { const queueName = sessionStorage.key(queueIndex); if (queueName?.startsWith('vayuthon_conduct_pending:')) sessionStorage.removeItem(queueName); }
-    localStorage.removeItem('vayuthon_user');
-    window.location.href = '/login';
+    setToken(null);
+    setUser(null);
+    void signOutAndOpenLogin(apiBase);
   };
 
   const handleSubmitProject = async (e: React.FormEvent) => {
@@ -888,7 +906,7 @@ export default function DashboardApp() {
     return (
       <>
         {workspaceSwitcher}
-        <AmbassadorDashboard onLogout={handleLogout} />
+        <AmbassadorDashboard onLogout={handleLogout} token={token} />
       </>
     );
   }

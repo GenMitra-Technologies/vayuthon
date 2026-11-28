@@ -1,3 +1,5 @@
+import { handleSignIn } from './sign-in.ts';
+import { canStartBrowserSession, clearBrowserCookies, clearFacultyCookie, hasBoundBrowserSession, isBrowserSessionRequest, isFacultySession, issueBrowserSession, readBrowserRefresh, readSessionBearer, signInSession } from '../services/browser-session.ts';
 import { invalidateLeaderboardCache } from './leaderboard.ts';
 import { modalConsentEvents, consentEvents, consentEvidence } from '../services/consent.ts';
 import { allChoices } from '../../../shared/consent.ts';
@@ -7,7 +9,6 @@ import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import {
   RegisterUserInputSchema,
-  LoginUserInputSchema,
   ForgotPasswordInputSchema,
   RecoverPasswordInputSchema,
 } from '../types/index.ts';
@@ -19,6 +20,9 @@ export const authRouter = new Hono<{ Bindings: Record<string, string> }>();
  * POST /api/auth/register
  */
 authRouter.post('/register', async (c) => {
+  if (!canStartBrowserSession(c)) {
+    return c.json({ success: false, error: 'Invalid session request.' }, 403);
+  }
   let body: unknown;
   try {
     body = await c.req.json();
@@ -66,21 +70,6 @@ authRouter.post('/register', async (c) => {
 
     await db.recordConsentEvents(modalConsentEvents(input.email, c.env.EDITION_SLUG || '2026', input.consents, 'self_web', evidence, result.user.id));
 
-    // SECURITY FIX #7: Set JWT in httpOnly cookie for registration too
-    const environment = (c.env.ENVIRONMENT || 'development').toLowerCase();
-    const isProduction = environment === 'production';
-
-    if (result.session?.access_token) {
-      c.header('Set-Cookie',
-        `vayuthon_session=${result.session.access_token}; ` +
-        `HttpOnly; ` +
-        `SameSite=Strict; ` +
-        `Path=/; ` +
-        `Max-Age=${7 * 24 * 60 * 60}; ` + // 7 days
-        (isProduction ? 'Secure; ' : '')
-      );
-    }
-
     return c.json(
       {
         success: true,
@@ -88,10 +77,7 @@ authRouter.post('/register', async (c) => {
           ? 'Registration successful! A confirmation email has been dispatched. Please verify your email before logging in.'
           : 'Registration successful',
         user: result.user,
-        session: {
-          access_token: result.session?.access_token,
-          expires_in: result.session?.expires_in,
-        },
+        session: signInSession(c, result.session),
         emailConfirmationRequired: Boolean(result.emailConfirmationRequired),
       },
       201
@@ -108,76 +94,68 @@ authRouter.post('/register', async (c) => {
  * Log in with existing credentials
  * POST /api/auth/login
  */
-authRouter.post('/login', async (c) => {
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+authRouter.post('/login', c => handleSignIn(c));
+
+authRouter.post('/refresh', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  if (!isBrowserSessionRequest(c)) {
+    return c.json({ success: false, error: 'Invalid session request.' }, 403);
   }
-
-  const parseResult = LoginUserInputSchema.safeParse(body);
-  if (!parseResult.success) {
-    return c.json(
-      {
-        success: false,
-        error: 'Validation failed',
-        details: parseResult.error.issues.map((e) => ({
-          field: e.path.join('.'),
-          message: e.message,
-        })),
-      },
-      400
-    );
-  }
-
-  const input = parseResult.data;
-  const db = new DatabaseService(c.env);
-
+  const authorization = c.req.header('Authorization');
+  const handle = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : undefined;
+  const token = readBrowserRefresh(c, handle);
+  if (!token) return c.json({ success: false, error: 'Sign in again.' }, 401);
   try {
-    const result = await db.signInUser({
-      email: input.email,
-      password: input.password,
-    });
-
-    // SECURITY FIX #7: Set JWT in httpOnly cookie instead of returning in response
-    // This prevents XSS attacks from stealing the token
-    const environment = (c.env.ENVIRONMENT || 'development').toLowerCase();
-    const isProduction = environment === 'production';
-
-    if (result.session?.access_token) {
-      c.header('Set-Cookie',
-        `vayuthon_session=${result.session.access_token}; ` +
-        `HttpOnly; ` +
-        `SameSite=Strict; ` +
-        `Path=/; ` +
-        `Max-Age=${7 * 24 * 60 * 60}; ` + // 7 days
-        (isProduction ? 'Secure; ' : '')
-      );
+    const result = await new DatabaseService(c.env).refreshBrowserSession(token);
+    if (!result) {
+      clearBrowserCookies(c);
+      return c.json({ success: false, error: 'Sign in again.' }, 401);
     }
-
-    // SECURITY FIX #7: Don't return access_token in JSON response
-    // Frontend will automatically send cookie with requests
     return c.json({
       success: true,
-      message: 'Authentication successful',
-      user: result.user,
-      session: {
-        access_token: result.session.access_token,
-        expires_in: result.session.expires_in,
-      },
+      userId: result.userId,
+      session: issueBrowserSession(c, result.session),
     });
-  } catch (err: any) {
-    console.warn('[AuthRoute] Login failed');
-    const msg = (err.message || '').toLowerCase();
-    if (msg.includes('email not confirmed')) {
-      return c.json({
-        success: false,
-        error: 'Your email address has not been confirmed yet. Please check your inbox for the confirmation link.',
-        code: 'EMAIL_NOT_CONFIRMED',
-      }, 401);
+  } catch {
+    return c.json({ success: false, error: 'Session renewal is temporarily unavailable.' }, 503);
+  }
+});
+
+authRouter.post('/logout', async (c) => {
+  if (!isBrowserSessionRequest(c)) {
+    return c.json({ success: false, error: 'Invalid session request.' }, 403);
+  }
+  const authorization = c.req.header('Authorization');
+  const handle = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : undefined;
+  const token = readSessionBearer(c);
+  if (isFacultySession(handle)) {
+    // Never clear a newer faculty cookie in response to a stale portal tab.
+    if (!token) return c.json({ success: true });
+    clearFacultyCookie(c);
+    try {
+      await new DatabaseService(c.env).revokeBrowserSession(token);
+      return c.json({ success: true });
+    } catch {
+      return c.json({ success: false, error: 'Session revocation is temporarily unavailable.' }, 503);
     }
-    return c.json({ success: false, error: 'Invalid email or password' }, 401);
+  }
+  const refreshToken = readBrowserRefresh(c, handle);
+  if (hasBoundBrowserSession(c) && !refreshToken && !(handle?.startsWith('cookie:') && token)) {
+    return c.json({ success: false, error: 'The browser session has changed.' }, 409);
+  }
+  clearBrowserCookies(c);
+  try {
+    const db = new DatabaseService(c.env);
+    const revoked = token && await db.revokeBrowserSession(token);
+    if (!revoked && refreshToken) {
+      const refreshed = await db.refreshBrowserSession(refreshToken);
+      if (refreshed && !await db.revokeBrowserSession(refreshed.session.access_token)) {
+        return c.json({ success: false, error: 'Session revocation could not be confirmed.' }, 503);
+      }
+    }
+    return c.json({ success: true });
+  } catch {
+    return c.json({ success: false, error: 'Session revocation is temporarily unavailable.' }, 503);
   }
 });
 
@@ -278,6 +256,7 @@ authRouter.post('/recover-password', async (c) => {
  * GET /api/auth/me
  */
 authRouter.get('/me', requireAuth(), async (c) => {
+  c.header('Cache-Control', 'no-store');
   const user = c.get('user');
   if (user.id === 'system_admin') {
     return c.json({

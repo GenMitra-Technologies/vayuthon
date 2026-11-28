@@ -1,3 +1,4 @@
+import { youtubeVideoId } from '../../../shared/youtube-stream.ts';
 import { MAX_SPOT_REGISTRATION_SURCHARGE, SPOT_SURCHARGE_AMOUNT_KEYS } from '../../../shared/registration-plans.ts';
 import { workflowEmailSettingKeys } from '../../../shared/workflow-email-settings.ts';
 import { Hono } from 'hono';
@@ -296,7 +297,11 @@ const handleUpdateEventConfig = async (c: any) => {
     filteredUpdates.live_stream_status = rawStatus;
   }
   if ('live_stream_url' in filteredUpdates) {
-    filteredUpdates.live_stream_url = filteredUpdates.live_stream_url ? String(filteredUpdates.live_stream_url).trim() : '';
+    const url = typeof filteredUpdates.live_stream_url === 'string' ? filteredUpdates.live_stream_url.trim() : '';
+    if (url && !youtubeVideoId(url)) {
+      return c.json({ success: false, error: 'Enter a valid HTTPS YouTube URL or YouTube video ID.' }, 400);
+    }
+    filteredUpdates.live_stream_url = url;
   }
   if ('live_stream_title' in filteredUpdates) {
     filteredUpdates.live_stream_title = filteredUpdates.live_stream_title ? String(filteredUpdates.live_stream_title).trim() : '';

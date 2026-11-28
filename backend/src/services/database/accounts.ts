@@ -350,6 +350,51 @@ export class AccountsService {
       : { success: true };
   }
 
+  private async isProviderSessionActive(token: string, userId: string): Promise<boolean> {
+    const client = this.connection.client;
+    if (!client) return false;
+    let sessionId: unknown;
+    try {
+      // Only use claims from a token already verified or returned by Supabase Auth.
+      const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const claims = JSON.parse(atob(payload));
+      if (claims.sub !== userId) return false;
+      sessionId = claims.session_id;
+    } catch {
+      return false;
+    }
+    if (typeof sessionId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sessionId)) {
+      return false;
+    }
+
+    const { data, error } = await client.rpc('is_auth_session_active', {
+      p_session_id: sessionId,
+      p_user_id: userId,
+    });
+    if (error || typeof data !== 'boolean') throw new Error('Unable to verify active authentication session.');
+    return data;
+  }
+
+  async refreshBrowserSession(refreshToken: string) {
+    this.connection.assertCanExecute();
+    if (!this.connection.isLive) return null;
+    const client = createClient(this.connection.supabaseUrl, this.connection.supabaseAnonKey || this.connection.serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { data, error } = await client.auth.refreshSession({ refresh_token: refreshToken });
+    if (error && (!error.status || error.status === 429 || error.status >= 500)) throw error;
+    if (error || !data.session || !data.user) return null;
+    if (!await this.isProviderSessionActive(data.session.access_token, data.user.id)) return null;
+    return { session: data.session, userId: data.user.id };
+  }
+
+  async revokeBrowserSession(accessToken: string) {
+    if (!this.connection.isLive || !this.connection.client) return false;
+    const { error } = await this.connection.client.auth.admin.signOut(accessToken, 'local');
+    if (error && (!error.status || error.status === 429 || error.status >= 500)) throw error;
+    return !error;
+  }
+
   async getUserByToken(token: string) {
     this.connection.assertCanExecute();
     if (!token) return null;
@@ -379,7 +424,7 @@ export class AccountsService {
     if (this.connection.isLive && this.connection.client) {
       const { data: { user }, error } = await this.connection.client.auth.getUser(token);
       if (error && (!error.status || error.status === 429 || error.status >= 500)) throw error;
-      if (!error && user) {
+      if (!error && user && await this.isProviderSessionActive(token, user.id)) {
         const profile = await this.getOrRestoreProfile(user);
         return {
           id: user.id,

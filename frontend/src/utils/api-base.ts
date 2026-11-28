@@ -6,7 +6,7 @@ export function resolveApiBase(override?: string): string {
   const hostname = browser?.location.hostname ?? '';
   let fallback = productionApi;
   if (hostname === 'localhost' || hostname === '127.0.0.1') {
-    fallback = 'http://localhost:8787';
+    fallback = `http://${hostname}:8787`;
   } else if (hostname.includes('staging') || hostname.endsWith('.pages.dev')) {
     fallback = stagingApi;
   }

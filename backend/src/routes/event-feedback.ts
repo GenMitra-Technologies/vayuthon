@@ -1,3 +1,4 @@
+import { readSessionBearer } from '../services/browser-session.ts';
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { DatabaseService } from "../services/supabase.ts";
@@ -40,10 +41,13 @@ eventFeedbackRouter.post(
   }),
   async (c) => {
     const db = new DatabaseService(c.env);
-    const authorization = c.req.header("Authorization");
-    const user = authorization?.startsWith("Bearer ")
-      ? await db.getUserByToken(authorization.slice(7).trim())
-      : null;
+    const token = readSessionBearer(c);
+    let user: Awaited<ReturnType<DatabaseService['getUserByToken']>> = null;
+    try {
+      if (token) user = await db.getUserByToken(token);
+    } catch {
+      return c.json({ success: false, error: 'Session verification is temporarily unavailable.' }, 503);
+    }
     if (!user) {
       return c.json({ success: false, error: "Sign in to send event feedback." }, 401);
     }

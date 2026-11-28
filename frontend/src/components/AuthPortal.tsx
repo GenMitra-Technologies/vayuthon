@@ -1,3 +1,4 @@
+import { requestBrowserSignIn } from '../utils/browser-session';
 import { resolveApiBase } from '../utils/api-base';
 import { allChoices, type ConsentChoices } from '../../../shared/consent';
 import React, { useState } from 'react';
@@ -40,7 +41,11 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
   const [consents, setConsents] = useState<ConsentChoices>({});
 
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('signout') === 'incomplete'
+      ? 'Signed out on this device, but the server couldn’t confirm revocation.'
+      : null,
+  );
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [emailNotice, setEmailNotice] = useState<{ kind: 'account-created' | 'confirmation' | 'password-reset'; email: string } | null>(null);
   const [canResendConfirm, setCanResendConfirm] = useState(false);
@@ -102,23 +107,19 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     setLoading(true);
 
     try {
-      const res = await fetch(`${apiBase}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
+      const requestedDestination = getRequestedDestination();
+      const target = requestedDestination ? new URL(requestedDestination) : null;
+      const ambassadorLogin = target?.pathname.replace(/\/$/, '') === '/ambassadors/me'
+        || (target?.pathname.replace(/\/$/, '') === '/dashboard' && target.searchParams.get('workspace') === 'ambassador');
+      const { response, data, reference } = await requestBrowserSignIn(apiBase, '/api/auth/login', {
+        email: email.trim(),
+        password,
+      }, ambassadorLogin ? 'ambassador' : 'cookie');
+      if (!response.ok || !data.success || !reference) {
         if (data.code === 'EMAIL_NOT_CONFIRMED' || (data.error && data.error.toLowerCase().includes('not confirmed'))) {
           setCanResendConfirm(true);
         }
         throw new Error(data.error || 'Failed to authenticate.');
-      }
-
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('vayuthon_token', data.session.access_token);
-        localStorage.setItem('vayuthon_user', JSON.stringify(data.user));
       }
 
       const role = data.user?.role || 'participant';
@@ -135,7 +136,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
         participant: '/dashboard',
         ambassador: '/dashboard?workspace=ambassador',
       };
-      const dest = getRequestedDestination() || roleDestinations[role] || '/dashboard#squad';
+      const dest = requestedDestination || roleDestinations[role] || '/dashboard#squad';
 
       setSuccessMsg(`Welcome back, ${data.user.fullName}! Redirecting to your dashboard...`);
       setTimeout(() => {
@@ -221,31 +222,21 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
 
     if (!modalChoices.event_processing || !modalChoices.age_18_declaration) { setErrorMsg('Consent is required.'); setLoading(false); return; }
     try {
-      const res = await fetch(`${apiBase}/api/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        body: JSON.stringify({
-          email: email.trim(),
-          password,
-          fullName: fullName.trim(),
-          phone: phone.trim(),
-          role,
-          consents: allChoices(modalChoices),
-          linkedinUrl: linkedinUrl.trim() || undefined,
-          githubUrl: githubUrl.trim() || undefined,
-        }),
+      const { response, data, reference } = await requestBrowserSignIn(apiBase, '/api/auth/register', {
+        email: email.trim(),
+        password,
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        role,
+        consents: allChoices(modalChoices),
+        linkedinUrl: linkedinUrl.trim() || undefined,
+        githubUrl: githubUrl.trim() || undefined,
       });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
+      if (!response.ok || !data.success) {
         throw new Error(data.error || 'Account registration failed.');
       }
 
-      if (data.session?.access_token) {
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('vayuthon_token', data.session.access_token);
-          localStorage.setItem('vayuthon_user', JSON.stringify(data.user));
-        }
+      if (reference) {
         setSuccessMsg(`Account created for ${data.user.fullName}! Initializing dashboard...`);
         setTimeout(() => {
           window.location.href = getRequestedDestination() || '/dashboard#squad';

@@ -1,3 +1,5 @@
+import { isAllowedOrigin } from './utils/allowed-origins.ts';
+export { isAllowedOrigin } from './utils/allowed-origins.ts';
 import { broadcastFeedRouter } from './routes/targeted-broadcasts.ts';
 import { processBroadcastEmails } from './services/targeted-broadcasts.ts';
 import { teamJoinRouter } from './routes/team-join.ts';
@@ -83,40 +85,6 @@ app.use('*', (c, next) => {
   return (uploadsArtwork ? badgeDesignLimit : standardLimit)(c, next);
 });
 
-export function isAllowedOrigin(origin: string | undefined, env: Env): boolean {
-  if (!origin) return false;
-  const cleanOrigin = origin.trim().replace(/\/+$/, '');
-
-  const allowed = new Set<string>();
-
-  if (env.PUBLIC_SITE_URL) allowed.add(env.PUBLIC_SITE_URL.trim().replace(/\/+$/, ''));
-  if (env.API_BASE_URL) allowed.add(env.API_BASE_URL.trim().replace(/\/+$/, ''));
-  if (env.ALLOWED_ORIGINS) {
-    env.ALLOWED_ORIGINS.split(',').forEach((o: string) => allowed.add(o.trim().replace(/\/+$/, '')));
-  }
-
-  // Canonical production and staging domains
-  allowed.add('https://vayuthon.genmitra.com');
-  allowed.add('https://vayuthonapi.genmitra.com');
-  allowed.add('https://vayuthon-v2-staging.pages.dev');
-
-  // Allow staging Pages preview deployments in staging
-  const environment = (env.ENVIRONMENT || 'development').toLowerCase();
-  if (environment === 'staging' && cleanOrigin.endsWith('.vayuthon-v2-staging.pages.dev')) {
-    return true;
-  }
-
-  // Allow localhost in non-production environments
-  if (environment !== 'production') {
-    allowed.add('http://localhost:4321');
-    allowed.add('http://127.0.0.1:4321');
-    allowed.add('http://localhost:3000');
-    allowed.add('http://localhost:8787');
-  }
-
-  return allowed.has(cleanOrigin);
-}
-
 // 3. Restricted CORS Origin Policy
 app.use(
   '*',
@@ -129,7 +97,7 @@ app.use(
     // Admin content toggles and delete actions use PUT/DELETE. They must be
     // listed here so browser preflight succeeds before a protected mutation.
     allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization', 'X-College-Token', 'X-Requested-With', 'x-webhook-signature', 'x-webhook-timestamp', 'x-razorpay-signature'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-College-Token', 'X-Requested-With', 'X-Vayuthon-Session', 'x-webhook-signature', 'x-webhook-timestamp', 'x-razorpay-signature'],
     credentials: true,
     maxAge: 86400, // Cache preflight for 24 hours
   })
@@ -151,6 +119,8 @@ app.use('/api/payments/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/auth/login', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/auth/refresh', rateLimiter({ limit: 20, windowSeconds: 60 }));
+app.use('/api/auth/logout', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/auth/recover-password', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/auth/forgot-password', rateLimiter({ limit: 5, windowSeconds: 60 }));
 app.use('/api/auth/resend-confirmation', rateLimiter({ limit: 5, windowSeconds: 60 }));

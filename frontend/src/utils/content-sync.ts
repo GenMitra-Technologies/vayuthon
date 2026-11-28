@@ -87,12 +87,17 @@ function showPublicAnnouncementAlert(announcements: any[]) {
   dismiss.className = 'btn-builder-white';
   dismiss.textContent = 'Dismiss alert';
   dismiss.autofocus = true;
-  dismiss.addEventListener('click', () => dialog.close());
-  actions.prepend(dismiss);
-  dialog.addEventListener('close', () => {
+  function dismissAlert() {
     sessionStorage.setItem(`vayuthon_public_alert:${alert.id}`, 'true');
-    dialog.remove();
-  }, { once: true });
+    dialog.close();
+  }
+  dismiss.addEventListener('click', dismissAlert);
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    dismissAlert();
+  });
+  actions.prepend(dismiss);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.append(title, severity, message, actions);
   document.body.append(dialog);
   dialog.showModal();
