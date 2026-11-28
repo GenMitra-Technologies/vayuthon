@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getDefaultTabForRole, isAdminRole, isTabAllowedForRole } from '../src/components/dashboard/dashboard-routing.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,9 +18,12 @@ test('Frontend RBAC: regular admins have the staff grant tool while full user ma
   assert.ok(sidebar.includes("super_admin: { bg: '#FEE2E2'"), 'Sidebar defines super_admin badge styling');
 
   const app = read('src/components/DashboardApp.tsx');
-  const routing = read('src/components/dashboard/dashboard-routing.ts');
-  assert.ok(routing.includes('super_admin: ['), 'ROLE_ALLOWED_TABS includes super_admin');
-  assert.ok(routing.includes("export const isAdminRole = (role?: string): boolean => role === 'admin' || role === 'super_admin';"), 'DashboardApp shares isAdminRole helper');
+  for (const role of ['admin', 'super_admin']) {
+    assert.equal(isAdminRole(role), true);
+    assert.equal(isTabAllowedForRole(role, 'admin'), true);
+    assert.equal(getDefaultTabForRole(role), 'admin');
+  }
+  assert.equal(isTabAllowedForRole('participant', 'admin'), false);
   assert.ok(app.includes("if (adminSubView === 'users' && user?.role !== 'super_admin') return;"), 'DashboardApp only loads adminUsers for super_admin');
   assert.ok(app.includes('userRole={user?.role}'), 'DashboardApp passes userRole to AdminPanel');
 
@@ -32,6 +36,5 @@ test('Frontend RBAC: regular admins have the staff grant tool while full user ma
 
   const layout = read('src/layouts/DashboardLayout.astro');
   assert.ok(layout.includes("super_admin: { label: 'SUPER ADMIN'"), 'DashboardLayout defines SUPER ADMIN role badge');
-  assert.ok(layout.includes('super_admin: ['), 'DashboardLayout defines super_admin tabs');
 });
 

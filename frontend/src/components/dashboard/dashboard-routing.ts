@@ -1,4 +1,4 @@
-import { isAdminSubView } from './admin-navigation';
+import { isAdminSubView } from './admin-navigation.ts';
 import type { AdminSubView, DashboardTab } from './types';
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
