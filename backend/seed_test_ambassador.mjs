@@ -1,17 +1,21 @@
 /**
  * Seed a test ambassador user on staging Supabase.
- * Run with: node seed_test_ambassador.mjs
+ * Run with TEST_AMBASSADOR_PASSWORD and the staging SUPABASE_SERVICE_ROLE_KEY set.
  */
 import { createClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = 'https://odxsdpwimjoopwvqzfog.supabase.co';
-const SERVICE_ROLE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9keHNkcHdpbWpvb3B3dnF6Zm9nIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MjA4NDY2NCwiZXhwIjoyMTA3NjYwNjY0fQ.PbHfN78WzWUFvNGvd2IVWeVkIjDW5KQyCIQmxZ6ASp0';
+const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const TEST_EMAIL    = 'testambassador@vayuthon.test';
-const TEST_PASSWORD = 'VayuthonAmb@2026!';
+const TEST_PASSWORD = process.env.TEST_AMBASSADOR_PASSWORD;
 const TEST_NAME     = 'Test Ambassador';
 const REFERRAL_CODE = 'TESTAMB2026';
 const EDITION_SLUG  = '2026';
+
+if (process.env.SUPABASE_URL !== SUPABASE_URL || !SERVICE_ROLE_KEY || !TEST_PASSWORD) {
+  throw new Error('Set SUPABASE_URL to the staging project and supply its service role key and TEST_AMBASSADOR_PASSWORD.');
+}
 
 const client = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -85,7 +89,7 @@ async function run() {
       status: 'approved',
       auth_user_id: authUserId,
       referral_code: REFERRAL_CODE,
-      terms_accepted: true,
+      terms_accepted_at: new Date().toISOString(),
       terms_version: '2026-11-09-v1',
       social_handles: {},
       created_at: new Date().toISOString(),
@@ -102,8 +106,8 @@ async function run() {
   console.log(`  Role     : ambassador`);
   console.log(`  Ref code : ${REFERRAL_CODE}`);
   console.log('─────────────────────────────────────────');
-  console.log('  Login at : https://vayuthon.genmitra.com/login');
-  console.log('  Hub at   : https://vayuthon.genmitra.com/ambassadors/me');
+  console.log('  Login at : https://vayuthon-v2-staging.pages.dev/login');
+  console.log('  Hub at   : https://vayuthon-v2-staging.pages.dev/ambassadors/me');
   console.log('─────────────────────────────────────────\n');
 }
 

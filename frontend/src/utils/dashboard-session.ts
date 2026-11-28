@@ -37,7 +37,8 @@ export function monitorDashboardSession(apiBase: string, token: string, expire: 
     const request = input instanceof Request ? input : null;
     const url = new URL(request?.url ?? String(input), window.location.href);
     const headers = new Headers(init?.headers ?? request?.headers);
-    if (url.origin === apiOrigin && url.pathname.startsWith('/api/') && url.pathname !== '/api/auth/me'
+    // Auth requests own their failure handling and may already hold the renewal lock.
+    if (url.origin === apiOrigin && url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/auth/')
       && headers.get('Authorization') === authorization) {
       const next = await verify();
       const method = (init?.method ?? request?.method ?? 'GET').toUpperCase();

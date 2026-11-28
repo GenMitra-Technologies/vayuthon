@@ -713,6 +713,24 @@ test('an expired cached session opens sign-in without loading admin records', as
   expect(await page.evaluate(() => localStorage.getItem('vayuthon_user'))).toBeNull();
 });
 
+test('a refused renewal clears the cached session and opens sign-in', async ({ page }) => {
+  let renewals = 0;
+  await page.addInitScript(() => localStorage.setItem('vayuthon_session_renewable', 'true'));
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/refresh') renewals++;
+    if (url.pathname === '/api/auth/me' || url.pathname === '/api/auth/refresh') {
+      return route.fulfill({ status: 401, json: {} });
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+
+  await page.goto(`${origin}/dashboard/?workspace=ambassador`);
+  await expect(page).toHaveURL(/\/login\/\?redirect=/);
+  expect(new URL(page.url()).searchParams.get('redirect')).toBe('/dashboard/?workspace=ambassador');
+  expect(await page.evaluate(() => localStorage.getItem('vayuthon_token'))).toBeNull();
+  expect(renewals).toBe(1);
+});
+
 test('a forbidden dashboard request signs out only when the session is expired', async ({ page }) => {
   let expired = false;
   let authChecks = 0;
