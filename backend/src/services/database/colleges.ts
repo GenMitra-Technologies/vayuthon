@@ -622,27 +622,33 @@ export class CollegesService {
     });
   }
 
+  private async findApprovedSpocCollege(coordinatorEmail: string, columns: 'id' | '*') {
+    this.connection.assertCanExecute();
+    const email = coordinatorEmail.trim().toLowerCase();
+    if (this.connection.isLive && this.connection.client) {
+      const { data } = await this.connection.client
+        .from('colleges')
+        .select(columns)
+        .eq('coordinator_email', email)
+        .eq('status', 'approved')
+        .maybeSingle();
+      return data;
+    }
+    return (mockStorage.colleges as any[]).find(
+      (college) => college.coordinator_email?.toLowerCase() === email && college.status === 'approved'
+    );
+  }
+
+  async hasApprovedSpocCollege(coordinatorEmail: string): Promise<boolean> {
+    return Boolean(await this.findApprovedSpocCollege(coordinatorEmail, 'id'));
+  }
+
   /**
    * Retrieves isolated coordinator dashboard metrics for an authenticated coordinator email.
    * Completely isolated: never exposes relative ranks, peer metrics, or comparisons.
    */
   async getCollegePrivateDashboard(coordinatorEmail: string): Promise<any> {
-    this.connection.assertCanExecute();
-    let college: any = null;
-    if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client
-        .from('colleges')
-        .select('*')
-        .eq('coordinator_email', coordinatorEmail.trim().toLowerCase())
-        .eq('status', 'approved')
-        .maybeSingle();
-      college = data;
-    } else {
-      college = (mockStorage.colleges as any[]).find(
-        (c) => c.coordinator_email?.toLowerCase() === coordinatorEmail.trim().toLowerCase() && c.status === 'approved'
-      );
-    }
-
+    const college: any = await this.findApprovedSpocCollege(coordinatorEmail, '*');
     if (!college) {
       throw new Error('No approved college is assigned to this SPOC email');
     }

@@ -1,10 +1,11 @@
 import type { Context } from 'hono';
-import { canStartBrowserSession, signInSession } from '../services/browser-session.ts';
+import { canStartBrowserSession, isBrowserSessionRequest, signInSession } from '../services/browser-session.ts';
 import { DatabaseService } from '../services/supabase.ts';
 import { LoginUserInputSchema } from '../types/index.ts';
 
 export async function handleSignIn(c: Context<{ Bindings: Record<string, string> }>, ambassadorOnly = false) {
-  const ambassadorLogin = ambassadorOnly || c.req.header('X-Vayuthon-Session') === 'ambassador';
+  const mode = c.req.header('X-Vayuthon-Session');
+  const ambassadorLogin = ambassadorOnly || mode === 'ambassador';
   const invalidCredentials = () => c.json({ success: false, error: 'Invalid email or password' }, 401);
   if (!canStartBrowserSession(c)) {
     return c.json({ success: false, error: 'Invalid session request.' }, 403);
@@ -46,11 +47,15 @@ export async function handleSignIn(c: Context<{ Bindings: Record<string, string>
       const ambassador = await db.getAmbassadorForAuthUser(result.user.id);
       if (ambassador?.status !== 'approved') return invalidCredentials();
     }
+    const facultySession = !ambassadorLogin && (
+      mode === 'faculty' || (mode === 'cookie' && isBrowserSessionRequest(c) && Boolean(result.user.email)
+        && await db.hasApprovedSpocCollege(result.user.email))
+    );
     return c.json({
       success: true,
       message: 'Authentication successful',
       user: result.user,
-      session: signInSession(c, result.session, !ambassadorLogin),
+      session: signInSession(c, result.session, facultySession),
     });
   } catch (err: any) {
     if (ambassadorLogin) return invalidCredentials();

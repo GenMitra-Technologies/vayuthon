@@ -1,3 +1,369 @@
+.container.spoc-shell {
+  max-width: 1560px;
+  padding-inline: clamp(12px, 3vw, 24px);
+}
+
+.spoc-main { container-type: inline-size; }
+
+.spoc-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+#spoc-content > .spoc-panel {
+  padding: 0;
+}
+
+.spoc-workspace .spoc-card {
+  margin: 0;
+  border: 2px solid #0b0f19;
+  box-shadow: 4px 4px 0 #0b0f19;
+}
+
+.spoc-sidebar {
+  display: grid;
+  gap: 14px;
+}
+
+.spoc-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.spoc-identity h1 {
+  margin: 0 0 4px;
+  color: #0b0f19;
+  font: 800 15px/1.25 var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.spoc-sidebar-footer {
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+
+@media (max-width: 960px) {
+  .spoc-workspace .spoc-sidebar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 10px 8px;
+    padding: 10px;
+  }
+
+  .spoc-identity { grid-column: 1 / -1; padding: 0; border: 0; }
+  .spoc-sidebar-footer { padding: 0; border: 0; }
+
+  .spoc-sidebar .dash-nav-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    overflow: visible;
+    padding: 0 2px 2px 0;
+  }
+
+  .spoc-sidebar .dashboard-nav-btn {
+    justify-content: center;
+    min-height: 44px;
+    padding: 4px;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .spoc-sidebar-footer button {
+    min-height: 44px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+}
+
+.spoc-view-header {
+  padding: 4px 0 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.spoc-view-header h2 {
+  font-size: clamp(22px, 3vw, 28px);
+  overflow-wrap: anywhere;
+}
+
+.spoc-row,
+.spoc-actions,
+.spoc-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.spoc-row { justify-content: space-between; }
+
+.spoc-logo {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.spoc-logo-placeholder {
+  display: grid;
+  place-items: center;
+  background: #0b0f19;
+  font-size: 18px;
+}
+
+.spoc-badges { gap: 4px; }
+
+.spoc-circular-toolbar p { margin: 0; }
+
+.spoc-badge {
+  display: inline-block;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: #fff1eb;
+  color: #9a3412;
+  font: 700 11px var(--font-mono);
+}
+
+.spoc-badge-success {
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.spoc-badge-indigo {
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.spoc-identity .spoc-badge { text-transform: uppercase; }
+
+.spoc-metrics,
+.spoc-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.spoc-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.spoc-grid { grid-template-columns: minmax(0, 1fr); }
+
+@container (min-width: 660px) {
+  .spoc-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .spoc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.spoc-workspace .spoc-metric { background: var(--spoc-metric-background); }
+
+.spoc-metric--green {
+  --spoc-metric-background: #ecfdf5;
+  --spoc-metric-label: #065f46;
+}
+
+.spoc-metric--indigo {
+  --spoc-metric-background: #eef2ff;
+  --spoc-metric-label: #3730a3;
+}
+
+.spoc-metric--orange {
+  --spoc-metric-background: #fff1eb;
+  --spoc-metric-label: #9a3412;
+}
+
+.spoc-metrics dt {
+  overflow-wrap: anywhere;
+  color: var(--spoc-metric-label);
+  font: 800 11px var(--font-mono);
+  text-transform: uppercase;
+}
+
+.spoc-metrics dd {
+  margin: 5px 0 0;
+  font: 800 32px var(--font-display);
+}
+
+.spoc-card-title {
+  margin: 0;
+  font: 700 16px var(--font-display);
+}
+
+.spoc-milestone-value {
+  color: #9a3412;
+  font: 700 12px var(--font-mono);
+  text-transform: uppercase;
+}
+
+.spoc-panel progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin-top: 12px;
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: #e2e8f0;
+  accent-color: var(--brand-orange);
+}
+
+.spoc-panel progress::-webkit-progress-bar {
+  background: #e2e8f0;
+}
+
+.spoc-panel progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--brand-orange);
+}
+
+.spoc-panel progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--brand-orange);
+}
+
+.spoc-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+.spoc-list > * {
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #f8fafc;
+}
+
+.spoc-list .spoc-leading-award {
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+
+.spoc-leading-award .spoc-badge {
+  background: #fde68a;
+  color: #78350f;
+}
+
+.spoc-list dd { margin: 0; }
+
+.spoc-action {
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.spoc-action:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.spoc-roster-toolbar,
+.spoc-roster-filter {
+  font-size: 13px;
+}
+
+.spoc-roster-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spoc-main .spoc-roster-filter input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--brand-orange);
+}
+
+.faculty-roster > * + * { margin-top: 12px; }
+
+.faculty-roster tbody th {
+  background: #fff;
+  color: #0b0f19;
+  font: 700 13px var(--font-body);
+  text-transform: none;
+  vertical-align: top;
+  border-color: #e2e8f0;
+}
+
+.spoc-empty {
+  padding: 16px;
+  margin: 0;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 13px;
+}
+
+.spoc-template {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.spoc-template textarea {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fff;
+  color: #0b0f19;
+}
+
+.spoc-template textarea {
+  min-height: 120px;
+  resize: vertical;
+  font: 13px/1.5 var(--font-mono);
+}
+
+.spoc-signin-page {
+  max-width: 1080px;
+  margin-inline: auto;
+  padding-bottom: 32px;
+}
+
+.spoc-signin-header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.spoc-signin-header h1 {
+  margin: 0 0 10px;
+  color: #0b0f19;
+  font: 800 clamp(26px, 4.5vw, 40px) var(--font-display);
+  letter-spacing: -.02em;
+}
+
+.spoc-signin-header p {
+  max-width: 640px;
+  margin: 0 auto;
+  color: #64748b;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
 .spoc-signin {
   display: grid;
   padding: 0;
@@ -47,4 +413,40 @@
   .spoc-signin-card { order: 1; }
   .spoc-signin-benefits { margin: 20px 0; gap: 12px; }
   .spoc-signin h2 { font-size: 24px; }
+}
+
+.spoc-error {
+  padding: 10px 12px;
+  margin: 0;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 13px;
+}
+
+.spoc-print-heading { display: none; }
+
+@media print {
+  body:has(.faculty-roster) :is(.app-header, .app-footer, .dot-pattern, .spoc-sidebar, .roster-export-actions, .spoc-roster-filter) {
+    display: none !important;
+  }
+
+  body:has(.faculty-roster) :is(.dashboard-main, .dashboard-workspace-section, .spoc-shell, .spoc-workspace, .spoc-main) {
+    display: block;
+    padding: 0;
+    margin: 0;
+  }
+
+  .spoc-workspace .faculty-roster {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .faculty-roster .dashboard-table-scroll { overflow: visible; border: 0; }
+  .faculty-roster .dashboard-table { min-width: 0 !important; }
+  .faculty-roster .dashboard-table :is(th, td) { padding: 6px; }
+  .faculty-roster tr { break-inside: avoid; }
+  .spoc-print-heading { display: block; margin: 3px 0; }
 }

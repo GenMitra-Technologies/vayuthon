@@ -1,4 +1,4 @@
-import { requestBrowserSignIn } from '../utils/browser-session';
+import { isFacultySessionReference, requestBrowserSignIn } from '../utils/browser-session';
 import { resolveApiBase } from '../utils/api-base';
 import { allChoices, type ConsentChoices } from '../../../shared/consent';
 import React, { useState } from 'react';
@@ -136,7 +136,9 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
         participant: '/dashboard',
         ambassador: '/dashboard?workspace=ambassador',
       };
-      const dest = requestedDestination || roleDestinations[role] || '/dashboard#squad';
+      const dest = isFacultySessionReference(reference)
+        ? '/college-portal/'
+        : requestedDestination || roleDestinations[role] || '/dashboard#squad';
 
       setSuccessMsg(`Welcome back, ${data.user.fullName}! Redirecting to your dashboard...`);
       setTimeout(() => {

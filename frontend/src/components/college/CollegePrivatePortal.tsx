@@ -1,38 +1,92 @@
-import { requestBrowserSignIn } from '../../utils/browser-session';
+import { clearFacultySessionReference, isFacultySessionReference, readFacultySessionReference, requestBrowserSignIn } from '../../utils/browser-session';
 import { resolveApiBase } from '../../utils/api-base';
-import React, { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import DashboardLoader from '../dashboard/DashboardLoader';
+import DashboardTable from '../dashboard/DashboardTable';
+import { useDashboardHash } from '../dashboard/use-dashboard-hash';
+import '../dashboard/dashboard.css';
 import './college-portal.css';
+
+const portalViews = [
+  { hash: '#spoc-overview', label: 'Overview' },
+  { hash: '#spoc-roster', label: 'Student Roster' },
+  { hash: '#spoc-circular', label: 'Circular Kit' },
+] as const;
+
+interface RosterStudent {
+  name: string;
+  degree: string;
+  graduationYear: string | number;
+  teamId: string;
+  verificationStatus: string;
+  attendanceConfirmed: boolean;
+}
+
+interface PortalData {
+  college: {
+    name: string;
+    logoUrl: string | null;
+    partnerStatus: string;
+    coordinatorName: string | null;
+    principalName: string | null;
+    circularIssued: boolean;
+  };
+  metrics: {
+    verifiedParticipants: number;
+    registeredTeams: number;
+    ideaSubmissions: number;
+    confirmedAttendances: number;
+    milestoneTarget: number;
+    milestoneProgressPercent: number;
+  };
+  roster: RosterStudent[];
+  themeBreakdown: Record<string, number>;
+  leadingAwards: { categoryId: string; categoryName: string; description: string }[];
+  publishedAwards: { categoryId: string; categoryName: string; note?: string | null }[];
+  circularKit: { circular_draft: string; whatsapp_message: string };
+}
+
+function portalSignInError(error: unknown) {
+  return error instanceof Error && error.name === 'Error'
+    ? error.message
+    : 'Failed to connect to SPOC portal server.';
+}
 
 export default function CollegePrivatePortal() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [activeToken, setActiveToken] = useState<string | null>(null);
-  const [portalData, setPortalData] = useState<any | null>(null);
+  const [portalData, setPortalData] = useState<PortalData | null>(null);
+  const [circularError, setCircularError] = useState<string | null>(null);
   const [pendingAttendanceOnly, setPendingAttendanceOnly] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [restoring, setRestoring] = useState(() => Boolean(readFacultySessionReference()));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
+  const hash = useDashboardHash();
+  const activeView = portalViews.find(view => view.hash === hash) ?? portalViews[0];
   const apiBase = resolveApiBase();
 
   useEffect(() => {
-    if (!activeToken) return;
+    const reference = activeToken;
+    if (!reference) return;
     const controller = new AbortController();
-    async function verify() {
+    const verify = async () => {
       if (document.visibilityState !== 'visible') return;
       try {
         const response = await fetch(`${apiBase}/api/auth/me`, {
-          headers: { Authorization: `Bearer ${activeToken}` },
+          headers: { Authorization: `Bearer ${reference}` },
           cache: 'no-store',
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
         });
         if (!controller.signal.aborted && response.status === 401) {
-          clearPortalAccess('Your SPOC session expired. Sign in again.');
+          clearPortalAccess(reference, 'Your SPOC session expired. Sign in again.');
         }
       } catch {}
-    }
+    };
     document.addEventListener('visibilitychange', verify);
     const interval = window.setInterval(verify, 60000);
     return () => {
@@ -42,25 +96,39 @@ export default function CollegePrivatePortal() {
     };
   }, [activeToken, apiBase]);
 
-  const loadPortal = async (token: string) => {
-    if (!token.trim()) return;
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetch(`${apiBase}/api/colleges/portal`, { headers: { Authorization: `Bearer ${token.trim()}` } });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setPortalData(data);
-        setActiveToken(token.trim());
-      } else {
-        setErrorMsg(data.error || 'Access denied. Check that your SPOC email has been approved.');
-      }
-    } catch (err: any) {
-      setErrorMsg('Failed to connect to SPOC portal server.');
-    } finally {
-      setLoading(false);
+  const loadPortal = useCallback(async (reference: string, signal?: AbortSignal) => {
+    const response = await fetch(`${apiBase}/api/colleges/portal`, {
+      headers: { Authorization: `Bearer ${reference}` },
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
+    });
+    if (signal?.aborted) return;
+    if (response.status === 401 || response.status === 403) clearFacultySessionReference(reference);
+    if (response.status === 401) throw new Error('Your SPOC session expired. Sign in again.');
+    const data = await response.json();
+    if (signal?.aborted) return;
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Access denied. Check that your SPOC email has been approved.');
     }
-  };
+    setPortalData(data);
+    setActiveToken(reference);
+  }, [apiBase]);
+
+  useEffect(() => {
+    const reference = readFacultySessionReference();
+    if (!reference) {
+      setRestoring(false);
+      return;
+    }
+    const controller = new AbortController();
+    void loadPortal(reference, controller.signal)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setErrorMsg(portalSignInError(error));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRestoring(false);
+      });
+    return () => controller.abort();
+  }, [loadPortal]);
 
   const signIn = async () => {
     setLoading(true);
@@ -70,16 +138,19 @@ export default function CollegePrivatePortal() {
         email: email.trim().toLowerCase(),
         password,
       }, 'faculty');
-      if (!response.ok || !data.success || !reference) throw new Error(data.error || 'Sign in failed');
+      if (!response.ok || !data.success || !reference || !isFacultySessionReference(reference)) {
+        throw new Error(data.error || 'Sign in failed');
+      }
       setPassword('');
       await loadPortal(reference);
-    } catch (error: any) { setErrorMsg(error.message || 'Sign in failed'); }
+    } catch (error) { setErrorMsg(portalSignInError(error)); }
     finally { setLoading(false); }
   };
 
   const exportCsv = () => {
+    if (!portalData) return;
     const rows = [['Student', 'Degree', 'Graduation year', 'Team', 'Verification', 'Attendance'],
-      ...portalData.roster.map((p: any) => [p.name, p.degree, p.graduationYear, p.teamId, p.verificationStatus, p.attendanceConfirmed ? 'Confirmed' : 'Pending'])];
+      ...portalData.roster.map(p => [p.name, p.degree, p.graduationYear, p.teamId, p.verificationStatus, p.attendanceConfirmed ? 'Confirmed' : 'Pending'])];
     const csv = rows.map(row => row.map((value: unknown) => {
       let cell = String(value ?? '');
       if (/^[\s]*[=+@-]/.test(cell)) cell = "'" + cell;
@@ -90,17 +161,20 @@ export default function CollegePrivatePortal() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  function clearPortalAccess(message: string | null = null) {
+  function clearPortalAccess(reference: string, message: string | null = null) {
+    clearFacultySessionReference(reference);
     setPortalData(null);
     setActiveToken(null);
     setPendingAttendanceOnly(false);
+    setCircularError(null);
+    setCopyStatus(null);
     setErrorMsg(message);
   }
 
   async function signOut() {
     const accessToken = activeToken;
-    clearPortalAccess();
     if (!accessToken) return;
+    clearPortalAccess(accessToken);
     await fetch(`${apiBase}/api/auth/logout`, {
       method: 'POST',
       credentials: 'include',
@@ -112,6 +186,7 @@ export default function CollegePrivatePortal() {
   const handleToggleCircular = async () => {
     if (!activeToken || !portalData) return;
     setUpdatingStatus(true);
+    setCircularError(null);
     try {
       const current = Boolean(portalData.college?.circularIssued);
       const res = await fetch(`${apiBase}/api/colleges/portal/status`, {
@@ -120,21 +195,17 @@ export default function CollegePrivatePortal() {
         body: JSON.stringify({ circularIssued: !current }),
       });
       if (res.status === 401) {
-        clearPortalAccess('Your SPOC session expired. Sign in again.');
+        clearPortalAccess(activeToken, 'Your SPOC session expired. Sign in again.');
         return;
       }
       const data = await res.json();
-      if (res.ok && data.success) {
-        setPortalData((prev: any) => ({
-          ...prev,
-          college: {
-            ...prev.college,
-            circularIssued: !current,
-          },
-        }));
-      }
-    } catch (err) {
-      console.error(err);
+      if (!res.ok || !data.success) throw new Error(data.error || 'Could not update circular status.');
+      setPortalData(previous => previous && ({
+        ...previous,
+        college: { ...previous.college, circularIssued: !current },
+      }));
+    } catch (error) {
+      setCircularError(error instanceof Error ? error.message : 'Could not update circular status.');
     } finally {
       setUpdatingStatus(false);
     }
@@ -150,34 +221,17 @@ export default function CollegePrivatePortal() {
     }
   };
 
-  return (
-    <div className="faculty-portal" style={{ maxWidth: '1080px', margin: '0 auto', padding: '36px 16px 80px' }}>
-      <style>{`@media print {
-        body * { visibility: hidden; }
-        .faculty-roster, .faculty-roster * { visibility: visible; }
-        .faculty-roster { position: absolute; left: 0; top: 0; width: 100%; border: 0 !important; }
-        .roster-export-actions { display: none !important; }
-        .faculty-roster tr { break-inside: avoid; }
-        .faculty-roster th, .faculty-roster td { padding: 6px; border-bottom: 1px solid #ddd; }
-      }`}</style>
-      {/* Header */}
-      <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: '#EEF2FF', border: '1.5px solid #C7D2FE', padding: '4px 14px', borderRadius: '9999px', marginBottom: '12px' }}>
-          <span style={{ fontSize: '13px' }}>🔐</span>
-          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#4338CA', letterSpacing: '0.05em' }}>
-            INSTITUTION SPOC PORTAL
-          </span>
-        </div>
-        <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(26px, 4.5vw, 40px)', fontWeight: 800, color: '#0B0F19', margin: '0 0 10px', letterSpacing: '-0.02em' }}>
-          {portalData ? 'Campus Innovation Dashboard' : 'Institution SPOC Portal'}
-        </h1>
-        <p style={{ color: '#64748B', fontSize: '15px', maxWidth: '640px', margin: '0 auto', lineHeight: 1.55 }}>
-          Private, isolated institutional analytics and circular kit for authorized Institution SPOCs of <strong>VAYUTHON 2026</strong>.
-        </p>
-        {portalData && <button type="button" className="btn-builder-white" onClick={signOut}>Sign out of SPOC portal</button>}
-      </div>
+  if (restoring) return <DashboardLoader>Opening your workspace…</DashboardLoader>;
 
-      {!portalData && (
+  if (!portalData) {
+    return (
+      <div className="spoc-signin-page">
+        <header className="spoc-signin-header">
+          <h1>Institution SPOC Portal</h1>
+          <p>
+            Private, isolated institutional analytics and circular kit for authorized Institution SPOCs of <strong>VAYUTHON 2026</strong>.
+          </p>
+        </header>
         <section className="spoc-signin" aria-label="Institution SPOC access">
           <div className="spoc-signin-intro">
             <span className="spoc-signin-eyebrow">// YOUR CAMPUS, CONNECTED</span>
@@ -195,7 +249,7 @@ export default function CollegePrivatePortal() {
             <span className="spoc-signin-eyebrow">// INSTITUTION ACCESS</span>
             <h2>Sign in as SPOC</h2>
             <p id="spoc-signin-help">Use your registered Institution SPOC email.</p>
-            <form onSubmit={(event) => { event.preventDefault(); signIn(); }} aria-describedby="spoc-signin-help" aria-busy={loading}>
+            <form onSubmit={(event) => { event.preventDefault(); void signIn(); }} aria-describedby="spoc-signin-help" aria-busy={loading}>
               <div className="spoc-signin-field">
                 <label htmlFor="spoc-email">SPOC email <span aria-hidden="true">*</span></label>
                 <input id="spoc-email" type="email" maxLength={150} autoComplete="username"
@@ -228,401 +282,189 @@ export default function CollegePrivatePortal() {
             </div>
           </div>
         </section>
-      )}
+      </div>
+    );
+  }
 
-      {/* Dashboard View */}
-      {portalData && portalData.college && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          <section className="faculty-roster" style={{ background: '#fff', padding: '20px', border: '2px solid #0B0F19', borderRadius: '12px' }}>
-            <h2>Student Roster — {portalData.college.name}</h2>
-            <p>Confirmed students who consented to college sharing. Minors are excluded.</p>
-            {portalData.roster?.length > 0 && (
-              <p><strong>{portalData.roster.length} students</strong> · {portalData.roster.filter((student: any) => !student.attendanceConfirmed).length} awaiting attendance confirmation</p>
-            )}
-            <div className="roster-export-actions" style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
-              <button onClick={exportCsv} disabled={!portalData.roster?.length}>Export CSV</button>
-              <button onClick={() => window.print()} disabled={!portalData.roster?.length}>Print / Save PDF</button>
-            </div>
-            {!!portalData.roster?.length && (
-              <label style={{ display: 'block', marginBottom: 12 }}>
-                <input type="checkbox" checked={pendingAttendanceOnly} onChange={event => setPendingAttendanceOnly(event.target.checked)} />
-                {' '}Show students awaiting attendance confirmation
-              </label>
-            )}
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', textAlign: 'left' }}>
-                <thead><tr>{['Student', 'Degree', 'Graduation', 'Team', 'Verification', 'Attendance'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-                <tbody>{portalData.roster?.filter((student: any) => !pendingAttendanceOnly || !student.attendanceConfirmed).map((p: any, i: number) => <tr key={i}>
-                  <td>{p.name}</td><td>{p.degree || '—'}</td><td>{p.graduationYear || '—'}</td><td>{p.teamId}</td><td>{p.verificationStatus}</td><td>{p.attendanceConfirmed ? 'Confirmed' : 'Pending'}</td>
-                </tr>)}</tbody>
-              </table>
-            </div>
-            {pendingAttendanceOnly && portalData.roster?.length > 0 && portalData.roster.every((student: any) => student.attendanceConfirmed) && (
-              <p>Attendance is confirmed for everyone on this roster.</p>
-            )}
-            {!portalData.roster?.length && <p>No students are currently eligible for college sharing.</p>}
-          </section>
-          {/* Top College Profile Bar */}
-          <div
-            style={{
-              background: '#FFFFFF',
-              border: '2px solid #0B0F19',
-              borderRadius: '16px',
-              padding: '24px',
-              boxShadow: '6px 6px 0 #0B0F19',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '20px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              {portalData.college.logo_url ? (
-                <img
-                  src={portalData.college.logo_url}
-                  alt={portalData.college.name}
-                  style={{
-                    width: '64px',
-                    height: '64px',
-                    objectFit: 'contain',
-                    background: '#FFFFFF',
-                    borderRadius: '10px',
-                    border: '1.5px solid #CBD5E1',
-                    padding: '4px',
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: '64px',
-                    height: '64px',
-                    borderRadius: '10px',
-                    background: '#0B0F19',
-                    color: '#FFFFFF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '28px',
-                    fontWeight: 800,
-                  }}
-                >
-                  🏛️
-                </div>
-              )}
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <span
-                    style={{
-                      fontFamily: "'JetBrains Mono', monospace",
-                      fontSize: '10px',
-                      fontWeight: 800,
-                      color: '#059669',
-                      background: '#ECFDF5',
-                      padding: '2px 8px',
-                      borderRadius: '4px',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    PARTNER STATUS: {portalData.college.partner_status?.toUpperCase() || 'CONFIRMED'}
-                  </span>
-                  {portalData.college.circularIssued && (
-                    <span
-                      style={{
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontSize: '10px',
-                        fontWeight: 800,
-                        color: '#4338CA',
-                        background: '#EEF2FF',
-                        padding: '2px 8px',
-                        borderRadius: '4px',
-                      }}
-                    >
-                      ✓ OD CIRCULAR ISSUED
-                    </span>
-                  )}
-                </div>
-                <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#0B0F19', margin: '0 0 4px' }}>
-                  {portalData.college.name}
-                </h2>
-                <div style={{ fontSize: '13px', color: '#64748B' }}>
-                  SPOC: <strong>{portalData.college.coordinatorName || 'Institution SPOC'}</strong> &bull; Principal: <strong>{portalData.college.principalName || 'Principal'}</strong>
-                </div>
-              </div>
-            </div>
+  const { college, metrics, roster, themeBreakdown, leadingAwards, publishedAwards, circularKit } = portalData;
+  const pendingCount = roster.filter(student => !student.attendanceConfirmed).length;
+  const visibleRoster = pendingAttendanceOnly ? roster.filter(student => !student.attendanceConfirmed) : roster;
 
-            <button
-              type="button"
-              onClick={() => {
-                setPortalData(null);
-                setActiveToken(null);
-              }}
-              style={{
-                background: '#F1F5F9',
-                border: '1px solid #CBD5E1',
-                padding: '6px 12px',
-                borderRadius: '6px',
-                fontSize: '11.5px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                color: '#475569',
-              }}
-            >
-              Sign Out
-            </button>
-          </div>
-
-          {/* Key Metrics Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-            <div style={{ background: '#ECFDF5', border: '2px solid #0B0F19', borderRadius: '12px', padding: '18px', boxShadow: '4px 4px 0 #0B0F19' }}>
-              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#065F46', textTransform: 'uppercase', fontFamily: "'JetBrains Mono', monospace" }}>
-                VERIFIED BUILDERS
-              </div>
-              <div style={{ fontSize: '32px', fontWeight: 900, color: '#0B0F19', margin: '6px 0 2px' }}>
-                {portalData.metrics?.verified_builders || 0}
-              </div>
-              <div style={{ fontSize: '12px', color: '#047857' }}>Individually verified via OTP</div>
-            </div>
-
-            <div style={{ background: '#EEF2FF', border: '2px solid #0B0F19', borderRadius: '12px', padding: '18px', boxShadow: '4px 4px 0 #0B0F19' }}>
-              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#3730A3', textTransform: 'uppercase', fontFamily: "'JetBrains Mono', monospace" }}>
-                INNOVATION SQUADS
-              </div>
-              <div style={{ fontSize: '32px', fontWeight: 900, color: '#0B0F19', margin: '6px 0 2px' }}>
-                {portalData.metrics?.total_teams || 0}
-              </div>
-              <div style={{ fontSize: '12px', color: '#4338CA' }}>Active hacker teams registered</div>
-            </div>
-
-            <div style={{ background: '#FFF1EB', border: '2px solid #0B0F19', borderRadius: '12px', padding: '18px', boxShadow: '4px 4px 0 #0B0F19' }}>
-              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#9A3412', textTransform: 'uppercase', fontFamily: "'JetBrains Mono', monospace" }}>
-                INSTITUTIONAL POINTS
-              </div>
-              <div style={{ fontSize: '32px', fontWeight: 900, color: '#0B0F19', margin: '6px 0 2px' }}>
-                {portalData.metrics?.score || 0}
-              </div>
-              <div style={{ fontSize: '12px', color: '#C2410C' }}>Points toward institutional awards</div>
-            </div>
-          </div>
-
-          {/* Milestone Target Card */}
-          <div
-            style={{
-              background: '#FFFFFF',
-              border: '2px solid #0B0F19',
-              borderRadius: '14px',
-              padding: '22px 24px',
-              boxShadow: '4px 4px 0 #0B0F19',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-              <div>
-                <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
-                  🎯 Campus Milestone Target: {portalData.metrics?.verified_builders || 0} / {portalData.college.milestone_target || 25} Verified Builders
-                </h3>
-                <div style={{ fontSize: '12.5px', color: '#64748B', marginTop: '2px' }}>
-                  Achieving your milestone ensures your college receives the Official Partner Plaque at the Grand Finale.
-                </div>
-              </div>
-              <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '12px', fontWeight: 800, color: '#FF5500' }}>
-                {portalData.metrics?.milestone_progress_pct || 0}% ACHIEVED
-              </span>
-            </div>
-            <div style={{ width: '100%', height: '14px', background: '#F1F5F9', borderRadius: '9999px', overflow: 'hidden', border: '1px solid #CBD5E1' }}>
-              <div
-                style={{
-                  width: `${Math.min(100, portalData.metrics?.milestone_progress_pct || 0)}%`,
-                  height: '100%',
-                  background: 'linear-gradient(90deg, #FF5500 0%, #EA580C 100%)',
-                  borderRadius: '9999px',
-                  transition: 'width 0.5s ease',
-                }}
-              ></div>
-            </div>
-          </div>
-
-          {/* Theme Distribution & Eligible Awards Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
-            {/* Theme Breakdown */}
-            <div
-              style={{
-                background: '#FFFFFF',
-                border: '2px solid #0B0F19',
-                borderRadius: '14px',
-                padding: '22px',
-                boxShadow: '4px 4px 0 #0B0F19',
-              }}
-            >
-              <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0B0F19', margin: '0 0 14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>💡</span> Registered Themes Distribution
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {Object.entries(portalData.theme_breakdown || {}).length === 0 ? (
-                  <div style={{ color: '#64748B', fontSize: '13px' }}>No registrations recorded yet.</div>
-                ) : (
-                  Object.entries(portalData.theme_breakdown || {}).map(([theme, count]) => (
-                    <div key={theme} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: '#F8FAFC', borderRadius: '6px', fontSize: '13px' }}>
-                      <span style={{ color: '#334155', fontWeight: 600 }}>{theme}</span>
-                      <strong style={{ color: '#0B0F19', fontFamily: "'JetBrains Mono', monospace" }}>{count as number}</strong>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            {/* Eligible Awards */}
-            <div
-              style={{
-                background: '#FFFFFF',
-                border: '2px solid #0B0F19',
-                borderRadius: '14px',
-                padding: '22px',
-                boxShadow: '4px 4px 0 #0B0F19',
-              }}
-            >
-              <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0B0F19', margin: '0 0 14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>🏆</span> Eligible Award Accolades
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {portalData.eligible_awards && portalData.eligible_awards.length > 0 ? (
-                  portalData.eligible_awards.map((aw: any, idx: number) => (
-                    <div key={idx} style={{ background: aw.status === 'leading' ? '#FEF3C7' : '#F8FAFC', border: `1.5px solid ${aw.status === 'leading' ? '#F59E0B' : '#E2E8F0'}`, borderRadius: '8px', padding: '12px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                        <strong style={{ fontSize: '13.5px', color: '#0B0F19' }}>{aw.name}</strong>
-                        <span style={{ fontSize: '10px', fontWeight: 800, color: aw.status === 'leading' ? '#92400E' : '#475569', background: aw.status === 'leading' ? '#FDE68A' : '#E2E8F0', padding: '2px 6px', borderRadius: '4px', textTransform: 'uppercase' }}>
-                          {aw.status === 'leading' ? '★ CURRENT LEADER' : 'ELIGIBLE'}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: '12px', color: '#475569' }}>{aw.description}</div>
-                    </div>
-                  ))
-                ) : (
-                  <div style={{ color: '#64748B', fontSize: '13px' }}>
-                    Institutional awards will calculate automatically as students verify registrations.
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Circular & Promotional Kit Section */}
-          <div
-            style={{
-              background: '#FFFFFF',
-              border: '2px solid #0B0F19',
-              borderRadius: '16px',
-              padding: '26px',
-              boxShadow: '6px 6px 0 #0B0F19',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
-              <div>
-                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#FF5500', textTransform: 'uppercase' }}>
-                  // INSTITUTIONAL ACTION KIT
-                </span>
-                <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: '4px 0 4px' }}>
-                  Official On-Duty (OD) Circular & Campus Kit
-                </h3>
-                <p style={{ margin: 0, fontSize: '13.5px', color: '#64748B' }}>
-                  Printable circular draft for institutional approval, WhatsApp announcement broadcasts, and student notice board templates.
-                </p>
-              </div>
-
-              {/* Status Toggle Button */}
-              <button
-                type="button"
-                onClick={handleToggleCircular}
-                disabled={updatingStatus}
-                style={{
-                  background: portalData.college.circularIssued ? '#ECFDF5' : '#FFF1EB',
-                  border: `2px solid ${portalData.college.circularIssued ? '#059669' : '#FF5500'}`,
-                  borderRadius: '8px',
-                  padding: '10px 16px',
-                  fontWeight: 800,
-                  fontSize: '12.5px',
-                  color: portalData.college.circularIssued ? '#065F46' : '#9A3412',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                <span>{portalData.college.circularIssued ? '✓' : '📢'}</span>
-                <span>
-                  {portalData.college.circularIssued ? 'Circular Marked as Released' : 'Mark Circular as Released'}
-                </span>
-              </button>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
-              {/* Circular Draft */}
-              <div style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '10px', padding: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-                  <div>
-                    <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0B0F19', margin: 0 }}>
-                      📜 OD Circular Draft — Review Before Issuing
-                    </h4>
-                    <span style={{ fontSize: '11px', color: '#64748B' }}>
-                      Customized institutional approval draft for your campus leadership
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                    <a
-                      href={`data:text/plain;charset=utf-8,${encodeURIComponent(portalData.circularKit?.circular_draft || '')}`}
-                      download="vayuthon-od-circular-draft.txt"
-                      className="btn-builder-white"
-                      style={{
-                        padding: '4px 10px',
-                        fontSize: '11px',
-                        textDecoration: 'none',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        fontWeight: 700,
-                      }}
-                    >
-                      📥 Download Draft
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => copyToClipboard(portalData.circularKit?.circular_draft || '', 'circular')}
-                      style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
-                    >
-                      {copyStatus === 'circular' ? '✓ Copied' : '📋 Copy Draft'}
-                    </button>
-                  </div>
-                </div>
-                <textarea
-                  readOnly
-                  rows={8}
-                  value={portalData.circularKit?.circular_draft || ''}
-                  style={{ width: '100%', fontSize: '12px', fontFamily: 'monospace', padding: '10px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#334155' }}
-                />
-              </div>
-
-              {/* WhatsApp Broadcast */}
-              <div style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '10px', padding: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <strong style={{ fontSize: '13px', color: '#0B0F19' }}>💬 WhatsApp Broadcast Message:</strong>
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(portalData.circularKit?.whatsapp_message || '', 'whatsapp')}
-                    style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
-                  >
-                    {copyStatus === 'whatsapp' ? '✓ Copied' : '📋 Copy Message'}
-                  </button>
-                </div>
-                <textarea
-                  readOnly
-                  rows={8}
-                  value={portalData.circularKit?.whatsapp_message || ''}
-                  style={{ width: '100%', fontSize: '12px', fontFamily: 'monospace', padding: '10px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#334155' }}
-                />
-              </div>
+  return (
+    <div className="dash-container spoc-workspace">
+      <aside className="dash-sidebar spoc-sidebar">
+        <div className="spoc-identity">
+          {college.logoUrl
+            ? <img className="spoc-logo" src={college.logoUrl} alt="" />
+            : <div className="spoc-logo spoc-logo-placeholder" aria-hidden="true">🏛️</div>}
+          <div>
+            <h1>{college.name}</h1>
+            <div className="spoc-badges">
+              <span className="spoc-badge spoc-badge-success">{college.partnerStatus}</span>
+              {college.circularIssued && <span className="spoc-badge spoc-badge-indigo">OD circular issued</span>}
             </div>
           </div>
         </div>
-      )}
+        <nav className="dash-nav-list" aria-label="Institution dashboard">
+          {portalViews.map(view => (
+            <button key={view.hash} type="button"
+              className={`dashboard-nav-btn${activeView === view ? ' active' : ''}`}
+              aria-current={activeView === view ? 'page' : undefined}
+              aria-controls="spoc-content"
+              onClick={() => { window.location.hash = view.hash; }}>
+              {view.label}
+            </button>
+          ))}
+        </nav>
+        <div className="spoc-sidebar-footer">
+          <button type="button" className="dash-logout-btn" onClick={signOut}>Sign out</button>
+        </div>
+      </aside>
+
+      <div className="dash-main-area spoc-main">
+        <div id="spoc-content">
+          {activeView.hash === '#spoc-overview' && (
+            <section className="spoc-panel" aria-labelledby="spoc-overview-title">
+              <header className="spoc-view-header">
+                <h2 id="spoc-overview-title" className="dash-panel-title">Overview</h2>
+                {(college.coordinatorName || college.principalName) && (
+                  <p className="dash-subtitle">
+                    {college.coordinatorName && <span>SPOC: {college.coordinatorName}</span>}
+                    {college.coordinatorName && college.principalName && ' · '}
+                    {college.principalName && <span>Principal: {college.principalName}</span>}
+                  </p>
+                )}
+              </header>
+              <dl className="spoc-metrics">
+                {[
+                  ['Verified builders', metrics.verifiedParticipants, 'green'],
+                  ['Innovation squads', metrics.registeredTeams, 'indigo'],
+                  ['Idea submissions', metrics.ideaSubmissions, 'orange'],
+                  ['Confirmed attendances', metrics.confirmedAttendances, 'green'],
+                ].map(([label, value, tone]) => <div className={`dash-card spoc-card spoc-metric spoc-metric--${tone}`} key={label}>
+                  <dt>{label}</dt><dd>{value}</dd>
+                </div>)}
+              </dl>
+              <section className="dash-card spoc-card">
+                <div className="spoc-row">
+                  <h3 className="spoc-card-title" id="spoc-milestone">Campus milestone</h3>
+                  <strong className="spoc-milestone-value">{metrics.milestoneProgressPercent}% achieved</strong>
+                </div>
+                <p className="dash-subtitle">{metrics.verifiedParticipants} of {metrics.milestoneTarget} verified participants</p>
+                <progress aria-labelledby="spoc-milestone" value={metrics.milestoneProgressPercent} max={100} />
+              </section>
+              <div className="spoc-grid">
+                <section className="dash-card spoc-card">
+                  <h3 className="spoc-card-title">Registered themes</h3>
+                  {Object.keys(themeBreakdown).length ? (
+                    <dl className="spoc-list">
+                      {Object.entries(themeBreakdown).map(([theme, count]) => <div className="spoc-row" key={theme}>
+                        <dt>{theme}</dt><dd><strong>{count}</strong></dd>
+                      </div>)}
+                    </dl>
+                  ) : <p className="dash-subtitle">No registrations recorded yet.</p>}
+                </section>
+                <section className="dash-card spoc-card">
+                  <h3 className="spoc-card-title">Institutional awards</h3>
+                  {!leadingAwards.length && !publishedAwards.length && <p className="dash-subtitle">No awards to display yet.</p>}
+                  {(leadingAwards.length > 0 || publishedAwards.length > 0) && <ul className="spoc-list">
+                    {publishedAwards.map(award => <li key={`published-${award.categoryId}`}>
+                      <div className="spoc-row"><strong>{award.categoryName}</strong><span className="spoc-badge spoc-badge-success">Awarded</span></div>
+                      {award.note && <p className="dash-subtitle">{award.note}</p>}
+                    </li>)}
+                    {leadingAwards.map(award => <li className="spoc-leading-award" key={`leading-${award.categoryId}`}>
+                      <div className="spoc-row"><strong>{award.categoryName}</strong><span className="spoc-badge">Current leader</span></div>
+                      <p className="dash-subtitle">{award.description}</p>
+                    </li>)}
+                  </ul>}
+                </section>
+              </div>
+            </section>
+          )}
+
+          {activeView.hash === '#spoc-roster' && (
+            <section className="spoc-panel" aria-labelledby="spoc-roster-title">
+              <header className="spoc-view-header">
+                <h2 id="spoc-roster-title" className="dash-panel-title">Student Roster</h2>
+                <p className="spoc-print-heading">{college.name}</p>
+                <p className="dash-subtitle">Confirmed students who consented to college sharing. Minors are excluded.</p>
+              </header>
+              <div className="dash-card spoc-card faculty-roster">
+                <div className="spoc-row spoc-roster-toolbar">
+                  <span><strong>{roster.length} students</strong> · {pendingCount} awaiting attendance confirmation</span>
+                  <div className="spoc-actions roster-export-actions">
+                    <button type="button" className="btn-builder-white spoc-action" onClick={exportCsv} disabled={!roster.length}>Export CSV</button>
+                    <button type="button" className="btn-builder-white spoc-action" onClick={() => window.print()} disabled={!visibleRoster.length}>Print / Save PDF</button>
+                  </div>
+                </div>
+                {roster.length > 0 && <label className="spoc-roster-filter">
+                  <input type="checkbox" checked={pendingAttendanceOnly} onChange={event => setPendingAttendanceOnly(event.target.checked)} />
+                  Show students awaiting attendance confirmation
+                </label>}
+                {visibleRoster.length > 0 ? <DashboardTable label="Students eligible for college sharing" minWidth={650}>
+                  <thead><tr>{['Student', 'Degree', 'Graduation', 'Team', 'Verification', 'Attendance'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                  <tbody>{visibleRoster.map((student, index) => <tr key={index}>
+                    <th scope="row">{student.name}</th>
+                    <td>{student.degree || '—'}</td><td>{student.graduationYear || '—'}</td><td>{student.teamId}</td>
+                    <td>{student.verificationStatus}</td>
+                    <td><span className={`spoc-badge${student.attendanceConfirmed ? ' spoc-badge-success' : ''}`}>
+                      {student.attendanceConfirmed ? 'Confirmed' : 'Pending'}
+                    </span></td>
+                  </tr>)}</tbody>
+                </DashboardTable> : (
+                  <p className="spoc-empty">{roster.length ? 'Attendance is confirmed for everyone on this roster.' : 'No students are currently eligible for college sharing.'}</p>
+                )}
+              </div>
+            </section>
+          )}
+
+          {activeView.hash === '#spoc-circular' && (
+            <section className="spoc-panel" aria-labelledby="spoc-circular-title">
+              <header className="spoc-view-header">
+                <h2 id="spoc-circular-title" className="dash-panel-title">On-Duty Circular &amp; Campus Kit</h2>
+                <p className="dash-subtitle">Review the circular for institutional approval and share the event announcement with students.</p>
+              </header>
+              <div className="dash-card spoc-card spoc-panel">
+                <div className="spoc-row spoc-circular-toolbar">
+                  <p role="status">
+                    <span className={`spoc-badge${college.circularIssued ? ' spoc-badge-success' : ''}`}>
+                      {college.circularIssued ? 'Circular released' : 'Circular pending release'}
+                    </span>
+                  </p>
+                  <button type="button" className="btn-builder-white spoc-action" onClick={handleToggleCircular} disabled={updatingStatus}>
+                    {college.circularIssued ? 'Mark as not released' : 'Mark as released'}
+                  </button>
+                </div>
+                {circularError && <p className="spoc-error" role="alert">{circularError}</p>}
+                <div className="spoc-grid">
+                  <section className="spoc-template">
+                    <h3 className="spoc-card-title"><label htmlFor="spoc-od-draft">OD circular draft</label></h3>
+                    <textarea id="spoc-od-draft" readOnly rows={10} value={circularKit.circular_draft} />
+                    <div className="spoc-actions">
+                      <a className="btn-builder-white spoc-action" download="vayuthon-od-circular-draft.txt"
+                        href={`data:text/plain;charset=utf-8,${encodeURIComponent(circularKit.circular_draft)}`}>Download draft</a>
+                      <button type="button" className="btn-builder-white spoc-action"
+                        onClick={() => copyToClipboard(circularKit.circular_draft, 'circular')}>
+                        {copyStatus === 'circular' ? 'Copied' : 'Copy draft'}
+                      </button>
+                    </div>
+                  </section>
+                  <section className="spoc-template">
+                    <h3 className="spoc-card-title"><label htmlFor="spoc-whatsapp">WhatsApp broadcast</label></h3>
+                    <textarea id="spoc-whatsapp" readOnly rows={10} value={circularKit.whatsapp_message} />
+                    <div className="spoc-actions">
+                      <button type="button" className="btn-builder-white spoc-action"
+                        onClick={() => copyToClipboard(circularKit.whatsapp_message, 'whatsapp')}>
+                        {copyStatus === 'whatsapp' ? 'Copied' : 'Copy message'}
+                      </button>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

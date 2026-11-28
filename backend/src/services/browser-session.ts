@@ -86,17 +86,17 @@ export function issueBrowserSession(c: Context, session: ProviderSession) {
   return { handle, expires_in: session.expires_in, renewable: Boolean(session.refresh_token) };
 }
 
-export function signInSession(c: Context, session?: ProviderSession | null, allowFaculty = false) {
+export function signInSession(c: Context, session?: ProviderSession | null, faculty = false) {
   c.header('Cache-Control', 'no-store');
   if (!session) return {};
   const mode = c.req.header('X-Vayuthon-Session');
   if (isBrowserSessionRequest(c)) {
-    if (mode === 'cookie' || mode === 'ambassador') return issueBrowserSession(c, session);
-    if (mode === 'faculty' && allowFaculty) {
+    if (faculty) {
       const handle = `cookie:faculty:${crypto.randomUUID()}`;
       writeCookie(c, facultyCookie, '/api', `${handle}.${session.access_token}`, session.expires_in);
       return { handle, expires_in: session.expires_in, renewable: false };
     }
+    if (mode === 'cookie' || mode === 'ambassador') return issueBrowserSession(c, session);
   }
   return { access_token: session.access_token, expires_in: session.expires_in };
 }

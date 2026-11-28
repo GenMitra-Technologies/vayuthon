@@ -1212,6 +1212,10 @@ export class DatabaseService {
     return this.collegesService.onboardPartnerCollege(params);
   }
 
+  async hasApprovedSpocCollege(coordinatorEmail: string): Promise<boolean> {
+    return this.collegesService.hasApprovedSpocCollege(coordinatorEmail);
+  }
+
   async getCollegePrivateDashboard(coordinatorEmail: string): Promise<any> {
     return this.collegesService.getCollegePrivateDashboard(coordinatorEmail);
   }

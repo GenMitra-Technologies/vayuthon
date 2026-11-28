@@ -1,16 +1,32 @@
 ---
-import Layout from '../layouts/Layout.astro';
+import DashboardLayout from '../layouts/DashboardLayout.astro';
 import CollegePrivatePortal from '../components/college/CollegePrivatePortal';
+import '../components/dashboard/dashboard-loader.css';
 ---
 
-<Layout noindex privatePage
+<DashboardLayout privatePage
   title="Institution SPOC Portal | VAYUTHON 2026 Partner Programme"
   description="Private institutional analytics dashboard, circular kit, and registration tracking for Institution SPOCs of VAYUTHON 2026."
-  image="/brand/og-campus-v2.png"
 >
-  <div style="background: #FAFAFC; min-height: 85vh;">
-    <CollegePrivatePortal client:only="react">
-      <p slot="fallback" role="status">Loading college portal…</p>
-    </CollegePrivatePortal>
+  <header slot="header" class="app-header">
+    <div class="container app-header-inner spoc-shell">
+      <div class="app-brand-cluster">
+        <a href="/college-portal/" class="app-brand-link">
+          <img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" class="brand-logo-img" />
+        </a>
+        <span class="app-portal-tag">INSTITUTION SPOC</span>
+      </div>
+      <a href="/contact" class="btn-builder-white spoc-action">Helpdesk</a>
+    </div>
+  </header>
+  <div class="dashboard-section dashboard-workspace-section">
+    <div class="container spoc-shell">
+      <CollegePrivatePortal client:only="react">
+        <div slot="fallback" class="dashboard-loader" role="status">
+          <span class="dashboard-loader__spinner" aria-hidden="true"></span>
+          <span>Opening your workspace…</span>
+        </div>
+      </CollegePrivatePortal>
+    </div>
   </div>
-</Layout>
+</DashboardLayout>

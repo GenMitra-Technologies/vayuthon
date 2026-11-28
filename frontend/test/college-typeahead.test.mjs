@@ -67,7 +67,7 @@ test("Admin College Requests UI, Directory Pagination and Non-Public OD Circular
   );
   assert.doesNotMatch(
     onboardingCode,
-    /📜 OD Circular Draft — Review Before Issuing/,
+    /circularKit\.circular_draft/,
     "OD Circular draft must NOT be exposed on public onboarding form"
   );
   assert.match(onboardingCode, /SPOC Dashboard/i);
@@ -79,10 +79,10 @@ test("Admin College Requests UI, Directory Pagination and Non-Public OD Circular
   );
   assert.match(
     spocPortalCode,
-    /📜 OD Circular Draft — Review Before Issuing/,
+    /value=\{circularKit\.circular_draft\}/,
     "OD Circular draft must be in private SPOC dashboard"
   );
-  assert.match(spocPortalCode, /Download Draft/);
+  assert.match(spocPortalCode, /download="vayuthon-od-circular-draft\.txt"/);
 
   // 4. AdminLeaderboardPanel: 10 per page pagination for Colleges Directory and tabs
   const adminPanelCode = await readFile(

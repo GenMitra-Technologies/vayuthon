@@ -5,9 +5,11 @@ import SharedExperience from '../components/SharedExperience.astro';
 interface Props {
   title?: string;
   description?: string;
+  privatePage?: boolean;
 }
 
 const {
+  privatePage = false,
   title = 'Portal Hub — VAYUTHON',
   description = 'Participant and Squad management workspace for VAYUTHON 2026.',
 } = Astro.props;
@@ -30,6 +32,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
   <title>{title}</title>
   <meta name="description" content={description} />
   <meta name="robots" content="noindex, nofollow, noarchive" />
+  {privatePage && <meta name="referrer" content="no-referrer" />}
   <link rel="canonical" href={canonicalUrl} />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -51,7 +54,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
   <SharedExperience />
   <div class="dot-pattern"></div>
 
-  <!-- Dedicated Application Workspace Header -->
+  <slot name="header">
   <header class="app-header">
     <div class="container app-header-inner" style="max-width: 1560px; padding: 0 24px;">
       <div class="app-brand-cluster">
@@ -384,6 +387,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       </div>
     </div>
   </header>
+  </slot>
 
   <main tabindex="-1" id="main-content" class="dashboard-main">
     <slot />
@@ -410,6 +414,9 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
     import { announcementLink, announcementSeverity } from '../utils/announcement-display';
     import { signOutAndOpenLogin } from '../utils/browser-session';
     import { resolveApiBase } from '../utils/api-base';
+    if (document.getElementById('appHeaderHamburgerBtn')) initializeDashboardHeader();
+
+    function initializeDashboardHeader() {
     // Elements
     const hamburgerBtn = document.getElementById('appHeaderHamburgerBtn');
     const dropdownMenu = document.getElementById('appHeaderDropdown');
@@ -879,6 +886,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 
     loadHeaderAnnouncements();
     setInterval(loadHeaderAnnouncements, 45000);
+    }
   </script>
 </body>
 </html>

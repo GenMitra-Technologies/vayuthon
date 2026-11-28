@@ -1,6 +1,7 @@
 import { resolveApiBase } from './api-base';
 
 const tokenKey = 'vayuthon_token';
+const facultySessionKey = 'vayuthon_spoc_session';
 const accountKey = 'vayuthon_user';
 const sessionLock = 'vayuthon-session-renewal';
 const renewableKey = 'vayuthon_session_renewable';
@@ -10,6 +11,19 @@ type SessionResponse = { handle?: unknown; renewable?: boolean };
 
 export function browserSessionReference(session?: SessionResponse | null): string | undefined {
   if (typeof session?.handle === 'string' && /^cookie:(?:faculty:)?[0-9a-f-]{36}$/i.test(session.handle)) return session.handle;
+}
+
+export function isFacultySessionReference(reference: string) {
+  return reference.startsWith('cookie:faculty:');
+}
+
+export function readFacultySessionReference() {
+  const reference = browserSessionReference({ handle: localStorage.getItem(facultySessionKey) });
+  return reference && isFacultySessionReference(reference) ? reference : null;
+}
+
+export function clearFacultySessionReference(reference: string) {
+  if (readFacultySessionReference() === reference) localStorage.removeItem(facultySessionKey);
 }
 
 // Existing workspaces pass a session reference in Authorization. Only a
@@ -64,9 +78,13 @@ export function requestBrowserSignIn(
     });
     const data = await response.json();
     const reference = browserSessionReference(data.session);
-    if (response.ok && data.success && reference && mode !== 'faculty') {
-      if (typeof data.user?.id !== 'string') throw new Error('The sign-in response was incomplete. Try again.');
-      saveBrowserSession(reference, data.user, data.session.renewable === true);
+    if (response.ok && data.success && reference) {
+      if (isFacultySessionReference(reference)) {
+        localStorage.setItem(facultySessionKey, reference);
+      } else if (mode !== 'faculty') {
+        if (typeof data.user?.id !== 'string') throw new Error('The sign-in response was incomplete. Try again.');
+        saveBrowserSession(reference, data.user, data.session.renewable === true);
+      }
     }
     return { response, data, reference };
   });

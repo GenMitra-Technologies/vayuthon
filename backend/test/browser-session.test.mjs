@@ -113,6 +113,30 @@ test('browser sign-in returns a cookie reference while API sign-in still returns
   assert.equal(api.headers.get('Set-Cookie'), null);
 });
 
+test('standard browser sign-in selects the faculty session for an approved SPOC', async t => {
+  t.mock.method(DatabaseService.prototype, 'signInUser', async () => ({
+    user: { id: 'spoc', email: 'approved-spoc@example.test' },
+    session: { access_token: 'provider-access', refresh_token: 'provider-refresh', expires_in: 3600 },
+  }));
+  const college = t.mock.method(DatabaseService.prototype, 'hasApprovedSpocCollege', async email => {
+    assert.equal(email, 'approved-spoc@example.test');
+    return true;
+  });
+  const response = await authRouter.request(origin + '/login', {
+    method: 'POST',
+    headers: { ...ajax, 'X-Vayuthon-Session': 'cookie' },
+    body: JSON.stringify({ email: 'approved-spoc@example.test', password: 'test-password' }),
+  }, env);
+  assert.equal(response.status, 200);
+  assert.equal(college.mock.callCount(), 1);
+  const { session } = await response.json();
+  assert.match(session.handle, /^cookie:faculty:/);
+  assert.equal(session.renewable, false);
+  assert.equal(session.access_token, undefined);
+  assert.equal(response.headers.getSetCookie().length, 1);
+  assert.match(response.headers.get('Set-Cookie'), /^vayuthon_faculty_access=/);
+});
+
 test('protected routes require the matching cookie, handle and allowed browser origin', async t => {
   const lookup = t.mock.method(DatabaseService.prototype, 'getUserByToken', async token => {
     assert.equal(token, 'provider-access');
