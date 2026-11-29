@@ -26,7 +26,6 @@ interface PortalData {
   college: {
     name: string;
     logoUrl: string | null;
-    partnerStatus: string;
     coordinatorName: string | null;
     principalName: string | null;
     circularIssued: boolean;
@@ -305,13 +304,7 @@ export default function CollegePrivatePortal() {
           {college.logoUrl
             ? <img className="spoc-logo" src={college.logoUrl} alt="" />
             : <div className="dash-avatar" aria-hidden="true">{college.name.trim().charAt(0).toUpperCase()}</div>}
-          <div>
-            <h1>{college.name}</h1>
-            <div className="spoc-badges">
-              <span className="dash-user-role-badge spoc-partner-status">{college.partnerStatus}</span>
-              {college.circularIssued && <span className="spoc-badge spoc-badge-indigo">OD circular issued</span>}
-            </div>
-          </div>
+          <h1>{college.name}</h1>
         </div>
         <nav className="dash-nav-list" aria-label="Institution dashboard">
           {portalViews.map(view => (

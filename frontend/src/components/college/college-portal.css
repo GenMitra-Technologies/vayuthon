@@ -36,16 +36,10 @@
 }
 
 .spoc-identity h1 {
-  margin: 0 0 4px;
+  margin: 0;
   color: #0b0f19;
   font: 800 13px/1.25 var(--font-body);
   overflow-wrap: anywhere;
-}
-
-.spoc-partner-status {
-  border: 1px solid #a7f3d0;
-  background: #ecfdf5;
-  color: #065f46;
 }
 
 @media (max-width: 960px) {
@@ -102,8 +96,7 @@
 }
 
 .spoc-row,
-.spoc-actions,
-.spoc-badges {
+.spoc-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -123,8 +116,6 @@
   flex-shrink: 0;
 }
 
-.spoc-badges { gap: 4px; }
-
 .spoc-circular-toolbar p { margin: 0; }
 
 .spoc-badge {
@@ -140,13 +131,6 @@
   background: #ecfdf5;
   color: #065f46;
 }
-
-.spoc-badge-indigo {
-  background: #eef2ff;
-  color: #4338ca;
-}
-
-.spoc-identity .spoc-badge { text-transform: uppercase; }
 
 .spoc-metrics,
 .spoc-grid {
