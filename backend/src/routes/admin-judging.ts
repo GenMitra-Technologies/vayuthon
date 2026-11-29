@@ -14,6 +14,14 @@ import {
 // Mounted after the admin router's shared authorization middleware.
 export const adminJudgingRouter = new Hono<{ Bindings: Record<string, string> }>();
 
+function reportErrorCode(error: unknown) {
+  return error instanceof Error && 'code' in error ? error.code : undefined;
+}
+
+function reportSchemaUnavailable(error: unknown) {
+  return ['PGRST202', '42883', '42P01', '42703'].some(code => code === reportErrorCode(error));
+}
+
 const reportCommand = z.object({
   action: z.enum(['generate', 'detail', 'save', 'approve', 'publish', 'publish_batch', 'reopen', 'correct', 'notify']),
   teamId: z.string().uuid().optional(),
@@ -37,6 +45,9 @@ adminJudgingRouter.get('/project-reports', async (c) => {
     });
     return c.json(result);
   } catch (error) {
+    if (reportSchemaUnavailable(error)) {
+      return c.json({ error: 'The connected database is missing the project report schema. Verify that the project reports migration is applied.' }, 503);
+    }
     console.error('[ProjectReports] List failed:', error);
     return c.json({ error: 'Could not load project reports.' }, 500);
   }
@@ -63,7 +74,14 @@ adminJudgingRouter.post('/project-reports', async (c) => {
     });
     return c.json(result);
   } catch (error) {
-    return c.json({ error: error instanceof Error ? error.message : 'Could not update the report.' }, 400);
+    if (reportSchemaUnavailable(error)) {
+      return c.json({ error: 'The connected database is missing the project report schema. Verify that the project reports migration is applied.' }, 503);
+    }
+    if (error instanceof Error && reportErrorCode(error) === 'P0001') {
+      return c.json({ error: error.message }, 409);
+    }
+    console.error('[ProjectReports] Command failed:', action, error);
+    return c.json({ error: 'Could not update the report. Check the Worker logs for the database error.' }, 500);
   }
 });
 

@@ -140,7 +140,7 @@ test('SPOC workspace renders API data and keeps tools reachable on mobile', asyn
   await expect(navigation.getByRole('button')).toHaveCount(3);
   expect(await navigation.evaluate(element => element.scrollWidth)).toBe(await navigation.evaluate(element => element.clientWidth));
   await expect(metrics).toHaveCSS('grid-template-columns', /^\S+ \S+$/);
-  await expect(workspace.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toBeVisible();
   await page.getByRole('button', { name: 'Student Roster' }).click();
   await expect(page.getByRole('rowheader', { name: 'Confirmed Student' })).toBeVisible();
   const attendanceFilter = page.getByRole('checkbox', { name: 'Show students awaiting attendance confirmation' });

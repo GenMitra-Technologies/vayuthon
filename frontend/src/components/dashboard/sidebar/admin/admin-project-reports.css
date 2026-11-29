@@ -1,0 +1,189 @@
+.admin-project-reports {
+  --report-border: var(--border-light, #d8dfe7);
+  --report-muted: var(--text-muted, #475569);
+  display: grid;
+  gap: 1rem;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+}
+
+.admin-project-reports :is(h3, h4, p, dl, dd) {
+  margin: 0;
+}
+
+.admin-project-reports-header,
+.admin-project-reports-actions,
+.admin-project-reports-batch,
+.admin-project-reports-email,
+.admin-project-reports-row-actions,
+.admin-project-reports-row-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-project-reports-header {
+  justify-content: space-between;
+}
+
+.admin-project-reports-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: 0.5rem;
+}
+
+.admin-project-reports-counts > div,
+.admin-project-reports-queue,
+.admin-project-reports-editor,
+.admin-project-reports-notice {
+  border: 1px solid var(--report-border);
+  border-radius: 0.75rem;
+  padding: 0.85rem;
+}
+
+.admin-project-reports-counts dt,
+.admin-project-reports-email,
+.admin-project-reports-row-status,
+.admin-project-reports-identity > span,
+.admin-project-reports-editor .dashboard-field p {
+  color: var(--report-muted);
+  font-size: 0.875rem;
+}
+
+.admin-project-reports-counts dd {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-project-reports-error {
+  white-space: pre-wrap;
+  background: #fff1ef;
+  color: #8b2921;
+  border-color: #e8aaa5;
+}
+
+.admin-project-reports-workspace,
+.admin-project-reports-queue,
+.admin-project-reports-editor {
+  display: grid;
+  align-content: start;
+  align-items: start;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+@media (min-width: 1200px) {
+  .admin-project-reports-workspace.has-editor {
+    grid-template-columns: minmax(16rem, 2fr) minmax(0, 3fr);
+  }
+
+  .admin-project-reports-workspace.has-editor .admin-project-reports-list {
+    max-height: min(46rem, 65vh);
+    overflow: auto;
+  }
+}
+
+.admin-project-reports-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.admin-project-reports-filters label {
+  display: grid;
+  flex: 1 1 9rem;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.admin-project-reports-filters .dashboard-control {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-project-reports-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-project-reports-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  border-top: 1px solid var(--report-border);
+  padding: 0.7rem 0.55rem;
+}
+
+.admin-project-reports-row[data-current="true"] {
+  background: #fff5eb;
+}
+
+.admin-project-reports-identity {
+  display: grid;
+  gap: 0.2rem;
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-project-reports-status {
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  background: #f0f2f5;
+  color: #384659;
+  font-weight: 650;
+}
+
+.admin-project-reports-status[data-status="draft"] {
+  background: #fff0dc;
+  color: #74420b;
+}
+
+.admin-project-reports-status[data-status="approved"] {
+  background: #e8efff;
+  color: #243f82;
+}
+
+.admin-project-reports-status[data-status="published"] {
+  background: #e4f5ea;
+  color: #195a35;
+}
+
+.admin-project-reports-row-actions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+  font-size: 0.875rem;
+}
+
+.admin-project-reports-editor details {
+  border: 1px solid var(--report-border);
+  border-radius: 0.65rem;
+  padding: 0.7rem;
+}
+
+.admin-project-reports-editor summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.admin-project-reports-editor details[open] > summary {
+  margin-bottom: 0.7rem;
+}
+
+.admin-project-reports-editor details > div + div {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--report-border);
+  padding-top: 0.75rem;
+}
+
+.admin-project-reports-editor textarea {
+  resize: vertical;
+}

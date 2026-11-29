@@ -83,6 +83,12 @@
   padding: 16px 20px;
 }
 
+@media (min-width: 961px) {
+  .spoc-workspace [aria-labelledby="spoc-overview-title"] > .spoc-view-header {
+    padding-block-start: 6px;
+  }
+}
+
 .spoc-view-header:has(> .spoc-actions) {
   display: flex;
   align-items: center;

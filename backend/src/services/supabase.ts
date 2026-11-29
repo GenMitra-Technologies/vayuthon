@@ -189,7 +189,7 @@ export class DatabaseService {
       throw new Error('Project reports require a connected database.');
     }
     const { data, error } = await this.client.rpc('project_report_operation', args);
-    if (error) throw new Error(error.message);
+    if (error) throw Object.assign(new Error(error.message), { code: error.code });
     return data;
   }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import './project-report.css';
 
 export const reportFields = [
   ['strengths', 'What worked'],
@@ -39,38 +40,55 @@ export function reportArtifactUrl(value: string) {
 }
 
 export function ReportContent({ project, notes }: { project: ReportProject; notes?: ReportNotes }) {
-  return <>
-    <h3>{project.title}</h3>
-    <p>{project.teamName}</p>
-    <p style={{ whiteSpace: 'pre-wrap' }}>{project.summary}</p>
-    {Object.entries(project.artifacts).some(([, url]) => reportArtifactUrl(url)) && (
-      <ul aria-label="Submitted artifacts">
-        {Object.entries(project.artifacts).map(([label, value]) => {
-          const url = reportArtifactUrl(value);
-          return url && <li key={label}><a href={url} target="_blank" rel="noreferrer">{label}</a></li>;
-        })}
-      </ul>
-    )}
-    {project.resultsSummary && <p style={{ whiteSpace: 'pre-wrap' }}>{project.resultsSummary}</p>}
-    <h4>Jury evaluation</h4>
-    {project.rounds.length === 0 ? <p>Jury evaluation unavailable.</p> : project.rounds.map(round => (
-      <div key={round.kind}>
-        <p><strong>{roundNames[round.kind]} · {round.total}/100</strong> ({round.count} submitted {round.count === 1 ? 'scorecard' : 'scorecards'})</p>
-        <ul>
-          <li>Innovation · {round.innovation}/25</li>
-          <li>Technical depth and execution · {round.execution}/25</li>
-          <li>Working live demonstration · {round.demonstration}/25</li>
-          <li>Real-world impact · {round.impact}/25</li>
+  const artifacts = Object.entries(project.artifacts).flatMap(([label, value]) => {
+    const url = reportArtifactUrl(value);
+    return url ? [{ label, url }] : [];
+  });
+
+  return <div className="project-report-content">
+    <header className="project-report-overview">
+      <p className="project-report-squad">{project.teamName}</p>
+      <h3>{project.title}</h3>
+      <p className="project-report-text">{project.summary}</p>
+    </header>
+    {notes && <div className="project-report-feedback">
+      {reportFields.map(([field, label]) => (
+        <section className="project-report-feedback-section" key={field}>
+          <h4>{label}</h4>
+          <p className="project-report-text">{notes[field]}</p>
+        </section>
+      ))}
+    </div>}
+    <section className="project-report-evaluation">
+      <h4>Jury evaluation</h4>
+      {project.rounds.length === 0 ? <p>Jury evaluation unavailable.</p> : <>
+        <p>Scores are averages of submitted scorecards within each round.</p>
+        <div className="project-report-rounds">
+          {project.rounds.map(round => (
+            <section className="project-report-round" key={round.kind}>
+              <h5>{roundNames[round.kind]} · {round.total}/100</h5>
+              <p>{round.count} submitted {round.count === 1 ? 'scorecard' : 'scorecards'}</p>
+              <dl>
+                <div><dt>Innovation</dt><dd>{round.innovation}/25</dd></div>
+                <div><dt>Technical depth and execution</dt><dd>{round.execution}/25</dd></div>
+                <div><dt>Working live demonstration</dt><dd>{round.demonstration}/25</dd></div>
+                <div><dt>Real-world impact</dt><dd>{round.impact}/25</dd></div>
+              </dl>
+            </section>
+          ))}
+        </div>
+      </>}
+    </section>
+    {(artifacts.length > 0 || project.resultsSummary) && <section>
+      <h4>Project evidence</h4>
+      {project.resultsSummary && <p className="project-report-text">{project.resultsSummary}</p>}
+      {artifacts.length > 0 && (
+        <ul className="project-report-artifacts" aria-label="Submitted artifacts">
+          {artifacts.map(({ label, url }) => <li key={label}><a href={url} target="_blank" rel="noreferrer">{label}</a></li>)}
         </ul>
-      </div>
-    ))}
-    {notes && reportFields.map(([field, label]) => (
-      <div key={field}>
-        <h4>{label}</h4>
-        <p style={{ whiteSpace: 'pre-wrap' }}>{notes[field]}</p>
-      </div>
-    ))}
-  </>;
+      )}
+    </section>}
+  </div>;
 }
 
 export default function ProjectReport({ apiBase, token }: { apiBase: string; token: string }) {
@@ -100,28 +118,30 @@ export default function ProjectReport({ apiBase, token }: { apiBase: string; tok
     <button type="button" className="btn-builder-white" onClick={() => setAttempt(value => value + 1)}>Retry</button>
   </section>;
   if (!report) return null;
+  const published = new Date(report.publishedAt);
+  const publishedLabel = Number.isFinite(published.getTime())
+    ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(published)
+    : null;
+  const releaseDate = publishedLabel && <p className="project-report-date">Published {publishedLabel}</p>;
+
   return <>
     <section className="dash-card" id="project-report">
-      <h2>Vayuthon Project Report</h2>
-      <button type="button" className="btn-builder-white" onClick={() => window.print()}>Print / Save as PDF</button>
+      <header className="project-report-heading">
+        <div>
+          <h2>Vayuthon Project Report</h2>
+          {releaseDate}
+        </div>
+        <button type="button" className="btn-builder-white" onClick={() => window.print()}>Print / Save as PDF</button>
+      </header>
       <ReportContent project={report.project} notes={report.notes} />
     </section>
     {createPortal(
-      <div className="project-report-print">
-        <style>{`
-          .project-report-print { display: none; }
-          @media print {
-            body > :not(.project-report-print) { display: none !important; }
-            body { display: block !important; background: white !important; color: black !important; }
-            .project-report-print { display: block !important; font: 10pt/1.35 system-ui, sans-serif; overflow-wrap: anywhere; }
-            .project-report-print h1 { font-size: 18pt; }
-            .project-report-print h3, .project-report-print h4 { break-after: avoid; margin-bottom: 4pt; }
-            .project-report-print p, .project-report-print ul { margin: 4pt 0 8pt; }
-          }
-        `}</style>
+      <article className="project-report-print">
         <h1>Vayuthon Project Report</h1>
+        {releaseDate}
         <ReportContent project={report.project} notes={report.notes} />
-      </div>, document.body,
+      </article>,
+      document.body,
     )}
   </>;
 }

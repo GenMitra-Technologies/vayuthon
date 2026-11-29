@@ -1,0 +1,128 @@
+.project-report-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.project-report-content {
+  display: grid;
+  gap: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.project-report-content :is(h3, h4, h5, p, dl, dd),
+.project-report-heading :is(h2, p) {
+  margin: 0;
+}
+
+.project-report-date,
+.project-report-squad {
+  font-size: 0.875em;
+}
+
+.project-report-content h3 {
+  font-size: 1.5em;
+  line-height: 1.2;
+}
+
+.project-report-content :is(h3, h4, h5) + p {
+  margin-top: 0.35em;
+}
+
+.project-report-text {
+  white-space: pre-wrap;
+}
+
+.project-report-feedback,
+.project-report-rounds {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.project-report-rounds {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  margin-top: 0.75rem;
+}
+
+.project-report-feedback-section,
+.project-report-round {
+  border: 1px solid var(--border-light, #d8dfe7);
+  border-radius: 0.5rem;
+  padding: 0.85rem;
+}
+
+.project-report-feedback-section {
+  border-inline-start: 3px solid #c76527;
+}
+
+.project-report-round dl {
+  margin-top: 0.5rem;
+}
+
+.project-report-round dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.project-report-round dd {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-report-artifacts {
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+
+.project-report-print {
+  display: none;
+}
+
+@media print {
+  body:has(> .project-report-print) > :not(.project-report-print) {
+    display: none !important;
+  }
+
+  body:has(> .project-report-print) {
+    display: block !important;
+    background: white !important;
+    color: black !important;
+  }
+
+  .project-report-print {
+    display: block;
+    font: 10pt/1.35 system-ui, sans-serif;
+    color: black;
+  }
+
+  .project-report-print h1 {
+    font-size: 17pt;
+    margin: 0;
+  }
+
+  .project-report-print .project-report-date {
+    margin: 0.25rem 0 0.75rem;
+  }
+
+  .project-report-print .project-report-content {
+    gap: 0.8rem;
+  }
+
+  .project-report-print :is(h1, h3, h4, h5) {
+    break-after: avoid;
+  }
+
+  .project-report-print :is(.project-report-feedback-section, .project-report-round) {
+    break-inside: avoid;
+    padding: 0.5rem;
+  }
+
+  .project-report-print a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
