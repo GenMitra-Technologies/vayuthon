@@ -7,24 +7,45 @@ export function buildCollegeCircularKit(college: {
   principalDesignation?: string | null;
 }) {
   const contact = [college.coordinatorName, college.coordinatorEmail].filter(Boolean).join(' — ') || '[Institution SPOC contact]';
+  const eventDates = '19–20 December 2026';
+  const venue = 'Chalapathi University, Guntur';
+  const website = 'https://vayuthon.genmitra.com';
+
   return {
     circular_draft: `${college.name}
-DRAFT — FOR INSTITUTIONAL REVIEW AND APPROVAL
-Ref: [Circular number]    Date: [Issue date]
+ON-DUTY CIRCULAR
+Draft for institutional review
 
-Subject: On-Duty (OD) permission to participate in VAYUTHON 2026
+Circular No. [Reference number]
+Date of issue: [DD Month YYYY]
 
-Students of ${college.name} who are registered for VAYUTHON 2026, scheduled for 19–20 December 2026 at Chalapathi University, Guntur, may request On-Duty permission through the institution's usual approval process.
+To: Heads of Department, faculty coordinators and participating students
+Subject: On-Duty (OD) permission for VAYUTHON 2026
 
-The Institution SPOC should verify each student's registration and submit the participant list for approval. OD permission, attendance treatment, travel arrangements, and any applicable conditions remain subject to institutional approval and rules. Students should provide participation evidence after the event as required by the institution.
+Event dates: ${eventDates}
+Venue: ${venue}
+
+Students registered for VAYUTHON 2026 may apply for On-Duty (OD) permission through the Institution SPOC. Applicants should provide their registration confirmation and follow their department’s submission process.
+
+The Institution SPOC will verify registrations and forward the participant list to the approving authority for review. OD permission and attendance treatment are subject to institutional approval and applicable college rules. Approved participants should submit proof of participation after the event as required by the institution.
 
 Institution SPOC: ${contact}
 
 ${college.principalName || '[Approving authority name]'}
-${college.principalDesignation || 'Principal / Director / HOD'}
-[Signature and institutional seal]
+${college.principalDesignation || '[Designation]'}
+[Signature and institutional seal]`,
+    whatsapp_message: `*VAYUTHON 2026 | Student Announcement*
 
-This is an editable draft. It is not an issued circular or confirmation of OD approval.`,
-    whatsapp_message: `Students of ${college.name}: VAYUTHON 2026 takes place on 19–20 December 2026 at Chalapathi University, Guntur. Visit the official VAYUTHON website for registration and event details. For campus coordination and OD requests, contact ${contact}. OD permission is subject to institutional approval.`,
+Dear students,
+
+You are invited to register for VAYUTHON 2026.
+
+*Dates:* ${eventDates}
+*Venue:* ${venue}
+*Registration and event details:* ${website}
+
+If you need On-Duty (OD) permission, share your registration confirmation with the Institution SPOC and follow your department’s approval process. OD permission is subject to institutional approval.
+
+*Institution SPOC:* ${contact}`,
   };
 }

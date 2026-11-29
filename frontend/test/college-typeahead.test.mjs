@@ -79,7 +79,7 @@ test("Admin College Requests UI, Directory Pagination and Non-Public OD Circular
   );
   assert.match(
     spocPortalCode,
-    /value=\{circularKit\.circular_draft\}/,
+    /id="spoc-od-draft"[^>]*value=\{circularDraft\}/,
     "OD Circular draft must be in private SPOC dashboard"
   );
   assert.match(spocPortalCode, /download="vayuthon-od-circular-draft\.txt"/);

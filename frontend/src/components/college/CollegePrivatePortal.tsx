@@ -1,16 +1,16 @@
 import { clearFacultySessionReference, isFacultySessionReference, readFacultySessionReference, requestBrowserSignIn } from '../../utils/browser-session';
 import { resolveApiBase } from '../../utils/api-base';
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import DashboardLoader from '../dashboard/DashboardLoader';
 import DashboardTable from '../dashboard/DashboardTable';
 import { useDashboardHash } from '../dashboard/use-dashboard-hash';
 import '../dashboard/dashboard.css';
-import './college-portal.css';
 
 const portalViews = [
-  { hash: '#spoc-overview', label: 'Overview' },
-  { hash: '#spoc-roster', label: 'Student Roster' },
-  { hash: '#spoc-circular', label: 'Circular Kit' },
+  { hash: '#spoc-overview', label: 'Overview', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
+  { hash: '#spoc-roster', label: 'Student Roster', icon: 'M3 5h18v14H3z M7 9h2m3 0h5M7 15h2m3 0h5' },
+  { hash: '#spoc-circular', label: 'Circular Kit', icon: 'M14 3H5v18h14V8z M14 3v5h5 M8 12h8m-8 4h8' },
 ] as const;
 
 interface RosterStudent {
@@ -64,6 +64,7 @@ export default function CollegePrivatePortal() {
   const [restoring, setRestoring] = useState(() => Boolean(readFacultySessionReference()));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
+  const [editedCircular, setEditedCircular] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
   const hash = useDashboardHash();
@@ -168,6 +169,7 @@ export default function CollegePrivatePortal() {
     setPendingAttendanceOnly(false);
     setCircularError(null);
     setCopyStatus(null);
+    setEditedCircular(null);
     setErrorMsg(message);
   }
 
@@ -216,8 +218,8 @@ export default function CollegePrivatePortal() {
       await navigator.clipboard.writeText(text);
       setCopyStatus(label);
       setTimeout(() => setCopyStatus(null), 2500);
-    } catch (err) {
-      console.error('Failed to copy', err);
+    } catch {
+      setCopyStatus(`${label}-failed`);
     }
   };
 
@@ -287,20 +289,26 @@ export default function CollegePrivatePortal() {
   }
 
   const { college, metrics, roster, themeBreakdown, leadingAwards, publishedAwards, circularKit } = portalData;
+  const circularDraft = editedCircular ?? circularKit.circular_draft;
   const pendingCount = roster.filter(student => !student.attendanceConfirmed).length;
   const visibleRoster = pendingAttendanceOnly ? roster.filter(student => !student.attendanceConfirmed) : roster;
+  const headerSession = document.getElementById('spoc-header-session');
 
   return (
     <div className="dash-container spoc-workspace">
+      {headerSession && createPortal(
+        <button type="button" className="app-signout-btn" onClick={signOut}>Sign Out</button>,
+        headerSession,
+      )}
       <aside className="dash-sidebar spoc-sidebar">
         <div className="spoc-identity">
           {college.logoUrl
             ? <img className="spoc-logo" src={college.logoUrl} alt="" />
-            : <div className="spoc-logo spoc-logo-placeholder" aria-hidden="true">🏛️</div>}
+            : <div className="dash-avatar" aria-hidden="true">{college.name.trim().charAt(0).toUpperCase()}</div>}
           <div>
             <h1>{college.name}</h1>
             <div className="spoc-badges">
-              <span className="spoc-badge spoc-badge-success">{college.partnerStatus}</span>
+              <span className="dash-user-role-badge spoc-partner-status">{college.partnerStatus}</span>
               {college.circularIssued && <span className="spoc-badge spoc-badge-indigo">OD circular issued</span>}
             </div>
           </div>
@@ -312,28 +320,33 @@ export default function CollegePrivatePortal() {
               aria-current={activeView === view ? 'page' : undefined}
               aria-controls="spoc-content"
               onClick={() => { window.location.hash = view.hash; }}>
-              {view.label}
+              <span className="nav-btn-content">
+                <svg className="nav-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={view.icon} />
+                </svg>
+                {view.label}
+              </span>
             </button>
           ))}
         </nav>
-        <div className="spoc-sidebar-footer">
-          <button type="button" className="dash-logout-btn" onClick={signOut}>Sign out</button>
-        </div>
       </aside>
 
       <div className="dash-main-area spoc-main">
         <div id="spoc-content">
           {activeView.hash === '#spoc-overview' && (
-            <section className="spoc-panel" aria-labelledby="spoc-overview-title">
-              <header className="spoc-view-header">
-                <h2 id="spoc-overview-title" className="dash-panel-title">Overview</h2>
-                {(college.coordinatorName || college.principalName) && (
-                  <p className="dash-subtitle">
-                    {college.coordinatorName && <span>SPOC: {college.coordinatorName}</span>}
-                    {college.coordinatorName && college.principalName && ' · '}
-                    {college.principalName && <span>Principal: {college.principalName}</span>}
-                  </p>
-                )}
+            <section className="spoc-panel spoc-view" aria-labelledby="spoc-overview-title">
+              <header className="dash-card spoc-card spoc-view-header">
+                <div>
+                  <h2 id="spoc-overview-title" className="dash-panel-title">Overview</h2>
+                  <p className="dash-subtitle">Track campus registrations, submissions, and attendance.</p>
+                  {college.principalName && (
+                    <p className="dash-subtitle">Principal: {college.principalName}</p>
+                  )}
+                </div>
+                <div className="spoc-actions">
+                  <button type="button" className="btn-builder-white spoc-action" onClick={() => window.location.reload()}>Refresh</button>
+                  <button type="button" className="btn-builder spoc-action" onClick={exportCsv} disabled={!roster.length}>Export Roster CSV</button>
+                </div>
               </header>
               <dl className="spoc-metrics">
                 {[
@@ -351,8 +364,18 @@ export default function CollegePrivatePortal() {
                   <strong className="spoc-milestone-value">{metrics.milestoneProgressPercent}% achieved</strong>
                 </div>
                 <p className="dash-subtitle">{metrics.verifiedParticipants} of {metrics.milestoneTarget} verified participants</p>
-                <progress aria-labelledby="spoc-milestone" value={metrics.milestoneProgressPercent} max={100} />
+                <progress className="spoc-milestone-progress" aria-labelledby="spoc-milestone" value={metrics.milestoneProgressPercent} max={100} />
               </section>
+              <div className="spoc-grid">
+                <a className="dash-card spoc-card spoc-shortcut" href="#spoc-roster">
+                  <strong>Student Roster</strong>
+                  <span>{roster.length} students · {pendingCount} awaiting attendance confirmation →</span>
+                </a>
+                <a className="dash-card spoc-card spoc-shortcut" href="#spoc-circular">
+                  <strong>Circular Kit</strong>
+                  <span>{college.circularIssued ? 'Circular released' : 'Circular pending release'} →</span>
+                </a>
+              </div>
               <div className="spoc-grid">
                 <section className="dash-card spoc-card">
                   <h3 className="spoc-card-title">Registered themes</h3>
@@ -383,8 +406,8 @@ export default function CollegePrivatePortal() {
           )}
 
           {activeView.hash === '#spoc-roster' && (
-            <section className="spoc-panel" aria-labelledby="spoc-roster-title">
-              <header className="spoc-view-header">
+            <section className="spoc-panel spoc-view" aria-labelledby="spoc-roster-title">
+              <header className="dash-card spoc-card spoc-view-header">
                 <h2 id="spoc-roster-title" className="dash-panel-title">Student Roster</h2>
                 <p className="spoc-print-heading">{college.name}</p>
                 <p className="dash-subtitle">Confirmed students who consented to college sharing. Minors are excluded.</p>
@@ -419,10 +442,10 @@ export default function CollegePrivatePortal() {
           )}
 
           {activeView.hash === '#spoc-circular' && (
-            <section className="spoc-panel" aria-labelledby="spoc-circular-title">
-              <header className="spoc-view-header">
+            <section className="spoc-panel spoc-view spoc-circular-view" aria-labelledby="spoc-circular-title">
+              <header className="dash-card spoc-card spoc-view-header">
                 <h2 id="spoc-circular-title" className="dash-panel-title">On-Duty Circular &amp; Campus Kit</h2>
-                <p className="dash-subtitle">Review the circular for institutional approval and share the event announcement with students.</p>
+                <p className="dash-subtitle">Complete the circular for institutional approval and copy the announcement for students. Download or copy your edits before leaving the portal.</p>
               </header>
               <div className="dash-card spoc-card spoc-panel">
                 <div className="spoc-row spoc-circular-toolbar">
@@ -437,19 +460,23 @@ export default function CollegePrivatePortal() {
                 </div>
                 {circularError && <p className="spoc-error" role="alert">{circularError}</p>}
                 <div className="spoc-grid">
-                  <section className="spoc-template">
+                  <section className="spoc-template spoc-circular-template">
                     <h3 className="spoc-card-title"><label htmlFor="spoc-od-draft">OD circular draft</label></h3>
-                    <textarea id="spoc-od-draft" readOnly rows={10} value={circularKit.circular_draft} />
+                    <textarea id="spoc-od-draft" rows={10} value={circularDraft}
+                      onChange={event => setEditedCircular(event.target.value)} />
+                    <div className="spoc-circular-print">{circularDraft}</div>
                     <div className="spoc-actions">
+                      <button type="button" className="btn-builder-white spoc-action" onClick={() => window.print()}>Print / Save PDF</button>
                       <a className="btn-builder-white spoc-action" download="vayuthon-od-circular-draft.txt"
-                        href={`data:text/plain;charset=utf-8,${encodeURIComponent(circularKit.circular_draft)}`}>Download draft</a>
+                        href={`data:text/plain;charset=utf-8,${encodeURIComponent(circularDraft)}`}>Download draft</a>
                       <button type="button" className="btn-builder-white spoc-action"
-                        onClick={() => copyToClipboard(circularKit.circular_draft, 'circular')}>
+                        onClick={() => copyToClipboard(circularDraft, 'circular')}>
                         {copyStatus === 'circular' ? 'Copied' : 'Copy draft'}
                       </button>
                     </div>
+                    {copyStatus === 'circular-failed' && <p className="spoc-error" role="alert">Select the draft text to copy it manually.</p>}
                   </section>
-                  <section className="spoc-template">
+                  <section className="spoc-template spoc-whatsapp-template">
                     <h3 className="spoc-card-title"><label htmlFor="spoc-whatsapp">WhatsApp broadcast</label></h3>
                     <textarea id="spoc-whatsapp" readOnly rows={10} value={circularKit.whatsapp_message} />
                     <div className="spoc-actions">
@@ -458,6 +485,7 @@ export default function CollegePrivatePortal() {
                         {copyStatus === 'whatsapp' ? 'Copied' : 'Copy message'}
                       </button>
                     </div>
+                    {copyStatus === 'whatsapp-failed' && <p className="spoc-error" role="alert">Select the announcement text to copy it manually.</p>}
                   </section>
                 </div>
               </div>

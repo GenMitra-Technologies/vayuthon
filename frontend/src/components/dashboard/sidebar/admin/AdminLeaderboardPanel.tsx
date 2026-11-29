@@ -11,6 +11,7 @@ interface College {
   city?: string;
   state?: string;
   studentStrength?: number;
+  milestoneTarget: number;
   sizeCategory?: 'large' | 'small';
   status: 'approved' | 'pending';
   partnerStatus?: 'interested' | 'onboarding' | 'confirmed' | 'partner' | 'declined' | 'invited';
@@ -162,6 +163,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
     city: col.city || '',
     state: col.state || '',
     studentStrength: col.studentStrength ?? col.student_strength ?? undefined,
+    milestoneTarget: (col.milestoneTarget ?? col.milestone_target) || 50,
     sizeCategory: col.sizeCategory || col.size_category || 'small',
     status: col.status || 'approved',
     partnerStatus: col.partnerStatus || col.partner_status || 'interested',
@@ -517,9 +519,10 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
     }
   };
 
-  const handleSaveCollegeEdit = async (e: React.FormEvent) => {
+  const handleSaveCollegeEdit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editingCollege) return;
+    const milestoneTarget = Number(new FormData(e.currentTarget).get('milestoneTarget'));
     try {
       const res = await fetch(`${apiBase}/api/admin/colleges/${editingCollege.id}`, {
         method: 'PATCH',
@@ -529,6 +532,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
           city: editingCollege.city || '',
           state: editingCollege.state || '',
           studentStrength: editingCollege.studentStrength ? Number(editingCollege.studentStrength) : null,
+          milestoneTarget: milestoneTarget === editingCollege.milestoneTarget ? undefined : milestoneTarget,
           logoUrl: editingCollege.logoUrl || '',
           aliases: editingCollege.aliases,
           status: editingCollege.status,
@@ -2172,6 +2176,27 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
                     style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
                   />
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="college-milestone-target" style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>
+                  VERIFIED PARTICIPANT MILESTONE TARGET
+                </label>
+                <input
+                  id="college-milestone-target"
+                  name="milestoneTarget"
+                  type="number"
+                  min="1"
+                  step="1"
+                  required
+                  defaultValue={editingCollege.milestoneTarget}
+                  aria-describedby="college-milestone-target-help"
+                  className="form-input"
+                  style={{ width: '100%', padding: '8px 10px', fontSize: '13px' }}
+                />
+                <p id="college-milestone-target-help" style={{ margin: '4px 0 0', fontSize: '11px', color: '#475569' }}>
+                  Number of verified participants required to reach 100% in the SPOC portal.
+                </p>
               </div>
 
               {/* Status and Partner Controls */}

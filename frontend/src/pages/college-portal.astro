@@ -2,6 +2,7 @@
 import DashboardLayout from '../layouts/DashboardLayout.astro';
 import CollegePrivatePortal from '../components/college/CollegePrivatePortal';
 import '../components/dashboard/dashboard-loader.css';
+import '../components/college/college-portal.css';
 ---
 
 <DashboardLayout privatePage
@@ -14,9 +15,16 @@ import '../components/dashboard/dashboard-loader.css';
         <a href="/college-portal/" class="app-brand-link">
           <img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" class="brand-logo-img" />
         </a>
-        <span class="app-portal-tag">INSTITUTION SPOC</span>
+        <span class="app-portal-tag">// INSTITUTION SPOC</span>
       </div>
-      <a href="/contact" class="btn-builder-white spoc-action">Helpdesk</a>
+      <div class="app-header-actions">
+        <a href="/" target="_blank" rel="noopener noreferrer" class="app-utility-link">
+          <span>Public Site</span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
+        </a>
+        <a href="/contact" class="app-utility-link spoc-helpdesk">Helpdesk</a>
+        <div id="spoc-header-session"></div>
+      </div>
     </div>
   </header>
   <div class="dashboard-section dashboard-workspace-section">
