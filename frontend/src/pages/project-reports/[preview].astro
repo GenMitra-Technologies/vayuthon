@@ -1,0 +1,29 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import ProjectReportDemo from '../../components/dashboard/sidebar/ProjectReportDemo';
+
+export function getStaticPaths() {
+  return process.env.VAYUTHON_PROJECT_REPORT_DEMO === 'true' ? [{ params: { preview: 'demo' } }] : [];
+}
+---
+
+<DashboardLayout privatePage title="Project Report Demo | Vayuthon" description="Fictional Vayuthon project reports for staging review.">
+  <header slot="header" class="app-header">
+    <div class="container app-header-inner">
+      <a href="/" class="app-brand-link">
+        <img src="/brand/vayuthon-logo.svg" alt="Vayuthon" class="brand-logo-img" />
+      </a>
+    </div>
+  </header>
+  <div class="dashboard-section">
+    <div class="container report-demo-shell">
+      <ProjectReportDemo client:only="react" />
+    </div>
+  </div>
+</DashboardLayout>
+
+<style>
+  .report-demo-shell {
+    max-width: 960px;
+  }
+</style>

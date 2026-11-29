@@ -3,10 +3,11 @@
   --report-muted: var(--text-muted, #475569);
   display: grid;
   gap: 1rem;
-  padding: clamp(0.75rem, 2vw, 1.5rem);
+  padding: clamp(0.75rem, 2vw, 1.25rem);
 }
 
-.admin-project-reports :is(h3, h4, p, dl, dd) {
+.admin-project-reports :is(h3, h4, p, dl, dd),
+.admin-project-reports-editor :is(h3, h4, p) {
   margin: 0;
 }
 
@@ -63,7 +64,6 @@
   border-color: #e8aaa5;
 }
 
-.admin-project-reports-workspace,
 .admin-project-reports-queue,
 .admin-project-reports-editor {
   display: grid;
@@ -73,15 +73,51 @@
   min-width: 0;
 }
 
-@media (min-width: 1200px) {
-  .admin-project-reports-workspace.has-editor {
-    grid-template-columns: minmax(16rem, 2fr) minmax(0, 3fr);
-  }
+.admin-project-reports-queue {
+  container-type: inline-size;
+}
 
-  .admin-project-reports-workspace.has-editor .admin-project-reports-list {
-    max-height: min(46rem, 65vh);
-    overflow: auto;
-  }
+.admin-project-reports-publication {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #f1d5b9;
+  border-radius: 0.5rem;
+  background: #fff7ee;
+  color: #693a15;
+  font-size: 0.875rem;
+}
+
+.admin-project-reports-publication a {
+  color: inherit;
+  font-weight: 700;
+  text-underline-offset: 0.2em;
+}
+
+.admin-project-reports-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.65rem 1rem;
+}
+
+.admin-project-reports-toolbar .admin-project-reports-filters {
+  flex: 1 1 23rem;
+}
+
+.admin-project-reports-toolbar .admin-project-reports-filters label:first-child {
+  flex-grow: 2;
+}
+
+.admin-project-reports-toolbar .admin-project-reports-batch button:disabled {
+  background: #edf1f6;
+  border-color: #d8e0ea;
+  box-shadow: none;
+  color: #526477;
+  cursor: not-allowed;
 }
 
 .admin-project-reports-filters {
@@ -117,7 +153,39 @@
   justify-content: space-between;
   gap: 0.65rem;
   border-top: 1px solid var(--report-border);
-  padding: 0.7rem 0.55rem;
+  padding: 0.6rem 0.55rem;
+}
+
+.admin-project-reports-queue .admin-project-reports-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  border-top: 1px solid var(--report-border);
+  padding: 0.6rem 0.55rem;
+}
+
+.admin-project-reports-queue .admin-project-reports-row > .admin-project-reports-identity {
+  grid-column: 1 / -1;
+}
+
+.admin-project-reports-queue .admin-project-reports-row > .admin-project-reports-row-actions {
+  justify-self: end;
+}
+
+.admin-project-reports-queue .admin-project-reports-row[data-selected="true"] {
+  background: #f0f4ff;
+}
+
+@container (min-width: 620px) {
+  .admin-project-reports-queue .admin-project-reports-row {
+    grid-template-columns: minmax(0, 1fr) minmax(8rem, 0.35fr) minmax(9.5rem, auto);
+    column-gap: 1rem;
+  }
+
+  .admin-project-reports-queue .admin-project-reports-row > .admin-project-reports-identity {
+    grid-column: auto;
+  }
 }
 
 .admin-project-reports-row[data-current="true"] {
@@ -186,4 +254,257 @@
 
 .admin-project-reports-editor textarea {
   resize: vertical;
+}
+
+.admin-project-reports {
+  background: #f7f8fa;
+  color: #141b2b;
+}
+
+.admin-project-reports .admin-project-reports-title {
+  font-size: clamp(1.35rem, 2vw, 1.85rem);
+  letter-spacing: -0.025em;
+}
+
+.admin-project-reports-counts > div,
+.admin-project-reports-queue,
+.admin-project-reports-editor {
+  background: #fff;
+}
+
+.admin-project-reports-counts > div {
+  display: grid;
+  gap: 0.1rem;
+  border-top: 2px solid #dae0e7;
+}
+
+.admin-project-reports-counts > div:nth-child(3) { border-top-color: #c87426; }
+.admin-project-reports-counts > div:nth-child(4) { border-top-color: #5574bf; }
+.admin-project-reports-counts > div:nth-child(5) { border-top-color: #368466; }
+
+.admin-project-reports-row[data-current="true"] {
+  box-shadow: inset 3px 0 #c45b20;
+}
+
+.admin-project-reports-editor > .admin-project-reports-header {
+  border-bottom: 1px solid var(--report-border);
+  padding-bottom: 0.7rem;
+}
+
+.admin-project-reports-editor > .admin-project-reports-header h3 {
+  margin-bottom: 0.4rem;
+}
+
+.admin-project-reports-editor details {
+  background: #f8fafc;
+}
+
+.admin-project-reports-feedback {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.admin-project-reports-feedback legend {
+  margin-bottom: 0.55rem;
+  padding: 0;
+  font-weight: 750;
+}
+
+.admin-project-reports-feedback .dashboard-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.admin-project-reports-field-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.65rem;
+  font-weight: 650;
+}
+
+.admin-project-reports-field-heading span {
+  color: var(--report-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-project-reports-editor-actions {
+  justify-content: flex-end;
+  border-top: 1px solid var(--report-border);
+  padding-top: 0.75rem;
+}
+
+.admin-project-reports-editor {
+  --report-border: var(--border-light, #d8dfe7);
+  --report-muted: var(--text-muted, #475569);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  color: #141b2b;
+}
+
+.admin-project-reports-editor > .admin-project-reports-header,
+.admin-project-reports-review-nav,
+.admin-project-reports-review-body,
+.admin-project-reports-editor-actions {
+  padding: 0.75rem clamp(0.65rem, 3vw, 1.5rem);
+}
+
+.admin-project-reports-editor > .admin-project-reports-header h3 {
+  margin: 0 0 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-project-reports-review-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--report-border);
+  background: #f8fafc;
+}
+
+.admin-project-reports-review-nav button {
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  padding: 0.45rem 0.65rem;
+  background: transparent;
+  color: #334155;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.admin-project-reports-review-nav button[aria-pressed="true"] {
+  border-color: #f4c8a9;
+  background: #fff1e5;
+  color: #823b13;
+  font-weight: 700;
+}
+
+.admin-project-reports-review-body {
+  display: grid;
+  gap: 1rem;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.admin-project-reports-evidence {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.admin-project-reports-editor :is(.admin-project-reports-review-status, .admin-project-reports-notice) {
+  margin: 0.25rem 0.75rem;
+}
+
+.admin-project-reports-editor-actions {
+  flex: 0 0 auto;
+  background: #f8fafc;
+}
+
+.admin-project-reports-evidence {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+.admin-project-reports-evidence-grid {
+  display: grid;
+  gap: 0.85rem;
+}
+
+@container (min-width: 620px) {
+  .admin-project-reports-evidence-grid {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+}
+
+.admin-project-reports-evidence-card {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+  min-width: 0;
+  border: 1px solid var(--report-border);
+  border-radius: 0.7rem;
+  padding: clamp(0.75rem, 2vw, 1.1rem);
+  background: #fff;
+}
+
+.admin-project-reports-evidence-card :is(h4, h5, dl, dd) {
+  margin: 0;
+}
+
+.admin-project-reports-evidence-card h4 {
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.admin-project-reports-evidence-card .admin-project-reports-evidence-title {
+  font-size: clamp(1.15rem, 2vw, 1.4rem);
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.admin-project-reports-evidence-card p,
+.admin-project-reports-evidence-card dd {
+  line-height: 1.5;
+}
+
+.admin-project-reports-evidence-card .project-report-round dl {
+  margin-top: 0.5rem;
+}
+
+.admin-project-reports-evidence-card .project-report-evaluation > p {
+  margin-top: 0.35rem;
+  color: var(--report-muted);
+}
+
+.admin-project-reports-artifact-list,
+.admin-project-reports-judge-comments {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.admin-project-reports-artifact-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-project-reports-artifact-list li > :is(a, div) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--report-border);
+  border-radius: 0.5rem;
+  background: #f8fafc;
+}
+
+.admin-project-reports-artifact-list li > div {
+  flex-wrap: wrap;
+}
+
+.admin-project-reports-artifact-list a:hover {
+  background: #fff1e5;
+}
+
+.admin-project-reports-artifact-list small {
+  display: block;
+  color: var(--report-muted);
+}
+
+.admin-project-reports-judge-comments dt {
+  font-weight: 650;
 }

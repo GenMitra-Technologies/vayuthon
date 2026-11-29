@@ -126,3 +126,92 @@
     text-decoration: underline;
   }
 }
+
+@media screen {
+  #project-report {
+    border-top: 4px solid #c45b20;
+    container-type: inline-size;
+  }
+
+  .project-report-heading {
+    align-items: center;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid #e0e5ec;
+  }
+
+  .project-report-heading h2 {
+    font-size: clamp(1rem, 2.4vw, 1.35rem);
+  }
+
+  .project-report-date,
+  .project-report-squad {
+    color: #475569;
+    font-weight: 600;
+  }
+
+  .project-report-overview {
+    display: grid;
+    gap: 0.3rem;
+    padding: clamp(0.8rem, 3vw, 1.4rem);
+    background: #f5f7fa;
+    border-radius: 0.7rem;
+  }
+
+  .project-report-content .project-report-overview h3 {
+    font-size: clamp(1.4rem, 3.2vw, 2rem);
+    letter-spacing: -0.025em;
+  }
+
+  .project-report-feedback-section {
+    line-height: 1.5;
+    background: #fff;
+  }
+
+  .project-report-feedback-section[data-feedback="strengths"] { border-inline-start-color: #368466; }
+  .project-report-feedback-section[data-feedback="improvements"] { border-inline-start-color: #c87426; }
+  .project-report-feedback-section[data-feedback="nextSteps"] { border-inline-start-color: #5574bf; }
+
+  .project-report-round {
+    background: #f8fafc;
+  }
+
+  .project-report-round dl div {
+    border-top: 1px solid #e0e5ec;
+    padding-block: 0.25rem;
+  }
+
+  .project-report-round dd {
+    font-weight: 650;
+  }
+
+  .project-report-artifacts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .project-report-artifacts a {
+    display: inline-flex;
+    padding: 0.3rem 0.65rem;
+    border: 1px solid #dae0e7;
+    border-radius: 0.45rem;
+  }
+
+  @container (min-width: 700px) {
+    #project-report .project-report-feedback {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}
+
+@media screen {
+  .project-report-evaluation .project-report-floor-coverage[data-met="false"] {
+    margin-block: 0.5rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 0.45rem;
+    background: #fff1e5;
+    color: #823b13;
+  }
+}

@@ -33,6 +33,7 @@ const SquadReferralsWorkspace = lazy(() => import('./dashboard/sidebar/SquadRefe
 const TeamWorkspace = lazy(() => import('./dashboard/sidebar/TeamWorkspace'));
 const PaymentWorkspace = lazy(() => import('./dashboard/sidebar/PaymentWorkspace'));
 const ProjectDeliverables = lazy(() => import('./dashboard/sidebar/ProjectDeliverables'));
+const JudgeProjectReports = lazy(() => import('./dashboard/sidebar/JudgeProjectReports'));
 const JudgeSuite = lazy(() => import('./dashboard/sidebar/JudgeSuite'));
 const MentorDesk = lazy(() => import('./dashboard/sidebar/MentorDesk'));
 const EventBadgeDesk = lazy(() => import('./dashboard/sidebar/EventBadgeDesk'));
@@ -1258,6 +1259,10 @@ export default function DashboardApp() {
                 window.location.hash = 'judgeQueue';
               }}
             />
+          )}
+
+          {effectiveTab === 'judge' && user?.role === 'judge' && token && (
+            <JudgeProjectReports apiBase={apiBase} token={token} />
           )}
 
           {/* SIDEBAR VIEW 3B: JUDGE EVALUATION QUEUE */}

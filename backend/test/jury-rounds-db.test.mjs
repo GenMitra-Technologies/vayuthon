@@ -137,8 +137,19 @@ for (const freshUpgrade of [false, true])
         () => action("finalists", { teamIds: teams.slice(0, 3) }),
         /Close|after floor closes/,
       );
-      for (const team of teams)
+      score(floor, teams[0], j1, 24);
+      run(
+        `SET ROLE service_role; INSERT INTO evaluations(edition_slug,round_id,team_id,judge_id,score_innovation,status) VALUES('2026','${floor}','${teams[0]}','${j2}',18,'draft');`,
+      );
+      for (const team of teams.slice(1))
         for (const judge of [j1, j2]) score(floor, team, judge, 24);
+      action("close", { kind: "floor" });
+      assert.throws(
+        () => action("finalists", { teamIds: teams.slice(0, 3) }),
+        /required submitted floor reviews/,
+      );
+      action("reopen", { kind: "floor" });
+      score(floor, teams[0], j2, 24);
       assert.throws(() => score(floor, teams[0], j1, 23), /correction reason/);
       score(floor, teams[0], j1, 23, "Rechecked the demonstration");
       assert.equal(

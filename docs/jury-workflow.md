@@ -21,6 +21,14 @@ New scores start blank. Use **Save draft** for an incomplete review, or complete
 
 Unsaved edits stay with their own team and round when switching teams, refreshing the queue, or moving between dashboard sections. They remain in the current dashboard session only; use **Save draft** before closing or reloading the browser. They are not carried into a fresh final-round scorecard. Private notes are separate from the feedback later released to teams.
 
+## Squad project reports
+
+After judging closes, an organizer opens **Submission Review → Project reports** and selects **Generate drafts**. An eligible project with a submitted scorecard is assigned to one of its judges. The assignment prefers final-round scorecards, then floor scorecards, then earlier scorecards. Projects without a submitted scorecard remain unassigned.
+
+Judges open **Project report feedback** from their dashboard overview. Their own scorecard prefills the three feedback fields. The assigned judge can see the submitted comments for that project and consolidates them into one set of feedback. Submitting makes the report ready for organizer approval. Organizers can review the evidence and squad preview, edit and save submitted feedback, then approve and publish the report. The report history records both judge submissions and organizer edits.
+
+Apply `20261129140000_judge_authored_project_reports.sql` before deploying the matching backend and frontend. On an existing edition, select **Generate drafts** again to assign judges to eligible existing drafts. Previously approved and published reports keep their current state.
+
 ## Settings and judging rules
 
 | Setting | Behavior |

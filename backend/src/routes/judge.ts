@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import { SubmitEvaluationInputSchema, DeliberationVoteSchema } from '../types/index.ts';
@@ -7,6 +8,54 @@ export const judgeRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 // All judge endpoints require 'judge', 'admin', or 'super_admin' role
 judgeRouter.use('*', requireAuth(['judge', 'admin', 'super_admin']));
+
+const judgeReportNotes = z.object({
+  strengths: z.string().trim().min(1).max(700),
+  improvements: z.string().trim().min(1).max(700),
+  nextSteps: z.string().trim().min(1).max(700),
+});
+
+const judgeReportCommand = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('detail'), teamId: z.uuid() }),
+  z.object({ action: z.literal('submit'), teamId: z.uuid(), revision: z.number().int().nonnegative(), notes: judgeReportNotes }),
+]);
+
+judgeRouter.use('/project-reports', requireAuth(['judge']));
+
+judgeRouter.get('/project-reports', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  try {
+    const reports = await new DatabaseService(c.env).projectReportOperation({
+      p_edition: c.env.EDITION_SLUG || '2026', p_action: 'judge_list', p_actor: c.get('user').id,
+    });
+    return c.json({ reports });
+  } catch (error) {
+    console.error('[JudgeReports] List failed:', error);
+    return c.json({ error: 'Could not load report assignments.' }, 500);
+  }
+});
+
+judgeRouter.post('/project-reports', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const parsed = judgeReportCommand.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Enter all three feedback sections before submitting.' }, 400);
+  const command = parsed.data;
+  try {
+    const result = await new DatabaseService(c.env).projectReportOperation({
+      p_edition: c.env.EDITION_SLUG || '2026', p_actor: c.get('user').id, p_team: command.teamId,
+      p_action: command.action === 'detail' ? 'judge_detail' : 'judge_save',
+      p_revision: command.action === 'submit' ? command.revision : undefined,
+      p_notes: command.action === 'submit' ? command.notes : undefined,
+    });
+    return c.json(result);
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? error.code : null;
+    if (error instanceof Error && code === 'P0001') return c.json({ error: error.message }, 409);
+    if (code === '42501') return c.json({ error: 'You are not assigned to this project report.' }, 403);
+    console.error('[JudgeReports] Command failed:', error);
+    return c.json({ error: 'Could not update the project report.' }, 500);
+  }
+});
 
 /**
  * List squads queued for evaluation with deliverables

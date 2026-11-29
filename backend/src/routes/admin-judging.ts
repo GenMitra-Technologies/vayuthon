@@ -58,7 +58,7 @@ adminJudgingRouter.post('/project-reports', async (c) => {
   const command = reportCommand.safeParse(await c.req.json().catch(() => null));
   if (!command.success) return c.json({ error: 'Invalid report request.' }, 400);
   const { action, teamId, revision, notes, reason, batch } = command.data;
-  if (['save', 'approve', 'correct'].includes(action) && !notes) {
+  if (['save', 'correct'].includes(action) && !notes) {
     return c.json({ error: 'Report feedback is required.' }, 400);
   }
   try {

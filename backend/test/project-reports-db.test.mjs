@@ -34,9 +34,9 @@ test('Project report release, squad isolation, correction and notification queue
     const judge = crypto.randomUUID();
     const captain = 'captain@test.example';
     const notes = { strengths: 'Clear demo', improvements: 'Measure reliability', nextSteps: 'Test under load' };
-    const operation = (action, revision, feedback, email = captain, reason = null) => {
+    const operation = (action, revision, feedback, email = captain, reason = null, actor = 'test_actor') => {
       const result = run(`SET ROLE service_role;
-        SELECT project_report_operation('2026', ${quote(action)}, 'test_actor', ${quote(team)},
+        SELECT project_report_operation('2026', ${quote(action)}, ${quote(actor)}, ${quote(team)},
           ${revision ?? 'NULL'}, ${quote(feedback && JSON.stringify(feedback))}, ${quote(reason)}, ${quote(email)});`);
       return result ? JSON.parse(result) : null;
     };
@@ -64,31 +64,55 @@ test('Project report release, squad isolation, correction and notification queue
     assert.equal(operation('generate').squads[0].status, 'draft');
     assert.equal(operation('generate').squads[0].revision, 0);
     assert.equal(operation('read'), null);
+    assert.equal(operation('detail').project.floorMinReviews, 2);
+    assert.equal(operation('detail').project.rounds[0].count, 1);
     assert.equal(operation('detail').project.rounds[0].total, 90);
     assert.equal(operation('detail').comments[0].strengths, 'Clear demo');
-    assert.equal(operation('approve', 0, notes).status, 'approved');
-    assert.throws(() => operation('publish', 1), /release judge feedback/);
+    const asJudge = (action, revision, feedback) => operation(action, revision, feedback, null, null, judge);
+    assert.deepEqual(operation('judge_list'), []);
+    assert.equal(asJudge('judge_list')[0].id, team);
+    assert.throws(() => operation('judge_detail'), /not the assigned report judge/);
+    assert.throws(() => operation('judge_save', 0, notes), /not the assigned report judge/);
+    assert.throws(() => operation('save', 0, notes), /assigned judge must submit/);
+    assert.throws(() => operation('approve', 0, notes), /assigned judge must submit/);
+    assert.deepEqual(asJudge('judge_detail').report.notes, notes);
+    assert.throws(() => asJudge('judge_save', 0, { ...notes, strengths: '' }), /Complete all three/);
+    const authored = { ...notes, nextSteps: 'Compare against the baseline under load' };
+    assert.equal(asJudge('judge_save', 0, authored).revision, 1);
+    assert.throws(() => asJudge('judge_save', 0, notes), /report changed/);
+    assert.throws(() => operation('save', 1, { ...authored, improvements: '' }), /Complete all three/);
+    const edited = { ...authored, improvements: 'Measure reliability across repeated trials' };
+    assert.equal(operation('save', 1, edited).revision, 2);
+    assert.equal(run("SELECT actor FROM project_report_history WHERE action = 'save' AND revision = 2;"), 'test_actor');
+    assert.throws(() => asJudge('judge_save', 1, notes), /report changed/);
+    assert.equal(operation('approve', 2, notes).status, 'approved');
+    assert.equal(operation('detail').report.notes.improvements, edited.improvements);
+    assert.equal(operation('detail').report.notes.nextSteps, authored.nextSteps);
+    assert.throws(() => asJudge('judge_save', 3, notes), /Only drafts/);
+    assert.throws(() => operation('save', 3, notes), /Only drafts/);
+    assert.throws(() => operation('publish', 3), /release judge feedback/);
     run("UPDATE event_config SET status = 'RESULTS_PUBLISHED', feedback_released = true WHERE edition_slug = '2026';");
 
     run(`UPDATE submissions SET title = 'Updated Project' WHERE team_id = '${team}';`);
-    assert.throws(() => operation('publish', 1), /changed after approval/);
-    assert.equal(operation('reopen', 1).status, 'draft');
-    assert.equal(operation('approve', 2, notes).status, 'approved');
-    const batch = [{ teamId: team, revision: 2 }, { teamId: team, revision: 3 }];
+    assert.throws(() => operation('publish', 3), /changed after approval/);
+    assert.equal(operation('reopen', 3).status, 'draft');
+    assert.equal(operation('approve', 4).status, 'approved');
+    const batch = [{ teamId: team, revision: 4 }, { teamId: team, revision: 5 }];
     const published = JSON.parse(run(`SET ROLE service_role; SELECT project_report_operation('2026',
       'publish_batch', 'test_actor', p_batch => ${quote(JSON.stringify(batch))});`));
     assert.equal(published.publishedCount, 1);
     assert.match(published.failures[0].error, /report changed/);
-    assert.throws(() => operation('publish', 3), /report changed/);
+    assert.throws(() => operation('publish', 5), /report changed/);
     assert.equal(operation('read').project.title, 'Updated Project');
+    assert.equal(operation('read').project.floorMinReviews, 2);
     assert.equal(operation('read', null, null, 'unrelated@test.example'), null);
     assert.equal(operation('list').squads[0].notificationStatus, 'queued');
     assert.equal(run("SET ROLE service_role; SELECT count(*) FROM claim_workflow_emails('2026') WHERE event_type = 'project_report_ready';"), '1');
     run("UPDATE workflow_email_queue SET sent_at = now() WHERE event_type = 'project_report_ready';");
     assert.equal(operation('list').squads[0].notificationStatus, 'sent');
-    assert.throws(() => operation('correct', 4, notes), /supply a correction reason/);
+    assert.throws(() => operation('correct', 6, notes), /supply a correction reason/);
     const correction = { ...notes, nextSteps: 'Measure peak load' };
-    operation('correct', 4, correction, captain, 'Clarified test conditions');
+    operation('correct', 6, correction, captain, 'Clarified test conditions');
     assert.equal(operation('read').notes.nextSteps, correction.nextSteps);
     assert.equal(operation('list').squads[0].notificationStatus, 'queued');
     assert.equal(run("SELECT reason FROM project_report_history WHERE action = 'correct';"), 'Clarified test conditions');
@@ -99,7 +123,7 @@ test('Project report release, squad isolation, correction and notification queue
     run("UPDATE workflow_email_queue SET suppressed_at = now() WHERE event_type = 'project_report_ready' AND sent_at IS NULL;");
     run("UPDATE event_config SET feedback_released = true WHERE edition_slug = '2026';");
     assert.equal(operation('list').squads[0].notificationStatus, 'failed');
-    operation('notify', 5);
+    operation('notify', 7);
     assert.equal(operation('list').squads[0].notificationStatus, 'queued');
   } finally {
     execFileSync('dropdb', ['-h', '/tmp', '--if-exists', database], { stdio: 'pipe' });

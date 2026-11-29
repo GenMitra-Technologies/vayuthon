@@ -16,6 +16,7 @@ export type ReportProject = {
   summary: string;
   artifacts: Record<string, string>;
   resultsSummary?: string | null;
+  floorMinReviews?: number;
   rounds: Array<{
     kind: string;
     count: number;
@@ -27,7 +28,7 @@ export type ReportProject = {
   }>;
 };
 
-export const roundNames: Record<string, string> = { floor: 'Floor evaluation', final: 'Final evaluation', legacy: 'Earlier evaluation' };
+export const roundNames: Record<string, string> = { floor: 'Initial evaluation', final: 'Final evaluation', legacy: 'Earlier evaluation' };
 
 export function reportArtifactUrl(value: string) {
   try {
@@ -37,6 +38,35 @@ export function reportArtifactUrl(value: string) {
     // The submission may contain an incomplete URL.
   }
   return null;
+}
+
+export function ReportJuryEvaluation({ rounds, floorMinReviews }: Pick<ReportProject, 'rounds' | 'floorMinReviews'>) {
+  const floorReviewCount = rounds.find(round => round.kind === 'floor')?.count ?? 0;
+  const meetsFloorMinimum = floorMinReviews !== undefined && floorReviewCount >= floorMinReviews;
+  return <section className="project-report-evaluation">
+    <h4>Jury evaluation</h4>
+    {floorMinReviews !== undefined && <p className="project-report-floor-coverage" data-met={meetsFloorMinimum}>
+      <strong>{floorReviewCount} of {floorMinReviews} required initial reviews submitted</strong>
+      {!meetsFloorMinimum && <span> · Below the initial review minimum for finalist selection</span>}
+    </p>}
+    {rounds.length === 0 ? <p>Jury evaluation unavailable.</p> : <>
+      <p>Scores are averages of submitted scorecards within each round.</p>
+      <div className="project-report-rounds">
+        {rounds.map(round => (
+          <section className="project-report-round" key={round.kind}>
+            <h5>{roundNames[round.kind]} · {round.total}/100</h5>
+            <p>{round.count} submitted {round.count === 1 ? 'scorecard' : 'scorecards'}</p>
+            <dl>
+              <div><dt>Innovation</dt><dd>{round.innovation}/25</dd></div>
+              <div><dt>Technical depth and execution</dt><dd>{round.execution}/25</dd></div>
+              <div><dt>Working live demonstration</dt><dd>{round.demonstration}/25</dd></div>
+              <div><dt>Real-world impact</dt><dd>{round.impact}/25</dd></div>
+            </dl>
+          </section>
+        ))}
+      </div>
+    </>}
+  </section>;
 }
 
 export function ReportContent({ project, notes }: { project: ReportProject; notes?: ReportNotes }) {
@@ -53,32 +83,13 @@ export function ReportContent({ project, notes }: { project: ReportProject; note
     </header>
     {notes && <div className="project-report-feedback">
       {reportFields.map(([field, label]) => (
-        <section className="project-report-feedback-section" key={field}>
+        <section className="project-report-feedback-section" data-feedback={field} key={field}>
           <h4>{label}</h4>
           <p className="project-report-text">{notes[field]}</p>
         </section>
       ))}
     </div>}
-    <section className="project-report-evaluation">
-      <h4>Jury evaluation</h4>
-      {project.rounds.length === 0 ? <p>Jury evaluation unavailable.</p> : <>
-        <p>Scores are averages of submitted scorecards within each round.</p>
-        <div className="project-report-rounds">
-          {project.rounds.map(round => (
-            <section className="project-report-round" key={round.kind}>
-              <h5>{roundNames[round.kind]} · {round.total}/100</h5>
-              <p>{round.count} submitted {round.count === 1 ? 'scorecard' : 'scorecards'}</p>
-              <dl>
-                <div><dt>Innovation</dt><dd>{round.innovation}/25</dd></div>
-                <div><dt>Technical depth and execution</dt><dd>{round.execution}/25</dd></div>
-                <div><dt>Working live demonstration</dt><dd>{round.demonstration}/25</dd></div>
-                <div><dt>Real-world impact</dt><dd>{round.impact}/25</dd></div>
-              </dl>
-            </section>
-          ))}
-        </div>
-      </>}
-    </section>
+    <ReportJuryEvaluation rounds={project.rounds} floorMinReviews={project.floorMinReviews} />
     {(artifacts.length > 0 || project.resultsSummary) && <section>
       <h4>Project evidence</h4>
       {project.resultsSummary && <p className="project-report-text">{project.resultsSummary}</p>}
@@ -91,8 +102,10 @@ export function ReportContent({ project, notes }: { project: ReportProject; note
   </div>;
 }
 
+export type PublishedReport = { project: ReportProject; notes: ReportNotes; publishedAt: string };
+
 export default function ProjectReport({ apiBase, token }: { apiBase: string; token: string }) {
-  const [report, setReport] = useState<{ project: ReportProject; notes: ReportNotes; publishedAt: string } | null>(null);
+  const [report, setReport] = useState<PublishedReport | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -117,7 +130,10 @@ export default function ProjectReport({ apiBase, token }: { apiBase: string; tok
     <p role="alert">{error}</p>
     <button type="button" className="btn-builder-white" onClick={() => setAttempt(value => value + 1)}>Retry</button>
   </section>;
-  if (!report) return null;
+  return report && <PublishedProjectReport report={report} />;
+}
+
+export function PublishedProjectReport({ report, demo = false }: { report: PublishedReport; demo?: boolean }) {
   const published = new Date(report.publishedAt);
   const publishedLabel = Number.isFinite(published.getTime())
     ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(published)
@@ -128,7 +144,7 @@ export default function ProjectReport({ apiBase, token }: { apiBase: string; tok
     <section className="dash-card" id="project-report">
       <header className="project-report-heading">
         <div>
-          <h2>Vayuthon Project Report</h2>
+          <h2>{demo ? 'Vayuthon Project Report (Demo)' : 'Vayuthon Project Report'}</h2>
           {releaseDate}
         </div>
         <button type="button" className="btn-builder-white" onClick={() => window.print()}>Print / Save as PDF</button>
@@ -137,7 +153,7 @@ export default function ProjectReport({ apiBase, token }: { apiBase: string; tok
     </section>
     {createPortal(
       <article className="project-report-print">
-        <h1>Vayuthon Project Report</h1>
+        <h1>{demo ? 'Vayuthon Project Report (Demo)' : 'Vayuthon Project Report'}</h1>
         {releaseDate}
         <ReportContent project={report.project} notes={report.notes} />
       </article>,
