@@ -459,10 +459,6 @@
   line-height: 1.5;
 }
 
-.admin-project-reports-evidence-card .project-report-round dl {
-  margin-top: 0.5rem;
-}
-
 .admin-project-reports-evidence-card .project-report-evaluation > p {
   margin-top: 0.35rem;
   color: var(--report-muted);

@@ -12,6 +12,7 @@ interface DashboardSidebarProps {
   setActiveTab?: (tab: DashboardTab) => void;
   judgeCount: number;
   deliberationActive?: boolean;
+  projectReportNavigation?: boolean;
   mentorCount?: number;
   volunteerCount?: number;
   onLogout: () => void;
@@ -31,6 +32,7 @@ export default function DashboardSidebar({
   setActiveTab,
   judgeCount,
   deliberationActive = false,
+  projectReportNavigation = false,
   mentorCount = 0,
   volunteerCount = 0,
   onLogout,
@@ -94,6 +96,7 @@ export default function DashboardSidebar({
   const isBuilder = user?.role === 'captain' || user?.role === 'participant';
   const hasRegisteredSquad = Boolean(team);
   const isPaymentConfirmed = Boolean(team && (team.status === 'confirmed' || team.status === 'checked_in'));
+  const showProjectReport = projectReportNavigation && hasRegisteredSquad;
   const displayRoleLabel = isBuilder && (!hasRegisteredSquad || !isPaymentConfirmed)
     ? 'BUILDER'
     : (user?.role === 'super_admin' ? 'SUPER ADMIN' : (user?.role || 'builder'));
@@ -189,6 +192,12 @@ export default function DashboardSidebar({
     </button>
   );
 
+  const eventFeedbackNavBtn = renderSectionBtn('eventFeedback', 'Share Feedback', (
+    <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" />
+      <path d="M8 10h8M8 14h5" />
+    </svg>
+  ));
   const referSquadNavBtn = renderSectionBtn('referrals', 'Refer a Squad', icons.referrals);
   const profileNavBtn = renderSectionBtn('profile', 'My Profile', icons.profile);
   const presentationNavBtn = renderSectionBtn('presentation', 'Live presentation', icons.presentation);
@@ -275,38 +284,47 @@ export default function DashboardSidebar({
               <>
                 {renderSectionBtn('team', 'Team details', icons.team)}
                 {renderSectionBtn('payment', 'Payment status', icons.payment)}
-                {renderSectionBtn('accommodation', 'Accommodation', (
-                  <svg {...iconProps}><path d="M3 20v-8m18 8v-8M3 17h18M5 13V7h14v6M3 13h18M8 10h3m2 0h3"/></svg>
-                ))}
               </>
             ) : renderSectionBtn('register', 'Register a team', icons.team)}
 
-            {isPaymentConfirmed && (
+            {(isPaymentConfirmed || showProjectReport) && (
               <>
-                <div className="dash-nav-group-label">Event & Passes</div>
-                {renderSectionBtn('checkinPass', 'Pass & Food tokens', icons.qrPass)}
-                {renderSectionBtn('mentorTickets', 'Ask a mentor', (
-                  <svg {...iconProps}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                ))}
-                {renderSectionBtn('complaints', 'Concerns & Help', (
-                  <svg {...iconProps}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                ))}
-                {renderSectionBtn('credentials', 'Certificates & Badges', (
-                  <svg {...iconProps}><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
-                ))}
-
                 <div className="dash-nav-group-label">Project</div>
-                {renderSectionBtn('deliverables', 'Project Overview', (
+                {isPaymentConfirmed && renderSectionBtn('deliverables', 'Project Overview', (
                   <svg {...iconProps}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
                 ))}
-                {presentationNavBtn}
-                {networkNavBtn}
+                {isPaymentConfirmed && presentationNavBtn}
+                {showProjectReport && renderSectionBtn('project-report', 'Project Report', icons.rules)}
               </>
             )}
+
+            {hasRegisteredSquad && (
+              <>
+                <div className="dash-nav-group-label">Event access</div>
+                {isPaymentConfirmed && renderSectionBtn('checkinPass', 'Pass & Food tokens', icons.qrPass)}
+                {renderSectionBtn('accommodation', 'Accommodation', (
+                  <svg {...iconProps}><path d="M3 20v-8m18 8v-8M3 17h18M5 13V7h14v6M3 13h18M8 10h3m2 0h3"/></svg>
+                ))}
+                {isPaymentConfirmed && networkNavBtn}
+                {isPaymentConfirmed && renderSectionBtn('credentials', 'Certificates & Badges', (
+                  <svg {...iconProps}><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+                ))}
+              </>
+            )}
+
+            <div className="dash-nav-group-label">Support</div>
+            {isPaymentConfirmed && renderSectionBtn('mentorTickets', 'Ask a mentor', (
+              <svg {...iconProps}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            ))}
+            {isPaymentConfirmed && renderSectionBtn('complaints', 'Concerns & Help', (
+              <svg {...iconProps}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            ))}
+            {guidelinesLink}
+            {eventFeedbackNavBtn}
+
             <div className="dash-nav-group-label">Account</div>
             {profileNavBtn}
             {referSquadNavBtn}
-            {guidelinesLink}
           </>
         )}
 
@@ -487,15 +505,10 @@ export default function DashboardSidebar({
             ))}
           </>
         )}
-        {user && user.role !== 'admin' && user.role !== 'super_admin' && (
+        {user && !isBuilder && user.role !== 'admin' && user.role !== 'super_admin' && (
           <>
             <div className="dash-nav-group-label">Feedback & support</div>
-            {renderSectionBtn('eventFeedback', 'Share Feedback', (
-              <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" />
-                <path d="M8 10h8M8 14h5" />
-              </svg>
-            ))}
+            {eventFeedbackNavBtn}
           </>
         )}
       </nav>

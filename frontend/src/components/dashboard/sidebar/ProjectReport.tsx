@@ -40,7 +40,18 @@ export function reportArtifactUrl(value: string) {
   return null;
 }
 
-export function ReportJuryEvaluation({ rounds, floorMinReviews }: Pick<ReportProject, 'rounds' | 'floorMinReviews'>) {
+const reportCriteria = [
+  ['innovation', 'Innovation'],
+  ['execution', 'Technical depth and execution'],
+  ['demonstration', 'Working live demonstration'],
+  ['impact', 'Real-world impact'],
+] as const;
+
+export function ReportJuryEvaluation({
+  rounds,
+  floorMinReviews,
+  showScorecardCounts = false,
+}: Pick<ReportProject, 'rounds' | 'floorMinReviews'> & { showScorecardCounts?: boolean }) {
   const floorReviewCount = rounds.find(round => round.kind === 'floor')?.count ?? 0;
   const meetsFloorMinimum = floorMinReviews !== undefined && floorReviewCount >= floorMinReviews;
   return <section className="project-report-evaluation">
@@ -50,20 +61,31 @@ export function ReportJuryEvaluation({ rounds, floorMinReviews }: Pick<ReportPro
       {!meetsFloorMinimum && <span> · Below the initial review minimum for finalist selection</span>}
     </p>}
     {rounds.length === 0 ? <p>Jury evaluation unavailable.</p> : <>
-      <p>Scores are averages of submitted scorecards within each round.</p>
-      <div className="project-report-rounds">
-        {rounds.map(round => (
-          <section className="project-report-round" key={round.kind}>
-            <h5>{roundNames[round.kind]} · {round.total}/100</h5>
-            <p>{round.count} submitted {round.count === 1 ? 'scorecard' : 'scorecards'}</p>
-            <dl>
-              <div><dt>Innovation</dt><dd>{round.innovation}/25</dd></div>
-              <div><dt>Technical depth and execution</dt><dd>{round.execution}/25</dd></div>
-              <div><dt>Working live demonstration</dt><dd>{round.demonstration}/25</dd></div>
-              <div><dt>Real-world impact</dt><dd>{round.impact}/25</dd></div>
-            </dl>
-          </section>
-        ))}
+      <div className="project-report-score-scroll" role="region" aria-label="Jury score breakdown" tabIndex={0}>
+        <table className="project-report-score-table" aria-label="Average scores by evaluation round">
+          <thead>
+            <tr>
+              <th scope="col">Rubric</th>
+              {rounds.map(round => <th scope="col" key={round.kind}>
+                <h5>{roundNames[round.kind]}</h5>
+              </th>)}
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="project-report-score-total">
+              <th scope="row">Average score</th>
+              {rounds.map(round => <td key={round.kind}>{round.total}/100</td>)}
+            </tr>
+            {reportCriteria.map(([field, label]) => <tr key={field}>
+              <th scope="row">{label}</th>
+              {rounds.map(round => <td key={round.kind}>{round[field]}/25</td>)}
+            </tr>)}
+            {showScorecardCounts && <tr className="project-report-score-count">
+              <th scope="row">Submitted scorecards</th>
+              {rounds.map(round => <td key={round.kind}>{round.count}</td>)}
+            </tr>}
+          </tbody>
+        </table>
       </div>
     </>}
   </section>;
@@ -81,16 +103,19 @@ export function ReportContent({ project, notes }: { project: ReportProject; note
       <h3>{project.title}</h3>
       <p className="project-report-text">{project.summary}</p>
     </header>
-    {notes && <div className="project-report-feedback">
-      {reportFields.map(([field, label]) => (
-        <section className="project-report-feedback-section" data-feedback={field} key={field}>
-          <h4>{label}</h4>
-          <p className="project-report-text">{notes[field]}</p>
-        </section>
-      ))}
-    </div>}
-    <ReportJuryEvaluation rounds={project.rounds} floorMinReviews={project.floorMinReviews} />
-    {(artifacts.length > 0 || project.resultsSummary) && <section>
+    {notes && <section className="project-report-feedback-group">
+      <h4>Project feedback</h4>
+      <div className="project-report-feedback">
+        {reportFields.map(([field, label]) => (
+          <section className="project-report-feedback-section" key={field}>
+            <h5>{label}</h5>
+            <p className="project-report-text">{notes[field]}</p>
+          </section>
+        ))}
+      </div>
+    </section>}
+    <ReportJuryEvaluation rounds={project.rounds} />
+    {(artifacts.length > 0 || project.resultsSummary) && <section className="project-report-evidence">
       <h4>Project evidence</h4>
       {project.resultsSummary && <p className="project-report-text">{project.resultsSummary}</p>}
       {artifacts.length > 0 && (
@@ -105,12 +130,12 @@ export function ReportContent({ project, notes }: { project: ReportProject; note
 export type PublishedReport = { project: ReportProject; notes: ReportNotes; publishedAt: string };
 
 export default function ProjectReport({ apiBase, token }: { apiBase: string; token: string }) {
-  const [report, setReport] = useState<PublishedReport | null>(null);
+  const [report, setReport] = useState<PublishedReport | null>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    setReport(null);
+    setReport(undefined);
     setError('');
     fetch(`${apiBase}/api/squad/project-report`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -130,7 +155,15 @@ export default function ProjectReport({ apiBase, token }: { apiBase: string; tok
     <p role="alert">{error}</p>
     <button type="button" className="btn-builder-white" onClick={() => setAttempt(value => value + 1)}>Retry</button>
   </section>;
-  return report && <PublishedProjectReport report={report} />;
+  if (report === undefined) return <section className="dash-card" aria-busy="true">
+    <h2>Vayuthon Project Report</h2>
+    <p role="status">Loading project report…</p>
+  </section>;
+  if (report === null) return <section className="dash-card">
+    <h2>Vayuthon Project Report</h2>
+    <p>No published project report is available for your squad yet.</p>
+  </section>;
+  return <PublishedProjectReport report={report} />;
 }
 
 export function PublishedProjectReport({ report, demo = false }: { report: PublishedReport; demo?: boolean }) {
@@ -153,8 +186,16 @@ export function PublishedProjectReport({ report, demo = false }: { report: Publi
     </section>
     {createPortal(
       <article className="project-report-print">
-        <h1>{demo ? 'Vayuthon Project Report (Demo)' : 'Vayuthon Project Report'}</h1>
-        {releaseDate}
+        <header className="project-report-print-masthead">
+          <div className="project-report-print-logos">
+            <img src="/brand/vayuthon-logo.svg" alt="Vayuthon" />
+            <img src="/genmitra-logo.png" alt="GenMitra Innovations LLP" />
+          </div>
+          <div className="project-report-print-document">
+            <h1>{demo ? 'Vayuthon Project Report (Demo)' : 'Vayuthon Project Report'}</h1>
+            {releaseDate}
+          </div>
+        </header>
         <ReportContent project={report.project} notes={report.notes} />
       </article>,
       document.body,

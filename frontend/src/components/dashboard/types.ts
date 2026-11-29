@@ -177,6 +177,7 @@ export type DashboardSection =
   | 'network'
   | 'register'
   | 'deliverables'
+  | 'project-report'
   | 'presentation'
   | 'mentorTickets'
   | 'credentials'

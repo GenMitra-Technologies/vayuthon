@@ -338,7 +338,7 @@ export default function AdminProjectReports({ apiBase, token }: { apiBase: strin
                 </section>
               </div>
               <div className="admin-project-reports-evidence-card">
-                <ReportJuryEvaluation rounds={detail.project.rounds} floorMinReviews={detail.project.floorMinReviews} />
+                <ReportJuryEvaluation rounds={detail.project.rounds} floorMinReviews={detail.project.floorMinReviews} showScorecardCounts />
               </div>
             </> : <p>Project submission unavailable.</p>}
             <section className="admin-project-reports-evidence-card" aria-labelledby="report-evidence-comments">

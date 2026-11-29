@@ -28,6 +28,7 @@ import './dashboard/dashboard.css';
 
 const EventFeedbackForm = lazy(() => import('./EventFeedbackForm'));
 const RegistrationForm = lazy(() => import('./RegistrationForm'));
+const SquadProjectReport = lazy(() => import('./dashboard/sidebar/ProjectReport'));
 const SquadHub = lazy(() => import('./dashboard/sidebar/SquadHub'));
 const SquadReferralsWorkspace = lazy(() => import('./dashboard/sidebar/SquadReferralsWorkspace'));
 const TeamWorkspace = lazy(() => import('./dashboard/sidebar/TeamWorkspace'));
@@ -951,6 +952,7 @@ export default function DashboardApp() {
           setActiveTab={setActiveTab}
           judgeCount={judgeAssignmentCount}
           deliberationActive={deliberationActive}
+          projectReportNavigation={['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus)}
           mentorCount={mentorAssignmentCount}
           volunteerCount={volunteerSummary.totalParticipants}
           coordinatorCapabilities={coordinatorCapabilities}
@@ -1078,6 +1080,10 @@ export default function DashboardApp() {
           {/* SIDEBAR VIEW 1A-NET: PRIVATE WI-FI & NETWORK LOGISTICS (Authenticated builders) */}
           {effectiveTab === 'network' && (
             <NetworkWorkspace team={team} apiBase={apiBase} token={token} />
+          )}
+
+          {effectiveTab === 'project-report' && isTabAllowedForRole(user?.role, 'project-report') && token && (
+            <SquadProjectReport key={team?.id} apiBase={apiBase} token={token} />
           )}
 
           {/* SIDEBAR VIEW 1B: PROJECT DELIVERABLES (Sprint Mode) */}

@@ -4,18 +4,39 @@
   align-items: start;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1rem;
 }
 
 .project-report-content {
   display: grid;
-  gap: 1.25rem;
+  gap: 1rem;
   overflow-wrap: anywhere;
 }
 
-.project-report-content :is(h3, h4, h5, p, dl, dd),
+.project-report-feedback-group,
+.project-report-evaluation,
+.project-report-evidence {
+  padding: 0;
+}
+
+.project-report-content :is(h3, h4, h5, p),
 .project-report-heading :is(h2, p) {
   margin: 0;
+}
+
+.project-report-content > section > h4 {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.project-report-feedback-group > h4 {
+  margin-bottom: 0.5rem;
+}
+
+.project-report-feedback-section > h5,
+.project-report-score-table h5 {
+  font-size: 0.935em;
+  line-height: 1.35;
 }
 
 .project-report-date,
@@ -36,41 +57,57 @@
   white-space: pre-wrap;
 }
 
-.project-report-feedback,
-.project-report-rounds {
+.project-report-feedback {
   display: grid;
-  gap: 0.75rem;
-}
-
-.project-report-rounds {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  margin-top: 0.75rem;
-}
-
-.project-report-feedback-section,
-.project-report-round {
-  border: 1px solid var(--border-light, #d8dfe7);
-  border-radius: 0.5rem;
-  padding: 0.85rem;
 }
 
 .project-report-feedback-section {
-  border-inline-start: 3px solid #c76527;
+  padding: 0.7rem 0;
 }
 
-.project-report-round dl {
-  margin-top: 0.5rem;
+.project-report-feedback-section + .project-report-feedback-section {
+  border-top: 1px solid var(--border-light, #e0e5ec);
 }
 
-.project-report-round dl div {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
+.project-report-score-scroll {
+  max-width: 100%;
+  margin-top: 0.6rem;
 }
 
-.project-report-round dd {
-  white-space: nowrap;
+.project-report-score-scroll > .project-report-score-table {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 0.9em;
+  line-height: 1.35;
+}
+
+.project-report-score-table :is(th, td) {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--border-light, #e0e5ec);
+  text-align: center;
+  vertical-align: top;
+}
+
+.project-report-score-table th:first-child {
+  text-align: start;
+}
+
+.project-report-score-table tbody th {
+  font-weight: 500;
+}
+
+.project-report-score-table td {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.project-report-score-total td {
+  font-weight: 750;
+}
+
+.project-report-score-count {
+  color: #475569;
 }
 
 .project-report-artifacts {
@@ -82,6 +119,11 @@
   display: none;
 }
 
+@page vayuthon-report {
+  size: A4;
+  margin: 14mm 16mm 15mm;
+}
+
 @media print {
   body:has(> .project-report-print) > :not(.project-report-print) {
     display: none !important;
@@ -89,53 +131,189 @@
 
   body:has(> .project-report-print) {
     display: block !important;
+    margin: 0 !important;
     background: white !important;
-    color: black !important;
+    color: #172033 !important;
   }
 
   .project-report-print {
     display: block;
-    font: 10pt/1.35 system-ui, sans-serif;
-    color: black;
+    page: vayuthon-report;
+    color: #172033;
+    font: 10.5pt/1.45 system-ui, sans-serif;
   }
 
-  .project-report-print h1 {
-    font-size: 17pt;
+  .project-report-print-masthead {
+    margin-bottom: 5mm;
+    break-after: avoid;
+  }
+
+  .project-report-print-logos,
+  .project-report-print-document {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4mm;
+  }
+
+  .project-report-print-logos {
+    border-bottom: 1.5pt solid #c65320;
+    padding-bottom: 3mm;
+  }
+
+  .project-report-print-logos img {
+    display: block;
+    width: 37mm;
+    height: 13mm;
+    object-fit: contain;
+    object-position: left center;
+  }
+
+  .project-report-print-logos img + img {
+    width: 29mm;
+    height: 12mm;
+    object-position: right center;
+  }
+
+  .project-report-print-document {
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 1mm 4mm;
+    padding-top: 2.5mm;
+  }
+
+  .project-report-print-masthead h1 {
     margin: 0;
+    font-size: 12pt;
+    line-height: 1.2;
   }
 
-  .project-report-print .project-report-date {
-    margin: 0.25rem 0 0.75rem;
+  .project-report-print .project-report-date,
+  .project-report-print .project-report-squad {
+    margin: 0;
+    color: #465369;
+    font-size: 9pt;
   }
 
   .project-report-print .project-report-content {
-    gap: 0.8rem;
+    display: block;
+  }
+
+  .project-report-print .project-report-content > section {
+    margin-top: 4.5mm;
+  }
+
+  .project-report-print .project-report-overview {
+    border-inline-start: 2pt solid #c65320;
+    padding: 3mm 4mm;
+    background: #f4f6f8;
+    print-color-adjust: exact;
+    break-inside: avoid;
+  }
+
+  .project-report-print .project-report-overview h3 {
+    margin-block: 0.8mm 1.5mm;
+    font-size: 24pt;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+  }
+
+  .project-report-print .project-report-content > section > h4 {
+    border-bottom: 0.6pt solid #a6b2c2;
+    padding-bottom: 1mm;
+    margin-bottom: 1.4mm;
+    font-size: 11pt;
   }
 
   .project-report-print :is(h1, h3, h4, h5) {
     break-after: avoid;
   }
 
-  .project-report-print :is(.project-report-feedback-section, .project-report-round) {
+  .project-report-print .project-report-feedback {
+    display: block;
+  }
+
+  .project-report-print .project-report-feedback-section {
+    display: grid;
+    grid-template-columns: 35mm minmax(0, 1fr);
+    align-items: baseline;
+    gap: 3mm;
+    padding: 1.9mm 0;
     break-inside: avoid;
-    padding: 0.5rem;
+  }
+
+  .project-report-print .project-report-feedback-section > h5 {
+    font-size: 10pt;
+  }
+
+  .project-report-print .project-report-feedback-section > p {
+    margin-top: 0;
+  }
+
+  .project-report-print .project-report-score-scroll {
+    margin-top: 0;
+    overflow: visible;
+  }
+
+  .project-report-print .project-report-score-table {
+    font-size: 9pt;
+  }
+
+  .project-report-print .project-report-score-table thead {
+    display: table-header-group;
+    background: #eef2f6;
+    print-color-adjust: exact;
+  }
+
+  .project-report-print .project-report-score-total {
+    color: #753819;
+  }
+
+  .project-report-print .project-report-score-table tr {
+    break-inside: avoid;
+  }
+
+  .project-report-print .project-report-score-table :is(th, td) {
+    border-color: #c2cbd5;
+    padding: 1.4mm 1.7mm;
+  }
+
+  .project-report-print .project-report-score-table thead th {
+    border-bottom-color: #a6b2c2;
+  }
+
+  .project-report-print .project-report-artifacts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1mm 6mm;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .project-report-print a {
-    color: inherit;
+    color: #304d77;
     text-decoration: underline;
+    text-underline-offset: 0.15em;
   }
 }
 
 @media screen {
   #project-report {
+    width: 100%;
+    scroll-margin-top: 90px;
     border-top: 4px solid #c45b20;
     container-type: inline-size;
   }
 
+  .project-report-content > :is(.project-report-evaluation, .project-report-evidence) {
+    border-top: 1px solid #e0e5ec;
+    padding-block-start: 0.75rem;
+  }
+
   .project-report-heading {
     align-items: center;
-    padding-bottom: 0.85rem;
+    padding-bottom: 0.6rem;
     border-bottom: 1px solid #e0e5ec;
   }
 
@@ -152,7 +330,7 @@
   .project-report-overview {
     display: grid;
     gap: 0.3rem;
-    padding: clamp(0.8rem, 3vw, 1.4rem);
+    padding: clamp(0.7rem, 2vw, 1rem);
     background: #f5f7fa;
     border-radius: 0.7rem;
   }
@@ -163,25 +341,46 @@
   }
 
   .project-report-feedback-section {
-    line-height: 1.5;
-    background: #fff;
+    line-height: 1.55;
   }
 
-  .project-report-feedback-section[data-feedback="strengths"] { border-inline-start-color: #368466; }
-  .project-report-feedback-section[data-feedback="improvements"] { border-inline-start-color: #c87426; }
-  .project-report-feedback-section[data-feedback="nextSteps"] { border-inline-start-color: #5574bf; }
-
-  .project-report-round {
-    background: #f8fafc;
+  .project-report-feedback-section p {
+    max-width: 68ch;
   }
 
-  .project-report-round dl div {
-    border-top: 1px solid #e0e5ec;
-    padding-block: 0.25rem;
+  @container (min-width: 560px) {
+    .project-report-feedback-section {
+      display: grid;
+      grid-template-columns: 10.5rem minmax(0, 1fr);
+      gap: 1rem;
+      align-items: baseline;
+    }
+
+    .project-report-content .project-report-feedback-section p {
+      margin-top: 0;
+    }
   }
 
-  .project-report-round dd {
-    font-weight: 650;
+  .project-report-score-scroll {
+    overflow-x: auto;
+    border: 1px solid #e0e5ec;
+    border-radius: 0.55rem;
+  }
+
+  .project-report-score-table thead {
+    background: #f5f7fa;
+  }
+
+  .project-report-score-table :is(th, td):first-child {
+    min-width: 7rem;
+  }
+
+  .project-report-score-table thead th:not(:first-child) {
+    min-width: 5.75rem;
+  }
+
+  .project-report-score-table tbody tr:last-child :is(th, td) {
+    border-bottom: 0;
   }
 
   .project-report-artifacts {
@@ -197,16 +396,15 @@
     padding: 0.3rem 0.65rem;
     border: 1px solid #dae0e7;
     border-radius: 0.45rem;
-  }
-
-  @container (min-width: 700px) {
-    #project-report .project-report-feedback {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
+    color: #304d77;
   }
 }
 
 @media screen {
+  .project-report-evaluation .project-report-floor-coverage {
+    font-size: 0.9em;
+  }
+
   .project-report-evaluation .project-report-floor-coverage[data-met="false"] {
     margin-block: 0.5rem;
     padding: 0.45rem 0.65rem;

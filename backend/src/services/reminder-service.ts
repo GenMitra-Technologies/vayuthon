@@ -697,7 +697,7 @@ export class ReminderService {
     const edition = this.env.EDITION_SLUG || '2026';
     const siteUrl = (this.env.PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
     const messages: Record<string, { heading: string; detail: string }> = {
-      project_report_ready: { heading: 'Your Vayuthon Project Report is ready', detail: 'Sign in to read your project feedback and save a copy from the Squad Dashboard.' },
+      project_report_ready: { heading: 'Your Vayuthon Project Report is ready', detail: 'Sign in to read your project feedback and save a copy from Project Report in your dashboard.' },
       waitlist_signup: { heading: 'You’re on the waitlist', detail: 'We’ll email you if spots open up.' },
       accommodation_pending: { heading: 'Accommodation request received', detail: accommodationReceipt },
       accommodation_approved: {
@@ -739,7 +739,9 @@ export class ReminderService {
           ? { url: siteUrl, label: 'Visit event website' }
           : accommodation
             ? { url: `${siteUrl}/dashboard/#accommodation`, label: 'Open accommodation dashboard' }
-            : { url: `${siteUrl}/dashboard/${projectReport ? '#squad' : ''}`, label: 'Open squad dashboard' };
+            : projectReport
+              ? { url: `${siteUrl}/dashboard/#project-report`, label: 'Open project report' }
+              : { url: `${siteUrl}/dashboard/`, label: 'Open squad dashboard' };
         const subject = `${heading} · ${EVENT_NAME}`;
         const squad = job.team_id ? `Squad: ${job.team_name}` : '';
         const result = await this.sendEmail({

@@ -35,14 +35,17 @@ for (const pilot of projectReportPilots) {
       return route.fulfill({ json: { success: true } });
     });
 
-    const loadDashboard = () => Promise.all([
-      page.waitForResponse(response => response.url().endsWith('/api/squad/project-report')),
-      page.goto(`${origin}/dashboard/#squad`),
-    ]);
     await page.setViewportSize({ width: 390, height: 844 });
-    await loadDashboard();
+    await page.goto(`${origin}/dashboard/#squad`);
     const report = page.locator('#project-report');
+    const navigation = page.getByRole('navigation', { name: 'Workspace navigation' });
+    await expect(navigation.getByRole('button', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
+    const sidebarGroups = await navigation.locator('.dash-nav-group-label').allTextContents();
+    expect(sidebarGroups).toEqual(['Team', 'Project', 'Event access', 'Support', 'Account']);
     await expect(report).toHaveCount(0);
+    await navigation.getByRole('button', { name: 'Project Report', exact: true }).click();
+    await expect(page).toHaveURL(/#project-report$/);
+    await expect(page.getByText('No published project report is available for your squad yet.')).toBeVisible();
     published = true;
     await Promise.all([
       page.waitForResponse(response => response.url().endsWith('/api/squad/project-report')),
@@ -50,34 +53,51 @@ for (const pilot of projectReportPilots) {
     ]);
     if (pilot.rounds.length) {
       const floor = pilot.rounds.find(round => round.kind === 'floor');
-      await expect(report).toContainText(`Initial evaluation · ${floor.total}/100`);
+      const scores = report.getByRole('table', { name: 'Average scores by evaluation round' });
+      await expect(scores.getByRole('columnheader', { name: 'Initial evaluation' })).toBeVisible();
+      await expect(scores.getByRole('row', { name: /Average score/ })).toContainText(`${floor.total}/100`);
+      await expect(scores.getByRole('rowheader', { name: 'Innovation', exact: true })).toHaveCount(1);
+      expect(await report.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(
+        await report.evaluate(element => element.clientWidth),
+      );
       await expect(report.getByRole('heading', { name: /Final evaluation/ })).toHaveCount(pilot.rounds.filter(round => round.kind === 'final').length);
     } else {
       await expect(report).toContainText('Jury evaluation unavailable.');
     }
+    await expect(report).not.toContainText('required initial reviews submitted');
+    await expect(report.getByRole('rowheader', { name: 'Submitted scorecards' })).toHaveCount(0);
     if (pilot.title === 'Field monitor') {
-      await expect(report).toContainText('1 of 2 required initial reviews submitted');
-      await expect(report).toContainText('Below the initial review minimum for finalist selection');
-      await expect(report.getByRole('heading', { name: 'Earlier evaluation · 80/100' })).toBeVisible();
-    } else if (pilot.rounds.length) {
-      await expect(report).toContainText('2 of 2 required initial reviews submitted');
-      await expect(report).not.toContainText('Below the initial review minimum');
-    } else {
-      await expect(report).toContainText('0 of 2 required initial reviews submitted');
+      await expect(report.getByRole('heading', { name: 'Earlier evaluation' })).toBeVisible();
     }
     await expect(report).toContainText(pilot.notes.nextSteps);
     await expect(report).toContainText('Published 29 Nov 2026');
     await expect(report.getByRole('link', { name: 'Repository' })).toHaveAttribute('href', 'https://example.test/source');
+    await expect(report.getByRole('heading', { name: 'Project feedback', exact: true })).toBeVisible();
+    await expect(report.locator('.project-report-evaluation')).toHaveCSS('padding-top', '12px');
+    await expect(report.locator('.project-report-evidence')).toHaveCSS('padding-bottom', '0px');
     await expect(report.getByRole('link', { name: 'Unsafe demo link' })).toHaveCount(0);
     await page.emulateMedia({ media: 'print' });
     await expect(report).toBeHidden();
     const printable = page.locator('.project-report-print');
     await expect(printable).toBeVisible();
+    await expect(printable.getByRole('heading', { name: 'Vayuthon Project Report', level: 1 })).toBeVisible();
+    for (const logo of ['Vayuthon', 'GenMitra Innovations LLP']) {
+      const image = printable.getByRole('img', { name: logo, exact: true });
+      await expect(image).toBeVisible();
+      await expect.poll(() => image.evaluate(element => element.naturalWidth)).toBeGreaterThan(0);
+    }
+    await expect(printable.getByRole('link', { name: 'Repository' })).toHaveAttribute('href', 'https://example.test/source');
     await expect(printable).toContainText(pilot.title);
     await expect(printable).toContainText(pilot.notes.nextSteps);
-    const pdf = await page.pdf({ format: 'A4' });
+    await expect(printable).not.toContainText('required initial reviews submitted');
+    await expect(printable.getByRole('rowheader', { name: 'Submitted scorecards' })).toHaveCount(0);
+    const pdf = await page.pdf({ format: 'A4', preferCSSPageSize: true });
     expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(1);
     await testInfo.attach(pilot.title, { body: pdf, contentType: 'application/pdf' });
+    await page.emulateMedia({ media: 'screen' });
+    await navigation.getByRole('button', { name: 'Overview', exact: true }).click();
+    await expect(page).toHaveURL(/#squad$/);
+    await expect(report).toHaveCount(0);
   });
 }
 
@@ -107,7 +127,7 @@ for (const legacy of [false, true]) {
           case 'detail':
             return route.fulfill({ json: {
               report: { status: squad.status, revision: squad.revision, notes, ...(!legacy && { feedback_judge_id: 'judge', judge_feedback_submitted: submitted }) },
-              project: { teamName: squad.name, title: squad.title, summary: 'Measures water levels.', artifacts: { Repository: 'https://example.test/source', 'Walkthrough video': 'incomplete-url' }, rounds: [] },
+              project: { teamName: squad.name, title: squad.title, summary: 'Measures water levels.', artifacts: { Repository: 'https://example.test/source', 'Walkthrough video': 'incomplete-url' }, rounds: [], floorMinReviews: 2 },
               comments: [],
             } });
           case 'save':
@@ -144,6 +164,7 @@ for (const legacy of [false, true]) {
     await expect(dialog.getByRole('heading', { name: 'Test Squad report' })).toBeFocused();
     await dialog.getByRole('button', { name: 'Project evidence' }).click();
     await expect(dialog.getByText('Jury evaluation unavailable.')).toBeVisible();
+    await expect(dialog.getByText('0 of 2 required initial reviews submitted')).toBeVisible();
     const artifacts = dialog.getByRole('region', { name: 'Submitted artifacts' });
     await expect(artifacts.getByRole('link', { name: /Repository/ })).toHaveAttribute('href', 'https://example.test/source');
     await expect(artifacts.getByText('Link unavailable')).toBeVisible();
