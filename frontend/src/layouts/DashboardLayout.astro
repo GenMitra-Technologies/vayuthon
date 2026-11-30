@@ -714,6 +714,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       const data = e.detail;
       if (!data) return;
       if (data.user) {
+        try { localStorage.setItem('vayuthon_user', JSON.stringify(data.user)); } catch {}
         if (userAvatarEl) userAvatarEl.textContent = (data.user.fullName?.charAt(0) || 'B').toUpperCase();
         if (userNameEl) userNameEl.textContent = data.user.fullName || 'Builder';
         updateRoleBadge(data.user.role || 'participant');
@@ -722,6 +723,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       if (data.activeTab) {
         updateActiveTabUI(data.activeTab);
       }
+      if (data.user?.isAdminImpersonation) void loadHeaderAnnouncements();
       if (data.judgeCount !== undefined && judgeCountEl) {
         judgeCountEl.textContent = String(data.judgeCount);
       }
@@ -754,6 +756,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         const token = localStorage.getItem('vayuthon_token');
         const storedUser = localStorage.getItem('vayuthon_user');
         const role = storedUser ? JSON.parse(storedUser)?.role : null;
+        const isAdminImpersonation = storedUser ? JSON.parse(storedUser)?.isAdminImpersonation === true : false;
         const isBuilder = role === 'captain' || role === 'participant';
         if (notificationToken !== token) {
           notificationToken = token;
@@ -768,13 +771,13 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
           return response.ok ? response.json() : null;
         }
         const [announcementResult, requestResult, targetedResult] = await Promise.allSettled([
-          token ? read(`${apiBase}/api/content/dashboard-announcements`, { headers: authHeaders }) : null,
-          token && isBuilder ? read(`${apiBase}/api/team-join`, {
+          token && !isAdminImpersonation ? read(`${apiBase}/api/content/dashboard-announcements`, { headers: authHeaders }) : null,
+          token && isBuilder && !isAdminImpersonation ? read(`${apiBase}/api/team-join`, {
             method: 'POST',
             headers: { ...authHeaders, 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'notifications' }),
           }) : null,
-          token ? read(`${apiBase}/api/broadcasts`, { headers: authHeaders }) : null,
+          token && !isAdminImpersonation ? read(`${apiBase}/api/broadcasts`, { headers: authHeaders }) : null,
         ]);
         if (token !== localStorage.getItem('vayuthon_token')) return;
         if (announcementResult.status === 'fulfilled') {

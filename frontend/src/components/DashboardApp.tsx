@@ -543,6 +543,11 @@ export default function DashboardApp() {
   };
 
   const fetchCheckInPass = async (authToken: string) => {
+    if (user?.isAdminImpersonation) {
+      setCheckInPass(null);
+      setCheckInPassLoading(false);
+      return;
+    }
     setCheckInPassLoading(true);
     try {
       const res = await fetch(`${apiBase}/api/squad/checkin-pass`, { headers: { Authorization: `Bearer ${authToken}` } });
@@ -564,7 +569,7 @@ export default function DashboardApp() {
     const scope = activeTab === 'team' ? 'team' : activeTab === 'payment' ? 'payment' : activeTab === 'deliverables' ? 'submission' : activeTab === 'referrals' ? 'overview' : null;
     if (scope) fetchMyTeam(token, scope);
     if (activeTab === 'checkinPass') fetchCheckInPass(token);
-  }, [activeTab, token, user?.role, showAmbassador]);
+  }, [activeTab, token, user?.role, user?.isAdminImpersonation, showAmbassador]);
 
   useEffect(() => {
     setDeliberationActive(false);
@@ -1037,7 +1042,7 @@ export default function DashboardApp() {
         <main className="dash-main-area">
           <WorkspaceBoundary workspace={effectiveTab === 'admin' ? `admin:${adminSubView}` : effectiveTab}>
           <Suspense fallback={<DashboardLoader>Loading workspace…</DashboardLoader>}>
-          {token && user && !blurDashboardContent && (
+          {token && user && !blurDashboardContent && !user.isAdminImpersonation && (
             <DashboardAnnouncements key={token} apiBase={apiBase} token={token} />
           )}
 
@@ -1144,8 +1149,15 @@ export default function DashboardApp() {
             />
           )}
 
-          {effectiveTab === 'checkinPass' && (user?.role === 'captain' || user?.role === 'participant') && !user?.isAdminImpersonation && (
-            <CheckInPass pass={checkInPass} loading={checkInPassLoading} />
+          {effectiveTab === 'checkinPass' && (user?.role === 'captain' || user?.role === 'participant') && (
+            user?.isAdminImpersonation ? (
+              <section className="dash-card" role="status">
+                <div className="dashboard-eyebrow">// PERSONAL EVENT PASS</div>
+                <h2 className="dash-panel-title">Pass hidden in troubleshooting view</h2>
+                <p className="dash-panel-copy">Personal check-in QR codes belong to individual squad members. They aren’t shown in a super-admin troubleshooting session.</p>
+                <button type="button" className="btn-builder-orange" onClick={() => { setActiveTab('squad'); window.location.hash = 'squad'; }}>Return to Squad Hub</button>
+              </section>
+            ) : <CheckInPass pass={checkInPass} loading={checkInPassLoading} />
           )}
 
           {/* SIDEBAR VIEW 1A-NET: PRIVATE WI-FI & NETWORK LOGISTICS (Authenticated builders) */}

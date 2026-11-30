@@ -936,8 +936,8 @@ export class DatabaseService {
     return this.eventContentService.deleteAnnouncement(id);
   }
 
-  async getActivePresentation(userId: string, userEmail: string, editionSlug: string) {
-    return this.presentationsService.getActivePresentation(userId, userEmail, editionSlug);
+  async getActivePresentation(userId: string, userEmail: string, editionSlug: string, scopedTeamId?: string) {
+    return this.presentationsService.getActivePresentation(userId, userEmail, editionSlug, scopedTeamId);
   }
 
   async submitParticipantPresentationRanking(params: {

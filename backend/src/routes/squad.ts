@@ -807,7 +807,7 @@ squadRouter.get('/presentation/active', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
 
   try {
-    const data = await db.getActivePresentation(user.id, user.email, editionSlug);
+    const data = await db.getActivePresentation(user.id, user.email, editionSlug, user.impersonation?.teamId);
     return c.json({ success: true, ...data });
   } catch (err: any) {
     console.error('[SquadRoute] Error fetching active presentation:', err.message);

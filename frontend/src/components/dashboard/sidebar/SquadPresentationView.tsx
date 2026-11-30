@@ -58,6 +58,7 @@ export default function SquadPresentationView({
   const [publishedResults, setPublishedResults] = useState<any[]>([]);
 
   const isBuilder = user?.role === 'captain' || user?.role === 'participant';
+  const isAdminImpersonation = Boolean(user?.isAdminImpersonation);
 
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
@@ -215,7 +216,9 @@ export default function SquadPresentationView({
             Live Presentation & Peer Ranking
           </h2>
           <p style={{ color: '#64748B', fontSize: '13px', margin: '4px 0 0 0' }}>
-            {isBuilder
+            {isAdminImpersonation
+              ? 'Review the active stage and published presentation results in read-only troubleshooting mode.'
+              : isBuilder
               ? 'Evaluate live squad pitches on stage. All ballots are confidential and participant-level.'
               : 'Observe live squad pitches and project showcases currently presenting on stage.'}
           </p>
@@ -436,7 +439,7 @@ export default function SquadPresentationView({
           </div>
 
           {/* Participant Ballot Card (Builders only) or Observer Notice (Staff/Evaluators) */}
-          {isBuilder ? (
+          {isBuilder && !isAdminImpersonation ? (
             <form onSubmit={handleSubmitBallot} style={{
             background: '#FFFFFF',
             border: '1px solid #CBD5E1',

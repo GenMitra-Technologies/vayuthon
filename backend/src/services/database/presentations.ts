@@ -8,6 +8,7 @@ export class PresentationsService {
     DatabaseService,
     | 'getEventConfig'
     | 'getTeamForUser'
+    | 'getTeamForAdminSession'
     | 'juryWorkflow'
     | 'listPresentationStages'
   >;
@@ -23,7 +24,7 @@ export class PresentationsService {
   // ============================================================================
   // Live Presentation & Participant Peer Ranking
   // ============================================================================
-  async getActivePresentation(userId: string, userEmail: string, editionSlug: string) {
+  async getActivePresentation(userId: string, userEmail: string, editionSlug: string, scopedTeamId?: string) {
     this.connection.assertCanExecute();
     const config = await this.db.getEventConfig(editionSlug);
     const rankingConfig = config.presentation_ranking_config || {
@@ -38,7 +39,9 @@ export class PresentationsService {
     const isPublished = Boolean(config.presentation_rankings_published);
     const presentingTeamId = config.presenting_team_id || null;
 
-    const userTeam = await this.db.getTeamForUser(userId, userEmail, 'id, team_name, status');
+    const userTeam = scopedTeamId
+      ? await this.db.getTeamForAdminSession(scopedTeamId, 'id, team_name, status')
+      : await this.db.getTeamForUser(userId, userEmail, 'id, team_name, status');
     const isSelf = Boolean(userTeam && presentingTeamId && userTeam.id === presentingTeamId);
 
     if (!isEnabled || !presentingTeamId) {
@@ -72,7 +75,7 @@ export class PresentationsService {
     }
 
     let myRanking: any = null;
-    if (this.connection.isLive && this.connection.client) {
+    if (!scopedTeamId && this.connection.isLive && this.connection.client) {
       const { data: rankData } = await this.connection.client
         .from('squad_presentation_rankings')
         .select('scores, total_score, feedback')
@@ -86,7 +89,7 @@ export class PresentationsService {
           feedback: rankData.feedback || '',
         };
       }
-    } else {
+    } else if (!scopedTeamId) {
       const rankData = (mockStorage.presentationRankings as any[]).find(
         (r) => r.presenting_team_id === presentingTeamId && r.ranking_user_id === userId
       );
