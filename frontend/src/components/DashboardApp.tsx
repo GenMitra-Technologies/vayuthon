@@ -282,6 +282,7 @@ export default function DashboardApp() {
         detail: {
           activeTab: showAmbassador ? 'ambassador' : activeTab,
           user,
+          identity: user ? { ...user, role: user.roles?.[0] || user.role } : user,
           team,
           judgeCount: judgeAssignmentCount,
           deliberationActive,

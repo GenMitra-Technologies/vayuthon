@@ -714,7 +714,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
       const data = e.detail;
       if (!data) return;
       if (data.user) {
-        try { localStorage.setItem('vayuthon_user', JSON.stringify(data.user)); } catch {}
+        try { localStorage.setItem('vayuthon_user', JSON.stringify(data.identity || data.user)); } catch {}
         if (userAvatarEl) userAvatarEl.textContent = (data.user.fullName?.charAt(0) || 'B').toUpperCase();
         if (userNameEl) userNameEl.textContent = data.user.fullName || 'Builder';
         updateRoleBadge(data.user.role || 'participant');
