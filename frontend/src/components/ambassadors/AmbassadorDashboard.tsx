@@ -57,6 +57,7 @@ export default function AmbassadorDashboard({ token }: { token: string }) {
         <div className="dashboard-eyebrow">// CAMPUS AMBASSADOR</div>
         <h1 className="dash-panel-title">Referral dashboard</h1>
         <p className="dash-panel-copy">Track confirmed paid referrals and milestone progress.</p>
+        <a href="/dashboard#profile">Manage your profile</a>
       </header>
       {loading ? <DashboardLoader>Loading your dashboard…</DashboardLoader> : error || !data ? (
         <div role="alert" style={{ padding: 20, border: '1px solid #FCA5A5', borderRadius: 12, background: '#FEF2F2', color: '#991B1B', lineHeight: 1.5 }}>

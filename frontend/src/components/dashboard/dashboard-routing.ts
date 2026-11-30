@@ -10,7 +10,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   onboarder: ['profile', 'eventBadges', 'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
   helpdesk: ['profile', 'helpdesk'],
   coordinator: ['profile', 'eventBadges', 'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
-  ambassador: ['ambassador', 'profile'],
+  ambassador: ['profile'],
   super_admin: [
     'profile',
     'admin',
@@ -52,6 +52,7 @@ export const getDefaultTabForRole = (role?: string): DashboardTab => {
 };
 
 export const isTabAllowedForRole = (role?: string, tab?: DashboardTab): boolean => {
+  if (role === 'ambassador' && tab === 'ambassador') return true;
   const effectiveRole = role || 'participant';
   const allowed = ROLE_ALLOWED_TABS[effectiveRole] || ['squad'];
   return !!tab && allowed.includes(tab === 'privacy' || tab === 'eventFeedback' ? 'profile' : tab);
