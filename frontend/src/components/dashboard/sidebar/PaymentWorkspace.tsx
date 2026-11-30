@@ -20,13 +20,17 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
   useEffect(() => { if (team?.id) QRCode.toDataURL(`team:${team.id}`, { width: 180, margin: 1 }).then(setQr).catch(() => setQr('')); }, [team?.id]);
   if (!team) return <div className="dashboard-panel dashboard-workspace-panel"><h2 className="dashboard-panel-title">No payment record</h2><p className="dashboard-panel-copy">Payment details are available after a squad is registered.</p></div>;
   if (!('payment' in team)) return <DashboardLoader>Loading payment status…</DashboardLoader>;
-  const payment = team.payment;
+  const deferredBalance = Math.max(0, Number(team.originalPrice || 0) - Number(team.couponDiscount || 0) - Number(team.amountPaid || 0));
+  const isDeferredPayment = !team.payment && team.status === 'pending_payment' && deferredBalance > 0;
+  const payment = team.payment ?? (isDeferredPayment ? {
+    orderId: '', provider: 'deferred', amount: deferredBalance, status: 'created', receipt: '',
+  } : null);
   const isOnSiteCollection = payment?.provider === 'cash_on_site';
   const isPaid = payment?.status === 'success';
   const receipt = receipts[receiptIndex];
   const hasReceipt = team.hasPaymentReceipt ?? (isPaid && Number(payment?.amount) > 0);
   const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in';
-  const canRetry = !isConfirmed && (payment?.provider === 'cashfree' || payment?.provider === 'razorpay') && !isPaid;
+  const canRetry = !isConfirmed && (isDeferredPayment || payment?.provider === 'cashfree' || payment?.provider === 'razorpay') && !isPaid;
 
   const openReceipt = async () => {
     if (receipt) {
@@ -209,29 +213,31 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
                   ? 'Your registration is confirmed. Open your entry pass from the team overview when it is available.'
                   : isOnSiteCollection
                   ? 'At the onboarding desk, show this QR so staff can find your squad and record cash or UPI collection.'
+                  : isDeferredPayment
+                  ? 'Your squad is registered and payment is pending. Choose a gateway when you are ready to pay; your registration will be confirmed after checkout.'
                   : 'Online payment is still pending. Complete secure gateway checkout before your squad is confirmed or a check-in pass is issued.'}
               </p>
               {canRetry && (
                 <div className="payment-workspace-actions">
-                  <button type="button" className="btn-builder-orange" onClick={() => retryPayment()} disabled={retrying || checkingStatus}>
-                    {retrying ? 'Opening secure checkout…' : payment.status === 'failed' ? 'Pay again →' : 'Continue payment →'}
+                  <button type="button" className="btn-builder-orange" onClick={() => isDeferredPayment ? loadGatewayOptions() : retryPayment()} disabled={retrying || checkingStatus || loadingGateways}>
+                    {retrying ? 'Opening secure checkout…' : loadingGateways ? 'Loading gateways…' : isDeferredPayment ? 'Choose payment method →' : payment.status === 'failed' ? 'Pay again →' : 'Continue payment →'}
                   </button>
-                  <button type="button" className="payment-change-gateway" onClick={loadGatewayOptions} disabled={retrying || checkingStatus || loadingGateways}>
+                  {!isDeferredPayment && <button type="button" className="payment-change-gateway" onClick={loadGatewayOptions} disabled={retrying || checkingStatus || loadingGateways}>
                     {loadingGateways ? 'Loading gateways…' : showGatewayPicker ? 'Cancel change' : 'Change gateway'}
-                  </button>
+                  </button>}
                 </div>
               )}
               {canRetry && showGatewayPicker && (
                 <div className="payment-gateway-picker">
-                  <strong>Choose another gateway</strong>
-                  <p>Your existing attempt stays in payment history. Only complete payment once.</p>
+                  <strong>{isDeferredPayment ? 'Choose a payment gateway' : 'Choose another gateway'}</strong>
+                  <p>{isDeferredPayment ? 'A payment attempt will be created when you continue.' : 'Your existing attempt stays in payment history. Only complete payment once.'}</p>
                   <div>
-                    {gatewayOptions.filter((gateway) => gateway !== payment.provider).map((gateway) => (
+                    {gatewayOptions.filter((gateway) => isDeferredPayment || gateway !== payment.provider).map((gateway) => (
                       <button key={gateway} type="button" onClick={() => retryPayment(gateway)} disabled={retrying || checkingStatus}>
                         Pay with {gateway === 'razorpay' ? 'Razorpay' : 'Cashfree'} →
                       </button>
                     ))}
-                    {gatewayOptions.filter((gateway) => gateway !== payment.provider).length === 0 && <span>No other gateway is currently enabled.</span>}
+                    {gatewayOptions.filter((gateway) => isDeferredPayment || gateway !== payment.provider).length === 0 && <span>No payment gateway is currently enabled.</span>}
                   </div>
                 </div>
               )}

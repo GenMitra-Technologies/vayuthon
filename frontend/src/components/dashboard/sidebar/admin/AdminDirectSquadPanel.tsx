@@ -23,6 +23,7 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
   const [plan, setPlan] = useState<RegistrationPlan['id']>('team_pass');
   const [members, setMembers] = useState<Member[]>([emptyMember(true)]);
   const [paymentChoice, setPaymentChoice] = useState('cash_on_site');
+  const deferPayment = paymentChoice === 'pay_later';
   const [collectionMethod, setCollectionMethod] = useState<'cash' | 'upi'>('cash');
   const [utr, setUtr] = useState('');
   const [attested, setAttested] = useState(false);
@@ -63,6 +64,7 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
     const selectedPlan = config.plans.find((item) => item.id === plan);
     if (!selectedPlan) { setNotice({ type: 'error', text: 'Choose a valid registration plan.' }); return; }
     if (paymentChoice === 'cash_on_site' && !allowsCash) { setNotice({ type: 'error', text: 'Choose an enabled payment method.' }); return; }
+    if (paymentChoice === 'pay_later' && !allowsPortal) { setNotice({ type: 'error', text: 'No online payment gateway is enabled for dashboard payment.' }); return; }
     if (selectedPlan.price > 0 && paymentChoice === 'cash_on_site' && collectionMethod === 'upi' && utr.trim().length < 6) { setNotice({ type: 'error', text: 'Enter the UPI UTR number (at least 6 characters).' }); return; }
     if (selectedPlan.price > 0 && paymentChoice !== 'cash_on_site' && !gateways.includes(paymentChoice as 'razorpay' | 'cashfree')) { setNotice({ type: 'error', text: 'Choose an enabled payment gateway.' }); return; }
 
@@ -75,8 +77,9 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
         theme: 'Open Innovation', attribution: { device: 'unknown' },
         consents: { event_processing: true, age_18_declaration: true }, captainConsent: true,
         adminConsentAttestation: attested,
+        deferPayment,
         expectedPrice: selectedPlan.price,
-        preferredProvider: selectedPlan.price <= 0 ? 'free_exemption' : paymentChoice,
+        preferredProvider: selectedPlan.price <= 0 ? 'free_exemption' : paymentChoice === 'pay_later' ? gateways[0] : paymentChoice,
         collectionMethod, collectionReference: collectionMethod === 'upi' ? utr.trim() : '',
         participants: members.map((member) => ({
           name: member.name.trim(), email: member.email.trim().toLowerCase(), phone: member.phone.trim(),
@@ -99,7 +102,13 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
       createdSquadName = data.teamName;
 
       let paymentComplete = data.payment?.paymentStatus === 'success';
-      if (data.payment?.required && !paymentComplete && data.payment.provider === 'razorpay') {
+      if (data.payment?.required && !paymentComplete && !deferPayment && (data.payment.provider === 'razorpay' || data.payment.provider === 'cashfree')) {
+        // Native <dialog> content lives in the browser top layer, above gateway
+        // overlays mounted under document.body. Close it before opening checkout.
+        setExpanded(false);
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      }
+      if (data.payment?.required && !paymentComplete && !deferPayment && data.payment.provider === 'razorpay') {
         const simulated = String(data.payment.orderId || '').startsWith('order_sim_');
         const checkout = simulated ? { razorpay_payment_id: `sim_pay_${data.payment.orderId}`, razorpay_signature: `sim_sig_${data.payment.orderId}`, razorpay_order_id: data.payment.orderId } : await openRazorpayCheckout({
           keyId: data.payment.checkoutKeyId, orderId: data.payment.orderId, amountSubunits: Number(data.payment.amountSubunits), currency: data.payment.currency || 'INR', customer: { name: members.find((member) => member.isCaptain)?.name || '', email: members.find((member) => member.isCaptain)?.email || '', phone: members.find((member) => member.isCaptain)?.phone || '' },
@@ -107,7 +116,7 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
         if (!checkout) throw new Error(`Squad ${data.teamName} was created as pending payment (${data.teamId}); checkout was closed. Resume payment from the squad payment desk.`);
         await verifyGatewayPayment(data.payment.provider, data.payment.orderId, checkout.razorpay_payment_id, checkout.razorpay_signature);
         paymentComplete = true;
-      } else if (data.payment?.required && !paymentComplete && data.payment.provider === 'cashfree') {
+      } else if (data.payment?.required && !paymentComplete && !deferPayment && data.payment.provider === 'cashfree') {
         if (String(data.payment.paymentSessionId || '').startsWith('session_sim_')) {
           await verifyGatewayPayment('cashfree', data.payment.orderId, undefined, undefined, `sim_pay_${data.payment.orderId}`, `sim_sig_${data.payment.orderId}`);
         } else {
@@ -121,7 +130,7 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
         paymentComplete = true;
       }
 
-      setNotice({ type: paymentComplete ? 'success' : 'info', text: paymentComplete ? `${data.teamName} is registered and payment is confirmed. Squad ID: ${data.teamId}` : `${data.teamName} is registered with payment pending. Squad ID: ${data.teamId}` });
+      setNotice({ type: paymentComplete ? 'success' : 'info', text: paymentComplete ? `${data.teamName} is registered and payment is confirmed. Squad ID: ${data.teamId}` : deferPayment ? `${data.teamName} is registered. Payment is pending; the captain can complete it from their squad dashboard. Squad ID: ${data.teamId}` : `${data.teamName} is registered with payment pending. Squad ID: ${data.teamId}` });
       setTeamName(''); setProblem(''); setMembers(blankRoster(config.minTeamSize)); setUtr(''); setAttested(false); setExpanded(false);
       await onCreated?.();
     } catch (error: any) {
@@ -152,7 +161,7 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
         <div className="admin-direct-squad__dialog-head"><div><div className="dashboard-eyebrow">// ADMIN SQUAD REGISTRATION</div><h2>Register a squad</h2><p>Available even when public and on-site registration are closed.</p></div><button ref={closeButton} type="button" aria-label="Close dialog" disabled={saving} onClick={() => setExpanded(false)}>×</button></div>
         {expanded && feedback}
         {loading && <DashboardLoader compact>Loading squad registration settings…</DashboardLoader>}
-        <p className="dashboard-panel-copy">Enter the roster and record the captain’s in-person consent. Cash/UPI is confirmed when collected; portal payments are confirmed only after gateway verification.</p>
+        <p className="dashboard-panel-copy">Enter the roster and confirm the captain’s consent. Choose whether to collect payment now, open checkout now, or leave it pending for the captain’s dashboard.</p>
         <form onSubmit={submit} className="admin-direct-squad__form">
       <div className="admin-direct-squad__fields">
         <label className="form-label">Squad name<input style={inputStyle} required minLength={3} maxLength={60} value={teamName} onChange={(event) => setTeamName(event.target.value)} /></label>
@@ -171,11 +180,12 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
       </div><div className="admin-direct-squad__member-actions"><label><input type="radio" name="admin-squad-captain" checked={member.isCaptain} onChange={() => setMembers((current) => current.map((item, position) => ({ ...item, isCaptain: position === index })))} /> Squad captain</label>{members.length > 1 && <button type="button" onClick={() => removeMember(index)}>Remove builder</button>}</div></fieldset>)}
       {(config?.plans.find((item) => item.id === plan)?.price || 0) > 0 && <div className="admin-direct-squad__payment"><strong>Payment method</strong><div className="admin-direct-squad__payment-options">
         {allowsCash && <label><input type="radio" name="admin-payment" value="cash_on_site" checked={paymentChoice === 'cash_on_site'} onChange={() => setPaymentChoice('cash_on_site')} /> Cash / UPI collected now</label>}
-        {allowsPortal && gateways.map((gateway) => <label key={gateway}><input type="radio" name="admin-payment" value={gateway} checked={paymentChoice === gateway} onChange={() => setPaymentChoice(gateway)} /> Pay with {gateway === 'razorpay' ? 'Razorpay' : 'Cashfree'}</label>)}
+        {allowsPortal && gateways.map((gateway) => <label key={gateway}><input type="radio" name="admin-payment" value={gateway} checked={paymentChoice === gateway} onChange={() => setPaymentChoice(gateway)} /> Pay with {gateway === 'razorpay' ? 'Razorpay' : 'Cashfree'} now</label>)}
+        {allowsPortal && <label><input type="radio" name="admin-payment" value="pay_later" checked={deferPayment} onChange={() => setPaymentChoice('pay_later')} /> Pay in dashboard later</label>}
         {!allowsCash && !allowsPortal && <p className="dashboard-panel-copy">No configured payment method is available.</p>}
       </div>{paymentChoice === 'cash_on_site' && <div className="admin-direct-squad__collection"><label className="form-label">Received through<select style={inputStyle} value={collectionMethod} onChange={(event) => setCollectionMethod(event.target.value as 'cash' | 'upi')}><option value="cash">Cash</option><option value="upi">UPI</option></select></label>{collectionMethod === 'upi' && <label className="form-label">UPI UTR number<input style={inputStyle} required minLength={6} maxLength={64} value={utr} onChange={(event) => setUtr(event.target.value)} /></label>}</div>}</div>}
       <label className="admin-direct-squad__attestation"><input type="checkbox" checked={attested} onChange={(event) => setAttested(event.target.checked)} /><span><strong>Captain consent confirmed in person</strong><small>I have the captain’s explicit confirmation that the roster is accurate and the required event participation, college sharing, event media, and age declaration consents were given.</small></span></label>
-      <button className="btn-builder-orange" type="submit" disabled={saving || !config?.plans.length || ((config?.plans.find((item) => item.id === plan)?.price || 0) > 0 && !allowsCash && !allowsPortal)} style={{ justifySelf: 'start', border: 'none', cursor: saving ? 'wait' : 'pointer' }}>{saving ? 'Registering and processing payment…' : 'Register squad →'}</button>
+      <div className="admin-direct-squad__form-footer"><button className="btn-builder-orange" type="submit" disabled={saving || !config?.plans.length || ((config?.plans.find((item) => item.id === plan)?.price || 0) > 0 && !allowsCash && !allowsPortal)} style={{ justifySelf: 'start', border: 'none', cursor: saving ? 'wait' : 'pointer' }}>{saving ? deferPayment ? 'Registering squad…' : 'Registering and processing payment…' : deferPayment ? 'Register squad with pending payment →' : 'Register squad →'}</button></div>
         </form>
       </div>
     </ModalPortal>

@@ -58,6 +58,7 @@ onboarderRouter.post('/squads/register', async (c) => {
   }
 
   const isSpot = Boolean(config.spot_registration_enabled);
+  const deferPayment = body.deferPayment === true;
   const spotPlans = isSpot ? getSpotRegistrationPlans(config) : [];
   const teamPass = spotPlans.find(plan => plan.id === 'team_pass');
   const meals = spotPlans.find(plan => plan.id === 'team_pass_meals');
@@ -90,7 +91,7 @@ onboarderRouter.post('/squads/register', async (c) => {
   try {
     if (fee > 0 && isCashCollection) {
       order = { orderId: `cash_${crypto.randomUUID()}` };
-    } else if (fee > 0) {
+    } else if (fee > 0 && !deferPayment) {
       order = await new PaymentService(c.env).createOrder(provider as 'razorpay' | 'cashfree', {
         teamId: `admin_spot_draft_${crypto.randomUUID()}`,
         teamName: input.teamName,
@@ -119,7 +120,7 @@ onboarderRouter.post('/squads/register', async (c) => {
         graduation_year: participant.graduationYear, is_captain: participant.isCaptain,
       })),
       fee,
-      orderId: order?.orderId || null,
+      orderId: deferPayment ? null : order?.orderId || null,
       provider,
       plan: selectedPlan.id,
       isAdminRegistration: true,
@@ -139,7 +140,7 @@ onboarderRouter.post('/squads/register', async (c) => {
       paymentStatus = 'success';
     }
     return c.json({ success: true, teamId: created.team_id, teamName: input.teamName, status: paymentStatus === 'success' ? 'confirmed' : 'pending_payment', memberLinks, payment: {
-      required: fee > 0, fee, currency: config.currency || 'INR', provider, orderId: order?.orderId,
+      required: fee > 0, deferred: deferPayment, fee, currency: config.currency || 'INR', provider, orderId: order?.orderId,
       amountSubunits: order?.amountSubunits, paymentSessionId: order?.paymentSessionId,
       checkoutKeyId: order?.checkoutKeyId, paymentStatus,
       paymentId: order?.paymentId,
