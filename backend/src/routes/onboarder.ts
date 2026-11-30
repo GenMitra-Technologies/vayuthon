@@ -5,7 +5,7 @@ import { RegisterTeamInputSchema } from '../types/index.ts';
 import { consentEvidence, modalConsentEvents } from '../services/consent.ts';
 import { PaymentService } from '../services/payment-service.ts';
 import { confirmOnSitePaymentWithEmail } from './payments.ts';
-import { getRegistrationPlan, getSpotRegistrationPlans } from '../../../shared/registration-plans.ts';
+import { getRegistrationPlan, getSpotRegistrationPlans, REGISTRATION_PLANS } from '../../../shared/registration-plans.ts';
 
 export const onboarderRouter = new Hono<{ Bindings: Record<string, string> }>();
 
@@ -24,7 +24,9 @@ onboarderRouter.get('/config', async (c) => {
       editionSlug: config.edition_slug || c.env.EDITION_SLUG || '2026',
       feeUnit: 'per_team',
       paymentMode: config.spot_registration_payment_mode || 'both',
-      plans: getSpotRegistrationPlans(config.spot_registration_enabled ? config : { registration_plans: config.registration_plans, spot_registration_surcharge: 0 }),
+      plans: config.spot_registration_enabled
+        ? getSpotRegistrationPlans(config)
+        : Object.values(REGISTRATION_PLANS),
       currency: config.currency || 'INR',
       minTeamSize: config.min_team_size,
       maxTeamSize: config.max_team_size,
@@ -61,7 +63,7 @@ onboarderRouter.post('/squads/register', async (c) => {
   const meals = spotPlans.find(plan => plan.id === 'team_pass_meals');
   const selectedPlan = isSpot
     ? spotPlans.find(plan => plan.id === input.plan)
-    : getRegistrationPlan(input.plan || 'team_pass', config.registration_plans);
+    : getRegistrationPlan(input.plan || 'team_pass', config.registration_plans) || REGISTRATION_PLANS[input.plan as keyof typeof REGISTRATION_PLANS];
   if (isSpot && (!teamPass || !meals)) return c.json({ success: false, error: 'Both spot registration plans must be available.' }, 409);
   if (!selectedPlan) return c.json({ success: false, error: 'Select a valid squad registration plan.' }, 400);
   const fee = selectedPlan.price;
