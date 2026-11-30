@@ -349,7 +349,6 @@ function AccountDirectory({
                             ) : (
                               <button className="admin-user-whatsapp" type="button" disabled aria-label="No phone number available for WhatsApp Business" title="No usable phone number is recorded"><img src="/brand/whatsapp.svg" alt="" aria-hidden="true" /></button>
                             )}
-                            {onLoginAsAccount && !['admin', 'super_admin'].includes(u.role) && <button type="button" className="btn-builder-white" style={{ padding: '6px 9px', fontSize: 10 }} onClick={() => onLoginAsAccount(u)}>Open account</button>}
                             <div className="admin-user-role-menu-wrap">
                               <button className="admin-user-more" type="button" aria-label={`More actions for ${u.fullName}`} aria-expanded={openUserRoleMenu === u.id} aria-haspopup="menu" onClick={(event) => toggleUserRoleMenu(event, u.id)}>⋮</button>
                             </div>
@@ -378,6 +377,16 @@ function AccountDirectory({
           }
           setOpenUserRoleMenu(null);
         }}><span>Change role</span><span aria-hidden="true">›</span></button>
+        {onLoginAsAccount && adminUsers.some((user) => user.id === openUserRoleMenu && user.email && !['admin', 'super_admin'].includes(user.role)) && (
+          <button type="button" role="menuitem" onClick={() => {
+            const user = adminUsers.find((candidate) => candidate.id === openUserRoleMenu);
+            if (user) {
+              userActionsTrigger.current?.focus();
+              onLoginAsAccount(user);
+            }
+            setOpenUserRoleMenu(null);
+          }}><span>Login Account</span><span aria-hidden="true">›</span></button>
+        )}
         {token && adminUsers.some((user) => user.id === openUserRoleMenu && user.email && !['admin', 'super_admin'].includes(user.role)) && (
           <button type="button" role="menuitem" onClick={() => {
             const user = adminUsers.find((candidate) => candidate.id === openUserRoleMenu);
