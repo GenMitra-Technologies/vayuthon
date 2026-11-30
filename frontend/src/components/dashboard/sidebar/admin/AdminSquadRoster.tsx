@@ -247,7 +247,7 @@ export default function AdminSquadRoster({
                   <th style={{ padding: '10px 14px' }}>TEAM NAME</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>TABLE</th>
                   <th style={{ padding: '10px 14px' }}>TRACK</th>
-                  <th style={{ padding: '10px 14px' }}>CAPTAIN</th>
+                  <th style={{ padding: '10px 14px' }}>PLAN</th>
                   <th style={{ padding: '10px 14px' }}>ROSTER</th>
                   <th style={{ padding: '10px 14px' }}>STATUS</th>
                   <th style={{ padding: '10px 14px' }}>ACTIONS</th>
@@ -297,10 +297,20 @@ export default function AdminSquadRoster({
                         </td>
 
                         <td style={{ padding: '10px 14px' }}>
-                          <div style={{ fontWeight: 600, fontSize: '12px' }}>{team.captain.name}</div>
-                          <div style={{ fontSize: '10.5px', color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
-                            {team.captain.email}
-                          </div>
+                          <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            border: `1px solid ${team.plan === 'team_pass_meals' ? '#A7F3D0' : '#CBD5E1'}`,
+                            borderRadius: '5px',
+                            padding: '3px 7px',
+                            background: team.plan === 'team_pass_meals' ? '#ECFDF5' : '#F8FAFC',
+                            color: team.plan === 'team_pass_meals' ? '#047857' : '#475569',
+                            fontSize: '10.5px',
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap',
+                          }}>
+                            {team.plan === 'team_pass_meals' ? 'Team Pass + Meals' : team.plan === 'team_pass' ? 'Team Pass' : team.plan || 'Not recorded'}
+                          </span>
                         </td>
 
                         <td style={{ padding: '10px 14px', fontFamily: "'JetBrains Mono', monospace", fontSize: '11px' }}>
