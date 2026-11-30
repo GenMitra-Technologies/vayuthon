@@ -42,6 +42,9 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
         if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load registration settings.');
         setConfig(data.spotRegistration);
         setMembers(blankRoster(data.spotRegistration.minTeamSize));
+        if (data.spotRegistration.plans?.length && !data.spotRegistration.plans.some((item: RegistrationPlan) => item.id === plan)) {
+          setPlan(data.spotRegistration.plans[0].id);
+        }
         if (data.spotRegistration.enabled && data.spotRegistration.paymentMode === 'portal') setPaymentChoice(data.spotRegistration.gateways?.[0] || '');
       })
       .catch((error) => setNotice({ type: 'error', text: error.message || 'Unable to load registration settings.' }))
@@ -62,7 +65,8 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated }: { a
     if (members.filter((member) => member.isCaptain).length !== 1) { setNotice({ type: 'error', text: 'Choose exactly one captain.' }); return; }
     if (!attested) { setNotice({ type: 'error', text: 'Confirm that the captain gave consent in person before registering.' }); return; }
     const selectedPlan = config.plans.find((item) => item.id === plan);
-    if (!selectedPlan) { setNotice({ type: 'error', text: 'Choose a valid registration plan.' }); return; }
+    if (!config.plans.length) { setNotice({ type: 'error', text: 'No registration plans are available. Review the event registration plan settings.' }); return; }
+    if (!selectedPlan) { setNotice({ type: 'error', text: 'The selected plan is no longer available. Refresh registration settings and choose an available plan.' }); return; }
     if (paymentChoice === 'cash_on_site' && !allowsCash) { setNotice({ type: 'error', text: 'Choose an enabled payment method.' }); return; }
     if (paymentChoice === 'pay_later' && !allowsPortal) { setNotice({ type: 'error', text: 'No online payment gateway is enabled for dashboard payment.' }); return; }
     if (selectedPlan.price > 0 && paymentChoice === 'cash_on_site' && collectionMethod === 'upi' && utr.trim().length < 6) { setNotice({ type: 'error', text: 'Enter the UPI UTR number (at least 6 characters).' }); return; }

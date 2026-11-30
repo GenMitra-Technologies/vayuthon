@@ -11,7 +11,9 @@ export function getRegistrationPlan(id: string | undefined, configuredPlans?: un
   const configured = Array.isArray(configuredPlans)
     ? configuredPlans.find((plan: any) => plan?.id === id)
     : canonical;
-  if (!configured || configured.name !== canonical.name || Number(configured.price) !== canonical.price || Boolean(configured.mealsIncluded) !== canonical.mealsIncluded) return null;
+  if (!configured || configured.active === false || configured.name !== canonical.name
+    || Number(configured.price) !== canonical.price
+    || Boolean(configured.mealsIncluded ?? configured.includes_food ?? configured.includesFood) !== canonical.mealsIncluded) return null;
   return canonical;
 }
 
