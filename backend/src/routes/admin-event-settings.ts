@@ -89,6 +89,7 @@ const handleUpdateEventConfig = async (c: any) => {
     'squad_registration_limit',
     'team_edits_enabled',
     'team_edits_close_at',
+    'allow_paid_team_withdrawal',
     'accommodation_requests_enabled',
     'accommodation_requests_close_at',
     'abandoned_reminders_enabled',
@@ -234,6 +235,9 @@ const handleUpdateEventConfig = async (c: any) => {
   if ('team_edits_enabled' in filteredUpdates && typeof filteredUpdates.team_edits_enabled !== 'boolean') {
     return c.json({ success: false, error: 'Allow team edits must be a boolean.' }, 400);
   }
+  if ('allow_paid_team_withdrawal' in filteredUpdates && typeof filteredUpdates.allow_paid_team_withdrawal !== 'boolean') {
+    return c.json({ success: false, error: 'Allow paid-squad withdrawal must be a boolean.' }, 400);
+  }
 
   if ('squad_registration_limit' in filteredUpdates) {
     const error = registrationLimitError(filteredUpdates.squad_registration_limit);
@@ -285,6 +289,9 @@ const handleUpdateEventConfig = async (c: any) => {
   if (('team_edits_enabled' in filteredUpdates && !('team_edits_enabled' in currentConfig))
     || ('team_edits_close_at' in filteredUpdates && !('team_edits_close_at' in currentConfig))) {
     return c.json({ success: false, error: 'Apply the team-edit settings migration before updating this setting.' }, 503);
+  }
+  if ('allow_paid_team_withdrawal' in filteredUpdates && !('allow_paid_team_withdrawal' in currentConfig)) {
+    return c.json({ success: false, error: 'Apply the squad-withdrawal migration before updating this setting.' }, 503);
   }
   if ('squad_registration_limit' in filteredUpdates && !('squad_registration_limit' in currentConfig)) {
     return c.json({ success: false, error: 'Apply the registration-capacity migration before updating this setting.' }, 503);

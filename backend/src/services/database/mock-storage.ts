@@ -48,6 +48,7 @@ export const mockStorage = {
     squad_registration_limit: null,
     team_edits_enabled: true,
     team_edits_close_at: null,
+    allow_paid_team_withdrawal: false,
     accommodation_requests_enabled: true,
     accommodation_requests_close_at: null,
     app_email_provider: null,

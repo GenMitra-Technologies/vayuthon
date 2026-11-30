@@ -600,6 +600,10 @@ export class DatabaseService {
     return this.squadsService.getTeamForUser(userId, email, select);
   }
 
+  async withdrawTeam(teamId: string, actorId: string) {
+    return this.squadsService.withdrawTeam(teamId, actorId);
+  }
+
   async updateParticipant(participantId: string, updates: Record<string, unknown>) {
     return this.squadsService.updateParticipant(participantId, updates);
   }

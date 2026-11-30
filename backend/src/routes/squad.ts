@@ -28,7 +28,7 @@ squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'super_admi
 
 const teamSelects = {
   overview: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at, finalProgress:submissions(id), documentationProgress:project_documentation_submissions(id), memberProgress:participants(is_captain,confirmation_status)',
-  team: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain)',
+  team: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain), payments(status,amount)',
   payment: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, status, table_number, captain_name, captain_email, captain_phone, captain_user_id, referral_code, payments(order_id, payment_id, invoice_number, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method)',
   submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, submissions(*), documentationSubmission:project_documentation_submissions(*)',
 } as const;
@@ -78,6 +78,9 @@ function hasSubmission(record: unknown) {
 
 function teamPayload(team: any, user: { id: string; email: string }, config?: any, referralStats?: any) {
   const payment = displayedPayment(team.payments);
+  const paid = Number(team.amount_paid || 0) > 0 || (team.payments || []).some((item: any) => Number(item.amount || 0) > 0 && ['success', 'refunded'].includes(item.status));
+  const paidWithdrawalEnabled = config?.allow_paid_team_withdrawal === true;
+  const isCaptain = team.captain_user_id === user.id || String(team.captain_email || '').toLowerCase() === user.email.toLowerCase();
   const topReferrerThreshold = Math.max(1, Number(config?.referrals_top_squad_threshold) || 3);
   const rewardEligible = referralStats ? Boolean(referralStats.rewardEligible) : ['confirmed', 'checked_in'].includes(team.status);
   return {
@@ -96,6 +99,11 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
       isMe: team.captain_email === user.email || team.captain_user_id === user.id,
     },
     status: team.status,
+    withdrawal: {
+      canWithdraw: isCaptain && ['pending_payment', 'confirmed', 'waitlisted'].includes(team.status) && (!paid || paidWithdrawalEnabled),
+      paid,
+      paidWithdrawalEnabled,
+    },
     registrationPlan: team.registration_plan || null,
     originalPrice: team.original_price ?? null,
     couponDiscount: team.coupon_discount ?? 0,
@@ -201,6 +209,24 @@ squadRouter.get('/overview', (c) => getWorkspaceTeam(c, 'overview'));
 squadRouter.get('/team', (c) => getWorkspaceTeam(c, 'team'));
 squadRouter.get('/payment', (c) => getWorkspaceTeam(c, 'payment'));
 squadRouter.get('/submission', (c) => getWorkspaceTeam(c, 'submission'));
+
+squadRouter.post('/withdraw', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const team = await db.getTeamForUser(user.id, user.email, 'id,captain_user_id,captain_email');
+  if (!team) return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
+  if (team.captain_user_id !== user.id && String(team.captain_email || '').toLowerCase() !== user.email.toLowerCase()) {
+    return c.json({ success: false, error: 'Only the squad captain can withdraw this squad.' }, 403);
+  }
+  try {
+    const result = await db.withdrawTeam(team.id, user.id);
+    return c.json(result);
+  } catch (err: any) {
+    const message = String(err?.message || 'Unable to withdraw squad.');
+    const status = /only the squad captain|builder account/i.test(message) ? 403 : 409;
+    return c.json({ success: false, error: message }, status);
+  }
+});
 
 squadRouter.patch('/referral-preference', async (c) => {
   const user = c.get('user');

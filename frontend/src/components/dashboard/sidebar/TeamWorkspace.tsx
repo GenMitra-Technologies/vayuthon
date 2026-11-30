@@ -69,6 +69,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [withdrawing, setWithdrawing] = useState(false);
 
   // Form fields for editing
   const [editName, setEditName] = useState('');
@@ -115,6 +116,32 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
     (cleanUserEmail && cleanCaptainEmail && cleanUserEmail === cleanCaptainEmail)
   );
   const canAddMore = participants.length < 5;
+
+  const withdrawTeam = async () => {
+    if (!team?.withdrawal?.canWithdraw || !isCaptain || withdrawing) return;
+    const paymentNotice = team.withdrawal.paid
+      ? ' This squad has a successful payment. No refund will be issued.'
+      : ' Any pending checkout will be closed.';
+    if (!window.confirm(`Withdraw ${team.teamName}? The squad will be marked cancelled and its records retained.${paymentNotice}`)) return;
+    setErrorMsg('');
+    setSuccessMsg('');
+    setWithdrawing(true);
+    try {
+      const authToken = token || localStorage.getItem('vayuthon_token');
+      const response = await fetch(`${apiBase}/api/squad/withdraw`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to withdraw squad.');
+      setSuccessMsg('Your squad has been withdrawn. Its registration records remain available to event staff.');
+      onTeamUpdated?.();
+    } catch (error: any) {
+      setErrorMsg(error.message || 'Unable to withdraw squad. Please try again.');
+    } finally {
+      setWithdrawing(false);
+    }
+  };
 
   const isMemberSelf = (m: TeamParticipant | null) => {
     if (!m || !cleanUserEmail || !m.email) return false;
@@ -354,8 +381,20 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
               <span>Add Teammate</span>
             </button>
           )}
+          {team.withdrawal?.canWithdraw && isCaptain && (
+            <button type="button" className="btn-builder-white" onClick={withdrawTeam} disabled={withdrawing}>
+              {withdrawing ? 'Withdrawing…' : 'Withdraw squad'}
+            </button>
+          )}
         </div>
       </div>
+
+      {isCaptain && team.withdrawal?.paid && team.withdrawal.paidWithdrawalEnabled && (
+        <p className="dash-subtitle" role="note">Paid-squad withdrawal is enabled by event administration. Withdrawal does not issue a refund.</p>
+      )}
+      {isCaptain && team.withdrawal?.paid && !team.withdrawal.paidWithdrawalEnabled && (
+        <p className="dash-subtitle" role="note">Paid squads cannot be withdrawn online right now. Contact event staff about your request.</p>
+      )}
 
       {teamEditsEnabled && teamNameDraft !== null && (
         <ActionDialog title="Edit team name" busy={renaming} onClose={() => setTeamNameDraft(null)}

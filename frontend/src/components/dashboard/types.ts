@@ -99,6 +99,7 @@ export interface TeamData {
     isMe: boolean;
   };
   status: string;
+  withdrawal?: { canWithdraw: boolean; paid: boolean; paidWithdrawalEnabled: boolean };
   feedbackToken?: string;
   hardwareDetails?: string;
   tableNumber?: string | null;

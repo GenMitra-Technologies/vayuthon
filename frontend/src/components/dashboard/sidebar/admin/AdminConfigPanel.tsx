@@ -29,6 +29,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
   const [lowCapacityThreshold, setLowCapacityThreshold] = useState(10);
   const [dailyCap, setDailyCap] = useState(100);
   const [completingPaymentSignalEnabled, setCompletingPaymentSignalEnabled] = useState(false);
+  const [allowPaidTeamWithdrawal, setAllowPaidTeamWithdrawal] = useState(false);
 
   const [includingExisting, setIncludingExisting] = useState(false);
 
@@ -147,6 +148,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
         if (remCfg?.daily_cap !== undefined) setDailyCap(remCfg.daily_cap);
         if (cfg.completingPaymentSignalEnabled !== undefined) setCompletingPaymentSignalEnabled(Boolean(cfg.completingPaymentSignalEnabled));
         else if (cfg.completing_payment_signal_enabled !== undefined) setCompletingPaymentSignalEnabled(Boolean(cfg.completing_payment_signal_enabled));
+        if (cfg.allowPaidTeamWithdrawal !== undefined) setAllowPaidTeamWithdrawal(Boolean(cfg.allowPaidTeamWithdrawal));
       }
     } catch (e: any) {
       setMsg({ type: 'error', text: 'Failed to load configuration: ' + e.message });
@@ -193,6 +195,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
             daily_cap: Number(dailyCap),
           },
           completing_payment_signal_enabled: completingPaymentSignalEnabled,
+          allow_paid_team_withdrawal: allowPaidTeamWithdrawal,
           status,
           current_phase: status,
           event_date: eventDate,
@@ -514,6 +517,16 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
         {/* Tab 2: Capacity & Abandoned Registrations */}
         {activeTab === 'capacity' && (
           <div id="config-panel-capacity" role="tabpanel" aria-labelledby="config-tab-capacity" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+              <h3 style={{ fontSize: '13px', margin: '0 0 6px', color: '#0B0F19' }}>Squad withdrawal</h3>
+              <p style={{ fontSize: '11.5px', color: '#64748B', lineHeight: 1.5, margin: '0 0 12px' }}>
+                Captains can withdraw unpaid squads. Enable this option to also allow captains to withdraw squads with successful payments. Withdrawal does not issue a refund; no cancellation or refund policy is configured.
+              </p>
+              <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+                <input type="checkbox" checked={allowPaidTeamWithdrawal} onChange={(event) => setAllowPaidTeamWithdrawal(event.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#FF5500' }} />
+                Allow captains to withdraw paid squads (no refund is issued)
+              </label>
+            </div>
             <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
               <h3 style={{ fontSize: '13px', margin: '0 0 6px', color: '#0B0F19' }}>Squad registration limit & Milestones</h3>
               <p style={{ fontSize: '11.5px', color: '#64748B', lineHeight: 1.5, margin: '0 0 12px' }}>

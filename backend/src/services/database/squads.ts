@@ -56,6 +56,56 @@ export class SquadsService {
     return data as Record<string, unknown>;
   }
 
+  async withdrawTeam(teamId: string, actorId: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.rpc('withdraw_squad', {
+        p_team_id: teamId,
+        p_actor_id: actorId,
+      });
+      if (error) throw new Error(error.message);
+      return data as { success: boolean; teamId: string; paid: boolean; refundIssued: false };
+    }
+
+    const team = (mockStorage.teams as any[]).find((row) => row.id === teamId);
+    const actor = (mockStorage.profiles as any[]).find((row) => row.id === actorId);
+    if (!team) throw new Error('Squad not found.');
+    if (!actor || !['captain', 'participant'].includes(actor.role)) throw new Error('A builder account is required.');
+    if (team.captain_user_id !== actorId && String(team.captain_email).toLowerCase() !== String(actor.email).toLowerCase()) {
+      throw new Error('Only the squad captain can withdraw this squad.');
+    }
+    const payments = (mockStorage.payments as any[]).filter((row) => row.team_id === team.id);
+    const paid = Number(team.amount_paid || 0) > 0 || payments.some((row) => Number(row.amount || 0) > 0 && ['success', 'refunded'].includes(row.status));
+    if (paid && mockStorage.config.allow_paid_team_withdrawal !== true) {
+      throw new Error('This squad has a successful payment. Paid-squad withdrawal is not enabled by event administration.');
+    }
+    if (['cancelled', 'checked_in'].includes(team.status)
+      || (mockStorage.participants as any[]).some((row) => row.team_id === team.id && row.checked_in_at)
+      || (mockStorage.submissions as any[]).some((row) => row.team_id === team.id)
+      || (mockStorage.evaluations as any[]).some((row) => row.team_id === team.id)) {
+      throw new Error('This squad has event records and cannot be withdrawn online. Contact event staff.');
+    }
+    if (!['pending_payment', 'confirmed', 'waitlisted'].includes(team.status)) {
+      throw new Error('This squad cannot be withdrawn in its current status.');
+    }
+    for (const payment of payments) {
+      if (['created', 'processing'].includes(payment.status)) {
+        payment.status = 'cancelled';
+        payment.updated_at = new Date().toISOString();
+      }
+    }
+    team.status = 'cancelled';
+    team.updated_at = new Date().toISOString();
+    mockStorage.teamChangeAudit.push({
+      team_id: team.id,
+      actor_id: actorId,
+      action: 'team_withdrawn',
+      details: { paid, paidWithdrawalEnabled: mockStorage.config.allow_paid_team_withdrawal === true, refundIssued: false },
+      created_at: new Date().toISOString(),
+    });
+    return { success: true, teamId: team.id, paid, refundIssued: false as const };
+  }
+
   async getParticipantForUser(userId: string, email?: string) {
     this.connection.assertCanExecute();
     const cleanEmail = (email || '').toLowerCase().trim();

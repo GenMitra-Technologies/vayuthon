@@ -54,6 +54,7 @@ configRouter.get('/', async (c) => {
       registrationCapacity,
       teamEditsEnabled: config.team_edits_enabled !== false,
       teamEditsCloseAt: config.team_edits_close_at ?? null,
+      allowPaidTeamWithdrawal: config.allow_paid_team_withdrawal === true,
       accommodationRequestsEnabled: config.accommodation_requests_enabled !== false,
       accommodationRequestsCloseAt: config.accommodation_requests_close_at ?? null,
       completingPaymentSignalEnabled: Boolean(config.completing_payment_signal_enabled),
