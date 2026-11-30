@@ -24,6 +24,26 @@ async function register({ plan, size, couponCode, suffix }) {
   }, env);
 }
 
+test('hardware details entered during registration are persisted for the squad workspace', async () => {
+  const previous = { ...mockStorage.config };
+  Object.assign(mockStorage.config, { status: 'REGISTRATION_OPEN', public_checkout_enabled: true, min_team_size: 1, max_team_size: 5, fee_unit: 'per_team', enabled_payment_gateways: ['razorpay'] });
+  const suffix = crypto.randomUUID().slice(0, 8);
+  try {
+    const response = await app.request('/api/registrations', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ editionSlug: '2026', teamName: `Hardware ${suffix}`, plan: 'team_pass', problemStatementTitle: `Hardware project ${suffix}`,
+        solutionMedium: 'hardware', hardwareDetails: 'Battery is removable and shielded.', captainConsent: true, consents: requiredConsents, preferredProvider: 'razorpay',
+        participants: [{ name: `Builder ${suffix}`, email: `hardware-${suffix}@example.test`, phone: '9876543210', participantStatus: 'independent', isCaptain: true }] }),
+    }, env);
+    assert.equal(response.status, 201, await response.clone().text());
+    const result = await response.json();
+    const team = mockStorage.teams.find((row) => row.id === result.teamId);
+    assert.equal(team.hardware_details, 'Battery is removable and shielded.');
+  } finally {
+    Object.assign(mockStorage.config, previous);
+  }
+});
+
 test('registration plans have fixed per-team price, persist plan and coupon amounts, send plan-specific email, and gate meals at check-in', async () => {
   const previous = { ...mockStorage.config };
   const previousPlans = mockStorage.config.registration_plans;

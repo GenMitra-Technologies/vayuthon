@@ -141,6 +141,7 @@ export class RegistrationService {
     teamName: string;
     problemStatement: string;
     solutionMedium: string;
+    hardwareDetails?: string;
     theme?: string;
     captainName: string;
     captainEmail: string;
@@ -210,6 +211,17 @@ export class RegistrationService {
       });
 
       if (error) throw new Error(error.message);
+
+      // Hardware notes are stored on the team row after the atomic RPC has
+      // created it. Keep this update inside the registration transaction path
+      // and fail the registration if the notes cannot be saved.
+      if (params.hardwareDetails?.trim() && data?.team_id) {
+        const { error: detailsError } = await this.connection.client
+          .from('teams')
+          .update({ hardware_details: params.hardwareDetails.trim() })
+          .eq('id', data.team_id);
+        if (detailsError) throw new Error(detailsError.message);
+      }
 
       // If captain already has an account, link captain_user_id immediately
       try {
@@ -371,6 +383,7 @@ export class RegistrationService {
       amount_paid: 0,
       problem_statement_title: params.problemStatement.trim(),
       solution_medium: params.solutionMedium,
+      hardware_details: params.hardwareDetails?.trim() || null,
       captain_name: params.captainName.trim(),
       captain_email: params.captainEmail.toLowerCase().trim(),
       captain_phone: params.captainPhone.trim(),
