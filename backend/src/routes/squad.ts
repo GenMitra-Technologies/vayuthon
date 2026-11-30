@@ -184,7 +184,13 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
     loadWorkspaceTeam(db, user, scope),
     db.getEventConfig(editionSlug).catch(() => null),
   ]);
-  if (!team) return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
+  // The overview is loaded for every signed-in builder, including people who
+  // have not registered a squad yet. Treat that as an empty dashboard state;
+  // detail workspaces still return 404 when a squad is required.
+  if (!team) {
+    if (scope === 'overview') return c.json({ success: true, team: null });
+    return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
+  }
   const referralStats = await db.getSquadReferralStats(team.id, config?.edition_slug || team.edition_slug).catch(() => null);
   const payload = teamPayload(team, user, config, referralStats);
   if (scope === 'payment' && payload.payment?.status === 'success') {

@@ -481,7 +481,8 @@ export default function DashboardApp() {
         const data = await res.json();
         if (scope === 'team' && activeTabRef.current !== 'team') return;
         if (scope === 'payment' && !data.team) return false;
-        if (data.team) setTeam((previous) => ({ ...previous, ...data.team }));
+        if (scope === 'overview') setTeam(data.team || null);
+        else if (data.team) setTeam((previous) => ({ ...previous, ...data.team }));
         if (scope === 'payment') return ['confirmed', 'checked_in'].includes(data.team.status) ? 'confirmed' : 'pending';
         if (scope === 'submission' && data.team) {
           setDocumentationAvailable(!legacySubmission && data.documentationAvailable !== false);
