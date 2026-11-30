@@ -221,16 +221,10 @@ registrationsRouter.post('/', async (c) => {
       plan: input.plan,
       originalPrice: originalFee,
       couponDiscount: couponReservation ? Number(couponReservation.discountAmount) : 0,
+      couponReservationId: reservationOrderId,
       orderId: totalFee > 0 ? (orderResult?.orderId || null) : (couponReservation ? reservationOrderId : null),
       provider: provider,
     } as any);
-
-    if (couponReservation && result.team_id && totalFee > 0) {
-      await db.attachDiscountReservationToTeam(reservationOrderId!, result.team_id, captain.email!);
-      await db.attachDiscountReservationToPayment(reservationOrderId!, orderResult!.orderId);
-    } else if (couponReservation && result.team_id && totalFee === 0) {
-      await db.finalizeFreeDiscountReservation(reservationOrderId!, result.team_id, captain.email!);
-    }
 
     await db.recordConsentEvents(modalConsentEvents(captain.email!, input.editionSlug, input.consents, 'self_web', evidence));
     const memberLinks = await db.confirmations().initialize(result.team_id, captain.email!, evidence);

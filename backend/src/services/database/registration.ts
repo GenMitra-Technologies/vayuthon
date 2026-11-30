@@ -153,6 +153,7 @@ export class RegistrationService {
     plan?: string;
     originalPrice?: number;
     couponDiscount?: number;
+    couponReservationId?: string | null;
     isSpotRegistration?: boolean;
     spotPrices?: { teamPass: number; meals: number; surcharge: number };
     isAdminRegistration?: boolean;
@@ -202,9 +203,10 @@ export class RegistrationService {
         p_meals_price: params.spotPrices.meals,
       } : isSpotRegistration ? registration : {
         ...registration,
-        p_registration_plan: params.plan || 'team_pass',
-        p_original_price: params.originalPrice ?? params.fee,
-        p_coupon_discount: params.couponDiscount ?? 0,
+        p_registration_plan_id: params.plan || 'team_pass',
+        p_original_fee: params.originalPrice ?? params.fee,
+        p_discount_amount: params.couponDiscount ?? 0,
+        p_coupon_reservation_id: params.couponReservationId ?? null,
       });
 
       if (error) throw new Error(error.message);

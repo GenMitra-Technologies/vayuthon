@@ -333,6 +333,7 @@ export class DatabaseService {
     plan?: string;
     originalPrice?: number;
     couponDiscount?: number;
+    couponReservationId?: string | null;
     isSpotRegistration?: boolean;
     spotPrices?: { teamPass: number; meals: number; surcharge: number };
     isAdminRegistration?: boolean;
