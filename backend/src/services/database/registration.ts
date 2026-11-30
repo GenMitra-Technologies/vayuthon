@@ -338,7 +338,8 @@ export class RegistrationService {
       if (!cleanEmail) continue;
       const duplicateParticipant = mockStorage.participants.find(
         (existing) => (existing as any).edition_slug === params.editionSlug &&
-          (existing as any).email.toLowerCase().trim() === cleanEmail
+          (existing as any).email.toLowerCase().trim() === cleanEmail &&
+          mockStorage.teams.some((team: any) => team.id === (existing as any).team_id && team.status !== 'cancelled')
       );
       if (duplicateParticipant) {
         throw new Error(`Participant with email '${cleanEmail}' is already registered in edition ${params.editionSlug}.`);

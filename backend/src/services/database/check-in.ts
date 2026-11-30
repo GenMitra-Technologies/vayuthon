@@ -73,21 +73,27 @@ export class CheckInService {
     this.connection.assertCanExecute();
     const cleanEmail = email.toLowerCase().trim();
     if (this.connection.isLive && this.connection.client) {
-      const select = 'id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status,registration_plan)';
+      const select = 'id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams!inner(team_name,status,registration_plan)';
       if (userId) {
         const byUserId = await this.connection.client.from('participants').select(select).eq('user_id', userId)
+          .neq('teams.status', 'cancelled')
           .order('created_at', { ascending: false }).limit(1).maybeSingle();
         if (byUserId.error) throw new Error(`Database error fetching check-in pass: ${byUserId.error.message}`);
         if (byUserId.data) return byUserId.data;
       }
       const byEmail = await this.connection.client.from('participants').select(select).eq('email', cleanEmail)
+        .neq('teams.status', 'cancelled')
         .order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (byEmail.error) throw new Error(`Database error fetching check-in pass: ${byEmail.error.message}`);
       return byEmail.data;
     }
-    const participant = mockStorage.participants.find((p: any) => (userId && p.user_id === userId) || p.email?.toLowerCase() === cleanEmail) as any;
+    const participant = mockStorage.participants.find((p: any) => {
+      if (!((userId && p.user_id === userId) || p.email?.toLowerCase() === cleanEmail)) return false;
+      return mockStorage.teams.some((team: any) => team.id === p.team_id && team.status !== 'cancelled');
+    }) as any;
     if (!participant) return null;
-    const team = mockStorage.teams.find((item: any) => item.id === participant.team_id) as any;
+    const team = mockStorage.teams.find((item: any) => item.id === participant.team_id && item.status !== 'cancelled') as any;
+    if (!team) return null;
     return {
       ...participant,
       teams: team ? { team_name: team.team_name, status: team.status, registration_plan: team.registration_plan } : null,

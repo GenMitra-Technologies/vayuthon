@@ -391,7 +391,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
       </div>
 
       {isCaptain && team.withdrawal?.paid && team.withdrawal.paidWithdrawalEnabled && (
-        <p className="dash-subtitle" role="note">Paid-squad withdrawal is enabled by event administration. Withdrawal does not issue a refund.</p>
+        <p className="dash-subtitle" role="note">Withdrawal does not issue a refund.</p>
       )}
       {isCaptain && team.withdrawal?.paid && !team.withdrawal.paidWithdrawalEnabled && (
         <p className="dash-subtitle" role="note">Paid squads cannot be withdrawn online right now. Contact event staff about your request.</p>

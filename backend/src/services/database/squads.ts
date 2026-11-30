@@ -142,6 +142,7 @@ export class SquadsService {
         .from('teams')
         .select(select)
         .or(`captain_user_id.eq.${userId},captain_email.eq.${cleanEmail}`)
+        .neq('status', 'cancelled')
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -152,8 +153,10 @@ export class SquadsService {
       // Also check if user is a member in participants table
       const { data: partData, error: partError } = await this.connection.client
         .from('participants')
-        .select('team_id')
+        .select('team_id,teams!inner(status)')
         .or(`user_id.eq.${userId},email.eq.${cleanEmail}`)
+        .neq('teams.status', 'cancelled')
+        .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
 
@@ -172,15 +175,15 @@ export class SquadsService {
     }
 
     let team = mockStorage.teams.find(
-      (t: any) => t.captain_user_id === userId || t.captain_email === cleanEmail
+      (t: any) => t.status !== 'cancelled' && (t.captain_user_id === userId || t.captain_email === cleanEmail)
     ) as any;
 
     if (!team) {
       const part = mockStorage.participants.find(
-        (p: any) => p.user_id === userId || p.email === cleanEmail
+        (p: any) => (p.user_id === userId || p.email === cleanEmail)
       ) as any;
       if (part) {
-        team = mockStorage.teams.find((t: any) => t.id === part.team_id);
+        team = mockStorage.teams.find((t: any) => t.id === part.team_id && t.status !== 'cancelled');
       }
     }
 
@@ -273,8 +276,10 @@ export class SquadsService {
       // 2. Check if email already registered
       const { data: dup, error: dupErr } = await this.connection.client
         .from('participants')
-        .select('id')
+        .select('id,teams!inner(status)')
         .eq('email', email)
+        .eq('edition_slug', editionSlug)
+        .neq('teams.status', 'cancelled')
         .maybeSingle();
       if (dupErr) throw new Error(`Database error checking duplicate email: ${dupErr.message}`);
       if (dup) {
@@ -333,7 +338,11 @@ export class SquadsService {
       throw new Error(`Squad has already reached maximum roster limit of ${maxTeamSize} members.`);
     }
 
-    const duplicate = mockStorage.participants.find((p: any) => p.email === email);
+    const duplicate = mockStorage.participants.find((p: any) => {
+      if (p.email?.toLowerCase() !== email || p.edition_slug !== editionSlug) return false;
+      const existingTeam = mockStorage.teams.find((team: any) => team.id === p.team_id);
+      return existingTeam && existingTeam.status !== 'cancelled';
+    });
     if (duplicate) {
       throw new Error(`Participant with email '${email}' is already registered in a squad.`);
     }
