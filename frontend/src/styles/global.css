@@ -2401,6 +2401,20 @@ section[id], div[id] {
     right: 12px;
     width: calc(100vw - 24px);
   }
+  .app-notif-dropdown {
+    position: fixed;
+    top: calc(64px + env(safe-area-inset-top, 0px));
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 80px - env(safe-area-inset-top, 0px));
+    z-index: 10001;
+  }
+  .app-notif-list {
+    min-height: 0;
+    max-height: none;
+  }
 }
 
 .app-footer {
