@@ -13,11 +13,11 @@ const sectionDetails: Record<string, string> = {
   "How to withdraw": "Sign in with your registered email and open Dashboard → Profile → Manage privacy choices to change or withdraw your choices. Withdrawing event processing stops participation beyond essential operations. For copies already shared, contact the organizers for follow-up.",
   "Contact vayuthon@genmitra.com": "For privacy questions or requests to access, correct or delete your information, contact vayuthon@genmitra.com.",
 };
-export default function ConsentModal({ variant, onAgree, onCancel, optionalSharingUnavailable = false }: {
+export default function ConsentModal({ variant, onAgree, onCancel, submitError }: {
   variant: "adult_captain" | "member";
   onAgree: (input: { optionalOpportunities: boolean }) => void;
   onCancel?: () => void;
-  optionalSharingUnavailable?: boolean;
+  submitError?: string;
 }) {
   const [mounted, setMounted] = useState(false);
   const [read, setRead] = useState(false), [optional, setOptional] = useState(false);
@@ -69,10 +69,11 @@ export default function ConsentModal({ variant, onAgree, onCancel, optionalShari
         {!read && <p className="privacy-modal__cue" role="status">Scroll to continue ↓</p>}
       </div>
       <footer className="privacy-modal__footer" lang="en">
-        <label className="privacy-choice privacy-modal__choice"><input type="checkbox" checked={optional} disabled={optionalSharingUnavailable} onChange={e=>setOptional(e.target.checked)}/>
+        <label className="privacy-choice privacy-modal__choice"><input type="checkbox" checked={optional} onChange={e=>setOptional(e.target.checked)}/>
           <span className="privacy-choice__label">Share my profile with sponsors for jobs, internships and study abroad
-            <span className="privacy-choice__hint">{optionalSharingUnavailable ? "Not available for participants under 18." : "Optional · Not available for participants under 18."}</span></span>
+            <span className="privacy-choice__hint">Optional · Not available for participants under 18.</span></span>
         </label>
+        {submitError && <p className="privacy-status" role="alert">{submitError}</p>}
         <div className="privacy-modal__actions">
           <button className="btn-builder-white privacy-button" type="button" onClick={onCancel}>{variant === "member" ? "Not now" : "Cancel"}</button>
           <button className="btn-builder-orange privacy-button privacy-button--primary" type="button" disabled={!read} onClick={()=>onAgree({optionalOpportunities:optional})}>I agree &amp; continue</button>

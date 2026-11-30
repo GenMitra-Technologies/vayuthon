@@ -86,7 +86,7 @@ export default function MemberConfirmation() {
             <p className="privacy-copy">
               Hello {member.firstName}, {member.college}. Choose for yourself.
             </p>
-            <ConsentModal variant="member" optionalSharingUnavailable={member.ageCategory === "minor"} onCancel={() => setDismissed(true)} onAgree={({optionalOpportunities}) => submit(optionalOpportunities)} />
+            <ConsentModal variant="member" submitError={member ? error : undefined} onCancel={() => setDismissed(true)} onAgree={({optionalOpportunities}) => submit(optionalOpportunities)} />
           </div>
         )
       )}

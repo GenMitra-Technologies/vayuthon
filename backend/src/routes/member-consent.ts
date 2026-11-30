@@ -43,14 +43,28 @@ memberConsentRouter.post("/confirm/:token", async (c) => {
     );
   if (!/^[a-f0-9]{64}$/.test(c.req.param("token")))
     return c.json({ success: false, error: INVALID_LINK }, 400);
-  const result = await new DatabaseService(c.env).confirmations().confirm({
-    token: c.req.param("token"),
-    choices: parsed.data.consents,
-    method: "member_link",
-    evidence: await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT),
-  });
-  if (result.success) invalidateLeaderboardCache();
-  return c.json(result, result.success ? 200 : 400);
+  try {
+    const result = await new DatabaseService(c.env).confirmations().confirm({
+      token: c.req.param("token"),
+      choices: parsed.data.consents,
+      method: "member_link",
+      evidence: await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT),
+    });
+    if (result.success) invalidateLeaderboardCache();
+    return c.json(result, result.success ? 200 : 400);
+  } catch (err: any) {
+    const message = String(err?.message || "");
+    if (message.includes("Optional sharing is not available for players under 18")) {
+      return c.json({ success: false, error: "Optional sponsor sharing is not available for participants under 18. Leave that choice off and submit again." }, 400);
+    }
+    console.error("[MemberConsentRoute] Confirmation failed", {
+      code: err?.code || "unknown",
+    });
+    return c.json({
+      success: false,
+      error: "We could not save your consent just now. Please try again, or ask your squad captain for a fresh link.",
+    }, 503);
+  }
 });
 memberConsentRouter.get("/team/:teamId", requireAuth(), async (c) => {
   const db = new DatabaseService(c.env),

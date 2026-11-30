@@ -305,11 +305,7 @@ export class ConfirmationService {
       p.confirmation_attempts >= 5
     )
       return null;
-    return {
-      firstName: p.name.trim().split(/\s+/)[0],
-      college: p.college,
-      ageCategory: p.age_category || "adult",
-    };
+    return { firstName: p.name.trim().split(/\s+/)[0], college: p.college };
   }
   async confirm(input: {
     token?: string;
@@ -348,7 +344,12 @@ export class ConfirmationService {
           p_user_agent_hash: input.evidence.user_agent_hash,
         },
       );
-      if (error) throw new Error("Unable to confirm consent");
+      if (error) {
+        console.error("[ConfirmationService] Consent RPC failed", {
+          code: error.code || "unknown",
+        });
+        throw new Error(error.message || "Unable to confirm consent");
+      }
       return data;
     }
     // Token consumed before await: simultaneous mock submissions cannot both succeed.
