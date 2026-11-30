@@ -299,8 +299,9 @@ export default function RegistrationForm({
   const [verifyingPayment, setVerifyingPayment] = useState(false);
 
   useEffect(() => {
-    const draft = readRegistrationDraft(draftKey);
-    hasRestoredDraft.current = Boolean(draft);
+    // Let the restore effect below read and apply any draft first. Setting
+    // hasRestoredDraft here caused that effect to mistake saved data for an
+    // already-applied draft and skip restoration entirely.
     setDraftReady(true);
   }, [draftKey]);
 
