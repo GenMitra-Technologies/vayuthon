@@ -696,8 +696,8 @@ export class DatabaseService {
     return this.checkInService.getVolunteerCheckInSummary();
   }
 
-  async getCheckinPassForUser(email: string) {
-    return this.checkInService.getCheckinPassForUser(email);
+  async getCheckinPassForUser(email: string, userId?: string) {
+    return this.checkInService.getCheckinPassForUser(email, userId);
   }
 
   async checkInWithToken(token: string) {

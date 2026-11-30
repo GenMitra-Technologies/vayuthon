@@ -294,7 +294,13 @@ export default function DashboardApp() {
 
   // Deep-linkable hash synchronization for active tab and admin subviews
   useEffect(() => {
-    if (loading || showAmbassador || !user || !isTabAllowedForRole(user.role, activeTab)) return;
+    if (loading || showAmbassador || !user) return;
+    if (!isTabAllowedForRole(user.role, activeTab)) {
+      const fallback = getDefaultTabForRole(user.role);
+      setActiveTab(fallback);
+      window.location.hash = fallback;
+      return;
+    }
     let expectedHash = `#${activeTab}`;
     if (activeTab === 'admin') {
       expectedHash = getAdminHash(adminSubView);

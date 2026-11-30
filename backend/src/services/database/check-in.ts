@@ -69,19 +69,23 @@ export class CheckInService {
     return { totalParticipants, checkedInCount, pendingCount: totalParticipants - checkedInCount };
   }
 
-  async getCheckinPassForUser(email: string) {
+  async getCheckinPassForUser(email: string, userId?: string) {
     this.connection.assertCanExecute();
     const cleanEmail = email.toLowerCase().trim();
     if (this.connection.isLive && this.connection.client) {
-      const { data, error } = await this.connection.client
-        .from('participants')
-        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status,registration_plan)')
-        .eq('email', cleanEmail)
-        .maybeSingle();
-      if (error) throw new Error(`Database error fetching check-in pass: ${error.message}`);
-      return data;
+      const select = 'id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status,registration_plan)';
+      if (userId) {
+        const byUserId = await this.connection.client.from('participants').select(select).eq('user_id', userId)
+          .order('created_at', { ascending: false }).limit(1).maybeSingle();
+        if (byUserId.error) throw new Error(`Database error fetching check-in pass: ${byUserId.error.message}`);
+        if (byUserId.data) return byUserId.data;
+      }
+      const byEmail = await this.connection.client.from('participants').select(select).eq('email', cleanEmail)
+        .order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (byEmail.error) throw new Error(`Database error fetching check-in pass: ${byEmail.error.message}`);
+      return byEmail.data;
     }
-    const participant = mockStorage.participants.find((p: any) => p.email?.toLowerCase() === cleanEmail) as any;
+    const participant = mockStorage.participants.find((p: any) => (userId && p.user_id === userId) || p.email?.toLowerCase() === cleanEmail) as any;
     if (!participant) return null;
     const team = mockStorage.teams.find((item: any) => item.id === participant.team_id) as any;
     return {

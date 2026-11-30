@@ -71,6 +71,9 @@ export const parseDashboardHash = (
   const [route, query] = clean.split('?');
   const adminRoute = /^admin(?:[/-]([^/]+))?\/?$/.exec(route);
   if (adminRoute) {
+    if (!isAdminRole(effectiveRole)) {
+      return { tab: getDefaultTabForRole(effectiveRole) };
+    }
     const params = new URLSearchParams(query);
     const requested = adminRoute[1] ?? params.get('sub') ?? params.get('view');
     return { tab: 'admin', adminSub: isAdminSubView(requested) ? requested : 'dashboard' };

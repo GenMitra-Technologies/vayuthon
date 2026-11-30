@@ -604,8 +604,8 @@ squadRouter.get('/checkin-pass', async (c) => {
   const db = new DatabaseService(c.env);
   try {
     const participant = user.impersonation?.mode === 'account'
-      ? await db.getCheckinPassForUser(user.email)
-      : user.impersonation ? await getUserParticipant(db, user) : await db.getCheckinPassForUser(user.email);
+      ? await db.getCheckinPassForUser(user.email, user.id)
+      : user.impersonation ? await getUserParticipant(db, user) : await db.getCheckinPassForUser(user.email, user.id);
     if (!participant?.checkin_token) {
       return c.json({ success: false, error: 'No participant check-in pass is linked to this account.' }, 404);
     }
