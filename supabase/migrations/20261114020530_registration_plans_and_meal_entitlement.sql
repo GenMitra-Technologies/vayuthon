@@ -72,8 +72,8 @@ BEGIN
     v_email := lower(trim(v_participant->>'email'));
     IF v_email IS NULL OR v_email='' THEN RAISE EXCEPTION 'Participant email cannot be empty.'; END IF;
     IF coalesce((v_participant->>'is_captain')::boolean,false) THEN v_has_captain := true; END IF;
-    INSERT INTO public.participants(team_id,edition_slug,name,email,phone,college,degree,graduation_year,is_captain,college_id,participant_status,organization,job_role)
-    VALUES(v_team_id,p_edition_slug,trim(v_participant->>'name'),v_email,trim(v_participant->>'phone'),trim(v_participant->>'college'),trim(v_participant->>'degree'),(v_participant->>'graduation_year')::integer,coalesce((v_participant->>'is_captain')::boolean,false),nullif(v_participant->>'college_id','')::uuid,coalesce(v_participant->>'participant_status','student'),coalesce(v_participant->>'organization',''),coalesce(v_participant->>'job_role',''));
+    INSERT INTO public.participants(team_id,edition_slug,name,email,phone,college,degree,graduation_year,is_captain,checkin_token,college_id,participant_status,organization,job_role)
+    VALUES(v_team_id,p_edition_slug,trim(v_participant->>'name'),v_email,trim(v_participant->>'phone'),trim(v_participant->>'college'),trim(v_participant->>'degree'),(v_participant->>'graduation_year')::integer,coalesce((v_participant->>'is_captain')::boolean,false),gen_random_uuid(),nullif(v_participant->>'college_id','')::uuid,coalesce(v_participant->>'participant_status','student'),coalesce(v_participant->>'organization',''),coalesce(v_participant->>'job_role',''));
   END LOOP;
   IF NOT v_has_captain THEN RAISE EXCEPTION 'At least one participant must be designated as team captain.'; END IF;
   IF p_order_id IS NOT NULL THEN

@@ -426,10 +426,10 @@ export default function RegistrationForm({
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
 
-      if (!res.ok || !data.success) {
-        if (data.full || (data.error && (data.error.includes('full') || data.error.includes('capacity') || data.error.includes('limit')))) {
+      if (!res.ok || !data?.success) {
+        if (data?.full || (data?.error && (data.error.includes('full') || data.error.includes('capacity') || data.error.includes('limit')))) {
           setBlockedAtCheckout(true);
           setRegistrationCapacity(prev => prev ? { ...prev, full: true } : { limit: null, confirmed: 0, remaining: 0, full: true });
           throw new Error('Registration full. Join the waitlist');
@@ -437,8 +437,8 @@ export default function RegistrationForm({
         // The registration API returns Zod's flattened validation errors. Keep
         // those visible so a server-side rejection identifies the field the
         // captain needs to correct instead of showing only "Validation failed".
-        const validationDetails = data.details;
-        if (data.error === 'Validation failed' && validationDetails) {
+        const validationDetails = data?.details;
+        if (data?.error === 'Validation failed' && validationDetails) {
           const fieldMessages = Object.entries(validationDetails.fieldErrors || {})
             .flatMap(([field, messages]) => {
               const label = field === 'participants' ? 'Member details' : field;
@@ -450,7 +450,13 @@ export default function RegistrationForm({
           const messages = [...fieldMessages, ...formMessages];
           if (messages.length) throw new Error(messages.join(' '));
         }
-        throw new Error(data.error || 'Failed to submit squad registration.');
+        // The API keeps a stable top-level error label for registration
+        // failures and includes the actionable server reason in `message`.
+        // Show that reason instead of masking every failure as "Registration failed".
+        const serverReason = data?.error === 'Registration failed'
+          ? data.message
+          : data?.error || data?.message;
+        throw new Error(serverReason || `Registration request failed (${res.status}). Please try again.`);
       }
 
       const result = data.data || data;

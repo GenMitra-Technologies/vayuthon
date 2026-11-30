@@ -56,6 +56,11 @@ test('registration plans have fixed per-team price, persist plan and coupon amou
           assert.equal(payment.registration_plan, plan);
           assert.equal(payment.original_amount, listPrice);
           assert.equal(payment.discount_amount, discounted ? 200 : 0);
+          const insertedParticipants = mockStorage.participants.filter((row) => row.team_id === result.teamId);
+          assert.equal(insertedParticipants.length, size);
+          assert.ok(insertedParticipants.every((row) => row.checkin_token), 'each participant must have a check-in token');
+          assert.equal(result.memberLinks.filter((row) => row.confirmationStatus === 'confirmed').length, 1);
+          assert.equal(result.memberLinks.filter((row) => row.confirmationStatus === 'pending').length, size - 1);
 
           const email = await new ReminderService({ ...env, ALLOW_SIMULATED_EMAILS: 'true' }).sendPaymentConfirmationEmail({ teamId: team.id, teamName: team.team_name, captainEmail: team.captain_email, captainName: team.captain_name, fee: paid, plan });
           assert.equal(email.success, true);
@@ -106,4 +111,65 @@ test('registration rejects missing and invalid plans', async () => {
       assert.equal(response.status, 400);
     }
   } finally { mockStorage.config = previous; }
+});
+
+test('five student squad on Team Pass + Meals registers and confirms payment end to end', async () => {
+  const previous = { ...mockStorage.config };
+  Object.assign(mockStorage.config, {
+    status: 'REGISTRATION_OPEN',
+    public_checkout_enabled: true,
+    min_team_size: 1,
+    max_team_size: 5,
+    fee_unit: 'per_team',
+    enabled_payment_gateways: ['razorpay'],
+  });
+
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const members = Array.from({ length: 5 }, (_, index) => ({
+    name: `Student ${suffix} ${index + 1}`,
+    email: `student-${suffix}-${index + 1}@example.test`,
+    phone: `9876543${String(index).padStart(3, '0')}`,
+    participantStatus: 'student',
+    college: 'Swarnandhra College of Engineering and Technology',
+    degree: 'B.Tech Computer Science and Engineering',
+    graduationYear: 2028,
+    isCaptain: index === 0,
+  }));
+
+  try {
+    const response = await app.request('/api/registrations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        editionSlug: '2026',
+        teamName: `Astra regression ${suffix}`,
+        plan: 'team_pass_meals',
+        problemStatementTitle: 'AI-powered resume analyzer and candidate ranking system',
+        solutionMedium: 'software',
+        captainConsent: true,
+        consents: requiredConsents,
+        preferredProvider: 'razorpay',
+        participants: members,
+      }),
+    }, env);
+
+    assert.equal(response.status, 201, await response.clone().text());
+    const result = await response.json();
+    assert.equal(result.success, true);
+    assert.equal(result.payment.plan.id, 'team_pass_meals');
+    assert.equal(result.payment.fee, 1199);
+    assert.equal(result.status, 'pending_payment');
+
+    const team = mockStorage.teams.find((row) => row.id === result.teamId);
+    const payment = mockStorage.payments.find((row) => row.team_id === result.teamId);
+    assert.equal(mockStorage.participants.filter((row) => row.team_id === result.teamId).length, 5);
+    assert.equal(mockStorage.participants.filter((row) => row.team_id === result.teamId).every((row) => row.graduation_year === 2028), true);
+
+    await db.markPaymentSuccess({ orderId: payment.order_id, capturedAmountSubunits: 119900, capturedCurrency: 'INR' });
+    assert.equal(payment.status, 'success');
+    assert.equal(team.status, 'confirmed');
+    assert.equal(team.amount_paid, 1199);
+  } finally {
+    Object.assign(mockStorage.config, previous);
+  }
 });
