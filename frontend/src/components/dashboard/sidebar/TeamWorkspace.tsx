@@ -22,11 +22,12 @@ interface TeamWorkspaceProps {
   apiBase?: string;
   token?: string | null;
   user?: AuthUser | null;
+  troubleshootingMode?: boolean;
   onSaveTeamName: (name: string) => Promise<void>;
   onTeamUpdated?: () => void;
 }
 
-export default function TeamWorkspace({ team, loading = false, apiBase = '', token, user, onSaveTeamName, onTeamUpdated }: TeamWorkspaceProps) {
+export default function TeamWorkspace({ team, loading = false, apiBase = '', token, user, troubleshootingMode = false, onSaveTeamName, onTeamUpdated }: TeamWorkspaceProps) {
   const [teamNameDraft, setTeamNameDraft] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState('');
@@ -109,7 +110,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
   const cleanUserEmail = user?.email?.trim().toLowerCase();
   const cleanCaptainEmail = team.captain?.email?.trim().toLowerCase();
   const teamEditsEnabled = team.teamEditsEnabled !== false;
-  const isCaptain = Boolean(
+  const isCaptain = troubleshootingMode || Boolean(
     team.captain?.isMe ||
     user?.role === 'admin' ||
     user?.role === 'super_admin' ||

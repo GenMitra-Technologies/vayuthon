@@ -14,11 +14,12 @@ interface AdminSquadRosterProps {
   onTableSaved: (teamId: string, tableNumber: string | null) => void;
   statusFilter: string;
   setStatusFilter: (value: string) => void;
+  onLoginAsSquad?: (team: SquadRegistration) => void;
 }
 
 export default function AdminSquadRoster({
   adminRegistrations, activeSubView, linkedSquadId, apiBase, token,
-  onRefresh, onTableSaved, statusFilter, setStatusFilter,
+  onRefresh, onTableSaved, statusFilter, setStatusFilter, onLoginAsSquad,
 }: AdminSquadRosterProps) {
   const isSeating = activeSubView === 'seating';
   const [searchSquad, setSearchSquad] = useState('');
@@ -344,6 +345,7 @@ export default function AdminSquadRoster({
                         </td>
 
                         <td style={{ padding: '10px 14px' }}>
+                          {onLoginAsSquad && <button type="button" className="btn-builder-white" style={{ padding: '6px 9px', fontSize: 10, marginRight: 6 }} onClick={() => onLoginAsSquad(team)}>Open squad</button>}
                           <button
                             type="button"
                             aria-label={`${isSeating ? 'Manage seating' : 'View details'} for ${team.teamName}`}

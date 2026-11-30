@@ -6,6 +6,54 @@ import { csvCell } from '../utils/csv.ts';
 // Mounted after the admin router's shared auth middleware.
 export const adminRosterRouter = new Hono<{ Bindings: Record<string, string> }>();
 
+adminRosterRouter.post('/squads/:id/access-session', async (c) => {
+  const admin = c.get('user');
+  if (admin.role !== 'super_admin') return c.json({ success: false, error: 'Super administrator access is required.' }, 403);
+  let body: any;
+  try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload.' }, 400); }
+  const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+  if (reason.length < 8 || reason.length > 500) return c.json({ success: false, error: 'Enter a troubleshooting reason (8 to 500 characters).' }, 400);
+  const db = new DatabaseService(c.env);
+  const team = await db.getTeamById(c.req.param('id'));
+  if (!team || team.edition_slug !== (c.env.EDITION_SLUG || '2026')) return c.json({ success: false, error: 'Squad not found.' }, 404);
+  try {
+    const session = await db.createSquadImpersonation(team.id, admin, reason);
+    return c.json({ success: true, ...session, team: { id: team.id, teamName: team.team_name } });
+  } catch (error: any) {
+    console.error('[AdminSquadAccess] Could not create access session:', error?.message || error);
+    return c.json({ success: false, error: 'Could not start squad access. Apply the latest database migration and retry.' }, 503);
+  }
+});
+
+adminRosterRouter.post('/squad-access/:sessionId/end', async (c) => {
+  const admin = c.get('user');
+  if (admin.role !== 'super_admin') return c.json({ success: false, error: 'Super administrator access is required.' }, 403);
+  try {
+    await new DatabaseService(c.env).endSquadImpersonation(c.req.param('sessionId'), admin.id);
+    return c.json({ success: true });
+  } catch {
+    return c.json({ success: false, error: 'Could not end squad access.' }, 503);
+  }
+});
+
+adminRosterRouter.post('/squad-access/end-current', async (c) => {
+  const admin = c.get('user');
+  if (admin.role !== 'super_admin') return c.json({ success: false, error: 'Super administrator access is required.' }, 403);
+  const body: { sessionId?: string } = await c.req.json<{ sessionId?: string }>().catch(() => ({}));
+  if (typeof body.sessionId !== 'string') return c.json({ success: false, error: 'Session ID is required.' }, 400);
+  await new DatabaseService(c.env).endSquadImpersonation(body.sessionId, admin.id);
+  return c.json({ success: true });
+});
+
+adminRosterRouter.post('/squad-access/end-current', async (c) => {
+  const admin = c.get('user');
+  if (admin.role !== 'super_admin') return c.json({ success: false, error: 'Super administrator access is required.' }, 403);
+  const body: { sessionId?: string } = await c.req.json<{ sessionId?: string }>().catch(() => ({}));
+  if (typeof body.sessionId !== 'string') return c.json({ success: false, error: 'Session ID is required.' }, 400);
+  await new DatabaseService(c.env).endSquadImpersonation(body.sessionId, admin.id);
+  return c.json({ success: true });
+});
+
 function getPendingUpgrade(payments?: { upgrade_for_plan?: string; status: string; amount: number; order_id: string }[]) {
   const payment = payments?.find((item) =>
     item.upgrade_for_plan === 'team_pass_meals' && ['created', 'processing'].includes(item.status),

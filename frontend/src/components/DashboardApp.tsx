@@ -74,6 +74,7 @@ export default function DashboardApp() {
     } catch (e) { }
     return null;
   });
+  const [adminIdentity, setAdminIdentity] = useState<{ token: string; user: AuthUser } | null>(null);
   // Hash listeners are registered once. Keep the verified role outside their
   // initial render closure so a stale localStorage role cannot redirect a
   // freshly authenticated user back to another role's tab.
@@ -352,7 +353,19 @@ export default function DashboardApp() {
           setToken(next);
           await fetchMe(next, false);
         } else if (localStorage.getItem('vayuthon_token') === authToken) {
-          if (next === null) expireSession();
+          if (next === null && localStorage.getItem('vayuthon_admin_identity')) {
+            try {
+              const saved = JSON.parse(localStorage.getItem('vayuthon_admin_identity') || 'null');
+              if (saved?.token && saved?.user) {
+                await fetch(`${apiBase}/api/admin/squad-access/end-current`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${saved.token}` }, body: JSON.stringify({ sessionId: JSON.parse(localStorage.getItem('vayuthon_user') || '{}')?.impersonation?.sessionId }) });
+                localStorage.setItem('vayuthon_token', saved.token);
+                localStorage.setItem('vayuthon_user', JSON.stringify(saved.user));
+                localStorage.removeItem('vayuthon_admin_identity');
+                window.location.replace('/dashboard#admin/squads');
+              } else expireSession();
+            } catch { expireSession(); }
+          }
+          else if (next === null) expireSession();
           else setSessionUnavailable(true);
         }
         return;
@@ -361,6 +374,14 @@ export default function DashboardApp() {
       const data = await res.json();
       if (localStorage.getItem('vayuthon_token') !== authToken) return;
       const account: AuthUser = data.user;
+      if (account.isAdminImpersonation) {
+        try {
+          const saved = JSON.parse(localStorage.getItem('vayuthon_admin_identity') || 'null');
+          if (saved?.token && saved?.user) {
+            setAdminIdentity(saved);
+          } else { setSessionUnavailable(true); return; }
+        } catch { }
+      }
       authToken = await upgradeLegacyBrowserSession(apiBase, authToken);
       if (localStorage.getItem('vayuthon_token') !== authToken) return;
       setToken(authToken);
@@ -727,6 +748,53 @@ export default function DashboardApp() {
     void signOutAndOpenLogin(apiBase);
   };
 
+  const startSquadAccess = async (squad: any) => {
+    const reason = window.prompt(`Why are you opening ${squad.teamName} for troubleshooting? (8–500 characters)`);
+    if (!reason?.trim()) return;
+    try {
+      const response = await fetch(`${apiBase}/api/admin/squads/${encodeURIComponent(squad.id)}/access-session`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not open squad access.');
+      if (token && user) {
+        setAdminIdentity({ token, user });
+        localStorage.setItem('vayuthon_admin_identity', JSON.stringify({ token, user }));
+      }
+      localStorage.setItem('vayuthon_token', data.token);
+      localStorage.setItem('vayuthon_user', JSON.stringify({ role: 'captain', isAdminImpersonation: true, impersonation: { teamId: squad.id, teamName: squad.teamName } }));
+      localStorage.removeItem('vayuthon_session_renewable');
+      window.location.assign('/dashboard#squad');
+    } catch (error: any) {
+      window.alert(error?.message || 'Could not open squad access.');
+    }
+  };
+
+  const endSquadAccess = async () => {
+    const impersonation = user?.impersonation;
+    if (!impersonation) return;
+    const adminStored = adminIdentity || (() => {
+      try { return JSON.parse(localStorage.getItem('vayuthon_admin_identity') || 'null'); } catch { return null; }
+    })();
+    try {
+      if (adminStored?.token) await fetch(`${apiBase}/api/admin/squad-access/end-current`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminStored.token}` }, body: JSON.stringify({ sessionId: impersonation.sessionId }),
+      });
+    } finally {
+      if (adminStored?.token && adminStored?.user) {
+        localStorage.setItem('vayuthon_token', adminStored.token);
+        localStorage.setItem('vayuthon_user', JSON.stringify(adminStored.user));
+        localStorage.removeItem('vayuthon_admin_identity');
+        window.location.assign('/dashboard#admin/squads');
+      } else {
+        localStorage.removeItem('vayuthon_admin_identity');
+        clearBrowserSession();
+        window.location.assign('/login/');
+      }
+    }
+  };
+
   const handleSubmitProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!team || !token) return;
@@ -916,6 +984,7 @@ export default function DashboardApp() {
 
   return (
     <div style={{ width: '100%', maxWidth: '100%' }}>
+      {user?.isAdminImpersonation && user.impersonation && <div role="alert" style={{ position: 'sticky', top: 0, zIndex: 100, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 18px', marginBottom: 16, background: '#FEF3C7', border: '2px solid #D97706', borderRadius: 10, color: '#78350F', boxShadow: '3px 3px 0 #0B0F19' }}><div><strong>SUPER ADMIN TROUBLESHOOTING · {user.impersonation.teamName}</strong><div style={{ fontSize: 12, marginTop: 3 }}>Read only · expires {new Date(user.impersonation.expiresAt).toLocaleTimeString()} · reason: {user.impersonation.reason}</div></div><button type="button" className="btn-builder-white" onClick={() => void endSquadAccess()}>Exit squad view</button></div>}
       {workspaceSwitcher}
       {/* Alert Notification */}
       {statusMsg && (
@@ -1010,6 +1079,7 @@ export default function DashboardApp() {
               apiBase={apiBase}
               token={token}
               user={user}
+              troubleshootingMode={Boolean(user?.troubleshootingMode)}
               onSaveTeamName={(teamName) => saveTeamDetails('edit_team_name', { teamName })}
               onTeamUpdated={() => {
                 if (token) {
@@ -1074,7 +1144,7 @@ export default function DashboardApp() {
             />
           )}
 
-          {effectiveTab === 'checkinPass' && (user?.role === 'captain' || user?.role === 'participant') && (
+          {effectiveTab === 'checkinPass' && (user?.role === 'captain' || user?.role === 'participant') && !user?.isAdminImpersonation && (
             <CheckInPass pass={checkInPass} loading={checkInPassLoading} />
           )}
 
@@ -1388,6 +1458,7 @@ export default function DashboardApp() {
               adminHash={adminHash}
               showCoordinatorWorkstreams={showCoordinatorWorkstreams}
               setActiveSubView={setAdminSubView}
+              onLoginAsSquad={startSquadAccess}
             />
           )}
 

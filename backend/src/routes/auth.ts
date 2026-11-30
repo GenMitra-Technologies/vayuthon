@@ -128,6 +128,14 @@ authRouter.post('/logout', async (c) => {
   const authorization = c.req.header('Authorization');
   const handle = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : undefined;
   const token = readSessionBearer(c);
+  if (token) {
+    const scoped = await new DatabaseService(c.env).getSquadImpersonationByToken(token).catch(() => null);
+    if (scoped) {
+      await new DatabaseService(c.env).endSquadImpersonation(scoped.sessionId, scoped.adminId).catch(() => undefined);
+      clearBrowserCookies(c);
+      return c.json({ success: true });
+    }
+  }
   if (isFacultySession(handle)) {
     // Never clear a newer faculty cookie in response to a stale portal tab.
     if (!token) return c.json({ success: true });
@@ -258,6 +266,32 @@ authRouter.post('/recover-password', async (c) => {
 authRouter.get('/me', requireAuth(), async (c) => {
   c.header('Cache-Control', 'no-store');
   const user = c.get('user');
+  if (user.impersonation) {
+    const db = new DatabaseService(c.env);
+    const team = await db.getTeamById(user.impersonation.teamId);
+    if (user.id.startsWith('admin-squad:')) {
+      const captain = (team as any)?.participants?.find((member: any) => member.is_captain) || null;
+      return c.json({ success: true, user: {
+        id: user.id, email: captain?.email || team?.captain_email || user.email,
+        fullName: captain?.name || team?.captain_name || user.fullName, role: 'captain', roles: ['captain'],
+        phone: captain?.phone || team?.captain_phone || '', organization: captain?.college || captain?.organization || '',
+        participantStatus: captain?.participant_status || 'student', college: captain?.college || '', collegeId: captain?.college_id || null,
+        degree: captain?.degree || '', graduationYear: captain?.graduation_year || null, jobRole: captain?.job_role || '',
+        profileComplete: true, isAdminImpersonation: true, troubleshootingMode: true,
+        impersonation: { teamId: user.impersonation.teamId, teamName: user.impersonation.teamName, reason: user.impersonation.reason, sessionId: user.impersonation.sessionId, expiresAt: user.impersonation.expiresAt, adminEmail: user.impersonation.adminEmail },
+      } });
+    }
+    const captain = team?.participants?.find((member: any) => member.is_captain) || null;
+    return c.json({ success: true, user: {
+      id: user.id, email: captain?.email || team?.captain_email || user.email,
+      fullName: captain?.name || team?.captain_name || user.fullName, role: 'captain', roles: ['captain'],
+      phone: captain?.phone || team?.captain_phone || '', organization: captain?.college || captain?.organization || '',
+      participantStatus: captain?.participant_status || 'student', college: captain?.college || '', collegeId: captain?.college_id || null,
+      degree: captain?.degree || '', graduationYear: captain?.graduation_year || null, jobRole: captain?.job_role || '',
+      profileComplete: true, isAdminImpersonation: true, troubleshootingMode: true,
+      impersonation: { teamId: user.impersonation.teamId, teamName: user.impersonation.teamName, reason: user.impersonation.reason, sessionId: user.impersonation.sessionId, expiresAt: user.impersonation.expiresAt, adminEmail: user.impersonation.adminEmail },
+    } });
+  }
   if (user.id === 'system_admin') {
     return c.json({
       success: true,
@@ -392,6 +426,7 @@ authRouter.get('/me', requireAuth(), async (c) => {
  */
 authRouter.patch('/profile', requireAuth(), async (c) => {
   const user = c.get('user');
+  if (user.impersonation) return c.json({ success: false, error: 'Profile updates are disabled in a squad troubleshooting session.' }, 403);
   if (user.id === 'system_admin') {
     return c.json({ success: false, error: 'Token-authenticated system_admin sessions do not have a mutable user profile.' }, 400);
   }

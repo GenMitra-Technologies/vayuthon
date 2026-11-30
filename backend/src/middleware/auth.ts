@@ -9,6 +9,7 @@ export interface AuthUser {
   email: string;
   fullName: string;
   role: AppRole;
+  impersonation?: { teamId: string; teamName: string; reason: string; sessionId: string; expiresAt: string; adminId: string; adminEmail: string };
 }
 
 declare module 'hono' {
@@ -52,9 +53,25 @@ export function requireAuth(allowedRoles?: AppRole[], { allowStaffGrants = false
       sessionLookupFailed = true;
       console.error('[AuthMiddleware] Session validation failed');
     }
+    let impersonation = null as Awaited<ReturnType<DatabaseService['getSquadImpersonationByToken']>>;
+    if (!user) {
+      try { impersonation = await db.getSquadImpersonationByToken(token) as typeof impersonation; } catch { }
+      if (impersonation) user = { id: `admin-squad:${impersonation.sessionId}`, email: impersonation.adminEmail, fullName: `Super Admin · ${impersonation.teamName}`, role: 'captain', impersonation: { ...impersonation, adminId: '' } };
+    }
 
     // 2. If user session is valid, enforce role-based access control (RBAC)
     if (user) {
+      const tokenImpersonation = impersonation || (user.impersonation ? user.impersonation : null);
+      if (tokenImpersonation) {
+        if (!['captain', 'participant'].includes(user.role)) {
+          return c.json({ success: false, error: 'Invalid squad access session.' }, 401);
+        }
+        const scopedPath = c.req.path.startsWith('/api/squad/') || c.req.path === '/api/auth/me' || c.req.path === '/api/auth/logout';
+        if (!scopedPath) {
+          return c.json({ success: false, error: 'This scoped session cannot access this resource.' }, 403);
+        }
+        user = { ...user, role: 'captain', impersonation: tokenImpersonation };
+      }
       if (allowedRoles && allowedRoles.length > 0) {
         let authorizedRole = allowedRoles.includes(user.role) ? user.role : undefined;
         if (!authorizedRole && allowStaffGrants) {
@@ -79,6 +96,7 @@ export function requireAuth(allowedRoles?: AppRole[], { allowStaffGrants = false
         c.set('role', user.role);
       }
       c.set('user', user);
+      if (user.impersonation) c.header('Cache-Control', 'private, no-store');
       return await next();
     }
 

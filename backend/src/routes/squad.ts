@@ -25,6 +25,13 @@ export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 // Authenticated squad and event presentation router
 squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'super_admin', 'judge', 'mentor', 'coordinator', 'volunteer', 'onboarder']));
+squadRouter.use('*', async (c, next) => {
+  const user = c.get('user');
+  if (user.impersonation && c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.method !== 'OPTIONS') {
+    return c.json({ success: false, error: 'Changes are disabled in this administrator troubleshooting session.' }, 403);
+  }
+  await next();
+});
 
 const teamSelects = {
   overview: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at, finalProgress:submissions(id), documentationProgress:project_documentation_submissions(id), memberProgress:participants(is_captain,confirmation_status)',
@@ -76,11 +83,11 @@ function hasSubmission(record: unknown) {
   return Array.isArray(record) ? record.length > 0 : Boolean(record);
 }
 
-function teamPayload(team: any, user: { id: string; email: string }, config?: any, referralStats?: any) {
+function teamPayload(team: any, user: { id: string; email: string; impersonation?: { teamId: string } }, config?: any, referralStats?: any) {
   const payment = displayedPayment(team.payments);
   const paid = Number(team.amount_paid || 0) > 0 || (team.payments || []).some((item: any) => Number(item.amount || 0) > 0 && ['success', 'refunded'].includes(item.status));
   const paidWithdrawalEnabled = config?.allow_paid_team_withdrawal === true;
-  const isCaptain = team.captain_user_id === user.id || String(team.captain_email || '').toLowerCase() === user.email.toLowerCase();
+  const isCaptain = Boolean(user.impersonation) || team.captain_user_id === user.id || String(team.captain_email || '').toLowerCase() === user.email.toLowerCase();
   const topReferrerThreshold = Math.max(1, Number(config?.referrals_top_squad_threshold) || 3);
   const rewardEligible = referralStats ? Boolean(referralStats.rewardEligible) : ['confirmed', 'checked_in'].includes(team.status);
   return {
@@ -96,7 +103,7 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
       name: team.captain_name,
       email: team.captain_email,
       phone: team.captain_phone,
-      isMe: team.captain_email === user.email || team.captain_user_id === user.id,
+      isMe: Boolean(user.impersonation) || team.captain_email === user.email || team.captain_user_id === user.id,
     },
     status: team.status,
     withdrawal: {
@@ -109,8 +116,8 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
     couponDiscount: team.coupon_discount ?? 0,
     amountPaid: team.amount_paid ?? payment?.amount ?? 0,
     referralCode: referralStats?.referralCode || team.referral_code || null,
-    referralLink: referralStats?.referralLink || null,
-    paidReferralCount: referralStats?.paidReferralCount ?? 0,
+      referralLink: user.impersonation ? null : referralStats?.referralLink || null,
+      paidReferralCount: user.impersonation ? 0 : referralStats?.paidReferralCount ?? 0,
     rewardEligible,
     topReferrer: rewardEligible && (referralStats?.paidReferralCount ?? 0) >= topReferrerThreshold,
     topReferrerThreshold,
@@ -161,10 +168,10 @@ function teamPayload(team: any, user: { id: string; email: string }, config?: an
   };
 }
 
-async function loadWorkspaceTeam(db: DatabaseService, user: { id: string; email: string }, scope: keyof typeof teamSelects) {
+async function loadWorkspaceTeam(db: DatabaseService, user: { id: string; email: string; impersonation?: { teamId: string } }, scope: keyof typeof teamSelects) {
   const select = teamSelects[scope];
   try {
-    return { team: await db.getTeamForUser(user.id, user.email, select), documentationAvailable: true };
+    return { team: user.impersonation ? await db.getTeamForAdminSession(user.impersonation.teamId, select) as any : await getUserSquad(db, user, select), documentationAvailable: true };
   } catch (error) {
     if (!(error instanceof Error)
       || !select.includes('project_documentation_submissions')
@@ -172,7 +179,7 @@ async function loadWorkspaceTeam(db: DatabaseService, user: { id: string; email:
       throw error;
     }
     const withoutDocumentation = select.replace(/, (documentationProgress|documentationSubmission):project_documentation_submissions\([^)]*\)/, '');
-    return { team: await db.getTeamForUser(user.id, user.email, withoutDocumentation), documentationAvailable: false };
+    return { team: user.impersonation ? await db.getTeamForAdminSession(user.impersonation.teamId, withoutDocumentation) as any : await getUserSquad(db, user, withoutDocumentation), documentationAvailable: false };
   }
 }
 
@@ -191,7 +198,7 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
     if (scope === 'overview') return c.json({ success: true, team: null });
     return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
   }
-  const referralStats = await db.getSquadReferralStats(team.id, config?.edition_slug || team.edition_slug).catch(() => null);
+  const referralStats = user.impersonation ? null : await db.getSquadReferralStats(team.id, config?.edition_slug || team.edition_slug).catch(() => null);
   const payload = teamPayload(team, user, config, referralStats);
   if (scope === 'payment' && payload.payment?.status === 'success') {
     const payment = displayedPayment(team.payments);
@@ -211,6 +218,28 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
   });
 }
 
+async function getUserSquad(db: DatabaseService, user: any, select: string) {
+  if (user.impersonation) return db.getTeamForAdminSession(user.impersonation.teamId, select);
+  return db.getTeamForUser(user.id, user.email, select);
+}
+
+async function getUserParticipant(db: DatabaseService, user: any) {
+  if (!user.impersonation) return db.getParticipantForUser(user.id, user.email);
+  return db.getCaptainForAdminSession(user.impersonation.teamId);
+}
+
+function squadActorId(user: any) {
+  return user.impersonation?.adminId || user.id;
+}
+
+function rejectScopedMutation(c: any, user: any) {
+  const method = c.req.method;
+  if (user.impersonation && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    return c.json({ success: false, error: 'This change is unavailable in an administrator troubleshooting session.' }, 403);
+  }
+  return null;
+}
+
 squadRouter.get('/overview', (c) => getWorkspaceTeam(c, 'overview'));
 squadRouter.get('/team', (c) => getWorkspaceTeam(c, 'team'));
 squadRouter.get('/payment', (c) => getWorkspaceTeam(c, 'payment'));
@@ -219,13 +248,13 @@ squadRouter.get('/submission', (c) => getWorkspaceTeam(c, 'submission'));
 squadRouter.post('/withdraw', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
-  const team = await db.getTeamForUser(user.id, user.email, 'id,captain_user_id,captain_email');
+  const team = await getUserSquad(db, user, 'id,captain_user_id,captain_email');
   if (!team) return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
-  if (team.captain_user_id !== user.id && String(team.captain_email || '').toLowerCase() !== user.email.toLowerCase()) {
+  if (!user.impersonation && team.captain_user_id !== user.id && String(team.captain_email || '').toLowerCase() !== user.email.toLowerCase()) {
     return c.json({ success: false, error: 'Only the squad captain can withdraw this squad.' }, 403);
   }
   try {
-    const result = await db.withdrawTeam(team.id, user.id);
+    const result = await db.withdrawTeam(team.id, squadActorId(user));
     return c.json(result);
   } catch (err: any) {
     const message = String(err?.message || 'Unable to withdraw squad.');
@@ -240,7 +269,7 @@ squadRouter.patch('/referral-preference', async (c) => {
   let body: any;
   try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload' }, 400); }
   if (typeof body.showInTopReferrers !== 'boolean') return c.json({ success: false, error: 'showInTopReferrers must be true or false' }, 400);
-  const team = await db.getTeamForUser(user.id, user.email, 'id,edition_slug,registration_plan');
+  const team = await getUserSquad(db, user, 'id,edition_slug,registration_plan');
   if (!team) return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
   try {
     const preference = await db.setSquadPublicReferralPreference(team.id, body.showInTopReferrers);
@@ -256,9 +285,7 @@ squadRouter.patch('/referral-preference', async (c) => {
 squadRouter.get('/payment/gateways', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
-  const team = await db.getTeamForUser(
-    user.id,
-    user.email,
+  const team = await getUserSquad(db, user,
     'id, edition_slug, status, payments(provider, status, created_at)'
   );
   if (!team) return c.json({ success: false, error: 'No squad registration was found for this account.' }, 404);
@@ -277,9 +304,7 @@ squadRouter.get('/payment/gateways', async (c) => {
 squadRouter.post('/payment/retry', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
-  const team = await db.getTeamForUser(
-    user.id,
-    user.email,
+  const team = await getUserSquad(db, user,
     'id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, original_price, coupon_discount, amount_paid, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, created_at)'
   );
 
@@ -515,6 +540,7 @@ squadRouter.post('/payment/retry', async (c) => {
  * by an onboarder can bypass the public registration window or select cash. */
 squadRouter.post('/spot-register', async (c) => {
   const user = c.get('user');
+  if (user.impersonation) return c.json({ success: false, error: 'Squad registration is unavailable in admin troubleshooting.' }, 403);
   const parsed = RegisterTeamInputSchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ success: false, error: 'Validation failed', details: parsed.error.flatten() }, 400);
   const input = parsed.data;
@@ -576,7 +602,7 @@ squadRouter.get('/checkin-pass', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
   try {
-    const participant = await db.getCheckinPassForUser(user.email);
+    const participant = user.impersonation ? await getUserParticipant(db, user) : await db.getCheckinPassForUser(user.email);
     if (!participant?.checkin_token) {
       return c.json({ success: false, error: 'No participant check-in pass is linked to this account.' }, 404);
     }
@@ -613,7 +639,7 @@ squadRouter.get('/my-team', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
 
-  const team = await db.getTeamForUser(user.id, user.email, '*, participants(*), payments(*), submissions(*)');
+  const team = await getUserSquad(db, user, '*, participants(*), payments(*), submissions(*)');
   if (!team) {
     return c.json(
       {
@@ -639,7 +665,7 @@ squadRouter.get('/my-team', async (c) => {
         name: team.captain_name,
         email: team.captain_email,
         phone: team.captain_phone,
-        isMe: team.captain_email === user.email || team.captain_user_id === user.id,
+      isMe: Boolean(user.impersonation) || team.captain_email === user.email || team.captain_user_id === user.id,
       },
       status: team.status,
       feedbackToken: team.feedback_token,
@@ -709,7 +735,7 @@ squadRouter.post('/submit-project', requireAuth(['captain', 'admin', 'super_admi
   const editionSlug = c.env.EDITION_SLUG || '2026';
 
   // Verify ownership of the team
-  const team = await db.getTeamForUser(user.id, user.email, 'id, solution_medium');
+  const team = await getUserSquad(db, user, 'id, solution_medium');
   if (!team || (team.id !== input.teamId && user.role !== 'admin' && user.role !== 'super_admin')) {
     return c.json(
       {
@@ -758,7 +784,7 @@ squadRouter.post('/submit-documentation', requireAuth(['captain', 'admin', 'supe
     return c.json({ success: false, error: error.message || 'Enter a valid documentation URL.' }, 400);
   }
   const db = new DatabaseService(c.env);
-  const team = await db.getTeamForUser(user.id, user.email, 'id');
+  const team = await getUserSquad(db, user, 'id');
   if (!team || (team.id !== body.teamId && user.role !== 'admin' && user.role !== 'super_admin')) {
     return c.json({ success: false, error: 'You can only submit documentation for your own squad.' }, 403);
   }
@@ -822,7 +848,7 @@ squadRouter.post('/presentation/rank', async (c) => {
 
   try {
     const result = await db.submitParticipantPresentationRanking({
-      userId: user.id,
+      userId: squadActorId(user),
       userEmail: user.email,
       editionSlug,
       stageId: parseResult.data.stageId,
@@ -865,12 +891,12 @@ squadRouter.get('/project-report', async (c) => {
   const db = new DatabaseService(c.env);
   const edition = c.env.EDITION_SLUG || '2026';
   try {
-    const team = await db.getTeamForUser(user.id, user.email, 'id, edition_slug');
+    const team = await getUserSquad(db, user, 'id, edition_slug');
     if (!team || team.edition_slug !== edition) return c.json({ report: null });
     const report = await db.projectReportOperation({
       p_edition: edition,
       p_action: 'read',
-      p_actor: user.id,
+      p_actor: squadActorId(user),
       p_email: user.email.trim().toLowerCase(),
       p_team: team.id,
     });
@@ -892,7 +918,7 @@ squadRouter.get('/feedback', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
 
   try {
-    const team = await db.getTeamForUser(user.id, user.email, 'id');
+    const team = await getUserSquad(db, user, 'id');
     if (!team) {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
@@ -930,7 +956,7 @@ squadRouter.post('/tickets', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
 
   try {
-    const team = await db.getTeamForUser(user.id, user.email, 'id');
+    const team = await getUserSquad(db, user, 'id');
     if (!team) {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
@@ -958,7 +984,7 @@ squadRouter.get('/tickets', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
 
   try {
-    const team = await db.getTeamForUser(user.id, user.email, 'id');
+    const team = await getUserSquad(db, user, 'id');
     if (!team) {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
@@ -1014,14 +1040,14 @@ squadRouter.patch('/participants/:id', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
-    const team = await db.getTeamForUser(user.id, user.email, 'id, edition_slug, registration_plan, captain_name, captain_email, captain_user_id, status, participants(*)');
+    const team = await getUserSquad(db, user, 'id, edition_slug, registration_plan, captain_name, captain_email, captain_user_id, status, participants(*)');
     if (!team) {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
 
     const userEmail = (user.email || '').toLowerCase().trim();
     const captainEmail = (team.captain_email || '').toLowerCase().trim();
-    const isCaptain = captainEmail === userEmail || team.captain_user_id === user.id;
+    const isCaptain = Boolean(user.impersonation) || captainEmail === userEmail || team.captain_user_id === user.id;
 
     const targetParticipant = (team.participants || []).find((p: any) => p.id === participantId);
     if (!targetParticipant) {
@@ -1074,12 +1100,12 @@ squadRouter.post('/participants', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
 
   try {
-    const team = await db.getTeamForUser(user.id, user.email, 'id, edition_slug, captain_name, captain_email, captain_user_id, status, participants(id)');
+    const team = await getUserSquad(db, user, 'id, edition_slug, captain_name, captain_email, captain_user_id, status, participants(id)');
     if (!team) {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
 
-    const isCaptain = team.captain_email === user.email || team.captain_user_id === user.id;
+    const isCaptain = Boolean(user.impersonation) || team.captain_email === user.email || team.captain_user_id === user.id;
     if (!isCaptain) {
       return c.json({ success: false, error: 'Only the designated team captain can add teammates.' }, 403);
     }
@@ -1115,7 +1141,7 @@ squadRouter.get('/receipt', async (c) => {
 
   try {
     const [team, config] = await Promise.all([
-      db.getTeamForUser(user.id, user.email, 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, status, table_number, created_at, participants(name, email, college, degree, graduation_year, is_captain), payments(order_id, invoice_number, payment_id, provider, amount, currency, status, verified_at, created_at, registration_plan, original_amount, discount_amount, spot_registration_surcharge, upgrade_for_plan, collection_method, collection_reference)'),
+      getUserSquad(db, user, 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, status, table_number, created_at, participants(name, email, college, degree, graduation_year, is_captain), payments(order_id, invoice_number, payment_id, provider, amount, currency, status, verified_at, created_at, registration_plan, original_amount, discount_amount, spot_registration_surcharge, upgrade_for_plan, collection_method, collection_reference)'),
       db.getEventConfig(editionSlug).catch(() => null),
     ]);
 
@@ -1187,7 +1213,7 @@ squadRouter.get('/receipt', async (c) => {
 squadRouter.post('/complaints', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
-  const team = await db.getTeamForUser(user.id, user.email, 'id, team_name, table_number');
+  const team = await getUserSquad(db, user, 'id, team_name, table_number');
   if (!team) return c.json({ success: false, error: 'You must be part of a registered squad to submit a concern.' }, 403);
 
   let body: any;
@@ -1205,7 +1231,7 @@ squadRouter.post('/complaints', async (c) => {
   const complaint = await db.createSquadComplaint({
     editionSlug: c.env.EDITION_SLUG || '2026',
     teamId: team.id,
-    submittedBy: user.id,
+      submittedBy: squadActorId(user),
     category: parsed.data.category,
     severity: parsed.data.severity,
     title: parsed.data.title,
@@ -1219,7 +1245,7 @@ squadRouter.post('/complaints', async (c) => {
 squadRouter.get('/complaints', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
-  const team = await db.getTeamForUser(user.id, user.email, 'id');
+  const team = await getUserSquad(db, user, 'id');
   if (!team) return c.json({ success: false, error: 'Squad not found' }, 404);
 
   const complaints = await db.getSquadComplaints(team.id);
@@ -1236,7 +1262,7 @@ squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
   const db = new DatabaseService(c.env);
   const edition = c.env.EDITION_SLUG || '2026';
   try {
-    const squad = await db.getTeamForUser(user.id, user.email, 'id, team_name, edition_slug, status, amount_paid, participants(id, name, is_captain, phone)');
+    const squad = await getUserSquad(db, user, 'id, team_name, edition_slug, status, amount_paid, participants(id, name, is_captain, phone)');
     if (!squad || squad.edition_slug !== edition) {
       return c.json({ success: false, error: 'No squad registration found for this edition.' }, 404);
     }

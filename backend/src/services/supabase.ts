@@ -546,6 +546,18 @@ export class DatabaseService {
     return this.accountsService.getUserByToken(token);
   }
 
+  async getSquadImpersonationByToken(token: string) {
+    return this.accountsService.getSquadImpersonationByToken(token);
+  }
+
+  async createSquadImpersonation(teamId: string, admin: { id: string; email: string }, reason: string) {
+    return this.accountsService.createSquadImpersonation(teamId, admin, reason);
+  }
+
+  async endSquadImpersonation(sessionId: string, adminId: string) {
+    return this.accountsService.endSquadImpersonation(sessionId, adminId);
+  }
+
   async getStaffRoleGrants(profileId: string) {
     return this.accountsService.getStaffRoleGrants(profileId);
   }
@@ -1325,6 +1337,14 @@ export class DatabaseService {
 
   async getTeamById(teamId: string) {
     return this.squadsService.getTeamById(teamId);
+  }
+
+  async getTeamForAdminSession(teamId: string, select: string) {
+    return this.squadsService.getTeamForAdminSession(teamId, select);
+  }
+
+  async getCaptainForAdminSession(teamId: string) {
+    return this.squadsService.getCaptainForAdminSession(teamId);
   }
 
   async getAmbassadorForAuthUser(authUserId: string) {

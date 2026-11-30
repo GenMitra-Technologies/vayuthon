@@ -438,6 +438,46 @@ export class AccountsService {
     return null;
   }
 
+  async getSquadImpersonationByToken(token: string) {
+    this.connection.assertCanExecute();
+    if (!this.connection.isLive || !this.connection.client) return null;
+    const { data, error } = await this.connection.client
+      .from('admin_squad_access_sessions')
+      .select('id, team_id, reason, expires_at, admin_id, admin_email, teams:team_id(team_name)')
+      .eq('access_token_hash', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)).then((hash) => [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, '0')).join('')))
+      .is('ended_at', null)
+      .gt('expires_at', new Date().toISOString())
+      .maybeSingle();
+    if (error) {
+      if (error.code === '42P01' || error.code === 'PGRST205') return null;
+      throw new Error(error.message);
+    }
+    if (!data) return null;
+    const team = Array.isArray(data.teams) ? data.teams[0] : data.teams;
+    return { teamId: data.team_id, teamName: team?.team_name || 'Squad', reason: data.reason, sessionId: data.id, expiresAt: data.expires_at, adminId: data.admin_id, adminEmail: data.admin_email };
+  }
+
+  async createSquadImpersonation(teamId: string, admin: { id: string; email: string }, reason: string) {
+    this.connection.assertCanExecute();
+    if (!this.connection.isLive || !this.connection.client) throw new Error('Squad access requires the live database.');
+    const token = crypto.randomUUID() + crypto.randomUUID();
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)).then((value) => [...new Uint8Array(value)].map((byte) => byte.toString(16).padStart(2, '0')).join(''));
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const { data, error } = await this.connection.client.from('admin_squad_access_sessions').insert({
+      team_id: teamId, admin_id: admin.id === 'system_admin' ? null : admin.id, system_admin: admin.id === 'system_admin', admin_email: admin.email, reason, access_token_hash: hash, expires_at: expiresAt,
+    }).select('id').single();
+    if (error) throw new Error(error.message);
+    return { token, sessionId: data.id, expiresAt };
+  }
+
+  async endSquadImpersonation(sessionId: string, adminId: string) {
+    this.connection.assertCanExecute();
+    if (!this.connection.isLive || !this.connection.client) return;
+    const query = this.connection.client.from('admin_squad_access_sessions').update({ ended_at: new Date().toISOString() }).eq('id', sessionId).is('ended_at', null).eq('admin_id', adminId || null).eq('system_admin', adminId === 'system_admin');
+    const { error } = await query;
+    if (error) throw new Error(error.message);
+  }
+
   /**
    * Returns a server-managed profile for an authenticated Supabase user.
    * A missing profile must not invalidate an otherwise valid session: it is

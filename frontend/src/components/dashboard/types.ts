@@ -11,6 +11,9 @@ export interface AuthUser {
   bio?: string;
   expertiseDomains?: string[];
   isSystemToken?: boolean;
+  isAdminImpersonation?: boolean;
+  impersonation?: { teamId: string; teamName: string; reason: string; sessionId: string; expiresAt: string; adminEmail: string };
+  troubleshootingMode?: boolean;
   ambassadorProfile?: {
     referralCode?: string | null;
     category?: string;

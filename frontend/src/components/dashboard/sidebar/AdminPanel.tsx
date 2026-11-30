@@ -56,6 +56,7 @@ interface AdminPanelProps {
   adminHash: string;
   showCoordinatorWorkstreams: boolean;
   setActiveSubView: (v: AdminSubView) => void;
+  onLoginAsSquad?: (team: SquadRegistration) => void;
 }
 
 export default function AdminPanel({
@@ -74,6 +75,7 @@ export default function AdminPanel({
   adminHash,
   showCoordinatorWorkstreams,
   setActiveSubView,
+  onLoginAsSquad,
 }: AdminPanelProps) {
   const isSuperAdmin = userRole === 'super_admin';
   const [exporting, setExporting] = useState(false);
@@ -489,6 +491,7 @@ export default function AdminPanel({
           onTableSaved={onTableSaved}
           statusFilter={statusFilter}
           setStatusFilter={setStatusFilter}
+          onLoginAsSquad={isSuperAdmin ? onLoginAsSquad : undefined}
         />
       )}
 

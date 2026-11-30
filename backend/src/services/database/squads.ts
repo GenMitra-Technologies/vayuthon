@@ -447,4 +447,19 @@ export class SquadsService {
     }
     return mockStorage.teams.find((t: any) => t.id === teamId) || null;
   }
+
+  async getTeamForAdminSession(teamId: string, select: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('teams').select(select).eq('id', teamId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    return null;
+  }
+
+  async getCaptainForAdminSession(teamId: string) {
+    const team: any = await this.getTeamForAdminSession(teamId, 'id,participants(*)');
+    return team?.participants?.find((participant: any) => participant.is_captain) || null;
+  }
 }
