@@ -1239,12 +1239,16 @@ export default function DashboardApp() {
                   spotPaymentMode={user?.spotRegistrationAuthorized ? spotPaymentMode : undefined}
                   enabledGateways={enabledGateways}
                   onSuccess={(newTeamData) => {
-                    setStatusMsg({ type: 'success', text: `Squad "${newTeamData.teamName || 'Your squad'}" registered successfully!` });
+                    if (newTeamData.status === 'confirmed') {
+                      setStatusMsg({ type: 'success', text: `Squad "${newTeamData.teamName || 'Your squad'}" registered successfully!` });
+                    } else {
+                      setStatusMsg(null);
+                    }
                     if (token) {
                       fetchMe(token);
                       fetchMyTeam(token, 'overview');
                     }
-                    setActiveTab('squad');
+                    setActiveTab(newTeamData.status === 'confirmed' ? 'squad' : 'payment');
                   }}
                 />
               )}

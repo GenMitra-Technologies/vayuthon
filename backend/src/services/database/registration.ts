@@ -182,7 +182,8 @@ export class RegistrationService {
       const isSpotRegistration = params.isSpotRegistration && !params.isAdminRegistration;
       const functionName = params.spotPrices ? 'create_priced_spot_team' : params.isAdminRegistration
         ? 'create_admin_team_with_participants'
-        : isSpotRegistration ? 'create_spot_team_with_participants' : 'create_team_with_participants';
+        : isSpotRegistration ? 'create_spot_team_with_participants'
+        : params.hardwareDetails?.trim() ? 'create_team_with_hardware' : 'create_team_with_participants';
       const registration = {
         p_edition_slug: params.editionSlug,
         p_team_name: params.teamName,
@@ -208,19 +209,24 @@ export class RegistrationService {
         p_original_fee: params.originalPrice ?? params.fee,
         p_discount_amount: params.couponDiscount ?? 0,
         p_coupon_reservation_id: params.couponReservationId ?? null,
+        ...(functionName === 'create_team_with_hardware'
+          ? { p_hardware_details: params.hardwareDetails?.trim() || null }
+          : {}),
       });
 
       if (error) throw new Error(error.message);
 
-      // Hardware notes are stored on the team row after the atomic RPC has
-      // created it. Keep this update inside the registration transaction path
-      // and fail the registration if the notes cannot be saved.
-      if (params.hardwareDetails?.trim() && data?.team_id) {
+      // Public registrations use a wrapper RPC that writes hardware details in
+      // the same database transaction as the team and participant records.
+      // Older spot/admin RPCs have no wrapper yet, so keep their follow-up
+      // update best-effort: a secondary write failure must not tell the caller
+      // that an already-created squad failed to register.
+      if (params.hardwareDetails?.trim() && data?.team_id && functionName !== 'create_team_with_hardware') {
         const { error: detailsError } = await this.connection.client
           .from('teams')
           .update({ hardware_details: params.hardwareDetails.trim() })
           .eq('id', data.team_id);
-        if (detailsError) throw new Error(detailsError.message);
+        if (detailsError) console.error('[RegistrationService] Hardware details could not be saved after squad creation:', detailsError.message);
       }
 
       // If captain already has an account, link captain_user_id immediately
