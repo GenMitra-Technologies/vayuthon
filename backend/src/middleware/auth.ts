@@ -9,7 +9,7 @@ export interface AuthUser {
   email: string;
   fullName: string;
   role: AppRole;
-  impersonation?: { teamId: string; teamName: string; reason: string; sessionId: string; expiresAt: string; adminId: string; adminEmail: string };
+  impersonation?: { mode?: 'squad' | 'account'; teamId?: string; teamName?: string; targetUserId?: string; targetEmail?: string; targetFullName?: string; targetRole?: AppRole; reason: string; sessionId: string; expiresAt: string; adminId: string; adminEmail: string };
 }
 
 declare module 'hono' {
@@ -56,13 +56,20 @@ export function requireAuth(allowedRoles?: AppRole[], { allowStaffGrants = false
     let impersonation = null as Awaited<ReturnType<DatabaseService['getSquadImpersonationByToken']>>;
     if (!user) {
       try { impersonation = await db.getSquadImpersonationByToken(token) as typeof impersonation; } catch { }
-      if (impersonation) user = { id: `admin-squad:${impersonation.sessionId}`, email: impersonation.adminEmail, fullName: `Super Admin · ${impersonation.teamName}`, role: 'captain', impersonation: { ...impersonation, adminId: '' } };
+      if (impersonation?.mode === 'account' && impersonation.targetUserId && impersonation.targetRole) {
+        user = { id: impersonation.targetUserId, email: impersonation.targetEmail || '', fullName: impersonation.targetFullName || 'Account', role: impersonation.targetRole as AppRole, impersonation: { ...impersonation, adminId: '' } };
+      } else if (impersonation) user = { id: `admin-squad:${impersonation.sessionId}`, email: impersonation.adminEmail, fullName: `Super Admin · ${impersonation.teamName}`, role: 'captain', impersonation: { ...impersonation, adminId: '' } };
     }
 
     // 2. If user session is valid, enforce role-based access control (RBAC)
     if (user) {
       const tokenImpersonation = impersonation || (user.impersonation ? user.impersonation : null);
-      if (tokenImpersonation) {
+      if (tokenImpersonation?.mode === 'account') {
+        const path = c.req.path;
+        const blocked = path.startsWith('/api/admin') || ['/api/auth/login', '/api/auth/register', '/api/auth/refresh', '/api/auth/forgot-password', '/api/auth/recover-password'].includes(path);
+        if (blocked) return c.json({ success: false, error: 'Account access cannot open authentication or administrator routes.' }, 403);
+        user = { ...user, impersonation: tokenImpersonation };
+      } else if (tokenImpersonation) {
         if (!['captain', 'participant'].includes(user.role)) {
           return c.json({ success: false, error: 'Invalid squad access session.' }, 401);
         }

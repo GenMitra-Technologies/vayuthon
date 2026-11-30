@@ -27,7 +27,7 @@ export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'super_admin', 'judge', 'mentor', 'coordinator', 'volunteer', 'onboarder']));
 squadRouter.use('*', async (c, next) => {
   const user = c.get('user');
-  if (user.impersonation && c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.method !== 'OPTIONS') {
+  if (user.impersonation && user.impersonation.mode !== 'account' && c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.method !== 'OPTIONS') {
     return c.json({ success: false, error: 'Changes are disabled in this administrator troubleshooting session.' }, 403);
   }
   await next();
@@ -83,11 +83,12 @@ function hasSubmission(record: unknown) {
   return Array.isArray(record) ? record.length > 0 : Boolean(record);
 }
 
-function teamPayload(team: any, user: { id: string; email: string; impersonation?: { teamId: string } }, config?: any, referralStats?: any) {
+function teamPayload(team: any, user: { id: string; email: string; impersonation?: { mode?: string; teamId?: string } }, config?: any, referralStats?: any) {
   const payment = displayedPayment(team.payments);
   const paid = Number(team.amount_paid || 0) > 0 || (team.payments || []).some((item: any) => Number(item.amount || 0) > 0 && ['success', 'refunded'].includes(item.status));
   const paidWithdrawalEnabled = config?.allow_paid_team_withdrawal === true;
-  const isCaptain = Boolean(user.impersonation) || team.captain_user_id === user.id || String(team.captain_email || '').toLowerCase() === user.email.toLowerCase();
+  const squadAccess = user.impersonation?.mode !== 'account' && Boolean(user.impersonation);
+  const isCaptain = squadAccess || team.captain_user_id === user.id || String(team.captain_email || '').toLowerCase() === user.email.toLowerCase();
   const topReferrerThreshold = Math.max(1, Number(config?.referrals_top_squad_threshold) || 3);
   const rewardEligible = referralStats ? Boolean(referralStats.rewardEligible) : ['confirmed', 'checked_in'].includes(team.status);
   return {
@@ -103,7 +104,7 @@ function teamPayload(team: any, user: { id: string; email: string; impersonation
       name: team.captain_name,
       email: team.captain_email,
       phone: team.captain_phone,
-      isMe: Boolean(user.impersonation) || team.captain_email === user.email || team.captain_user_id === user.id,
+      isMe: squadAccess || team.captain_email === user.email || team.captain_user_id === user.id,
     },
     status: team.status,
     withdrawal: {
@@ -116,8 +117,8 @@ function teamPayload(team: any, user: { id: string; email: string; impersonation
     couponDiscount: team.coupon_discount ?? 0,
     amountPaid: team.amount_paid ?? payment?.amount ?? 0,
     referralCode: referralStats?.referralCode || team.referral_code || null,
-      referralLink: user.impersonation ? null : referralStats?.referralLink || null,
-      paidReferralCount: user.impersonation ? 0 : referralStats?.paidReferralCount ?? 0,
+      referralLink: user.impersonation?.mode === 'account' ? referralStats?.referralLink || null : user.impersonation ? null : referralStats?.referralLink || null,
+      paidReferralCount: user.impersonation?.mode === 'account' ? referralStats?.paidReferralCount ?? 0 : user.impersonation ? 0 : referralStats?.paidReferralCount ?? 0,
     rewardEligible,
     topReferrer: rewardEligible && (referralStats?.paidReferralCount ?? 0) >= topReferrerThreshold,
     topReferrerThreshold,
@@ -168,10 +169,10 @@ function teamPayload(team: any, user: { id: string; email: string; impersonation
   };
 }
 
-async function loadWorkspaceTeam(db: DatabaseService, user: { id: string; email: string; impersonation?: { teamId: string } }, scope: keyof typeof teamSelects) {
+async function loadWorkspaceTeam(db: DatabaseService, user: { id: string; email: string; impersonation?: { mode?: string; teamId?: string } }, scope: keyof typeof teamSelects) {
   const select = teamSelects[scope];
   try {
-    return { team: user.impersonation ? await db.getTeamForAdminSession(user.impersonation.teamId, select) as any : await getUserSquad(db, user, select), documentationAvailable: true };
+    return { team: user.impersonation && user.impersonation.mode !== 'account' ? await db.getTeamForAdminSession(user.impersonation.teamId!, select) as any : await getUserSquad(db, user, select), documentationAvailable: true };
   } catch (error) {
     if (!(error instanceof Error)
       || !select.includes('project_documentation_submissions')
@@ -179,7 +180,7 @@ async function loadWorkspaceTeam(db: DatabaseService, user: { id: string; email:
       throw error;
     }
     const withoutDocumentation = select.replace(/, (documentationProgress|documentationSubmission):project_documentation_submissions\([^)]*\)/, '');
-    return { team: user.impersonation ? await db.getTeamForAdminSession(user.impersonation.teamId, withoutDocumentation) as any : await getUserSquad(db, user, withoutDocumentation), documentationAvailable: false };
+    return { team: user.impersonation && user.impersonation.mode !== 'account' ? await db.getTeamForAdminSession(user.impersonation.teamId!, withoutDocumentation) as any : await getUserSquad(db, user, withoutDocumentation), documentationAvailable: false };
   }
 }
 
@@ -195,10 +196,10 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
   // have not registered a squad yet. Treat that as an empty dashboard state;
   // detail workspaces still return 404 when a squad is required.
   if (!team) {
-    if (scope === 'overview') return c.json({ success: true, team: null });
+    if (scope === 'overview' || user.impersonation?.mode === 'account') return c.json({ success: true, team: null });
     return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
   }
-  const referralStats = user.impersonation ? null : await db.getSquadReferralStats(team.id, config?.edition_slug || team.edition_slug).catch(() => null);
+  const referralStats = user.impersonation && user.impersonation.mode !== 'account' ? null : await db.getSquadReferralStats(team.id, config?.edition_slug || team.edition_slug).catch(() => null);
   const payload = teamPayload(team, user, config, referralStats);
   if (scope === 'payment' && payload.payment?.status === 'success') {
     const payment = displayedPayment(team.payments);
@@ -219,22 +220,22 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
 }
 
 async function getUserSquad(db: DatabaseService, user: any, select: string) {
-  if (user.impersonation) return db.getTeamForAdminSession(user.impersonation.teamId, select);
+  if (user.impersonation && user.impersonation.mode !== 'account') return db.getTeamForAdminSession(user.impersonation.teamId, select);
   return db.getTeamForUser(user.id, user.email, select);
 }
 
 async function getUserParticipant(db: DatabaseService, user: any) {
-  if (!user.impersonation) return db.getParticipantForUser(user.id, user.email);
+  if (!user.impersonation || user.impersonation.mode === 'account') return db.getParticipantForUser(user.id, user.email);
   return db.getCaptainForAdminSession(user.impersonation.teamId);
 }
 
 function squadActorId(user: any) {
-  return user.impersonation?.adminId || user.id;
+  return user.impersonation?.mode === 'account' ? user.id : user.impersonation?.adminId || user.id;
 }
 
 function rejectScopedMutation(c: any, user: any) {
   const method = c.req.method;
-  if (user.impersonation && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+  if (user.impersonation && user.impersonation.mode !== 'account' && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
     return c.json({ success: false, error: 'This change is unavailable in an administrator troubleshooting session.' }, 403);
   }
   return null;
@@ -250,7 +251,7 @@ squadRouter.post('/withdraw', async (c) => {
   const db = new DatabaseService(c.env);
   const team = await getUserSquad(db, user, 'id,captain_user_id,captain_email');
   if (!team) return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
-  if (!user.impersonation && team.captain_user_id !== user.id && String(team.captain_email || '').toLowerCase() !== user.email.toLowerCase()) {
+  if ((!user.impersonation || user.impersonation.mode === 'account') && team.captain_user_id !== user.id && String(team.captain_email || '').toLowerCase() !== user.email.toLowerCase()) {
     return c.json({ success: false, error: 'Only the squad captain can withdraw this squad.' }, 403);
   }
   try {
@@ -540,7 +541,7 @@ squadRouter.post('/payment/retry', async (c) => {
  * by an onboarder can bypass the public registration window or select cash. */
 squadRouter.post('/spot-register', async (c) => {
   const user = c.get('user');
-  if (user.impersonation) return c.json({ success: false, error: 'Squad registration is unavailable in admin troubleshooting.' }, 403);
+  if (user.impersonation && user.impersonation.mode !== 'account') return c.json({ success: false, error: 'Squad registration is unavailable in admin troubleshooting.' }, 403);
   const parsed = RegisterTeamInputSchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ success: false, error: 'Validation failed', details: parsed.error.flatten() }, 400);
   const input = parsed.data;
@@ -665,7 +666,7 @@ squadRouter.get('/my-team', async (c) => {
         name: team.captain_name,
         email: team.captain_email,
         phone: team.captain_phone,
-      isMe: Boolean(user.impersonation) || team.captain_email === user.email || team.captain_user_id === user.id,
+      isMe: (user.impersonation?.mode !== 'account' && Boolean(user.impersonation)) || team.captain_email === user.email || team.captain_user_id === user.id,
       },
       status: team.status,
       feedbackToken: team.feedback_token,
@@ -807,7 +808,7 @@ squadRouter.get('/presentation/active', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
 
   try {
-    const data = await db.getActivePresentation(user.id, user.email, editionSlug, user.impersonation?.teamId);
+    const data = await db.getActivePresentation(user.id, user.email, editionSlug, user.impersonation?.mode === 'account' ? undefined : user.impersonation?.teamId);
     return c.json({ success: true, ...data });
   } catch (err: any) {
     console.error('[SquadRoute] Error fetching active presentation:', err.message);
@@ -1047,7 +1048,7 @@ squadRouter.patch('/participants/:id', async (c) => {
 
     const userEmail = (user.email || '').toLowerCase().trim();
     const captainEmail = (team.captain_email || '').toLowerCase().trim();
-    const isCaptain = Boolean(user.impersonation) || captainEmail === userEmail || team.captain_user_id === user.id;
+    const isCaptain = (user.impersonation?.mode !== 'account' && Boolean(user.impersonation)) || captainEmail === userEmail || team.captain_user_id === user.id;
 
     const targetParticipant = (team.participants || []).find((p: any) => p.id === participantId);
     if (!targetParticipant) {
@@ -1105,7 +1106,7 @@ squadRouter.post('/participants', async (c) => {
       return c.json({ success: false, error: 'No squad registration found for this account.' }, 404);
     }
 
-    const isCaptain = Boolean(user.impersonation) || team.captain_email === user.email || team.captain_user_id === user.id;
+    const isCaptain = (user.impersonation?.mode !== 'account' && Boolean(user.impersonation)) || team.captain_email === user.email || team.captain_user_id === user.id;
     if (!isCaptain) {
       return c.json({ success: false, error: 'Only the designated team captain can add teammates.' }, 403);
     }

@@ -45,15 +45,6 @@ adminRosterRouter.post('/squad-access/end-current', async (c) => {
   return c.json({ success: true });
 });
 
-adminRosterRouter.post('/squad-access/end-current', async (c) => {
-  const admin = c.get('user');
-  if (admin.role !== 'super_admin') return c.json({ success: false, error: 'Super administrator access is required.' }, 403);
-  const body: { sessionId?: string } = await c.req.json<{ sessionId?: string }>().catch(() => ({}));
-  if (typeof body.sessionId !== 'string') return c.json({ success: false, error: 'Session ID is required.' }, 400);
-  await new DatabaseService(c.env).endSquadImpersonation(body.sessionId, admin.id);
-  return c.json({ success: true });
-});
-
 function getPendingUpgrade(payments?: { upgrade_for_plan?: string; status: string; amount: number; order_id: string }[]) {
   const payment = payments?.find((item) =>
     item.upgrade_for_plan === 'team_pass_meals' && ['created', 'processing'].includes(item.status),

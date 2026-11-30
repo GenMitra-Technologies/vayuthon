@@ -756,7 +756,8 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         const token = localStorage.getItem('vayuthon_token');
         const storedUser = localStorage.getItem('vayuthon_user');
         const role = storedUser ? JSON.parse(storedUser)?.role : null;
-        const isAdminImpersonation = storedUser ? JSON.parse(storedUser)?.isAdminImpersonation === true : false;
+        const storedIdentity = storedUser ? JSON.parse(storedUser) : null;
+        const isAdminImpersonation = storedIdentity?.isAdminImpersonation === true && storedIdentity?.impersonation?.mode !== 'account';
         const isBuilder = role === 'captain' || role === 'participant';
         if (notificationToken !== token) {
           notificationToken = token;

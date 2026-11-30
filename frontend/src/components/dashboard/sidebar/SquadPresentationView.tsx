@@ -58,7 +58,7 @@ export default function SquadPresentationView({
   const [publishedResults, setPublishedResults] = useState<any[]>([]);
 
   const isBuilder = user?.role === 'captain' || user?.role === 'participant';
-  const isAdminImpersonation = Boolean(user?.isAdminImpersonation);
+  const isAdminImpersonation = Boolean(user?.isAdminImpersonation && user.impersonation?.mode !== 'account');
 
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 

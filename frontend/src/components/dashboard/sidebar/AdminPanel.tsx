@@ -56,7 +56,7 @@ interface AdminPanelProps {
   adminHash: string;
   showCoordinatorWorkstreams: boolean;
   setActiveSubView: (v: AdminSubView) => void;
-  onLoginAsSquad?: (team: SquadRegistration) => void;
+  onLoginAsAccount?: (account: any) => void;
 }
 
 export default function AdminPanel({
@@ -75,7 +75,7 @@ export default function AdminPanel({
   adminHash,
   showCoordinatorWorkstreams,
   setActiveSubView,
-  onLoginAsSquad,
+  onLoginAsAccount,
 }: AdminPanelProps) {
   const isSuperAdmin = userRole === 'super_admin';
   const [exporting, setExporting] = useState(false);
@@ -202,7 +202,7 @@ export default function AdminPanel({
     users: {
       tag: 'USER ACCOUNTS',
       title: 'Accounts & Access',
-      subtitle: isSuperAdmin ? 'Manage accounts and their roles.' : 'Grant or revoke Volunteer and Helpdesk access by account email.',
+      subtitle: isSuperAdmin ? 'Manage accounts and roles, or open an individual account to troubleshoot its normal dashboard.' : 'Grant or revoke Volunteer and Helpdesk access by account email.',
       showExport: false,
     },
     visitors: {
@@ -491,7 +491,6 @@ export default function AdminPanel({
           onTableSaved={onTableSaved}
           statusFilter={statusFilter}
           setStatusFilter={setStatusFilter}
-          onLoginAsSquad={isSuperAdmin ? onLoginAsSquad : undefined}
         />
       )}
 
@@ -505,6 +504,7 @@ export default function AdminPanel({
           token={token}
           onRoleChange={onRoleChange}
           onRefresh={onRefresh}
+          onLoginAsAccount={isSuperAdmin ? onLoginAsAccount : undefined}
         />
       )}
 

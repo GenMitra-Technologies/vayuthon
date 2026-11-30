@@ -6,6 +6,23 @@ import { DatabaseService } from '../services/supabase.ts';
 // Mounted after the admin router's shared authorization middleware.
 export const adminAccountsRouter = new Hono<{ Bindings: Record<string, string> }>();
 
+adminAccountsRouter.post('/users/:id/access-session', requireAuth(['super_admin']), async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+  if (reason.length < 8 || reason.length > 500) return c.json({ success: false, error: 'Enter a troubleshooting reason (8 to 500 characters).' }, 400);
+  const db = new DatabaseService(c.env);
+  const profileId = c.req.param('id');
+  const profile = profileId ? await db.getProfile(profileId) : null;
+  if (!profile || ['admin', 'super_admin'].includes(profile.role)) return c.json({ success: false, error: 'Eligible individual account not found.' }, 404);
+  try {
+    const session = await db.createAccountImpersonation({ id: profile.id, email: profile.email }, c.get('user'), reason);
+    return c.json({ success: true, ...session, account: { id: profile.id, email: profile.email, fullName: profile.full_name, role: profile.role } });
+  } catch (error: any) {
+    console.error('[AdminAccountAccess] Could not create access session:', error?.message || error);
+    return c.json({ success: false, error: 'Could not start account access. Apply the latest database migration and retry.' }, 503);
+  }
+});
+
 /**
  * List all users with role assignments
  * GET /api/admin/users

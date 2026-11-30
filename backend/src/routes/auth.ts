@@ -268,7 +268,20 @@ authRouter.get('/me', requireAuth(), async (c) => {
   const user = c.get('user');
   if (user.impersonation) {
     const db = new DatabaseService(c.env);
-    const team = await db.getTeamById(user.impersonation.teamId);
+    if (user.impersonation.mode === 'account') {
+      const profile = await db.getProfile(user.id!);
+      if (!profile) return c.json({ success: false, error: 'The selected account profile is unavailable.' }, 404);
+      const participant = ['captain', 'participant'].includes(profile.role) ? await db.getParticipantForUser(user.id, profile.email).catch(() => null) : null;
+      return c.json({ success: true, user: {
+        id: user.id, email: profile.email || user.email, fullName: profile.full_name || user.fullName, role: profile.role, roles: [profile.role],
+        phone: participant?.phone || profile.phone || '', organization: participant?.organization || profile.organization || '',
+        participantStatus: participant?.participant_status || 'student', college: participant?.college || '', collegeId: participant?.college_id || null,
+        degree: participant?.degree || '', graduationYear: participant?.graduation_year || null, jobRole: participant?.job_role || '',
+        profileComplete: true, isAdminImpersonation: true, troubleshootingMode: false,
+        impersonation: { mode: 'account', targetUserId: user.id, targetEmail: profile.email, targetFullName: profile.full_name, targetRole: profile.role, reason: user.impersonation.reason, sessionId: user.impersonation.sessionId, expiresAt: user.impersonation.expiresAt, adminEmail: user.impersonation.adminEmail },
+      } });
+    }
+    const team = await db.getTeamById(user.impersonation.teamId!);
     if (user.id.startsWith('admin-squad:')) {
       const captain = (team as any)?.participants?.find((member: any) => member.is_captain) || null;
       return c.json({ success: true, user: {
@@ -426,7 +439,7 @@ authRouter.get('/me', requireAuth(), async (c) => {
  */
 authRouter.patch('/profile', requireAuth(), async (c) => {
   const user = c.get('user');
-  if (user.impersonation) return c.json({ success: false, error: 'Profile updates are disabled in a squad troubleshooting session.' }, 403);
+  if (user.impersonation && user.impersonation.mode !== 'account') return c.json({ success: false, error: 'Profile updates are disabled in a squad troubleshooting session.' }, 403);
   if (user.id === 'system_admin') {
     return c.json({ success: false, error: 'Token-authenticated system_admin sessions do not have a mutable user profile.' }, 400);
   }

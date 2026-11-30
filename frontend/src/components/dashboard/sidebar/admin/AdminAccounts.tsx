@@ -25,6 +25,7 @@ interface AdminAccountsProps {
   token?: string | null;
   onRoleChange: (userId: string, newRole: string) => Promise<void>;
   onRefresh?: () => void;
+  onLoginAsAccount?: (account: any) => void;
 }
 
 export default function AdminAccounts({ isSuperAdmin, ...props }: AdminAccountsProps) {
@@ -33,7 +34,7 @@ export default function AdminAccounts({ isSuperAdmin, ...props }: AdminAccountsP
 }
 
 function AccountDirectory({
-  adminUsers, adminRegistrations, apiBase, token, onRoleChange, onRefresh,
+  adminUsers, adminRegistrations, apiBase, token, onRoleChange, onRefresh, onLoginAsAccount,
 }: Omit<AdminAccountsProps, 'isSuperAdmin'>) {
   const [searchUser, setSearchUser] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
@@ -348,6 +349,7 @@ function AccountDirectory({
                             ) : (
                               <button className="admin-user-whatsapp" type="button" disabled aria-label="No phone number available for WhatsApp Business" title="No usable phone number is recorded"><img src="/brand/whatsapp.svg" alt="" aria-hidden="true" /></button>
                             )}
+                            {onLoginAsAccount && !['admin', 'super_admin'].includes(u.role) && <button type="button" className="btn-builder-white" style={{ padding: '6px 9px', fontSize: 10 }} onClick={() => onLoginAsAccount(u)}>Open account</button>}
                             <div className="admin-user-role-menu-wrap">
                               <button className="admin-user-more" type="button" aria-label={`More actions for ${u.fullName}`} aria-expanded={openUserRoleMenu === u.id} aria-haspopup="menu" onClick={(event) => toggleUserRoleMenu(event, u.id)}>⋮</button>
                             </div>

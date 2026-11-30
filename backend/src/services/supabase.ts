@@ -554,6 +554,10 @@ export class DatabaseService {
     return this.accountsService.createSquadImpersonation(teamId, admin, reason);
   }
 
+  async createAccountImpersonation(target: { id: string; email: string }, admin: { id: string; email: string }, reason: string) {
+    return this.accountsService.createAccountImpersonation(target, admin, reason);
+  }
+
   async endSquadImpersonation(sessionId: string, adminId: string) {
     return this.accountsService.endSquadImpersonation(sessionId, adminId);
   }

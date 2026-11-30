@@ -443,7 +443,7 @@ export class AccountsService {
     if (!this.connection.isLive || !this.connection.client) return null;
     const { data, error } = await this.connection.client
       .from('admin_squad_access_sessions')
-      .select('id, team_id, reason, expires_at, admin_id, admin_email, teams:team_id(team_name)')
+      .select('id, team_id, target_user_id, access_mode, reason, expires_at, admin_id, admin_email, teams:team_id(team_name), target:target_user_id(id,email,full_name,role)')
       .eq('access_token_hash', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)).then((hash) => [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, '0')).join('')))
       .is('ended_at', null)
       .gt('expires_at', new Date().toISOString())
@@ -454,7 +454,22 @@ export class AccountsService {
     }
     if (!data) return null;
     const team = Array.isArray(data.teams) ? data.teams[0] : data.teams;
-    return { teamId: data.team_id, teamName: team?.team_name || 'Squad', reason: data.reason, sessionId: data.id, expiresAt: data.expires_at, adminId: data.admin_id, adminEmail: data.admin_email };
+    const target = Array.isArray(data.target) ? data.target[0] : data.target;
+    return { mode: data.access_mode || 'squad', teamId: data.team_id, teamName: team?.team_name || 'Squad', targetUserId: target?.id || null, targetEmail: target?.email || null, targetFullName: target?.full_name || null, targetRole: target?.role || null, reason: data.reason, sessionId: data.id, expiresAt: data.expires_at, adminId: data.admin_id, adminEmail: data.admin_email };
+  }
+
+  async createAccountImpersonation(target: { id: string; email: string }, admin: { id: string; email: string }, reason: string) {
+    this.connection.assertCanExecute();
+    if (!this.connection.isLive || !this.connection.client) throw new Error('Account access requires the live database.');
+    const token = crypto.randomUUID() + crypto.randomUUID();
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)).then((value) => [...new Uint8Array(value)].map((byte) => byte.toString(16).padStart(2, '0')).join(''));
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const { data, error } = await this.connection.client.from('admin_squad_access_sessions').insert({
+      access_mode: 'account', target_user_id: target.id, target_email: target.email, admin_id: admin.id === 'system_admin' ? null : admin.id,
+      system_admin: admin.id === 'system_admin', admin_email: admin.email, reason, access_token_hash: hash, expires_at: expiresAt,
+    }).select('id').single();
+    if (error) throw new Error(error.message);
+    return { token, sessionId: data.id, expiresAt };
   }
 
   async createSquadImpersonation(teamId: string, admin: { id: string; email: string }, reason: string) {

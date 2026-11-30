@@ -12,7 +12,7 @@ export interface AuthUser {
   expertiseDomains?: string[];
   isSystemToken?: boolean;
   isAdminImpersonation?: boolean;
-  impersonation?: { teamId: string; teamName: string; reason: string; sessionId: string; expiresAt: string; adminEmail: string };
+  impersonation?: { mode?: 'squad' | 'account'; teamId?: string; teamName?: string; targetUserId?: string; targetFullName?: string; targetRole?: AuthUser['role']; reason: string; sessionId: string; expiresAt: string; adminEmail?: string };
   troubleshootingMode?: boolean;
   ambassadorProfile?: {
     referralCode?: string | null;

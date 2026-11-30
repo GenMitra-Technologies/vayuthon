@@ -543,7 +543,7 @@ export default function DashboardApp() {
   };
 
   const fetchCheckInPass = async (authToken: string) => {
-    if (user?.isAdminImpersonation) {
+    if (user?.isAdminImpersonation && user.impersonation?.mode !== 'account') {
       setCheckInPass(null);
       setCheckInPassLoading(false);
       return;
@@ -569,7 +569,7 @@ export default function DashboardApp() {
     const scope = activeTab === 'team' ? 'team' : activeTab === 'payment' ? 'payment' : activeTab === 'deliverables' ? 'submission' : activeTab === 'referrals' ? 'overview' : null;
     if (scope) fetchMyTeam(token, scope);
     if (activeTab === 'checkinPass') fetchCheckInPass(token);
-  }, [activeTab, token, user?.role, user?.isAdminImpersonation, showAmbassador]);
+  }, [activeTab, token, user?.role, user?.isAdminImpersonation, user?.impersonation?.mode, showAmbassador]);
 
   useEffect(() => {
     setDeliberationActive(false);
@@ -753,26 +753,26 @@ export default function DashboardApp() {
     void signOutAndOpenLogin(apiBase);
   };
 
-  const startSquadAccess = async (squad: any) => {
-    const reason = window.prompt(`Why are you opening ${squad.teamName} for troubleshooting? (8–500 characters)`);
+  const startAccountAccess = async (account: any) => {
+    const reason = window.prompt(`Why are you opening ${account.fullName || account.email} for troubleshooting? (8–500 characters)`);
     if (!reason?.trim()) return;
     try {
-      const response = await fetch(`${apiBase}/api/admin/squads/${encodeURIComponent(squad.id)}/access-session`, {
+      const response = await fetch(`${apiBase}/api/admin/users/${encodeURIComponent(account.id)}/access-session`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ reason: reason.trim() }),
       });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not open squad access.');
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not open account access.');
       if (token && user) {
         setAdminIdentity({ token, user });
         localStorage.setItem('vayuthon_admin_identity', JSON.stringify({ token, user }));
       }
       localStorage.setItem('vayuthon_token', data.token);
-      localStorage.setItem('vayuthon_user', JSON.stringify({ role: 'captain', isAdminImpersonation: true, impersonation: { teamId: squad.id, teamName: squad.teamName } }));
+      localStorage.setItem('vayuthon_user', JSON.stringify({ id: account.id, email: account.email, fullName: account.fullName, role: account.role, isAdminImpersonation: true, impersonation: { mode: 'account', targetUserId: account.id, targetFullName: account.fullName, targetRole: account.role, reason: reason.trim(), sessionId: data.sessionId, expiresAt: data.expiresAt } }));
       localStorage.removeItem('vayuthon_session_renewable');
-      window.location.assign('/dashboard#squad');
+      window.location.assign('/dashboard');
     } catch (error: any) {
-      window.alert(error?.message || 'Could not open squad access.');
+      window.alert(error?.message || 'Could not open account access.');
     }
   };
 
@@ -989,7 +989,7 @@ export default function DashboardApp() {
 
   return (
     <div style={{ width: '100%', maxWidth: '100%' }}>
-      {user?.isAdminImpersonation && user.impersonation && <div role="alert" style={{ position: 'sticky', top: 0, zIndex: 100, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 18px', marginBottom: 16, background: '#FEF3C7', border: '2px solid #D97706', borderRadius: 10, color: '#78350F', boxShadow: '3px 3px 0 #0B0F19' }}><div><strong>SUPER ADMIN TROUBLESHOOTING · {user.impersonation.teamName}</strong><div style={{ fontSize: 12, marginTop: 3 }}>Read only · expires {new Date(user.impersonation.expiresAt).toLocaleTimeString()} · reason: {user.impersonation.reason}</div></div><button type="button" className="btn-builder-white" onClick={() => void endSquadAccess()}>Exit squad view</button></div>}
+      {user?.isAdminImpersonation && user.impersonation && <div role="alert" style={{ position: 'sticky', top: 0, zIndex: 100, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 18px', marginBottom: 16, background: '#FEF3C7', border: '2px solid #D97706', borderRadius: 10, color: '#78350F', boxShadow: '3px 3px 0 #0B0F19' }}><div><strong>SUPER ADMIN ACCOUNT ACCESS · {user.impersonation.targetFullName || user.impersonation.teamName || user.fullName}</strong><div style={{ fontSize: 12, marginTop: 3 }}>{user.impersonation.mode === 'account' ? `Viewing as ${user.impersonation.targetRole || user.role}` : 'Read only squad view'} · expires {new Date(user.impersonation.expiresAt).toLocaleTimeString()} · reason: {user.impersonation.reason}</div></div><button type="button" className="btn-builder-white" onClick={() => void endSquadAccess()}>{user.impersonation.mode === 'account' ? 'Exit account view' : 'Exit squad view'}</button></div>}
       {workspaceSwitcher}
       {/* Alert Notification */}
       {statusMsg && (
@@ -1042,7 +1042,7 @@ export default function DashboardApp() {
         <main className="dash-main-area">
           <WorkspaceBoundary workspace={effectiveTab === 'admin' ? `admin:${adminSubView}` : effectiveTab}>
           <Suspense fallback={<DashboardLoader>Loading workspace…</DashboardLoader>}>
-          {token && user && !blurDashboardContent && !user.isAdminImpersonation && (
+          {token && user && !blurDashboardContent && (!user.isAdminImpersonation || user.impersonation?.mode === 'account') && (
             <DashboardAnnouncements key={token} apiBase={apiBase} token={token} />
           )}
 
@@ -1150,7 +1150,7 @@ export default function DashboardApp() {
           )}
 
           {effectiveTab === 'checkinPass' && (user?.role === 'captain' || user?.role === 'participant') && (
-            user?.isAdminImpersonation ? (
+            user?.isAdminImpersonation && user.impersonation?.mode !== 'account' ? (
               <section className="dash-card" role="status">
                 <div className="dashboard-eyebrow">// PERSONAL EVENT PASS</div>
                 <h2 className="dash-panel-title">Pass hidden in troubleshooting view</h2>
@@ -1470,7 +1470,7 @@ export default function DashboardApp() {
               adminHash={adminHash}
               showCoordinatorWorkstreams={showCoordinatorWorkstreams}
               setActiveSubView={setAdminSubView}
-              onLoginAsSquad={startSquadAccess}
+              onLoginAsAccount={startAccountAccess}
             />
           )}
 
