@@ -27,6 +27,33 @@ import './registration/registration.css';
 
 export type { RegistrationFormProps, Participant, SolutionMedium, PaymentProvider };
 
+type RegistrationDraft = {
+  teamName: string;
+  plan: 'team_pass' | 'team_pass_meals';
+  problemTitle: string;
+  solutionMedium: SolutionMedium;
+  hardwareDetails: string;
+  preferredProvider: PaymentProvider;
+  couponCode: string;
+  theme: string;
+  referralCode: string;
+  participants: Participant[];
+  currentStep: 1 | 2;
+};
+
+function readRegistrationDraft(key: string): RegistrationDraft | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const value = JSON.parse(raw);
+    if (value?.version !== 1 || !value.draft || !Array.isArray(value.draft.participants)) return null;
+    return value.draft as RegistrationDraft;
+  } catch {
+    return null;
+  }
+}
+
 export default function RegistrationForm({
   initialCaptain,
   onSuccess,
@@ -38,6 +65,10 @@ export default function RegistrationForm({
   spotPaymentMode,
   enabledGateways: propGateways,
 }: RegistrationFormProps = {}) {
+  const draftKey = `vayuthon-registration-draft-v1:${endpoint}:${spotPaymentMode || 'public'}`;
+  const [draftReady, setDraftReady] = useState(false);
+  const hasRestoredDraft = useRef(false);
+  const [draftSaved, setDraftSaved] = useState(false);
   const [registrationCapacity, setRegistrationCapacity] = useState<RegistrationCapacity | null>(null);
   const [completingPaymentCount, setCompletingPaymentCount] = useState<number | null>(null);
   const [blockedAtCheckout, setBlockedAtCheckout] = useState(false);
@@ -155,8 +186,29 @@ export default function RegistrationForm({
     },
   ]);
 
+  useEffect(() => {
+    if (!draftReady || hasRestoredDraft.current) return;
+    const draft = readRegistrationDraft(draftKey);
+    if (draft) {
+      hasRestoredDraft.current = true;
+      setTeamName(typeof draft.teamName === 'string' ? draft.teamName : '');
+      if (draft.plan === 'team_pass' || draft.plan === 'team_pass_meals') setPlan(draft.plan);
+      setProblemTitle(typeof draft.problemTitle === 'string' ? draft.problemTitle : '');
+      if (['software', 'hardware', 'hybrid', 'deeptech_other'].includes(draft.solutionMedium)) setSolutionMedium(draft.solutionMedium);
+      setHardwareDetails(typeof draft.hardwareDetails === 'string' ? draft.hardwareDetails : '');
+      if (['razorpay', 'cashfree', 'cash_on_site'].includes(draft.preferredProvider)) setPreferredProvider(draft.preferredProvider);
+      setCouponCode(typeof draft.couponCode === 'string' ? draft.couponCode : '');
+      setTheme(typeof draft.theme === 'string' ? draft.theme : 'Open Innovation');
+      setReferralCode(typeof draft.referralCode === 'string' ? draft.referralCode : '');
+      const roster = draft.participants.filter((participant: any) => participant && typeof participant === 'object' && typeof participant.name === 'string');
+      if (roster.length > 0 && roster.length <= 5) setParticipants(roster);
+      setCurrentStep(draft.currentStep === 2 ? 2 : 1);
+      setDraftSaved(true);
+    }
+  }, [draftKey, draftReady]);
 
   useEffect(() => {
+    if (!draftReady || hasRestoredDraft.current) return;
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const colId = params.get('college');
@@ -196,7 +248,7 @@ export default function RegistrationForm({
         });
       }
     }
-  }, []);
+  }, [draftKey, draftReady]);
 
   useEffect(() => {
     if (initialCaptain) {
@@ -245,6 +297,32 @@ export default function RegistrationForm({
   }, [errorMsg]);
   const [successData, setSuccessData] = useState<RegistrationSuccessData | null>(null);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
+
+  useEffect(() => {
+    const draft = readRegistrationDraft(draftKey);
+    hasRestoredDraft.current = Boolean(draft);
+    setDraftReady(true);
+  }, [draftKey]);
+
+  // Persist details in this browser; consent must be given again after resume.
+  useEffect(() => {
+    if (!draftReady || successData || typeof window === 'undefined') return;
+    setDraftSaved(false);
+    const timer = window.setTimeout(() => {
+      const draft: RegistrationDraft = {
+        teamName, plan, problemTitle, solutionMedium, hardwareDetails,
+        preferredProvider, couponCode, theme, referralCode, participants,
+        currentStep: currentStep === 2 ? 2 : 1,
+      };
+      try {
+        window.localStorage.setItem(draftKey, JSON.stringify({ version: 1, savedAt: new Date().toISOString(), draft }));
+        setDraftSaved(true);
+      } catch {
+        setDraftSaved(false);
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [draftKey, draftReady, teamName, plan, problemTitle, solutionMedium, hardwareDetails, preferredProvider, couponCode, theme, referralCode, participants, currentStep, successData]);
 
   const addParticipant = () => {
     if (participants.length >= 5) return;
@@ -461,6 +539,7 @@ export default function RegistrationForm({
 
       const result = data.data || data;
       setSuccessData(result);
+      try { window.localStorage.removeItem(draftKey); } catch { }
 
       if (onSuccess && result.status === 'confirmed') {
         onSuccess(result);
@@ -716,6 +795,9 @@ export default function RegistrationForm({
 
       <p style={{ padding: '8px 12px', background: '#F8FAFC', border: '1px solid #E2E8F0', color: '#475569', borderRadius: '6px', fontSize: '12px', fontWeight: 600, margin: '0 0 14px' }}>
         ⚠️ Your place is confirmed only after payment.
+      </p>
+      <p role="status" aria-live="polite" style={{ color: '#64748B', fontSize: '11px', margin: '-6px 0 12px', textAlign: 'right' }}>
+        {draftSaved ? 'Draft saved on this device' : 'Saving draft…'}
       </p>
 
       {/* Reusable Step Tracker */}
