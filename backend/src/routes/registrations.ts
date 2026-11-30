@@ -45,6 +45,12 @@ registrationsRouter.post('/', async (c) => {
   const selectedPlan = getRegistrationPlan(input.plan, config.registration_plans);
   if (!selectedPlan) return c.json({ success: false, error: 'Select a valid registration plan.' }, 400);
 
+  // The caller sends the price it displayed. Reject stale forms before creating
+  // a gateway order so the captain can review the updated amount first.
+  if (input.expectedPrice !== undefined && input.expectedPrice !== selectedPlan.price) {
+    return c.json({ success: false, error: 'Registration price changed. Refresh and review the current price before continuing.' }, 409);
+  }
+
   if ((await db.getRegistrationCapacity(input.editionSlug, config)).full) {
     return c.json({ success: false, error: CAPACITY_FULL_MESSAGE, full: true }, 409);
   }
