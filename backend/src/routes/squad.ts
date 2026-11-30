@@ -511,6 +511,33 @@ squadRouter.post('/payment/retry', async (c) => {
   }
 });
 
+/** Let a confirmed squad captain request the Team Pass + Meals upgrade. */
+squadRouter.post('/plan/upgrade-meals', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const team = await db.getTeamForUser(
+    user.id,
+    user.email,
+    'id, status, registration_plan, captain_user_id, captain_email'
+  );
+  if (!team) return c.json({ success: false, error: 'No squad registration was found for this account.' }, 404);
+  if (team.captain_user_id !== user.id && String(team.captain_email || '').toLowerCase() !== user.email.toLowerCase()) {
+    return c.json({ success: false, error: 'Only the squad captain can change the registration plan.' }, 403);
+  }
+  if (!['confirmed', 'checked_in'].includes(team.status)) {
+    return c.json({ success: false, error: 'Confirm the current squad payment before requesting a plan upgrade.' }, 409);
+  }
+  if (team.registration_plan !== 'team_pass') {
+    return c.json({ success: false, error: 'This squad is already on Team Pass + Meals or has no upgrade available.' }, 409);
+  }
+  try {
+    const upgrade = await db.upgradeRegistrationPlan(team.id, user.id);
+    return c.json({ success: true, upgrade });
+  } catch (error: any) {
+    return c.json({ success: false, error: error.message || 'Unable to request the meals upgrade.' }, 400);
+  }
+});
+
 /** Complete a desk-issued spot registration. Only the captain account created
  * by an onboarder can bypass the public registration window or select cash. */
 squadRouter.post('/spot-register', async (c) => {

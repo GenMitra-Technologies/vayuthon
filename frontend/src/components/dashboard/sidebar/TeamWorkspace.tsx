@@ -70,6 +70,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [withdrawing, setWithdrawing] = useState(false);
+  const [upgradingPlan, setUpgradingPlan] = useState(false);
 
   // Form fields for editing
   const [editName, setEditName] = useState('');
@@ -140,6 +141,31 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
       setErrorMsg(error.message || 'Unable to withdraw squad. Please try again.');
     } finally {
       setWithdrawing(false);
+    }
+  };
+
+  const requestMealsUpgrade = async () => {
+    if (!team || upgradingPlan) return;
+    setErrorMsg('');
+    setSuccessMsg('');
+    setUpgradingPlan(true);
+    try {
+      const authToken = token || localStorage.getItem('vayuthon_token');
+      const response = await fetch(`${apiBase}/api/squad/plan/upgrade-meals`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to request the meals upgrade.');
+      const upgrade = data.upgrade;
+      setSuccessMsg(upgrade.balanceDue > 0
+        ? `Upgrade requested. ₹${Number(upgrade.balanceDue).toLocaleString('en-IN')} is due at the onboarder desk. Reference: ${upgrade.paymentOrderId}`
+        : 'Team Pass + Meals is now active for your squad.');
+      onTeamUpdated?.();
+    } catch (error: any) {
+      setErrorMsg(error.message || 'Unable to request the meals upgrade.');
+    } finally {
+      setUpgradingPlan(false);
     }
   };
 
@@ -418,6 +444,21 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
         <Detail label="Public ID" value={team.publicId || 'VAYU-2026-SQ'} />
         <Detail label="Allocated Desk" value={team.tableNumber || 'Assigned at Check-in'} />
       </div>
+
+      {team.registrationPlan && (
+        <section className="team-registration-plan" aria-label="Squad registration plan">
+          <div>
+            <span className="dashboard-eyebrow">// REGISTRATION PLAN</span>
+            <strong>{team.registrationPlan === 'team_pass_meals' ? 'Team Pass + Meals' : 'Team Pass'}</strong>
+            <p>{team.registrationPlan === 'team_pass_meals' ? 'Lunch and dinner are included for registered members.' : 'Upgrade to add lunch and dinner for your registered members.'}</p>
+          </div>
+          {isCaptain && team.registrationPlan === 'team_pass' && ['confirmed', 'checked_in'].includes(team.status) && (
+            <button type="button" className="btn-builder-white" onClick={() => void requestMealsUpgrade()} disabled={upgradingPlan}>
+              {upgradingPlan ? 'Requesting…' : 'Add meals plan'}
+            </button>
+          )}
+        </section>
+      )}
 
       {/* Feedback Messages */}
       {errorMsg && (
