@@ -53,40 +53,8 @@ export default function ModalPortal({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        margin: 0,
-        border: 0,
-        width: '100%',
-        height: '100%',
-        maxWidth: 'none',
-        maxHeight: 'none',
-        background: 'rgba(11, 15, 25, 0.75)',
-        backdropFilter: 'blur(4px)',
-        WebkitBackdropFilter: 'blur(4px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-        boxSizing: 'border-box',
-      }}
     >
-      <div
-        style={{
-          background: '#FFFFFF',
-          border: '2px solid #0B0F19',
-          borderRadius: '16px',
-          boxShadow: '6px 6px 0 #0B0F19',
-          maxWidth,
-          width: '100%',
-          maxHeight: 'min(100%, 850px)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          boxSizing: 'border-box',
-        }}
-      >
+      <div className="dashboard-modal__surface" style={{ '--dashboard-modal-width': maxWidth } as React.CSSProperties}>
         {children}
       </div>
     </dialog>,

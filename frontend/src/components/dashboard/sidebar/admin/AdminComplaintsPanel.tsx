@@ -214,7 +214,7 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
   const conductCount = complaints.filter((c) => c.category === 'coordinator_conduct').length;
 
   return (
-    <div className="dashboard-workspace" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="dashboard-workspace">
       
       {/* Top Header & Metrics */}
       <section className="dashboard-panel" style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '14px', boxShadow: '4px 4px 0 #0B0F19', padding: '24px 28px' }}>

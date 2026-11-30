@@ -198,7 +198,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
   );
 
   return <section className="dashboard-workspace admin-submission-content" aria-busy={activeView !== 'reports' && loading} style={{ gap: 10 }}>
-    <div role="group" aria-label="Project submissions views" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+    <div className="admin-submission-view-tabs" role="group" aria-label="Project submissions views">
       <button
         type="button"
         className={activeView === 'submissions' ? 'btn-builder-orange' : 'btn-builder-white'}

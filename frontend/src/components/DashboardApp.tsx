@@ -977,48 +977,32 @@ export default function DashboardApp() {
     );
   }
 
-  const workspaceSwitcher = (user?.roles?.length ?? 0) > 1 ? (
-    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-      Workspace
-      <select
-        value={workspaceRole}
-        onChange={(event) => window.location.assign(`/dashboard?workspace=${event.target.value}`)}
-      >
-        {user?.roles?.map((role) => (
-          <option key={role} value={role}>
-            {role === 'captain' ? 'Participant' : role.charAt(0).toUpperCase() + role.slice(1).replace('_', ' ')}
-          </option>
-        ))}
-      </select>
-    </label>
-  ) : null;
-
   return (
-    <div style={{ width: '100%', maxWidth: '100%' }}>
-      {user?.isAdminImpersonation && user.impersonation && <div role="alert" style={{ position: 'sticky', top: 0, zIndex: 100, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 18px', marginBottom: 16, background: '#FEF3C7', border: '2px solid #D97706', borderRadius: 10, color: '#78350F', boxShadow: '3px 3px 0 #0B0F19' }}><div><strong>SUPER ADMIN ACCOUNT ACCESS · {user.impersonation.targetFullName || user.impersonation.teamName || user.fullName}</strong><div style={{ fontSize: 12, marginTop: 3 }}>{user.impersonation.mode === 'account' ? `Viewing as ${user.impersonation.targetRole || user.role}` : 'Read only squad view'} · expires {new Date(user.impersonation.expiresAt).toLocaleTimeString()} · reason: {user.impersonation.reason}</div></div><button type="button" className="btn-builder-white" disabled={endingAccountAccess} onClick={() => void endSquadAccess()}>{endingAccountAccess ? 'Returning to admin…' : user.impersonation.mode === 'account' ? 'Exit account view' : 'Exit squad view'}</button></div>}
-      {workspaceSwitcher}
+    <div className="dashboard-shell">
+      {(user?.isAdminImpersonation && user.impersonation || (user?.roles?.length ?? 0) > 1) && (
+        <div className="dashboard-shell-tools">
+          {user?.isAdminImpersonation && user.impersonation && <div className="dashboard-impersonation-banner" role="alert">
+            <div><strong>SUPER ADMIN ACCOUNT ACCESS · {user.impersonation.targetFullName || user.impersonation.teamName || user.fullName}</strong><span>{user.impersonation.mode === 'account' ? `Viewing as ${user.impersonation.targetRole || user.role}` : 'Read only squad view'} · expires {new Date(user.impersonation.expiresAt).toLocaleTimeString()} · reason: {user.impersonation.reason}</span></div>
+            <button type="button" className="btn-builder-white" disabled={endingAccountAccess} onClick={() => void endSquadAccess()}>{endingAccountAccess ? 'Returning to admin…' : user.impersonation.mode === 'account' ? 'Exit account view' : 'Exit squad view'}</button>
+          </div>}
+          {(user?.roles?.length ?? 0) > 1 && <label className="dashboard-workspace-switcher">
+            <span>Workspace</span>
+            <select value={workspaceRole} onChange={(event) => window.location.assign(`/dashboard?workspace=${event.target.value}`)}>
+              {user?.roles?.map((role) => <option key={role} value={role}>{role === 'captain' ? 'Participant' : role.charAt(0).toUpperCase() + role.slice(1).replace('_', ' ')}</option>)}
+            </select>
+          </label>}
+        </div>
+      )}
       {/* Alert Notification */}
       {statusMsg && (
-        <div style={{
-          background: statusMsg.type === 'success' ? '#ECFDF5' : '#FEF2F2',
-          border: `1px solid ${statusMsg.type === 'success' ? '#10B981' : '#EF4444'}`,
-          borderRadius: '12px',
-          padding: '12px 18px',
-          fontSize: '13.5px',
-          color: statusMsg.type === 'success' ? '#065F46' : '#B91C1C',
-          marginBottom: '20px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          boxShadow: '3px 3px 0 #0B0F19',
-        }}>
+        <div className={`dashboard-notice dashboard-notice--${statusMsg.type}`} role={statusMsg.type === 'error' ? 'alert' : 'status'}>
           <span>{statusMsg.text}</span>
           <button
             type="button"
             onClick={() => setStatusMsg(null)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '14px', color: 'inherit' }}
+            aria-label="Dismiss notification"
           >
-            ✕
+            ×
           </button>
         </div>
       )}

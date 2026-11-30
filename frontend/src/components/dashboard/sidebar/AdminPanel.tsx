@@ -341,7 +341,7 @@ export default function AdminPanel({
   return (
     <>
       {recordsStatus}
-    <div hidden={Boolean(recordsStatus)} style={{ display: recordsStatus ? 'none' : 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div className={activeSubView === 'submissions' ? 'admin-panel-content admin-panel-content--submissions' : 'admin-panel-content'} hidden={Boolean(recordsStatus)} style={{ display: recordsStatus ? 'none' : 'flex', flexDirection: 'column', gap: '16px' }}>
       {activeSubView !== 'visitors' && activeSubView !== 'collections' && <div style={{
         background: '#FFFFFF',
         border: '1px solid #CBD5E1',

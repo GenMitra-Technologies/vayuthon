@@ -1,9 +1,10 @@
 /* Dashboard Clean Layout & Modular Styles */
 
 .dash-container {
-  display: flex;
-  gap: 24px;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(220px, 250px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -457,8 +458,25 @@
 /* Shared form and list primitives for dashboard workspaces. Components use
    these instead of inline fixed widths so cards and fields remain contained
    as the navigation rail changes between desktop and mobile layouts. */
-.dashboard-workspace { display: grid; gap: 16px; min-width: 0; }
-.admin-submission-content { margin-top: -70px; }
+.admin-submission-content { min-width: 0; margin-top: 0; }
+.admin-submission-view-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 4px 8px 2px;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scrollbar-width: thin;
+  scrollbar-color: #FF5500 transparent;
+}
+.admin-submission-view-tabs > * { flex: 0 0 auto; white-space: nowrap; }
+.admin-submission-view-tabs::-webkit-scrollbar { height: 5px; }
+.admin-submission-view-tabs::-webkit-scrollbar-thumb { border-radius: 999px; background: #FF5500; }
 .dashboard-form { width: min(100%, 840px); margin-top: 20px; }
 .dashboard-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
 .dashboard-field { display: grid; gap: 7px; min-width: 0; color: #334155; font: 700 11px 'JetBrains Mono', monospace; }
@@ -673,10 +691,10 @@
   cursor: not-allowed !important;
 }
 
-.visitor-report { display: grid; gap: 22px; }
+.visitor-report { display: grid; gap: 16px; min-width: 0; }
 .visitor-report-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .visitor-refresh { flex: 0 0 auto; min-height: 36px; cursor: pointer; }
-.visitor-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.visitor-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
 .visitor-stat-grid article { min-width: 0; padding: 16px; border: 1px solid #CBD5E1; border-radius: 10px; background: #FFFFFF; }
 .visitor-stat-grid article span, .visitor-stat-grid article small { display: block; color: #64748B; font-size: 11px; line-height: 1.35; }
 .visitor-stat-grid article span { font: 800 10px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .04em; }
@@ -815,12 +833,25 @@
 
 /* Main Area */
 .dash-main-area {
-  flex: 1;
   min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 16px;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
 }
+
+/* Dashboard screens share one content rhythm. Panels can opt into tighter
+   spacing with their own class without changing every descendant. */
+.dashboard-workspace {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.dashboard-workspace > :is(section, article, form) { min-width: 0; }
+.dashboard-workspace-panel { width: 100%; }
 
 /* Keep nested layout children shrinkable inside the dashboard workspace. */
 .dash-main-area > * { min-width: 0; max-width: 100%; }
@@ -848,10 +879,28 @@
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
   padding: 2px 4px 8px 2px;
 }
+.dash-main-area [role="tablist"]:not(.certificate-editor__role-tabs) {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scrollbar-width: thin;
+  scrollbar-color: #FF5500 transparent;
+}
+.dash-main-area [role="tablist"]:not(.certificate-editor__role-tabs) > [role="tab"] { flex: 0 0 auto; white-space: nowrap; }
+.dash-main-area [role="tablist"]:not(.certificate-editor__role-tabs)::-webkit-scrollbar { height: 5px; }
+.dash-main-area [role="tablist"]:not(.certificate-editor__role-tabs)::-webkit-scrollbar-thumb { border-radius: 999px; background: #FF5500; }
 .dashboard-tab-row::-webkit-scrollbar { height: 5px; }
 .dashboard-tab-row::-webkit-scrollbar-track { background: transparent; }
 .dashboard-tab-row::-webkit-scrollbar-thumb { border-radius: 999px; background: #FF5500; }
@@ -861,13 +910,51 @@
 .admin-referrals-tabs > button,
 .admin-presentation-tabs > button,
 .admin-config-tabs > button,
-.mentor-workspace-tabs > button { min-height: 42px; }
+.mentor-workspace-tabs > button,
+.coordinator-content-tabs > button,
+.jury-tabs > button { min-height: 42px; }
 .admin-leaderboard-tabs > button,
 .admin-referrals-tabs > button,
-.admin-config-tabs > button { font-size: 12px !important; padding: 7px 12px !important; }
+.admin-config-tabs > button { flex: 0 0 auto; font-size: 12px !important; padding: 7px 12px !important; }
 .admin-presentation-tabs > button { font-size: 12px !important; padding: 7px 12px !important; }
 .mentor-workspace-tabs > button { flex: 0 0 auto; }
 .coordinator-content-tabs { margin-top: 18px; }
+.admin-leaderboard-tabs,
+.admin-referrals-tabs,
+.admin-presentation-tabs,
+.admin-config-tabs,
+.mentor-workspace-tabs,
+.coordinator-content-tabs,
+.jury-tabs { min-width: 0; }
+.admin-payment-tabs,
+.conduct-tabs,
+.conduct-rubric-nav,
+.admin-project-reports-review-nav {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: #FF5500 transparent;
+}
+.admin-payment-tabs > *,
+.conduct-tabs > *,
+.conduct-rubric-nav > *,
+.admin-project-reports-review-nav > * { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
+.admin-payment-tabs::-webkit-scrollbar,
+.conduct-tabs::-webkit-scrollbar,
+.conduct-rubric-nav::-webkit-scrollbar,
+.admin-project-reports-review-nav::-webkit-scrollbar { height: 5px; }
+.admin-payment-tabs::-webkit-scrollbar-thumb,
+.conduct-tabs::-webkit-scrollbar-thumb,
+.conduct-rubric-nav::-webkit-scrollbar-thumb,
+.admin-project-reports-review-nav::-webkit-scrollbar-thumb { border-radius: 999px; background: #FF5500; }
 .dashboard-loading-state { padding: 28px; color: #64748B; }
 .coordinator-stat-grid { margin-top: 20px; }
 
@@ -1165,6 +1252,14 @@
 .admin-user-table-scroll::-webkit-scrollbar { height: 6px; }
 .admin-user-table-scroll::-webkit-scrollbar-track { background: #F1F5F9; }
 .admin-user-table-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: #FF5500; }
+.admin-user-table { min-width: 1040px; table-layout: fixed; }
+.admin-user-table th:nth-child(1), .admin-user-table td:nth-child(1) { width: 220px; }
+.admin-user-table th:nth-child(2), .admin-user-table td:nth-child(2) { width: 250px; }
+.admin-user-table th:nth-child(3), .admin-user-table td:nth-child(3) { width: 220px; }
+.admin-user-table th:nth-child(4), .admin-user-table td:nth-child(4) { width: 150px; }
+.admin-user-table th:nth-child(5), .admin-user-table td:nth-child(5) { width: 200px; }
+.admin-user-table .admin-user-identity { width: 100%; }
+.admin-user-table .admin-user-identity-copy { overflow-wrap: break-word; word-break: normal; }
 @supports (scrollbar-width: thin) {
   .dashboard-tab-row,
   .admin-user-table-scroll { scrollbar-width: thin; }
@@ -1260,11 +1355,11 @@
    ========================================================================== */
 
 @media (max-width: 960px) {
-  .admin-submission-content { margin-top: 0; }
+  .admin-panel-content--submissions > .admin-submission-content { margin-top: -70px; }
 
   .dash-container {
-    flex-direction: column;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
   }
 
   /* Keep the complete role navigation reachable in the familiar scroll strip. */
@@ -1274,11 +1369,11 @@
     top: auto !important;
     width: 100%;
     max-height: none;
-    overflow: visible;
+    overflow: hidden;
     padding: 8px;
     border-radius: 10px;
     box-shadow: 2px 2px 0 #0B0F19;
-    overflow-x: clip;
+    overscroll-behavior-x: contain;
   }
 
   .dash-sidebar-header,
@@ -1292,6 +1387,8 @@
     gap: 6px;
     overflow-x: auto;
     overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
     padding: 1px 1px 5px;
@@ -1321,47 +1418,12 @@
     width: 100%;
   }
 
-  /* Prevent the inline admin grids and form controls from creating a page-wide
-     horizontal scroll bar on tablets. Individual data tables keep their own
-     scroll container. */
-  .dash-main-area input,
-  .dash-main-area select,
-  .dash-main-area textarea {
-    min-width: 0;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-
-  .dash-main-area [style*="display: flex"]:not(.dash-input-prefix-group):not(.dash-no-wrap):not([style*="flex-wrap: nowrap"]):not([style*="flexWrap: nowrap"]) {
-    min-width: 0;
-    max-width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .dash-main-area [style*="display: grid"] { min-width: 0; }
-
   /* Preserve the user identity's avatar/name row inside the scrollable table. */
   .admin-user-table-scroll { width: 100%; max-width: 100%; overscroll-behavior-x: contain; }
-  .admin-user-table-scroll table { min-width: 830px; }
+  .admin-user-table-scroll .admin-user-table { min-width: 1040px; }
   .admin-user-identity { min-width: 170px; flex-wrap: nowrap !important; }
   .admin-user-avatar { flex: 0 0 26px; }
   .admin-user-identity > div:last-child { min-width: 0; overflow-wrap: anywhere; }
-
-  .dash-header-card {
-    padding: 14px 16px;
-  }
-
-  .dash-title {
-    font-size: 15.5px;
-  }
-
-  .dash-subtitle {
-    font-size: 11.5px;
-  }
-
-  .dash-card {
-    padding: 16px;
-  }
 
 }
 
@@ -1394,59 +1456,20 @@
   }
 }
 
-/* ==========================================================================
-   MOBILE ULTRA-COMPACT (< 640px)
-   ========================================================================== */
-
 @media (max-width: 640px) {
-  .dash-sidebar { padding: 6px; border-radius: 8px; }
+  .dash-sidebar { padding: 8px; border-radius: 10px; }
 
   .squad-status-info { flex: 1 1 100% !important; }
   .squad-status-meta { width: 100%; align-items: flex-start !important; }
 
-  .dash-container { gap: 10px; }
+  .dash-container { gap: 12px; }
 
-  .dashboard-nav-btn { min-height: 40px; padding: 7px 8px; font-size: 11px; }
+  .dashboard-nav-btn { min-height: 42px; padding: 8px 10px; font-size: 12px; }
 
   .nav-btn-content { gap: 7px; }
 
-  .dash-header-card {
-    padding: 12px 14px;
-  }
-
-  .dash-title {
-    font-size: 14.5px;
-  }
-
-  .dash-subtitle {
-    font-size: 11px;
-  }
-
-  .dash-card {
-    padding: 13px 14px;
-    border-radius: 10px;
-  }
-
-
-  .dash-main-area input,
-  .dash-main-area select,
-  .dash-main-area textarea {
-    min-width: 0 !important;
-    width: 100%;
-  }
-
-  .dash-main-area [style*="minmax(320px"],
-  .dash-main-area [style*="minmax(280px"] {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
-
   /* Keep data tables readable; their direct wrapper owns horizontal scrolling. */
   .dash-main-area table { min-width: 640px; }
-
-  .dash-main-area [style*="min-width: 210px"],
-  .dash-main-area [style*="min-width: 130px"] {
-    min-width: 0 !important;
-  }
 
   .judge-locked-state {
     min-height: 0;
@@ -1523,7 +1546,7 @@
 
 .profile-privacy-link { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--border-light); color: var(--text-body); font-size: 14px; line-height: 1.65; }
 .dashboard-content-shell { position: relative; min-width: 0; }
-.dashboard-page-content { min-width: 0; }
+.dashboard-page-content { display: grid; gap: 16px; min-width: 0; }
 .ambassador-dashboard { width: 100%; display: grid; gap: 16px; color: #0B0F19; }
 .ambassador-dashboard > section { padding: 18px 20px; margin: 0; }
 .ambassador-dashboard__header { padding: 4px 2px 8px; }
@@ -1591,7 +1614,8 @@
 .profile-privacy-link a:focus-visible { outline: 3px solid var(--brand-indigo); outline-offset: 3px; }
 
 .admin-payments-workspace { display: grid; gap: 16px; min-width: 0; }
-.admin-payment-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 3px 2px 10px; border-bottom: 2px solid #E2E8F0; }
+.admin-payment-tabs { display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; max-width: 100%; padding: 3px 2px 10px; border-bottom: 2px solid #E2E8F0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x; scrollbar-width: thin; scrollbar-color: #FF5500 transparent; }
+.admin-payment-tabs button { flex: 0 0 auto; white-space: nowrap; }
 .admin-payment-tabs button { min-height: 40px; padding: 8px 14px; border: 1px solid #CBD5E1; border-radius: 7px; background: #fff; color: #334155; font: 700 12px/1.35 'Inter', sans-serif; cursor: pointer; }
 .admin-payment-tabs button[aria-pressed="true"] { border: 2px solid #0B0F19; background: #0B0F19; color: #fff; box-shadow: 2px 2px 0 #FF5500; }
 .admin-payment-tabs button:focus-visible { outline: 3px solid #4F46E5; outline-offset: 2px; }
@@ -1624,7 +1648,6 @@
 .admin-coupon-toggle:disabled { opacity: .55; cursor: wait; }
 .admin-coupon-message { margin: 0; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 8px; background: #F8FAFC; color: #334155; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 @media (max-width: 560px) {
-  .admin-payment-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-payment-tabs button { padding: 8px 6px; }
 }
 @media (max-width: 900px) {
@@ -2043,7 +2066,44 @@
 }
 
 .dashboard-modal::backdrop {
+  background: rgba(11, 15, 25, 0.75);
+  backdrop-filter: blur(4px);
+}
+
+.dashboard-modal {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  box-sizing: border-box;
+  overflow: auto;
+  color: #0B0F19;
   background: transparent;
+}
+
+.dashboard-modal[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dashboard-modal__surface {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--dashboard-modal-width, 640px);
+  max-height: min(100%, 850px);
+  overflow: hidden;
+  box-sizing: border-box;
+  background: #FFFFFF;
+  border: 2px solid #0B0F19;
+  border-radius: 16px;
+  box-shadow: 6px 6px 0 #0B0F19;
 }
 
 body:has(.dashboard-modal[open]) {
@@ -2089,11 +2149,9 @@ body:has(.dashboard-modal[open]) {
 .admin-college-record-state > p { margin: 0; }
 .admin-college-record-state > button { margin-top: 8px; }
 
-@media (max-width: 560px) {
-  .admin-leaderboard-tabs > button { flex: 1 1 calc(50% - 8px); }
-}
-
 .dashboard-action-dialog {
+  display: grid;
+  gap: 12px;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -2105,7 +2163,7 @@ body:has(.dashboard-modal[open]) {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 12px;
+  margin: 0;
 }
 
 .dashboard-action-dialog-header > button {
@@ -2113,11 +2171,19 @@ body:has(.dashboard-modal[open]) {
 }
 
 .dashboard-action-dialog > .dashboard-panel-copy {
-  margin-bottom: 16px;
+  margin: 0;
 }
 
 .dashboard-action-dialog .dashboard-form-actions {
   justify-content: flex-end;
+  margin-top: 4px;
+}
+
+@media (max-width: 560px) {
+  .dashboard-modal { align-items: flex-end; padding: 8px; }
+  .dashboard-modal__surface { max-height: calc(100dvh - 16px); border-radius: 14px; }
+  .dashboard-action-dialog { padding: 18px 16px; }
+  .dashboard-action-dialog .dashboard-form-actions > button { min-height: 42px; }
 }
 
 .admin-coupon-list-heading > .dashboard-form-actions {
@@ -2225,18 +2291,48 @@ body:has(.dashboard-modal[open]) {
 .plan-upgrades-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
 
 .dashboard-workspace-panel {
-  margin-bottom: 16px;
+  margin-bottom: 0;
   padding: clamp(16px, 3vw, 28px);
+}
+
+/* Application shell regions: tools, notices, navigation, and page content
+   each have a clear place in the layout and share the same spacing scale. */
+.dashboard-shell { width: 100%; max-width: 100%; display: grid; gap: 16px; min-width: 0; }
+.dashboard-shell-tools { display: grid; gap: 12px; min-width: 0; }
+.dashboard-workspace-switcher { display: flex; align-items: center; gap: 10px; justify-self: start; color: #475569; font-size: 12px; font-weight: 700; }
+.dashboard-workspace-switcher select { min-width: 180px; min-height: 40px; padding: 8px 34px 8px 10px; border: 1px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; color: #0B0F19; font: 600 12px 'Inter', sans-serif; }
+.dashboard-impersonation-banner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border: 2px solid #D97706; border-radius: 10px; background: #FEF3C7; color: #78350F; box-shadow: 3px 3px 0 #0B0F19; }
+.dashboard-impersonation-banner > div { display: grid; gap: 4px; min-width: 0; }
+.dashboard-impersonation-banner span { font-size: 12px; line-height: 1.45; }
+.dashboard-notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid; border-radius: 10px; font-size: 13px; line-height: 1.5; box-shadow: 3px 3px 0 #0B0F19; }
+.dashboard-notice--success { border-color: #10B981; background: #ECFDF5; color: #065F46; }
+.dashboard-notice--error { border-color: #EF4444; background: #FEF2F2; color: #B91C1C; }
+.dashboard-notice > button { flex: 0 0 auto; width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.dashboard-notice > button:hover { background: rgba(15, 23, 42, .08); }
+
+@media (max-width: 960px) {
+  .dash-container { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .dash-main-area { gap: 14px; }
+  .dash-sidebar { min-width: 0; }
+}
+
+@media (max-width: 560px) {
+  .dashboard-shell { gap: 12px; }
+  .dashboard-workspace-switcher { align-items: flex-start; flex-direction: column; gap: 6px; width: 100%; }
+  .dashboard-workspace-switcher select { width: 100%; }
+  .dashboard-impersonation-banner { align-items: stretch; padding: 12px; }
+  .dashboard-impersonation-banner > button { width: 100%; justify-content: center; }
+  .dashboard-notice { align-items: flex-start; padding: 10px 12px; }
 }
 
 .dashboard-control[readonly] { background: #F8FAFC; color: #475569; }
 
 .accommodation-panel { container: accommodation / inline-size; }
-.accommodation-form { display: grid; gap: 24px; margin-top: 24px; }
+.accommodation-form { display: grid; gap: 16px; margin-top: 16px; }
 .accommodation-layout, .accommodation-optional {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
   align-items: start;
 }
 .accommodation-roster { min-width: 0; margin: 0; padding: 0; border: 0; }

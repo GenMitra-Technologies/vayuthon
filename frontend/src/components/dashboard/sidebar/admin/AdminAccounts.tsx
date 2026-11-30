@@ -245,7 +245,7 @@ function AccountDirectory({
           boxShadow: '3px 3px 0 #0B0F19',
         }}>
           <div className="admin-user-table-scroll" style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
+            <table className="admin-user-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
               <thead>
                 <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', color: '#475569' }}>
                   <th style={{ padding: '10px 14px' }}>USER IDENTITY</th>
