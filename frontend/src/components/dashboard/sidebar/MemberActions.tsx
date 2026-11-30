@@ -84,7 +84,6 @@ export default function MemberActions({
               <circle cx="12" cy="12" r="2" />
               <circle cx="12" cy="19" r="2" />
             </svg>
-            <span>Manage</span>
         </summary>
         <div
           className="team-member-menu-options"
