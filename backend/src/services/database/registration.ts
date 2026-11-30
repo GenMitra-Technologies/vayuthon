@@ -455,6 +455,23 @@ export class RegistrationService {
       });
     }
 
+    // Mirror the live registration RPC: attach the reserved coupon to this
+    // squad atomically, and redeem it immediately when the coupon makes the
+    // registration free.
+    if (params.couponReservationId) {
+      const redemption = (mockStorage.couponRedemptions as any[]).find(
+        (row) => row.payment_order_id === params.couponReservationId && row.status === 'reserved',
+      );
+      if (!redemption) throw new Error('Coupon reservation does not match this registration.');
+      redemption.team_id = teamId;
+      redemption.payment_order_id = params.orderId || params.couponReservationId;
+      redemption.captain_email = params.captainEmail.toLowerCase().trim();
+      if (params.fee <= 0) {
+        redemption.status = 'redeemed';
+        redemption.redeemed_at = new Date().toISOString();
+      }
+    }
+
     return {
       team_id: teamId,
       status: team.status,

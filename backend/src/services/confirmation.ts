@@ -299,13 +299,17 @@ export class ConfirmationService {
       );
     if (
       !p ||
-      p.age_category === "minor" || p.confirmation_status === "confirmed" ||
+      p.confirmation_status === "confirmed" ||
       !p.confirmation_expires_at ||
       new Date(p.confirmation_expires_at).getTime() <= Date.now() ||
       p.confirmation_attempts >= 5
     )
       return null;
-    return { firstName: p.name.trim().split(/\s+/)[0], college: p.college };
+    return {
+      firstName: p.name.trim().split(/\s+/)[0],
+      college: p.college,
+      ageCategory: p.age_category || "adult",
+    };
   }
   async confirm(input: {
     token?: string;

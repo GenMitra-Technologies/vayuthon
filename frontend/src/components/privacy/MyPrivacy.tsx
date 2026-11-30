@@ -97,7 +97,12 @@ export default function MyPrivacy({
           <strong>{participant.confirmationStatus}</strong>
         </p>
       )}
-      {participant?.confirmationStatus === "pending" && (
+      {participant?.ageCategory === "minor" && participant.confirmationStatus === "pending" && (
+        <p className="privacy-status" role="status">
+          Participants under 18 can’t self-confirm membership online. Please ask your squad captain for your member confirmation link; parent or guardian permission is recorded at the Onboarder desk.
+        </p>
+      )}
+      {participant?.confirmationStatus === "pending" && participant?.ageCategory !== "minor" && (
         <button
           className="btn-builder-white privacy-button"
           type="button"
