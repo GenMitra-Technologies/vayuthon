@@ -1524,6 +1524,18 @@
 .profile-privacy-link { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--border-light); color: var(--text-body); font-size: 14px; line-height: 1.65; }
 .dashboard-content-shell { position: relative; min-width: 0; }
 .dashboard-page-content { min-width: 0; }
+.ambassador-dashboard { width: 100%; display: grid; gap: 16px; color: #0B0F19; }
+.ambassador-dashboard > section { padding: 18px 20px; margin: 0; }
+.ambassador-dashboard__header { padding: 4px 2px 8px; }
+.ambassador-dashboard__header .dash-panel-title { margin: 6px 0 4px; }
+.ambassador-dashboard__header .dash-panel-copy { margin: 0; }
+.ambassador-dashboard__referral { border-top: 3px solid #FF5500; }
+.ambassador-dashboard__referral > p[role="status"] { margin: 14px 0 0; color: #475569; font-size: 13px; }
+.ambassador-dashboard__metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; padding: 0 !important; }
+.ambassador-dashboard__metric { display: grid; gap: 4px; }
+.ambassador-dashboard__metric > div { font-size: 24px; font-weight: 800; font-family: 'Space Grotesk', sans-serif; }
+.ambassador-dashboard__metric > span { color: #64748B; font-size: 12px; }
+.ambassador-dashboard__milestones h2 { font-family: 'Space Grotesk', sans-serif; font-size: 19px; margin: 0 0 14px; }
 .has-profile-reminder .dashboard-page-content { filter: blur(4px); opacity: .48; pointer-events: none; user-select: none; }
 .profile-access-overlay { position: absolute; z-index: 5; top: 24px; left: 0; right: 0; display: flex; justify-content: center; padding: 0 16px; box-sizing: border-box; }
 .profile-access-prompt { width: min(100%, 420px); padding: 20px 22px; border: 1px solid #FDBA74; border-radius: 12px; background: rgba(255, 251, 235, .97); color: #9A3412; text-align: center; box-shadow: 3px 3px 0 rgba(11, 15, 25, .16); backdrop-filter: blur(8px); }

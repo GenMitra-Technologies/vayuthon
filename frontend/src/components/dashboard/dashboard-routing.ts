@@ -10,7 +10,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   onboarder: ['profile', 'eventBadges', 'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
   helpdesk: ['profile', 'helpdesk'],
   coordinator: ['profile', 'eventBadges', 'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
-  ambassador: ['profile'],
+  ambassador: ['ambassador', 'profile'],
   super_admin: [
     'profile',
     'admin',
@@ -46,7 +46,7 @@ export const getDefaultTabForRole = (role?: string): DashboardTab => {
   if (role === 'onboarder') return 'onboarderOverview';
   if (role === 'helpdesk') return 'helpdesk';
   if (role === 'coordinator') return 'coordinator';
-  if (role === 'ambassador') return 'profile';
+  if (role === 'ambassador') return 'ambassador';
   if (isAdminRole(role)) return 'admin';
   return 'squad';
 };

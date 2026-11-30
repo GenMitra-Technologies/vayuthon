@@ -14,7 +14,7 @@ interface DashboardData {
   contestEndAt: string | null;
 }
 
-export default function AmbassadorDashboard({ onLogout, token }: { onLogout: () => void; token: string }) {
+export default function AmbassadorDashboard({ token }: { token: string }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -52,22 +52,18 @@ export default function AmbassadorDashboard({ onLogout, token }: { onLogout: () 
   };
 
   return (
-    <main style={{ maxWidth: 840, margin: '0 auto', padding: '36px 16px 72px', fontFamily: "'Inter', sans-serif", color: '#0B0F19' }}>
-      <header style={{ marginBottom: 24 }}>
-        <span style={{ color: '#C2410C', fontFamily: "'JetBrains Mono', monospace", fontSize: 11, fontWeight: 800 }}>AMBASSADOR PORTAL</span>
-        <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 30, margin: '8px 0' }}>Your referral dashboard</h1>
-        <p style={{ color: '#64748B', margin: 0 }}>Track confirmed paid referrals and milestone progress.</p>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
-          <a href="/dashboard#profile" style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '8px 12px', background: '#FFFFFF', color: '#0B0F19', textDecoration: 'none', fontWeight: 700, fontSize: 13 }}>My Profile</a>
-          <button type="button" onClick={onLogout} style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '8px 12px', background: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>Log out</button>
-        </div>
+    <div className="ambassador-dashboard">
+      <header className="ambassador-dashboard__header">
+        <div className="dashboard-eyebrow">// CAMPUS AMBASSADOR</div>
+        <h1 className="dash-panel-title">Referral dashboard</h1>
+        <p className="dash-panel-copy">Track confirmed paid referrals and milestone progress.</p>
       </header>
       {loading ? <DashboardLoader>Loading your dashboard…</DashboardLoader> : error || !data ? (
         <div role="alert" style={{ padding: 20, border: '1px solid #FCA5A5', borderRadius: 12, background: '#FEF2F2', color: '#991B1B', lineHeight: 1.5 }}>
           <strong>Ambassador Portal Unavailable:</strong> {errorMessage || 'Your ambassador session is unavailable. Sign in again or contact the event team if you think this is an error.'}
         </div>
       ) : <>
-        <section style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 14, padding: 20, marginBottom: 16 }}>
+        <section className="dash-card ambassador-dashboard__referral">
           <div style={{ fontSize: 12, color: '#9A3412', fontWeight: 700 }}>Share your referral link</div>
           <code style={{ display: 'block', fontSize: 20, fontWeight: 800, margin: '6px 0 12px' }}>{data.referralCode}</code>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -78,12 +74,12 @@ export default function AmbassadorDashboard({ onLogout, token }: { onLogout: () 
           <p role="status">{data.paidCount} referred {data.paidCount === 1 ? 'team has' : 'teams have'} completed payment. Referrals count once payment is confirmed.</p>
         </section>
 
-        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <section className="ambassador-dashboard__metrics">
           <Metric label="Category rank" value={data.rank ? `#${data.rank}` : '—'} />
           <Metric label="Contest ends" value={data.contestEndAt ? new Date(data.contestEndAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not set'} />
         </section>
 
-        <section style={{ border: '1px solid #E2E8F0', borderRadius: 14, padding: 20, background: '#FFFFFF' }}>
+        <section className="dash-card ambassador-dashboard__milestones">
           <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 19, margin: '0 0 14px' }}>Milestones</h2>
           {data.nextMilestone ? <p style={{ margin: '0 0 14px', color: '#475569' }}>Next: <strong>{data.nextMilestone.threshold} squads</strong> · {data.nextMilestone.squadsAway} more to go{data.nextMilestone.reward_label ? ` · ${data.nextMilestone.reward_label}` : ''}</p> : <p style={{ margin: '0 0 14px', color: '#047857' }}>All configured milestones reached.</p>}
           <div style={{ display: 'grid', gap: 8 }}>
@@ -94,12 +90,12 @@ export default function AmbassadorDashboard({ onLogout, token }: { onLogout: () 
           </div>
         </section>
       </>}
-    </main>
+    </div>
   );
 }
 
 function Metric({ label, value }: { label: string; value: string | number }) {
-  return <div style={{ padding: 16, background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}><div style={{ fontSize: 22, fontWeight: 800 }}>{value}</div><div style={{ color: '#64748B', fontSize: 12 }}>{label}</div></div>;
+  return <div className="dash-card ambassador-dashboard__metric"><div>{value}</div><span>{label}</span></div>;
 }
 
 const buttonStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '9px 13px', border: '1px solid #CBD5E1', borderRadius: 8, background: '#FFFFFF', color: '#0F172A', fontSize: 13, fontWeight: 700, cursor: 'pointer' };

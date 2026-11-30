@@ -463,12 +463,7 @@ export default function DashboardSidebar({
         {user?.role === 'ambassador' && (
           <>
             <div className="dash-nav-group-label">Ambassador</div>
-            <a href="/dashboard?workspace=ambassador" className="dashboard-nav-btn" style={{ textDecoration: 'none' }}>
-              <div className="nav-btn-content">
-                {icons.referrals}
-                <span>Referral Dashboard</span>
-              </div>
-            </a>
+            {renderSectionBtn('ambassador', 'Referral dashboard', icons.referrals)}
 
             <div className="dash-nav-group-label">Account</div>
             {profileNavBtn}

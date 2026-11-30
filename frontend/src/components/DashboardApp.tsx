@@ -75,6 +75,7 @@ export default function DashboardApp() {
     return null;
   });
   const [adminIdentity, setAdminIdentity] = useState<{ token: string; user: AuthUser } | null>(null);
+  const [endingAccountAccess, setEndingAccountAccess] = useState(false);
   // Hash listeners are registered once. Keep the verified role outside their
   // initial render closure so a stale localStorage role cannot redirect a
   // freshly authenticated user back to another role's tab.
@@ -224,10 +225,6 @@ export default function DashboardApp() {
     };
 
     const handleHashChange = () => {
-      if (ambassadorWorkspaceRef.current && window.location.hash !== '#main-content' && window.location.hash) {
-        window.location.replace(`/dashboard${window.location.hash}`);
-        return;
-      }
       const currentRole = currentRoleRef.current;
       const parsed = parseDashboardHash(window.location.hash, currentRole);
       setActiveTab(parsed.tab);
@@ -295,7 +292,7 @@ export default function DashboardApp() {
 
   // Deep-linkable hash synchronization for active tab and admin subviews
   useEffect(() => {
-    if (loading || showAmbassador || !user) return;
+    if (loading || !user) return;
     if (!isTabAllowedForRole(user.role, activeTab)) {
       const fallback = getDefaultTabForRole(user.role);
       setActiveTab(fallback);
@@ -406,11 +403,11 @@ export default function DashboardApp() {
       const selectedRole = roles.find((role) => role === candidate) ?? account.role;
       const openAmbassador = selectedRole === 'ambassador' && roles.includes('ambassador')
         && (requestedWorkspace === 'ambassador' || bareDashboard);
-      const confirmedUser = { ...account, role: openAmbassador ? account.role : selectedRole };
+      const confirmedUser = { ...account, role: selectedRole };
       currentRoleRef.current = confirmedUser.role;
       setUser(confirmedUser);
       ambassadorWorkspaceRef.current = openAmbassador;
-      setWorkspaceRole(openAmbassador ? 'ambassador' : selectedRole === 'ambassador' ? undefined : selectedRole);
+      setWorkspaceRole(selectedRole);
       if (requestedWorkspace && !roles.some((role) => role === requestedWorkspace)) {
         params.delete('workspace');
         const query = params.toString();
@@ -423,7 +420,7 @@ export default function DashboardApp() {
 
       const { tab, adminSub } = parseDashboardHash(window.location.hash, confirmedUser.role);
       const openRegistration = params.get('action') === 'register' && isTabAllowedForRole(confirmedUser.role, 'register');
-      const workspaceTab = isTabAllowedForRole(confirmedUser.role, tab) ? tab : getDefaultTabForRole(confirmedUser.role);
+      const workspaceTab = openAmbassador ? 'ambassador' : isTabAllowedForRole(confirmedUser.role, tab) ? tab : getDefaultTabForRole(confirmedUser.role);
       setActiveTab(openRegistration ? 'register' : workspaceTab);
       if (adminSub && isAdminRole(confirmedUser.role)) setAdminSubView(adminSub);
 
@@ -785,25 +782,36 @@ export default function DashboardApp() {
 
   const endSquadAccess = async () => {
     const impersonation = user?.impersonation;
-    if (!impersonation) return;
+    if (!impersonation || endingAccountAccess) return;
     const adminStored = adminIdentity || (() => {
       try { return JSON.parse(localStorage.getItem('vayuthon_admin_identity') || 'null'); } catch { return null; }
     })();
-    try {
-      if (adminStored?.token) await fetch(`${apiBase}/api/admin/squad-access/end-current`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminStored.token}` }, body: JSON.stringify({ sessionId: impersonation.sessionId }),
-      });
-    } finally {
-      if (adminStored?.token && adminStored?.user) {
-        localStorage.setItem('vayuthon_token', adminStored.token);
-        localStorage.setItem('vayuthon_user', JSON.stringify(adminStored.user));
-        localStorage.removeItem('vayuthon_admin_identity');
-        window.location.assign('/dashboard#admin/squads');
-      } else {
-        localStorage.removeItem('vayuthon_admin_identity');
-        clearBrowserSession();
-        window.location.assign('/login/');
-      }
+    setEndingAccountAccess(true);
+    if (adminStored?.token && adminStored?.user) {
+      // Restore the admin in the current app immediately. Ending the audited
+      // server session is best-effort and must not hold the button/navigation.
+      localStorage.setItem('vayuthon_token', adminStored.token);
+      localStorage.setItem('vayuthon_user', JSON.stringify(adminStored.user));
+      localStorage.removeItem('vayuthon_admin_identity');
+      localStorage.removeItem('vayuthon_session_renewable');
+      setToken(adminStored.token);
+      setUser(adminStored.user);
+      setAdminIdentity(null);
+      setWorkspaceRole(undefined);
+      primaryRoleRef.current = adminStored.user.role;
+      currentRoleRef.current = adminStored.user.role;
+      setAdminSubView('users');
+      setActiveTab('admin');
+      window.history.replaceState(null, '', '/dashboard#admin/users');
+      void fetch(`${apiBase}/api/admin/squad-access/end-current`, {
+        method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminStored.token}` },
+        body: JSON.stringify({ sessionId: impersonation.sessionId }),
+      }).catch(() => undefined);
+    } else {
+      localStorage.removeItem('vayuthon_admin_identity');
+      clearBrowserSession();
+      window.location.replace('/login/');
     }
   };
 
@@ -985,18 +993,9 @@ export default function DashboardApp() {
     </label>
   ) : null;
 
-  if (showAmbassador) {
-    return (
-      <>
-        {workspaceSwitcher}
-        <AmbassadorDashboard onLogout={handleLogout} token={token} />
-      </>
-    );
-  }
-
   return (
     <div style={{ width: '100%', maxWidth: '100%' }}>
-      {user?.isAdminImpersonation && user.impersonation && <div role="alert" style={{ position: 'sticky', top: 0, zIndex: 100, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 18px', marginBottom: 16, background: '#FEF3C7', border: '2px solid #D97706', borderRadius: 10, color: '#78350F', boxShadow: '3px 3px 0 #0B0F19' }}><div><strong>SUPER ADMIN ACCOUNT ACCESS · {user.impersonation.targetFullName || user.impersonation.teamName || user.fullName}</strong><div style={{ fontSize: 12, marginTop: 3 }}>{user.impersonation.mode === 'account' ? `Viewing as ${user.impersonation.targetRole || user.role}` : 'Read only squad view'} · expires {new Date(user.impersonation.expiresAt).toLocaleTimeString()} · reason: {user.impersonation.reason}</div></div><button type="button" className="btn-builder-white" onClick={() => void endSquadAccess()}>{user.impersonation.mode === 'account' ? 'Exit account view' : 'Exit squad view'}</button></div>}
+      {user?.isAdminImpersonation && user.impersonation && <div role="alert" style={{ position: 'sticky', top: 0, zIndex: 100, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 18px', marginBottom: 16, background: '#FEF3C7', border: '2px solid #D97706', borderRadius: 10, color: '#78350F', boxShadow: '3px 3px 0 #0B0F19' }}><div><strong>SUPER ADMIN ACCOUNT ACCESS · {user.impersonation.targetFullName || user.impersonation.teamName || user.fullName}</strong><div style={{ fontSize: 12, marginTop: 3 }}>{user.impersonation.mode === 'account' ? `Viewing as ${user.impersonation.targetRole || user.role}` : 'Read only squad view'} · expires {new Date(user.impersonation.expiresAt).toLocaleTimeString()} · reason: {user.impersonation.reason}</div></div><button type="button" className="btn-builder-white" disabled={endingAccountAccess} onClick={() => void endSquadAccess()}>{endingAccountAccess ? 'Returning to admin…' : user.impersonation.mode === 'account' ? 'Exit account view' : 'Exit squad view'}</button></div>}
       {workspaceSwitcher}
       {/* Alert Notification */}
       {statusMsg && (
@@ -1055,6 +1054,7 @@ export default function DashboardApp() {
 
           <div className={`dashboard-content-shell${blurDashboardContent ? ' has-profile-reminder' : ''}`}>
             <div className="dashboard-page-content" aria-hidden={blurDashboardContent} inert={blurDashboardContent}>
+          {effectiveTab === 'ambassador' && user?.role === 'ambassador' && <AmbassadorDashboard token={token} />}
           {((lockedViewNotice === 'registration' && effectiveTab === 'squad' && !team)
             || (lockedViewNotice === 'payment' && effectiveTab === 'payment' && team && !['confirmed', 'checked_in'].includes(team.status))) && (
             <div className="dash-card">
