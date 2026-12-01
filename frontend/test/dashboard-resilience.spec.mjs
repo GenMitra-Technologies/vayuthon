@@ -1094,7 +1094,7 @@ test('Volunteer can switch to granted Helpdesk and loses it after revocation', a
 
 test('Admin grants Helpdesk from Users without loading the full user directory', async ({ page }) => {
   const admin = { ...user, role: 'admin' };
-  const accessPath = '/api/admin/staff-role-grants';
+  const accessPath = '/api/admin/role-grants';
   const account = { id: 'staff', email: 'staff@example.test', fullName: 'Staff Account', primaryRole: 'volunteer', grants: [] };
   const directoryRequests = [];
   await mockDashboard(page, (route, url) => {
@@ -1113,8 +1113,8 @@ test('Admin grants Helpdesk from Users without loading the full user directory',
   await page.getByRole('textbox', { name: 'Account email' }).fill(account.email);
   await page.getByRole('button', { name: 'Find account' }).click();
   await page.getByRole('button', { name: 'More actions for Staff Account' }).click();
-  await page.getByRole('menuitem', { name: 'Additional staff access' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Additional staff access' });
+  await page.getByRole('menuitem', { name: 'Manage additional roles' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Additional role access' });
   await dialog.getByRole('button', { name: 'Grant Helpdesk' }).click();
   await expect(dialog.getByRole('button', { name: 'Revoke Helpdesk' })).toBeVisible();
   expect(directoryRequests).toEqual([]);
@@ -1128,7 +1128,7 @@ test('Super Admin grants staff access directly from the selected user’s Action
       return route.fulfill({ json: { success: true, users: [{ ...account, role: account.primaryRole }] } });
     }
     if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: { success: true, teams: [] } });
-    if (url.pathname === '/api/admin/staff-role-grants') {
+    if (url.pathname === '/api/admin/role-grants') {
       if (route.request().method() === 'PATCH') {
         expect(route.request().postDataJSON()).toEqual({ profileId: account.id, role: 'helpdesk', granted: true });
         account.grants = ['helpdesk'];
@@ -1147,8 +1147,8 @@ test('Super Admin grants staff access directly from the selected user’s Action
   await page.keyboard.press('Escape');
   await expect(create).toHaveCount(0);
   await page.getByRole('button', { name: 'More actions for Staff Account' }).click();
-  await page.getByRole('menuitem', { name: 'Additional staff access' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Additional staff access' });
+  await page.getByRole('menuitem', { name: 'Manage additional roles' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Additional role access' });
   await dialog.getByRole('button', { name: 'Grant Helpdesk' }).click();
   await expect(dialog.getByRole('button', { name: 'Revoke Helpdesk' })).toBeVisible();
   await page.keyboard.press('Escape');
