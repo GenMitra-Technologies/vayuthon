@@ -6,6 +6,7 @@ import ModalPortal from '../../ModalPortal';
 interface AdminReferralsPanelProps {
   apiBase: string;
   token: string;
+  initialTab?: 'ambassadors';
 }
 
 interface AmbassadorRecord {
@@ -46,8 +47,8 @@ interface AmbassadorRecord {
 
 type ReferralsTab = 'referrals' | 'ambassadors' | 'milestones' | 'exclusions';
 
-export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPanelProps) {
-  const [activeTab, setActiveTab] = useState<ReferralsTab>('referrals');
+export default function AdminReferralsPanel({ apiBase, token, initialTab }: AdminReferralsPanelProps) {
+  const [activeTab, setActiveTab] = useState<ReferralsTab>(initialTab || 'referrals');
   const [overview, setOverview] = useState<any>(null);
   const [ambassadors, setAmbassadors] = useState<AmbassadorRecord[]>([]);
   const [exclusions, setExclusions] = useState<any[]>([]);

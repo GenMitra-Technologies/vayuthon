@@ -463,6 +463,8 @@ export default function AdminPanel({
 
       {activeSubView === 'dashboard' && (
         <AdminOverview
+          apiBase={apiBase}
+          token={token}
           adminRegistrations={adminRegistrations}
           registrationSummary={registrationSummary}
           adminUsers={adminUsers}
@@ -565,7 +567,7 @@ export default function AdminPanel({
       {activeSubView === 'redemptions' && <AdminRedemptionsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'badges' && <AdminBadgesPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'credentials' && <AdminCertificatesPanel apiBase={apiBase} token={token || ''} />}
-      {activeSubView === 'referrals' && <AdminReferralsPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'referrals' && <AdminReferralsPanel apiBase={apiBase} token={token || ''} initialTab={selectedTab === 'ambassadors' ? 'ambassadors' : undefined} />}
       {activeSubView === 'attribution' && <AdminAttributionPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'submissions' && <AdminSubmissionReviewPanel apiBase={apiBase} token={token || ''} selectedTab={selectedTab} />}
     </div>

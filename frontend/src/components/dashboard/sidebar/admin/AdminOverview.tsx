@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { AdminRegistrationSummary, AdminSubView } from '../../types';
 import { mediumColors, roleColors } from './admin-record-colors';
 
@@ -152,6 +153,8 @@ export function AdminRegistrationStats({
 }
 
 interface AdminOverviewProps extends RegistrationStatsProps {
+  apiBase: string;
+  token?: string | null;
   adminUsers: { id: string; role: string; fullName?: string; email?: string }[];
   setActiveSubView: (view: AdminSubView) => void;
   onPendingRegistrations: () => void;
@@ -162,23 +165,64 @@ export default function AdminOverview({
   registrationSummary,
   isSuperAdmin,
   totalUserCount,
+  apiBase,
+  token,
   adminUsers,
   setActiveSubView,
   onPendingRegistrations,
 }: AdminOverviewProps) {
   const totalSquads = registrationSummary?.totalSquads ?? adminRegistrations.length;
   const confirmedCount = registrationSummary?.confirmedCount ?? adminRegistrations.filter(isConfirmed).length;
+  const [pendingAccommodation, setPendingAccommodation] = useState<number | null>(null);
+  const [pendingAmbassadors, setPendingAmbassadors] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    const loadRequestCounts = async () => {
+      const headers = { Authorization: `Bearer ${token}` };
+      const [accommodationResult, ambassadorResult] = await Promise.allSettled([
+        fetch(`${apiBase}/api/admin/accommodation`, { headers, cache: 'no-store' }).then((response) => response.json()),
+        fetch(`${apiBase}/api/admin/referrals/ambassadors`, { headers, cache: 'no-store' }).then((response) => response.json()),
+      ]);
+      if (!active) return;
+      if (accommodationResult.status === 'fulfilled' && Array.isArray(accommodationResult.value?.requests)) {
+        setPendingAccommodation(accommodationResult.value.requests.filter((request: { status?: string }) => request.status === 'pending').length);
+      }
+      if (ambassadorResult.status === 'fulfilled' && Array.isArray(ambassadorResult.value?.ambassadors)) {
+        setPendingAmbassadors(ambassadorResult.value.ambassadors.filter((ambassador: { status?: string }) => ambassador.status === 'pending').length);
+      }
+    };
+    void loadRequestCounts();
+    const interval = window.setInterval(() => void loadRequestCounts(), 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [apiBase, token]);
 
   return (
     <>
       <AdminRegistrationStats adminRegistrations={adminRegistrations} registrationSummary={registrationSummary} isSuperAdmin={isSuperAdmin} totalUserCount={totalUserCount} />
       <section className="dash-card" aria-labelledby="admin-needs-attention">
         <h2 id="admin-needs-attention" className="dash-panel-title">Needs attention</h2>
-        <div className="payment-workspace-actions">
-          <button type="button" className="btn-builder-white" onClick={onPendingRegistrations}>Pending registrations</button>
-          <button type="button" className="btn-builder-white" onClick={() => setActiveSubView('submissions')}>Review submissions</button>
-          <a className="btn-builder-white" href="#admin/complaints?tab=incidents">Open coordinator incidents</a>
-          <button type="button" className="btn-builder-white" onClick={() => setActiveSubView('deliberation')}>Judging and results</button>
+        <div className="admin-overview-alerts__actions">
+          <button type="button" className="btn-builder-white" onClick={onPendingRegistrations}>Registrations</button>
+          <button type="button" className="btn-builder-white" onClick={() => setActiveSubView('submissions')}>Submissions</button>
+          <a className="btn-builder-white" href="#admin/complaints?tab=incidents">Incidents</a>
+          <button type="button" className="btn-builder-white admin-overview-alerts__request" aria-label={`Accommodation requests: ${pendingAccommodation === null ? 'count unavailable' : `${pendingAccommodation} pending`}`} style={pendingAccommodation ? { borderColor: '#F97316', background: '#FFF7ED' } : undefined} onClick={() => setActiveSubView('accommodation')}>
+            Stay · <span aria-live="polite" style={pendingAccommodation ? { color: '#C2410C', fontWeight: 800 } : undefined}>
+              {pendingAccommodation === null ? '…' : pendingAccommodation}
+            </span>
+          </button>
+          <button type="button" className="btn-builder-white admin-overview-alerts__request" aria-label={`Ambassador applications: ${pendingAmbassadors === null ? 'count unavailable' : `${pendingAmbassadors} pending`}`} style={pendingAmbassadors ? { borderColor: '#F97316', background: '#FFF7ED' } : undefined} onClick={() => {
+            setActiveSubView('referrals');
+            window.location.hash = '#admin/referrals?tab=ambassadors';
+          }}>
+            Ambassadors · <span aria-live="polite" style={pendingAmbassadors ? { color: '#C2410C', fontWeight: 800 } : undefined}>
+              {pendingAmbassadors === null ? '…' : pendingAmbassadors}
+            </span>
+          </button>
         </div>
       </section>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
