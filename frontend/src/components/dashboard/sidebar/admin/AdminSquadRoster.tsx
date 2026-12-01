@@ -62,12 +62,24 @@ export default function AdminSquadRoster({
   // Filter squads
   const filteredSquads = adminRegistrations.filter((t) => {
     const q = searchSquad.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      (t.teamName || '').toLowerCase().includes(q) ||
-      (t.problemStatement || '').toLowerCase().includes(q) ||
-      (t.captain?.name || '').toLowerCase().includes(q) ||
-      (t.captain?.email || '').toLowerCase().includes(q);
+    const searchableDetails = [
+      t.teamName,
+      t.problemStatement,
+      t.captain?.name,
+      t.captain?.email,
+      t.captain?.phone,
+      ...(t.participants || []).flatMap((participant) => [
+        participant.name,
+        participant.email,
+        participant.phone,
+        participant.college,
+        participant.degree,
+      ]),
+    ].filter(Boolean).join(' ').toLowerCase();
+    const queryDigits = q.replace(/\D/g, '');
+    const searchableDigits = searchableDetails.replace(/\D/g, '');
+    const matchesSearch = !q || searchableDetails.includes(q)
+      || (queryDigits.length > 0 && searchableDigits.includes(queryDigits));
 
     const matchesMedium = mediumFilter === 'all' || (t.medium || '').toLowerCase() === mediumFilter;
     const confirmed = ['confirmed', 'checked_in'].includes(t.status) || ['success', 'captured'].includes(t.payment?.status || '');
@@ -141,7 +153,8 @@ export default function AdminSquadRoster({
         <div style={{ display: 'flex', gap: '8px', flex: '1 1 260px' }}>
           <input
             type="text"
-            placeholder="Search squads by name, statement, captain..."
+            aria-label="Search squads"
+            placeholder="Search squad, builder name, email, phone, college..."
             value={searchSquad}
             onChange={(e) => setSearchSquad(e.target.value)}
             style={{
