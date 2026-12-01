@@ -71,9 +71,15 @@ export default function DashboardSidebar({
     // effect. Recheck after size or active-item changes so deep links always
     // open with their selected navigation item visible.
     const resizeObserver = new ResizeObserver(revealActive);
-    const mutationObserver = new MutationObserver(revealActive);
+    const observeNavItems = () => {
+      navigation.querySelectorAll<HTMLElement>('.dashboard-nav-btn').forEach((item) => resizeObserver.observe(item));
+      revealActive();
+    };
+    const mutationObserver = new MutationObserver(observeNavItems);
     resizeObserver.observe(navigation);
-    mutationObserver.observe(navigation, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    mutationObserver.observe(navigation, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    observeNavItems();
+    void document.fonts?.ready.then(revealActive);
     revealActive();
 
     return () => {
