@@ -993,9 +993,15 @@ export default function DashboardApp() {
             <div><strong>SUPER ADMIN ACCOUNT ACCESS · {user.impersonation.targetFullName || user.impersonation.teamName || user.fullName}</strong><span>{user.impersonation.mode === 'account' ? `Viewing as ${user.impersonation.targetRole || user.role}` : 'Read only squad view'} · expires {new Date(user.impersonation.expiresAt).toLocaleTimeString()} · reason: {user.impersonation.reason}</span></div>
             <button type="button" className="btn-builder-white" disabled={endingAccountAccess} onClick={() => void endSquadAccess()}>{endingAccountAccess ? 'Returning to admin…' : user.impersonation.mode === 'account' ? 'Exit account view' : 'Exit squad view'}</button>
           </div>}
-          {(user?.roles?.length ?? 0) > 1 && <label className="dashboard-workspace-switcher">
+          {user && (user.roles?.length ?? 0) > 1 && <label className="dashboard-workspace-switcher">
+            <span className="dashboard-workspace-switcher__prompt">You have access to multiple roles. Choose a workspace:</span>
             <span>Workspace</span>
-            <select value={workspaceRole} onChange={(event) => window.location.assign(`/dashboard?workspace=${event.target.value}`)}>
+            <select aria-label="Switch workspace role" value={workspaceRole || user.role} onChange={(event) => {
+              const role = event.target.value;
+              const params = new URLSearchParams(window.location.search);
+              params.set('workspace', role);
+              window.location.assign(`/dashboard?${params.toString()}`);
+            }}>
               {user?.roles?.map((role) => <option key={role} value={role}>{role === 'captain' ? 'Participant' : role.charAt(0).toUpperCase() + role.slice(1).replace('_', ' ')}</option>)}
             </select>
           </label>}

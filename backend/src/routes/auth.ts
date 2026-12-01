@@ -272,8 +272,22 @@ authRouter.get('/me', requireAuth(), async (c) => {
       const profile = await db.getProfile(user.id!);
       if (!profile) return c.json({ success: false, error: 'The selected account profile is unavailable.' }, 404);
       const participant = ['captain', 'participant'].includes(profile.role) ? await db.getParticipantForUser(user.id, profile.email).catch(() => null) : null;
+      const targetRoles: string[] = [profile.role];
+      const ambassadorRecord = await db.getAmbassadorForAuthUser(user.id).catch(() => null);
+      if (ambassadorRecord?.status === 'approved' && !targetRoles.includes('ambassador')) targetRoles.push('ambassador');
+      try {
+        for (const grant of await db.getRoleGrants(user.id)) {
+          if (!targetRoles.includes(grant)) targetRoles.push(grant);
+        }
+      } catch (error: unknown) {
+        const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+        if (code !== 'PGRST205' && code !== '42P01' && !(code === 'PGRST200' && /staff_role_grants/i.test(String((error as any)?.message || '')))) {
+          console.error('[AuthRoute] Impersonated staff role grants lookup failed', typeof code === 'string' ? code : '');
+          return c.json({ success: false, error: 'Unable to verify account access.' }, 503);
+        }
+      }
       return c.json({ success: true, user: {
-        id: user.id, email: profile.email || user.email, fullName: profile.full_name || user.fullName, role: profile.role, roles: [profile.role],
+        id: user.id, email: profile.email || user.email, fullName: profile.full_name || user.fullName, role: profile.role, roles: targetRoles,
         phone: participant?.phone || profile.phone || '', organization: participant?.organization || profile.organization || '',
         participantStatus: participant?.participant_status || 'student', college: participant?.college || '', collegeId: participant?.college_id || null,
         degree: participant?.degree || '', graduationYear: participant?.graduation_year || null, jobRole: participant?.job_role || '',
