@@ -7,6 +7,25 @@
 
 .spoc-main { container-type: inline-size; }
 
+/* Keep the institution workspace independent from the generic dashboard grid:
+   its navigation and content need a two-column desktop layout and a stacked
+   mobile layout. */
+.spoc-workspace {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.spoc-workspace > .spoc-sidebar {
+  flex: 0 0 250px;
+  min-width: 0;
+}
+
+.spoc-workspace > .spoc-main {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .spoc-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -43,6 +62,10 @@
 }
 
 @media (max-width: 960px) {
+  .spoc-workspace { flex-direction: column; gap: 14px; }
+  .spoc-workspace > .spoc-sidebar,
+  .spoc-workspace > .spoc-main { width: 100%; flex-basis: auto; }
+
   .spoc-shell .app-header-actions { gap: 8px; }
   .spoc-shell .spoc-helpdesk { display: inline-flex !important; padding-inline: 6px; }
 

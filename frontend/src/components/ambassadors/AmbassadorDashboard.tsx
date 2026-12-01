@@ -55,7 +55,7 @@ export default function AmbassadorDashboard({ token }: { token: string }) {
     <div className="ambassador-dashboard">
       <header className="ambassador-dashboard__header">
         <div className="dashboard-eyebrow">// CAMPUS AMBASSADOR</div>
-        <h1 className="dash-panel-title">Referral dashboard</h1>
+        <h1 className="dash-panel-title">Your referral dashboard</h1>
         <p className="dash-panel-copy">Track confirmed paid referrals and milestone progress.</p>
         <a href="/dashboard#profile">Manage your profile</a>
       </header>
