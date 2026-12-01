@@ -204,7 +204,7 @@ onboarderRouter.get('/payments/:teamId', async (c) => {
   c.header('Cache-Control', 'no-store');
   const team = await new DatabaseService(c.env).findPaymentCollection(c.req.param('teamId'));
   if (!team) return c.json({ success: false, error: 'No squad found for this team ID.' }, 404);
-  return c.json({ success: true, team: { id: team.id, publicId: team.public_id, teamName: team.team_name, captainName: team.captain_name, captainPhone: team.captain_phone, status: team.status, registrationPlan: team.registration_plan, originalPrice: team.original_price, amountPaid: team.amount_paid, payment: team.payments?.[0] || null } });
+  return c.json({ success: true, team: { id: team.id, publicId: team.public_id, teamName: team.team_name, captainName: team.captain_name, captainPhone: team.captain_phone, status: team.status, registrationPlan: team.registration_plan || team.registration_plan_id, originalPrice: team.original_price, amountPaid: team.amount_paid, payment: team.payments?.[0] || null } });
 });
 
 onboarderRouter.post('/visitors', async (c) => {

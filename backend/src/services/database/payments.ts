@@ -291,10 +291,12 @@ export class PaymentsService {
     const payment = {
       id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       ...record,
-      ...(matchedTeam?.spot_registration_surcharge == null ? {} : {
-        spot_registration_surcharge: matchedTeam.spot_registration_surcharge,
-        registration_plan: matchedTeam.registration_plan,
-      }),
+      ...(matchedTeam ? {
+        registration_plan: matchedTeam.registration_plan || matchedTeam.registration_plan_id || null,
+        original_amount: matchedTeam.original_price ?? params.amount,
+        discount_amount: matchedTeam.coupon_discount ?? 0,
+      } : {}),
+      ...(matchedTeam?.spot_registration_surcharge == null ? {} : { spot_registration_surcharge: matchedTeam.spot_registration_surcharge }),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -332,7 +334,7 @@ export class PaymentsService {
     const clean = query.trim();
     if (this.connection.isLive && this.connection.client) {
       let builder = this.connection.client.from('teams').select(
-        'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, original_price, coupon_discount, amount_paid, created_at, participants(id, name, email, phone, is_captain), payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method, collection_reference)'
+        'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, created_at, participants(id, name, email, phone, is_captain), payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method, collection_reference)'
       ).eq('edition_slug', editionSlug);
       if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clean)) builder = builder.eq('id', clean);
       else if (/^VAYU\d{2}-SQ-\d+$/i.test(clean)) builder = builder.ilike('public_id', clean);
@@ -408,7 +410,7 @@ export class PaymentsService {
     if (this.connection.isLive && this.connection.client) {
       const { data, error } = await this.connection.client
         .from('teams')
-        .select('id, public_id, team_name, captain_name, captain_phone, status, registration_plan, original_price, coupon_discount, amount_paid, payments(order_id, amount, status, provider, receipt, upgrade_for_plan, created_at)')
+        .select('id, public_id, team_name, captain_name, captain_phone, status, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, payments(order_id, amount, status, provider, receipt, upgrade_for_plan, created_at)')
         .eq(isPublicId ? 'public_id' : 'id', isPublicId ? id.toUpperCase() : id)
         .maybeSingle();
       if (error) throw new Error(error.message);
@@ -427,7 +429,8 @@ export class PaymentsService {
       captain_name: team.captain_name,
       captain_phone: team.captain_phone,
       status: team.status,
-      registration_plan: team.registration_plan,
+      registration_plan: team.registration_plan || team.registration_plan_id,
+      registration_plan_id: team.registration_plan_id,
       original_price: team.original_price,
       amount_paid: team.amount_paid,
       payments,

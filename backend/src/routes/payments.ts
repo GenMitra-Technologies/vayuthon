@@ -18,7 +18,7 @@ export async function dispatchConfirmationEmailSafe(env: any, db: DatabaseServic
         captainName: team.captain_name,
         referralCode: team.referral_code,
         fee,
-        plan: team.registration_plan || 'team_pass',
+        plan: team.registration_plan || team.registration_plan_id || 'team_pass',
       }).catch(() => console.warn('[Payments] Confirmation email delivery failed'));
       await reminderService.dispatchAmbassadorMilestones(team.id);
     }

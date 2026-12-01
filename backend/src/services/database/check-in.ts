@@ -73,7 +73,7 @@ export class CheckInService {
     this.connection.assertCanExecute();
     const cleanEmail = email.toLowerCase().trim();
     if (this.connection.isLive && this.connection.client) {
-      const select = 'id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams!inner(team_name,status,registration_plan)';
+      const select = 'id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams!inner(team_name,status,registration_plan,registration_plan_id)';
       if (userId) {
         const byUserId = await this.connection.client.from('participants').select(select).eq('user_id', userId)
           .neq('teams.status', 'cancelled')
@@ -96,7 +96,7 @@ export class CheckInService {
     if (!team) return null;
     return {
       ...participant,
-      teams: team ? { team_name: team.team_name, status: team.status, registration_plan: team.registration_plan } : null,
+      teams: team ? { team_name: team.team_name, status: team.status, registration_plan: team.registration_plan || team.registration_plan_id } : null,
     };
   }
 

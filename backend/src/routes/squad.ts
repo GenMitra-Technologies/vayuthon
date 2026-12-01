@@ -1,5 +1,5 @@
 import { dispatchConfirmationEmailSafe } from './payments.ts';
-import { getSpotRegistrationPlans } from '../../../shared/registration-plans.ts';
+import { getRegistrationPlan, getSpotRegistrationPlans } from '../../../shared/registration-plans.ts';
 import { areTeamEditsOpen, isEditWindowOpen } from '../utils/edit-windows.ts';
 import { accommodationAcknowledgments, accommodationCheckInDate, accommodationConsentVersion, isAccommodationArrivalWindow, outstationOnlyMessage } from '../../../shared/accommodation.ts';
 import { isAccommodationEligible } from '../services/database/accommodation.ts';
@@ -34,9 +34,9 @@ squadRouter.use('*', async (c, next) => {
 });
 
 const teamSelects = {
-  overview: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at, finalProgress:submissions(id), documentationProgress:project_documentation_submissions(id), memberProgress:participants(is_captain,confirmation_status)',
-  team: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain), payments(status,amount)',
-  payment: 'id, public_id, team_name, registration_plan, original_price, coupon_discount, amount_paid, status, table_number, captain_name, captain_email, captain_phone, captain_user_id, referral_code, payments(order_id, payment_id, invoice_number, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method)',
+  overview: 'id, public_id, team_name, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at, finalProgress:submissions(id), documentationProgress:project_documentation_submissions(id), memberProgress:participants(is_captain,confirmation_status)',
+  team: 'id, public_id, team_name, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain), payments(status,amount)',
+  payment: 'id, public_id, team_name, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, status, table_number, captain_name, captain_email, captain_phone, captain_user_id, referral_code, payments(order_id, payment_id, invoice_number, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method)',
   submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, submissions(*), documentationSubmission:project_documentation_submissions(*)',
 } as const;
 
@@ -96,7 +96,7 @@ function teamPayload(team: any, user: { id: string; email: string; impersonation
     publicId: team.public_id,
     teamName: team.team_name,
     teamEditsEnabled: areTeamEditsOpen(config),
-    plan: team.registration_plan || null,
+    plan: team.registration_plan || team.registration_plan_id || null,
     problemStatementTitle: team.problem_statement_title,
     solutionMedium: team.solution_medium,
     tableNumber: team.table_number || null,
@@ -112,7 +112,7 @@ function teamPayload(team: any, user: { id: string; email: string; impersonation
       paid,
       paidWithdrawalEnabled,
     },
-    registrationPlan: team.registration_plan || null,
+    registrationPlan: team.registration_plan || team.registration_plan_id || null,
     originalPrice: team.original_price ?? null,
     couponDiscount: team.coupon_discount ?? 0,
     amountPaid: team.amount_paid ?? payment?.amount ?? 0,
@@ -306,7 +306,7 @@ squadRouter.post('/payment/retry', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
   const team = await getUserSquad(db, user,
-    'id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, original_price, coupon_discount, amount_paid, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, created_at)'
+    'id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, created_at)'
   );
 
   if (!team) return c.json({ success: false, error: 'No squad registration was found for this account.' }, 404);
@@ -340,7 +340,9 @@ squadRouter.post('/payment/retry', async (c) => {
     if (config.public_checkout_enabled !== true || !enabledGateways.includes(requestedProvider)) {
       return c.json({ success: false, error: `${requestedProvider === 'razorpay' ? 'Razorpay' : 'Cashfree'} checkout is not currently enabled by event administration.` }, 403);
     }
-    const amount = Number(team.original_price || 0) - Number(team.coupon_discount || 0) - Number(team.amount_paid || 0);
+    const selectedPlan = getRegistrationPlan(team.registration_plan || team.registration_plan_id, config.registration_plans);
+    const originalPrice = Number(team.original_price ?? selectedPlan?.price ?? 0);
+    const amount = originalPrice - Number(team.coupon_discount || 0) - Number(team.amount_paid || 0);
     const amountSubunits = Math.round(amount * 100);
     if (!Number.isFinite(amount) || amount <= 0 || !Number.isSafeInteger(amountSubunits) || amountSubunits <= 0) {
       return c.json({ success: false, error: 'The stored payment amount is invalid. Contact event administration.' }, 409);
@@ -616,7 +618,7 @@ squadRouter.get('/checkin-pass', async (c) => {
         error: 'Your check-in pass will be available after payment is confirmed by the onboarding desk.',
       }, 403);
     }
-    const registrationPlan = (participant.teams as any)?.registration_plan || null;
+    const registrationPlan = (participant.teams as any)?.registration_plan || (participant.teams as any)?.registration_plan_id || null;
     const configuredItems = await db.getRedemptionItems(c.env.EDITION_SLUG || '2026');
     return c.json({
       success: true,
@@ -625,7 +627,7 @@ squadRouter.get('/checkin-pass', async (c) => {
         name: participant.name,
         checkedInAt: participant.checked_in_at,
         teamName: (participant.teams as any)?.team_name || null,
-        plan: (participant.teams as any)?.registration_plan || null,
+        plan: (participant.teams as any)?.registration_plan || (participant.teams as any)?.registration_plan_id || null,
         mealEntitlement: registrationPlan === 'team_pass_meals' ? configuredItems.filter((item: any) => item.category === 'meal').map((item: any) => item.key) : [],
       },
     });
@@ -1144,7 +1146,7 @@ squadRouter.get('/receipt', async (c) => {
 
   try {
     const [team, config] = await Promise.all([
-      getUserSquad(db, user, 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, status, table_number, created_at, participants(name, email, college, degree, graduation_year, is_captain), payments(order_id, invoice_number, payment_id, provider, amount, currency, status, verified_at, created_at, registration_plan, original_amount, discount_amount, spot_registration_surcharge, upgrade_for_plan, collection_method, collection_reference)'),
+      getUserSquad(db, user, 'id, public_id, team_name, registration_plan, registration_plan_id, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, status, table_number, created_at, participants(name, email, college, degree, graduation_year, is_captain), payments(order_id, invoice_number, payment_id, provider, amount, currency, status, verified_at, created_at, registration_plan, original_amount, discount_amount, spot_registration_surcharge, upgrade_for_plan, collection_method, collection_reference)'),
       db.getEventConfig(editionSlug).catch(() => null),
     ]);
 
@@ -1186,7 +1188,7 @@ squadRouter.get('/receipt', async (c) => {
         orderId: payment.order_id,
         transactionRef: (payment.provider === 'cash_on_site' ? payment.collection_reference : payment.payment_id) || payment.order_id,
         amount: Number(payment.amount),
-        plan: payment.registration_plan || null,
+        plan: payment.registration_plan || team.registration_plan || team.registration_plan_id || null,
         upgrade: Boolean(payment.upgrade_for_plan),
         spotRegistrationSurcharge: Number(payment.spot_registration_surcharge ?? 0),
         originalPrice: payment.original_amount ?? null,

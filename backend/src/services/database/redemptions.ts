@@ -90,7 +90,7 @@ export class RedemptionsService {
       // Find participant
       const { data: pData, error: pError } = await this.connection.client
         .from('participants')
-        .select('id, name, email, check_in_token, team_id, teams:team_id(id, team_name, status, registration_plan)')
+        .select('id, name, email, check_in_token, team_id, teams:team_id(id, team_name, status, registration_plan, registration_plan_id)')
         .or(`check_in_token.eq.${participantToken},id.eq.${participantToken}`)
         .single();
       if (pError || !pData) throw new Error('Invalid participant pass token.');
@@ -101,7 +101,7 @@ export class RedemptionsService {
       }
 
       // Check plan perks eligibility
-      const squadPlan = (pData.teams as any)?.registration_plan || 'team_pass';
+      const squadPlan = (pData.teams as any)?.registration_plan || (pData.teams as any)?.registration_plan_id || 'team_pass';
       if (Array.isArray(itemConfig.eligiblePlans) && itemConfig.eligiblePlans.length > 0) {
         const isEligible = itemConfig.eligiblePlans.includes('*') || itemConfig.eligiblePlans.includes('all') || itemConfig.eligiblePlans.includes(squadPlan);
         if (!isEligible) {
@@ -159,7 +159,7 @@ export class RedemptionsService {
     }
 
     // Check plan perks eligibility
-    const squadPlan = team.registration_plan || 'team_pass';
+    const squadPlan = team.registration_plan || team.registration_plan_id || 'team_pass';
     if (Array.isArray(itemConfig.eligiblePlans) && itemConfig.eligiblePlans.length > 0) {
       const isEligible = itemConfig.eligiblePlans.includes('*') || itemConfig.eligiblePlans.includes('all') || itemConfig.eligiblePlans.includes(squadPlan);
       if (!isEligible) {

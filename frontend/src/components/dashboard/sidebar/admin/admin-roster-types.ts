@@ -13,6 +13,7 @@ export interface SquadRegistration {
   teamName: string;
   tableNumber?: string | null;
   plan?: string | null;
+  originalPrice?: number;
   amountPaid?: number;
   problemStatement: string;
   medium: string;
@@ -29,6 +30,7 @@ export interface SquadRegistration {
     provider?: string;
     amount?: number;
     status?: string;
+    plan?: string | null;
   } | null;
   assignments?: Array<{
     id: string;

@@ -52,6 +52,13 @@ function getPendingUpgrade(payments?: { upgrade_for_plan?: string; status: strin
   return payment ? { balanceDue: payment.amount, paymentOrderId: payment.order_id } : null;
 }
 
+function getRecordedPlan(team: { registration_plan?: string | null; registration_plan_id?: string | null; payments?: Array<{ registration_plan?: string | null }> }) {
+  return team.registration_plan
+    || (['team_pass', 'team_pass_meals'].includes(team.registration_plan_id || '') ? team.registration_plan_id : null)
+    || team.payments?.find((payment) => payment.registration_plan)?.registration_plan
+    || null;
+}
+
 /**
  * List all registrations with participant breakdowns
  */
@@ -110,7 +117,11 @@ adminRosterRouter.get('/registrations', async (c) => {
       landingPath: t.landing_path || null,
       referredByCode: t.referred_by_code || null,
       referrerType: t.referrer_type || null,
-      plan: t.registration_plan || null,
+      // Older admin-created squads may have the selected plan on their
+      // payment row even when the team row was created before the plan RPC
+      // migration was applied. Prefer the team value, then recover from the
+      // newest payment carrying a plan.
+      plan: getRecordedPlan(t),
       originalPrice: t.original_price ?? null,
       amountPaid: t.amount_paid ?? t.payments?.find((payment: any) => payment.status === 'success')?.amount ?? 0,
       couponDiscount: t.coupon_discount ?? 0,
@@ -131,7 +142,7 @@ adminRosterRouter.get('/registrations', async (c) => {
           provider: t.payments[0].provider,
           amount: t.payments[0].amount,
           status: t.payments[0].status,
-          plan: t.payments[0].registration_plan || t.registration_plan || null,
+          plan: getRecordedPlan(t),
         }
         : null,
       assignments: (t.team_staff_assignments || []).map((assignment: any) => ({

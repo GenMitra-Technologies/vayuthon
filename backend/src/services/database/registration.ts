@@ -161,6 +161,11 @@ export class RegistrationService {
     attribution?: Record<string, unknown>;
   }) {
     this.connection.assertCanExecute();
+    const isSpotRegistration = params.isSpotRegistration && !params.isAdminRegistration;
+    if (isSpotRegistration && (!params.plan || !params.spotPrices)) {
+      throw new Error('Spot registration needs a selected plan and current pricing. Refresh the registration form and try again.');
+    }
+    params.plan ||= 'team_pass';
 
     // Pre-resolve or auto-create pending college records for any unlisted/custom colleges
     for (const p of params.participants) {
@@ -179,10 +184,8 @@ export class RegistrationService {
     }
 
     if (this.connection.isLive && this.connection.client) {
-      const isSpotRegistration = params.isSpotRegistration && !params.isAdminRegistration;
       const functionName = params.spotPrices ? 'create_priced_spot_team' : params.isAdminRegistration
         ? 'create_admin_team_with_participants'
-        : isSpotRegistration ? 'create_spot_team_with_participants'
         : params.hardwareDetails?.trim() ? 'create_team_with_hardware' : 'create_team_with_participants';
       const registration = {
         p_edition_slug: params.editionSlug,
@@ -203,7 +206,13 @@ export class RegistrationService {
         p_registration_plan: params.plan,
         p_team_pass_price: params.spotPrices.teamPass,
         p_meals_price: params.spotPrices.meals,
-      } : isSpotRegistration ? registration : {
+      } : params.isAdminRegistration ? {
+        ...registration,
+        p_registration_plan_id: params.plan || 'team_pass',
+        p_original_fee: params.originalPrice ?? params.fee,
+        p_discount_amount: params.couponDiscount ?? 0,
+        p_coupon_reservation_id: params.couponReservationId ?? null,
+      } : {
         ...registration,
         p_registration_plan_id: params.plan || 'team_pass',
         p_original_fee: params.originalPrice ?? params.fee,
@@ -380,6 +389,7 @@ export class RegistrationService {
       edition_slug: params.editionSlug,
       team_name: params.teamName.trim(),
       registration_plan: params.plan || null,
+      registration_plan_id: params.plan || 'team_pass',
       original_price: params.originalPrice ?? params.fee,
       spot_registration_surcharge: params.spotPrices?.surcharge,
       spot_team_pass_price: params.spotPrices?.teamPass,
