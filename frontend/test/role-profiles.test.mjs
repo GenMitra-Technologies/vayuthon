@@ -26,13 +26,14 @@ test('Role-tailored profile pages cover every role without forcing builder-only 
   assert.ok(profile.includes('{isBuilder && ('), 'Future plans and privacy links remain scoped to builders');
 
   const app = read('src/components/DashboardApp.tsx');
-  assert.ok(read('src/components/dashboard/dashboard-routing.ts').includes("ambassador: ['profile']"), 'DashboardApp permits ambassadors on #profile');
+  assert.ok(read('src/components/dashboard/dashboard-routing.ts').includes("ambassador: ['profile', 'ambassador', 'ambassadorMilestones']"), 'DashboardApp permits ambassadors on #profile, referrals, and milestones');
   assert.ok(app.includes("localStorage.setItem('vayuthon_user', JSON.stringify({ ...next, role: primaryRoleRef.current ?? next.role }));"), 'DashboardApp persists profile updates to localStorage and syncs header');
 
   const layout = read('src/layouts/DashboardLayout.astro');
   assert.ok(layout.includes('dashDropdownProfileBtn'), 'DashboardLayout exposes My Profile in mobile dropdown across roles');
 
-  const ambassadorDash = read('src/components/ambassadors/AmbassadorDashboard.tsx');
-  assert.ok(ambassadorDash.includes('/dashboard#profile'), 'AmbassadorDashboard links to /dashboard#profile');
+  const sidebar = read('src/components/dashboard/DashboardSidebar.tsx');
+  const ambassadorNavigation = sidebar.split('/* Ambassador workspace */')[1]?.split('/* Admin Direct Navigation Menu')[0] || '';
+  assert.ok(ambassadorNavigation.includes("renderSectionBtn('ambassador', 'Referral dashboard'") && ambassadorNavigation.includes('profileNavBtn'), 'Ambassador navigation includes the referral dashboard and My Profile');
 });
 
