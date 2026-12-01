@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#fafafc" />
+  <meta name="description" content="VAYUTHON 2026 is a 24-hour open innovation hackathon at Chalapathi University, Guntur, on 19–20 December." />
+  <title>VAYUTHON 2026 — Build what the world needs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./main.js" defer></script>
+</head>
+<body>
+  <div class="intro-screen" id="intro-screen" aria-label="VAYUTHON introduction">
+    <button class="intro-skip" id="skip-intro">Skip intro <span>↗</span></button>
+    <div class="intro-grain"></div>
+    <div class="intro-content">
+      <span class="intro-kicker">GENMITRA PRESENTS · OPEN INNOVATION</span>
+      <div class="intro-orb"><div class="intro-orb-core">V<span>//</span></div><i class="intro-ring ring-a"></i><i class="intro-ring ring-b"></i><i class="intro-ring ring-c"></i><b class="intro-orb-dot"></b></div>
+      <div class="intro-title">VAYUTHON <span>2026</span></div>
+      <p>Every big thing starts as a question.</p>
+      <div class="intro-prompt"><span>19—20 DECEMBER · GUNTUR, INDIA</span><span class="intro-cursor">_</span></div>
+    </div>
+    <div class="intro-footer"><span>INITIALIZING OPEN BUILD SYSTEM</span><span class="intro-loader"><i></i></span><span id="intro-percent">00%</span></div>
+  </div>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="announcement"><span class="pulse"></span> VAYUTHON 2026 · REGISTRATION OPEN <span class="announcement-divider">/</span> <a href="#register">Find your place at the build →</a></div>
+  <header class="site-header">
+    <a class="wordmark" href="#top" aria-label="VAYUTHON home"><span class="slashes">//</span><span>VAYUTHON<small>OPEN INNOVATION</small></span><b>26</b></a>
+    <button class="menu-toggle" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span><span class="sr-only">Toggle navigation</span></button>
+    <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
+      <a href="#build">The build</a><a href="#journey">24 hours</a><a href="#prizes">Prizes</a><a href="#details">Details</a>
+      <a class="nav-cta" href="#register">Register your squad <span>↗</span></a>
+    </nav>
+    <button class="theme-cord" id="theme-cord" aria-label="Switch to dark mode" title="Pull the cord to switch light and dark"><span class="cord-line"></span><span class="cord-knob"><i></i></span><span class="sr-only">Pull the cord or press Enter to switch between light and dark</span></button>
+  </header>
+
+  <main id="main">
+    <section class="hero paper-grid" id="top">
+      <div class="hero-copy">
+        <div class="eyebrow"><span>19—20 DECEMBER 2026</span><i></i><span>GUNTUR, INDIA</span></div>
+        <h1>Build what<br />the world <em>needs.</em></h1>
+        <p class="hero-deck">24 hours. Any problem. Your solution.</p>
+        <p class="hero-intro">A student-powered open innovation hackathon. Bring a question that matters to you and leave with something real.</p>
+        <div class="hero-actions"><a class="button button-orange" href="#register">Register your squad <span>↗</span></a><a class="text-link" href="#journey">Explore the journey <span>↓</span></a></div>
+        <div class="hero-facts"><div><span class="mono">01 / WHEN</span><strong>19–20 Dec <small>2026</small></strong></div><div><span class="mono">02 / WHERE</span><strong>Chalapathi <small>University</small></strong></div><div><span class="mono">03 / FORMAT</span><strong>24 hours <small>in-person</small></strong></div></div>
+      </div>
+      <div class="hero-art" aria-label="Illustrated prototype workbench with a glowing orange cube">
+        <div class="art-label art-label-top">FIG. 01 — THE OPEN WORKBENCH</div>
+        <div class="art-coordinate">16°18' N<br />80°27' E</div>
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="art-sun"></div>
+        <div class="workbench">
+          <div class="bench-top"></div><div class="bench-leg leg-left"></div><div class="bench-leg leg-right"></div>
+          <div class="laptop"><div class="laptop-screen"><span>&lt;/&gt;</span><i>build();</i></div><div class="laptop-base"></div></div>
+          <div class="chip-board"><span></span><span></span><span></span><i></i></div>
+          <div class="cube"><i></i><b></b><span></span></div>
+          <div class="lamp"><i></i><b></b><span></span></div>
+          <div class="timer"><div class="timer-ring"><strong>24</strong><small>HOURS</small></div><span>IDEA → DEMO</span></div>
+        </div>
+        <div class="art-caption"><span class="mono">YOUR IDEA, IN MOTION</span><span>01—24 HRS</span></div>
+        <div class="art-code"><span>01</span> imagine()<br /><span>02</span> prototype()<br /><span>03</span> demo()</div>
+        <div class="art-stamp">OPEN<br />BY<br />DESIGN</div>
+      </div>
+      <div class="hero-bottomline"><span>NO ASSIGNED PROBLEM STATEMENTS</span><span>SOFTWARE / HARDWARE / HYBRID</span><a href="#build">Scroll to explore <b>↓</b></a></div>
+    </section>
+
+    <section class="orbit-section" id="orbit" aria-labelledby="orbit-title">
+      <div class="orbit-heading"><span class="mono">THE VAYUTHON EXPERIENCE · 01—04</span><span class="orbit-scroll-hint">SCROLL OR SWIPE TO EXPLORE <b>↓</b></span></div>
+      <div class="orbit-frame">
+        <div class="orbit-visual"><div class="orbit-visual-grid"></div><div class="orbit-visual-ring ring-one"></div><div class="orbit-visual-ring ring-two"></div><div class="orbit-visual-ring ring-three"></div><div class="orbit-visual-center"><span class="orbit-glow"></span><b id="orbit-symbol">?</b></div><span class="orbit-coordinate">16°18' N<br />80°27' E</span><span class="orbit-label orbit-label-a" id="orbit-label-a">FIND A QUESTION</span><span class="orbit-label orbit-label-b" id="orbit-label-b">MAKE IT REAL</span><span class="orbit-caption">OPEN INNOVATION<br />EST. 2026</span></div>
+        <div class="orbit-copy"><div class="orbit-count"><span id="orbit-current">01</span><i></i><span>04</span></div><span class="orbit-category" id="orbit-category">THE INVITATION</span><h2 id="orbit-title">A question can<br />change <em>everything.</em></h2><p id="orbit-description">Somewhere between “what if?” and “why not?”, a new idea takes shape. This is where your VAYUTHON story begins.</p><a class="orbit-link" id="orbit-link" href="#build">Explore open innovation <span>↗</span></a><div class="orbit-controls"><div class="orbit-dots" role="tablist" aria-label="Choose a VAYUTHON chapter"><button class="is-active" aria-label="Chapter 1: The invitation" aria-selected="true" role="tab"></button><button aria-label="Chapter 2: The build" aria-selected="false" role="tab"></button><button aria-label="Chapter 3: The night" aria-selected="false" role="tab"></button><button aria-label="Chapter 4: The reveal" aria-selected="false" role="tab"></button></div><div class="orbit-arrows"><button id="orbit-prev" aria-label="Previous chapter">←</button><button id="orbit-next" aria-label="Next chapter">→</button></div></div></div>
+      </div>
+      <div class="orbit-bottom"><span>SCROLL TO MOVE THROUGH THE STORY</span><span class="orbit-progress"><i id="orbit-progress"></i></span><span id="orbit-next-hint">02 — THE BUILD</span></div>
+    </section>
+
+    <section class="manifesto section-pad" id="build">
+      <div class="section-kicker"><span>01 — OPEN BY DESIGN</span><span class="kicker-line"></span><span>THE BUILD</span></div>
+      <div class="manifesto-grid">
+        <div><h2>No assigned problem.<br />Just the one <em>you care about.</em></h2><p class="body-large">The best ideas don’t wait for a prompt. Pick a real challenge, choose your tools, and build a working response with your squad.</p><a class="underlined-link" href="#register">Bring your idea to VAYUTHON <span>↗</span></a></div>
+        <div class="manifesto-note"><span class="note-symbol">↗</span><p>Open innovation means the problem is yours to find. The format is yours to choose. The work is yours to show.</p><span class="mono">NO TRACK QUOTAS · NO FIXED THEMES</span></div>
+      </div>
+      <div class="medium-grid">
+        <article class="medium-card medium-software"><div class="medium-top"><span class="mono">/01 — DIGITAL</span><span>↗</span></div><div class="medium-illustration illustration-software"><div class="browser-window"><div class="browser-dots">● ● ●</div><div class="code-mark">&lt; / &gt;</div><div class="browser-lines"><i></i><i></i><i></i></div></div><span class="illustration-plus">+</span></div><h3>Software</h3><p>Apps, platforms, AI, data, tools and anything you can run.</p><div class="card-bottom"><span>WEB · AI · CLOUD · MOBILE</span><span>01</span></div></article>
+        <article class="medium-card medium-hardware"><div class="medium-top"><span class="mono">/02 — PHYSICAL</span><span>↗</span></div><div class="medium-illustration illustration-hardware"><div class="board"><b></b><i></i><span></span><em></em></div><div class="circuit circuit-a"></div><div class="circuit circuit-b"></div></div><h3>Hardware</h3><p>Devices, electronics, robotics, sensors and prototypes you can touch.</p><div class="card-bottom"><span>IOT · ROBOTICS · EMBEDDED</span><span>02</span></div></article>
+        <article class="medium-card medium-hybrid"><div class="medium-top"><span class="mono">/03 — CONNECTED</span><span>↗</span></div><div class="medium-illustration illustration-hybrid"><div class="layer layer-back">DEVICE</div><div class="layer layer-front">CODE</div><div class="connection-dot">✳</div></div><h3>Hybrid</h3><p>Connect physical things to software, data, and the people who need them.</p><div class="card-bottom"><span>PHYSICAL × DIGITAL</span><span>03</span></div></article>
+      </div>
+    </section>
+
+    <section class="journey-section section-pad" id="journey">
+      <div class="section-kicker"><span>02 — THE SPRINT</span><span class="kicker-line"></span><span>24 HOURS</span></div>
+      <div class="journey-heading"><h2>From “what if”<br />to <em>watch this.</em></h2><p>One continuous build. A room full of curious people. A stage to show what you made.</p></div>
+      <div class="timeline"><div class="timeline-track"><span></span><span></span><span></span><span></span></div>
+        <article class="timeline-item"><span class="step-no">01</span><span class="step-time">BEFORE THE START</span><h3>Find your question</h3><p>Bring a real problem, an early idea, or just the urge to make something useful.</p><span class="step-icon">⌕</span></article>
+        <article class="timeline-item"><span class="step-no">02</span><span class="step-time">19 DEC · 9 AM</span><h3>Make it real</h3><p>Form a squad of up to five. Get to work with mentors, Wi-Fi, power, and a full day ahead.</p><span class="step-icon">⌘</span></article>
+        <article class="timeline-item"><span class="step-no">03</span><span class="step-time">THROUGH THE NIGHT</span><h3>Keep iterating</h3><p>Test the idea, adapt the plan, and make a working prototype. Take a breather at the campfire.</p><span class="step-icon">↻</span></article>
+        <article class="timeline-item"><span class="step-no">04</span><span class="step-time">20 DEC · FINALE</span><h3>Show the world</h3><p>Demo your work live. Share what you learned. Celebrate every team that built something new.</p><span class="step-icon">↗</span></article>
+      </div>
+      <div class="journey-note"><span class="mono">A NOTE FOR FIRST-TIMERS</span><p>You don’t need a polished idea to begin. You need a team, a question, and the willingness to try.</p><a href="#faq">First hackathon? Start here <span>↗</span></a></div>
+    </section>
+
+    <section class="prize-section section-pad" id="prizes">
+      <div class="section-kicker"><span>03 — RECOGNITION</span><span class="kicker-line"></span><span>THE PRIZE</span></div>
+      <div class="prize-layout"><div class="prize-copy"><div class="eyebrow"><span>FOR THE BUILDERS</span><i></i><span>VAYUTHON 2026</span></div><h2>Make it matter.<br /><em>Take it further.</em></h2><p>Great work deserves a real next step. Top teams receive cash awards, internship opportunities, and investor connections for ideas with room to grow.</p><a href="/prizes/" class="button button-dark">Explore prizes <span>↗</span></a><span class="prize-footnote">Special prizes revealed at the venue.</span></div><div class="prize-art"><div class="medal-orbit"></div><div class="medal"><span>V</span><b>2026</b></div><div class="prize-sticker">BUILD<br />BOLDLY<br /><span>✳</span></div><span class="mono prize-art-label">RECOGNITION IS ONLY THE BEGINNING</span></div></div>
+    </section>
+
+    <section class="up-next section-pad" id="details">
+      <div class="section-kicker"><span>04 — MAKE A PLAN</span><span class="kicker-line"></span><span>EVENT DETAILS</span></div>
+      <div class="up-next-heading"><h2>Good to <em>know.</em></h2><p>Everything you need to get from “I’m in” to “see you there.”</p></div>
+      <div class="details-grid">
+        <article class="event-card"><div class="event-card-top"><span class="mono">THE MAIN EVENT</span><span class="event-status"><i></i> REGISTRATION OPEN</span></div><div class="calendar-block"><span>DEC</span><strong>19<span>—20</span></strong><small>2026 · 9 AM START</small></div><h3>VAYUTHON 2026</h3><p>24-Hour Open Innovation Hackathon</p><div class="event-card-facts"><span><b>⌖</b> Chalapathi University, Mothadaka</span><span><b>◷</b> 19 Dec 9 AM → 20 Dec 9 AM</span><span><b>⌘</b> Solo or squad up to 5</span></div><a href="/schedule/" class="underlined-link">View the event schedule <span>↗</span></a></article>
+        <article class="pass-card"><div class="pass-card-top"><span class="mono">PICK YOUR PASS</span><span>01—02</span></div><h3>One team.<br />One simple pass.</h3><p>Same price whether you come solo or as a full squad.</p><div class="pass-option"><div><b>Team Pass</b><small>Venue · Wi-Fi · power · mentors · swag</small><small>Meals available at venue stalls</small></div><strong>₹499<small>/ team</small></strong></div><div class="pass-option pass-featured"><span class="best-badge">MEALS INCLUDED</span><div><b>Team Pass + Meals</b><small>Everything above + lunch & dinner on 19 Dec</small></div><strong>₹1,199<small>/ team</small></strong></div><a href="#register" class="underlined-link">Compare passes & register <span>↗</span></a></article>
+      </div>
+      <div class="quick-details"><a href="/venue/"><span class="quick-icon">⌖</span><span><small>GETTING THERE</small><b>Chalapathi University</b><em>Mothadaka, Guntur</em></span><span class="quick-arrow">↗</span></a><a href="/accommodation/"><span class="quick-icon">⌂</span><span><small>STAYING OVER</small><b>Outstation accommodation</b><em>Request through your dashboard</em></span><span class="quick-arrow">↗</span></a><a href="/what-to-bring/"><span class="quick-icon">＋</span><span><small>PACK SMART</small><b>Bring your builder kit</b><em>Checklist for the overnight sprint</em></span><span class="quick-arrow">↗</span></a></div>
+    </section>
+
+    <section class="faq-section section-pad" id="faq">
+      <div class="section-kicker"><span>05 — STILL CURIOUS?</span><span class="kicker-line"></span><span>QUICK ANSWERS</span></div>
+      <div class="faq-layout"><div><h2>A few things<br />you might <em>wonder.</em></h2><p>More answers are waiting in the full FAQ.</p><a class="underlined-link" href="/faq/">Visit all FAQs <span>↗</span></a></div><div class="faq-list">
+        <details><summary>Do I need to come with a project idea? <span>＋</span></summary><p>No. Bring a problem you care about, an early idea, or curiosity. You’ll shape the project during the event.</p></details>
+        <details><summary>Can I participate solo? <span>＋</span></summary><p>Yes. Register solo or as a squad of up to five members.</p></details>
+        <details><summary>Are themes or tracks assigned? <span>＋</span></summary><p>No. VAYUTHON is open innovation. You choose the problem and the medium—software, hardware, or a hybrid build.</p></details>
+        <details><summary>What if this is my first hackathon? <span>＋</span></summary><p>You’re welcome here. The event is for curious builders at different stages, and mentors will be available during the sprint.</p></details>
+      </div></div>
+    </section>
+
+    <section class="final-cta" id="register"><div class="cta-grid"></div><div class="cta-content"><span class="mono">19–20 DECEMBER 2026 · GUNTUR</span><h2>Your question<br />is a <em>good place to start.</em></h2><p>Bring your curiosity. Bring your squad. Let’s see what you can make in 24 hours.</p><a class="button button-orange button-large" href="/dashboard?action=register">Register your squad <span>↗</span></a><span class="cta-note">Solo builders welcome · Squads of up to 5</span></div><div class="cta-mark">V<br /><span>//</span></div><div class="cta-orbit"></div></section>
+  </main>
+  <footer class="site-footer"><a class="wordmark footer-wordmark" href="#top"><span class="slashes">//</span><span>VAYUTHON<small>OPEN INNOVATION</small></span><b>26</b></a><p>Made for builders. Open to every idea.</p><div class="footer-links"><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="https://www.instagram.com/vayuthon/" target="_blank" rel="noreferrer">Instagram ↗</a><button class="replay-intro" id="replay-intro">Experience intro again ↻</button></div><span class="copyright">© 2026 VAYUTHON · GENMITRA INNOVATIONS LLP</span></footer>
+  <a class="mobile-register" href="/dashboard?action=register">Register your squad <span>↗</span></a>
+</body>
+</html>
