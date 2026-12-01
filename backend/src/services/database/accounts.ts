@@ -769,7 +769,7 @@ export class AccountsService {
       return data === true;
     }
     const profile = mockStorage.profiles.find((item) => item.id === profileId);
-    if (!profile || ['admin', 'super_admin'].includes(String(profile.role)) || (granted && profile.role === role)) return false;
+    if (!profile || (granted && profile.role === role)) return false;
     const grants = mockStorage.staffRoleGrants.get(profileId) ?? new Set<AdditionalStaffRole>();
     if (grants.has(role) === granted) return true;
     if (granted) grants.add(role);

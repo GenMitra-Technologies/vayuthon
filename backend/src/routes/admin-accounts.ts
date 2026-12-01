@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { isAdditionalStaffRole } from '../../../shared/staff-roles.ts';
+import { isAdditionalRole } from '../../../shared/staff-roles.ts';
 import { requireAuth } from '../middleware/auth.ts';
 import { DatabaseService } from '../services/supabase.ts';
 
@@ -55,35 +55,43 @@ adminAccountsRouter.get('/users', requireAuth(['super_admin']), async (c) => {
   });
 });
 
-adminAccountsRouter.get('/staff-role-grants', async (c) => {
+const roleGrantAuth = requireAuth(['admin', 'super_admin']);
+const getRoleGrants = async (c: any) => {
   const email = c.req.query('email')?.trim().toLowerCase();
   if (!email || !email.includes('@') || email.length > 254) {
     return c.json({ success: false, error: 'Enter the account email address.' }, 400);
   }
   const db = new DatabaseService(c.env);
   const account = await db.findStaffRoleAccount(email);
-  if (!account || account.role === 'admin' || account.role === 'super_admin') {
+  if (!account) {
     return c.json({ success: false, error: 'No eligible account found.' }, 404);
   }
-  const roles = await db.getStaffRoleGrants(account.id);
+  const roles = await db.getRoleGrants(account.id);
   c.header('Cache-Control', 'no-store');
   return c.json({ success: true, account: {
     id: account.id, email: account.email, fullName: account.full_name, primaryRole: account.role, grants: roles,
   } });
-});
+};
+adminAccountsRouter.get('/role-grants', roleGrantAuth, getRoleGrants);
+adminAccountsRouter.get('/staff-role-grants', roleGrantAuth, getRoleGrants); // Legacy endpoint alias.
 
-adminAccountsRouter.patch('/staff-role-grants', async (c) => {
+const updateRoleGrant = async (c: any) => {
   const body = await c.req.json().catch(() => null);
   if (typeof body?.profileId !== 'string' || !/^[a-z0-9_-]{1,64}$/i.test(body.profileId)
-    || !isAdditionalStaffRole(body.role) || typeof body.granted !== 'boolean') {
-    return c.json({ success: false, error: 'Choose an account and a supported staff role.' }, 400);
+    || !isAdditionalRole(body.role) || typeof body.granted !== 'boolean') {
+    return c.json({ success: false, error: 'Choose an account and a supported role.' }, 400);
+  }
+  if (['admin', 'super_admin'].includes(body.role) && c.get('role') !== 'super_admin') {
+    return c.json({ success: false, error: 'Only a super administrator can grant administrative roles.' }, 403);
   }
   const db = new DatabaseService(c.env);
-  if (!await db.setStaffRoleGrant(body.profileId, body.role, body.granted, c.get('user').id)) {
+  if (!await db.setRoleGrant(body.profileId, body.role, body.granted, c.get('user').id)) {
     return c.json({ success: false, error: 'That role grant cannot be changed for this account.' }, 409);
   }
   return c.json({ success: true });
-});
+};
+adminAccountsRouter.patch('/role-grants', roleGrantAuth, updateRoleGrant);
+adminAccountsRouter.patch('/staff-role-grants', roleGrantAuth, updateRoleGrant); // Legacy endpoint alias.
 
 /**
  * Promote or update a user's role

@@ -6,7 +6,7 @@ import { UpdateMentorTicketSchema } from '../types/index.ts';
 export const mentorRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 // Mentor endpoints accessible by mentor, coordinator, and admin roles
-mentorRouter.use('*', requireAuth(['mentor', 'coordinator', 'admin', 'super_admin']));
+mentorRouter.use('*', requireAuth(['mentor', 'coordinator', 'admin', 'super_admin'], { allowStaffGrants: true }));
 
 /**
  * List all squads with problem statement and deliverables for mentor guidance

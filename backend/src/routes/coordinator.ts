@@ -3,7 +3,7 @@ import { requireAuth } from '../middleware/auth.ts';
 import { DatabaseService } from '../services/supabase.ts';
 
 export const coordinatorRouter = new Hono<{ Bindings: Record<string, string> }>();
-coordinatorRouter.use('*', requireAuth(['coordinator', 'admin', 'super_admin']));
+coordinatorRouter.use('*', requireAuth(['coordinator', 'admin', 'super_admin'], { allowStaffGrants: true }));
 
 async function hasCapability(c: any, capability: 'operations' | 'content') {
   const role = c.get('user').role;

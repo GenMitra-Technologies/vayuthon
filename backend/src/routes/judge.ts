@@ -7,7 +7,7 @@ import { SubmitEvaluationInputSchema, DeliberationVoteSchema } from '../types/in
 export const judgeRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 // All judge endpoints require 'judge', 'admin', or 'super_admin' role
-judgeRouter.use('*', requireAuth(['judge', 'admin', 'super_admin']));
+judgeRouter.use('*', requireAuth(['judge', 'admin', 'super_admin'], { allowStaffGrants: true }));
 
 const judgeReportNotes = z.object({
   strengths: z.string().trim().min(1).max(700),
@@ -20,7 +20,7 @@ const judgeReportCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('submit'), teamId: z.uuid(), revision: z.number().int().nonnegative(), notes: judgeReportNotes }),
 ]);
 
-judgeRouter.use('/project-reports', requireAuth(['judge']));
+judgeRouter.use('/project-reports', requireAuth(['judge'], { allowStaffGrants: true }));
 
 judgeRouter.get('/project-reports', async (c) => {
   c.header('Cache-Control', 'private, no-store');

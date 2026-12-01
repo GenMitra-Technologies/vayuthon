@@ -141,7 +141,7 @@ memberConsentRouter.post("/self", requireAuth(), async (c) => {
 });
 memberConsentRouter.get(
   "/desk/members",
-  requireAuth(["onboarder", "coordinator", "admin", "super_admin"]),
+  requireAuth(["onboarder", "coordinator", "admin", "super_admin"], { allowStaffGrants: true }),
   async (c) => {
     const members = (
       await new DatabaseService(c.env)
@@ -160,7 +160,7 @@ memberConsentRouter.get(
 );
 memberConsentRouter.post(
   "/desk/:id",
-  requireAuth(["onboarder", "coordinator", "admin", "super_admin"]),
+  requireAuth(["onboarder", "coordinator", "admin", "super_admin"], { allowStaffGrants: true }),
   async (c) => {
     const parsed = RequiredConsentSchema.safeParse(
       (await c.req.json().catch(() => null))?.consents,
@@ -192,7 +192,7 @@ memberConsentRouter.post(
 );
 memberConsentRouter.post(
   "/desk/:id/parent-approval",
-  requireAuth(["onboarder", "coordinator", "admin", "super_admin"]),
+  requireAuth(["onboarder", "coordinator", "admin", "super_admin"], { allowStaffGrants: true }),
   async (c) => {
     const body: any = await c.req.json().catch(() => null);
     if (!body) return c.json({ success: false, error: "Invalid payload" }, 400);
@@ -218,7 +218,7 @@ memberConsentRouter.post(
 
 memberConsentRouter.post(
   "/desk/:id/guardian-verify",
-  requireAuth(["onboarder", "coordinator", "admin", "super_admin"]),
+  requireAuth(["onboarder", "coordinator", "admin", "super_admin"], { allowStaffGrants: true }),
   async (c) => {
     const body: any = await c.req.json().catch(() => null);
     if (!body || !["aadhaar-card", "passport", "driving-licence", "voter-id", "signed-form"].includes(body.idType)) {
@@ -254,7 +254,7 @@ memberConsentRouter.post(
 
 memberConsentRouter.post(
   "/desk/:id/no-photo",
-  requireAuth(["onboarder", "coordinator", "admin", "super_admin"]),
+  requireAuth(["onboarder", "coordinator", "admin", "super_admin"], { allowStaffGrants: true }),
   async (c) => {
     const db = new DatabaseService(c.env);
     const edition = c.env.EDITION_SLUG || "2026";
@@ -277,7 +277,7 @@ memberConsentRouter.post(
 
 memberConsentRouter.post(
   "/desk/:id/reveal-phone",
-  requireAuth(["onboarder", "coordinator", "admin", "super_admin"]),
+  requireAuth(["onboarder", "coordinator", "admin", "super_admin"], { allowStaffGrants: true }),
   async (c) => {
     const body: any = await c.req.json().catch(() => null);
     if (!body?.callId) return c.json({ success: false, error: "callId is required" }, 400);

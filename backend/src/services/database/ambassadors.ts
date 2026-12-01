@@ -35,7 +35,7 @@ export class AmbassadorsService {
     | 'getAmbassadorMilestoneEvents'
     | 'getEventConfig'
     | 'getProfile'
-    | 'getStaffRoleGrants'
+    | 'getRoleGrants'
     | 'getQualifiedReferrals'
     | 'getReferralSquadProgress'
     | 'getTeamForUser'
@@ -274,7 +274,7 @@ export class AmbassadorsService {
     const profile = await this.db.getProfile(authUserId);
     const hasBaseRole = Boolean(profile?.role && profile.role !== 'ambassador');
     const team = profile?.email ? await this.db.getTeamForUser(authUserId, profile.email, 'id').catch(() => null) : null;
-    const hasOtherRole = hasBaseRole || Boolean(team) || (await this.db.getStaffRoleGrants(authUserId)).length > 0;
+    const hasOtherRole = hasBaseRole || Boolean(team) || (await this.db.getRoleGrants(authUserId)).length > 0;
     const previouslyBannedByAmbassador = (ambassador as any).auth_access_banned_by_ambassador === true;
 
     if (this.connection.isLive && this.connection.client) {

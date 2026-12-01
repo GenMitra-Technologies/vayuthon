@@ -399,8 +399,15 @@ export default function DashboardApp() {
       const preferenceKey = `vayuthon_workspace:${account.id}`;
       const roles = account.roles ?? [account.role];
       const bareDashboard = !window.location.hash && !window.location.search;
-      const candidate = requestedWorkspace || (bareDashboard ? localStorage.getItem(preferenceKey) : null);
-      const selectedRole = roles.find((role) => role === candidate) ?? account.role;
+      const savedWorkspace = bareDashboard ? localStorage.getItem(preferenceKey) : null;
+      const candidate = requestedWorkspace
+        || (bareDashboard && !roles.includes('ambassador') ? savedWorkspace : null);
+      // An approved ambassador who already has a builder account keeps both
+      // roles. On a fresh, unqualified dashboard visit, open the newly granted
+      // ambassador workspace; explicit workspace URLs and saved preferences
+      // still take precedence.
+      const selectedRole = roles.find((role) => role === candidate)
+        ?? (bareDashboard && roles.includes('ambassador') ? 'ambassador' : account.role);
       const openAmbassador = selectedRole === 'ambassador' && roles.includes('ambassador')
         && (requestedWorkspace === 'ambassador' || bareDashboard);
       const confirmedUser = { ...account, role: selectedRole };

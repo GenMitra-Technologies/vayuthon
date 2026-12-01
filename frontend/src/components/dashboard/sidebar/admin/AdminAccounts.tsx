@@ -391,7 +391,7 @@ function AccountDirectory({
             setOpenUserRoleMenu(null);
           }}><span>Login Account</span><span aria-hidden="true">›</span></button>
         )}
-        {token && adminUsers.some((user) => user.id === openUserRoleMenu && user.email && !['admin', 'super_admin'].includes(user.role)) && (
+        {token && adminUsers.some((user) => user.id === openUserRoleMenu && user.email) && (
           <button type="button" role="menuitem" onClick={() => {
             const user = adminUsers.find((candidate) => candidate.id === openUserRoleMenu);
             if (user) {
@@ -399,7 +399,7 @@ function AccountDirectory({
               setStaffGrantTarget({ id: user.id, email: user.email });
             }
             setOpenUserRoleMenu(null);
-          }}><span>Additional staff access</span><span aria-hidden="true">›</span></button>
+          }}><span>Manage additional roles</span><span aria-hidden="true">›</span></button>
         )}
       </div>,
       document.body,

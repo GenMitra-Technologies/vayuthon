@@ -377,10 +377,10 @@ authRouter.get('/me', requireAuth(), async (c) => {
   const profileComplete = requiredProfileFields.every(Boolean);
   const ambassadorRecord = await db.getAmbassadorForAuthUser(user.id).catch(() => null);
 
-  const roles: string[] = user.role === 'ambassador' ? [] : [user.role];
+  const roles: string[] = [user.role];
   if (ambassadorRecord?.status === 'approved') roles.push('ambassador');
   try {
-    for (const grant of await db.getStaffRoleGrants(user.id)) {
+    for (const grant of await db.getRoleGrants(user.id)) {
       if (!roles.includes(grant)) roles.push(grant);
     }
   } catch (error: unknown) {

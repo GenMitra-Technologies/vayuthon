@@ -25,7 +25,7 @@ declare module 'hono' {
  * 1. Supabase Auth JWT / Mock Session tokens
  * 2. Static ADMIN_API_TOKEN (for automated CI/CD and break-glass admin ops)
  */
-export function requireAuth(allowedRoles?: AppRole[], { allowStaffGrants = false } = {}) {
+export function requireAuth(allowedRoles?: AppRole[], { allowStaffGrants = true } = {}) {
   return async (c: Context<{ Bindings: Record<string, string> }>, next: Next) => {
     const token = readSessionBearer(c);
     if (!token) {
@@ -83,7 +83,7 @@ export function requireAuth(allowedRoles?: AppRole[], { allowStaffGrants = false
         let authorizedRole = allowedRoles.includes(user.role) ? user.role : undefined;
         if (!authorizedRole && allowStaffGrants) {
           try {
-            const grants = await db.getStaffRoleGrants(user.id);
+            const grants = await db.getRoleGrants(user.id);
             authorizedRole = grants.find((role) => allowedRoles.includes(role));
           } catch {
             return c.json({ success: false, error: 'Unable to verify staff access.' }, 503);

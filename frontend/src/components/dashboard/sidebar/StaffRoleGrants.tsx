@@ -1,7 +1,7 @@
 import DashboardLoader from '../DashboardLoader';
 import ActionDialog from '../ActionDialog';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ADDITIONAL_STAFF_ROLES, type AdditionalStaffRole } from '../../../../../shared/staff-roles';
+import { ADDITIONAL_ROLES, type AdditionalRole } from '../../../../../shared/staff-roles';
 import { resolveApiBase } from '../../../utils/api-base';
 
 interface StaffAccount {
@@ -9,10 +9,14 @@ interface StaffAccount {
   email: string;
   fullName: string;
   primaryRole: string;
-  grants: AdditionalStaffRole[];
+  grants: AdditionalRole[];
 }
 
-const roleLabels = { volunteer: 'Volunteer', helpdesk: 'Helpdesk' };
+const roleLabels: Record<AdditionalRole, string> = {
+  super_admin: 'Super Admin', admin: 'Admin', judge: 'Judge', mentor: 'Mentor',
+  captain: 'Captain', participant: 'Participant', volunteer: 'Volunteer',
+  onboarder: 'Onboarder', helpdesk: 'Helpdesk', coordinator: 'Coordinator', ambassador: 'Ambassador',
+};
 
 export default function StaffRoleGrants({ token, target, onClose }: {
   token: string;
@@ -27,7 +31,7 @@ export default function StaffRoleGrants({ token, target, onClose }: {
   const [busy, setBusy] = useState(Boolean(target));
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const endpoint = `${resolveApiBase()}/api/admin/staff-role-grants`;
+  const endpoint = `${resolveApiBase()}/api/admin/role-grants`;
   const headers = { Authorization: `Bearer ${token}` };
 
   const loadAccount = useCallback(async (address: string, signal?: AbortSignal) => {
@@ -66,7 +70,7 @@ export default function StaffRoleGrants({ token, target, onClose }: {
     }
   };
 
-  const changeGrant = async (role: AdditionalStaffRole, granted: boolean) => {
+  const changeGrant = async (role: AdditionalRole, granted: boolean) => {
     if (!account) return;
     setBusy(true);
     setNotice('');
@@ -104,13 +108,13 @@ export default function StaffRoleGrants({ token, target, onClose }: {
 
   const controls = (
     <>
-      {busy && !account && <DashboardLoader compact>Loading staff access…</DashboardLoader>}
+      {busy && !account && <DashboardLoader compact>Loading roles…</DashboardLoader>}
       {account && (
         <div className="helpdesk-message">
           <strong>{account.fullName} ({account.email})</strong>
           <p>Primary role · {account.primaryRole}</p>
           <div className="helpdesk-actions">
-            {ADDITIONAL_STAFF_ROLES.map((role) => {
+            {ADDITIONAL_ROLES.map((role) => {
               const assigned = account.grants.includes(role);
               if (!assigned && role === account.primaryRole) return null;
               return (
@@ -130,15 +134,15 @@ export default function StaffRoleGrants({ token, target, onClose }: {
 
   if (target) {
     return (
-      <ActionDialog title="Additional staff access" maxWidth="440px" onClose={() => onClose?.()}>
+      <ActionDialog title="Additional role access" maxWidth="440px" onClose={() => onClose?.()}>
         {controls}
       </ActionDialog>
     );
   }
 
   return (
-    <section className="dash-card" aria-labelledby="staff-account-lookup-title">
-      <h2 id="staff-account-lookup-title">Find a user</h2>
+    <section className="dash-card" aria-labelledby="role-account-lookup-title">
+      <h2 id="role-account-lookup-title">Manage additional roles</h2>
       {lookup}
       {busy && <p role="status">Finding account…</p>}
       {error && <p role="alert">{error}</p>}
@@ -169,7 +173,7 @@ export default function StaffRoleGrants({ token, target, onClose }: {
                   actionsTrigger.current?.focus();
                   setActionsOpen(false);
                   setGrantTarget(account);
-                }}>Additional staff access</button>
+                }}>Manage additional roles</button>
               </div>
             )}
           </div>

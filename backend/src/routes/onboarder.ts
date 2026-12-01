@@ -11,7 +11,7 @@ export const onboarderRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 // Onboarders provision captain access and confirm cash they physically receive.
 // Coordinators and administrators can oversee and support desk operations.
-onboarderRouter.use('*', requireAuth(['onboarder', 'coordinator', 'admin', 'super_admin']));
+onboarderRouter.use('*', requireAuth(['onboarder', 'coordinator', 'admin', 'super_admin'], { allowStaffGrants: true }));
 
 onboarderRouter.get('/config', async (c) => {
   const db = new DatabaseService(c.env);

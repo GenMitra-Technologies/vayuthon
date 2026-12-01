@@ -1,6 +1,6 @@
 import { WorkflowEmailService } from './database/workflow-emails.ts';
 import { AccommodationService } from './database/accommodation.ts';
-import type { AdditionalStaffRole } from '../../../shared/staff-roles.ts';
+import type { AdditionalRole, AdditionalStaffRole } from '../../../shared/staff-roles.ts';
 import type { PaymentCapture } from './payment-capture.ts';
 import type { AdminRegistrationView } from './admin-roster.ts';
 import type { ConsentEvent } from './consent.ts';
@@ -566,11 +566,19 @@ export class DatabaseService {
     return this.accountsService.getStaffRoleGrants(profileId);
   }
 
+  async getRoleGrants(profileId: string) {
+    return this.accountsService.getStaffRoleGrants(profileId);
+  }
+
   async findStaffRoleAccount(email: string) {
     return this.accountsService.findStaffRoleAccount(email);
   }
 
   async setStaffRoleGrant(profileId: string, role: AdditionalStaffRole, granted: boolean, actorId: string) {
+    return this.accountsService.setStaffRoleGrant(profileId, role, granted, actorId);
+  }
+
+  async setRoleGrant(profileId: string, role: AdditionalRole, granted: boolean, actorId: string) {
     return this.accountsService.setStaffRoleGrant(profileId, role, granted, actorId);
   }
 
