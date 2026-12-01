@@ -48,12 +48,35 @@ export default function DashboardSidebar({
 
   useEffect(() => {
     const navigation = navigationRef.current;
-    const active = navigation?.querySelector<HTMLElement>('.dashboard-nav-btn.active');
-    if (!navigation || !active || navigation.scrollWidth <= navigation.clientWidth) return;
-    const strip = navigation.getBoundingClientRect();
-    const item = active.getBoundingClientRect();
-    if (item.left < strip.left) navigation.scrollLeft += item.left - strip.left - 4;
-    if (item.right > strip.right) navigation.scrollLeft += item.right - strip.right + 4;
+    if (!navigation) return;
+
+    let frame = 0;
+    const revealActive = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const active = navigation.querySelector<HTMLElement>('.dashboard-nav-btn.active');
+        if (!active || navigation.scrollWidth <= navigation.clientWidth) return;
+        const strip = navigation.getBoundingClientRect();
+        const item = active.getBoundingClientRect();
+        if (item.left < strip.left) navigation.scrollLeft += item.left - strip.left - 4;
+        else if (item.right > strip.right) navigation.scrollLeft += item.right - strip.right + 4;
+      });
+    };
+
+    // Route hydration and responsive/font layout can finish after the first
+    // effect. Recheck after size or active-item changes so deep links always
+    // open with their selected navigation item visible.
+    const resizeObserver = new ResizeObserver(revealActive);
+    const mutationObserver = new MutationObserver(revealActive);
+    resizeObserver.observe(navigation);
+    mutationObserver.observe(navigation, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    revealActive();
+
+    return () => {
+      cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
+    };
   }, [currentSection, adminSubView, user?.role]);
 
   const handleSelect = (section: DashboardSection) => {
