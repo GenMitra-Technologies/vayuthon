@@ -62,10 +62,8 @@ export default function DashboardSidebar({
         if (!active || navigation.scrollWidth <= navigation.clientWidth) return;
         const strip = navigation.getBoundingClientRect();
         const item = active.getBoundingClientRect();
-        if (item.left < strip.left || item.right > strip.right) {
-          const direction = item.left < strip.left ? -1 : 1;
-          navigation.scrollBy({ left: direction * Math.max(0, Math.min(item.width, direction < 0 ? strip.left - item.left : item.right - strip.right)) });
-        }
+        if (item.left < strip.left) navigation.scrollLeft -= strip.left - item.left;
+        else if (item.right > strip.right) navigation.scrollLeft += item.right - strip.right;
       });
     };
 
