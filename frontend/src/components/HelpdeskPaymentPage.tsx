@@ -59,7 +59,7 @@ export default function HelpdeskPaymentPage() {
   };
 
   const formatAmount = (amount: unknown, currency = 'INR') => new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(amount || 0));
-  return <main className="helpdesk-payment-page"><section className="helpdesk-payment-card"><div className="helpdesk-payment-brand"><span className="helpdesk-brand-mark">V</span><span>VAYUTHON <small>SECURE PAYMENT</small></span></div>
+  return <main className="helpdesk-payment-page"><section className="helpdesk-payment-card">
     {loading ? <div className="helpdesk-payment-state"><span className="helpdesk-spinner"/><p>Checking secure payment request…</p></div> : error && !link ? <div className="helpdesk-payment-state"><h1>Payment link unavailable</h1><p>{error}</p></div> : link?.status === 'paid' ? <div className="helpdesk-payment-state paid"><span className="helpdesk-payment-check">✓</span><h1>Payment confirmed</h1><p>{link.teamName}’s registration payment has been verified.</p></div> : link ? <>
       <p className="helpdesk-payment-eyebrow">SQUAD REGISTRATION</p><h1>Complete your payment</h1><p className="helpdesk-payment-team">{link.teamName}</p>
       <div className="helpdesk-payment-total"><span>Amount due</span><strong>{formatAmount(link.amount, link.currency)}</strong></div>

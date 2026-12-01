@@ -56,7 +56,13 @@ helpdeskRouter.post('/payment-links', staffOnly, async (c) => {
       : [];
     if (!gateways.length) return c.json({ success: false, error: 'Online checkout is not currently enabled.' }, 403);
 
-    const activeAttempt = payments.find((payment: any) => ['created', 'processing'].includes(payment.status));
+    const activeAttempt = payments.find((payment: any) => {
+      if (!['created', 'processing'].includes(payment.status)) return false;
+      // Links created while local payment simulation was enabled are not valid
+      // provider orders. Do not keep recycling them after simulation is turned off.
+      return !String(payment.order_id || '').startsWith('cf_sim_')
+        && !String(payment.order_id || '').startsWith('order_sim_');
+    });
     let provider: 'razorpay' | 'cashfree';
     let orderId: string;
     let amount: number;
@@ -89,6 +95,9 @@ helpdeskRouter.post('/payment-links', staffOnly, async (c) => {
         amount, amountSubunits, currency,
         customer: { name: team.captain_name, email: team.captain_email, phone: team.captain_phone },
       });
+      if (provider === 'cashfree' && (!order.paymentSessionId || order.paymentSessionId.startsWith('session_sim_') || order.orderId.startsWith('cf_sim_'))) {
+        return c.json({ success: false, error: 'Cashfree did not return a valid checkout session. Confirm local payment simulation is disabled and create a new payment link.' }, 503);
+      }
       orderId = order.orderId;
       amount = Number(order.amountSubunits) / 100;
       currency = String(order.currency || currency).toUpperCase();
@@ -123,6 +132,10 @@ helpdeskRouter.get('/payment-links/:token', async (c) => {
     if (!payment || !team || payment.team_id !== team.id) return c.json({ success: false, error: 'The payment request could not be found.' }, 404);
     if (payment.status === 'success' || ['confirmed', 'checked_in'].includes(team.status)) return c.json({ success: true, status: 'paid', teamName: team.team_name });
     if (!['created', 'processing'].includes(payment.status) || !['razorpay', 'cashfree'].includes(payment.provider)) return c.json({ success: false, error: 'This payment request is no longer active.' }, 410);
+
+    if (payment.provider === 'cashfree' && (payment.order_id.startsWith('cf_sim_') || payment.order_id.startsWith('order_sim_'))) {
+      return c.json({ success: false, error: 'This payment link was created in local simulation and cannot be paid. Ask helpdesk to create a new link.' }, 410);
+    }
 
     const payments = new PaymentService(c.env);
     let checkout: any;

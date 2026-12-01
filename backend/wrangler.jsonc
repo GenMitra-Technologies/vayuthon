@@ -35,7 +35,7 @@
   "vars": {
     "EDITION_SLUG": "2026",
     "ENVIRONMENT": "development",
-    "ALLOW_SIMULATED_PAYMENTS": "true",
+    "ALLOW_SIMULATED_PAYMENTS": "false",
     "PUBLIC_SITE_URL": "http://localhost:4321",
     "API_BASE_URL": "http://localhost:8787"
   },
