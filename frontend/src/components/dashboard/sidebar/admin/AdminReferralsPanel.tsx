@@ -918,7 +918,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
                           </td>
                           <td style={{ padding: '10px 12px' }}>
                             {amb.referral_code ? (
-                              <code style={{ background: '#F1F5F9', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
+                              <code style={{ background: '#F1F5F9', padding: '2px 6px', borderRadius: '4px', fontWeight: 700, whiteSpace: 'nowrap' }}>
                                 {amb.referral_code}
                               </code>
                             ) : (
@@ -931,7 +931,7 @@ export default function AdminReferralsPanel({ apiBase, token }: AdminReferralsPa
                             </span>
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                            <div style={{ display: 'inline-flex', gap: '6px' }}>
+                            <div style={{ display: 'inline-flex', gap: '6px', whiteSpace: 'nowrap' }}>
                               {amb.status === 'pending' && (
                                 <>
                                   <button
