@@ -92,21 +92,6 @@ function AccountDirectory({
     roleCounts[role] = (roleCounts[role] || 0) + 1;
   });
 
-  // Filter users
-  const filteredUsers = adminUsers.filter((u) => {
-    const q = searchUser.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      (u.fullName || '').toLowerCase().includes(q) ||
-      (u.email || '').toLowerCase().includes(q) ||
-      (u.role || '').toLowerCase().includes(q) ||
-      (u.organization || '').toLowerCase().includes(q);
-
-    const matchesRole = roleFilter === 'all' || (u.role || '').toLowerCase() === roleFilter;
-
-    return matchesSearch && matchesRole;
-  });
-
   const teamsByUserEmail = new Map<string, SquadRegistration>();
   adminRegistrations.forEach((team) => {
     (team.participants || []).forEach((participant: any) => {
@@ -114,6 +99,25 @@ function AccountDirectory({
     });
     if (team.captain?.email) teamsByUserEmail.set(team.captain.email.toLowerCase(), team);
   });
+
+  // Filter users by identity, contact, organization, or their registered squad.
+  const filteredUsers = adminUsers.filter((u) => {
+    const q = searchUser.toLowerCase().trim();
+    const team = u.email ? teamsByUserEmail.get(u.email.toLowerCase()) : undefined;
+    const matchesSearch =
+      !q ||
+      (u.fullName || '').toLowerCase().includes(q) ||
+      (u.email || '').toLowerCase().includes(q) ||
+      String(u.phone || '').toLowerCase().includes(q) ||
+      (u.role || '').toLowerCase().includes(q) ||
+      (u.organization || '').toLowerCase().includes(q) ||
+      (team?.teamName || '').toLowerCase().includes(q);
+
+    const matchesRole = roleFilter === 'all' || (u.role || '').toLowerCase() === roleFilter;
+
+    return matchesSearch && matchesRole;
+  });
+
   const userGroups = new Map<string, { key: string; title?: string; team: SquadRegistration | null; users: any[] }>();
   filteredUsers.forEach((u) => {
     const role = (u.role || 'participant').toLowerCase();
@@ -202,7 +206,7 @@ function AccountDirectory({
           <div style={{ display: 'flex', flex: '1 1 300px' }}>
             <input
               type="text"
-              placeholder="Search users by name, email, role, or college..."
+              placeholder="Search by name, email, phone, team, role, or college..."
               value={searchUser}
               onChange={(e) => setSearchUser(e.target.value)}
               style={{
