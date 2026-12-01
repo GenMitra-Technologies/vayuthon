@@ -54,12 +54,18 @@ export default function DashboardSidebar({
     const revealActive = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const active = navigation.querySelector<HTMLElement>('.dashboard-nav-btn.active');
-        if (!active || navigation.scrollWidth <= navigation.clientWidth) return;
-        const strip = navigation.getBoundingClientRect();
-        const item = active.getBoundingClientRect();
-        if (item.left < strip.left) navigation.scrollLeft += item.left - strip.left - 4;
-        else if (item.right > strip.right) navigation.scrollLeft += item.right - strip.right + 4;
+        const reveal = () => {
+          const active = navigation.querySelector<HTMLElement>('.dashboard-nav-btn.active');
+          if (!active || navigation.scrollWidth <= navigation.clientWidth) return;
+          const strip = navigation.getBoundingClientRect();
+          const item = active.getBoundingClientRect();
+          if (item.left < strip.left) navigation.scrollLeft += item.left - strip.left - 4;
+          else if (item.right > strip.right) navigation.scrollLeft += item.right - strip.right + 4;
+        };
+        reveal();
+        // Hash-driven dashboard sections may render after the first layout
+        // frame. Recheck once more after React commits the selected tab.
+        frame = requestAnimationFrame(reveal);
       });
     };
 
