@@ -1741,10 +1741,10 @@ test('Admin can grant and revoke Volunteer and Helpdesk independently with an au
   const auth = (user) => ({ Authorization: `Bearer mock-jwt-${user.id}` });
   const request = (path, user = staff) => app.request(path, { headers: auth(user) }, mockEnv);
   const grantsPath = '/api/admin/staff-role-grants';
-  const change = (role, granted, actor = admin, subject = staff) => app.request(grantsPath, {
+  const change = (role, granted, actor = admin, subject = staff) => worker.request(grantsPath, {
     method: 'PATCH', headers: { ...auth(actor), 'Content-Type': 'application/json' },
     body: JSON.stringify({ profileId: subject.id, role, granted }),
-  }, mockEnv);
+  }, { ...mockEnv, ENVIRONMENT: 'test' });
 
   assert.equal((await request(`${grantsPath}?email=${encodeURIComponent(staff.email)}`)).status, 403);
   const lookup = await request(`${grantsPath}?email=${encodeURIComponent(staff.email)}`, admin);
@@ -1797,7 +1797,12 @@ test('Worker keeps CORS and primary dashboard access when the grants table is mi
   t.mock.method(DatabaseService.prototype, 'getStaffRoleGrants', async () => {
     throw { code, message: 'Database request failed' };
   });
-  const session = () => worker.request('/api/auth/me', { headers }, mockEnv);
+  t.mock.method(DatabaseService.prototype, 'getRoleGrants', async () => {
+    throw { code, message: 'Database request failed' };
+  });
+  const session = () => worker.request('/api/auth/me', { headers }, {
+    ...mockEnv, ENVIRONMENT: 'production', ALLOWED_ORIGINS: origin,
+  });
 
   for (code of ['PGRST205', '42P01']) {
     const response = await session();

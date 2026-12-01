@@ -1,19 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import app from '../src/index.ts';
+import worker from '../src/index.ts';
 import { DatabaseService } from '../src/services/supabase.ts';
 
 test('badge desk grants arrivals staff initial assignment and reserves corrections for supervisors', async t => {
   const person = '00000000-0000-4000-8000-000000000001';
   const env = { SUPABASE_URL: 'https://database.test', SUPABASE_SERVICE_ROLE_KEY: 'test-key' };
   t.mock.method(DatabaseService.prototype, 'getUserByToken', async role => ({ id: role, fullName: role, role }));
-  t.mock.method(DatabaseService.prototype, 'getStaffRoleGrants', async () => []);
+  // The live-looking test URL makes DatabaseService use its live path. Model
+  // the staged migration state explicitly so primary roles remain checkable.
+  t.mock.method(DatabaseService.prototype, 'getStaffRoleGrants', async () => {
+    throw { code: 'PGRST205', message: 'staff_role_grants table is not available' };
+  });
+  t.mock.method(DatabaseService.prototype, 'getRoleGrants', async () => {
+    throw { code: 'PGRST205', message: 'staff_role_grants table is not available' };
+  });
   const rpc = t.mock.method(globalThis, 'fetch', async () => Response.json(true));
-  const change = (role, body) => app.request('/api/event-badges/1/change', {
+  const envForRequest = { ...env, ENVIRONMENT: 'test', USE_MOCK_STORAGE: 'true' };
+  const change = (role, body) => worker.request('/api/event-badges/1/change', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(role ? { Authorization: `Bearer ${role}` } : {}) },
     body: JSON.stringify(body),
-  }, env);
+  }, envForRequest);
 
   assert.equal((await change(null, {})).status, 401);
   for (const role of ['participant', 'judge', 'helpdesk']) {
@@ -27,7 +35,7 @@ test('badge desk grants arrivals staff initial assignment and reserves correctio
   assert.equal(rpc.mock.callCount(), 0);
   for (const role of ['volunteer', 'onboarder', 'coordinator']) {
     assert.equal((await change(role, { action: 'assign', expected: null, participant: person })).status, 200);
-    assert.equal((await app.request('/api/admin/badges', { headers: { Authorization: `Bearer ${role}` } }, env)).status, 403);
+    assert.equal((await worker.request('/api/admin/badges', { headers: { Authorization: `Bearer ${role}` } }, envForRequest)).status, 403);
   }
   assert.equal((await change('coordinator', { action: 'assign', expected: person, participant: person })).status, 200);
   assert.equal((await change('coordinator', { action: 'void', expected: person })).status, 200);
@@ -59,7 +67,7 @@ test('badge design stores duplex options and accepts embedded raster logos only'
     artwork: { front: { source: raster, mode: 'template', ...badgeBackgroundRect.template } },
     logos: [{ kind: 'sponsor', side: 'back', name: 'Sponsor', source: raster, x: 10, y: 5, width: 25, height: 10 }],
   };
-  const save = value => app.request('/api/admin/badges/design', {
+  const save = value => worker.request('/api/admin/badges/design', {
     method: 'PUT', headers: { Authorization: 'Bearer admin', 'Content-Type': 'application/json' }, body: JSON.stringify(value),
   }, env);
   assert.equal((await save(layout)).status, 200);

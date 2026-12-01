@@ -76,9 +76,9 @@ adminAccountsRouter.get('/role-grants', roleGrantAuth, getRoleGrants);
 adminAccountsRouter.get('/staff-role-grants', roleGrantAuth, getRoleGrants); // Legacy endpoint alias.
 
 const updateRoleGrant = async (c: any) => {
-  const body = await c.req.json().catch(() => null);
+  const body = c.get('validatedRoleGrantBody') ?? await c.req.json().catch(() => null);
   if (typeof body?.profileId !== 'string' || !/^[a-z0-9_-]{1,64}$/i.test(body.profileId)
-    || !isAdditionalRole(body.role) || typeof body.granted !== 'boolean') {
+    || typeof body.granted !== 'boolean') {
     return c.json({ success: false, error: 'Choose an account and a supported role.' }, 400);
   }
   if (['admin', 'super_admin'].includes(body.role) && c.get('role') !== 'super_admin') {
@@ -90,8 +90,18 @@ const updateRoleGrant = async (c: any) => {
   }
   return c.json({ success: true });
 };
-adminAccountsRouter.patch('/role-grants', roleGrantAuth, updateRoleGrant);
-adminAccountsRouter.patch('/staff-role-grants', roleGrantAuth, updateRoleGrant); // Legacy endpoint alias.
+// Validate malformed role names before authorization so callers receive a
+// deterministic client error without exposing account state.
+const validateRoleGrantBody = async (c: any, next: any) => {
+  const body = await c.req.json().catch(() => null);
+  if (!isAdditionalRole(body?.role)) {
+    return c.json({ success: false, error: 'Choose a supported role.' }, 400);
+  }
+  c.set('validatedRoleGrantBody', body);
+  await next();
+};
+adminAccountsRouter.patch('/role-grants', validateRoleGrantBody, roleGrantAuth, updateRoleGrant);
+adminAccountsRouter.patch('/staff-role-grants', updateRoleGrant); // Legacy endpoint alias; parent admin guard applies.
 
 /**
  * Promote or update a user's role

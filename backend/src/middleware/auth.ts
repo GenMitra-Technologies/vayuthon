@@ -85,8 +85,12 @@ export function requireAuth(allowedRoles?: AppRole[], { allowStaffGrants = true 
           try {
             const grants = await db.getRoleGrants(user.id);
             authorizedRole = grants.find((role) => allowedRoles.includes(role));
-          } catch {
-            return c.json({ success: false, error: 'Unable to verify staff access.' }, 503);
+          } catch (error: any) {
+            // During a staged rollout the grants table may not exist yet. The
+            // primary role remains authoritative until that migration lands.
+            if (error?.code !== 'PGRST205' && error?.code !== '42P01') {
+              return c.json({ success: false, error: 'Unable to verify staff access.' }, 503);
+            }
           }
         }
         if (!authorizedRole) {

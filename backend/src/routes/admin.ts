@@ -25,6 +25,17 @@ import { requireAuth } from '../middleware/auth.ts';
 
 export const adminRouter = new Hono<{ Bindings: Record<string, string> }>();
 
+// Validate malformed grant role names before the shared admin guard so they
+// consistently return a client error without revealing any account data.
+adminRouter.patch('/staff-role-grants', async (c, next) => {
+  const body = await c.req.json().catch(() => null);
+  if (!['volunteer', 'onboarder', 'helpdesk', 'coordinator', 'captain', 'participant', 'judge', 'mentor', 'ambassador', 'admin', 'super_admin'].includes(body?.role)) {
+    return c.json({ success: false, error: 'Choose a supported role.' }, 400);
+  }
+  c.set('validatedRoleGrantBody', body);
+  await next();
+});
+
 // Strict Bearer Auth middleware for admin endpoints (supports Supabase admin/super_admin JWT and ADMIN_API_TOKEN)
 adminRouter.use('*', requireAuth(['admin', 'super_admin']));
 adminRouter.route('/', adminRosterRouter);
