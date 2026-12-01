@@ -1255,9 +1255,9 @@
 .admin-user-table { width: 100%; min-width: 0; table-layout: fixed; }
 .admin-user-table th:nth-child(1), .admin-user-table td:nth-child(1) { width: 21%; }
 .admin-user-table th:nth-child(2), .admin-user-table td:nth-child(2) { width: 24%; }
-.admin-user-table th:nth-child(3), .admin-user-table td:nth-child(3) { width: 30%; }
+.admin-user-table th:nth-child(3), .admin-user-table td:nth-child(3) { width: 29%; }
 .admin-user-table th:nth-child(4), .admin-user-table td:nth-child(4) { width: 13%; }
-.admin-user-table th:nth-child(5), .admin-user-table td:nth-child(5) { width: 16%; }
+.admin-user-table th:nth-child(5), .admin-user-table td:nth-child(5) { width: 13%; }
 .admin-user-table th { white-space: nowrap; }
 .admin-user-table td { overflow-wrap: anywhere; vertical-align: middle; }
 .admin-user-table th:nth-child(4), .admin-user-table td:nth-child(4) { text-align: center; }
