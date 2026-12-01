@@ -10,7 +10,7 @@ test('database capacity guard counts confirmed and checked-in, ignores pending, 
  try{
  run(`CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb DEFAULT '{}',raw_app_meta_data jsonb DEFAULT '{}',created_at timestamptz DEFAULT now());CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT NULL::uuid$$;CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql AS $$SELECT '{}'::jsonb$$;CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$SELECT 'service_role'::text$$;`);
  for(const file of readdirSync(new URL('../../supabase/migrations/',import.meta.url)).sort())run(readFileSync(new URL(`../../supabase/migrations/${file}`,import.meta.url),'utf8'));
- const insert=(name,status='pending_payment')=>`INSERT INTO public.teams(edition_slug,team_name,problem_statement_title,captain_name,captain_email,captain_phone,status)VALUES('2026','${name}','Useful project','Captain','${name}@example.test','9876543210','${status}');`;
+ const insert=(name,status='pending_payment')=>`INSERT INTO public.teams(edition_slug,team_name,problem_statement_title,captain_name,captain_email,captain_phone,status,registration_plan)VALUES('2026','${name}','Useful project','Captain','${name}@example.test','9876543210','${status}','team_pass');`;
  run(`UPDATE public.event_config SET squad_registration_limit=1 WHERE edition_slug='2026';`);
  run(insert('pending-a')+insert('pending-b'));
  run(`UPDATE teams SET status='confirmed' WHERE team_name='pending-a';`);

@@ -1,6 +1,6 @@
--- Older public registration RPCs write registration_plan_id but omit the
--- newer registration_plan and price columns. Keep both representations in
--- sync at the database boundary so all RPC paths are safe.
+-- Older public registration RPCs may omit the newer registration_plan and
+-- price columns. Keep both representations in sync at the database boundary
+-- and give legacy callers the edition's active default plan.
 CREATE OR REPLACE FUNCTION public.sync_team_registration_plan_metadata()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -14,6 +14,18 @@ BEGIN
   v_plan_id := CASE
     WHEN NEW.registration_plan IN ('team_pass', 'team_pass_meals') THEN NEW.registration_plan
     WHEN NEW.registration_plan_id IN ('team_pass', 'team_pass_meals') THEN NEW.registration_plan_id
+    WHEN NEW.registration_plan IS NULL AND NEW.registration_plan_id = 'standard' THEN 'team_pass'
+    WHEN NEW.registration_plan IS NULL AND NEW.registration_plan_id = 'food' THEN 'team_pass_meals'
+    WHEN NEW.registration_plan IS NULL AND NEW.registration_plan_id IS NULL THEN (
+      SELECT plan->>'id'
+      FROM public.event_config AS ec,
+           LATERAL pg_catalog.jsonb_array_elements(ec.registration_plans) AS plan
+      WHERE ec.edition_slug = NEW.edition_slug
+        AND plan->>'id' IN ('team_pass', 'team_pass_meals')
+        AND coalesce(plan->>'active', 'true') = 'true'
+      ORDER BY CASE plan->>'id' WHEN 'team_pass' THEN 0 ELSE 1 END
+      LIMIT 1
+    )
     ELSE NULL
   END;
 

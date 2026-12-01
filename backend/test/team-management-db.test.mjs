@@ -45,7 +45,7 @@ test("captain management: ownership, handover acceptance, transfers, history, pa
       [dest, c2, 1],
     ])
       run(
-        `INSERT INTO teams(id,edition_slug,team_name,problem_statement_title,solution_medium,captain_name,captain_email,captain_phone,captain_user_id,status)VALUES('${id}','2026','Management ${n}','Original project','software','Captain ${n}','manage${n}@example.test','9876543210','${captain}','confirmed');INSERT INTO payments(team_id,edition_slug,provider,order_id,amount,amount_subunits,currency,receipt,status)VALUES('${id}','2026','razorpay','manage-order-${n}',999,99900,'INR','receipt-${n}','success');`,
+        `INSERT INTO teams(id,edition_slug,team_name,problem_statement_title,solution_medium,captain_name,captain_email,captain_phone,captain_user_id,status,registration_plan)VALUES('${id}','2026','Management ${n}','Original project','software','Captain ${n}','manage${n}@example.test','9876543210','${captain}','confirmed','team_pass');INSERT INTO payments(team_id,edition_slug,provider,order_id,amount,amount_subunits,currency,receipt,status)VALUES('${id}','2026','razorpay','manage-order-${n}',999,99900,'INR','receipt-${n}','success');`,
       );
     const ids = {};
     for (const [i, user] of [c1, c2, m1, m2].entries()) {

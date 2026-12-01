@@ -57,7 +57,7 @@ test("team codes: real migration replay, access control, approval, consent, paym
       [team2, other, 1],
     ])
       run(
-        `INSERT INTO teams(id,edition_slug,team_name,problem_statement_title,captain_name,captain_email,captain_phone,captain_user_id,status) VALUES('${id}','2026','Join ${n}','Useful project','Captain','join${n}@example.test','9876543210','${owner}','confirmed'); INSERT INTO participants(team_id,edition_slug,name,email,phone,college,degree,graduation_year,is_captain,user_id,confirmation_status) VALUES('${id}','2026','Captain','join${n}@example.test','9876543210','Test College','BTech',2026,true,'${owner}','confirmed');`,
+        `INSERT INTO teams(id,edition_slug,team_name,problem_statement_title,captain_name,captain_email,captain_phone,captain_user_id,status,registration_plan) VALUES('${id}','2026','Join ${n}','Useful project','Captain','join${n}@example.test','9876543210','${owner}','confirmed','team_pass'); INSERT INTO participants(team_id,edition_slug,name,email,phone,college,degree,graduation_year,is_captain,user_id,confirmation_status) VALUES('${id}','2026','Captain','join${n}@example.test','9876543210','Test College','BTech',2026,true,'${owner}','confirmed');`,
       );
     // Legacy captain email ownership without a linked user id still fails closed for strangers.
     run(`UPDATE teams SET captain_user_id=NULL WHERE id='${team}';`);

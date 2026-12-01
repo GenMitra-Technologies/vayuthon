@@ -30,8 +30,8 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
       sql(readFileSync(new URL(file, directory), 'utf8'));
     }
     const id = crypto.randomUUID();
-    sql(`INSERT INTO teams(id, edition_slug, team_name, problem_statement_title, captain_name, captain_email, captain_phone)
-      VALUES ('${id}', '2026', 'Accommodation test', 'Test problem', 'Captain', 'stay@example.test', '9876543210');
+    sql(`INSERT INTO teams(id, edition_slug, team_name, problem_statement_title, captain_name, captain_email, captain_phone, registration_plan)
+      VALUES ('${id}', '2026', 'Accommodation test', 'Test problem', 'Captain', 'stay@example.test', '9876543210', 'team_pass');
       INSERT INTO participants(team_id, edition_slug, name, email, phone, college, degree, graduation_year, is_captain)
       VALUES ('${id}', '2026', 'Captain', 'stay@example.test', '9876543210', 'College', 'BTech', 2027, true);`);
     const submit = (origin, places) =>

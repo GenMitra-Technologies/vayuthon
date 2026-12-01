@@ -45,9 +45,9 @@ test('Project report release, squad isolation, correction and notification queue
       INSERT INTO auth.users(id, email) VALUES ('${judge}', 'judge@test.example');
       UPDATE profiles SET role = 'judge' WHERE id = '${judge}';
       INSERT INTO teams(id, edition_slug, team_name, problem_statement_title, solution_medium,
-        captain_name, captain_email, captain_phone, status)
+        captain_name, captain_email, captain_phone, status, registration_plan)
       VALUES ('${team}', '2026', 'Squad Test', 'Reduce delays', 'software',
-        'Captain', '${captain}', '9876543210', 'confirmed');
+        'Captain', '${captain}', '9876543210', 'confirmed', 'team_pass');
       INSERT INTO submissions(team_id, edition_slug, title, summary, github_url)
       VALUES ('${team}', '2026', 'Project Test', 'Reduce waiting time.', 'https://example.test/source');
       INSERT INTO team_staff_assignments(team_id, staff_id, assignment_type) VALUES ('${team}', '${judge}', 'jury');

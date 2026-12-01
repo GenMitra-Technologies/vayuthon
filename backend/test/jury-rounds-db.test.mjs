@@ -46,7 +46,7 @@ for (const freshUpgrade of [false, true])
         );
       for (const [i, id] of teams.entries())
         run(
-          `INSERT INTO teams(id,edition_slug,team_name,problem_statement_title,solution_medium,captain_name,captain_email,captain_phone,status,domain_tags) VALUES('${id}','2026','Team ${i}','Build a useful project','software','Captain','captain${i}@test.example','9876543210','confirmed',ARRAY['software']); INSERT INTO team_staff_assignments(team_id,staff_id,assignment_type) VALUES('${id}','${j1}','jury'),('${id}','${j2}','jury');`,
+          `INSERT INTO teams(id,edition_slug,team_name,problem_statement_title,solution_medium,captain_name,captain_email,captain_phone,status,domain_tags,registration_plan) VALUES('${id}','2026','Team ${i}','Build a useful project','software','Captain','captain${i}@test.example','9876543210','confirmed',ARRAY['software'],'team_pass'); INSERT INTO team_staff_assignments(team_id,staff_id,assignment_type) VALUES('${id}','${j1}','jury'),('${id}','${j2}','jury');`,
         );
       // An old score must survive migration without being guessed into either new round.
       run(

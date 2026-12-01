@@ -21,6 +21,7 @@ test('affiliations: real migrations persist public/spot registrations and approv
     assert.equal(rows[1].status,'alumni'); assert.equal(rows[1].collegeId,college); assert.equal(rows[1].year,2003);
     run(call('create_spot_team_with_participants', [{name:'Independent Builder',email:'spot@example.test',phone:'9876543212',college:'',degree:'',graduation_year:null,is_captain:true,participant_status:'independent'}], 'Independent Spot Squad'));
     assert.equal(run("SELECT participant_status||':'||coalesce(graduation_year::text,'null') FROM participants WHERE email='spot@example.test';"), 'independent:null');
+    assert.equal(run("SELECT registration_plan||':'||registration_plan_id FROM teams WHERE team_name='Independent Spot Squad';"), 'team_pass:team_pass');
     const code = JSON.parse(run(`SELECT public.team_join_command('${captain}','2026','rotate','{"teamId":"${team}"}');`)).code;
     const request = JSON.parse(run(`SELECT public.team_join_command('${applicant}','2026','request','${JSON.stringify({code,details:{name:'Applicant Professional',phone:'9876543213',participantStatus:'professional',college:'',degree:'',organization:'Other Company',jobRole:'Designer'}})}');`)).requestId;
     run(`SELECT public.team_join_command('${captain}','2026','approve','{"requestId":"${request}"}');`);
