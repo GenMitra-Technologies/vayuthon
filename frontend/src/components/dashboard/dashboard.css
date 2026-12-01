@@ -2214,6 +2214,8 @@ body:has(.dashboard-modal[open]) {
 
 .dashboard-table-scroll {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   border: 1px solid #CBD5E1;
   border-radius: 10px;
