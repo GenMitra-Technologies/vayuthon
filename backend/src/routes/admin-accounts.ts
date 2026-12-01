@@ -85,6 +85,9 @@ const updateRoleGrant = async (c: any) => {
     return c.json({ success: false, error: 'Only a super administrator can grant administrative roles.' }, 403);
   }
   const db = new DatabaseService(c.env);
+  if (body.granted && body.role === c.get('user').role) {
+    return c.json({ success: false, error: 'That role grant cannot be changed for this account.' }, 409);
+  }
   if (!await db.setRoleGrant(body.profileId, body.role, body.granted, c.get('user').id)) {
     return c.json({ success: false, error: 'That role grant cannot be changed for this account.' }, 409);
   }
@@ -101,7 +104,7 @@ const validateRoleGrantBody = async (c: any, next: any) => {
   await next();
 };
 adminAccountsRouter.patch('/role-grants', validateRoleGrantBody, roleGrantAuth, updateRoleGrant);
-adminAccountsRouter.patch('/staff-role-grants', updateRoleGrant); // Legacy endpoint alias; parent admin guard applies.
+adminAccountsRouter.patch('/staff-role-grants', validateRoleGrantBody, roleGrantAuth, updateRoleGrant); // Legacy endpoint alias.
 
 /**
  * Promote or update a user's role

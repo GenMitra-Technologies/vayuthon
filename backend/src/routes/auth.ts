@@ -386,7 +386,7 @@ authRouter.get('/me', requireAuth(), async (c) => {
   } catch (error: unknown) {
     const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
     // Keep primary workspaces available while the staff-grants migration is pending.
-    if (code !== 'PGRST205' && code !== '42P01') {
+    if (code !== 'PGRST205' && code !== '42P01' && !(code === 'PGRST200' && /staff_role_grants/i.test(String((error as any)?.message || '')))) {
       console.error('[AuthRoute] Staff role grants lookup failed', typeof code === 'string' ? code : '');
       return c.json({ success: false, error: 'Unable to verify staff access.' }, 503);
     }

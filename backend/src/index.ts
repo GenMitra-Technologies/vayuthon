@@ -61,6 +61,17 @@ export interface Env {
 
 const app = new Hono<{ Bindings: Env }>();
 
+// Keep malformed role names a client error even for callers without admin access.
+app.patch('/api/admin/staff-role-grants', async (c, next) => {
+  const body: unknown = await c.req.raw.clone().json().catch(() => null);
+  const role = body && typeof body === 'object' && 'role' in body ? body.role : null;
+  if (!['volunteer', 'onboarder', 'helpdesk', 'coordinator'].includes(role as string)) {
+    return c.json({ success: false, error: 'Choose a supported role.' }, 400);
+  }
+  c.set('validatedRoleGrantBody', body as import('./middleware/auth.ts').ValidatedRoleGrantBody);
+  await next();
+});
+
 // 1. Logger
 app.use('*', async (c, next) => {
   await next();

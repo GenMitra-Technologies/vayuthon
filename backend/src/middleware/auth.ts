@@ -12,10 +12,17 @@ export interface AuthUser {
   impersonation?: { mode?: 'squad' | 'account'; teamId?: string; teamName?: string; targetUserId?: string; targetEmail?: string; targetFullName?: string; targetRole?: AppRole; reason: string; sessionId: string; expiresAt: string; adminId: string; adminEmail: string };
 }
 
+export interface ValidatedRoleGrantBody {
+  profileId: string;
+  role: AppRole;
+  granted: boolean;
+}
+
 declare module 'hono' {
   interface ContextVariableMap {
     user: AuthUser;
     role: AppRole;
+    validatedRoleGrantBody: ValidatedRoleGrantBody;
   }
 }
 
@@ -88,7 +95,7 @@ export function requireAuth(allowedRoles?: AppRole[], { allowStaffGrants = true 
           } catch (error: any) {
             // During a staged rollout the grants table may not exist yet. The
             // primary role remains authoritative until that migration lands.
-            if (error?.code !== 'PGRST205' && error?.code !== '42P01') {
+            if (!isMissingStaffRoleGrants(error)) {
               return c.json({ success: false, error: 'Unable to verify staff access.' }, 503);
             }
           }
@@ -213,6 +220,12 @@ export function requireAuth(allowedRoles?: AppRole[], { allowStaffGrants = true 
       401
     );
   };
+}
+
+/** The grants table is optional while its migration is rolling out. */
+function isMissingStaffRoleGrants(error: any) {
+  return error?.code === 'PGRST205' || error?.code === '42P01'
+    || (error?.code === 'PGRST200' && /staff_role_grants/i.test(String(error?.message || '')));
 }
 
 /** Optional administrator access for public endpoints. Never infer privilege from token shape. */
