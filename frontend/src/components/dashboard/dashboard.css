@@ -1382,6 +1382,9 @@
 
   .dash-nav-list {
     display: flex;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     flex-direction: row;
     flex-wrap: nowrap;
     gap: 6px;

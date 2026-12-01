@@ -1,4 +1,4 @@
-import { isAdminSubView } from './admin-navigation.ts';
+import { adminNavigation, isAdminSubView } from './admin-navigation.ts';
 import type { AdminSubView, DashboardTab } from './types';
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
@@ -70,6 +70,18 @@ export const parseDashboardHash = (
 
   // Preserve the slash, hyphen, and query forms used by existing admin links.
   const [route, query] = clean.split('?');
+  const legacyAdminAlias = /^admin-([a-z0-9-]+)$/i.exec(route);
+  if (legacyAdminAlias) {
+    if (!isAdminRole(effectiveRole)) return { tab: getDefaultTabForRole(effectiveRole) };
+    const alias = legacyAdminAlias[1].toLowerCase();
+    const matched = adminNavigation.map((group) => group.views).reduce<(typeof adminNavigation)[number]['views'][number][]>(
+      (views, groupViews) => [...views, ...groupViews],
+      []
+    ).find(({ id, label }) =>
+      id.toLowerCase() === alias || label.toLowerCase().replace(/[^a-z0-9]+/g, '-') === alias
+    );
+    return { tab: 'admin', adminSub: matched?.id ?? 'dashboard' };
+  }
   const adminRoute = /^admin(?:[/-]([^/]+))?\/?$/.exec(route);
   if (adminRoute) {
     if (!isAdminRole(effectiveRole)) {

@@ -304,7 +304,7 @@ export default function DashboardApp() {
       expectedHash = getAdminHash(adminSubView);
       localStorage.setItem('vayuthon_admin_subview', adminSubView);
     }
-    const currentHash = activeTab === 'admin' && /^#admin(?:[/-][^?]*)?(?:\?.*)?$/.test(window.location.hash)
+    const currentHash = activeTab === 'admin' && /^#admin(?:[/-][^?]*)?(?:\?.*)?$|^#admin-[a-z0-9-]+$/i.test(window.location.hash)
       ? getAdminHash(parseDashboardHash(window.location.hash, user.role).adminSub || 'dashboard')
       : window.location.hash;
     if (currentHash !== expectedHash) {
