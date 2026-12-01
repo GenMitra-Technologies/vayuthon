@@ -139,6 +139,38 @@ export class ReferralsService {
     return referrals.get(normalized) || [];
   }
 
+  async getReferralSquadProgress(code: string, contestEndAt?: string | null, editionSlug = '2026') {
+    const normalized = code.trim().toUpperCase();
+    if (!normalized) return [];
+    const qualified = await this.getQualifiedReferralsByCode([normalized], contestEndAt, editionSlug);
+    const paid = qualified.get(normalized) || [];
+    const paidIds = new Set(paid.map(({ team }) => String(team.id)));
+    const paidRows = paid.map(({ team, paymentTimestamp }) => ({
+      id: String(team.id), teamName: String(team.team_name || 'Unnamed squad'), status: 'paid' as const,
+      paidAt: paymentTimestamp,
+    }));
+    let pendingRows: Array<{ id: string; teamName: string; status: 'pending' }> = [];
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('teams')
+        .select('id,team_name,status,referred_by_code,referral_exclusions(restored_at)')
+        .eq('edition_slug', editionSlug).eq('referred_by_code', normalized)
+        .order('created_at', { ascending: false });
+      if (error) throw new Error(error.message);
+      pendingRows = (data || []).filter((team: any) => {
+        const exclusions = team.referral_exclusions;
+        const excluded = Array.isArray(exclusions) ? exclusions.some((row: any) => !row.restored_at) : exclusions && !exclusions.restored_at;
+        return !excluded && !paidIds.has(String(team.id));
+      }).map((team: any) => ({ id: String(team.id), teamName: String(team.team_name || 'Unnamed squad'), status: 'pending' as const }));
+    } else {
+      const excluded = new Set(mockStorage.referralExclusions.filter((row: any) => !row.restored_at).map((row: any) => String(row.team_id)));
+      pendingRows = mockStorage.teams.filter((team: any) => team.edition_slug === editionSlug
+        && String(team.referred_by_code || '').toUpperCase() === normalized
+        && !excluded.has(String(team.id)) && !paidIds.has(String(team.id)))
+        .map((team: any) => ({ id: String(team.id), teamName: String(team.team_name || 'Unnamed squad'), status: 'pending' as const }));
+    }
+    return [...paidRows, ...pendingRows];
+  }
+
   private async getQualifiedReferralsByCode(codes: string[], contestEndAt: string | null | undefined, editionSlug: string) {
     const results = new Map<string, Array<{ team: any; payment: any; paymentTimestamp: string }>>();
     const normalizedCodes = [...new Set(codes.map((code) => code.trim().toUpperCase()).filter(Boolean))];

@@ -500,6 +500,7 @@ export default function DashboardSidebar({
           <>
             <div className="dash-nav-group-label">Ambassador</div>
             {renderSectionBtn('ambassador', 'Referral dashboard', icons.referrals)}
+            {renderSectionBtn('ambassadorMilestones', 'Milestones', icons.star)}
 
             <div className="dash-nav-group-label">Account</div>
             {profileNavBtn}

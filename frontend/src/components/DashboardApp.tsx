@@ -1038,7 +1038,8 @@ export default function DashboardApp() {
 
           <div className={`dashboard-content-shell${blurDashboardContent ? ' has-profile-reminder' : ''}`}>
             <div className="dashboard-page-content" aria-hidden={blurDashboardContent} inert={blurDashboardContent}>
-          {effectiveTab === 'ambassador' && user?.role === 'ambassador' && <AmbassadorDashboard token={token} />}
+          {effectiveTab === 'ambassador' && user?.role === 'ambassador' && <AmbassadorDashboard token={token} page="referrals" />}
+          {effectiveTab === 'ambassadorMilestones' && user?.role === 'ambassador' && <AmbassadorDashboard token={token} page="milestones" />}
           {((lockedViewNotice === 'registration' && effectiveTab === 'squad' && !team)
             || (lockedViewNotice === 'payment' && effectiveTab === 'payment' && team && !['confirmed', 'checked_in'].includes(team.status))) && (
             <div className="dash-card">

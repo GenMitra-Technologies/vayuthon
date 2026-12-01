@@ -7,6 +7,7 @@ interface DashboardData {
   referralCode: string;
   referralLink: string;
   paidCount: number;
+  squadProgress: Array<{ id: string; teamName: string; status: 'paid' | 'pending'; paidAt?: string }>;
   rank: number | null;
   category: 'student_ambassador' | 'influencer';
   milestones: Array<{ threshold: number; reward_label: string; reached: boolean }>;
@@ -14,7 +15,7 @@ interface DashboardData {
   contestEndAt: string | null;
 }
 
-export default function AmbassadorDashboard({ token }: { token: string }) {
+export default function AmbassadorDashboard({ token, page = 'referrals' }: { token: string; page?: 'referrals' | 'milestones' }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -51,27 +52,31 @@ export default function AmbassadorDashboard({ token }: { token: string }) {
     }
   };
 
+  if (loading) return <div className="ambassador-dashboard"><DashboardLoader>Loading your dashboard…</DashboardLoader></div>;
+  if (error || !data) return (
+    <div className="ambassador-dashboard">
+      <div className="ambassador-dashboard__error" role="alert">
+        <strong>Ambassador Portal Unavailable:</strong> {errorMessage || 'Your ambassador session is unavailable. Sign in again or contact the event team if you think this is an error.'}
+      </div>
+    </div>
+  );
+
   return (
     <div className="ambassador-dashboard">
       <header className="ambassador-dashboard__header">
         <div className="dashboard-eyebrow">// CAMPUS AMBASSADOR</div>
-        <h1 className="dash-panel-title">Your referral dashboard</h1>
-        <p className="dash-panel-copy">Track confirmed paid referrals and milestone progress.</p>
-        <a href="/dashboard#profile">Manage your profile</a>
+        <h1 className="dash-panel-title">{page === 'milestones' ? 'Milestone progress' : 'Your referral dashboard'}</h1>
+        <p className="dash-panel-copy">{page === 'milestones' ? 'Track your confirmed squads and ambassador rewards.' : 'Track confirmed paid referrals and share your referral link.'}</p>
       </header>
-      {loading ? <DashboardLoader>Loading your dashboard…</DashboardLoader> : error || !data ? (
-        <div role="alert" style={{ padding: 20, border: '1px solid #FCA5A5', borderRadius: 12, background: '#FEF2F2', color: '#991B1B', lineHeight: 1.5 }}>
-          <strong>Ambassador Portal Unavailable:</strong> {errorMessage || 'Your ambassador session is unavailable. Sign in again or contact the event team if you think this is an error.'}
-        </div>
-      ) : <>
+      {page === 'referrals' ? <>
         <section className="dash-card ambassador-dashboard__referral">
-          <div style={{ fontSize: 12, color: '#9A3412', fontWeight: 700 }}>Share your referral link</div>
-          <code style={{ display: 'block', fontSize: 20, fontWeight: 800, margin: '6px 0 12px' }}>{data.referralCode}</code>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button type="button" onClick={copyLink} style={buttonStyle}>{copied ? 'Copied' : 'Copy link'}</button>
-            <a href={buildWhatsAppShareUrl(data.referralLink)} target="_blank" rel="noopener noreferrer" style={{ ...buttonStyle, textDecoration: 'none', background: '#16A34A', color: '#FFFFFF', borderColor: '#16A34A' }}>Share on WhatsApp</a>
+          <div className="ambassador-dashboard__section-label">Share your referral link</div>
+          <code className="ambassador-dashboard__code">{data.referralCode}</code>
+          <div className="ambassador-dashboard__actions">
+            <button type="button" className="btn-builder-white" onClick={copyLink}>{copied ? 'Copied' : 'Copy link'}</button>
+            <a className="ambassador-dashboard__whatsapp" href={buildWhatsAppShareUrl(data.referralLink)} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
           </div>
-          <div style={{ marginTop: 12, padding: 10, background: '#FFFFFF', borderRadius: 8, overflowWrap: 'anywhere', fontSize: 13 }}>{data.referralLink}</div>
+          <div className="ambassador-dashboard__link">{data.referralLink}</div>
           <p role="status">{data.paidCount} referred {data.paidCount === 1 ? 'team has' : 'teams have'} completed payment. Referrals count once payment is confirmed.</p>
         </section>
 
@@ -80,17 +85,40 @@ export default function AmbassadorDashboard({ token }: { token: string }) {
           <Metric label="Contest ends" value={data.contestEndAt ? new Date(data.contestEndAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not set'} />
         </section>
 
-        <section className="dash-card ambassador-dashboard__milestones">
-          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 19, margin: '0 0 14px' }}>Milestones</h2>
-          {data.nextMilestone ? <p style={{ margin: '0 0 14px', color: '#475569' }}>Next: <strong>{data.nextMilestone.threshold} squads</strong> · {data.nextMilestone.squadsAway} more to go{data.nextMilestone.reward_label ? ` · ${data.nextMilestone.reward_label}` : ''}</p> : <p style={{ margin: '0 0 14px', color: '#047857' }}>All configured milestones reached.</p>}
-          <div style={{ display: 'grid', gap: 8 }}>
-            {data.milestones.map((milestone) => <div key={milestone.threshold} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: 11, borderRadius: 8, background: milestone.reached ? '#ECFDF5' : '#F8FAFC', border: `1px solid ${milestone.reached ? '#A7F3D0' : '#E2E8F0'}` }}>
-              <span><strong>{milestone.threshold}</strong> confirmed squads{milestone.reward_label ? ` · ${milestone.reward_label}` : ''}</span>
-              <span style={{ fontWeight: 700, color: milestone.reached ? '#047857' : '#64748B' }}>{milestone.reached ? 'Reached' : 'In progress'}</span>
-            </div>)}
+      </> : null}
+      {page === 'milestones' && <section className="dash-card ambassador-dashboard__milestones">
+          <h2>Milestones</h2>
+          {data.nextMilestone ? <p className="ambassador-dashboard__next">Next: <strong>{data.nextMilestone.threshold} squads</strong> · {data.nextMilestone.squadsAway} more to go{data.nextMilestone.reward_label ? ` · ${data.nextMilestone.reward_label}` : ''}</p> : <p className="ambassador-dashboard__next ambassador-dashboard__next--complete">All configured milestones reached.</p>}
+          <div className="ambassador-journey-scroll">
+            <ol className="ambassador-journey" aria-label="Ambassador squad milestones">
+              {data.milestones.map((milestone, index) => <React.Fragment key={milestone.threshold}>
+                <li className={`ambassador-journey__step${milestone.reached ? ' is-reached' : ''}`}>
+                  <span className="ambassador-journey__circle">{index + 1}</span>
+                  <strong className="ambassador-journey__label">{milestone.threshold} squads</strong>
+                  {milestone.reward_label && <span className="ambassador-journey__reward">{milestone.reward_label}</span>}
+                  <span className={`ambassador-journey__badge${milestone.reached ? ' is-reached' : ''}`}>
+                    {milestone.reached ? 'Reached' : `${Math.max(0, milestone.threshold - data.paidCount)} to go`}
+                  </span>
+                </li>
+                {index < data.milestones.length - 1 && <li className={`ambassador-journey__line${milestone.reached ? ' is-active' : ''}`} aria-hidden="true" />}
+              </React.Fragment>)}
+            </ol>
           </div>
-        </section>
-      </>}
+        <div className="ambassador-dashboard__squad-progress">
+          <div className="ambassador-dashboard__progress-heading">
+            <h2>Referred squad progress</h2>
+            <span>{data.paidCount} of {data.squadProgress.length} paid</span>
+          </div>
+          {data.squadProgress.length ? <div className="ambassador-dashboard__squad-list">
+            {data.squadProgress.map((squad) => <article className="ambassador-dashboard__squad-row" key={squad.id}>
+              <span className="ambassador-dashboard__squad-name">{squad.teamName}</span>
+              <span className={`ambassador-dashboard__squad-status${squad.status === 'paid' ? ' is-paid' : ''}`}>
+                <span aria-hidden="true" />{squad.status === 'paid' ? 'Payment confirmed' : 'Payment pending'}
+              </span>
+            </article>)}
+          </div> : <p className="ambassador-dashboard__empty-progress">No squads have registered with your referral link yet.</p>}
+        </div>
+        </section>}
     </div>
   );
 }
@@ -98,5 +126,3 @@ export default function AmbassadorDashboard({ token }: { token: string }) {
 function Metric({ label, value }: { label: string; value: string | number }) {
   return <div className="dash-card ambassador-dashboard__metric"><div>{value}</div><span>{label}</span></div>;
 }
-
-const buttonStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '9px 13px', border: '1px solid #CBD5E1', borderRadius: 8, background: '#FFFFFF', color: '#0F172A', fontSize: 13, fontWeight: 700, cursor: 'pointer' };

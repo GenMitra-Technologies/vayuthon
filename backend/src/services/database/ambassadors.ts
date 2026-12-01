@@ -37,6 +37,7 @@ export class AmbassadorsService {
     | 'getProfile'
     | 'getStaffRoleGrants'
     | 'getQualifiedReferrals'
+    | 'getReferralSquadProgress'
     | 'getTeamForUser'
     | 'updateAmbassadorAuthAccess'
   >;
@@ -103,6 +104,7 @@ export class AmbassadorsService {
     const config = await this.db.getEventConfig(editionSlug).catch(() => null);
     const milestones = normalizeReferralMilestones(config?.referrals_milestone_thresholds);
     const qualified = ambassador.referral_code ? await this.db.getQualifiedReferrals(ambassador.referral_code, config?.referrals_contest_end_at, editionSlug) : [];
+    const squadProgress = ambassador.referral_code ? await this.db.getReferralSquadProgress(ambassador.referral_code, config?.referrals_contest_end_at, editionSlug) : [];
     const paidCount = qualified.length;
     const board = await this.db.getAmbassadorLeaderboard(editionSlug);
     const rows = ambassador.type === 'influencer' ? board.influencers : board.studentAmbassadors;
@@ -113,6 +115,7 @@ export class AmbassadorsService {
       referralCode: ambassador.referral_code,
       referralLink: buildReferralLink(ambassador.referral_code, siteUrl),
       paidCount,
+      squadProgress,
       rank,
       category: ambassador.type,
       milestones: milestones.map((item) => ({ ...item, reached: paidCount >= item.threshold })),

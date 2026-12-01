@@ -212,6 +212,7 @@ export type DashboardSection =
   | 'coordinatorIncidents'
   | 'coordinatorContent'
   | 'ambassador'
+  | 'ambassadorMilestones'
   | 'admin';
 export type DashboardTab = DashboardSection; // Backwards-compatible alias
 

@@ -1408,6 +1408,10 @@ export class DatabaseService {
     return this.referralsService.getQualifiedReferrals(code, contestEndAt, editionSlug);
   }
 
+  async getReferralSquadProgress(code: string, contestEndAt?: string | null, editionSlug = '2026') {
+    return this.referralsService.getReferralSquadProgress(code, contestEndAt, editionSlug);
+  }
+
   async isSquadRegisteredAndPaid(team: any): Promise<boolean> {
     return this.referralsService.isSquadRegisteredAndPaid(team);
   }
