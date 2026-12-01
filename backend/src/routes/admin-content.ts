@@ -81,6 +81,7 @@ const sponsorPayload = (body: Record<string, unknown>, partial = false) => {
   assignUrl('banner_url', 'Banner artwork URL', true);
   assignUrl('website_url', 'Official website URL');
   assignUrl('offer_url', 'Offer URL');
+  assignUrl('benefit_claim_url', 'Benefit claim URL');
   ['is_active', 'is_confirmed', 'is_approved', 'is_featured', 'offer_is_approved'].forEach(assignBoolean);
   if (body.display_order !== undefined) {
     // SECURITY FIX: Validate number is finite before checking integer

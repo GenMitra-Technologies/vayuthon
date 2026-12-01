@@ -72,7 +72,7 @@ export default function SquadHub({
 
   if (!team) {
     return (
-      <SponsorZone apiBase={apiBase}>
+      <SponsorZone apiBase={apiBase} confirmed={false}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <NextStep title="Start a team" description="Create your team and add your teammates. You can also register on your own." action="Register a team" onAction={onGoToRegister} />
           <TeamJoin apiBase={apiBase} token={token} user={user} onUpdated={onTeamUpdated}
@@ -106,7 +106,7 @@ export default function SquadHub({
   const trackLabel = 'Open Innovation';
 
   return (
-    <SponsorZone apiBase={apiBase}>
+    <SponsorZone apiBase={apiBase} confirmed={isConfirmed}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
         <NextStep {...nextStep} onAction={() => handleNavigateTab(nextStep.tab)} />
         {eventDay && isConfirmed && (

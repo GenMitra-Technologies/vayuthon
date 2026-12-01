@@ -21,6 +21,7 @@ const publicSponsor = (sponsor: Record<string, unknown>) => ({
   offer_label: sponsor.offer_is_approved === true ? sponsor.offer_label : null,
   offer_description: sponsor.offer_is_approved === true ? sponsor.offer_description : null,
   offer_instructions: sponsor.offer_is_approved === true ? sponsor.offer_instructions : null,
+  benefit_claim_url: sponsor.offer_is_approved === true ? sponsor.benefit_claim_url : null,
 });
 
 /**

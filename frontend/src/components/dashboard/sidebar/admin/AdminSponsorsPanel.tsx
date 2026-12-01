@@ -22,6 +22,7 @@ interface SponsorItem {
   offer_label?: string | null;
   offer_description?: string | null;
   offer_instructions?: string | null;
+  benefit_claim_url?: string | null;
   offer_is_approved?: boolean;
   published_from?: string | null;
   published_until?: string | null;
@@ -60,6 +61,7 @@ const blank = (): SponsorForm => ({
   offer_label: '',
   offer_description: '',
   offer_instructions: '',
+  benefit_claim_url: '',
   offer_is_approved: false,
   published_from: null,
   published_until: null,
@@ -403,6 +405,11 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
             <label style={field}>
               Offer CTA label
               <input style={input} value={form.offer_label || ''} onChange={(e) => change('offer_label', e.target.value)} placeholder="Explore resource" />
+            </label>
+
+            <label style={field}>
+              Confirmed squad benefit claim URL
+              <input style={input} type="url" value={form.benefit_claim_url || ''} onChange={(e) => change('benefit_claim_url', e.target.value)} placeholder="https://…" />
             </label>
 
             <label style={{ ...field, gridColumn: '1 / -1' }}>

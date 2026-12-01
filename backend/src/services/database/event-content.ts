@@ -312,6 +312,7 @@ export class EventContentService {
       offer_label: sponsorData.offer_label || null,
       offer_description: sponsorData.offer_description || null,
       offer_instructions: sponsorData.offer_instructions || null,
+      benefit_claim_url: sponsorData.benefit_claim_url || null,
       offer_is_approved: sponsorData.offer_is_approved === true,
       published_from: sponsorData.published_from || null,
       published_until: sponsorData.published_until || null,
