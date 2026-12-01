@@ -16,7 +16,7 @@ const offersSchema = [
     'name': 'Team Pass + Meals',
     'price': '1199',
     'priceCurrency': 'INR',
-    'description': 'Includes everything in Team Pass plus catered lunch and dinner on 19 December for all registered members.',
+    'description': 'Includes everything in Team Pass plus vegetarian lunch and dinner on 19 December for all registered members.',
     'url': 'https://vayuthon.genmitra.com/dashboard?action=register&plan=team_pass_meals',
   },
 ];
@@ -38,7 +38,7 @@ const structuredData = [
         'name': 'What meals are included with Team Pass + Meals?',
         'acceptedAnswer': {
           '@type': 'Answer',
-          'text': 'Team Pass + Meals includes catered lunch and dinner on 19 December 2026 for all registered members of your squad (up to 5 members).'
+          'text': 'Team Pass + Meals includes catered vegetarian lunch and dinner on 19 December 2026 for all registered members of your squad (up to 5 members).'
         }
       },
       {
@@ -225,6 +225,11 @@ const structuredData = [
       background: #EEF2FF;
       color: #4F46E5;
       border: 1px solid #C7D2FE;
+    }
+    .plan-badge-neutral {
+      background: #F1F5F9;
+      color: #475569;
+      border: 1px solid #CBD5E1;
     }
     .plan-badge-orange {
       background: #FFF7ED;
@@ -440,20 +445,21 @@ const structuredData = [
       <div class="plans-grid">
 
         <!-- PLAN 1: Team Pass (₹499) -->
-        <article class="plan-card">
+        <article class="plan-card plan-card-featured">
+          <div class="plan-ribbon">★ RECOMMENDED</div>
           <div>
-            <span class="plan-badge plan-badge-indigo">STANDARD PASS</span>
+            <span class="plan-badge plan-badge-indigo">FULL ACCESS</span>
             <h2 class="plan-title">Team Pass</h2>
             <p class="plan-desc">
               Essential sprint pass for your squad. Full 24-hour venue access, power, Wi-Fi, mentors, and official swag. Food stalls available on-site.
             </p>
 
-            <div class="price-box">
+            <div class="price-box price-box-orange">
               <div style="display: flex; align-items: baseline;">
-                <span class="price-amount">₹499</span>
-                <span class="price-unit">/ team (1–5 members)</span>
+                <span class="price-amount price-amount-orange">₹499</span>
+                <span class="price-unit" style="color: #9A3412;">/ team (1–5 members)</span>
               </div>
-              <div class="price-note">
+              <div class="price-note price-note-orange">
                 Same price for solo builders or a team of 5
               </div>
             </div>
@@ -495,41 +501,40 @@ const structuredData = [
           </div>
 
           <div style="margin-top: auto;">
-            <a href="/dashboard?action=register&plan=team_pass" class="btn-builder-white plan-btn">
+            <a href="/dashboard?action=register&plan=team_pass" class="btn-builder-orange plan-btn">
               Register with Team Pass (₹499) →
             </a>
           </div>
         </article>
 
         <!-- PLAN 2: Team Pass + Meals (₹1,199) -->
-        <article class="plan-card plan-card-featured">
-          <div class="plan-ribbon">★ MEALS INCLUDED</div>
+        <article class="plan-card">
 
           <div>
-            <span class="plan-badge plan-badge-orange">ALL-INCLUSIVE</span>
+            <span class="plan-badge plan-badge-neutral">VEG MEALS INCLUDED</span>
             <h2 class="plan-title">Team Pass + Meals</h2>
             <p class="plan-desc">
-              Everything in Team Pass, plus catered lunch and dinner on 19 December for all registered members of your squad.
+              Everything in Team Pass, plus catered vegetarian lunch and dinner on 19 December for all registered members of your squad.
             </p>
 
-            <div class="price-box price-box-orange">
+            <div class="price-box">
               <div style="display: flex; align-items: baseline;">
-                <span class="price-amount price-amount-orange">₹1,199</span>
-                <span class="price-unit" style="color: #9A3412;">/ team (1–5 members)</span>
+                <span class="price-amount">₹1,199</span>
+                <span class="price-unit">/ team (1–5 members)</span>
               </div>
-              <div class="price-note price-note-orange">
-                Includes lunch & dinner for all members (up to 5)
+              <div class="price-note">
+                Vegetarian lunch & dinner for all members (up to 5)
               </div>
             </div>
 
             <ul class="feature-list">
               <li class="feature-item">
                 <span class="feature-star">★</span>
-                <span><strong>Lunch on 19 December</strong> for all registered squad members</span>
+                <span><strong>Vegetarian lunch on 19 December</strong> for all registered squad members</span>
               </li>
               <li class="feature-item">
                 <span class="feature-star">★</span>
-                <span><strong>Dinner on 19 December</strong> for all registered squad members</span>
+                <span><strong>Vegetarian dinner on 19 December</strong> for all registered squad members</span>
               </li>
               <li class="feature-item">
                 <span class="feature-check">✓</span>
@@ -563,7 +568,7 @@ const structuredData = [
           </div>
 
           <div style="margin-top: auto;">
-            <a href="/dashboard?action=register&plan=team_pass_meals" class="btn-builder-orange plan-btn">
+            <a href="/dashboard?action=register&plan=team_pass_meals" class="btn-builder-white plan-btn">
               Register with Team Pass + Meals (₹1,199) →
             </a>
           </div>
@@ -623,12 +628,12 @@ const structuredData = [
                 <td style="background: #FFFDF9; color: #047857; font-weight: 700;">✓ Included</td>
               </tr>
               <tr>
-                <td style="font-weight: 700;">Lunch on 19 Dec</td>
+                <td style="font-weight: 700;">Vegetarian lunch on 19 Dec</td>
                 <td style="color: #64748B;">— Pay at stalls</td>
                 <td style="background: #FFFDF9; color: #A83200; font-weight: 800;">★ Included for whole squad</td>
               </tr>
               <tr>
-                <td style="font-weight: 700;">Dinner on 19 Dec</td>
+                <td style="font-weight: 700;">Vegetarian dinner on 19 Dec</td>
                 <td style="color: #64748B;">— Pay at stalls</td>
                 <td style="background: #FFFDF9; color: #A83200; font-weight: 800;">★ Included for whole squad</td>
               </tr>
@@ -668,7 +673,7 @@ const structuredData = [
               <h4 class="faq-question">What meals are included with Team Pass + Meals?</h4>
             </summary>
             <div class="accordion-content">
-              Team Pass + Meals includes <strong>catered lunch and dinner on 19 December 2026</strong> for all registered members of your squad (up to 5 members).
+              Team Pass + Meals includes <strong>catered vegetarian lunch and dinner on 19 December 2026</strong> for all registered members of your squad (up to 5 members).
             </div>
           </details>
 

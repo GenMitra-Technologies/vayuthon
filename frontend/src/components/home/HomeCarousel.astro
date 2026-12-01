@@ -14,8 +14,8 @@
         <div class="campaign-copy"><span class="campaign-eyebrow">OPEN INNOVATION / 2026</span><h2>Your problem.<br />Your next big thing.</h2><p>Software, hardware, or both. Build something that matters.</p><p>Solo builders and teams of 1–5 welcome.</p><span class="campaign-cta">Register now <span aria-hidden="true">↗</span></span></div>
         <div class="campaign-fee-card" aria-label="Choose Team Pass for ₹499 per team or Team Pass + Meals for ₹1,199 per team">
           <span class="campaign-fee-label">TEAM PRICING</span>
-          <span class="campaign-fee-plan"><span>Team Pass</span><strong>₹499 <small>per team</small></strong></span>
-          <span class="campaign-fee-plan campaign-fee-plan-meals"><span>Team Pass + Meals <b>BEST VALUE</b></span><strong>₹1,199 <small>per team</small></strong></span>
+          <span class="campaign-fee-plan campaign-fee-plan-recommended"><span>Team Pass <b>RECOMMENDED</b></span><strong>₹499 <small>per team</small></strong></span>
+          <span class="campaign-fee-plan campaign-fee-plan-meals"><span>Team Pass + Meals</span><strong>₹1,199 <small>per team</small></strong></span>
         </div>
       </a>
     </div>
@@ -282,7 +282,7 @@
 
   .campaign-fee-label { margin-bottom: 8px; color: #a63a0b; font: 800 clamp(8px, .75vw, 11px) var(--font-mono); letter-spacing: .12em; }
 
-  .campaign-fee-plan { display: block; width: 100%; box-sizing: border-box; padding: 9px; border: 1px solid #e8c7a9; border-radius: 7px; background: #fffaf4; color: #172033; font-size: clamp(9px, .82vw, 12px); font-weight: 800; line-height: 1.25; }
+  .campaign-fee-plan { position: relative; display: block; width: 100%; box-sizing: border-box; padding: 9px; border: 1px solid #e8c7a9; border-radius: 7px; background: #fffaf4; color: #172033; font-size: clamp(9px, .82vw, 12px); font-weight: 800; line-height: 1.25; }
 
   .campaign-fee-plan + .campaign-fee-plan { margin-top: 9px; }
 
@@ -292,11 +292,13 @@
 
   .campaign-fee-plan > strong small { color: #475569; font: 700 clamp(8px, .68vw, 10px)/1.2 var(--font-sans); letter-spacing: 0; }
 
-  .campaign-fee-plan-meals { position: relative; margin-top: 13px !important; border-color: #ff9b63; background: #fff0e3; }
+  .campaign-fee-plan-recommended { border-color: #ff9b63; background: #fff0e3; }
 
-  .campaign-fee-plan-meals > span { padding-right: 66px; }
+  .campaign-fee-plan-meals { margin-top: 9px !important; }
 
-  .campaign-fee-plan-meals b { position: absolute; top: 7px; right: 8px; padding: 2px 4px; border-radius: 3px; background: #ff5a16; color: #0b0f19; font: 800 7px/1.2 var(--font-mono); letter-spacing: .04em; }
+  .campaign-fee-plan-recommended > span { padding-right: 66px; }
+
+  .campaign-fee-plan b { position: absolute; top: 7px; right: 8px; padding: 2px 4px; border-radius: 3px; background: #ff5a16; color: #0b0f19; font: 800 7px/1.2 var(--font-mono); letter-spacing: .04em; }
 
   .campaign-night { color: #fff4e7; background: #241319; }
 
@@ -388,8 +390,8 @@
     .campaign-fee-plan > strong { margin-top: 3px; font-size: clamp(12px, 2.9vw, 15px); }
     .campaign-fee-plan > strong small { font-size: 6px; }
     .campaign-fee-plan-meals { margin-top: 5px !important; }
-    .campaign-fee-plan-meals > span { padding-right: 0; }
-    .campaign-fee-plan-meals b { position: static; display: inline-block; font-size: 6px; }
+    .campaign-fee-plan-recommended > span { padding-right: 0; }
+    .campaign-fee-plan b { position: static; display: inline-block; font-size: 6px; }
   }
   @media (max-width: 480px) {
     .campaign-top img { max-height: 26px; object-fit: contain; object-position: left; }

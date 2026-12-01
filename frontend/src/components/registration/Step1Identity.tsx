@@ -52,10 +52,11 @@ export default function Step1Identity({
               id: 'team_pass' as const,
               title: 'Team Pass',
               price: planPrices.team_pass,
-              badge: 'STANDARD SPRINT',
-              badgeBg: '#EEF2FF',
-              badgeColor: '#4F46E5',
-              badgeBorder: '#C7D2FE',
+              badge: '★ RECOMMENDED',
+              badgeBg: '#FFF7ED',
+              badgeColor: '#C2410C',
+              badgeBorder: '#FFEDD5',
+              recommended: true,
               details: 'Full 24h venue access, power desk, Wi-Fi, mentors, swag, certificates & DJ/Campfire',
               food: 'Campus cafeteria & food stalls available on-site to pay as you eat',
             },
@@ -63,13 +64,13 @@ export default function Step1Identity({
               id: 'team_pass_meals' as const,
               title: 'Team Pass + Meals',
               price: planPrices.team_pass_meals,
-              badge: '★ MEALS INCLUDED',
-              badgeBg: '#FFF7ED',
-              badgeColor: '#C2410C',
-              badgeBorder: '#FFEDD5',
-              details: 'Everything in Team Pass, plus lunch and dinner on 19 Dec for all registered members',
-              food: 'Lunch & dinner fully catered for all squad members (1 to 5)',
-              best: true,
+              badge: 'VEG MEALS INCLUDED',
+              badgeBg: '#F1F5F9',
+              badgeColor: '#475569',
+              badgeBorder: '#CBD5E1',
+              recommended: false,
+              details: 'Everything in Team Pass, plus vegetarian lunch and dinner on 19 Dec for all registered members',
+              food: 'Vegetarian lunch & dinner for all squad members (1 to 5)',
             },
           ].map((item) => {
             const isSelected = plan === item.id;
@@ -81,12 +82,12 @@ export default function Step1Identity({
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  border: isSelected ? '2px solid #0B0F19' : '1px solid #CBD5E1',
+                  border: isSelected ? '2px solid #0B0F19' : item.recommended ? '2px solid #FF5500' : '1px solid #CBD5E1',
                   borderRadius: 12,
                   padding: '18px 16px',
                   cursor: 'pointer',
-                  background: isSelected ? '#FFFFFF' : '#F8FAFC',
-                  boxShadow: isSelected ? '3px 3px 0 var(--brand-orange, #FF5500)' : 'none',
+                  background: isSelected || item.recommended ? '#FFFFFF' : '#F8FAFC',
+                  boxShadow: isSelected || item.recommended ? '3px 3px 0 var(--brand-orange, #FF5500)' : 'none',
                   transition: 'all 0.15s ease',
                 }}
               >
@@ -119,7 +120,7 @@ export default function Step1Identity({
                   <strong style={{ fontSize: '17px', color: '#0B0F19', display: 'block', marginBottom: '4px' }}>
                     {item.title}
                   </strong>
-                  <div style={{ fontSize: '26px', fontWeight: 900, fontFamily: "'Space Grotesk', sans-serif", color: isSelected ? 'var(--brand-orange, #FF5500)' : '#0B0F19', margin: '4px 0 10px' }}>
+                  <div style={{ fontSize: '26px', fontWeight: 900, fontFamily: "'Space Grotesk', sans-serif", color: isSelected || item.recommended ? 'var(--brand-orange, #FF5500)' : '#0B0F19', margin: '4px 0 10px' }}>
                     {item.price === undefined ? 'Price unavailable' : `₹${item.price.toLocaleString('en-IN')}`}{' '}
                     <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', fontFamily: 'inherit' }}>
                       / squad (1–5 builders)
