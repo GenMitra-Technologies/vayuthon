@@ -126,6 +126,7 @@ export default function DashboardApp() {
     teams: typeof adminRegistrations;
     users: typeof adminUsers;
     summary: AdminRegistrationSummary;
+    requestCounts?: { accommodationPending: number | null; ambassadorPending: number | null };
     totalUsers: number;
   } | null>(null);
   const [adminRequest, setAdminRequest] = useState<{ view: AdminSubView; status: 'loading' | 'ready' | 'error' } | null>(null);
@@ -642,6 +643,7 @@ export default function DashboardApp() {
         setAdminOverview({
           teams: registrations.teams,
           summary: registrations.summary,
+          requestCounts: registrations.requestCounts,
           users: accounts?.users ?? [],
           totalUsers: accounts?.totalUsers ?? 0,
         });
@@ -1457,6 +1459,7 @@ export default function DashboardApp() {
               adminUsers={adminSubView === 'dashboard' ? adminOverview?.users ?? [] : adminUsers}
               adminRegistrations={adminSubView === 'dashboard' ? adminOverview?.teams ?? [] : adminRegistrations}
               registrationSummary={adminSubView === 'dashboard' ? adminOverview?.summary : undefined}
+              requestCounts={adminSubView === 'dashboard' ? adminOverview?.requestCounts : undefined}
               totalUserCount={adminOverview?.totalUsers}
               dataStatus={!showCoordinatorWorkstreams && (adminSubView === 'dashboard' || adminSubView === 'squads' || adminSubView === 'seating' || (adminSubView === 'users' && user?.role === 'super_admin'))
                 ? adminRequest?.view === adminSubView ? adminRequest.status : 'loading'

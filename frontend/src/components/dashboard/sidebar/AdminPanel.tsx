@@ -44,6 +44,7 @@ interface AdminPanelProps {
   adminUsers: any[];
   adminRegistrations?: SquadRegistration[];
   registrationSummary?: AdminRegistrationSummary;
+  requestCounts?: { accommodationPending: number | null; ambassadorPending: number | null };
   totalUserCount?: number;
   dataStatus: 'loading' | 'ready' | 'error';
   userRole?: AuthUser['role'];
@@ -63,6 +64,7 @@ export default function AdminPanel({
   adminUsers,
   adminRegistrations = [],
   registrationSummary,
+  requestCounts,
   totalUserCount = adminUsers.length,
   dataStatus,
   userRole,
@@ -467,6 +469,7 @@ export default function AdminPanel({
           token={token}
           adminRegistrations={adminRegistrations}
           registrationSummary={registrationSummary}
+          requestCounts={requestCounts}
           adminUsers={adminUsers}
           isSuperAdmin={isSuperAdmin}
           totalUserCount={totalUserCount}

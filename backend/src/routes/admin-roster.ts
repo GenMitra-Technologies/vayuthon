@@ -67,7 +67,12 @@ adminRosterRouter.get('/registrations', async (c) => {
   const edition = c.env.EDITION_SLUG || '2026';
   c.header('Cache-Control', 'no-store');
   if (c.req.query('view') === 'overview') {
-    const teams = (await db.listRegistrations(edition, 'overview')).map((team) => ({
+    const [registrationRows, accommodationPending, ambassadorPending] = await Promise.all([
+      db.listRegistrations(edition, 'overview'),
+      db.accommodation.countPending(edition).catch(() => null),
+      db.countPendingAmbassadorApplications(edition).catch(() => null),
+    ]);
+    const teams = registrationRows.map((team) => ({
       id: team.id,
       teamName: team.team_name,
       captain: { name: team.captain_name },
@@ -88,6 +93,7 @@ adminRosterRouter.get('/registrations', async (c) => {
         softwareCount: teams.filter((team) => team.medium === 'software').length,
         confirmedCount: teams.filter((team) => team.confirmed).length,
       },
+      requestCounts: { accommodationPending, ambassadorPending },
     });
   }
   const teams = await db.listRegistrations(edition);

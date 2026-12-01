@@ -128,6 +128,19 @@ export class AccommodationService {
       .map((request) => ({ ...request, ...mockReviewDetails.get(`${edition}:${request.team_id}`) }));
   }
 
+  async countPending(edition: string) {
+    this.connection.assertCanExecute();
+    const { client, isLive } = this.connection;
+    if (isLive && client) {
+      const { count, error } = await client.from('accommodation_requests')
+        .select('team_id', { count: 'exact', head: true })
+        .eq('edition_slug', edition).eq('status', 'pending');
+      if (error) throw error;
+      return count ?? 0;
+    }
+    return [...mockRequests.values()].filter((request) => request.edition_slug === edition && request.status === 'pending').length;
+  }
+
   async review(edition: string, teamId: string, status: Exclude<Status, 'pending'>, expectedStatus: Status, reviewer: string) {
     this.connection.assertCanExecute();
     const { client, isLive } = this.connection;

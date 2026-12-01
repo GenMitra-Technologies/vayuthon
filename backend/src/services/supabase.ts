@@ -1476,6 +1476,10 @@ export class DatabaseService {
     return this.ambassadorsService.getAllAmbassadors(editionSlug);
   }
 
+  async countPendingAmbassadorApplications(editionSlug: string = '2026') {
+    return this.ambassadorsService.countPendingApplications(editionSlug);
+  }
+
   async updateAmbassadorStatus(
     id: string,
     action: 'approved' | 'rejected' | 'suspended' | 'disqualified',

@@ -537,6 +537,18 @@ export class AmbassadorsService {
     );
   }
 
+  async countPendingApplications(editionSlug: string = '2026') {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { count, error } = await this.connection.client.from('ambassadors')
+        .select('id', { count: 'exact', head: true })
+        .eq('edition_slug', editionSlug).eq('status', 'pending');
+      if (error) throw new Error(error.message);
+      return count ?? 0;
+    }
+    return mockStorage.ambassadors.filter((ambassador: any) => ambassador.edition_slug === editionSlug && ambassador.status === 'pending').length;
+  }
+
   async updateAmbassadorStatus(
     id: string,
     action: 'approved' | 'rejected' | 'suspended' | 'disqualified',

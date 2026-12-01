@@ -155,6 +155,7 @@ export function AdminRegistrationStats({
 interface AdminOverviewProps extends RegistrationStatsProps {
   apiBase: string;
   token?: string | null;
+  requestCounts?: { accommodationPending: number | null; ambassadorPending: number | null };
   adminUsers: { id: string; role: string; fullName?: string; email?: string }[];
   setActiveSubView: (view: AdminSubView) => void;
   onPendingRegistrations: () => void;
@@ -167,34 +168,40 @@ export default function AdminOverview({
   totalUserCount,
   apiBase,
   token,
+  requestCounts,
   adminUsers,
   setActiveSubView,
   onPendingRegistrations,
 }: AdminOverviewProps) {
   const totalSquads = registrationSummary?.totalSquads ?? adminRegistrations.length;
   const confirmedCount = registrationSummary?.confirmedCount ?? adminRegistrations.filter(isConfirmed).length;
-  const [pendingAccommodation, setPendingAccommodation] = useState<number | null>(null);
-  const [pendingAmbassadors, setPendingAmbassadors] = useState<number | null>(null);
+  const [pendingAccommodation, setPendingAccommodation] = useState<number | null>(requestCounts?.accommodationPending ?? null);
+  const [pendingAmbassadors, setPendingAmbassadors] = useState<number | null>(requestCounts?.ambassadorPending ?? null);
+
+  useEffect(() => {
+    if (!requestCounts) return;
+    setPendingAccommodation(requestCounts.accommodationPending);
+    setPendingAmbassadors(requestCounts.ambassadorPending);
+  }, [requestCounts]);
 
   useEffect(() => {
     if (!token) return;
     let active = true;
-    const loadRequestCounts = async () => {
-      const headers = { Authorization: `Bearer ${token}` };
-      const [accommodationResult, ambassadorResult] = await Promise.allSettled([
-        fetch(`${apiBase}/api/admin/accommodation`, { headers, cache: 'no-store' }).then((response) => response.json()),
-        fetch(`${apiBase}/api/admin/referrals/ambassadors`, { headers, cache: 'no-store' }).then((response) => response.json()),
-      ]);
-      if (!active) return;
-      if (accommodationResult.status === 'fulfilled' && Array.isArray(accommodationResult.value?.requests)) {
-        setPendingAccommodation(accommodationResult.value.requests.filter((request: { status?: string }) => request.status === 'pending').length);
-      }
-      if (ambassadorResult.status === 'fulfilled' && Array.isArray(ambassadorResult.value?.ambassadors)) {
-        setPendingAmbassadors(ambassadorResult.value.ambassadors.filter((ambassador: { status?: string }) => ambassador.status === 'pending').length);
+    const refreshCounts = async () => {
+      try {
+        const response = await fetch(`${apiBase}/api/admin/registrations?view=overview`, {
+          cache: 'no-store', headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!active || !data.requestCounts) return;
+        setPendingAccommodation(data.requestCounts.accommodationPending ?? null);
+        setPendingAmbassadors(data.requestCounts.ambassadorPending ?? null);
+      } catch {
+        // Keep the last known counts visible if a refresh is temporarily unavailable.
       }
     };
-    void loadRequestCounts();
-    const interval = window.setInterval(() => void loadRequestCounts(), 60_000);
+    const interval = window.setInterval(() => void refreshCounts(), 60_000);
     return () => {
       active = false;
       window.clearInterval(interval);
