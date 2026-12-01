@@ -1252,12 +1252,19 @@
 .admin-user-table-scroll::-webkit-scrollbar { height: 6px; }
 .admin-user-table-scroll::-webkit-scrollbar-track { background: #F1F5F9; }
 .admin-user-table-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: #FF5500; }
-.admin-user-table { min-width: 1040px; table-layout: fixed; }
-.admin-user-table th:nth-child(1), .admin-user-table td:nth-child(1) { width: 220px; }
-.admin-user-table th:nth-child(2), .admin-user-table td:nth-child(2) { width: 250px; }
-.admin-user-table th:nth-child(3), .admin-user-table td:nth-child(3) { width: 220px; }
-.admin-user-table th:nth-child(4), .admin-user-table td:nth-child(4) { width: 150px; }
-.admin-user-table th:nth-child(5), .admin-user-table td:nth-child(5) { width: 200px; }
+.admin-user-table { width: 100%; min-width: 0; table-layout: fixed; }
+.admin-user-table th:nth-child(1), .admin-user-table td:nth-child(1) { width: 21%; }
+.admin-user-table th:nth-child(2), .admin-user-table td:nth-child(2) { width: 24%; }
+.admin-user-table th:nth-child(3), .admin-user-table td:nth-child(3) { width: 30%; }
+.admin-user-table th:nth-child(4), .admin-user-table td:nth-child(4) { width: 13%; }
+.admin-user-table th:nth-child(5), .admin-user-table td:nth-child(5) { width: 16%; }
+.admin-user-table th { white-space: nowrap; }
+.admin-user-table td { overflow-wrap: anywhere; vertical-align: middle; }
+.admin-user-table th:nth-child(4), .admin-user-table td:nth-child(4) { text-align: center; }
+.admin-user-table td:nth-child(3) { overflow-wrap: break-word; word-break: normal; }
+.admin-user-table td:nth-child(4) > span { display: inline-block; white-space: nowrap; }
+.admin-user-table th:nth-child(5) { text-align: right; }
+.admin-user-table td:nth-child(5) .admin-user-actions { justify-content: flex-end; }
 .admin-user-table .admin-user-identity { width: 100%; }
 .admin-user-table .admin-user-identity-copy { overflow-wrap: break-word; word-break: normal; }
 @supports (scrollbar-width: thin) {
@@ -1425,7 +1432,7 @@
 
   /* Preserve the user identity's avatar/name row inside the scrollable table. */
   .admin-user-table-scroll { width: 100%; max-width: 100%; overscroll-behavior-x: contain; }
-  .admin-user-table-scroll .admin-user-table { min-width: 1040px; }
+  .admin-user-table-scroll .admin-user-table { min-width: 760px; }
   .admin-user-identity { min-width: 170px; flex-wrap: nowrap !important; }
   .admin-user-avatar { flex: 0 0 26px; }
   .admin-user-identity > div:last-child { min-width: 0; overflow-wrap: anywhere; }
