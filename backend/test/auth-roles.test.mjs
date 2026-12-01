@@ -1813,7 +1813,7 @@ test('Admin can grant and revoke Volunteer and Helpdesk independently with an au
   const change = (role, granted, actor = admin, subject = staff) => worker.request(grantsPath, {
     method: 'PATCH', headers: { ...auth(actor), 'Content-Type': 'application/json' },
     body: JSON.stringify({ profileId: subject.id, role, granted }),
-  }, { ...mockEnv, ENVIRONMENT: 'test' });
+  }, mockEnv);
 
   assert.equal((await request(`${grantsPath}?email=${encodeURIComponent(staff.email)}`)).status, 403);
   const lookup = await request(`${grantsPath}?email=${encodeURIComponent(staff.email)}`, admin);

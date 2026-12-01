@@ -762,6 +762,12 @@ export class AccountsService {
   async setStaffRoleGrant(profileId: string, role: AdditionalStaffRole, granted: boolean, actorId: string) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
+      if (granted) {
+        const { data: profile, error: profileError } = await this.connection.client.from('profiles')
+          .select('role').eq('id', profileId).maybeSingle();
+        if (profileError) throw profileError;
+        if (!profile || ['admin', 'super_admin'].includes(profile.role) || profile.role === role) return false;
+      }
       const { data, error } = await this.connection.client.rpc('set_staff_role_grant', {
         p_profile_id: profileId, p_role: role, p_granted: granted, p_actor_id: actorId,
       });
@@ -769,7 +775,7 @@ export class AccountsService {
       return data === true;
     }
     const profile = mockStorage.profiles.find((item) => item.id === profileId);
-    if (!profile || (granted && profile.role === role)) return false;
+    if (!profile || (granted && (['admin', 'super_admin'].includes(String(profile.role)) || profile.role === role))) return false;
     const grants = mockStorage.staffRoleGrants.get(profileId) ?? new Set<AdditionalStaffRole>();
     if (grants.has(role) === granted) return true;
     if (granted) grants.add(role);
