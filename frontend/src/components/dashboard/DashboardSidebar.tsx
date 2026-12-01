@@ -5,6 +5,8 @@ import type { AuthUser, TeamData, DashboardSection, DashboardTab, AdminSubView }
 
 interface DashboardSidebarProps {
   user: AuthUser | null;
+  workspaceRole?: string;
+  onWorkspaceChange?: (role: string) => void;
   team: TeamData | null;
   activeSection?: DashboardSection;
   activeTab?: DashboardTab;
@@ -25,6 +27,8 @@ interface DashboardSidebarProps {
 
 export default function DashboardSidebar({
   user,
+  workspaceRole,
+  onWorkspaceChange,
   team,
   activeSection,
   activeTab,
@@ -293,6 +297,13 @@ export default function DashboardSidebar({
             </div>
           </div>
         </div>
+
+        {user && (user.roles?.length ?? 0) > 1 && <label className="dash-role-switcher">
+          <span>Switch workspace</span>
+          <select aria-label="Switch workspace role" value={workspaceRole || user.role} onChange={(event) => onWorkspaceChange?.(event.target.value)}>
+            {user.roles.map((role) => <option key={role} value={role}>{role === 'captain' ? 'Participant' : role.charAt(0).toUpperCase() + role.slice(1).replace('_', ' ')}</option>)}
+          </select>
+        </label>}
 
         {/* Mobile-Only Compact Logout Button */}
         <button

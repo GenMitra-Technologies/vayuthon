@@ -43,6 +43,8 @@
 .dash-sidebar-header {
   margin-bottom: 12px;
 }
+.dash-role-switcher { display: grid; gap: 6px; margin: -2px 0 12px; color: #64748B; font-size: 11px; font-weight: 700; }
+.dash-role-switcher select { width: 100%; min-height: 38px; padding: 7px 30px 7px 10px; border: 1px solid #CBD5E1; border-radius: 8px; background: #F8FAFC; color: #0B0F19; font: 600 12px 'Inter', sans-serif; }
 
 .dash-user-card {
   display: flex;
@@ -2381,9 +2383,6 @@ body:has(.dashboard-modal[open]) {
    each have a clear place in the layout and share the same spacing scale. */
 .dashboard-shell { width: 100%; max-width: 100%; display: grid; gap: 16px; min-width: 0; }
 .dashboard-shell-tools { display: grid; gap: 12px; min-width: 0; }
-.dashboard-workspace-switcher { display: flex; align-items: center; gap: 10px; justify-self: start; color: #475569; font-size: 12px; font-weight: 700; }
-.dashboard-workspace-switcher__prompt { color: #0B0F19; }
-.dashboard-workspace-switcher select { min-width: 180px; min-height: 40px; padding: 8px 34px 8px 10px; border: 1px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; color: #0B0F19; font: 600 12px 'Inter', sans-serif; }
 .dashboard-impersonation-banner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border: 2px solid #D97706; border-radius: 10px; background: #FEF3C7; color: #78350F; box-shadow: 3px 3px 0 #0B0F19; }
 .dashboard-impersonation-banner > div { display: grid; gap: 4px; min-width: 0; }
 .dashboard-impersonation-banner span { font-size: 12px; line-height: 1.45; }
@@ -2401,8 +2400,6 @@ body:has(.dashboard-modal[open]) {
 
 @media (max-width: 560px) {
   .dashboard-shell { gap: 12px; }
-  .dashboard-workspace-switcher { align-items: flex-start; flex-direction: column; gap: 6px; width: 100%; }
-  .dashboard-workspace-switcher select { width: 100%; }
   .dashboard-impersonation-banner { align-items: stretch; padding: 12px; }
   .dashboard-impersonation-banner > button { width: 100%; justify-content: center; }
   .dashboard-notice { align-items: flex-start; padding: 10px 12px; }
