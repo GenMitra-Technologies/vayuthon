@@ -11,7 +11,7 @@ export const onboarderRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 // Onboarders provision captain access and confirm cash they physically receive.
 // Coordinators and administrators can oversee and support desk operations.
-onboarderRouter.use('*', requireAuth(['onboarder', 'coordinator', 'admin', 'super_admin'], { allowStaffGrants: true }));
+onboarderRouter.use('*', requireAuth(['onboarder', 'helpdesk', 'coordinator', 'admin', 'super_admin'], { allowStaffGrants: true }));
 
 onboarderRouter.get('/config', async (c) => {
   const db = new DatabaseService(c.env);
@@ -27,6 +27,8 @@ onboarderRouter.get('/config', async (c) => {
       plans: config.spot_registration_enabled
         ? getSpotRegistrationPlans(config)
         : Object.values(REGISTRATION_PLANS),
+      regularPlans: Object.values(REGISTRATION_PLANS).filter(plan => getRegistrationPlan(plan.id, config.registration_plans)),
+      spotPlans: config.spot_registration_enabled ? getSpotRegistrationPlans(config) : [],
       currency: config.currency || 'INR',
       minTeamSize: config.min_team_size,
       maxTeamSize: config.max_team_size,
@@ -43,12 +45,15 @@ onboarderRouter.get('/config', async (c) => {
  * payments still go through a configured gateway. */
 onboarderRouter.post('/squads/register', async (c) => {
   const actor = c.get('user');
-  if (!['admin', 'super_admin'].includes(actor.role)) return c.json({ success: false, error: 'Only administrators can register a squad on behalf of its captain.' }, 403);
+  if (!['admin', 'super_admin', 'helpdesk'].includes(c.get('role') || actor.role)) return c.json({ success: false, error: 'Only authorized desk staff can register a squad on behalf of its captain.' }, 403);
   const body = await c.req.json().catch(() => null) as any;
   if (!body || body.adminConsentAttestation !== true) return c.json({ success: false, error: 'Confirm the captain’s in-person consent before continuing.' }, 400);
   const parsed = RegisterTeamInputSchema.safeParse(body);
   if (!parsed.success) return c.json({ success: false, error: 'Validation failed', details: parsed.error.flatten() }, 400);
   const input = parsed.data;
+  if (input.participants.some((participant) => !/^\d{10}$/.test(participant.phone))) {
+    return c.json({ success: false, error: 'Each builder must have a 10-digit mobile number.' }, 400);
+  }
   const db = new DatabaseService(c.env);
   const config = await db.getEventConfig(input.editionSlug);
   const capacity = await db.getRegistrationCapacity(input.editionSlug, config);
@@ -57,7 +62,8 @@ onboarderRouter.post('/squads/register', async (c) => {
     return c.json({ success: false, error: `Squad size must be between ${config.min_team_size} and ${config.max_team_size} builders.` }, 400);
   }
 
-  const isSpot = Boolean(config.spot_registration_enabled);
+  const isSpot = body.registrationMode ? body.registrationMode === 'spot' : Boolean(config.spot_registration_enabled);
+  if (isSpot && !config.spot_registration_enabled) return c.json({ success: false, error: 'On-site registration is not currently enabled.' }, 403);
   const deferPayment = body.deferPayment === true;
   const spotPlans = isSpot ? getSpotRegistrationPlans(config) : [];
   const teamPass = spotPlans.find(plan => plan.id === 'team_pass');
@@ -76,8 +82,8 @@ onboarderRouter.post('/squads/register', async (c) => {
   if (isSpot && (isCashCollection ? mode === 'portal' : mode === 'cash')) {
     return c.json({ success: false, error: 'The selected payment method is disabled for spot registration.' }, 403);
   }
-  if (!isCashCollection && fee > 0 && !['razorpay', 'cashfree'].includes(provider)) return c.json({ success: false, error: 'Select a valid payment method.' }, 400);
-  if (fee > 0 && !isCashCollection && (!config.public_checkout_enabled || !config.enabled_payment_gateways?.includes(provider))) {
+  if (!deferPayment && !isCashCollection && fee > 0 && !['razorpay', 'cashfree'].includes(provider)) return c.json({ success: false, error: 'Select a valid payment method.' }, 400);
+  if (!deferPayment && fee > 0 && !isCashCollection && (!config.public_checkout_enabled || !config.enabled_payment_gateways?.includes(provider))) {
     return c.json({ success: false, error: 'The selected online payment gateway is not enabled.' }, 403);
   }
 

@@ -86,6 +86,7 @@ export default function DashboardHeader({ activeSection, activeTab, team, apiBas
           {currentSection === 'volunteerVisitors' && 'Visitor Pass Check'}
           {currentSection === 'volunteerRoster' && 'Attendance List'}
           {currentSection === 'onboarder' && 'Team Onboarding'}
+          {currentSection === 'helpdeskRegistration' && 'Register Squad'}
           {currentSection === 'onboarderOverview' && 'Onboarding Overview'}
           {currentSection === 'onboarderPayments' && 'Team Payment Collection'}
           {currentSection === 'onboarderVisitors' && 'Visitor Registration'}
@@ -125,6 +126,7 @@ export default function DashboardHeader({ activeSection, activeTab, team, apiBas
           {currentSection === 'volunteerVisitors' && 'Check visitor passes and help guests enter the event.'}
           {currentSection === 'volunteerRoster' && 'See who has arrived and who has not checked in yet.'}
           {currentSection === 'onboarder' && 'Help team leaders create accounts and set up their teams on-site.'}
+          {currentSection === 'helpdeskRegistration' && 'Register an on-site squad and record its payment.'}
           {currentSection === 'onboarderOverview' && 'Overview of walk-in registrations and desk activity.'}
           {currentSection === 'onboarderPayments' && 'Collect and record registration fees for teams paying on-site.'}
           {currentSection === 'onboarderVisitors' && 'Register guests and issue visitor passes.'}

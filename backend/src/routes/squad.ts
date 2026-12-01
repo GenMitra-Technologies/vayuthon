@@ -24,7 +24,7 @@ import { PaymentService } from '../services/payment-service.ts';
 export const squadRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 // Authenticated squad and event presentation router
-squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'super_admin', 'judge', 'mentor', 'coordinator', 'volunteer', 'onboarder']));
+squadRouter.use('*', requireAuth(['captain', 'participant', 'admin', 'super_admin', 'judge', 'mentor', 'coordinator', 'volunteer', 'onboarder', 'helpdesk'], { allowStaffGrants: true }));
 squadRouter.use('*', async (c, next) => {
   const user = c.get('user');
   if (user.impersonation && user.impersonation.mode !== 'account' && c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.method !== 'OPTIONS') {

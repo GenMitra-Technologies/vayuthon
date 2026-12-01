@@ -8,7 +8,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   mentor: ['profile', 'mentor', 'mentorTeams', 'mentorTickets', 'presentation', 'network'],
   volunteer: ['profile', 'eventBadges', 'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
   onboarder: ['profile', 'eventBadges', 'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
-  helpdesk: ['profile', 'helpdesk'],
+  helpdesk: ['profile', 'helpdesk', 'onboarderOverview', 'helpdeskRegistration'],
   coordinator: ['profile', 'eventBadges', 'coordinator', 'coordinatorTasks', 'coordinatorIncidents', 'coordinatorContent', 'volunteerRoster', 'volunteerVisitors', 'mentorTeams', 'presentation', 'network'],
   ambassador: ['profile', 'ambassador', 'ambassadorMilestones'],
   super_admin: [

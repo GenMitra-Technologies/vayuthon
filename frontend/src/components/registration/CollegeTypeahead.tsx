@@ -38,6 +38,7 @@ export default function CollegeTypeahead({
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [showUnlistedModal, setShowUnlistedModal] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const hasCurrentResults = !loading && !searchError && resultsQuery === searchTerm.trim();
   const hasOptions = isOpen && hasCurrentResults && results.length > 0;
@@ -155,8 +156,25 @@ export default function CollegeTypeahead({
   const handleSelectCollege = (col: CollegeOption) => {
     setSearchTerm(col.name);
     onChange(col.name, col.id);
+    clearInputValidation();
     setIsOpen(false);
     setHighlightedIndex(-1);
+  };
+
+  // Selecting a suggestion updates the controlled value without a native
+  // input event. Clear errors attached by the delegated browser validator.
+  const clearInputValidation = () => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.setCustomValidity('');
+    input.removeAttribute('aria-invalid');
+    const error = input.nextElementSibling;
+    if (error instanceof HTMLElement && error.classList.contains('field-validation-error')) {
+      const ids = (input.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== error.id);
+      if (ids.length) input.setAttribute('aria-describedby', ids.join(' '));
+      else input.removeAttribute('aria-describedby');
+      error.remove();
+    }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -241,6 +259,7 @@ export default function CollegeTypeahead({
       const created = data.college;
       setSearchTerm(created.name);
       onChange(created.name, created.id);
+      clearInputValidation();
       setShowUnlistedModal(false);
     } catch (err: any) {
       setUnlistedError(err.message || 'Error submitting unlisted college.');
@@ -253,6 +272,7 @@ export default function CollegeTypeahead({
     <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         <input
+          ref={inputRef}
           type="text"
           role="combobox"
           aria-expanded={isOpen}

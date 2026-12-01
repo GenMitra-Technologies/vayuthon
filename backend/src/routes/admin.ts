@@ -32,7 +32,7 @@ adminRouter.patch('/staff-role-grants', async (c, next) => {
   if (!['volunteer', 'onboarder', 'helpdesk', 'coordinator', 'captain', 'participant', 'judge', 'mentor', 'ambassador', 'admin', 'super_admin'].includes(body?.role)) {
     return c.json({ success: false, error: 'Choose a supported role.' }, 400);
   }
-  c.set('validatedRoleGrantBody', body);
+  (c as any).set('validatedRoleGrantBody', body);
   await next();
 });
 

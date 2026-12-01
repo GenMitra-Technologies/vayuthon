@@ -455,6 +455,8 @@ export default function DashboardSidebar({
           <>
             <div className="dash-nav-group-label">Squad support</div>
             {renderSectionBtn('helpdesk', 'Accounts & payments', icons.collections)}
+            {renderSectionBtn('onboarderOverview', 'Onboarding overview', icons.overview)}
+            {renderSectionBtn('helpdeskRegistration', 'Register squad', icons.squad)}
             <div className="dash-nav-group-label">Account</div>
             {profileNavBtn}
           </>

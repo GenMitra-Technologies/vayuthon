@@ -706,6 +706,75 @@ test('Admin-assisted spot registration validates and collects the configured pla
   }
 });
 
+test('Helpdesk can register an on-site squad with recorded captain consent', async () => {
+  const db = new DatabaseService(mockEnv);
+  const helpdesk = await db.signUpUser({
+    email: `spot-helpdesk-${crypto.randomUUID()}@example.test`, password: 'helpdeskPassword123',
+    fullName: 'Helpdesk Staff', consents: requiredConsents, role: 'helpdesk',
+  });
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${helpdesk.session.access_token}` };
+  const captainEmail = `spot-captain-${crypto.randomUUID()}@example.test`;
+  const previous = { ...mockStorage.config };
+  try {
+    Object.assign(mockStorage.config, {
+      status: 'REGISTRATION_CLOSED', spot_registration_enabled: true,
+      spot_registration_payment_mode: 'cash', spot_registration_surcharge_mode: 'shared',
+      spot_registration_surcharge: 0, spot_team_pass_surcharge: 0, spot_team_pass_meals_surcharge: 0,
+      public_checkout_enabled: false, enabled_payment_gateways: [], min_team_size: 1, max_team_size: 5,
+    });
+    const response = await app.request('/api/onboarder/squads/register', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        plan: 'team_pass', expectedPrice: 499, teamName: `Helpdesk Walk-in ${Date.now()}`,
+        problemStatementTitle: 'Improve access to local services', solutionMedium: 'software',
+        captainConsent: true, adminConsentAttestation: true, consents: requiredConsents,
+        preferredProvider: 'cash_on_site', collectionMethod: 'cash',
+        participants: [{ name: 'Walk-in Captain', email: captainEmail, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
+      }),
+    }, mockEnv);
+    assert.equal(response.status, 201, await response.clone().text());
+    const result = await response.json();
+    assert.equal(result.status, 'confirmed');
+    assert.equal((await db.getTeamById(result.teamId)).registration_plan, 'team_pass');
+  } finally {
+    Object.assign(mockStorage.config, previous);
+  }
+});
+
+test('Helpdesk can support a regular registration using the standard plan price', async () => {
+  const db = new DatabaseService(mockEnv);
+  const helpdesk = await db.signUpUser({
+    email: `regular-helpdesk-${crypto.randomUUID()}@example.test`, password: 'helpdeskPassword123',
+    fullName: 'Helpdesk Staff', consents: requiredConsents, role: 'helpdesk',
+  });
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${helpdesk.session.access_token}` };
+  const previous = { ...mockStorage.config };
+  try {
+    Object.assign(mockStorage.config, {
+      status: 'REGISTRATION_OPEN', spot_registration_enabled: true,
+      spot_registration_payment_mode: 'cash', spot_registration_surcharge_mode: 'shared',
+      spot_registration_surcharge: 299, public_checkout_enabled: true, enabled_payment_gateways: ['razorpay'],
+      min_team_size: 1, max_team_size: 5,
+    });
+    const response = await app.request('/api/onboarder/squads/register', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        registrationMode: 'regular', plan: 'team_pass', expectedPrice: 499,
+        teamName: `Regular Helpdesk ${Date.now()}`, problemStatementTitle: 'Support regular registration',
+        solutionMedium: 'software', captainConsent: true, adminConsentAttestation: true,
+        consents: requiredConsents, preferredProvider: 'cash_on_site', collectionMethod: 'cash',
+        participants: [{ name: 'Regular Captain', email: `regular-${crypto.randomUUID()}@example.test`, phone: '9876543210', college: 'Vayuthon Institute', degree: 'B.Tech', graduationYear: 2026, isCaptain: true }],
+      }),
+    }, mockEnv);
+    assert.equal(response.status, 201, await response.clone().text());
+    const result = await response.json();
+    assert.equal(result.payment.fee, 499);
+    assert.equal((await db.getTeamById(result.teamId)).registration_plan, 'team_pass');
+  } finally {
+    Object.assign(mockStorage.config, previous);
+  }
+});
+
 test('Onboarder: participant cannot use staff-only spot registration', async () => {
   const db = new DatabaseService(mockEnv);
   const participant = await db.signUpUser({

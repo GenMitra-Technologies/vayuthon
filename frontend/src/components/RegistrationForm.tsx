@@ -327,6 +327,8 @@ export default function RegistrationForm({
 
   const addParticipant = () => {
     if (participants.length >= 5) return;
+    setErrorMsg(null);
+    setErrorField(null);
     setParticipants([
       ...participants,
       {
@@ -347,6 +349,8 @@ export default function RegistrationForm({
 
   const removeParticipant = (index: number) => {
     if (participants.length <= 1) return;
+    setErrorMsg(null);
+    setErrorField(null);
     const updated = participants.filter((_, i) => i !== index);
     if (!updated.some((p) => p.isCaptain)) {
       updated[0].isCaptain = true;
@@ -355,6 +359,9 @@ export default function RegistrationForm({
   };
 
   const updateParticipant = (index: number, field: keyof Participant, value: any) => {
+    // Clear stale roster validation as soon as the user corrects any field.
+    setErrorMsg(null);
+    setErrorField(null);
     setParticipants(previous => previous.map((participant, i) => i === index ? { ...participant, [field]: value } : participant));
   };
 
