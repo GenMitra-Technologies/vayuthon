@@ -504,7 +504,7 @@ export default function DashboardSidebar({
               <React.Fragment key={group.label ?? 'overview'}>
                 {group.label && <div className="dash-nav-group-label">{group.label}</div>}
                 {group.views.map(({ id, label }) => {
-                  const isActive = currentSection === 'admin' && (adminSubView ?? 'dashboard') === id;
+                  const isActive = selectedSection === 'admin' && (adminSubView ?? 'dashboard') === id;
                   return (
                     <button
                       key={id}
