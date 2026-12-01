@@ -63,18 +63,19 @@ import { eventData } from '../data/event';
       <h2 id="registrationPlansTitle">Choose your team pass</h2>
       <p class="home-registration-plans-intro">Solo or a full team of 5, same price.</p>
       <div class="home-registration-plans-grid">
-        <article class="home-plan-card">
+        <article class="home-plan-card home-plan-card-recommended">
+          <span class="home-plan-recommended-label">Recommended</span>
           <div class="home-plan-heading"><h3>Team Pass</h3></div>
           <div class="home-plan-price"><strong>₹499</strong><span>per team</span></div>
           <p class="home-plan-includes">Venue, Wi-Fi, power, mentors, swag, Campfire, DJ session</p>
           <p class="home-plan-food"><strong>Food</strong><span>Stalls on-site, pay at stall</span></p>
         </article>
-        <article class="home-plan-card home-plan-card-best">
-          <span class="home-plan-best-value">Best Value</span>
+        <article class="home-plan-card">
+          <span class="home-plan-neutral-label">Veg meals included</span>
           <div class="home-plan-heading"><h3>Team Pass + Meals</h3></div>
           <div class="home-plan-price"><strong>₹1,199</strong><span>per team</span></div>
-          <p class="home-plan-includes">Everything in Team Pass, plus lunch and dinner on 19 Dec for all registered members</p>
-          <p class="home-plan-food"><strong>Food</strong><span>Included for the whole team</span></p>
+          <p class="home-plan-includes">Everything in Team Pass, plus vegetarian lunch and dinner on 19 Dec for all registered members</p>
+          <p class="home-plan-food"><strong>Food</strong><span>Vegetarian lunch and dinner included for the whole team</span></p>
         </article>
       </div>
     </div>
@@ -637,11 +638,14 @@ import { eventData } from '../data/event';
   .home-registration-plans-intro { margin: 0 0 20px; color: var(--text-body); }
   .home-registration-plans-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
   .home-plan-card { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 23px; border: 1.5px solid #cbd5e1; border-radius: 16px; background: #fff; box-shadow: 3px 4px 0 #172033; }
-  .home-plan-card-best { border: 2px solid #ff5500; background: linear-gradient(145deg, #fffaf6, #fff0e5); box-shadow: 4px 5px 0 #ff8b50; }
+  .home-plan-card-recommended { border: 2px solid #ff5500; background: linear-gradient(145deg, #fffaf6, #fff0e5); box-shadow: 4px 5px 0 #ff8b50; }
+  .home-plan-recommended-label, .home-plan-neutral-label { position: absolute; top: -11px; right: 16px; padding: 4px 9px; border-radius: 999px; font: 800 10px/1.2 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
+  .home-plan-recommended-label { background: #ff5500; color: #0b0f19; }
+  .home-plan-neutral-label { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
   .home-plan-heading { display: flex; align-items: center; min-height: 34px; }
   .home-plan-heading h3 { margin: 0; font: 800 21px/1.2 var(--font-display); letter-spacing: -.025em; }
-  .home-plan-best-value { position: absolute; top: -11px; right: 16px; padding: 4px 9px; border-radius: 999px; background: #ff5500; color: #0b0f19; font: 800 10px/1.2 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
-  .home-plan-price { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 11px; color: #a83200; }
+  .home-plan-price { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 11px; color: #0b0f19; }
+  .home-plan-card-recommended .home-plan-price, .home-plan-price strong { color: #a83200; }
   .home-plan-price strong { font: 900 clamp(32px, 4vw, 42px)/1 var(--font-display); letter-spacing: -.045em; }
   .home-plan-price span { color: #334155; font-size: 14px; font-weight: 700; }
   .home-plan-includes { flex: 1; margin: 0; color: #334155; line-height: 1.55; }
