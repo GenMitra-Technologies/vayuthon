@@ -22,6 +22,7 @@ export const mockStorage = {
   eventFeedback: [] as EventFeedbackRecord[],
   waitlist: [] as Array<Record<string, unknown>>,
   abandonedFeedback: [] as Array<Record<string, unknown>>,
+  helpdeskLeadNotes: [] as Array<Record<string, unknown>>,
   sentEmails: [] as Array<Record<string, unknown>>,
   discountCoupons: [] as Array<Record<string, unknown>>,
   couponRedemptions: [] as Array<Record<string, unknown>>,

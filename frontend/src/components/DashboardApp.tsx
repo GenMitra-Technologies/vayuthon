@@ -56,6 +56,7 @@ const OnboarderDesk = lazy(() => import('./dashboard/sidebar/OnboarderDesk'));
 const OnboarderOverview = lazy(() => import('./dashboard/sidebar/OnboarderOverview'));
 const OnboarderPaymentDesk = lazy(() => import('./dashboard/sidebar/OnboarderPaymentDesk'));
 const HelpdeskWorkspace = lazy(() => import('./dashboard/sidebar/HelpdeskWorkspace'));
+const HelpdeskLeads = lazy(() => import('./dashboard/sidebar/HelpdeskLeads'));
 const AdminDirectSquadPanel = lazy(() => import('./dashboard/sidebar/admin/AdminDirectSquadPanel'));
 const VisitorDesk = lazy(() => import('./dashboard/sidebar/VisitorDesk'));
 const ProfileWorkspace = lazy(() => import('./dashboard/sidebar/ProfileWorkspace'));
@@ -1441,6 +1442,7 @@ export default function DashboardApp() {
           {effectiveTab === 'helpdeskRegistration' && user?.role === 'helpdesk' && (
             <AdminDirectSquadPanel apiBase={apiBase} token={token || ''} inline />
           )}
+          {effectiveTab === 'helpdeskLeads' && user?.role === 'helpdesk' && <HelpdeskLeads apiBase={apiBase} token={token} />}
           {effectiveTab === 'onboarderOverview' && isTabAllowedForRole(user?.role, 'onboarderOverview') && <OnboarderOverview apiBase={apiBase} token={token} />}
           {effectiveTab === 'onboarderPayments' && isTabAllowedForRole(user?.role, 'onboarderPayments') && <OnboarderPaymentDesk apiBase={apiBase} token={token} />}
           {effectiveTab === 'onboarderVisitors' && isTabAllowedForRole(user?.role, 'onboarderVisitors') && <VisitorDesk apiBase={apiBase} token={token} />}

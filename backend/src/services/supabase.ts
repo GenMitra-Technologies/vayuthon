@@ -415,6 +415,14 @@ export class DatabaseService {
     return this.paymentsService.searchHelpdeskSquads(query, editionSlug, limit);
   }
 
+  async listHelpdeskLeads(editionSlug: string, query = '', limit = 50) {
+    return this.paymentsService.listHelpdeskLeads(editionSlug, query, limit);
+  }
+
+  async updateHelpdeskLead(teamId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
+    return this.paymentsService.updateHelpdeskLead(teamId, actorId, input);
+  }
+
   async confirmCashPayment(orderId: string, confirmedBy: string, method: 'cash' | 'upi' = 'cash', reference?: string) {
     return this.paymentsService.confirmCashPayment(orderId, confirmedBy, method, reference);
   }

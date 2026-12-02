@@ -8,6 +8,37 @@ import { confirmOnSitePaymentWithEmail, dispatchConfirmationEmailSafe } from './
 
 export const helpdeskRouter = new Hono<{ Bindings: Record<string, string> }>();
 const staffOnly = requireAuth(['helpdesk', 'admin', 'super_admin'], { allowStaffGrants: true });
+const leadStages = ['new', 'contacted', 'interested', 'follow_up', 'converted', 'not_interested'] as const;
+
+helpdeskRouter.get('/leads', staffOnly, async (c) => {
+  const query = (c.req.query('q') || '').trim();
+  if (query && query.length < 2) return c.json({ success: false, error: 'Enter at least 2 characters to search.' }, 400);
+  try {
+    const leads = await new DatabaseService(c.env).listHelpdeskLeads(c.env.EDITION_SLUG || '2026', query, 100);
+    return c.json({ success: true, leads });
+  } catch (error: any) {
+    return c.json({ success: false, error: error.message || 'Unable to load leads.' }, 500);
+  }
+});
+
+helpdeskRouter.put('/leads/:teamId', staffOnly, async (c) => {
+  let body: any;
+  try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload.' }, 400); }
+  const stage = String(body.stage || 'new');
+  const nextFollowUpAt = body.nextFollowUpAt ? String(body.nextFollowUpAt) : null;
+  const note = typeof body.note === 'string' ? body.note.trim() : '';
+  if (!leadStages.includes(stage as any)) return c.json({ success: false, error: 'Choose a valid lead stage.' }, 400);
+  if (nextFollowUpAt && (!/^\d{4}-\d{2}-\d{2}$/.test(nextFollowUpAt) || Number.isNaN(Date.parse(`${nextFollowUpAt}T00:00:00Z`)))) return c.json({ success: false, error: 'Enter a valid follow-up date.' }, 400);
+  if (note.length > 2000) return c.json({ success: false, error: 'Notes must be 2,000 characters or fewer.' }, 400);
+  try {
+    const teamId = c.req.param('teamId');
+    if (!teamId) return c.json({ success: false, error: 'Select a lead first.' }, 400);
+    const result = await new DatabaseService(c.env).updateHelpdeskLead(teamId, c.get('user').id, { stage, nextFollowUpAt, note });
+    return c.json({ success: true, lead: result });
+  } catch (error: any) {
+    return c.json({ success: false, error: error.message || 'Unable to save lead details.' }, 500);
+  }
+});
 
 helpdeskRouter.get('/payment-options', staffOnly, async (c) => {
   try {

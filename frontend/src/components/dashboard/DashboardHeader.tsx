@@ -87,12 +87,14 @@ export default function DashboardHeader({ activeSection, activeTab, team, apiBas
           {currentSection === 'volunteerRoster' && 'Attendance List'}
           {currentSection === 'onboarder' && 'Team Onboarding'}
           {currentSection === 'helpdeskRegistration' && 'Register Squad'}
+          {currentSection === 'helpdeskLeads' && 'Manage Leads'}
           {currentSection === 'onboarderOverview' && 'Onboarding Overview'}
           {currentSection === 'onboarderPayments' && 'Team Payment Collection'}
           {currentSection === 'onboarderVisitors' && 'Visitor Registration'}
           {currentSection === 'onboarderVisitorList' && 'Visitor Directory'}
           {currentSection === 'onboarderCollections' && 'Visitor Payment Collections'}
           {currentSection === 'helpdesk' && 'Squad Accounts & Payments'}
+          {currentSection === 'helpdeskLeads' && 'Manage Leads'}
           {currentSection === 'coordinator' && 'Event Coordination'}
           {currentSection === 'coordinatorTasks' && 'Task List'}
           {currentSection === 'coordinatorIncidents' && 'Reported Issues'}
@@ -127,12 +129,14 @@ export default function DashboardHeader({ activeSection, activeTab, team, apiBas
           {currentSection === 'volunteerRoster' && 'See who has arrived and who has not checked in yet.'}
           {currentSection === 'onboarder' && 'Help team leaders create accounts and set up their teams on-site.'}
           {currentSection === 'helpdeskRegistration' && 'Register an on-site squad and record its payment.'}
+          {currentSection === 'helpdeskLeads' && 'Track participant and captain accounts, outreach, and follow-up notes.'}
           {currentSection === 'onboarderOverview' && 'Overview of walk-in registrations and desk activity.'}
           {currentSection === 'onboarderPayments' && 'Collect and record registration fees for teams paying on-site.'}
           {currentSection === 'onboarderVisitors' && 'Register guests and issue visitor passes.'}
           {currentSection === 'onboarderVisitorList' && 'List of all registered visitors and guests.'}
           {currentSection === 'onboarderCollections' && 'Summary of cash and UPI payments collected from visitors.'}
           {currentSection === 'helpdesk' && 'Find a squad, review registration and payment details, and send its lead a secure payment link.'}
+          {currentSection === 'helpdeskLeads' && 'Track participant and captain accounts, outreach, and follow-up notes.'}
           {currentSection === 'coordinator' && 'Monitor operations, manage staffing, and keep the event running smoothly.'}
           {currentSection === 'coordinatorTasks' && 'Check off daily event tasks and coordinate with the team.'}
           {currentSection === 'coordinatorIncidents' && 'Address on-ground questions, equipment needs, and urgent issues.'}

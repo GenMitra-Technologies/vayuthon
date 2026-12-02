@@ -361,6 +361,57 @@ export class PaymentsService {
     }));
   }
 
+  async listHelpdeskLeads(editionSlug: string, query = '', limit = 50) {
+    this.connection.assertCanExecute();
+    const clean = query.trim().replace(/[%,()\\]/g, '').slice(0, 80);
+    if (this.connection.isLive && this.connection.client) {
+      let builder = this.connection.client.from('teams').select(
+        'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, created_at, participants(id, name, email, phone, is_captain)'
+      ).eq('edition_slug', editionSlug);
+      if (clean.length >= 2) builder = builder.or(`team_name.ilike.%${clean}%,captain_name.ilike.%${clean}%,captain_email.ilike.%${clean}%,captain_phone.ilike.%${clean}%`);
+      const { data, error } = await builder.order('created_at', { ascending: false }).limit(Math.max(1, Math.min(limit, 100)));
+      if (error) throw new Error(`Unable to load leads: ${error.message}`);
+      const ids = (data || []).map((team: any) => team.id);
+      const notesByTeam = new Map<string, any>();
+      if (ids.length) {
+        const { data: notes, error: notesError } = await this.connection.client.from('helpdesk_leads').select('team_id, stage, next_follow_up_at, updated_at').in('team_id', ids);
+        if (notesError) throw new Error(`Unable to load lead details: ${notesError.message}`);
+        for (const note of notes || []) notesByTeam.set(note.team_id, note);
+      }
+      return (data || []).map((team: any) => ({ ...team, lead: notesByTeam.get(team.id) || null }));
+    }
+    const normalized = clean.toLowerCase();
+    return (mockStorage.teams as any[]).filter((team) => team.edition_slug === editionSlug && (!normalized || [team.team_name, team.captain_name, team.captain_email, team.captain_phone].some((v) => String(v || '').toLowerCase().includes(normalized)))).slice(0, limit).map((team) => ({
+      ...team,
+      participants: (mockStorage.participants as any[]).filter((participant) => participant.team_id === team.id).map((participant) => ({ id: participant.id, name: participant.name, email: participant.email, phone: participant.phone, is_captain: participant.is_captain })),
+      lead: (((mockStorage as any).helpdeskLeadNotes || []) as any[]).find((record) => record.team_id === team.id) || null,
+    }));
+  }
+
+  async updateHelpdeskLead(teamId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
+    this.connection.assertCanExecute();
+    const stamp = new Date().toISOString();
+    const note = input.note?.trim();
+    if (this.connection.isLive && this.connection.client) {
+      const { data: existing, error: readError } = await this.connection.client.from('helpdesk_leads').select('notes').eq('team_id', teamId).maybeSingle();
+      if (readError) throw new Error(`Unable to load lead notes: ${readError.message}`);
+      const notes = Array.isArray(existing?.notes) ? existing.notes : [];
+      if (note) notes.push({ id: crypto.randomUUID(), note, author_id: actorId, created_at: stamp });
+      const { data, error } = await this.connection.client.from('helpdesk_leads').upsert({ team_id: teamId, stage: input.stage, next_follow_up_at: input.nextFollowUpAt, notes, updated_by: actorId, updated_at: stamp }, { onConflict: 'team_id' }).select('team_id, stage, next_follow_up_at, notes, updated_at').single();
+      if (error) throw new Error(`Unable to save lead details: ${error.message}`);
+      return data;
+    }
+    const leads = ((mockStorage as any).helpdeskLeadNotes ||= []) as any[];
+    let lead = leads.find((record) => record.team_id === teamId);
+    if (!lead) { lead = { team_id: teamId, notes: [] }; leads.push(lead); }
+    lead.stage = input.stage;
+    lead.next_follow_up_at = input.nextFollowUpAt;
+    lead.updated_by = actorId;
+    lead.updated_at = stamp;
+    if (note) lead.notes.push({ id: crypto.randomUUID(), note, author_id: actorId, created_at: stamp });
+    return lead;
+  }
+
   async confirmCashPayment(orderId: string, confirmedBy: string, method: 'cash' | 'upi' = 'cash', reference?: string) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) return confirmOnSitePayment(this.connection.client, orderId, confirmedBy, method, reference);

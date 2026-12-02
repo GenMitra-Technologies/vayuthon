@@ -202,6 +202,7 @@ export type DashboardSection =
   | 'volunteerRoster'
   | 'onboarder'
   | 'helpdeskRegistration'
+  | 'helpdeskLeads'
   | 'onboarderOverview'
   | 'onboarderPayments'
   | 'onboarderVisitors'
