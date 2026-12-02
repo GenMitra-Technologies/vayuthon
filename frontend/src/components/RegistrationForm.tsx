@@ -82,6 +82,7 @@ export default function RegistrationForm({
   const [teamName, setTeamName] = useState('');
   const [plan, setPlan] = useState<'team_pass' | 'team_pass_meals'>('team_pass');
   const [spotPlans, setSpotPlans] = useState<(RegistrationPlan & { surcharge: number })[]>([]);
+  const [mealsSoldOut, setMealsSoldOut] = useState(false);
   const planPrices = spotPaymentMode
     ? Object.fromEntries(spotPlans.map(item => [item.id, item.price]))
     : { team_pass: REGISTRATION_PLANS.team_pass.price, team_pass_meals: REGISTRATION_PLANS.team_pass_meals.price };
@@ -138,6 +139,12 @@ export default function RegistrationForm({
         if (res.ok) {
           const data = await res.json();
           setRegistrationCapacity(data.config?.registrationCapacity || null);
+          const configuredMealsPlan = Array.isArray(data.config?.registrationPlans)
+            ? data.config.registrationPlans.find((item: any) => item.id === 'team_pass_meals')
+            : null;
+          const soldOut = configuredMealsPlan?.active === false;
+          setMealsSoldOut(soldOut);
+          if (soldOut) setPlan(current => current === 'team_pass_meals' ? 'team_pass' : current);
           if (data.config?.completingPaymentCount !== undefined) {
             setCompletingPaymentCount(data.config.completingPaymentCount);
           }
@@ -161,6 +168,10 @@ export default function RegistrationForm({
     window.addEventListener('focus', loadConfig);
     return () => window.removeEventListener('focus', loadConfig);
   }, [propGateways, spotPaymentMode]);
+
+  useEffect(() => {
+    if (mealsSoldOut && plan === 'team_pass_meals') setPlan('team_pass');
+  }, [mealsSoldOut, plan]);
 
   useEffect(() => {
     if (spotPaymentMode === 'cash' || (spotPaymentMode === 'both' && (!gateways.length || preferredProvider === 'cash_on_site'))) {
@@ -428,7 +439,7 @@ export default function RegistrationForm({
     }
     if (!choices.event_processing || !choices.age_18_declaration) { setErrorMsg('Consent is required.'); return; }
 
-    if (spotPaymentMode && (spotPlans.length !== 2 || planPrices[plan] === undefined)) {
+    if (spotPaymentMode && planPrices[plan] === undefined) {
       setErrorMsg('Spot prices are unavailable. Refresh and try again.');
       return;
     }
@@ -853,6 +864,7 @@ export default function RegistrationForm({
           plan={plan}
           setPlan={setPlan}
           planPrices={planPrices}
+          mealsSoldOut={mealsSoldOut}
           teamName={teamName}
           setTeamName={setTeamName}
           solutionMedium={solutionMedium}

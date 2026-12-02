@@ -231,6 +231,11 @@ const structuredData = [
       color: #475569;
       border: 1px solid #CBD5E1;
     }
+    .plan-badge-soldout {
+      background: #FEF2F2;
+      color: #B91C1C;
+      border: 1px solid #FECACA;
+    }
     .plan-badge-orange {
       background: #FFF7ED;
       color: #C2410C;
@@ -324,6 +329,7 @@ const structuredData = [
       border-radius: 8px;
       cursor: pointer;
     }
+    .plan-btn[aria-disabled="true"] { background: #E2E8F0; color: #64748B; border: 1px solid #CBD5E1; box-shadow: none; cursor: not-allowed; }
     .matrix-table {
       width: 100%;
       border-collapse: collapse;
@@ -510,7 +516,8 @@ const structuredData = [
 
           <div>
             <span class="plan-badge plan-badge-neutral">VEG MEALS INCLUDED</span>
-            <span class="plan-badge plan-badge-neutral">LIMITED MEAL SLOTS</span>
+            <span class="plan-badge plan-badge-soldout" data-plan-meals-status hidden></span>
+            <span class="plan-badge plan-badge-neutral" data-plan-meals-limited>LIMITED MEAL SLOTS</span>
             <h2 class="plan-title">Team Pass + Meals</h2>
             <p class="plan-desc">
               Everything in Team Pass, plus catered vegetarian lunch and dinner on 19 December for all registered members of your squad.
@@ -567,7 +574,7 @@ const structuredData = [
           </div>
 
           <div style="margin-top: auto;">
-            <a href="/dashboard?action=register&plan=team_pass_meals" class="btn-builder-white plan-btn">
+            <a href="/dashboard?action=register&plan=team_pass_meals" data-plan-meals-link data-default-label="Register with Team Pass + Meals (₹1,199) →" class="btn-builder-white plan-btn">
               Register with Team Pass + Meals (₹1,199) →
             </a>
           </div>

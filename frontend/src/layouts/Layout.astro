@@ -836,7 +836,7 @@ const structuredData = {
     import { clearBrowserSession, signOutAndOpenLogin, renewBrowserSession, upgradeLegacyBrowserSession } from '../utils/browser-session';
     import { resolveApiBase } from '../utils/api-base';
     import { subscribeToLiveConfig } from '../utils/live-config';
-    import type { EventConfigData } from '../utils/runtime-config';
+    import { applyConfigToDOM, type EventConfigData } from '../utils/runtime-config';
 
     // 1. Supabase Auth Hash & Notice Handler (loaded dynamically on auth callbacks)
     try {
@@ -1349,6 +1349,7 @@ const structuredData = {
       subscribeToLiveConfig(apiBase, (data) => {
         const cfg = data?.config;
         if (!cfg) return;
+        applyConfigToDOM(data);
         const status = String(cfg.live_stream_status || cfg.liveStreamStatus || '').toLowerCase().trim();
         const url = String(cfg.live_stream_url || cfg.liveStreamUrl || '').trim();
         updateLiveVisibility(status === 'live' && url.length > 0);

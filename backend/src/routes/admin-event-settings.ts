@@ -69,6 +69,7 @@ const handleUpdateEventConfig = async (c: any) => {
     'event_date',
     'duration_hours',
     'registration_fee',
+    'registration_plans',
     'show_partnership_categories_with_sponsors',
     'public_checkout_enabled',
     'enabled_payment_gateways',
@@ -237,6 +238,13 @@ const handleUpdateEventConfig = async (c: any) => {
   }
   if ('allow_paid_team_withdrawal' in filteredUpdates && typeof filteredUpdates.allow_paid_team_withdrawal !== 'boolean') {
     return c.json({ success: false, error: 'Allow paid-squad withdrawal must be a boolean.' }, 400);
+  }
+  if ('registration_plans' in filteredUpdates) {
+    const plans = filteredUpdates.registration_plans;
+    if (!Array.isArray(plans) || plans.length !== 2 || plans.some((plan: any) =>
+      !plan || !['team_pass', 'team_pass_meals'].includes(plan.id) || typeof plan.active !== 'boolean')) {
+      return c.json({ success: false, error: 'Registration plan availability settings are invalid.' }, 400);
+    }
   }
 
   if ('squad_registration_limit' in filteredUpdates) {

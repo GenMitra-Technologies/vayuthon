@@ -2,6 +2,7 @@ import DashboardLoader from '../../DashboardLoader';
 import { registrationLimitError, capacityMessage, capacityPercentFilled, type RegistrationCapacity } from '../../../../../../shared/registration-capacity';
 import React, { useState, useEffect } from 'react';
 import { toIstDateTimeLocal } from './ist-date-time';
+import { REGISTRATION_PLANS } from '../../../../../../shared/registration-plans';
 
 type ConfigTab = 'status' | 'capacity' | 'schedule' | 'venue' | 'broadcast';
 const configTabIds: readonly string[] = ['status', 'capacity', 'schedule', 'venue', 'broadcast'];
@@ -30,6 +31,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
   const [dailyCap, setDailyCap] = useState(100);
   const [completingPaymentSignalEnabled, setCompletingPaymentSignalEnabled] = useState(false);
   const [allowPaidTeamWithdrawal, setAllowPaidTeamWithdrawal] = useState(false);
+  const [mealsPlanAvailable, setMealsPlanAvailable] = useState(true);
 
   const [includingExisting, setIncludingExisting] = useState(false);
 
@@ -149,6 +151,10 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
         if (cfg.completingPaymentSignalEnabled !== undefined) setCompletingPaymentSignalEnabled(Boolean(cfg.completingPaymentSignalEnabled));
         else if (cfg.completing_payment_signal_enabled !== undefined) setCompletingPaymentSignalEnabled(Boolean(cfg.completing_payment_signal_enabled));
         if (cfg.allowPaidTeamWithdrawal !== undefined) setAllowPaidTeamWithdrawal(Boolean(cfg.allowPaidTeamWithdrawal));
+        if (Array.isArray(cfg.registrationPlans)) {
+          const mealsPlan = cfg.registrationPlans.find((plan: any) => plan.id === 'team_pass_meals');
+          if (mealsPlan) setMealsPlanAvailable(mealsPlan.active !== false);
+        }
       }
     } catch (e: any) {
       setMsg({ type: 'error', text: 'Failed to load configuration: ' + e.message });
@@ -203,6 +209,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
           registration_open_at: registrationOpenAt || null,
           registration_close_at: registrationCloseAt || null,
           registration_fee: Number(registrationFee),
+          registration_plans: Object.values(REGISTRATION_PLANS).map(plan => ({ ...plan, active: plan.id === 'team_pass_meals' ? mealsPlanAvailable : true })),
           venue_name: venueName,
           venue_address: venueAddress,
           venue_zone: venueZone,
@@ -509,6 +516,17 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
                   />
                 </div>
               </div>
+            </div>
+
+            <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '16px', boxShadow: '3px 3px 0 #0B0F19' }}>
+              <h3 style={{ fontSize: '13px', margin: '0 0 6px', color: '#0B0F19' }}>Team Pass + Meals availability</h3>
+              <p style={{ fontSize: '11.5px', color: '#64748B', lineHeight: 1.5, margin: '0 0 12px' }}>
+                Mark meals as sold out when your limited meal slots are gone. This blocks new public registrations; existing meal passes stay valid.
+              </p>
+              <label style={{ display: 'flex', gap: '9px', alignItems: 'center', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+                <input type="checkbox" checked={!mealsPlanAvailable} onChange={event => setMealsPlanAvailable(!event.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#FF5500' }} />
+                Show “Sold out” and stop new meal plan registrations
+              </label>
             </div>
 
           </div>

@@ -71,7 +71,8 @@ import { eventData } from '../data/event';
           <p class="home-plan-food"><strong>Food</strong><span>Stalls on-site, pay at stall</span></p>
         </article>
         <article class="home-plan-card">
-          <span class="home-plan-neutral-label">Veg meals included · Limited slots</span>
+          <span class="home-plan-neutral-label" data-plan-meals-benefit>Veg meals included · Limited slots</span>
+          <span class="home-plan-soldout-label" data-plan-meals-status hidden></span>
           <div class="home-plan-heading"><h3>Team Pass + Meals</h3></div>
           <div class="home-plan-price"><strong>₹1,199</strong><span>per team</span></div>
           <p class="home-plan-includes">Everything in Team Pass, plus vegetarian lunch and dinner on 19 Dec for all registered members</p>
@@ -642,6 +643,7 @@ import { eventData } from '../data/event';
   .home-plan-recommended-label, .home-plan-neutral-label { position: absolute; top: -11px; right: 16px; padding: 4px 9px; border-radius: 999px; font: 800 10px/1.2 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
   .home-plan-recommended-label { background: #ff5500; color: #0b0f19; }
   .home-plan-neutral-label { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+  .home-plan-soldout-label { align-self: flex-start; margin: 4px 0 8px; padding: 4px 8px; border-radius: 999px; border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c; font: 800 10px/1.2 var(--font-mono); letter-spacing: .04em; }
   .home-plan-heading { display: flex; align-items: center; min-height: 34px; }
   .home-plan-heading h3 { margin: 0; font: 800 21px/1.2 var(--font-display); letter-spacing: -.025em; }
   .home-plan-price { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 11px; color: #0b0f19; }

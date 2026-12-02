@@ -66,7 +66,7 @@ export interface EventConfigData {
   allowSolo?: boolean;
   eligibilitySummary?: string;
   registrationFee?: number;
-  registrationPlans?: Array<{ id: string; name: string; price: number; mealsIncluded: boolean }>;
+  registrationPlans?: Array<{ id: string; name: string; price: number; mealsIncluded: boolean; active?: boolean }>;
   feeUnit?: string;
   currency?: string;
   eventFormat?: string;
@@ -336,6 +336,35 @@ export function applyConfigToDOM(
   if (!parsed || !parsed.config) return false;
 
   const cfg = parsed.config;
+
+  const mealsPlanSoldOut = cfg.registrationPlans?.find(plan => plan.id === 'team_pass_meals')?.active === false;
+  targetDoc.querySelectorAll<HTMLElement>('[data-plan-meals-status]').forEach((el) => {
+    el.textContent = mealsPlanSoldOut ? 'SOLD OUT' : '';
+    if (mealsPlanSoldOut) el.removeAttribute('hidden');
+    else el.setAttribute('hidden', '');
+  });
+  targetDoc.querySelectorAll<HTMLElement>('[data-plan-meals-limited]').forEach((el) => {
+    if (mealsPlanSoldOut) el.setAttribute('hidden', '');
+    else el.removeAttribute('hidden');
+  });
+  targetDoc.querySelectorAll<HTMLElement>('[data-plan-meals-benefit]').forEach((el) => {
+    el.textContent = mealsPlanSoldOut ? 'Veg meals included' : 'Veg meals included · Limited slots';
+  });
+  targetDoc.querySelectorAll<HTMLAnchorElement>('[data-plan-meals-link]').forEach((link) => {
+    if (mealsPlanSoldOut) {
+      if (link.hasAttribute('href')) link.dataset.originalHref = link.getAttribute('href') || '';
+      link.removeAttribute('href');
+      link.setAttribute('aria-disabled', 'true');
+      link.setAttribute('tabindex', '-1');
+      link.textContent = 'Sold out';
+    } else if (link.dataset.originalHref) {
+      link.setAttribute('href', link.dataset.originalHref);
+      link.removeAttribute('data-original-href');
+      link.removeAttribute('aria-disabled');
+      link.removeAttribute('tabindex');
+      link.textContent = link.dataset.defaultLabel || link.textContent || '';
+    }
+  });
 
   // Safe helper to update textContent
   const setText = (selector: string, text: string | undefined | null) => {

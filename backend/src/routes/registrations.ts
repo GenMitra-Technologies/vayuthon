@@ -43,6 +43,10 @@ registrationsRouter.post('/', async (c) => {
   const config = await db.getEventConfig(input.editionSlug);
   if (!input.plan) return c.json({ success: false, error: 'A registration plan is required.' }, 400);
   const selectedPlan = getRegistrationPlan(input.plan, config.registration_plans);
+  if (!selectedPlan && input.plan === 'team_pass_meals' && Array.isArray(config.registration_plans)
+    && config.registration_plans.some((plan: any) => plan.id === 'team_pass_meals' && plan.active === false)) {
+    return c.json({ success: false, error: 'Team Pass + Meals is sold out. Choose Team Pass to continue.' }, 409);
+  }
   if (!selectedPlan) return c.json({ success: false, error: 'Select a valid registration plan.' }, 400);
 
   // The caller sends the price it displayed. Reject stale forms before creating

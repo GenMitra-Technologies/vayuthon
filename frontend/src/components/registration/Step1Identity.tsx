@@ -5,6 +5,7 @@ interface Step1IdentityProps {
   fieldPrefix: string;
   plan: 'team_pass' | 'team_pass_meals';
   planPrices: Partial<Record<'team_pass' | 'team_pass_meals', number>>;
+  mealsSoldOut?: boolean;
   setPlan: (val: 'team_pass' | 'team_pass_meals') => void;
   teamName: string;
   setTeamName: (val: string) => void;
@@ -26,6 +27,7 @@ export default function Step1Identity({
   plan,
   setPlan,
   planPrices,
+  mealsSoldOut = false,
   teamName,
   setTeamName,
   solutionMedium,
@@ -73,6 +75,8 @@ export default function Step1Identity({
               food: 'Vegetarian lunch & dinner for all squad members (1 to 5)',
             },
           ].map((item) => {
+            const isMeals = item.id === 'team_pass_meals';
+            const unavailable = isMeals && mealsSoldOut;
             const isSelected = plan === item.id;
             return (
               <label
@@ -85,7 +89,8 @@ export default function Step1Identity({
                   border: isSelected ? '2px solid #0B0F19' : item.recommended ? '2px solid #FF5500' : '1px solid #CBD5E1',
                   borderRadius: 12,
                   padding: '18px 16px',
-                  cursor: 'pointer',
+                  cursor: unavailable ? 'not-allowed' : 'pointer',
+                  opacity: unavailable ? 0.72 : 1,
                   background: isSelected || item.recommended ? '#FFFFFF' : '#F8FAFC',
                   boxShadow: isSelected || item.recommended ? '3px 3px 0 var(--brand-orange, #FF5500)' : 'none',
                   transition: 'all 0.15s ease',
@@ -105,7 +110,7 @@ export default function Step1Identity({
                         border: `1px solid ${item.badgeBorder}`,
                       }}
                     >
-                      {item.badge}
+                      {unavailable ? 'SOLD OUT' : item.badge}
                     </span>
                     <input
                       required
@@ -113,8 +118,9 @@ export default function Step1Identity({
                       name="registration-plan"
                       value={item.id}
                       checked={isSelected}
-                      onChange={() => setPlan(item.id)}
-                      style={{ accentColor: '#FF5500', width: '16px', height: '16px', cursor: 'pointer' }}
+                      disabled={unavailable}
+                      onChange={() => !unavailable && setPlan(item.id)}
+                      style={{ accentColor: '#FF5500', width: '16px', height: '16px', cursor: unavailable ? 'not-allowed' : 'pointer' }}
                     />
                   </div>
                   <strong style={{ fontSize: '17px', color: '#0B0F19', display: 'block', marginBottom: '4px' }}>
