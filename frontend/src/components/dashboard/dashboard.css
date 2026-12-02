@@ -2000,6 +2000,8 @@
 .helpdesk-table-squad { margin-left: 7px; color: #475569; }
 .helpdesk-leads-table .helpdesk-stage-badge, .helpdesk-leads-table .helpdesk-type-badge { display: inline-block; }
 .helpdesk-leads-table .helpdesk-lead-chevron { color: #94a3b8; font-size: 20px; }
+.helpdesk-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px 0; color: #64748b; font-size: 12px; }
+.helpdesk-pagination > div { display: flex; gap: 8px; }
 .helpdesk-results { display: grid; gap: 8px; margin-top: 12px; }
 .helpdesk-result { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 14px; text-align: left; color: #0b0f19; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
 .helpdesk-result:hover, .helpdesk-result:focus-visible { border-color: #fb7b43; box-shadow: 0 4px 16px rgba(15, 23, 42, .07); transform: translateY(-1px); outline: none; }

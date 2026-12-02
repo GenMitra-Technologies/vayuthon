@@ -415,8 +415,8 @@ export class DatabaseService {
     return this.paymentsService.searchHelpdeskSquads(query, editionSlug, limit);
   }
 
-  async listHelpdeskLeads(editionSlug: string, query = '', limit = 50) {
-    return this.paymentsService.listHelpdeskLeads(editionSlug, query, limit);
+  async listHelpdeskLeads(editionSlug: string, query = '', limit = 25, page = 1) {
+    return this.paymentsService.listHelpdeskLeads(editionSlug, query, limit, page);
   }
 
   async updateHelpdeskLead(teamId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {

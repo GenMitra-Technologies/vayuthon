@@ -361,14 +361,16 @@ export class PaymentsService {
     }));
   }
 
-  async listHelpdeskLeads(editionSlug: string, query = '', limit = 50) {
+  async listHelpdeskLeads(editionSlug: string, query = '', limit = 25, page = 1) {
     this.connection.assertCanExecute();
     const clean = query.trim().replace(/[%,()\\]/g, '').slice(0, 80);
     if (this.connection.isLive && this.connection.client) {
       const pageSize = Math.max(1, Math.min(limit, 100));
+      const start = (Math.max(1, page) - 1) * pageSize;
+      const end = start + pageSize - 1;
       let profileQuery = this.connection.client.from('profiles').select('id, full_name, email, phone, role, organization, created_at').in('role', ['participant', 'captain']);
       if (clean.length >= 2) profileQuery = profileQuery.or(`full_name.ilike.%${clean}%,email.ilike.%${clean}%,phone.ilike.%${clean}%,organization.ilike.%${clean}%`);
-      const { data: profiles, error: profileError } = await profileQuery.order('created_at', { ascending: false }).limit(pageSize);
+      const { data: profiles, error: profileError } = await profileQuery.order('created_at', { ascending: false }).limit(1000);
       if (profileError) throw new Error(`Unable to load user accounts: ${profileError.message}`);
       const profileIds = (profiles || []).map((profile: any) => profile.id);
       const userLeadById = new Map<string, any>();
@@ -382,12 +384,12 @@ export class PaymentsService {
       }
       let teamQuery = this.connection.client.from('teams').select(
         'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at, participants(id, name, email, phone, is_captain, user_id)'
-      ).eq('edition_slug', editionSlug);
+      ).eq('edition_slug', editionSlug).in('status', ['draft', 'pending_payment', 'waitlisted']);
       if (clean.length >= 2) teamQuery = teamQuery.or(`team_name.ilike.%${clean}%,captain_name.ilike.%${clean}%,captain_email.ilike.%${clean}%,captain_phone.ilike.%${clean}%`);
       const [teamResult, captainTeamResult, participantResult] = await Promise.all([
-        teamQuery.order('created_at', { ascending: false }).limit(pageSize),
-        profileIds.length ? this.connection.client.from('teams').select('id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at, participants(id, name, email, phone, is_captain, user_id)').eq('edition_slug', editionSlug).in('captain_user_id', profileIds).order('created_at', { ascending: false }).limit(pageSize) : Promise.resolve({ data: [], error: null }),
-        profileIds.length ? this.connection.client.from('participants').select('id, team_id, name, email, phone, is_captain, user_id, teams!inner(id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at)').eq('edition_slug', editionSlug).in('user_id', profileIds).limit(pageSize) : Promise.resolve({ data: [], error: null }),
+        teamQuery.order('created_at', { ascending: false }).limit(1000),
+        teamQuery.limit(1000),
+        profileIds.length ? this.connection.client.from('participants').select('id, team_id, name, email, phone, is_captain, user_id, teams!inner(id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at)').eq('edition_slug', editionSlug).in('user_id', profileIds).limit(1000) : Promise.resolve({ data: [], error: null }),
       ]);
       if (teamResult.error) throw new Error(`Unable to load squads: ${teamResult.error.message}`);
       if (captainTeamResult.error) throw new Error(`Unable to match captain accounts: ${captainTeamResult.error.message}`);
@@ -397,7 +399,7 @@ export class PaymentsService {
       const userTeams = new Map<string, any[]>();
       for (const participant of participantResult.data || []) {
         const team = participant.teams as any;
-        if (!team || team.edition_slug !== editionSlug) continue;
+        if (!team || team.edition_slug !== editionSlug || !['draft', 'pending_payment', 'waitlisted'].includes(team.status)) continue;
         const members = userTeams.get(participant.user_id) || [];
         members.push({ id: participant.id, name: participant.name, email: participant.email, phone: participant.phone, is_captain: participant.is_captain, team });
         userTeams.set(participant.user_id, members);
@@ -422,10 +424,12 @@ export class PaymentsService {
       const records = [...profileRecords, ...teamRecords];
       const deduped = new Map<string, any>();
       for (const item of records) deduped.set(`${item.account_type}:${item.account_id}`, item);
-      return [...deduped.values()].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).slice(0, pageSize);
+      const ordered = [...deduped.values()].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+      const total = ordered.length;
+      return { leads: ordered.slice(start, start + pageSize), total, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
     }
     const normalized = clean.toLowerCase();
-    const teams = (mockStorage.teams as any[]).filter((team) => team.edition_slug === editionSlug && (!normalized || [team.team_name, team.captain_name, team.captain_email, team.captain_phone].some((v) => String(v || '').toLowerCase().includes(normalized)))).slice(0, limit).map((team) => ({
+    const teams = (mockStorage.teams as any[]).filter((team) => team.edition_slug === editionSlug && ['draft', 'pending_payment', 'waitlisted'].includes(String(team.status)) && (!normalized || [team.team_name, team.captain_name, team.captain_email, team.captain_phone].some((v) => String(v || '').toLowerCase().includes(normalized)))).slice(0, limit).map((team) => ({
       ...team,
       account_id: team.id,
       account_type: 'squad',
@@ -439,13 +443,17 @@ export class PaymentsService {
     const userLeadNotes = ((mockStorage as any).helpdeskUserLeadNotes || []) as any[];
     const users = profiles.filter((profile) => ['participant', 'captain'].includes(profile.role) && (!normalized || [profile.full_name, profile.email, profile.phone, profile.organization].some((v) => String(v || '').toLowerCase().includes(normalized)))).map((profile) => {
       const linked = (mockStorage.participants as any[]).filter((member) => member.user_id === profile.id && member.edition_slug === editionSlug).map((member) => ({ ...member, team: teams.find((team) => team.id === member.team_id) || (mockStorage.teams as any[]).find((team) => team.id === member.team_id) }));
-      const captainTeams = (mockStorage.teams as any[]).filter((team) => team.edition_slug === editionSlug && team.captain_user_id === profile.id);
+      const captainTeams = (mockStorage.teams as any[]).filter((team) => team.edition_slug === editionSlug && ['draft', 'pending_payment', 'waitlisted'].includes(String(team.status)) && team.captain_user_id === profile.id);
       const squads = [...new Map([...linked.map((member) => [member.team?.id, member.team] as const), ...captainTeams.map((team) => [team.id, team] as const)].filter(([id]) => Boolean(id))).values()];
       const lead = squads.map((team) => ((mockStorage as any).helpdeskLeadNotes || []).find((record: any) => record.team_id === team.id)).find(Boolean) || null;
       const userLead = userLeadNotes.find((item) => item.user_id === profile.id);
       return { id: `user:${profile.id}`, account_id: profile.id, account_type: 'user', user_id: profile.id, captain_name: profile.full_name, captain_email: profile.email, captain_phone: profile.phone, organization: profile.organization, user_role: profile.role, created_at: profile.created_at, status: 'user_account', team_name: squads.map((team: any) => team.team_name).filter(Boolean).join(', ') || 'No squad linked', public_id: squads[0]?.public_id || null, squad_status: squads[0]?.status || null, participants: linked.map((member) => ({ id: member.id, name: member.name, email: member.email, phone: member.phone, is_captain: member.is_captain })), linked_teams: squads, lead: userLead || lead, notes: userLead?.notes || lead?.notes || [] };
     });
-    return [...users, ...teams].slice(0, limit);
+    const combined = [...users, ...teams].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    const total = combined.length;
+    const pageSize = Math.max(1, Math.min(limit, 100));
+    const start = (Math.max(1, page) - 1) * pageSize;
+    return { leads: combined.slice(start, start + pageSize), total, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
   }
 
   async updateHelpdeskLead(teamId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
