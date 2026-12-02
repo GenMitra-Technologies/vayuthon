@@ -70,13 +70,13 @@ import { eventData } from '../data/event';
           <p class="home-plan-includes">Venue, Wi-Fi, power, mentors, swag, Campfire, DJ session</p>
           <p class="home-plan-food"><strong>Food</strong><span>Stalls on-site, pay at stall</span></p>
         </article>
-        <article class="home-plan-card">
-          <span class="home-plan-neutral-label" data-plan-meals-benefit>Veg meals included · Limited slots</span>
-          <span class="home-plan-soldout-label" data-plan-meals-status hidden></span>
+        <article class="home-plan-card" data-plan-meals-card>
+          <span class="home-plan-neutral-label" data-plan-meals-label data-plan-meals-benefit>Veg meals included · Limited slots</span>
           <div class="home-plan-heading"><h3>Team Pass + Meals</h3></div>
           <div class="home-plan-price"><strong>₹1,199</strong><span>per team</span></div>
           <p class="home-plan-includes">Everything in Team Pass, plus vegetarian lunch and dinner on 19 Dec for all registered members</p>
           <p class="home-plan-food"><strong>Food</strong><span>Vegetarian lunch and dinner included for the whole team</span></p>
+          <div class="home-plan-soldout-overlay" data-plan-meals-status hidden><span>MEAL SLOTS FILLED</span><strong>SOLD OUT</strong></div>
         </article>
       </div>
     </div>
@@ -643,7 +643,11 @@ import { eventData } from '../data/event';
   .home-plan-recommended-label, .home-plan-neutral-label { position: absolute; top: -11px; right: 16px; padding: 4px 9px; border-radius: 999px; font: 800 10px/1.2 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
   .home-plan-recommended-label { background: #ff5500; color: #0b0f19; }
   .home-plan-neutral-label { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
-  .home-plan-soldout-label { align-self: flex-start; margin: 4px 0 8px; padding: 4px 8px; border-radius: 999px; border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c; font: 800 10px/1.2 var(--font-mono); letter-spacing: .04em; }
+  .home-plan-card.plan-meals-sold-out { border-color: #f3b4b4; background: linear-gradient(145deg, #fff, #fff8f8); box-shadow: 3px 4px 0 #e7bcbc; }
+  .home-plan-soldout-overlay { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 7px; border-radius: inherit; background: rgba(248, 250, 252, .78); backdrop-filter: blur(2px); color: #991b1b; text-align: center; }
+  .home-plan-soldout-overlay[hidden] { display: none; }
+  .home-plan-soldout-overlay span { padding: 5px 10px; border: 1px solid #fecaca; border-radius: 999px; background: #fff; font: 800 10px/1.2 var(--font-mono); letter-spacing: .08em; }
+  .home-plan-soldout-overlay strong { padding: 7px 18px; border: 2px solid #b91c1c; border-radius: 6px; background: #b91c1c; color: #fff; font: 900 22px/1 var(--font-display); letter-spacing: .08em; transform: rotate(-4deg); box-shadow: 3px 3px 0 rgba(127, 29, 29, .2); }
   .home-plan-heading { display: flex; align-items: center; min-height: 34px; }
   .home-plan-heading h3 { margin: 0; font: 800 21px/1.2 var(--font-display); letter-spacing: -.025em; }
   .home-plan-price { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 11px; color: #0b0f19; }

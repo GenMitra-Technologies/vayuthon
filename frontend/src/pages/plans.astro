@@ -236,6 +236,12 @@ const structuredData = [
       color: #B91C1C;
       border: 1px solid #FECACA;
     }
+    .plan-card.plan-meals-sold-out { border-color: #F3B4B4; background: linear-gradient(145deg, #FFFFFF, #FFF8F8); box-shadow: 4px 4px 0 #E7BCBC; }
+    .plan-card.plan-meals-sold-out { overflow: hidden; }
+    .plan-meals-soldout-overlay { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 8px; background: rgba(248, 250, 252, .78); backdrop-filter: blur(2px); color: #991B1B; text-align: center; }
+    .plan-meals-soldout-overlay[hidden] { display: none; }
+    .plan-meals-soldout-overlay span { padding: 6px 12px; border: 1px solid #FECACA; border-radius: 999px; background: #FFFFFF; font: 800 11px/1.2 var(--font-mono, monospace); letter-spacing: .08em; }
+    .plan-meals-soldout-overlay strong { padding: 8px 22px; border: 2px solid #B91C1C; border-radius: 6px; background: #B91C1C; color: #FFFFFF; font: 900 25px/1 var(--font-display, sans-serif); letter-spacing: .08em; transform: rotate(-4deg); box-shadow: 3px 3px 0 rgba(127, 29, 29, .2); }
     .plan-badge-orange {
       background: #FFF7ED;
       color: #C2410C;
@@ -512,11 +518,10 @@ const structuredData = [
         </article>
 
         <!-- PLAN 2: Team Pass + Meals (₹1,199) -->
-        <article class="plan-card">
+        <article class="plan-card" data-plan-meals-card>
 
           <div>
-            <span class="plan-badge plan-badge-neutral">VEG MEALS INCLUDED</span>
-            <span class="plan-badge plan-badge-soldout" data-plan-meals-status hidden></span>
+            <span class="plan-badge plan-badge-neutral" data-plan-meals-label>VEG MEALS INCLUDED</span>
             <span class="plan-badge plan-badge-neutral" data-plan-meals-limited>LIMITED MEAL SLOTS</span>
             <h2 class="plan-title">Team Pass + Meals</h2>
             <p class="plan-desc">
@@ -578,6 +583,7 @@ const structuredData = [
               Register with Team Pass + Meals (₹1,199) →
             </a>
           </div>
+          <div class="plan-meals-soldout-overlay" data-plan-meals-status hidden><span>MEAL SLOTS FILLED</span><strong>SOLD OUT</strong></div>
         </article>
 
       </div>

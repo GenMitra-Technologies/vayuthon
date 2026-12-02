@@ -90,7 +90,7 @@ export default function Step1Identity({
                   borderRadius: 12,
                   padding: '18px 16px',
                   cursor: unavailable ? 'not-allowed' : 'pointer',
-                  opacity: unavailable ? 0.72 : 1,
+                  overflow: 'hidden',
                   background: isSelected || item.recommended ? '#FFFFFF' : '#F8FAFC',
                   boxShadow: isSelected || item.recommended ? '3px 3px 0 var(--brand-orange, #FF5500)' : 'none',
                   transition: 'all 0.15s ease',
@@ -110,7 +110,7 @@ export default function Step1Identity({
                         border: `1px solid ${item.badgeBorder}`,
                       }}
                     >
-                      {unavailable ? 'SOLD OUT' : item.badge}
+                      {item.badge}
                     </span>
                     <input
                       required
@@ -139,6 +139,19 @@ export default function Step1Identity({
                 <div style={{ fontSize: '11.5px', color: '#64748B', borderTop: '1px solid #E2E8F0', paddingTop: '8px', marginTop: '6px' }}>
                   <strong>Catering:</strong> {item.food}
                 </div>
+                {unavailable && (
+                  <div role="status" aria-label="Team Pass plus Meals is sold out" style={{
+                    position: 'absolute', inset: 0, zIndex: 2, display: 'grid', placeContent: 'center', justifyItems: 'center', gap: '8px',
+                    background: 'rgba(248, 250, 252, .78)', backdropFilter: 'blur(2px)', color: '#991B1B', textAlign: 'center',
+                  }}>
+                    <span style={{ padding: '6px 12px', border: '1px solid #FECACA', borderRadius: '999px', background: '#FFFFFF', fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', fontWeight: 800, letterSpacing: '.08em' }}>
+                      MEAL SLOTS FILLED
+                    </span>
+                    <strong style={{ padding: '8px 22px', border: '2px solid #B91C1C', borderRadius: '6px', background: '#B91C1C', color: '#FFFFFF', fontSize: '22px', lineHeight: 1, letterSpacing: '.08em', transform: 'rotate(-4deg)', boxShadow: '3px 3px 0 rgba(127, 29, 29, .2)' }}>
+                      SOLD OUT
+                    </strong>
+                  </div>
+                )}
               </label>
             );
           })}

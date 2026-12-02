@@ -338,10 +338,16 @@ export function applyConfigToDOM(
   const cfg = parsed.config;
 
   const mealsPlanSoldOut = cfg.registrationPlans?.find(plan => plan.id === 'team_pass_meals')?.active === false;
+  targetDoc.querySelectorAll<HTMLElement>('[data-plan-meals-card]').forEach((card) => {
+    card.classList.toggle('plan-meals-sold-out', mealsPlanSoldOut);
+  });
   targetDoc.querySelectorAll<HTMLElement>('[data-plan-meals-status]').forEach((el) => {
-    el.textContent = mealsPlanSoldOut ? 'SOLD OUT' : '';
     if (mealsPlanSoldOut) el.removeAttribute('hidden');
     else el.setAttribute('hidden', '');
+  });
+  targetDoc.querySelectorAll<HTMLElement>('[data-plan-meals-label]').forEach((el) => {
+    if (mealsPlanSoldOut) el.setAttribute('hidden', '');
+    else el.removeAttribute('hidden');
   });
   targetDoc.querySelectorAll<HTMLElement>('[data-plan-meals-limited]').forEach((el) => {
     if (mealsPlanSoldOut) el.setAttribute('hidden', '');
