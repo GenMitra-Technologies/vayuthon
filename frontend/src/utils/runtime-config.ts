@@ -339,7 +339,7 @@ export function applyConfigToDOM(
 
   const mealsPlanSoldOut = cfg.registrationPlans?.find(plan => plan.id === 'team_pass_meals')?.active === false;
   targetDoc.querySelectorAll<HTMLElement>('[data-plan-meals-card]').forEach((card) => {
-    card.classList.toggle('plan-meals-sold-out', mealsPlanSoldOut);
+    card.classList?.toggle?.('plan-meals-sold-out', mealsPlanSoldOut);
   });
   targetDoc.querySelectorAll<HTMLElement>('[data-plan-meals-status]').forEach((el) => {
     if (mealsPlanSoldOut) el.removeAttribute('hidden');
@@ -357,6 +357,7 @@ export function applyConfigToDOM(
     el.textContent = mealsPlanSoldOut ? 'Veg meals included' : 'Veg meals included · Limited slots';
   });
   targetDoc.querySelectorAll<HTMLAnchorElement>('[data-plan-meals-link]').forEach((link) => {
+    if (!link.dataset || typeof link.hasAttribute !== 'function') return;
     if (mealsPlanSoldOut) {
       if (link.hasAttribute('href')) link.dataset.originalHref = link.getAttribute('href') || '';
       link.removeAttribute('href');
