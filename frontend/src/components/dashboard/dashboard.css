@@ -2364,14 +2364,14 @@ body:has(.dashboard-modal[open]) {
 }
 
 .helpdesk-lead-dialog { display: flex; flex-direction: column; gap: 0; width: 100%; max-height: min(82dvh, 760px); min-height: 0; margin: 0; padding: 0; overflow: hidden; background: #fff; }
-.helpdesk-lead-dialog-head { align-items: center; justify-content: flex-start; flex: 0 0 auto; gap: 10px; min-height: 0; margin: 0 !important; padding: 16px 18px 10px; border-bottom: 1px solid #E2E8F0; background: #fff; }
+.helpdesk-lead-dialog-head { position: relative; z-index: 2; align-items: center; justify-content: flex-start; flex: 0 0 auto; gap: 10px; min-height: 0; margin: 0 !important; padding: 16px 18px 10px; border-bottom: 1px solid #E2E8F0; background: #fff; }
 .helpdesk-lead-header-badges { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
 .helpdesk-pending-badge { display: inline-flex; align-items: center; min-height: 26px; padding: 4px 9px; border-radius: 999px; color: #475569; background: #F1F5F9; font-size: 11px; font-weight: 800; white-space: nowrap; }
 .helpdesk-lead-dialog-body { display: grid; flex: 0 1 auto; gap: 12px; min-height: 0; max-height: calc(82dvh - 90px); margin: -80px 0 0; padding: 12px 18px 16px; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
 .helpdesk-lead-dialog-title .dashboard-eyebrow { margin: 0 0 4px; }
 .helpdesk-lead-dialog-title h2 { font: 800 19px/1.2 'Space Grotesk', sans-serif; }
 .helpdesk-lead-dialog-title p:last-child { margin: 3px 0 0; font-size: 12px; }
-.helpdesk-dialog-close { width: 32px; height: 32px; border: 1px solid #CBD5E1; border-radius: 7px; background: #fff; color: #0B0F19; font-size: 20px; line-height: 1; cursor: pointer; }
+.helpdesk-dialog-close { position: relative; z-index: 3; width: 32px; height: 32px; border: 1px solid #CBD5E1; border-radius: 7px; background: #fff; color: #0B0F19; font-size: 20px; line-height: 1; cursor: pointer; pointer-events: auto; }
 .helpdesk-lead-dialog .helpdesk-lead-section { display: block; min-height: 0; margin: 0; }
 .helpdesk-lead-dialog .helpdesk-lead-contact { padding-bottom: 10px; border-bottom: 1px solid #E2E8F0; }
 .helpdesk-lead-dialog .helpdesk-contact-summary { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; margin-top: 5px; }
