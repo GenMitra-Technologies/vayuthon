@@ -27,7 +27,9 @@ export function listAdminRegistrations(client: SupabaseClient, editionSlug: stri
     : view === 'export'
       ? 'id, team_name, solution_medium, status, utm_source, utm_medium, utm_campaign, initial_referrer, referred_by_code, participants(name,email,phone,college,degree,graduation_year,is_captain)'
       : fullColumns;
-  return readAllPages<any>(async (from, to) => client
+  // The conditional PostgREST select lists include deeply nested relations;
+  // keep this query's result shape explicit at the readAllPages boundary.
+  return readAllPages<any>(async (from, to) => (client as any)
     .from('teams')
     .select(columns, from === 0 ? { count: 'exact' } : undefined)
     .eq('edition_slug', editionSlug)
