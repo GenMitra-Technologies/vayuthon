@@ -423,6 +423,10 @@ export class DatabaseService {
     return this.paymentsService.updateHelpdeskLead(teamId, actorId, input);
   }
 
+  async updateHelpdeskUserLead(userId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
+    return this.paymentsService.updateHelpdeskUserLead(userId, actorId, input);
+  }
+
   async confirmCashPayment(orderId: string, confirmedBy: string, method: 'cash' | 'upi' = 'cash', reference?: string) {
     return this.paymentsService.confirmCashPayment(orderId, confirmedBy, method, reference);
   }

@@ -33,7 +33,10 @@ helpdeskRouter.put('/leads/:teamId', staffOnly, async (c) => {
   try {
     const teamId = c.req.param('teamId');
     if (!teamId) return c.json({ success: false, error: 'Select a lead first.' }, 400);
-    const result = await new DatabaseService(c.env).updateHelpdeskLead(teamId, c.get('user').id, { stage, nextFollowUpAt, note });
+    const db = new DatabaseService(c.env);
+    const result = teamId.startsWith('user:')
+      ? await db.updateHelpdeskUserLead(teamId.slice(5), c.get('user').id, { stage, nextFollowUpAt, note })
+      : await db.updateHelpdeskLead(teamId, c.get('user').id, { stage, nextFollowUpAt, note });
     return c.json({ success: true, lead: result });
   } catch (error: any) {
     return c.json({ success: false, error: error.message || 'Unable to save lead details.' }, 500);
