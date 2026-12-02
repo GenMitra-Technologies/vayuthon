@@ -374,7 +374,10 @@ export class PaymentsService {
       const userLeadById = new Map<string, any>();
       if (profileIds.length) {
         const { data: userLeads, error: userLeadError } = await this.connection.client.from('helpdesk_user_leads').select('user_id, stage, next_follow_up_at, notes, updated_at').in('user_id', profileIds);
-        if (userLeadError) throw new Error(`Unable to load user lead details: ${userLeadError.message}`);
+        // The feature migration may not have reached every environment yet.
+        // In that case keep account browsing available; saving will report the
+        // migration requirement explicitly via the write endpoint.
+        if (userLeadError && !/helpdesk_user_leads.*schema cache|could not find the table/i.test(userLeadError.message)) throw new Error(`Unable to load user lead details: ${userLeadError.message}`);
         for (const item of userLeads || []) userLeadById.set(item.user_id, item);
       }
       let teamQuery = this.connection.client.from('teams').select(
@@ -455,7 +458,7 @@ export class PaymentsService {
       const notes = Array.isArray(existing?.notes) ? existing.notes : [];
       if (note) notes.push({ id: crypto.randomUUID(), note, author_id: actorId, created_at: stamp });
       const { data, error } = await this.connection.client.from('helpdesk_leads').upsert({ team_id: teamId, stage: input.stage, next_follow_up_at: input.nextFollowUpAt, notes, updated_by: actorId, updated_at: stamp }, { onConflict: 'team_id' }).select('team_id, stage, next_follow_up_at, notes, updated_at').single();
-      if (error) throw new Error(`Unable to save lead details: ${error.message}`);
+      if (error) throw new Error(/helpdesk_user_leads.*schema cache|could not find the table/i.test(error.message) ? 'Lead tracking is not enabled in the database yet. Apply migration 20261202120000_helpdesk_leads.sql, then retry.' : `Unable to save lead details: ${error.message}`);
       return data;
     }
     const leads = ((mockStorage as any).helpdeskLeadNotes ||= []) as any[];
