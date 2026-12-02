@@ -31,6 +31,7 @@ export default function AdminSquadRoster({
   const [assignmentType, setAssignmentType] = useState<'mentor' | 'jury'>('mentor');
   const [assigningTeamId, setAssigningTeamId] = useState<string | null>(null);
   const [removingAssignmentId, setRemovingAssignmentId] = useState<string | null>(null);
+  const [copiedTeamId, setCopiedTeamId] = useState<string | null>(null);
 
   const saveTable = async (edit: TableEdit, teamName: string) => {
     setSavingTable(true);
@@ -63,6 +64,7 @@ export default function AdminSquadRoster({
   const filteredSquads = adminRegistrations.filter((t) => {
     const q = searchSquad.toLowerCase().trim();
     const searchableDetails = [
+      t.publicId,
       t.teamName,
       t.problemStatement,
       t.captain?.name,
@@ -154,7 +156,7 @@ export default function AdminSquadRoster({
           <input
             type="text"
             aria-label="Search squads"
-            placeholder="Search squad, builder name, email, phone, college..."
+            placeholder="Search Team ID, squad, name, email, phone, college..."
             value={searchSquad}
             onChange={(e) => setSearchSquad(e.target.value)}
             style={{
@@ -378,6 +380,22 @@ export default function AdminSquadRoster({
                       {isExpanded && (
                         <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #CBD5E1' }}>
                           <td colSpan={7} style={{ padding: '12px 16px' }}>
+                            <div className="admin-squad-id-card">
+                              <div>
+                                <div className="admin-squad-detail-label">Team ID</div>
+                                <code>{team.publicId || 'Public ID unavailable'}</code>
+                              </div>
+                              <button type="button" className="btn-builder-white" onClick={async () => {
+                                try {
+                                  if (!team.publicId) throw new Error('Public ID unavailable');
+                                  await navigator.clipboard.writeText(team.publicId);
+                                  setCopiedTeamId(team.id);
+                                  window.setTimeout(() => setCopiedTeamId(current => current === team.id ? null : current), 1600);
+                                } catch {
+                                  setTableNotice('Could not copy the public Team ID. Select and copy it manually.');
+                                }
+                              }}>{copiedTeamId === team.id ? 'Copied' : 'Copy ID'}</button>
+                            </div>
                             <div className="admin-squad-expanded-problem admin-squad-table-allocation">
                               <div className="admin-squad-table-allocation-summary">
                                 <div>

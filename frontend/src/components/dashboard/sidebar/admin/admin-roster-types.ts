@@ -10,6 +10,7 @@ interface Participant {
 
 export interface SquadRegistration {
   id: string;
+  publicId?: string | null;
   teamName: string;
   tableNumber?: string | null;
   plan?: string | null;

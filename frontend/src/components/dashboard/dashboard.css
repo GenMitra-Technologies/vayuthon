@@ -1162,6 +1162,26 @@
 }
 
 .admin-squad-expanded-problem { display: none; }
+.admin-squad-id-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid #CBD5E1;
+  border-left: 3px solid #FF5500;
+  border-radius: 8px;
+  background: #FFFFFF;
+}
+.admin-squad-id-card code {
+  display: block;
+  margin-top: 5px;
+  color: #0B0F19;
+  font: 700 12px/1.4 'JetBrains Mono', monospace;
+  overflow-wrap: anywhere;
+}
+.admin-squad-id-card .btn-builder-white { flex: 0 0 auto; padding: 6px 10px; font-size: 11px; }
 .admin-squad-table-card.is-detail-view .admin-squad-table-wrap { overflow-x: visible !important; }
 .admin-squad-table-card.is-detail-view table { width: 100%; min-width: 0; }
 .admin-squad-table-card.is-detail-view thead,
