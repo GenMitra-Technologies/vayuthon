@@ -354,7 +354,7 @@ export function applyConfigToDOM(
     else el.removeAttribute('hidden');
   });
   targetDoc.querySelectorAll<HTMLElement>('[data-plan-meals-benefit]').forEach((el) => {
-    el.textContent = mealsPlanSoldOut ? 'Veg meals included' : 'Veg meals included · Limited slots';
+    el.textContent = mealsPlanSoldOut ? 'Meals included' : 'Meals included · Limited slots';
   });
   targetDoc.querySelectorAll<HTMLAnchorElement>('[data-plan-meals-link]').forEach((link) => {
     if (!link.dataset || typeof link.hasAttribute !== 'function') return;

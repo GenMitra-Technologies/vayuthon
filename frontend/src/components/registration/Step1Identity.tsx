@@ -66,13 +66,13 @@ export default function Step1Identity({
               id: 'team_pass_meals' as const,
               title: 'Team Pass + Meals',
               price: planPrices.team_pass_meals,
-              badge: 'VEG MEALS INCLUDED',
+              badge: 'MEALS INCLUDED',
               badgeBg: '#F1F5F9',
               badgeColor: '#475569',
               badgeBorder: '#CBD5E1',
               recommended: false,
-              details: 'Everything in Team Pass, plus vegetarian lunch and dinner on 19 Dec for all registered members',
-              food: 'Vegetarian lunch & dinner for all squad members (1 to 5)',
+              details: 'Everything in Team Pass, plus lunch and dinner on 19 Dec for all registered members',
+              food: 'Lunch & dinner for all squad members (1 to 5)',
             },
           ].map((item) => {
             const isMeals = item.id === 'team_pass_meals';
