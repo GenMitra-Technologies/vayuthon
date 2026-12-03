@@ -132,7 +132,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
                       <div><span>Captain</span><strong>{squad.captainName}</strong></div>
                       <div><span>Email</span><a href={`mailto:${squad.captainEmail}`}>{squad.captainEmail}</a></div>
                       <div><span>Registered</span><strong>{squad.registeredAt ? new Date(squad.registeredAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</strong></div>
-                      <div><span>Reminders</span><strong>{squad.unsubscribed ? 'Unsubscribed' : `${squad.remindersSentCount} of 4 sent`}</strong></div>
+                      <div><span>Reminders</span><strong>{squad.unsubscribed ? 'Unsubscribed' : `${squad.remindersSentCount} / 4 reminders sent`}</strong></div>
                     </div>
                   </div>
                   <button

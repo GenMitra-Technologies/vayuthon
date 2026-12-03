@@ -394,6 +394,11 @@ export default function AdminPanel({
           {(activeSubView === 'coordinatorOps' || (activeSubView === 'users' && !showCoordinatorWorkstreams)) && (
             <a className="btn-builder-white" href="#admin/users?tab=workstreams">Coordinator workstreams</a>
           )}
+          {activeSubView === 'coordinatorOps' && (
+            <button className="btn-builder-white" type="button" onClick={handleRefreshAll}>
+              <span aria-hidden="true">⟳</span> Refresh tasks
+            </button>
+          )}
           {showCoordinatorWorkstreams && <a className="btn-builder-white" href="#admin/users">Back to accounts</a>}
           {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'badges', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'emailDelivery', 'projectFeedback', 'accommodation'].includes(activeSubView) && (
           <button
@@ -531,7 +536,7 @@ export default function AdminPanel({
       {activeSubView === 'payments' && <AdminPaymentsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'coupons' && <AdminCouponsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'upgrades' && <AdminRegistrationPlanUpgrades apiBase={apiBase} token={token || ''} squadId={linkedSquadId} />}
-      {activeSubView === 'coordinatorOps' && <AdminCoordinatorOperationsPanel apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'coordinatorOps' && <AdminCoordinatorOperationsPanel apiBase={apiBase} token={token || ''} refreshVersion={refreshVersion} />}
       {activeSubView === 'complaints' && (
         <div className="dashboard-workspace">
           <nav className="admin-workspace-toolbar" aria-label="Complaints and incidents">
