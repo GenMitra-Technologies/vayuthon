@@ -162,8 +162,9 @@ adminAccountsRouter.post('/staff', requireAuth(['super_admin']), async (c) => {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
   const password = typeof body.password === 'string' ? body.password : '';
-  if (!/^\S+@\S+\.\S+$/.test(email) || fullName.length < 2 || password.length < 8 || !allowedRoles.includes(body.role)) {
-    return c.json({ success: false, error: 'Provide a name, valid email, temporary password (8+ characters), and a valid role.' }, 400);
+  const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+  if (!/^\S+@\S+\.\S+$/.test(email) || fullName.length < 2 || password.length < 8 || !/^[6-9]\d{9}$/.test(phone) || !allowedRoles.includes(body.role)) {
+    return c.json({ success: false, error: 'Provide a name, valid email, 10-digit mobile number, temporary password (8+ characters), and a valid role.' }, 400);
   }
   if (body.role === 'coordinator' && body.coordinatorWorkstream && !coordinatorWorkstreams.includes(body.coordinatorWorkstream)) {
     return c.json({ success: false, error: 'Invalid coordinator workstream.' }, 400);
@@ -176,7 +177,7 @@ adminAccountsRouter.post('/staff', requireAuth(['super_admin']), async (c) => {
       password,
       fullName,
       role: body.role,
-      phone: typeof body.phone === 'string' ? body.phone.trim() : undefined,
+      phone,
       organization: typeof body.organization === 'string' ? body.organization.trim() : undefined,
     });
     if (body.role === 'coordinator') {

@@ -172,8 +172,8 @@ onboarderRouter.post('/captains', async (c) => {
   const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
   const password = typeof body.password === 'string' ? body.password : '';
   const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
-  if (!/^[A-Za-z][A-Za-z .'-]{1,69}$/.test(fullName) || !/^\S+@\S+\.\S+$/.test(email) || password.length < 8 || (phone && !/^[6-9]\d{9}$/.test(phone))) {
-    return c.json({ success: false, error: 'Provide the captain’s name, valid email, and a temporary password of at least 8 characters.' }, 400);
+  if (!/^[A-Za-z][A-Za-z .'-]{1,69}$/.test(fullName) || !/^\S+@\S+\.\S+$/.test(email) || password.length < 8 || !/^[6-9]\d{9}$/.test(phone)) {
+    return c.json({ success: false, error: 'Provide the captain’s name, valid email, 10-digit mobile number, and a temporary password of at least 8 characters.' }, 400);
   }
   const db = new DatabaseService(c.env);
   const config = await db.getEventConfig(c.env.EDITION_SLUG || '2026');
@@ -181,7 +181,7 @@ onboarderRouter.post('/captains', async (c) => {
   try {
     const result = await db.signUpUser({
       email, password, fullName, role: 'captain', spotRegistrationAuthorized: true,
-      phone: phone || undefined,
+      phone,
       organization: typeof body.organization === 'string' ? body.organization.trim() : undefined,
     });
     return c.json({ success: true, message: 'Captain account created. The captain must sign in and complete squad registration and authorization.', user: result.user }, 201);

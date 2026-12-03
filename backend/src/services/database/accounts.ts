@@ -40,9 +40,23 @@ export class AccountsService {
   }) {
     this.connection.assertCanExecute();
     const cleanEmail = params.email.toLowerCase().trim();
+    const cleanPhone = String(params.phone || '').replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      throw new Error('A valid 10-digit Indian mobile number is required to create an account.');
+    }
     const defaultRole = params.role || 'participant';
 
     if (this.connection.isLive && this.connection.client) {
+      const phoneVariants = [cleanPhone, `91${cleanPhone}`, `+91${cleanPhone}`, `0${cleanPhone}`];
+      const { data: phoneOwner, error: phoneLookupError } = await this.connection.client
+        .from('profiles')
+        .select('id')
+        .in('phone', phoneVariants)
+        .limit(1)
+        .maybeSingle();
+      if (phoneLookupError) throw new Error(`Unable to verify mobile number: ${phoneLookupError.message}`);
+      if (phoneOwner) throw new Error('This mobile number is already linked to another account.');
+
       let authUser: any = null;
       let session: any = null;
 
@@ -55,7 +69,7 @@ export class AccountsService {
           user_metadata: {
             full_name: params.fullName,
             role: defaultRole,
-            phone: params.phone,
+            phone: cleanPhone,
             organization: params.organization,
             share_with_sponsors: false,
             linkedin_url: params.linkedinUrl || null,
@@ -96,7 +110,7 @@ export class AccountsService {
             data: {
               full_name: params.fullName,
               role: defaultRole,
-              phone: params.phone,
+              phone: cleanPhone,
               organization: params.organization,
               share_with_sponsors: false,
               linkedin_url: params.linkedinUrl || null,
@@ -130,7 +144,7 @@ export class AccountsService {
           email: cleanEmail,
           full_name: params.fullName,
           role: defaultRole,
-          phone: params.phone || null,
+          phone: cleanPhone,
           organization: params.organization || null,
           spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
           share_with_sponsors: false,
@@ -139,7 +153,11 @@ export class AccountsService {
           updated_at: new Date().toISOString(),
         });
 
-      if (profileErr) console.warn('[SupabaseService] Profile upsert warning:', profileErr.message);
+      if (profileErr) {
+        if (authUser?.id) await this.connection.client.auth.admin.deleteUser(authUser.id).catch(() => undefined);
+        if (profileErr.code === '23505') throw new Error('This mobile number is already linked to another account.');
+        throw new Error(`Could not save account profile: ${profileErr.message}`);
+      }
 
       // 3. Automatically link captain profile to teams matching email
       await this.connection.client
@@ -165,6 +183,8 @@ export class AccountsService {
     if (existing) {
       throw new Error('User already registered with this email address.');
     }
+    const phoneOwner = mockStorage.profiles.find((profile: any) => String(profile.phone || '').replace(/\D/g, '').replace(/^(?:91|0)/, '') === cleanPhone);
+    if (phoneOwner) throw new Error('This mobile number is already linked to another account.');
 
     const mockId = 'usr_' + Math.random().toString(36).substring(2, 12);
     const mockUser = {
@@ -174,7 +194,7 @@ export class AccountsService {
       fullName: params.fullName,
       role: defaultRole,
       banned: false,
-      phone: params.phone || null,
+      phone: cleanPhone,
       organization: params.organization || null,
       spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
       created_at: new Date().toISOString(),
@@ -185,7 +205,7 @@ export class AccountsService {
       email: cleanEmail,
       full_name: params.fullName,
       role: defaultRole,
-      phone: params.phone || null,
+      phone: cleanPhone,
       organization: params.organization || null,
       spot_registration_authorized: Boolean(params.spotRegistrationAuthorized),
       share_with_sponsors: false,

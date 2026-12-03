@@ -17,6 +17,14 @@ function normalizeWhatsAppNumber(rawPhone: unknown): string {
   return digits.length >= 8 && digits.length <= 15 ? digits : '';
 }
 
+function normalizeAccountPhone(rawPhone: unknown): string {
+  let digits = String(rawPhone || '').replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('91') && digits.length === 12) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  return digits.length === 10 ? digits : '';
+}
+
 interface AdminAccountsProps {
   adminUsers: any[];
   adminRegistrations: SquadRegistration[];
@@ -47,6 +55,7 @@ function AccountDirectory({
   const [collapsedUserTeams, setCollapsedUserTeams] = useState<Set<string>>(() => new Set());
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
+  const [staffPhone, setStaffPhone] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
   const [staffRole, setStaffRole] = useState<'super_admin' | 'admin' | 'judge' | 'mentor' | 'volunteer' | 'onboarder' | 'helpdesk' | 'coordinator' | 'ambassador' | 'captain' | 'participant'>('mentor');
   const [staffCoordinatorWorkstream, setStaffCoordinatorWorkstream] = useState<'operations' | 'content' | 'both'>('operations');
@@ -93,17 +102,29 @@ function AccountDirectory({
   });
 
   const teamsByUserEmail = new Map<string, SquadRegistration>();
+  const teamsByUserPhone = new Map<string, SquadRegistration | null>();
+  const addTeamPhone = (phone: unknown, team: SquadRegistration) => {
+    const normalized = normalizeAccountPhone(phone);
+    if (!normalized) return;
+    const existing = teamsByUserPhone.get(normalized);
+    teamsByUserPhone.set(normalized, existing && existing.id !== team.id ? null : team);
+  };
   adminRegistrations.forEach((team) => {
     (team.participants || []).forEach((participant: any) => {
-      if (participant.email) teamsByUserEmail.set(participant.email.toLowerCase(), team);
+      if (participant.email) teamsByUserEmail.set(participant.email.toLowerCase().trim(), team);
+      addTeamPhone(participant.phone, team);
     });
-    if (team.captain?.email) teamsByUserEmail.set(team.captain.email.toLowerCase(), team);
+    if (team.captain?.email) teamsByUserEmail.set(team.captain.email.toLowerCase().trim(), team);
+    addTeamPhone(team.captain?.phone, team);
   });
+
+  const teamForUser = (user: any) => (user.email ? teamsByUserEmail.get(user.email.toLowerCase().trim()) : undefined)
+    || (normalizeAccountPhone(user.phone) ? teamsByUserPhone.get(normalizeAccountPhone(user.phone)) || undefined : undefined);
 
   // Filter users by identity, contact, organization, or their registered squad.
   const filteredUsers = adminUsers.filter((u) => {
     const q = searchUser.toLowerCase().trim();
-    const team = u.email ? teamsByUserEmail.get(u.email.toLowerCase()) : undefined;
+    const team = teamForUser(u);
     const matchesSearch =
       !q ||
       (u.fullName || '').toLowerCase().includes(q) ||
@@ -121,7 +142,7 @@ function AccountDirectory({
   const userGroups = new Map<string, { key: string; title?: string; team: SquadRegistration | null; users: any[] }>();
   filteredUsers.forEach((u) => {
     const role = (u.role || 'participant').toLowerCase();
-    const team = u.email ? teamsByUserEmail.get(u.email.toLowerCase()) || null : null;
+    const team = teamForUser(u) || null;
     const staffGroup = role === 'admin' || role === 'super_admin'
       ? { key: 'staff:admins', title: 'Admins & Super Admins' }
       : role === 'judge'
@@ -132,9 +153,13 @@ function AccountDirectory({
             ? { key: `staff:${role}`, title: `${role.replace(/_/g, ' ').replace(/\b\w/g, (letter: string) => letter.toUpperCase())}s` }
             : null;
     const standaloneParticipant = !team && (role === 'captain' || role === 'participant');
-    const key = standaloneParticipant
-      ? `individual-top:${u.id}`
-      : staffGroup?.key || (team ? `team:${team.id}` : `user:${u.id}`);
+    const key = role === 'admin' || role === 'super_admin'
+      ? staffGroup!.key
+      : team
+        ? `team:${team.id}`
+        : standaloneParticipant
+          ? `individual-top:${u.id}`
+          : staffGroup?.key || `user:${u.id}`;
     const group = userGroups.get(key) || { key, title: staffGroup?.title || (team ? team.teamName : undefined), team, users: [] };
     group.users.push(u);
     userGroups.set(key, group);
@@ -157,11 +182,11 @@ function AccountDirectory({
       const res = await fetch(`${apiBase}/api/admin/staff`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ fullName: staffName, email: staffEmail, password: staffPassword, role: staffRole, coordinatorWorkstream: staffRole === 'coordinator' ? staffCoordinatorWorkstream : undefined }),
+        body: JSON.stringify({ fullName: staffName, email: staffEmail, phone: staffPhone, password: staffPassword, role: staffRole, coordinatorWorkstream: staffRole === 'coordinator' ? staffCoordinatorWorkstream : undefined }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Unable to add staff account.');
-      setStaffName(''); setStaffEmail(''); setStaffPassword(''); setStaffCoordinatorWorkstream('operations');
+      setStaffName(''); setStaffEmail(''); setStaffPhone(''); setStaffPassword(''); setStaffCoordinatorWorkstream('operations');
       setAddStaffOpen(false);
       onRefresh?.();
     } catch (error: any) {
@@ -445,6 +470,7 @@ function AccountDirectory({
           <form onSubmit={handleAddStaff} className="admin-add-account-form">
             <label className="admin-role-dialog-field">Full name<input data-dialog-initial-focus maxLength={100} minLength={2} required value={staffName} onChange={(event) => setStaffName(event.target.value)} placeholder="Enter full name" /></label>
             <label className="admin-role-dialog-field">Email address<input maxLength={150} required type="email" value={staffEmail} onChange={(event) => setStaffEmail(event.target.value)} placeholder="name@example.com" /></label>
+            <label className="admin-role-dialog-field">Mobile number<input required type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} pattern="[6-9][0-9]{9}" value={staffPhone} onChange={(event) => setStaffPhone(event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="9876543210" /></label>
             <label className="admin-role-dialog-field">Temporary password<input maxLength={100} required minLength={8} type="password" value={staffPassword} onChange={(event) => setStaffPassword(event.target.value)} placeholder="At least 8 characters" /></label>
             <label className="admin-role-dialog-field">Portal role<select value={staffRole} onChange={(event) => setStaffRole(event.target.value as typeof staffRole)}>
               <option value="mentor">Mentor</option><option value="judge">Judge</option><option value="volunteer">Volunteer</option><option value="onboarder">Onboarder</option><option value="helpdesk">Helpdesk</option><option value="coordinator">Coordinator</option><option value="ambassador">Ambassador</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option><option value="captain">Captain</option><option value="participant">Participant</option>
