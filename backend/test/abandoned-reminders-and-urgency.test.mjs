@@ -365,6 +365,45 @@ test('Abandonment feedback: one-click question stored and summarized in admin vi
   assert.equal(adminData.feedbackSummary.total, 1);
 });
 
+test('Registration follow-up excludes cancelled squads and prevents reminders', async () => {
+  const db = new DatabaseService(env);
+  const created = await db.createTeamAtomic(teamParams('Cancelled-Follow-Up'));
+  const team = mockStorage.teams.find((item) => item.id === created.team_id);
+  team.status = 'cancelled';
+  const waitlistedCreated = await db.createTeamAtomic(teamParams('Waitlisted-Follow-Up'));
+  const waitlistedTeam = mockStorage.teams.find((item) => item.id === waitlistedCreated.team_id);
+  waitlistedTeam.status = 'waitlisted';
+  const linkedCreated = await db.createTeamAtomic(teamParams('Linked-Squad-Follow-Up'));
+  const linkedTeam = mockStorage.teams.find((item) => item.id === linkedCreated.team_id);
+  mockStorage.profiles.push({
+    id: 'linked-follow-up-profile', full_name: 'Linked Profile', email: linkedTeam.captain_email,
+    phone: '9123456780', role: 'participant', created_at: new Date().toISOString(),
+  });
+  mockStorage.profiles.push({
+    id: 'pending-squad-follow-up-profile', full_name: 'No Squad User', email: 'no-squad-follow-up@example.test',
+    phone: '9234567890', role: 'participant', created_at: new Date().toISOString(),
+  });
+
+  const followUpRes = await app.request('/api/admin/unpaid-registrations', {
+    headers: { Authorization: `Bearer ${env.ADMIN_API_TOKEN}` },
+  }, env);
+  const followUp = await followUpRes.json();
+  assert.equal(followUpRes.status, 200);
+  assert.equal(followUp.unpaid.some((item) => item.id === team.id), false);
+  assert.equal(followUp.unpaid.some((item) => item.id === waitlistedTeam.id), false);
+  assert.equal(followUp.counts.unpaid, followUp.unpaid.length);
+  assert.equal(followUp.pendingSquads.some((item) => item.id === 'pending-squad-follow-up-profile'), true);
+  assert.equal(followUp.pendingSquads.some((item) => item.id === 'linked-follow-up-profile'), false);
+
+  const reminderRes = await app.request(`/api/admin/unpaid-registrations/${team.id}/remind`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.ADMIN_API_TOKEN}` },
+  }, env);
+  const reminder = await reminderRes.json();
+  assert.equal(reminderRes.status, 400);
+  assert.match(reminder.error, /Squad not found/i);
+});
+
 test('Milestone support: calculates percentage filled accurately in admin view', async () => {
   const db = new DatabaseService(env);
   const oldConfig = { ...(await db.getEventConfig('2026')) };

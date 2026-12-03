@@ -479,7 +479,7 @@ export class ReminderService {
       }
 
       // 1. Invariants: Confirmed or checked_in squads must NEVER receive reminders
-      if (['confirmed', 'checked_in'].includes(team.status)) {
+      if (['confirmed', 'checked_in', 'cancelled', 'canceled', 'waitlisted'].includes(String(team.status || '').toLowerCase())) {
         skipped++;
         continue;
       }
@@ -592,6 +592,9 @@ export class ReminderService {
 
     if (!team) {
       throw new Error('Squad not found or already confirmed.');
+    }
+    if (['cancelled', 'canceled'].includes(String(team.status || '').toLowerCase())) {
+      throw new Error('This squad was cancelled. No reminders can be sent.');
     }
     if (['confirmed', 'checked_in'].includes(team.status)) {
       throw new Error('Squad payment is already confirmed. No reminders can be sent.');

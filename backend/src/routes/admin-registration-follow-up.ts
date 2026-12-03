@@ -14,9 +14,10 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
 
-  const [capacity, unpaid, waitlist, feedbackSummary] = await Promise.all([
+  const [capacity, unpaid, pendingSquadAccounts, waitlist, feedbackSummary] = await Promise.all([
     db.getRegistrationCapacity(editionSlug),
     db.getUnpaidRegistrations(editionSlug),
+    db.getPendingSquadAccounts(editionSlug),
     db.getWaitlist(editionSlug),
     db.getAbandonmentFeedbackSummary(editionSlug),
   ]);
@@ -34,7 +35,14 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
     lastReminderSentAt: t.last_reminder_sent_at || null,
     unsubscribed: Boolean(t.unsubscribed_from_reminders),
   }));
-
+  const pendingSquadItems = pendingSquadAccounts.map((profile: any) => ({
+    id: profile.id,
+    fullName: profile.full_name,
+    email: profile.email,
+    phone: profile.phone,
+    role: profile.role,
+    createdAt: profile.created_at,
+  }));
   const waitingCount = waitlist.filter((w: any) => w.status === 'waiting').length;
 
   return c.json({
@@ -42,12 +50,14 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
     counts: {
       confirmed: capacity.confirmed,
       unpaid: unpaidItems.length,
+      pendingSquad: pendingSquadItems.length,
       waitlisted: waitingCount,
       limit: capacity.limit,
       remaining: capacity.remaining,
       percentFilled: capacityPercentFilled(capacity),
     },
     unpaid: unpaidItems,
+    pendingSquads: pendingSquadItems,
     waitlist: waitlist.map((w: any) => ({
       id: w.id,
       name: w.name,

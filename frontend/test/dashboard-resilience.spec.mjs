@@ -481,17 +481,25 @@ test('registration follow-up keeps manual reminders separate from reminder setti
       return route.fulfill({ json: { success: true } });
     }
     if (url.pathname === '/api/admin/unpaid-registrations') return route.fulfill({ json: {
-      success: true, counts: { confirmed: 3, unpaid: 2, waitlisted: 1 },
+      success: true, counts: { confirmed: 3, unpaid: 2, pendingSquad: 1, waitlisted: 1 },
+      pendingSquads: [
+        { id: 'account', fullName: 'Casey Without Squad', email: 'casey@example.test', phone: '9876543210', role: 'participant', createdAt: new Date().toISOString() },
+      ],
       unpaid: [
-        { id: 'squad', teamName: 'Circuit Builders', remindersSentCount: sent, unsubscribed: false },
-        { id: 'other', teamName: 'Other Squad', remindersSentCount: 0, unsubscribed: true },
+        { id: 'squad', teamName: 'Circuit Builders', captainName: 'Casey', captainEmail: 'casey@example.test', status: 'pending_payment', remindersSentCount: sent, unsubscribed: false },
+        { id: 'other', teamName: 'Other Squad', captainName: 'Taylor', captainEmail: 'taylor@example.test', status: 'pending_payment', remindersSentCount: 0, unsubscribed: true },
       ],
     } });
     return route.fulfill({ json: { success: true, config: {} } });
   });
 
   await page.goto(`${origin}/dashboard/#admin/registrationFollowUp`);
-  await expect(page.getByText('3 confirmed · 2 unpaid · 1 waitlisted')).toBeVisible();
+  await expect(page.locator('.registration-follow-up-summary-card b').first()).toHaveText('1');
+  await expect(page.getByRole('heading', { name: 'Pending squad' })).toBeVisible();
+  await expect(page.getByText('Casey Without Squad')).toBeVisible();
+  await page.getByRole('button', { name: /Pending payment/ }).click();
+  await expect(page.getByRole('heading', { name: 'Pending payment' })).toBeVisible();
+  await expect(page.getByText('Circuit Builders')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send reminder to Other Squad' })).toBeDisabled();
   await page.getByRole('button', { name: 'Send reminder to Circuit Builders' }).click();
   await expect(page.getByText('Reminder sent to Circuit Builders.')).toBeVisible();
@@ -500,7 +508,7 @@ test('registration follow-up keeps manual reminders separate from reminder setti
   await expect(page.getByRole('tab', { name: 'Capacity & Reminders', selected: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send reminder to Circuit Builders' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Registration follow-up' }).click();
-  await expect(page.getByRole('heading', { name: 'Unpaid squads' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Registration follow-up' })).toBeVisible();
   expect(sent).toBe(1);
 });
 

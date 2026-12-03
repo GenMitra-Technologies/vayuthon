@@ -252,6 +252,10 @@ export class DatabaseService {
     return this.registrationRemindersService.getUnpaidRegistrations(editionSlug);
   }
 
+  async getPendingSquadAccounts(editionSlug: string) {
+    return this.registrationRemindersService.getPendingSquadAccounts(editionSlug);
+  }
+
   async updateTeamReminder(teamId: string, updates: {
     reminders_sent_count?: number;
     last_reminder_sent_at?: string;

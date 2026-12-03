@@ -6,22 +6,25 @@ interface UnpaidSquad {
   teamName: string;
   captainName: string;
   captainEmail: string;
+  status: string;
   registeredAt?: string;
   remindersSentCount: number;
   unsubscribed: boolean;
 }
 
 interface FollowUpData {
+  pendingSquads: Array<{ id: string; fullName: string; email: string; phone?: string; role: string; createdAt?: string }>;
   unpaid: UnpaidSquad[];
-  counts: { confirmed: number; unpaid: number; waitlisted: number };
+  counts: { confirmed: number; unpaid: number; pendingSquad: number; waitlisted: number };
   feedbackSummary?: { total: number; price: number; teammates: number; dates: number; other: number } | null;
 }
 
-export default function AdminRegistrationFollowUp({ apiBase, token }: { apiBase: string; token: string }) {
+export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersion = 0 }: { apiBase: string; token: string; refreshVersion?: number }) {
   const [data, setData] = useState<FollowUpData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [selectedQueue, setSelectedQueue] = useState<'pendingSquad' | 'pendingPayment'>('pendingSquad');
   const [notice, setNotice] = useState<{ error: boolean; text: string }>();
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -33,7 +36,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token }: { apiBase:
         headers: { Authorization: `Bearer ${token}` },
       });
       const result = await response.json();
-      if (!response.ok || !result.success || !Array.isArray(result.unpaid) || !result.counts) {
+      if (!response.ok || !result.success || !Array.isArray(result.unpaid) || !Array.isArray(result.pendingSquads) || !result.counts) {
         throw new Error(result.error || 'Unable to load registration follow-up.');
       }
       if (!signal?.aborted) setData(result);
@@ -48,10 +51,10 @@ export default function AdminRegistrationFollowUp({ apiBase, token }: { apiBase:
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, refreshVersion]);
 
   const sendReminder = async (squad: UnpaidSquad) => {
-    if (sendingId || loading || loadError || squad.unsubscribed || squad.remindersSentCount >= 4) return;
+    if (sendingId || loading || loadError || ['cancelled', 'canceled'].includes(squad.status.toLowerCase()) || squad.unsubscribed || squad.remindersSentCount >= 4) return;
     setSendingId(squad.id);
     setNotice(undefined);
     try {
@@ -71,48 +74,92 @@ export default function AdminRegistrationFollowUp({ apiBase, token }: { apiBase:
   };
 
   return (
-    <div className="dashboard-workspace">
-      <section className="dashboard-panel" aria-labelledby="registration-follow-up-queue">
-        <div className="admin-workspace-toolbar">
-          <h3 className="dashboard-panel-title" id="registration-follow-up-queue">Unpaid squads</h3>
-          <button className="btn-builder-white" type="button" disabled={loading || sendingId !== null} onClick={() => void load()}>
-            {loadError ? 'Try again' : 'Refresh follow-up'}
-          </button>
-        </div>
+    <div className="dashboard-workspace registration-follow-up">
+      <section className="dashboard-panel" aria-label="Registration follow-up queues">
         {loading && <DashboardLoader>Loading registration follow-up…</DashboardLoader>}
-        {loadError && <p role="alert">{loadError}</p>}
-        {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
+        {loadError && <p className="dashboard-alert registration-follow-up-alert" role="alert">{loadError}</p>}
+        {notice && <p className={`registration-follow-up-notice${notice.error ? ' is-error' : ' is-success'}`} role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
         {!loading && !loadError && data && (
           <>
-            <p>{data.counts.confirmed} confirmed · {data.counts.unpaid} unpaid · {data.counts.waitlisted} waitlisted</p>
+            <div className="registration-follow-up-summary" aria-label="Registration follow-up queues">
+              <button type="button" className={`registration-follow-up-summary-card is-squad${selectedQueue === 'pendingSquad' ? ' is-selected' : ''}`} aria-pressed={selectedQueue === 'pendingSquad'} onClick={() => setSelectedQueue('pendingSquad')}>
+                <span className="registration-follow-up-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm6-3a4 4 0 0 1 0 7m2 2a4 4 0 0 1 2 4v1" /></svg></span>
+                <span className="registration-follow-up-summary-copy"><strong>Pending squad</strong><small>Recent accounts without a squad</small></span>
+                <b>{data.counts.pendingSquad}</b>
+              </button>
+              <button type="button" className={`registration-follow-up-summary-card is-payment${selectedQueue === 'pendingPayment' ? ' is-selected' : ''}`} aria-pressed={selectedQueue === 'pendingPayment'} onClick={() => setSelectedQueue('pendingPayment')}>
+                <span className="registration-follow-up-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4" /></svg></span>
+                <span className="registration-follow-up-summary-copy"><strong>Pending payment</strong><small>Active squads awaiting payment</small></span>
+                <b>{data.counts.unpaid}</b>
+              </button>
+            </div>
+            {selectedQueue === 'pendingSquad' ? <>
+            <div className="registration-follow-up-list-heading">
+              <div><h2>Pending squad</h2><p>Recent participant accounts not linked to an active squad in this edition.</p></div>
+              <span>{data.pendingSquads.length} {data.pendingSquads.length === 1 ? 'account' : 'accounts'}</span>
+            </div>
+            <div className="dashboard-list">
+              {data.pendingSquads.map((account) => (
+                <article className="dashboard-list-card registration-follow-up-card registration-follow-up-account" key={account.id}>
+                  <div className="dashboard-list-card-copy registration-follow-up-card-copy">
+                    <div className="registration-follow-up-card-title"><strong>{account.fullName || 'Participant account'}</strong><span className="registration-follow-up-status is-account">Pending squad</span></div>
+                    <div className="registration-follow-up-details">
+                      <div><span>Email</span><a href={`mailto:${account.email}`}>{account.email}</a></div>
+                      <div><span>Mobile</span>{account.phone ? <a href={`tel:${account.phone}`}>{account.phone}</a> : <strong>—</strong>}</div>
+                      <div><span>Account</span><strong>{account.role === 'captain' ? 'Captain' : 'Participant'}</strong></div>
+                      <div><span>Created</span><strong>{account.createdAt ? new Date(account.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</strong></div>
+                    </div>
+                  </div>
+                  <div className="registration-follow-up-account-actions">
+                    <a className="btn-builder-white" href={`mailto:${account.email}?subject=${encodeURIComponent('VAYUTHON squad registration')}`}>Email account</a>
+                    {account.phone && <a className="btn-builder-white" href={`tel:${account.phone}`}>Call</a>}
+                  </div>
+                </article>
+              ))}
+              {data.pendingSquads.length === 0 && <div className="registration-follow-up-empty"><span aria-hidden="true">✓</span><strong>No accounts are waiting to form a squad</strong><p>Recent participant accounts are already linked to squads.</p></div>}
+            </div>
+            </> : <>
+            <div className="registration-follow-up-list-heading">
+              <div><h2>Pending payment</h2><p>Only active squads with incomplete payment appear here.</p></div>
+              <span>{data.unpaid.length} {data.unpaid.length === 1 ? 'squad' : 'squads'}</span>
+            </div>
             <div className="dashboard-list">
               {data.unpaid.map((squad) => (
-                <article className="dashboard-list-card" key={squad.id}>
-                  <div className="dashboard-list-card-copy" style={{ overflowWrap: 'anywhere' }}>
-                    <strong>{squad.teamName}</strong>
-                    <span>{squad.captainName} · {squad.captainEmail}</span>
-                    <span>{squad.registeredAt ? `Registered ${new Date(squad.registeredAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })} · ` : ''}{squad.unsubscribed ? 'Unsubscribed' : `${squad.remindersSentCount} / 4 reminders sent`}</span>
+                <article className="dashboard-list-card registration-follow-up-card" key={squad.id}>
+                  <div className="dashboard-list-card-copy registration-follow-up-card-copy">
+                    <div className="registration-follow-up-card-title"><strong>{squad.teamName}</strong><span className="registration-follow-up-status">{squad.status.replace(/_/g, ' ')}</span></div>
+                    <div className="registration-follow-up-details">
+                      <div><span>Captain</span><strong>{squad.captainName}</strong></div>
+                      <div><span>Email</span><a href={`mailto:${squad.captainEmail}`}>{squad.captainEmail}</a></div>
+                      <div><span>Registered</span><strong>{squad.registeredAt ? new Date(squad.registeredAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</strong></div>
+                      <div><span>Reminders</span><strong>{squad.unsubscribed ? 'Unsubscribed' : `${squad.remindersSentCount} of 4 sent`}</strong></div>
+                    </div>
                   </div>
                   <button
-                    className="btn-builder-white"
+                    className="btn-builder-orange"
                     type="button"
                     aria-label={`Send reminder to ${squad.teamName}`}
-                    disabled={sendingId !== null || squad.unsubscribed || squad.remindersSentCount >= 4}
+                    disabled={sendingId !== null || ['cancelled', 'canceled'].includes(squad.status.toLowerCase()) || squad.unsubscribed || squad.remindersSentCount >= 4}
                     onClick={() => void sendReminder(squad)}
                   >
-                    {sendingId === squad.id ? 'Sending…' : 'Send reminder'}
+                    {sendingId === squad.id ? 'Sending…' : ['cancelled', 'canceled'].includes(squad.status.toLowerCase()) ? 'Cancelled' : 'Send reminder'}
                   </button>
                 </article>
               ))}
-              {data.unpaid.length === 0 && <p className="dashboard-empty">No unpaid registrations pending checkout.</p>}
+              {data.unpaid.length === 0 && <div className="registration-follow-up-empty"><span aria-hidden="true">✓</span><strong>You’re all caught up</strong><p>No squads need registration follow-up right now.</p></div>}
             </div>
+            </>}
           </>
         )}
       </section>
       {!loading && !loadError && data?.feedbackSummary && data.feedbackSummary.total > 0 && (
-        <section className="dashboard-panel" aria-labelledby="checkout-feedback-title">
-          <h3 className="dashboard-panel-title" id="checkout-feedback-title">Checkout feedback ({data.feedbackSummary.total})</h3>
-          <p>Price {data.feedbackSummary.price} · Teammates {data.feedbackSummary.teammates} · Dates {data.feedbackSummary.dates} · Other {data.feedbackSummary.other}</p>
+        <section className="dashboard-panel registration-follow-up-feedback" aria-labelledby="checkout-feedback-title">
+          <div className="dashboard-eyebrow">// REGISTRATION INSIGHTS</div>
+          <h2 className="dashboard-panel-title" id="checkout-feedback-title">Checkout feedback</h2>
+          <p className="dashboard-panel-copy">{data.feedbackSummary.total} responses from people who left checkout.</p>
+          <div className="visitor-stat-grid registration-follow-up-stats registration-follow-up-feedback-stats">
+            {([['Price', data.feedbackSummary.price], ['Teammates', data.feedbackSummary.teammates], ['Dates', data.feedbackSummary.dates], ['Other', data.feedbackSummary.other]] as const).map(([label, count]) => <article key={label}><span>{label}</span><strong>{count}</strong></article>)}
+          </div>
         </section>
       )}
     </div>

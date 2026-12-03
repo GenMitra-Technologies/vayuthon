@@ -378,7 +378,10 @@ export default function AdminPanel({
             </div>
           )}
           {activeSubView === 'config' && selectedTab === 'capacity' && <a className="btn-builder-white" href="#admin/registrationFollowUp">Registration follow-up</a>}
-          {activeSubView === 'registrationFollowUp' && <a className="btn-builder-white" href="#admin/config?tab=capacity">Registration capacity</a>}
+          {activeSubView === 'registrationFollowUp' && <>
+            <a className="btn-builder-white" href="#admin/config?tab=capacity">Registration capacity</a>
+            <button className="btn-builder-white" type="button" onClick={handleRefreshAll}>Refresh</button>
+          </>}
           {activeSubView === 'deliberation' && (
             selectedTab === 'assignments'
               ? <a className="btn-builder-white" href="#admin/deliberation">Jury workflow</a>
@@ -523,7 +526,7 @@ export default function AdminPanel({
       {activeSubView === 'collections' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="collections" />}
 
       {/* SUBVIEW 3: EVENT CONFIG */}
-      {activeSubView === 'registrationFollowUp' && <AdminRegistrationFollowUp apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'registrationFollowUp' && <AdminRegistrationFollowUp apiBase={apiBase} token={token || ''} refreshVersion={refreshVersion} />}
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} selectedTab={selectedTab} />}
       {activeSubView === 'payments' && <AdminPaymentsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'coupons' && <AdminCouponsPanel apiBase={apiBase} token={token || ''} />}

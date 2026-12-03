@@ -2319,6 +2319,77 @@ body:has(.dashboard-modal[open]) {
   margin-bottom: 16px;
 }
 
+.registration-follow-up { gap: 14px; }
+.registration-follow-up-alert,
+.registration-follow-up-notice { margin: 0 0 14px; }
+.registration-follow-up-notice { padding: 10px 12px; border: 1px solid #A7F3D0; border-radius: 8px; color: #047857; background: #ECFDF5; font-size: 12px; }
+.registration-follow-up-notice.is-error { border-color: #FECACA; color: #B91C1C; background: #FEF2F2; }
+.registration-follow-up-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 24px; }
+.registration-follow-up-summary-card { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 78px; padding: 14px; border: 1px solid #CBD5E1; border-radius: 10px; color: #0B0F19; background: #FFFFFF; box-shadow: 3px 3px 0 #0B0F19; font: inherit; text-align: left; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease, background .15s ease; }
+.registration-follow-up-summary-card:hover { transform: translate(-1px, -1px); border-color: #FF5500; box-shadow: 4px 4px 0 #FF5500; }
+.registration-follow-up-summary-card:focus-visible { outline: 3px solid rgba(79, 70, 229, .35); outline-offset: 3px; }
+.registration-follow-up-summary-card.is-squad { border-color: #0B0F19; color: #FFFFFF; background: #0B0F19; box-shadow: 3px 3px 0 #FF5500; }
+.registration-follow-up-summary-card.is-payment { box-shadow: 3px 3px 0 #0B0F19; }
+.registration-follow-up-summary-card.is-squad:not(.is-selected) { box-shadow: 3px 3px 0 #64748B; }
+.registration-follow-up-summary-card.is-payment.is-selected { border-color: #FF5500; background: #FFF7ED; box-shadow: 3px 3px 0 #FF5500; }
+.registration-follow-up-summary-card.is-payment:hover { box-shadow: 4px 4px 0 #FF5500; }
+.registration-follow-up-summary-icon { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid #334155; border-radius: 8px; color: #FF6A1A; background: #151B29; }
+.registration-follow-up-summary-card.is-payment .registration-follow-up-summary-icon { border-color: #FED7AA; color: #C2410C; background: #FFF7ED; }
+.registration-follow-up-summary-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.registration-follow-up-summary-copy { display: grid; gap: 4px; min-width: 0; }
+.registration-follow-up-summary-copy strong { color: inherit; font: 800 13px 'Space Grotesk', sans-serif; }
+.registration-follow-up-summary-copy small { color: #94A3B8; font-size: 10px; line-height: 1.35; }
+.registration-follow-up-summary-card.is-payment .registration-follow-up-summary-copy small { color: #64748B; }
+.registration-follow-up-summary-card > b { color: inherit; font: 800 26px/1 'Space Grotesk', sans-serif; }
+.registration-follow-up-list-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; padding-bottom: 11px; border-bottom: 1px solid #E2E8F0; }
+.registration-follow-up-list-heading h2 { margin: 0; color: #0B0F19; font: 800 16px/1.25 'Space Grotesk', sans-serif; }
+.registration-follow-up-list-heading p { margin: 4px 0 0; color: #64748B; font-size: 11.5px; line-height: 1.45; }
+.registration-follow-up-list-heading > span { flex: 0 0 auto; padding: 4px 8px; border: 1px solid #C7D2FE; border-radius: 6px; color: #4338CA; background: #EEF2FF; font: 800 10px 'JetBrains Mono', monospace; }
+.registration-follow-up .dashboard-list { margin-top: 12px; }
+.registration-follow-up-card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 14px 16px; border-color: #CBD5E1; border-radius: 10px; }
+.registration-follow-up-card-copy { overflow-wrap: anywhere; }
+.registration-follow-up-card-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.registration-follow-up-card-title strong { font: 800 14px/1.3 'Space Grotesk', sans-serif; }
+.registration-follow-up-card-title .registration-follow-up-status { display: inline-flex; margin: 0; padding: 3px 7px; border: 1px solid #FED7AA; border-radius: 5px; color: #9A3412; background: #FFF7ED; font: 800 9px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .03em; }
+.registration-follow-up-card-title .registration-follow-up-status.is-account { border-color: #C7D2FE; color: #4338CA; background: #EEF2FF; }
+.registration-follow-up-details { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; margin-top: 11px; padding-top: 10px; border-top: 1px solid #F1F5F9; }
+.registration-follow-up-details > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.registration-follow-up-details > div > span { color: #94A3B8; font: 800 9px 'JetBrains Mono', monospace; letter-spacing: .04em; text-transform: uppercase; }
+.registration-follow-up-details strong,
+.registration-follow-up-details a { min-width: 0; color: #334155; font: 600 11px/1.4 'Inter', sans-serif; overflow-wrap: anywhere; }
+.registration-follow-up-details a { color: #4338CA; text-decoration: none; }
+.registration-follow-up-details a:hover { text-decoration: underline; }
+.registration-follow-up-card > button { min-width: 142px; }
+.registration-follow-up-account-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.registration-follow-up-account-actions > a { min-width: 82px; text-align: center; text-decoration: none; }
+.registration-follow-up-empty { display: grid; justify-items: center; gap: 5px; padding: 32px 16px; border: 1px dashed #CBD5E1; border-radius: 10px; background: #F8FAFC; text-align: center; }
+.registration-follow-up-empty > span { display: grid; width: 34px; height: 34px; place-items: center; margin-bottom: 4px; border-radius: 50%; color: #047857; background: #D1FAE5; font-size: 18px; font-weight: 800; }
+.registration-follow-up-empty strong { color: #0B0F19; font: 800 15px 'Space Grotesk', sans-serif; }
+.registration-follow-up-empty p { margin: 0; color: #64748B; font-size: 12px; }
+.registration-follow-up-feedback .dashboard-panel-title { margin: 6px 0 4px; }
+.registration-follow-up-feedback-stats { margin: 16px 0 0; }
+.registration-follow-up-feedback-stats article strong { font-size: 20px; }
+
+@media (max-width: 640px) {
+  .registration-follow-up .dashboard-panel { padding: 18px; }
+  .registration-follow-up-card { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .registration-follow-up-card > button { width: 100%; }
+  .registration-follow-up-account-actions { justify-content: stretch; }
+  .registration-follow-up-account-actions > a { flex: 1 1 100px; }
+  .registration-follow-up-list-heading { align-items: flex-start; }
+}
+
+@media (max-width: 900px) {
+  .registration-follow-up-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 420px) {
+  .registration-follow-up-summary { grid-template-columns: minmax(0, 1fr); }
+  .registration-follow-up-summary-card { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 9px; padding: 12px; }
+  .registration-follow-up-summary-icon { width: 38px; height: 38px; }
+  .registration-follow-up-details { grid-template-columns: minmax(0, 1fr); }
+}
+
 .admin-leaderboard-tabs {
   display: flex;
   flex-wrap: wrap;

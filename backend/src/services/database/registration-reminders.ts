@@ -1,10 +1,23 @@
 import type { DatabaseService } from '../supabase.ts';
 import type { DatabaseConnection } from './connection.ts';
 import { mockStorage } from './mock-storage.ts';
+import { readAllPages } from '../paged-query.ts';
+
+function normalizeMobile(value: unknown) {
+  let digits = String(value || '').replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('91') && digits.length === 12) digits = digits.slice(2);
+  if (digits.startsWith('0') && digits.length === 11) digits = digits.slice(1);
+  return /^[6-9]\d{9}$/.test(digits) ? digits : '';
+}
+
+function isActiveTeam(team: any) {
+  return !['cancelled', 'canceled'].includes(String(team.status || '').toLowerCase());
+}
 
 export class RegistrationRemindersService {
   private readonly connection: Pick<DatabaseConnection, 'assertCanExecute' | 'client' | 'isLive'>;
-  private readonly db: Pick<DatabaseService, 'updateTeamReminder'>;
+  private readonly db: Pick<DatabaseService, 'getEventConfig' | 'updateTeamReminder'>;
 
   constructor(
     connection: RegistrationRemindersService['connection'],
@@ -21,13 +34,13 @@ export class RegistrationRemindersService {
         .from('teams')
         .select('id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, created_at, checkout_started_at, last_reminder_sent_at, reminders_sent_count, unsubscribed_from_reminders, payments(order_id, provider, amount, status, created_at)')
         .eq('edition_slug', editionSlug)
-        .not('status', 'in', '("confirmed","checked_in")')
+        .not('status', 'in', '("confirmed","checked_in","cancelled","canceled","waitlisted")')
         .order('created_at', { ascending: false });
       if (error) throw new Error(`Unable to load unpaid registrations: ${error.message}`);
       return data || [];
     }
     return mockStorage.teams
-      .filter((t: any) => t.edition_slug === editionSlug && !['confirmed', 'checked_in'].includes(t.status))
+      .filter((t: any) => t.edition_slug === editionSlug && !['confirmed', 'checked_in', 'cancelled', 'canceled', 'waitlisted'].includes(String(t.status || '').toLowerCase()))
       .map((t: any) => {
         const payments = mockStorage.payments.filter((p: any) => p.team_id === t.id);
         return {
@@ -47,6 +60,88 @@ export class RegistrationRemindersService {
         };
       })
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  async getPendingSquadAccounts(editionSlug: string) {
+    this.connection.assertCanExecute();
+    const config = await this.db.getEventConfig(editionSlug);
+    const registrationOpenedAt = config.registration_open_at ? new Date(config.registration_open_at).getTime() : NaN;
+    const cutoff = Number.isFinite(registrationOpenedAt)
+      ? registrationOpenedAt
+      : Date.now() - 30 * 24 * 60 * 60 * 1000;
+
+    let profiles: any[];
+    let participants: any[];
+    let teams: any[];
+    if (this.connection.isLive && this.connection.client) {
+      const [profileRows, participantRows, teamRows] = await Promise.all([
+        readAllPages<any>((from, to) => this.connection.client!
+          .from('profiles')
+          .select('id, full_name, email, phone, role, created_at', from === 0 ? { count: 'exact' } : undefined)
+          .in('role', ['participant', 'captain'])
+          .gte('created_at', new Date(cutoff).toISOString())
+          .order('created_at', { ascending: false })
+          .range(from, to), 'pending-squad profiles'),
+        readAllPages<any>((from, to) => this.connection.client!
+          .from('participants')
+          .select('team_id, user_id, email, phone')
+          .eq('edition_slug', editionSlug)
+          .range(from, to), 'edition participants'),
+        readAllPages<any>((from, to) => this.connection.client!
+          .from('teams')
+          .select('id, captain_user_id, captain_email, captain_phone, status')
+          .eq('edition_slug', editionSlug)
+          .range(from, to), 'edition squads'),
+      ]);
+      profiles = profileRows;
+      participants = participantRows;
+      teams = teamRows.filter(isActiveTeam);
+    } else {
+      profiles = mockStorage.profiles.filter((profile: any) =>
+        ['participant', 'captain'].includes(String(profile.role || '').toLowerCase())
+        && new Date(profile.created_at || 0).getTime() >= cutoff,
+      );
+      teams = (mockStorage.teams as any[]).filter((team) => team.edition_slug === editionSlug && isActiveTeam(team));
+      const teamIds = new Set(teams.map((team) => team.id));
+      participants = (mockStorage.participants as any[]).filter((participant) =>
+        participant.edition_slug === editionSlug && teamIds.has(participant.team_id),
+      );
+    }
+
+    const activeTeamIds = new Set(teams.map((team) => team.id));
+    const linkedUserIds = new Set<string>();
+    const linkedEmails = new Set<string>();
+    const linkedPhones = new Set<string>();
+    for (const team of teams) {
+      if (team.captain_user_id) linkedUserIds.add(String(team.captain_user_id));
+      if (team.captain_email) linkedEmails.add(String(team.captain_email).trim().toLowerCase());
+      const phone = normalizeMobile(team.captain_phone);
+      if (phone) linkedPhones.add(phone);
+    }
+    for (const participant of participants) {
+      if (!activeTeamIds.has(participant.team_id)) continue;
+      if (participant.user_id) linkedUserIds.add(String(participant.user_id));
+      if (participant.email) linkedEmails.add(String(participant.email).trim().toLowerCase());
+      const phone = normalizeMobile(participant.phone);
+      if (phone) linkedPhones.add(phone);
+    }
+
+    return profiles
+      .filter((profile) => {
+        const email = String(profile.email || '').trim().toLowerCase();
+        const phone = normalizeMobile(profile.phone);
+        return !linkedUserIds.has(String(profile.id))
+          && !(email && linkedEmails.has(email))
+          && !(phone && linkedPhones.has(phone));
+      })
+      .map((profile) => ({
+        id: profile.id,
+        full_name: profile.full_name,
+        email: profile.email,
+        phone: profile.phone,
+        role: profile.role,
+        created_at: profile.created_at,
+      }));
   }
 
   async updateTeamReminder(teamId: string, updates: {
