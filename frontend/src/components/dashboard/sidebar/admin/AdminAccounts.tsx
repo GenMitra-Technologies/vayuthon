@@ -102,23 +102,33 @@ function AccountDirectory({
   });
 
   const teamsByUserEmail = new Map<string, SquadRegistration>();
+  const teamsByUserId = new Map<string, SquadRegistration | null>();
   const teamsByUserPhone = new Map<string, SquadRegistration | null>();
+  const addTeamUserId = (userId: unknown, team: SquadRegistration) => {
+    const normalized = String(userId || '').trim();
+    if (!normalized) return;
+    const existing = teamsByUserId.get(normalized);
+    teamsByUserId.set(normalized, teamsByUserId.has(normalized) && existing?.id !== team.id ? null : team);
+  };
   const addTeamPhone = (phone: unknown, team: SquadRegistration) => {
     const normalized = normalizeAccountPhone(phone);
     if (!normalized) return;
     const existing = teamsByUserPhone.get(normalized);
-    teamsByUserPhone.set(normalized, existing && existing.id !== team.id ? null : team);
+    teamsByUserPhone.set(normalized, teamsByUserPhone.has(normalized) && existing?.id !== team.id ? null : team);
   };
   adminRegistrations.forEach((team) => {
     (team.participants || []).forEach((participant: any) => {
+      addTeamUserId(participant.userId, team);
       if (participant.email) teamsByUserEmail.set(participant.email.toLowerCase().trim(), team);
       addTeamPhone(participant.phone, team);
     });
+    addTeamUserId(team.captain?.userId, team);
     if (team.captain?.email) teamsByUserEmail.set(team.captain.email.toLowerCase().trim(), team);
     addTeamPhone(team.captain?.phone, team);
   });
 
-  const teamForUser = (user: any) => (user.email ? teamsByUserEmail.get(user.email.toLowerCase().trim()) : undefined)
+  const teamForUser = (user: any) => (user.id ? teamsByUserId.get(user.id) || undefined : undefined)
+    || (user.email ? teamsByUserEmail.get(user.email.toLowerCase().trim()) : undefined)
     || (normalizeAccountPhone(user.phone) ? teamsByUserPhone.get(normalizeAccountPhone(user.phone)) || undefined : undefined);
 
   // Filter users by identity, contact, organization, or their registered squad.

@@ -6,11 +6,11 @@ export type AdminRegistrationView = 'full' | 'overview' | 'export';
 export function listAdminRegistrations(client: SupabaseClient, editionSlug: string, view: AdminRegistrationView) {
   const fullColumns = `
       id, public_id, team_name, problem_statement_title, solution_medium, table_number,
-      captain_name, captain_email, captain_phone, status, created_at,
+      captain_name, captain_email, captain_phone, captain_user_id, status, created_at,
       registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid,
       utm_source, utm_medium, utm_campaign, utm_term, utm_content,
       initial_referrer, landing_path, referred_by_code, referrer_type,
-      participants(name, email, phone, college, degree, graduation_year, is_captain),
+      participants(name, email, phone, college, degree, graduation_year, is_captain, user_id),
       payments(order_id, provider, amount, status, registration_plan, upgrade_for_plan),
       team_staff_assignments(
         id, staff_id, assignment_type, created_at,

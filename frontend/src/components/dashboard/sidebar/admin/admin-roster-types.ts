@@ -1,4 +1,5 @@
 interface Participant {
+  userId?: string | null;
   name: string;
   email: string;
   phone?: string;
@@ -19,6 +20,7 @@ export interface SquadRegistration {
   problemStatement: string;
   medium: string;
   captain: {
+    userId?: string | null;
     name: string;
     email: string;
     phone: string;

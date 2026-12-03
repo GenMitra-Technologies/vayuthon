@@ -113,6 +113,7 @@ adminRosterRouter.get('/registrations', async (c) => {
         name: t.captain_name,
         email: t.captain_email,
         phone: t.captain_phone,
+        userId: t.captain_user_id || null,
       },
       status: t.status,
       utmSource: t.utm_source || null,
@@ -135,6 +136,7 @@ adminRosterRouter.get('/registrations', async (c) => {
       pendingUpgrade: getPendingUpgrade(t.payments),
       participantCount: t.participants?.length || 0,
       participants: t.participants?.map((p: any) => ({
+        userId: p.user_id || null,
         name: p.name,
         email: p.email,
         phone: p.phone,
