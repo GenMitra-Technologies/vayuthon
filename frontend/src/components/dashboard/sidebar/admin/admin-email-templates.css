@@ -1,0 +1,24 @@
+.admin-email-templates { margin-top: 18px; padding: 18px; border: 1px solid #CBD5E1; border-radius: 12px; background: #fff; }
+.admin-email-templates__header h3 { margin: 0 0 5px; color: #0B0F19; font: 800 17px 'Space Grotesk', sans-serif; }
+.admin-email-templates__header p, .admin-email-templates__list span { color: #64748B; font-size: 12px; line-height: 1.5; }
+.admin-email-templates__layout { display: grid; grid-template-columns: minmax(190px, .7fr) minmax(0, 1.5fr); gap: 16px; margin-top: 16px; }
+.admin-email-templates__list { display: grid; align-content: start; gap: 6px; }
+.admin-email-templates__list button { display: grid; gap: 4px; padding: 10px; color: #0B0F19; text-align: left; border: 1px solid #E2E8F0; border-radius: 8px; background: #fff; cursor: pointer; }
+.admin-email-templates__list button[aria-current="page"] { border-color: #4F46E5; background: #EEF2FF; }
+.admin-email-templates__list strong { font-size: 12px; }
+.admin-email-templates__list span { font-size: 10px; }
+.admin-email-templates__editor { display: grid; gap: 12px; min-width: 0; }
+.admin-email-templates__editor label { display: grid; gap: 5px; color: #334155; font-size: 12px; font-weight: 700; }
+.admin-email-templates__editor input, .admin-email-templates__editor textarea { width: 100%; box-sizing: border-box; padding: 10px; color: #0B0F19; border: 1px solid #CBD5E1; border-radius: 7px; background: #fff; font: 13px/1.5 Inter, Arial, sans-serif; }
+.admin-email-templates__editor textarea { resize: vertical; }
+.admin-email-templates__tokens { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #64748B; font-size: 11px; }
+.admin-email-templates__tokens code { padding: 3px 5px; border-radius: 4px; background: #F1F5F9; color: #4338CA; }
+.admin-email-templates__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-email-templates__actions button { padding: 8px 11px; border: 1px solid #0B0F19; border-radius: 6px; background: #fff; color: #0B0F19; font-weight: 700; cursor: pointer; }
+.admin-email-templates__actions button:last-child { color: #fff; background: #0B0F19; }
+.admin-email-templates__actions button:disabled { opacity: .55; cursor: wait; }
+.admin-email-templates__preview { min-width: 0; }
+.admin-email-templates__preview h4 { color: #334155; font-size: 12px; }
+.admin-email-templates__preview iframe { width: 100%; height: 560px; border: 1px solid #CBD5E1; border-radius: 8px; background: #FAFAFC; }
+.admin-email-templates__message[data-error="true"] { color: #B91C1C; }
+@media (max-width: 720px) { .admin-email-templates__layout { grid-template-columns: 1fr; } }

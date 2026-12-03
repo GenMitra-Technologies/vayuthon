@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
-import { escapeEmailHtml } from './event-email-template.ts';
 import { ReminderService } from './reminder-service.ts';
+import { buildConfiguredEmail, emailTemplateDefaults, loadEmailTemplateOverrides } from './email-templates.ts';
 
 export function broadcastDatabase(env: Record<string, string>) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -17,15 +17,21 @@ export async function processBroadcastEmails(env: Record<string, string>) {
   const { data, error } = await db.rpc('claim_targeted_broadcast_emails', { p_edition: edition });
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
   const mail = new ReminderService(env);
+  const savedBroadcast = (await loadEmailTemplateOverrides(env, edition)).get('targeted_broadcast');
+  const broadcastTemplate = { ...emailTemplateDefaults.find(template => template.id === 'targeted_broadcast')!, ...(savedBroadcast || {}) };
 
   for (const job of data ?? []) {
+    const content = buildConfiguredEmail(broadcastTemplate, {
+      event_name: env.EVENT_NAME || `VAYUTHON ${edition}`,
+      title: job.title,
+      message: job.message,
+      action_url: job.link || '',
+    }, job.link ? { url: job.link, label: 'Open link' } : undefined);
     const result = await mail.sendEmail({
       to: job.email,
-      subject: job.title,
-      text: job.link ? `${job.message}\n\n${job.link}` : job.message,
-      html: `<p>${escapeEmailHtml(job.message).replace(/\r?\n/g, '<br>')}</p>${
-        job.link ? `<p><a href="${escapeEmailHtml(job.link)}">Open link</a></p>` : ''
-      }`,
+      subject: content.subject,
+      text: content.text,
+      html: content.html,
       templateType: 'targeted_broadcast',
       metadata: { broadcastId: job.broadcast_id },
     }).catch(() => null);

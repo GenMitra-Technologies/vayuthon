@@ -21,6 +21,7 @@ import { adminRosterRouter } from './admin-roster.ts';
 import { adminCoordinatorOperationsRouter } from './admin-coordinator-operations.ts';
 import { adminRegistrationFollowUpRouter } from './admin-registration-follow-up.ts';
 import { adminFeedbackRouter } from './event-feedback.ts';
+import { adminEmailTemplatesRouter } from './admin-email-templates.ts';
 import { requireAuth } from '../middleware/auth.ts';
 
 export const adminRouter = new Hono<{ Bindings: Record<string, string> }>();
@@ -39,6 +40,7 @@ adminRouter.route('/', adminJudgingRouter);
 adminRouter.route('/', adminCollegeRankingsRouter);
 adminRouter.route('/', adminReferralsRouter);
 adminRouter.route('/', adminEventSettingsRouter);
+adminRouter.route('/', adminEmailTemplatesRouter);
 adminRouter.route('/', adminCollegesRouter);
 adminRouter.route('/', adminFinanceRouter);
 adminRouter.route('/', adminEventOperationsRouter);

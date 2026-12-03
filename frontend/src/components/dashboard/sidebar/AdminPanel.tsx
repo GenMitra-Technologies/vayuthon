@@ -13,6 +13,7 @@ const AdminJuryWorkflow = lazy(() => import('./admin/AdminJuryWorkflow'));
 const AdminRegistrationFollowUp = lazy(() => import('./admin/AdminRegistrationFollowUp'));
 const AdminRequestWindow = lazy(() => import('./admin/AdminRequestWindow'));
 const AdminEmailProvider = lazy(() => import('./admin/AdminEmailProvider'));
+const AdminEmailTemplates = lazy(() => import('./admin/AdminEmailTemplates'));
 const AdminConfigPanel = lazy(() => import('./admin/AdminConfigPanel'));
 const AdminPaymentsPanel = lazy(() => import('./admin/AdminPaymentsPanel'));
 const AdminCouponsPanel = lazy(() => import('./admin/AdminCouponsPanel'));
@@ -522,7 +523,7 @@ export default function AdminPanel({
       )}
 
       {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}
-      {activeSubView === 'emailDelivery' && <AdminEmailProvider apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'emailDelivery' && <><AdminEmailProvider apiBase={apiBase} token={token || ''} /><AdminEmailTemplates apiBase={apiBase} token={token || ''} /></>}
       {activeSubView === 'projectFeedback' && <AdminProjectFeedback apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'feedback' && <AdminFeedbackPanel apiBase={apiBase} token={token || ''} />}
       {(activeSubView === 'colleges' || activeSubView === 'leaderboard') && (

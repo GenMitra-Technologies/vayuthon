@@ -1,6 +1,7 @@
 import { defaultEmailProvider, zohoSendMailToken } from './email-providers.ts';
 import { accommodationCheckInDate, accommodationPolicy, accommodationReceipt } from '../../../shared/accommodation.ts';
 import { emailLink, escapeEmailHtml, renderEventEmail } from './event-email-template.ts';
+import { buildConfiguredEmail, emailTemplateDefaults, loadEmailTemplateOverrides } from './email-templates.ts';
 import { REGISTRATION_PLANS } from '../../../shared/registration-plans.ts';
 import { DatabaseService, mockStorage, type SupabaseEnv } from './supabase.ts';
 import { generateHmacSha256Hex } from '../utils/crypto.ts';
@@ -766,6 +767,7 @@ export class ReminderService {
       dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
     });
 
+    const templateOverrides = await loadEmailTemplateOverrides(this.env, edition);
     for (const job of await this.db.workflowEmails.claim(edition)) {
       try {
         const message = messages[job.event_type];
@@ -786,11 +788,22 @@ export class ReminderService {
               : { url: `${siteUrl}/dashboard/`, label: 'Open squad dashboard' };
         const subject = `${heading} · ${EVENT_NAME}`;
         const squad = job.team_id ? `Squad: ${job.team_name}` : '';
+        const templateId = job.event_type === 'team_edit_deadline' ? 'team_edit_deadline'
+          : job.event_type === 'accommodation_pending' ? 'accommodation_pending'
+            : job.event_type === 'accommodation_approved' ? 'accommodation_approved'
+              : job.event_type === 'accommodation_on_hold' ? 'accommodation_on_hold' : null;
+        const override = templateId ? templateOverrides.get(templateId) : null;
+        const configured = override && templateId
+          ? buildConfiguredEmail({ ...emailTemplateDefaults.find(template => template.id === templateId)!, ...override }, {
+            event_name: EVENT_NAME, team_name: job.team_name || '', deadline: job.deadline ? formatDeadline.format(new Date(job.deadline)) : '',
+            recipient_name: '', action_url: action.url, detail,
+          }, action)
+          : null;
         const result = await this.sendEmail({
           to: job.recipient,
-          subject,
-          text: [heading, squad, detail, action.url].filter(Boolean).join('\n\n'),
-          html: renderEventEmail({
+          subject: configured?.subject || subject,
+          text: configured?.text || [heading, squad, detail, action.url].filter(Boolean).join('\n\n'),
+          html: configured?.html || renderEventEmail({
             subject,
             label: projectReport ? 'Project report' : waitlist ? 'Registration waitlist' : accommodation ? 'Accommodation' : 'Squad management',
             heading,
