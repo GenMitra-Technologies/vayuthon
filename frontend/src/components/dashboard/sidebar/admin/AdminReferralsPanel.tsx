@@ -1,6 +1,7 @@
 import ActionDialog from '../../ActionDialog';
 import ConfirmActionDialog from '../../ConfirmActionDialog';
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import ModalPortal from '../../ModalPortal';
 
 interface AdminReferralsPanelProps {
@@ -96,6 +97,36 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [showSquadsModal, setShowSquadsModal] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [ambassadorActionsMenu, setAmbassadorActionsMenu] = useState<{ id: string; top: number; left: number } | null>(null);
+
+  useEffect(() => {
+    if (!ambassadorActionsMenu) return;
+    const closeFromOutside = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && (target.closest('.ambassador-actions-trigger') || target.closest('.ambassador-actions-menu'))) return;
+      setAmbassadorActionsMenu(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setAmbassadorActionsMenu(null); };
+    const closeOnScroll = () => setAmbassadorActionsMenu(null);
+    document.addEventListener('pointerdown', closeFromOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    window.addEventListener('scroll', closeOnScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', closeFromOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('scroll', closeOnScroll, true);
+    };
+  }, [ambassadorActionsMenu]);
+
+  const toggleAmbassadorActions = (event: React.MouseEvent<HTMLButtonElement>, amb: AmbassadorRecord) => {
+    if (ambassadorActionsMenu?.id === amb.id) { setAmbassadorActionsMenu(null); return; }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuWidth = 174;
+    const menuHeight = amb.status === 'approved' ? 190 : amb.status === 'pending' ? 106 : 64;
+    const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
+    const top = rect.bottom + menuHeight + 8 <= window.innerHeight ? rect.bottom + 5 : Math.max(8, rect.top - menuHeight - 5);
+    setAmbassadorActionsMenu({ id: amb.id, top, left });
+  };
 
   useEffect(() => {
     loadData();
@@ -932,44 +963,37 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
                             </span>
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                            <div style={{ display: 'inline-flex', gap: '6px', whiteSpace: 'nowrap' }}>
-                              {amb.status === 'pending' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedAmbassador(amb);
-                                      setCustomCode('');
-                                      setApprovalNotes('');
-                                      setShowApprovalModal(true);
-                                    }}
-                                    style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, background: '#10B981', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
-                                  >
-                                    Approve
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedAmbassador(amb);
-                                      setRejectNotes('');
-                                      setShowRejectModal(true);
-                                    }}
-                                    style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, background: '#EF4444', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
-                                  >
-                                    Reject
-                                  </button>
-                                </>
+                            <div style={{ display: 'inline-flex', justifyContent: 'flex-end' }}>
+                              {amb.status === 'rejected' ? <span style={{ color: '#94A3B8' }}>—</span> : <>
+                              <button
+                                type="button"
+                                className="admin-user-more ambassador-actions-trigger"
+                                aria-label={`Actions for ${amb.name}`}
+                                aria-haspopup="menu"
+                                aria-expanded={ambassadorActionsMenu?.id === amb.id}
+                                aria-controls={`ambassador-actions-${amb.id}`}
+                                onClick={(event) => toggleAmbassadorActions(event, amb)}
+                              >
+                                <span aria-hidden="true">⚙</span>
+                              </button>
+                              {ambassadorActionsMenu?.id === amb.id && createPortal(
+                                <div id={`ambassador-actions-${amb.id}`} className="admin-user-role-menu ambassador-actions-menu" role="menu" aria-label={`Actions for ${amb.name}`} style={{ position: 'fixed', top: ambassadorActionsMenu.top, left: ambassadorActionsMenu.left }}>
+                                  <div className="admin-user-role-menu-title">Ambassador actions</div>
+                                  {amb.status === 'pending' && <>
+                                    <button type="button" role="menuitem" onClick={() => { setAmbassadorActionsMenu(null); setSelectedAmbassador(amb); setCustomCode(''); setApprovalNotes(''); setShowApprovalModal(true); }}><span>Approve</span><span aria-hidden="true">›</span></button>
+                                    <button type="button" role="menuitem" onClick={() => { setAmbassadorActionsMenu(null); setSelectedAmbassador(amb); setRejectNotes(''); setShowRejectModal(true); }}><span>Reject</span><span aria-hidden="true">›</span></button>
+                                  </>}
+                                  {amb.status === 'approved' && <>
+                                    <button type="button" role="menuitem" onClick={() => { setAmbassadorActionsMenu(null); setSelectedAmbassador(amb); setShowSquadsModal(true); }}><span>View Squads ({amb.paidCount})</span><span aria-hidden="true">›</span></button>
+                                    <button type="button" role="menuitem" onClick={() => { setAmbassadorActionsMenu(null); void handlePasswordReset(amb).catch((err) => setMsg({ type: 'error', text: err.message })); }}><span>Reset password</span><span aria-hidden="true">›</span></button>
+                                    <button type="button" role="menuitem" onClick={() => { setAmbassadorActionsMenu(null); openAction({ kind: 'status', ambassador: amb, status: 'suspended' }); }}><span>Suspend</span><span aria-hidden="true">›</span></button>
+                                    <button type="button" role="menuitem" onClick={() => { setAmbassadorActionsMenu(null); openAction({ kind: 'status', ambassador: amb, status: 'disqualified' }); }}><span>Disqualify</span><span aria-hidden="true">›</span></button>
+                                  </>}
+                                  {(amb.status === 'suspended' || amb.status === 'disqualified') && <button type="button" role="menuitem" onClick={() => { setAmbassadorActionsMenu(null); openAction({ kind: 'status', ambassador: amb, status: 'approved' }); }}><span>Reactivate</span><span aria-hidden="true">›</span></button>}
+                                </div>,
+                                document.body,
                               )}
-
-                              {amb.status === 'approved' && (
-                                <>
-                                  <button type="button" onClick={() => { setSelectedAmbassador(amb); setShowSquadsModal(true); }} style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 600, background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '6px', cursor: 'pointer' }}>View Squads ({amb.paidCount})</button>
-                                  <button type="button" onClick={() => void handlePasswordReset(amb).catch((err) => setMsg({ type: 'error', text: err.message }))} style={{ padding: '4px 8px', fontSize: 11, background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 6, cursor: 'pointer' }}>Reset password</button>
-                                  <button type="button" onClick={() => openAction({ kind: 'status', ambassador: amb, status: 'suspended' })} style={{ padding: '4px 8px', fontSize: 11, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 6, cursor: 'pointer' }}>Suspend</button>
-                                  <button type="button" onClick={() => openAction({ kind: 'status', ambassador: amb, status: 'disqualified' })} style={{ padding: '4px 8px', fontSize: 11, background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 6, cursor: 'pointer' }}>Disqualify</button>
-                                </>
-                              )}
-                              {(amb.status === 'suspended' || amb.status === 'disqualified') && <button type="button" onClick={() => openAction({ kind: 'status', ambassador: amb, status: 'approved' })} style={{ padding: '4px 9px', fontSize: 11, background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: 6, cursor: 'pointer' }}>Reactivate</button>}
+                              </>}
                             </div>
                           </td>
                         </tr>
