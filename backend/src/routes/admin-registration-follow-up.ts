@@ -73,6 +73,34 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
 });
 
 /**
+ * POST /api/admin/unpaid-registrations/pending-squad/:id/email
+ * Send a squad-registration follow-up to a currently eligible participant account.
+ */
+adminRegistrationFollowUpRouter.post('/unpaid-registrations/pending-squad/:id/email', async (c) => {
+  const editionSlug = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  const reminderService = new ReminderService(c.env);
+
+  try {
+    const account = (await db.getPendingSquadAccounts(editionSlug)).find((profile: any) => profile.id === c.req.param('id'));
+    if (!account) return c.json({ success: false, error: 'This account is no longer in the pending squad follow-up list.' }, 404);
+
+    const result = await reminderService.sendPendingSquadFollowUpEmail({
+      accountId: account.id,
+      email: account.email,
+      name: account.full_name,
+    });
+    return c.json({
+      success: result.success,
+      message: result.success ? `Email sent to ${account.email}.` : undefined,
+      error: result.error || undefined,
+    }, result.success ? 200 : 502);
+  } catch (err: any) {
+    return c.json({ success: false, error: err.message || 'Failed to send the registration follow-up email.' }, 500);
+  }
+});
+
+/**
  * POST /api/admin/unpaid-registrations/:id/remind
  * Trigger immediate reminder email for an unpaid squad
  */

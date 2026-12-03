@@ -2361,7 +2361,9 @@ body:has(.dashboard-modal[open]) {
 .registration-follow-up-details a:hover { text-decoration: underline; }
 .registration-follow-up-card > button { min-width: 142px; }
 .registration-follow-up-account-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.registration-follow-up-account-actions > a { min-width: 82px; text-align: center; text-decoration: none; }
+.registration-follow-up-account-actions > a,
+.registration-follow-up-account-actions > button { min-width: 82px; text-align: center; }
+.registration-follow-up-account-actions > a { text-decoration: none; }
 .registration-follow-up-empty { display: grid; justify-items: center; gap: 5px; padding: 32px 16px; border: 1px dashed #CBD5E1; border-radius: 10px; background: #F8FAFC; text-align: center; }
 .registration-follow-up-empty > span { display: grid; width: 34px; height: 34px; place-items: center; margin-bottom: 4px; border-radius: 50%; color: #047857; background: #D1FAE5; font-size: 18px; font-weight: 800; }
 .registration-follow-up-empty strong { color: #0B0F19; font: 800 15px 'Space Grotesk', sans-serif; }
@@ -2375,7 +2377,8 @@ body:has(.dashboard-modal[open]) {
   .registration-follow-up-card { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
   .registration-follow-up-card > button { width: 100%; }
   .registration-follow-up-account-actions { justify-content: stretch; }
-  .registration-follow-up-account-actions > a { flex: 1 1 100px; }
+  .registration-follow-up-account-actions > a,
+  .registration-follow-up-account-actions > button { flex: 1 1 100px; }
   .registration-follow-up-list-heading { align-items: flex-start; }
 }
 

@@ -24,6 +24,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [sendingAccountId, setSendingAccountId] = useState<string | null>(null);
   const [selectedQueue, setSelectedQueue] = useState<'pendingSquad' | 'pendingPayment'>('pendingSquad');
   const [notice, setNotice] = useState<{ error: boolean; text: string }>();
 
@@ -73,6 +74,25 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
     }
   };
 
+  const sendAccountEmail = async (account: FollowUpData['pendingSquads'][number]) => {
+    if (sendingAccountId || loading || loadError) return;
+    setSendingAccountId(account.id);
+    setNotice(undefined);
+    try {
+      const response = await fetch(`${apiBase}/api/admin/unpaid-registrations/pending-squad/${encodeURIComponent(account.id)}/email`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Failed to send the email.');
+      setNotice({ error: false, text: result.message || `Email sent to ${account.email}.` });
+    } catch (error) {
+      setNotice({ error: true, text: error instanceof Error ? error.message : 'Failed to send the email.' });
+    } finally {
+      setSendingAccountId(null);
+    }
+  };
+
   return (
     <div className="dashboard-workspace registration-follow-up">
       <section className="dashboard-panel" aria-label="Registration follow-up queues">
@@ -111,7 +131,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
                     </div>
                   </div>
                   <div className="registration-follow-up-account-actions">
-                    <a className="btn-builder-white" href={`mailto:${account.email}?subject=${encodeURIComponent('VAYUTHON squad registration')}`}>Email account</a>
+                    <button className="btn-builder-white" type="button" disabled={sendingAccountId !== null} onClick={() => void sendAccountEmail(account)}>{sendingAccountId === account.id ? 'Sending…' : 'Email account'}</button>
                     {account.phone && <a className="btn-builder-white" href={`tel:${account.phone}`}>Call</a>}
                   </div>
                 </article>

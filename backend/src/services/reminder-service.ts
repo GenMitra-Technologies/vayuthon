@@ -33,6 +33,45 @@ export class ReminderService {
     this.db = new DatabaseService(env);
   }
 
+  async sendPendingSquadFollowUpEmail(params: { accountId: string; email: string; name: string }) {
+    const siteUrl = (this.env.PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
+    const editionSlug = this.env.EDITION_SLUG || '2026';
+    const config = await this.db.getEventConfig(editionSlug);
+    const capacity = await this.db.getRegistrationCapacity(editionSlug, config);
+    const remaining = capacity.remaining;
+    const capacityMessage = capacity.limit === null
+      ? 'Please complete your registration soon to secure your place. Availability can change as teams register.'
+      : remaining !== null && remaining > 0
+        ? `${EVENT_NAME} is capped at ${capacity.limit} confirmed squads. Places are limited and can fill quickly, so please complete your registration soon. Once the cap is reached, new participants may need to join the waitlist.`
+        : `The ${capacity.limit}-squad confirmation cap has been reached. Please check the registration page for current availability and waitlist options.`;
+    const subject = `Complete your ${EVENT_NAME} squad registration soon`;
+    const text = `Hi ${params.name || 'Builder'},\n\n` +
+      `Your ${EVENT_NAME} account is ready, but we could not find it linked to an active squad. If you plan to participate, create a squad or join one with a team code.\n\n` +
+      `${capacityMessage}\n\n` +
+      `Continue registration: ${siteUrl}/how-to-register\n\n` +
+      `If you have already joined a squad, you can ignore this email.\n\n` +
+      `Best regards,\nThe ${EVENT_NAME} Team`;
+    const html = renderEventEmail({
+      subject,
+      label: 'Registration follow-up',
+      heading: 'Find or create your VAYUTHON squad',
+      body: `<p>Hi <strong>${escapeEmailHtml(params.name || 'Builder')}</strong>,</p>
+        <p>Your ${escapeEmailHtml(EVENT_NAME)} account is ready, but we could not find it linked to an active squad.</p>
+        <p><strong>${escapeEmailHtml(capacityMessage)}</strong></p>
+        <p>If you plan to participate, you can create a squad or join one using a team code. If you have already joined a squad, you can ignore this email.</p>`,
+      action: { url: `${siteUrl}/how-to-register`, label: 'Continue registration' },
+    });
+
+    return this.sendEmail({
+      to: params.email,
+      subject,
+      text,
+      html,
+      templateType: 'pending_squad_follow_up',
+      metadata: { accountId: params.accountId },
+    });
+  }
+
   async dispatchAmbassadorMilestones(teamId: string) {
     try {
       const reached = await this.db.processAmbassadorMilestonesForTeam(teamId);
