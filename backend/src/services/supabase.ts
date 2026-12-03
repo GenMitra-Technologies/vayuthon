@@ -55,6 +55,7 @@ export interface SupabaseEnv {
 export { mockStorage };
 
 export class DatabaseService {
+  private environment = 'development';
   private client: SupabaseClient | null = null;
   private isLive = false;
   private conductScoringEnabled = false;
@@ -111,6 +112,7 @@ export class DatabaseService {
       this.isLive = true;
     }
     const envName = (env.ENVIRONMENT || 'development').toLowerCase();
+    this.environment = envName;
     // Production and staging stay fail-closed. Tests may opt in implicitly, but
     // an explicit false is honoured so the release gate is covered by tests.
     this.conductScoringEnabled = env.CONDUCT_SCORING_ENABLED === 'true' ||
@@ -125,6 +127,7 @@ export class DatabaseService {
     const service = this;
     // Read current state so every domain uses the same connection and execution policy.
     const connection: DatabaseConnection = {
+      get environment() { return service.environment; },
       get client() { return service.client; },
       get isLive() { return service.isLive; },
       get allowMock() { return service.allowMock; },

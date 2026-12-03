@@ -1398,7 +1398,7 @@ test('Admin can provision accounts for all existing roles while public signup re
     'Content-Type': 'application/json',
   };
 
-  for (const role of ['super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'captain', 'participant']) {
+  for (const [index, role] of ['super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'ambassador', 'captain', 'participant'].entries()) {
     const email = `admin_created_${role}_${Date.now()}@example.com`;
     const res = await app.request('/api/admin/staff', {
       method: 'POST',
@@ -1406,6 +1406,7 @@ test('Admin can provision accounts for all existing roles while public signup re
       body: JSON.stringify({
         fullName: `Role ${role}`,
         email,
+        phone: `9000001${String(index).padStart(3, '0')}`,
         password: 'TempPassword123!',
         role,
       }),
@@ -1535,6 +1536,7 @@ test('Super Admin has full Users access while regular Admin gets 403 on Users en
     body: JSON.stringify({
       fullName: 'SA Created Admin',
       email: `sa_created_admin_${suffix}@example.com`,
+      phone: '9000001999',
       password: 'StaffPassword123!',
       role: 'super_admin',
     }),

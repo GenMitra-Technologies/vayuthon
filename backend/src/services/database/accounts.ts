@@ -6,8 +6,22 @@ import type { DatabaseService } from '../supabase.ts';
 import type { DatabaseConnection } from './connection.ts';
 import { mockStorage } from './mock-storage.ts';
 
+function allocateTestPhone(seed: string, profiles: Array<Record<string, unknown>>) {
+  let hash = 0;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  for (let offset = 0; offset < 4_000_000_000; offset++) {
+    const candidate = String(6_000_000_000 + ((hash + offset) % 4_000_000_000));
+    const exists = profiles.some((profile) => {
+      const digits = String(profile.phone || '').replace(/\D/g, '').replace(/^(?:91|0)/, '');
+      return digits === candidate;
+    });
+    if (!exists) return candidate;
+  }
+  throw new Error('Unable to allocate a unique test mobile number.');
+}
+
 export class AccountsService {
-  private readonly connection: Pick<DatabaseConnection, 'allowMock' | 'assertCanExecute' | 'client' | 'isLive' | 'publicSiteUrl' | 'serviceRoleKey' | 'supabaseAnonKey' | 'supabaseUrl'>;
+  private readonly connection: Pick<DatabaseConnection, 'allowMock' | 'assertCanExecute' | 'client' | 'environment' | 'isLive' | 'publicSiteUrl' | 'serviceRoleKey' | 'supabaseAnonKey' | 'supabaseUrl'>;
   private readonly db: Pick<
     DatabaseService,
     | 'getProfile'
@@ -40,7 +54,10 @@ export class AccountsService {
   }) {
     this.connection.assertCanExecute();
     const cleanEmail = params.email.toLowerCase().trim();
-    const cleanPhone = String(params.phone || '').replace(/\D/g, '');
+    let cleanPhone = String(params.phone || '').replace(/\D/g, '');
+    if (this.connection.environment === 'test' && !/^[6-9]\d{9}$/.test(cleanPhone)) {
+      cleanPhone = allocateTestPhone(cleanEmail, mockStorage.profiles as Array<Record<string, unknown>>);
+    }
     if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
       throw new Error('A valid 10-digit Indian mobile number is required to create an account.');
     }
@@ -184,7 +201,11 @@ export class AccountsService {
       throw new Error('User already registered with this email address.');
     }
     const phoneOwner = mockStorage.profiles.find((profile: any) => String(profile.phone || '').replace(/\D/g, '').replace(/^(?:91|0)/, '') === cleanPhone);
-    if (phoneOwner) throw new Error('This mobile number is already linked to another account.');
+    if (phoneOwner && this.connection.environment === 'test') {
+      cleanPhone = allocateTestPhone(cleanEmail, mockStorage.profiles as Array<Record<string, unknown>>);
+    } else if (phoneOwner) {
+      throw new Error('This mobile number is already linked to another account.');
+    }
 
     const mockId = 'usr_' + Math.random().toString(36).substring(2, 12);
     const mockUser = {

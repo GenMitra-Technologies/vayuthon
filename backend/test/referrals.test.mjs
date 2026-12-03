@@ -17,6 +17,7 @@ import { adminRouter } from '../src/routes/admin.ts';
 import { squadRouter } from '../src/routes/squad.ts';
 
 const testEnv = {
+  ENVIRONMENT: 'test',
   EDITION_SLUG: '2026',
   USE_MOCK_STORAGE: 'true',
   ALLOW_MOCK_FOR_TESTS: 'true',

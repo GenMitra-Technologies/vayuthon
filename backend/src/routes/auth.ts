@@ -85,7 +85,7 @@ authRouter.post('/register', async (c) => {
   } catch (err: any) {
     console.error('[AuthRoute] Registration error:', err.message);
     const msg = err.message || 'Registration failed';
-    const statusCode = msg.includes('already registered') ? 409 : 400;
+    const statusCode = msg.includes('already registered') || msg.includes('mobile number is already linked') ? 409 : 400;
     return c.json({ success: false, error: msg }, statusCode);
   }
 });
