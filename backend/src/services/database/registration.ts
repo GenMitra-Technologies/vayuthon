@@ -223,7 +223,12 @@ export class RegistrationService {
           : {}),
       });
 
-      if (error) throw new Error(error.message);
+      if (error) {
+        if (error.message?.includes('participants_active_edition_email_key')) {
+          throw new Error('This email is already attached to an active squad in this event. Each account can belong to one squad. If this looks wrong, contact event staff so they can check the existing squad record.');
+        }
+        throw new Error(error.message);
+      }
 
       // Public registrations use a wrapper RPC that writes hardware details in
       // the same database transaction as the team and participant records.
