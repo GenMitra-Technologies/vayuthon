@@ -25,7 +25,7 @@ export default function ShowcaseGallery() {
   const [isSubmittingVote, setIsSubmittingVote] = useState(false);
   const [voterToken, setVoterToken] = useState('');
   const [voteMsg, setVoteMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [hasVotedLocally, setHasVotedLocally] = useState<string | null>(null);
+  const [hasVotedLocally, setHasVotedLocally] = useState<string | 'already-voted' | null>(null);
 
   const apiBase = resolveApiBase();
 
@@ -95,6 +95,9 @@ export default function ShowcaseGallery() {
         setVoteMsg(null);
       }, 2500);
     } catch (err: any) {
+      if (String(err.message || '').toLowerCase().includes('already cast your community vote')) {
+        setHasVotedLocally('already-voted');
+      }
       setVoteMsg({ type: 'error', text: err.message || 'Unable to record vote' });
     } finally {
       setIsSubmittingVote(false);
@@ -159,6 +162,7 @@ export default function ShowcaseGallery() {
         <div className="showcase-gallery__search" style={{ minWidth: '240px', flex: '1', maxWidth: '360px' }}>
           <input
             type="text"
+            aria-label="Search projects, squad names, or tags"
             placeholder="Search projects, squad names, tags..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -197,6 +201,7 @@ export default function ShowcaseGallery() {
         <div className="showcase-gallery__token" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <input
             type="text"
+            aria-label="Builder check-in token or visitor ID for voting"
             placeholder="Enter Check-in Token / Pass ID"
             value={voterToken}
             onChange={(e) => setVoterToken(e.target.value)}
@@ -256,7 +261,8 @@ export default function ShowcaseGallery() {
         <div className="showcase-gallery__grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '24px' }}>
           {filteredSquads.map((squad) => {
             const isVotingThis = votingSquadId === squad.id;
-            const hasVotedThis = hasVotedLocally === squad.id;
+            const hasVotedThis = hasVotedLocally !== null;
+            const votedForThis = hasVotedLocally === squad.id;
 
             return (
               <div
@@ -370,7 +376,7 @@ export default function ShowcaseGallery() {
 
                   <button
                     type="button"
-                    disabled={Boolean(hasVotedThis) || isSubmittingVote}
+                    disabled={hasVotedThis || isSubmittingVote}
                     onClick={() => {
                       if (!voterToken) {
                         setVotingSquadId(squad.id);
@@ -382,9 +388,9 @@ export default function ShowcaseGallery() {
                     style={{
                       padding: '8px 16px',
                       borderRadius: '8px',
-                      background: hasVotedThis ? '#DCFCE7' : '#0B0F19',
-                      color: hasVotedThis ? '#166534' : '#FFFFFF',
-                      border: hasVotedThis ? '1px solid #86EFAC' : 'none',
+                      background: votedForThis ? '#DCFCE7' : '#0B0F19',
+                      color: votedForThis ? '#166534' : '#FFFFFF',
+                      border: votedForThis ? '1px solid #86EFAC' : 'none',
                       fontSize: '12px',
                       fontWeight: 700,
                       cursor: hasVotedThis || isSubmittingVote ? 'default' : 'pointer',
@@ -395,12 +401,12 @@ export default function ShowcaseGallery() {
                       opacity: isSubmittingVote && isVotingThis ? 0.7 : 1,
                     }}
                   >
-                    {hasVotedThis ? '✓ Voted' : isSubmittingVote && isVotingThis ? 'Voting…' : '▲ Upvote'}
+                    {votedForThis ? '✓ Voted' : hasVotedThis ? 'Vote already cast' : isSubmittingVote && isVotingThis ? 'Voting…' : '▲ Upvote'}
                   </button>
                 </div>
 
                 {isVotingThis && voteMsg && (
-                  <div style={{
+                  <div role={voteMsg.type === 'error' ? 'alert' : 'status'} aria-live={voteMsg.type === 'error' ? 'assertive' : 'polite'} style={{
                     padding: '8px 12px',
                     borderRadius: '6px',
                     fontSize: '11.5px',
