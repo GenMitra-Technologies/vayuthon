@@ -140,18 +140,7 @@ export default function AdminSquadRoster({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
       {/* Filter Bar */}
-      <div style={{
-        background: '#FFFFFF',
-        border: '1px solid #CBD5E1',
-        borderRadius: '10px',
-        padding: '10px 14px',
-        boxShadow: '2px 2px 0 #0B0F19',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '10px',
-      }}>
+      <div className="admin-squad-filter-bar">
         <div style={{ display: 'flex', gap: '8px', flex: '1 1 260px' }}>
           <input
             type="text"
@@ -169,57 +158,23 @@ export default function AdminSquadRoster({
           />
         </div>
 
-        <div className="admin-squad-filter-group" role="group" aria-label="Track">
-          <span className="admin-squad-filter-label">Track</span>
-          {(['all', 'software', 'hardware', 'hybrid'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mediumFilter === m}
-              onClick={() => setMediumFilter(m)}
-              style={{
-                padding: '4px 8px',
-                borderRadius: '5px',
-                border: '1px solid',
-                borderColor: mediumFilter === m ? '#0B0F19' : '#E2E8F0',
-                background: mediumFilter === m ? '#0B0F19' : '#FFFFFF',
-                color: mediumFilter === m ? '#FFFFFF' : '#475569',
-                fontSize: '10.5px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                textTransform: 'uppercase',
-              }}
-            >
-              {m}
-            </button>
-          ))}
-
-        </div>
-        <div className="admin-squad-filter-group" role="group" aria-label="Status">
-          <span className="admin-squad-filter-label">Status</span>
-          {(['all', 'confirmed', 'pending'] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={statusFilter === s}
-              onClick={() => setStatusFilter(s)}
-              style={{
-                padding: '4px 8px',
-                borderRadius: '5px',
-                border: '1px solid',
-                borderColor: statusFilter === s ? '#0B0F19' : '#E2E8F0',
-                background: statusFilter === s ? '#0B0F19' : '#FFFFFF',
-                color: statusFilter === s ? '#FFFFFF' : '#475569',
-                fontSize: '10.5px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                textTransform: 'uppercase',
-              }}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
+        <label className="admin-squad-select-filter">
+          <span>Medium</span>
+          <select aria-label="Filter by project medium" value={mediumFilter} onChange={(event) => setMediumFilter(event.target.value)}>
+            <option value="all">All</option>
+            <option value="software">Software</option>
+            <option value="hardware">Hardware</option>
+            <option value="hybrid">Hybrid</option>
+          </select>
+        </label>
+        <label className="admin-squad-select-filter">
+          <span>Status</span>
+          <select aria-label="Filter by registration status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="all">All</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="pending">Pending</option>
+          </select>
+        </label>
         {isSeating && <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
           <input
             type="checkbox"

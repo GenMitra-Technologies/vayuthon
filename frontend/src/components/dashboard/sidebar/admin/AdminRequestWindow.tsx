@@ -149,13 +149,14 @@ function AdminRequestWindowDialog({ apiBase, token, kind, onClose }: Props & { o
   );
 }
 
-export default function AdminRequestWindow({ apiBase, token, kind }: Props) {
+export default function AdminRequestWindow({ apiBase, token, kind, menuItem = false, onMenuAction }: Props & { menuItem?: boolean; onMenuAction?: () => void }) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <button type="button" className="btn-builder-white" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        {windows[kind].title}
+      <button type="button" role={menuItem ? 'menuitem' : undefined} className={`btn-builder-white${menuItem ? ' admin-squad-menuitem' : ''}`} aria-haspopup="dialog" onClick={() => { onMenuAction?.(); setOpen(true); }}>
+        {menuItem && <span className="admin-squad-menuitem__icon" aria-hidden="true">✎</span>}
+        <span>{windows[kind].title}</span>
       </button>
       {open && <AdminRequestWindowDialog apiBase={apiBase} token={token} kind={kind} onClose={() => setOpen(false)} />}
     </>
