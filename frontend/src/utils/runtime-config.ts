@@ -478,11 +478,11 @@ export function applyConfigToDOM(
   setText('[data-cfg="wb-venue"]', `${venueName.toUpperCase()}, AP`);
   setText(
     '[data-cfg="sprint-venue"]',
-    `Arrive at ${venueName}, Mothadaka (AP). Grab your workbench, bring your extension strip, and connect to campus Wi-Fi.`
+    `Arrive at ${venueName}, Mothadaka (AP). Grab your workbench and connect to campus Wi-Fi. A personal power strip is recommended if you need extra sockets.`
   );
   setText(
     '[data-cfg="rules-venue-text"]',
-    `Power outlets at squad tables (bring your own extension strip), campus Wi-Fi only, and workspace seating at ${venueName}.`
+    `Power outlets at squad tables, campus Wi-Fi, and workspace seating at ${venueName}. A personal power strip is recommended if you need extra sockets.`
   );
   setText(
     '[data-cfg="footer-venue"]',
