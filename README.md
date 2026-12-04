@@ -65,6 +65,7 @@ v2/
     ├── feature-matrix.md         # Full V1 vs V2 capability inventory & phase classification
     ├── architecture.md           # System topology, security, and data flow specifications
     ├── free-tier-limits.md       # Quotas, capacity analysis, and concurrency ceilings
+    ├── BUG_ANALYSIS_SUMMARY.md   # Historical bug analysis and security fix reports
     └── screenshots/              # Real rendered screenshots from the V2 implementation
         ├── v2-desktop-1440.png    # Concept B Desktop (1440px viewport)
         ├── v2-mobile-390.png      # Concept B Mobile (390px viewport)

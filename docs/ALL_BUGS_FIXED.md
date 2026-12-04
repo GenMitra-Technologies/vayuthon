@@ -231,12 +231,12 @@ const amountSubunits = (() => {
 ### Files Created
 1. ✅ `backend/src/utils/safe-number.ts` (180 lines)
 2. ✅ `backend/src/utils/token-validation.ts` (160 lines)
-3. ✅ `SECURITY_FIXES.md` (13KB)
-4. ✅ `GITHUB_ISSUES.md` (17KB)
-5. ✅ `TEST_RESULTS.md` (13KB)
-6. ✅ `BUG_ANALYSIS_SUMMARY.md` (9.5KB)
-7. ✅ `FIXES_APPLIED.md` (9.1KB)
-8. ✅ `COMPLETE_SUMMARY.md` (12KB)
+3. ✅ `docs/SECURITY_FIXES.md` (13KB)
+4. ✅ `docs/GITHUB_ISSUES.md` (17KB)
+5. ✅ `docs/TEST_RESULTS.md` (13KB)
+6. ✅ `docs/BUG_ANALYSIS_SUMMARY.md` (9.5KB)
+7. ✅ `docs/FIXES_APPLIED.md` (9.1KB)
+8. ✅ `docs/COMPLETE_SUMMARY.md` (12KB)
 
 ---
 
@@ -489,9 +489,9 @@ pnpm --filter vayuthon-frontend run deploy:live
 ## 📞 Support
 
 **Documentation:**
-- `SECURITY_FIXES.md` - Detailed fix guide
-- `GITHUB_ISSUES.md` - Issue tracking
-- `FINAL_FIX_STATUS.md` - This summary
+- `docs/SECURITY_FIXES.md` - Detailed fix guide
+- `docs/GITHUB_ISSUES.md` - Issue tracking
+- `docs/FINAL_FIX_STATUS.md` - This summary
 - Frontend: `frontend/MIGRATION.md` - Cookie migration guide
 
 **Questions?**

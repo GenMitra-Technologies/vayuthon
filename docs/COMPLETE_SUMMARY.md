@@ -89,28 +89,28 @@ if (!Number.isFinite(finalAmount)) {
 
 ### 3. Comprehensive Documentation
 
-#### `SECURITY_FIXES.md` (8,500 words) ✅
+#### `docs/SECURITY_FIXES.md` (8,500 words) ✅
 - All 67 issues categorized by severity
 - Detailed fix implementations with code examples
 - 4-week implementation timeline
 - Security best practices guide
 
-#### `GITHUB_ISSUES.md` (7,200 words) ✅
+#### `docs/GITHUB_ISSUES.md` (7,200 words) ✅
 - GitHub-ready issue templates for all 67 bugs
 - Acceptance criteria and testing requirements
 - Sprint planning and progress tracking
 
-#### `TEST_RESULTS.md` (4,800 words) ✅
+#### `docs/TEST_RESULTS.md` (4,800 words) ✅
 - Current test status analysis
 - Coverage gaps identified
 - Required new test suites specified
 
-#### `BUG_ANALYSIS_SUMMARY.md` (3,200 words) ✅
+#### `docs/BUG_ANALYSIS_SUMMARY.md` (3,200 words) ✅
 - Executive overview of all findings
 - Quick start guide for fixes
 - Timeline and priorities
 
-#### `FIXES_APPLIED.md` (2,400 words) ✅
+#### `docs/FIXES_APPLIED.md` (2,400 words) ✅
 - Verification report of applied fixes
 - Test results and status
 - Next steps and recommendations
@@ -133,11 +133,11 @@ backend/src/services/providers/cashfree.ts +7 lines (timestamp window)
 ```
 backend/src/utils/safe-number.ts          180 lines
 backend/src/utils/token-validation.ts     160 lines
-SECURITY_FIXES.md                         8,500 words
-GITHUB_ISSUES.md                          7,200 words
-TEST_RESULTS.md                           4,800 words
-BUG_ANALYSIS_SUMMARY.md                   3,200 words
-FIXES_APPLIED.md                          2,400 words
+docs/SECURITY_FIXES.md                    8,500 words
+docs/GITHUB_ISSUES.md                     7,200 words
+docs/TEST_RESULTS.md                      4,800 words
+docs/BUG_ANALYSIS_SUMMARY.md              3,200 words
+docs/FIXES_APPLIED.md                     2,400 words
 ```
 
 **Total Impact:** ~600 lines of code + 26,100 words of documentation
@@ -201,16 +201,16 @@ cd /Users/praneeth/Downloads/Projects/vayuthon
 git diff backend/src/
 
 # Review new documentation
-cat SECURITY_FIXES.md
-cat FIXES_APPLIED.md
+cat docs/SECURITY_FIXES.md
+cat docs/FIXES_APPLIED.md
 ```
 
 ### Step 2: Commit Changes
 ```bash
 git add backend/src/
 git add backend/test/safe-number.test.mjs
-git add SECURITY_FIXES.md GITHUB_ISSUES.md TEST_RESULTS.md
-git add BUG_ANALYSIS_SUMMARY.md FIXES_APPLIED.md
+git add docs/SECURITY_FIXES.md docs/GITHUB_ISSUES.md docs/TEST_RESULTS.md
+git add docs/BUG_ANALYSIS_SUMMARY.md docs/FIXES_APPLIED.md
 
 git commit -m "security: Fix critical vulnerabilities (5/8 complete)
 
@@ -333,11 +333,11 @@ ENVIRONMENT="production"  # Enables strict validation
 
 All documentation is in the project root:
 
-1. **SECURITY_FIXES.md** - Complete fix guide with code examples
-2. **GITHUB_ISSUES.md** - Ready-to-create GitHub issues (67 total)
-3. **TEST_RESULTS.md** - Test analysis and coverage gaps
-4. **BUG_ANALYSIS_SUMMARY.md** - Executive summary
-5. **FIXES_APPLIED.md** - Verification report (this document)
+1. **docs/SECURITY_FIXES.md** - Complete fix guide with code examples
+2. **docs/GITHUB_ISSUES.md** - Ready-to-create GitHub issues (67 total)
+3. **docs/TEST_RESULTS.md** - Test analysis and coverage gaps
+4. **docs/BUG_ANALYSIS_SUMMARY.md** - Executive summary
+5. **docs/FIXES_APPLIED.md** - Verification report (this document)
 
 ---
 

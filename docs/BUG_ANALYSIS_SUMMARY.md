@@ -52,14 +52,14 @@
 ### Task 2: Implementation Plan Created ✅
 **Documentation Files:**
 
-1. **`SECURITY_FIXES.md`** (8,500+ words) ✅
+1. **`docs/SECURITY_FIXES.md`** (8,500+ words) ✅
    - All 67 issues categorized
    - Detailed fix implementations
    - Code examples for each fix
    - 4-week timeline with milestones
    - Security best practices guide
 
-2. **`GITHUB_ISSUES.md`** (7,200+ words) ✅
+2. **`docs/GITHUB_ISSUES.md`** (7,200+ words) ✅
    - GitHub-ready issue templates
    - All 67 issues with:
      - Full descriptions
@@ -71,7 +71,7 @@
    - Progress tracking system
 
 ### Task 3: Test Suite Analysis ✅
-**`TEST_RESULTS.md`** Created (4,800+ words)
+**`docs/TEST_RESULTS.md`** Created (4,800+ words)
 
 **Current Test Status:**
 - ✅ 80+ tests passing
@@ -107,7 +107,7 @@ All issues documented with:
 **Can be created with GitHub CLI:**
 ```bash
 gh issue create --title "Critical: Number Validation Missing" \
-  --body-file GITHUB_ISSUES.md \
+  --body-file docs/GITHUB_ISSUES.md \
   --label "critical,security,bug,backend"
 ```
 
@@ -117,9 +117,9 @@ gh issue create --title "Critical: Number Validation Missing" \
 
 ### Today (Nov 19, 2026)
 1. **Review Documentation**
-   - [x] SECURITY_FIXES.md - Complete fix guide
-   - [x] GITHUB_ISSUES.md - Issue tracker
-   - [x] TEST_RESULTS.md - Test analysis
+   - [x] docs/SECURITY_FIXES.md - Complete fix guide
+   - [x] docs/GITHUB_ISSUES.md - Issue tracker
+   - [x] docs/TEST_RESULTS.md - Test analysis
    - [ ] Team review and approval
 
 2. **Apply Critical Utilities**
@@ -165,10 +165,10 @@ gh issue create --title "Critical: Number Validation Missing" \
 ### Documentation Created
 | File | Size | Purpose | Status |
 |------|------|---------|--------|
-| `SECURITY_FIXES.md` | 8.5KB | Complete fix guide | ✅ Ready |
-| `GITHUB_ISSUES.md` | 7.2KB | Issue tracker | ✅ Ready |
-| `TEST_RESULTS.md` | 4.8KB | Test analysis | ✅ Ready |
-| `BUG_ANALYSIS_SUMMARY.md` | 3.2KB | Executive summary | ✅ Ready |
+| `docs/SECURITY_FIXES.md` | 8.5KB | Complete fix guide | ✅ Ready |
+| `docs/GITHUB_ISSUES.md` | 7.2KB | Issue tracker | ✅ Ready |
+| `docs/TEST_RESULTS.md` | 4.8KB | Test analysis | ✅ Ready |
+| `docs/BUG_ANALYSIS_SUMMARY.md` | 3.2KB | Executive summary | ✅ Ready |
 | **Total** | **23.7KB** | **Complete docs** | ✅ |
 
 ### Code Created
@@ -280,9 +280,9 @@ gh issue create --title "Critical: Number Validation Missing" \
 ## 📞 Support & Resources
 
 ### Documentation
-- **Fix Guide:** `SECURITY_FIXES.md`
-- **Issue Tracker:** `GITHUB_ISSUES.md`
-- **Test Analysis:** `TEST_RESULTS.md`
+- **Fix Guide:** `docs/SECURITY_FIXES.md`
+- **Issue Tracker:** `docs/GITHUB_ISSUES.md`
+- **Test Analysis:** `docs/TEST_RESULTS.md`
 
 ### Code
 - **Safe Number Utility:** `backend/src/utils/safe-number.ts`
@@ -331,7 +331,7 @@ cd backend
 git checkout -b fix/critical-security-issues
 
 # Apply safe-number utility
-# ... follow SECURITY_FIXES.md step-by-step
+# ... follow docs/SECURITY_FIXES.md step-by-step
 ```
 
 ---

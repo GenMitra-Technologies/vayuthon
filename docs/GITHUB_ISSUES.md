@@ -380,7 +380,7 @@ Use stricter regex or Zod email validation.
 ---
 
 ### Issues #14-27: Additional High Priority
-**See detailed descriptions in SECURITY_FIXES.md**
+**See detailed descriptions in docs/SECURITY_FIXES.md**
 
 - #14: Input length validation on parseInt
 - #15: Graduation year validation mismatch
@@ -549,7 +549,7 @@ Migrate to structured logging library (pino).
 ```bash
 # Use GitHub CLI to create all issues at once
 gh issue create --title "Critical: Number Validation Missing" \
-  --body-file GITHUB_ISSUES.md \
+  --body-file docs/GITHUB_ISSUES.md \
   --label "critical,security,bug,backend" \
   --assignee @me
 ```

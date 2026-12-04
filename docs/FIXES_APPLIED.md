@@ -194,10 +194,10 @@ All 15 failing tests are due to CSRF protection affecting test environments that
 ### Created (5 files)
 1. `backend/src/utils/safe-number.ts` - Number safety utilities
 2. `backend/src/utils/token-validation.ts` - Token security utilities
-3. `SECURITY_FIXES.md` - Complete fix documentation
-4. `GITHUB_ISSUES.md` - Issue tracking templates
-5. `TEST_RESULTS.md` - Test analysis
-6. `BUG_ANALYSIS_SUMMARY.md` - Executive summary
+3. `docs/SECURITY_FIXES.md` - Complete fix documentation
+4. `docs/GITHUB_ISSUES.md` - Issue tracking templates
+5. `docs/TEST_RESULTS.md` - Test analysis
+6. `docs/BUG_ANALYSIS_SUMMARY.md` - Executive summary
 
 **Total Lines Added:** ~1,200 lines (code + documentation)  
 **Total Lines Modified:** ~150 lines
@@ -272,9 +272,9 @@ pnpm test  # 319/334 passing (95.5%)
 ## 📞 Support
 
 **Documentation:**
-- Fix Guide: `SECURITY_FIXES.md`
-- Issue Tracker: `GITHUB_ISSUES.md`
-- Test Analysis: `TEST_RESULTS.md`
+- Fix Guide: `docs/SECURITY_FIXES.md`
+- Issue Tracker: `docs/GITHUB_ISSUES.md`
+- Test Analysis: `docs/TEST_RESULTS.md`
 
 **Code:**
 - Utilities: `backend/src/utils/`
