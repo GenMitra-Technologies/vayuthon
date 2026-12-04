@@ -207,7 +207,7 @@ function LeaderboardViewContent() {
   const loadCollegeDetail = async (collegeId: string) => {
     setDetailLoading(true);
     try {
-      const detailPath = `/api/leaderboard/college/${collegeId}`;
+      const detailPath = `/api/leaderboard/college/${encodeURIComponent(collegeId)}`;
       const primaryUrl = apiBase ? `${apiBase}${detailPath}` : detailPath;
       let res: Response;
       try {
@@ -245,7 +245,7 @@ function LeaderboardViewContent() {
 
   const handleShare = async (col: { collegeId: string; collegeName: string; rank?: number; score?: number }) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
-    const shareUrl = `${origin}/leaderboard?college=${col.collegeId}`;
+    const shareUrl = `${origin}/leaderboard?college=${encodeURIComponent(col.collegeId)}`;
     
     // Positive recognition wording
     const shareText = col.rank && col.rank <= 10 && showRankNumbersInTop10
@@ -473,7 +473,7 @@ function LeaderboardViewContent() {
                   </button>
                 )}
                 <a
-                  href={`/register?college=${spotlightId}&name=${encodeURIComponent(spotlightName)}`}
+                  href={`/dashboard?action=register&college=${encodeURIComponent(spotlightId)}&name=${encodeURIComponent(spotlightName)}`}
                   className="btn-builder-white"
                   style={{ fontSize: '12px', padding: '6px 14px', textDecoration: 'none' }}
                 >
@@ -577,7 +577,7 @@ function LeaderboardViewContent() {
             {/* Action Buttons */}
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <a
-                href={`/register?college=${activeCollegeDetail.college?.id || ''}&name=${encodeURIComponent(activeCollegeDetail.college?.name || '')}`}
+                href={`/dashboard?action=register&college=${encodeURIComponent(activeCollegeDetail.college?.id || '')}&name=${encodeURIComponent(activeCollegeDetail.college?.name || '')}`}
                 className="btn-builder-orange"
                 style={{ flex: 1, textAlign: 'center', padding: '10px 16px', fontSize: '13px', textDecoration: 'none' }}
               >
@@ -825,7 +825,7 @@ function LeaderboardViewContent() {
                     <td style={{ padding: '14px 16px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                       <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
                         <a
-                          href={`/register?college=${row.collegeId}&name=${encodeURIComponent(row.collegeName)}`}
+                          href={`/dashboard?action=register&college=${encodeURIComponent(row.collegeId)}&name=${encodeURIComponent(row.collegeName)}`}
                           className="btn-builder-orange"
                           style={{
                             fontSize: '11.5px',

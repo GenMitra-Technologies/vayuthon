@@ -28,7 +28,7 @@ import Layout from '../layouts/Layout.astro';
           </div>
         </div>
 
-        <div id="credential-loading" style="text-align: center; padding: 40px; color: #64748B;">
+        <div id="credential-loading" role="status" aria-live="polite" style="text-align: center; padding: 40px; color: #64748B;">
           Verifying credential against official ledger…
         </div>
 
@@ -75,10 +75,11 @@ import Layout from '../layouts/Layout.astro';
           </div>
         </div>
 
-        <div id="credential-error" style="display: none; text-align: center; padding: 40px; color: #B91C1C;">
+        <div id="credential-error" role="alert" aria-live="assertive" style="display: none; text-align: center; padding: 40px; color: #B91C1C;">
           <div style="font-size: 28px; margin-bottom: 8px;">✕</div>
-          <h3 style="margin: 0; font-size: 18px;">Credential Not Found</h3>
-          <p style="margin: 6px 0 0; font-size: 13px; color: #64748B;">This credential ID is either invalid, revoked, or has not yet been minted.</p>
+          <h3 id="credential-error-heading" style="margin: 0; font-size: 18px;">Credential Not Found</h3>
+          <p id="credential-error-message" style="margin: 6px 0 0; font-size: 13px; color: #64748B;">This credential ID is either invalid, revoked, or has not yet been minted.</p>
+          <button id="credential-retry-btn" type="button" style="display: none; margin: 16px auto 0; padding: 8px 14px; border: 1px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; color: #0B0F19; font-size: 12px; font-weight: 700; cursor: pointer;">Retry verification</button>
         </div>
       </div>
     </div>
@@ -150,13 +151,38 @@ import Layout from '../layouts/Layout.astro';
       return document.getElementById(id) as T;
     }
 
+    let currentCertId = '';
+
+    function showCredentialError(heading: string, message: string, retry = false) {
+      byId('credential-error-heading').textContent = heading;
+      byId('credential-error-message').textContent = message;
+      byId<HTMLButtonElement>('credential-retry-btn').style.display = retry ? 'inline-flex' : 'none';
+      byId('credential-error').style.display = 'block';
+    }
+
+    async function getCertificateTemplate() {
+      try {
+        const response = await fetch('/api/config');
+        if (!response.ok) return undefined;
+        const data = await response.json();
+        return data.config?.certificateTemplate;
+      } catch {
+        return undefined;
+      }
+    }
+
     function verifyCert(certId: string) {
+      currentCertId = certId;
       byId('credential-loading').style.display = 'block';
       byId('credential-content').style.display = 'none';
       byId('credential-error').style.display = 'none';
 
       fetch(`/api/content/verify/${encodeURIComponent(certId)}`)
-        .then(res => res.json())
+        .then(async res => {
+          if (res.status === 404) return res.json();
+          if (!res.ok) throw new Error('Verification service unavailable');
+          return res.json();
+        })
         .then(data => {
           byId('credential-loading').style.display = 'none';
           if (data.success && data.credential?.valid) {
@@ -169,8 +195,8 @@ import Layout from '../layouts/Layout.astro';
 
             byId<HTMLButtonElement>('download-cert-btn').onclick = () => {
               const verificationUrl = new URL(`/verify?id=${encodeURIComponent(certId)}`, window.location.origin).toString();
-              fetch('/api/config').then(response => response.json()).then(config => {
-                const svgData = createCertificateSvg({ ...cred, id: certId }, verificationUrl, config.config?.certificateTemplate);
+              getCertificateTemplate().then(template => {
+                const svgData = createCertificateSvg({ ...cred, id: certId }, verificationUrl, template);
                 const blob = new Blob([svgData], { type: 'image/svg+xml' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
@@ -180,27 +206,29 @@ import Layout from '../layouts/Layout.astro';
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
               });
             };
-            fetch('/api/config').then(response => response.json()).then(config => {
+            getCertificateTemplate().then(template => {
               const verificationUrl = new URL(`/verify?id=${encodeURIComponent(certId)}`, window.location.origin).toString();
-              const svgData = createCertificateSvg({ ...cred, id: certId }, verificationUrl, config.config?.certificateTemplate);
+              const svgData = createCertificateSvg({ ...cred, id: certId }, verificationUrl, template);
               const artwork = byId<HTMLImageElement>('certificate-artwork');
               const previousUrl = artwork.dataset.objectUrl;
               if (previousUrl) URL.revokeObjectURL(previousUrl);
               const imageUrl = URL.createObjectURL(new Blob([svgData], { type: 'image/svg+xml' }));
               artwork.dataset.objectUrl = imageUrl;
               artwork.src = imageUrl;
-            }).catch(() => {
-              byId('credential-error').style.display = 'block';
             });
           } else {
-            byId('credential-error').style.display = 'block';
+            showCredentialError('Credential Not Found', 'This credential ID is either invalid, revoked, or has not yet been minted.');
           }
         })
         .catch(() => {
           byId('credential-loading').style.display = 'none';
-          byId('credential-error').style.display = 'block';
+          showCredentialError('Verification Unavailable', 'The credential service could not be reached. Check your connection and retry.', true);
         });
     }
+
+    byId<HTMLButtonElement>('credential-retry-btn').onclick = () => {
+      if (currentCertId) verifyCert(currentCertId);
+    };
 
     const currentId = getQueryOrPathId();
     if (currentId) {
