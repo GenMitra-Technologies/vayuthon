@@ -163,8 +163,8 @@ const contactStructuredData = {
             </button>
           </form>
 
-          <div id="contactSuccessMsg" style="display: none; padding: 14px; margin-top: 14px; background: #ECFDF5; border: 1.5px solid #059669; border-radius: 8px; color: #065F46; font-size: 13px; text-align: center;">
-            ✓ Your message has been sent to the VAYUTHON helpdesk. We will reach back promptly.
+          <div id="contactSuccessMsg" role="status" aria-live="polite" style="display: none; padding: 14px; margin-top: 14px; background: #ECFDF5; border: 1.5px solid #059669; border-radius: 8px; color: #065F46; font-size: 13px; text-align: center;">
+            Your email app should open with a message addressed to the VAYUTHON helpdesk. Send the draft there to contact us.
           </div>
         </div>
 
@@ -235,8 +235,18 @@ const contactStructuredData = {
         cForm.reportValidity();
         return;
       }
+      const values = new FormData(cForm);
+      const subject = `[VAYUTHON ${String(values.get('subject') || 'general')}] ${String(values.get('name') || '').trim()}`;
+      const body = [
+        `Name: ${String(values.get('name') || '').trim()}`,
+        `Phone: ${String(values.get('phone') || '').trim()}`,
+        `Email: ${String(values.get('email') || '').trim()}`,
+        `Subject: ${String(values.get('subject') || 'general')}`,
+        '',
+        String(values.get('message') || '').trim(),
+      ].join('\n');
+      window.location.href = `mailto:vayuthon@genmitra.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       if (cMsg) cMsg.style.display = 'block';
-      cForm.style.display = 'none';
     });
   </script>
 </Layout>

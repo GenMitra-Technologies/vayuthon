@@ -113,7 +113,7 @@ const faqStructuredData = {
       'name': 'Can we edit squad member details after registration?',
       'acceptedAnswer': {
         '@type': 'Answer',
-        'text': 'Yes. The team leader can log in to the VAYUTHON Dashboard to update participant names and details until 48 hours prior to the event.'
+        'text': 'Yes. The team leader can log in to the VAYUTHON Dashboard to update participant names and details while team edits are open. Organizers may close team edits; check your dashboard or contact the helpdesk before making a last-minute change.'
       }
     }
   ]
@@ -143,6 +143,7 @@ const faqStructuredData = {
         <input
           type="text"
           id="faqSearchInput"
+          aria-label="Search frequently asked questions"
           placeholder="Search questions (e.g. fee, food, wifi, eligibility, accommodation, certificates)..."
           style="width: 100%; padding: 14px 20px 14px 44px; border: 2px solid var(--text-main); border-radius: 12px; font-size: 14px; font-weight: 600; box-shadow: 3px 3px 0 var(--text-main); outline: none; background: #FFFFFF;"
         />
@@ -157,13 +158,14 @@ const faqStructuredData = {
 
       <!-- Category Filter Pills -->
       <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px;" id="faqCategoryFilters">
-        <button class="faq-filter-btn active" data-cat="all">All Topics (14)</button>
-        <button class="faq-filter-btn" data-cat="reg">Registration & Fees</button>
-        <button class="faq-filter-btn" data-cat="team">Eligibility & Squads</button>
-        <button class="faq-filter-btn" data-cat="stay">Food, Stay & Wi-Fi</button>
-        <button class="faq-filter-btn" data-cat="open">Open Innovation</button>
-        <button class="faq-filter-btn" data-cat="prizes">Prizes & IP</button>
+        <button type="button" class="faq-filter-btn active" data-cat="all" aria-pressed="true">All Topics (14)</button>
+        <button type="button" class="faq-filter-btn" data-cat="reg" aria-pressed="false">Registration & Fees</button>
+        <button type="button" class="faq-filter-btn" data-cat="team" aria-pressed="false">Eligibility & Squads</button>
+        <button type="button" class="faq-filter-btn" data-cat="stay" aria-pressed="false">Food, Stay & Wi-Fi</button>
+        <button type="button" class="faq-filter-btn" data-cat="open" aria-pressed="false">Open Innovation</button>
+        <button type="button" class="faq-filter-btn" data-cat="prizes" aria-pressed="false">Prizes & IP</button>
       </div>
+      <p id="faq-results-status" role="status" aria-live="polite" style="margin: -16px 0 20px; color: #475569; font-size: 13px;"></p>
 
       <h2 class="faq-section-heading" style="font-family: var(--font-display); font-size: 22px; font-weight: 800; color: #0B0F19; margin: 0 0 20px;">Questions &amp; Answers</h2>
 
@@ -305,7 +307,7 @@ const faqStructuredData = {
             <h3 class="faq-question">Can we edit squad member details after registration?</h3>
           </summary>
           <div class="accordion-content">
-            Yes. The team leader can log in to the <a href="/dashboard/">VAYUTHON Dashboard</a> to update participant names and details until 48 hours prior to the event.
+            Yes. The team leader can log in to the <a href="/dashboard/">VAYUTHON Dashboard</a> to update participant names and details while team edits are open. Organizers may close team edits; check your dashboard or contact the helpdesk before making a last-minute change.
           </div>
         </details>
 
@@ -366,11 +368,13 @@ const faqStructuredData = {
     const searchInput = document.getElementById('faqSearchInput') as HTMLInputElement | null;
     const filterBtns = document.querySelectorAll('.faq-filter-btn');
     const items = document.querySelectorAll<HTMLDetailsElement>('.accordion-item');
+    const resultsStatus = document.getElementById('faq-results-status');
 
     let currentCategory = 'all';
     let currentSearch = '';
 
     function applyFilter() {
+      let visibleCount = 0;
       items.forEach((item) => {
         const text = item.textContent?.toLowerCase() || '';
         const cat = item.getAttribute('data-cat') || '';
@@ -379,12 +383,14 @@ const faqStructuredData = {
         const matchesSearch = !currentSearch || text.includes(currentSearch);
 
         if (matchesCat && matchesSearch) {
+          visibleCount += 1;
           item.style.display = 'block';
           if (currentSearch) item.open = true;
         } else {
           item.style.display = 'none';
         }
       });
+      if (resultsStatus) resultsStatus.textContent = `${visibleCount} ${visibleCount === 1 ? 'question' : 'questions'} shown.`;
     }
 
     searchInput?.addEventListener('input', (e) => {
@@ -395,10 +401,12 @@ const faqStructuredData = {
     filterBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         filterBtns.forEach((b) => b.classList.remove('active'));
+        filterBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
         btn.classList.add('active');
         currentCategory = btn.getAttribute('data-cat') || 'all';
         applyFilter();
       });
     });
+    applyFilter();
   </script>
 </Layout>

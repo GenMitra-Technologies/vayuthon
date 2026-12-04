@@ -80,7 +80,7 @@ export default function ParticipantCredentialsView({ apiBase, team, user }: Part
             </h2>
           </div>
           <p style={{ margin: 0, color: '#64748B', fontSize: '13.5px', maxWidth: '620px', lineHeight: 1.5 }}>
-            Every participant and winner receives an official digital certificate that can be downloaded and verified online.
+            Eligible participants and winners can download and verify their official digital certificates here.
           </p>
         </div>
 

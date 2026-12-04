@@ -31,21 +31,19 @@ export default function PartnerOnboardingForm() {
       setCollegeResults([]);
       return;
     }
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`${apiBase}/api/colleges/search?q=${encodeURIComponent(collegeSearch.trim())}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success) {
-            setCollegeResults(data.colleges || []);
-          }
-        }
-      } catch (err) {
-        console.error(err);
+        const res = await fetch(`${apiBase}/api/colleges/search?q=${encodeURIComponent(collegeSearch.trim())}`, { signal: controller.signal });
+        if (!res.ok) throw new Error('College search request failed');
+        const data = await res.json();
+        if (!controller.signal.aborted) setCollegeResults(data.success && Array.isArray(data.colleges) ? data.colleges : []);
+      } catch {
+        if (!controller.signal.aborted) setCollegeResults([]);
       }
     }, 250);
-    return () => clearTimeout(timer);
-  }, [collegeSearch]);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [apiBase, collegeSearch, selectedCollege]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,10 +108,11 @@ export default function PartnerOnboardingForm() {
   const copyToClipboard = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopyStatus(label);
+      setCopyStatus(`${label} copied to clipboard.`);
       setTimeout(() => setCopyStatus(null), 2500);
-    } catch (err) {
-      console.error(err);
+    } catch {
+      setCopyStatus(`Could not copy ${label.toLowerCase()}. Select and copy the draft text instead.`);
+      setTimeout(() => setCopyStatus(null), 5000);
     }
   };
 
@@ -183,6 +182,30 @@ export default function PartnerOnboardingForm() {
             </p>
           </div>
 
+          {successData.circularKit && (
+            <section aria-labelledby="partner-circular-kit-title" style={{ background: '#FFFFFF', border: '1.5px solid #CBD5E1', borderRadius: '12px', padding: '20px', textAlign: 'left' }}>
+              <h3 id="partner-circular-kit-title" style={{ fontSize: '16px', fontWeight: 800, color: '#0B0F19', margin: '0 0 6px' }}>Your editable OD communication kit</h3>
+              <p style={{ margin: '0 0 14px', fontSize: '12.5px', color: '#475569', lineHeight: 1.5 }}>These are drafts for your institution to review and adapt. They do not grant On-Duty permission; approval remains with your institution.</p>
+              <div style={{ display: 'grid', gap: '14px' }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                    <strong style={{ fontSize: '13px', color: '#0B0F19' }}>OD circular draft</strong>
+                    <button type="button" className="btn-builder-white" onClick={() => void copyToClipboard(successData.circularKit.circular_draft, 'OD circular draft')} style={{ padding: '7px 10px', fontSize: '11px' }}>Copy draft</button>
+                  </div>
+                  <textarea readOnly aria-label="Editable OD circular draft" value={successData.circularKit.circular_draft} rows={12} onFocus={event => event.currentTarget.select()} style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical', padding: '12px', border: '1px solid #CBD5E1', borderRadius: '8px', color: '#334155', font: '12px/1.55 var(--font-body)' }} />
+                </div>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                    <strong style={{ fontSize: '13px', color: '#0B0F19' }}>Student WhatsApp announcement</strong>
+                    <button type="button" className="btn-builder-white" onClick={() => void copyToClipboard(successData.circularKit.whatsapp_message, 'WhatsApp announcement')} style={{ padding: '7px 10px', fontSize: '11px' }}>Copy message</button>
+                  </div>
+                  <textarea readOnly aria-label="Student WhatsApp announcement draft" value={successData.circularKit.whatsapp_message} rows={8} onFocus={event => event.currentTarget.select()} style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical', padding: '12px', border: '1px solid #CBD5E1', borderRadius: '8px', color: '#334155', font: '12px/1.55 var(--font-body)' }} />
+                </div>
+              </div>
+              {copyStatus && <p role="status" aria-live="polite" style={{ margin: '10px 0 0', color: copyStatus.startsWith('Could not copy') ? '#B91C1C' : '#166534', fontSize: '12px' }}>{copyStatus}</p>}
+            </section>
+          )}
+
         </div>
       ) : (
         /* Onboarding Form */
@@ -206,7 +229,7 @@ export default function PartnerOnboardingForm() {
           </div>
 
           {errorMsg && (
-            <div style={{ background: '#FEE2E2', border: '1px solid #FCA5A5', color: '#DC2626', padding: '12px 14px', borderRadius: '8px', fontSize: '13px', marginBottom: '20px' }}>
+            <div role="alert" style={{ background: '#FEE2E2', border: '1px solid #FCA5A5', color: '#DC2626', padding: '12px 14px', borderRadius: '8px', fontSize: '13px', marginBottom: '20px' }}>
               {errorMsg}
             </div>
           )}
@@ -237,14 +260,15 @@ export default function PartnerOnboardingForm() {
                 {collegeResults.length > 0 && !selectedCollege && (
                   <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '8px', marginTop: '4px', maxHeight: '180px', overflowY: 'auto', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}>
                     {collegeResults.map((c) => (
-                      <div
+                      <button
+                        type="button"
                         key={c.id}
                         onClick={() => {
                           setSelectedCollege(c);
                           setCity(c.city || '');
                           setState(c.state || 'Andhra Pradesh');
                         }}
-                        style={{ padding: '10px 14px', cursor: 'pointer', borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}
+                        style={{ display: 'block', width: '100%', padding: '10px 14px', border: 0, background: '#FFFFFF', color: '#0B0F19', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}
                         onMouseEnter={(e) => (e.currentTarget.style.background = '#F8FAFC')}
                         onMouseLeave={(e) => (e.currentTarget.style.background = '#FFFFFF')}
                       >
@@ -252,7 +276,7 @@ export default function PartnerOnboardingForm() {
                         <div style={{ fontSize: '11px', color: '#64748B' }}>
                           {[c.city, c.state].filter(Boolean).join(', ')}
                         </div>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 )}

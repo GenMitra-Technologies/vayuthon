@@ -852,6 +852,10 @@ import Layout from '../layouts/Layout.astro';
               <span>Request Sponsorship Agreement</span>
               <span class="sponsor-submit-icon">↗</span>
             </button>
+            <p id="inquirySubmitStatus" role="status" aria-live="polite" hidden style="margin: 10px 0 0; color: #B91C1C; font-size: 12px; line-height: 1.5;">
+              <span id="inquirySubmitStatusText"></span>
+              <a href="mailto:partnerships@genmitra.com" style="color: inherit; font-weight: 700; text-decoration: underline;">Email Partnerships Desk</a>
+            </p>
           </div>
 
           <!-- Trust & Privacy Reassurance -->
@@ -867,7 +871,7 @@ import Layout from '../layouts/Layout.astro';
           <div style="width: 48px; height: 48px; background: #D1FAE5; color: #059669; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-size: 24px; font-weight: 900;">✓</div>
           <h3 style="margin: 0 0 6px; font-size: 20px; font-weight: 900; color: #065F46;">Sponsorship Inquiry Received!</h3>
           <p style="font-size: 13.5px; color: #047857; margin: 0 auto 16px; max-width: 580px; line-height: 1.5;">
-            Our Chief Business Officer (Kanakam Yaswanth) will review your package selection and dispatch the official written agreement and proforma tax documentation to your corporate email.
+            The partnerships desk will review your package selection and follow up with the written agreement and proforma documentation.
           </p>
           <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
             <a href="mailto:partnerships@genmitra.com" class="btn-builder-white" style="font-size: 12px; text-decoration: none; padding: 8px 16px;">
@@ -2020,6 +2024,9 @@ import Layout from '../layouts/Layout.astro';
 
       const totalVal = calculateTotal();
       const submitBtn = document.getElementById('inquirySubmitBtn') as HTMLButtonElement;
+      const submitStatus = document.getElementById('inquirySubmitStatus');
+      const submitStatusText = document.getElementById('inquirySubmitStatusText');
+      if (submitStatus) submitStatus.hidden = true;
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<span>Submitting Request…</span>';
@@ -2042,21 +2049,19 @@ import Layout from '../layouts/Layout.astro';
         });
 
         const data = await res.json().catch(() => ({}));
-        if (!res.ok && !data.success) {
+        if (!res.ok || !data.success) {
           throw new Error(data.error || 'Failed to submit inquiry');
         }
 
         form.style.display = 'none';
         if (successBox) successBox.style.display = 'block';
       } catch (err: any) {
-        // Fallback: mailto link
-        const subject = encodeURIComponent(`VAYUTHON 2026 Sponsorship Inquiry: ${company} (${selectedTier.toUpperCase()})`);
-        const bodyContent = encodeURIComponent(
-          `Company: ${company}\nContact: ${contact}\nEmail: ${email}\nPhone: ${phone}\nPackage: ${selectedTier.toUpperCase()}\nAdd-ons: ${selectedAddons.join(', ') || 'None'}\nEstimated Value: ₹${totalVal}\nNotes: ${notes}`
-        );
-        window.location.href = `mailto:partnerships@genmitra.com?subject=${subject}&body=${bodyContent}`;
-        form.style.display = 'none';
-        if (successBox) successBox.style.display = 'block';
+        if (submitStatusText) submitStatusText.textContent = `${err.message || 'The inquiry could not be submitted.'} Please retry or email the partnerships desk.`;
+        if (submitStatus) submitStatus.hidden = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<span>Request Sponsorship Agreement</span><span class="sponsor-submit-icon">↗</span>';
+        }
       }
     });
 
@@ -2064,6 +2069,8 @@ import Layout from '../layouts/Layout.astro';
       form.reset();
       calculateTotal();
       if (successBox) successBox.style.display = 'none';
+      const submitStatus = document.getElementById('inquirySubmitStatus');
+      if (submitStatus) submitStatus.hidden = true;
       form.style.display = 'flex';
       const submitBtn = document.getElementById('inquirySubmitBtn') as HTMLButtonElement;
       if (submitBtn) {

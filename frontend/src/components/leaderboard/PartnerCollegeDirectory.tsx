@@ -35,7 +35,19 @@ export default function PartnerCollegeDirectory() {
         }
         if (!response.ok) throw new Error('Request failed');
         const data = await response.json();
-        const list = Array.isArray(data.colleges) ? data.colleges : Array.isArray(data.partnerWall) ? data.partnerWall : [];
+        const list = Array.isArray(data.colleges)
+          ? data.colleges
+          : Array.isArray(data.partnerWall)
+            ? data.partnerWall
+            : Array.isArray(data.rankings)
+              ? data.rankings.map((row: any) => ({
+                  id: row.college_id ?? row.collegeId,
+                  name: row.college_name ?? row.collegeName,
+                  city: row.city,
+                  state: row.state,
+                  logoUrl: row.logo_url ?? row.logoUrl,
+                }))
+              : [];
         if (!data.success) throw new Error('Invalid directory');
         if (controller.signal.aborted) return;
         setColleges([...list].sort((a, b) => a.name.localeCompare(b.name)));
@@ -60,9 +72,12 @@ export default function PartnerCollegeDirectory() {
       {status === 'loading' ? <p className="directory-message" role="status">Loading partner colleges…</p> : status === 'error' ? <div className="directory-message" role="alert"><p>Could not load partner colleges. Please try again.</p><button className="btn-builder-white" onClick={() => setAttempt(value => value + 1)}>Try again</button></div> : <>
         <p className="directory-results" aria-live="polite">{search ? `${visible.length} matching ${visible.length === 1 ? 'college' : 'colleges'}` : 'Listed alphabetically. Every partner campus is recognized equally.'}</p>
         {visible.length ? <ul className="directory-list">{pageColleges.map(college => <li key={college.id}>
-          <div className="directory-logo">{college.logoUrl ? <img src={college.logoUrl} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none'; }} /> : <span aria-hidden="true">{college.name.charAt(0)}</span>}</div>
+          <div className="directory-logo">
+            {college.logoUrl && <img src={college.logoUrl} alt="" loading="lazy" onError={event => { event.currentTarget.style.display = 'none'; const fallback = event.currentTarget.nextElementSibling as HTMLElement | null; if (fallback) fallback.hidden = false; }} />}
+            <span aria-hidden="true" hidden={Boolean(college.logoUrl)}>{college.name.charAt(0)}</span>
+          </div>
           <div className="directory-college"><span className="directory-tag">PARTNER CAMPUS</span><h3>{college.name}</h3><p>{[college.city, college.state].filter(Boolean).join(', ') || 'Location not provided'}</p></div>
-          <a className="directory-join" href={`/register?college=${encodeURIComponent(college.id)}&name=${encodeURIComponent(college.name)}`} aria-label={`Register with ${college.name}`}>Join Squad <span aria-hidden="true">↗</span></a>
+          <a className="directory-join" href={`/dashboard?action=register&college=${encodeURIComponent(college.id)}&name=${encodeURIComponent(college.name)}`} aria-label={`Register with ${college.name}`}>Join Squad <span aria-hidden="true">↗</span></a>
         </li>)}</ul> : <p className="directory-message">{search ? 'No colleges match your search. Try another name or location.' : 'Partner colleges will appear here once approved.'}</p>}
         <CollegePagination page={currentPage} total={visible.length} onChange={setPage} />
       </>}

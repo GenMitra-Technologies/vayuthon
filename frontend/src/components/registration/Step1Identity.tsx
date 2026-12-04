@@ -59,7 +59,7 @@ export default function Step1Identity({
               badgeColor: '#C2410C',
               badgeBorder: '#FFEDD5',
               recommended: true,
-              details: 'Full 24h venue access, power desk, Wi-Fi, mentors, swag, certificates & DJ/Campfire',
+              details: 'Full 24h venue access, power desk, Wi-Fi, mentors, swag & DJ/Campfire',
               food: 'Campus cafeteria & food stalls available on-site to pay as you eat',
             },
             {

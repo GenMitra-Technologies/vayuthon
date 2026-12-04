@@ -129,7 +129,7 @@ import Layout from '../layouts/Layout.astro';
             </div>
           </div>
           <span id="liveModeBadge" style="font-family: var(--font-mono); font-size: 10px; font-weight: 800; background: #DCFCE7; color: #15803D; border: 1px solid #86EFAC; padding: 3px 8px; border-radius: 4px;">
-            ● LOW LATENCY
+            ● OFFICIAL FEED
           </span>
         </div>
 
@@ -138,6 +138,7 @@ import Layout from '../layouts/Layout.astro';
           <button
             id="theaterModeBtn"
             type="button"
+            aria-pressed="false"
             class="btn-builder-white"
             style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: 6px;"
           >
@@ -146,6 +147,7 @@ import Layout from '../layouts/Layout.astro';
           <button
             id="fullscreenBtn"
             type="button"
+            aria-pressed="false"
             class="btn-builder-white"
             style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: 6px;"
           >
@@ -160,6 +162,7 @@ import Layout from '../layouts/Layout.astro';
             🔗 Copy Share Link
           </button>
         </div>
+        <span id="streamActionStatus" role="status" aria-live="polite" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;"></span>
       </div>
 
       <!-- Interactive 3-Column Companion Grid -->
@@ -577,6 +580,7 @@ import Layout from '../layouts/Layout.astro';
     theaterBtn?.addEventListener('click', () => {
       if (!playerContainer) return;
       isTheater = !isTheater;
+      theaterBtn.setAttribute('aria-pressed', String(isTheater));
       if (isTheater) {
         playerContainer.style.maxWidth = '100vw';
         playerContainer.style.maxHeight = '85vh';
@@ -597,15 +601,24 @@ import Layout from '../layouts/Layout.astro';
         document.exitFullscreen().catch(() => {});
       }
     });
+    document.addEventListener('fullscreenchange', () => {
+      const isFullscreen = document.fullscreenElement === playerContainer;
+      fullscreenBtn?.setAttribute('aria-pressed', String(isFullscreen));
+      if (fullscreenBtn) fullscreenBtn.textContent = isFullscreen ? '⛶ Exit Fullscreen' : '⛶ Fullscreen';
+    });
 
     // Share Link Action
-    shareBtn?.addEventListener('click', () => {
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(window.location.href).then(() => {
-          const original = shareBtn.textContent;
-          shareBtn.textContent = 'Copied! ✓';
-          setTimeout(() => { shareBtn.textContent = original; }, 2000);
-        });
+    shareBtn?.addEventListener('click', async () => {
+      const status = document.getElementById('streamActionStatus');
+      try {
+        if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+        await navigator.clipboard.writeText(window.location.href);
+        if (status) status.textContent = 'Stream link copied.';
+        const original = shareBtn.textContent;
+        shareBtn.textContent = 'Copied! ✓';
+        setTimeout(() => { if (shareBtn) shareBtn.textContent = original; }, 2000);
+      } catch {
+        if (status) status.textContent = 'Could not copy the link. Copy the page address from your browser.';
       }
     });
 

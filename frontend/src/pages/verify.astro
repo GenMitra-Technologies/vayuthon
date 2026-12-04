@@ -208,10 +208,18 @@ import Layout from '../layouts/Layout.astro';
     } else {
       byId('credential-loading').style.display = 'none';
       byId('lookup-box').style.display = 'block';
-      byId<HTMLButtonElement>('lookup-btn').onclick = () => {
-        const val = byId<HTMLInputElement>('input-cert-id').value.trim();
+      const input = byId<HTMLInputElement>('input-cert-id');
+      const submitLookup = () => {
+        const val = input.value.trim();
         if (val) verifyCert(val);
       };
+      byId<HTMLButtonElement>('lookup-btn').onclick = submitLookup;
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          submitLookup();
+        }
+      });
     }
   </script>
 </Layout>

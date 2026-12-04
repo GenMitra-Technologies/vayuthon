@@ -47,13 +47,13 @@ const tracksStructuredData = hasTracks ? {
 
       <div class="page-quick-stats">
         <div class="stat-pill">
-          <span style="color: var(--brand-orange);">✨ 100%</span> Open Innovation
+          <span style="color: var(--brand-orange);">✨ {hasTracks ? 'Flexible' : '100%'}</span> {hasTracks ? 'Track Participation' : 'Open Innovation'}
         </div>
         <div class="stat-pill">
-          <span style="color: var(--brand-indigo);">🔓 Zero</span> Locked Track Restrictions
+          <span style="color: var(--brand-indigo);">🔓 {hasTracks ? tracks.length : 'Zero'}</span> {hasTracks ? 'Designated Tracks' : 'Locked Track Restrictions'}
         </div>
         <div class="stat-pill">
-          <span style="color: #059669;">💻 ⚙️</span> Software, Hardware & Hybrids
+          <span style="color: #059669;">💻 ⚙️</span> {hasTracks ? 'Software, Hardware & Hybrid Builds' : 'Software, Hardware & Hybrids'}
         </div>
       </div>
     </div>

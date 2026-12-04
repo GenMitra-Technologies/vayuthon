@@ -5,6 +5,7 @@ export default function PublicAwardsView() {
   const [categories, setCategories] = useState<any[]>([]);
   const [awardsByCategory, setAwardsByCategory] = useState<Record<string, any[]>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const apiBase = resolveApiBase();
 
@@ -14,17 +15,19 @@ export default function PublicAwardsView() {
 
   const fetchAwards = async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await fetch(`${apiBase}/api/content/awards`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          setCategories(data.categories || []);
-          setAwardsByCategory(data.awardsByCategory || {});
-        }
+      if (!res.ok) throw new Error(`Awards request failed (${res.status})`);
+      const data = await res.json();
+      if (!data.success || !Array.isArray(data.categories) || !data.awardsByCategory || typeof data.awardsByCategory !== 'object') {
+        throw new Error('Awards response is invalid');
       }
+      setCategories(data.categories);
+      setAwardsByCategory(data.awardsByCategory);
     } catch (err) {
       console.error(err);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -69,6 +72,12 @@ export default function PublicAwardsView() {
         <div style={{ padding: '60px 20px', textAlign: 'center', color: '#64748B' }}>
           <div style={{ fontSize: '28px', marginBottom: '8px' }}>⏳</div>
           <p style={{ margin: 0, fontSize: '14px' }}>Loading institutional awards and citations...</p>
+        </div>
+      ) : loadError ? (
+        <div role="alert" style={{ background: '#FFF7ED', border: '2px solid #9A3412', borderRadius: '16px', padding: '36px 24px', textAlign: 'center', boxShadow: '6px 6px 0 #9A3412' }}>
+          <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#7C2D12', margin: '0 0 8px' }}>Awards could not be loaded</h3>
+          <p style={{ fontSize: '14px', color: '#7C2D12', margin: '0 0 16px' }}>Check your connection and try again.</p>
+          <button type="button" className="btn-builder-orange" onClick={fetchAwards}>Try again</button>
         </div>
       ) : categories.length === 0 ? (
         <div style={{ background: '#FFFFFF', border: '2px solid #0B0F19', borderRadius: '16px', padding: '48px 24px', textAlign: 'center', boxShadow: '6px 6px 0 #0B0F19' }}>
