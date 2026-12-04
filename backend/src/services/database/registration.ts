@@ -341,20 +341,6 @@ export class RegistrationService {
       throw new Error(`Team name '${params.teamName}' is already taken in edition ${params.editionSlug}.`);
     }
 
-    // 2. Enforce unique participant emails
-    for (const p of params.participants) {
-      const cleanEmail = String(p.email || '').toLowerCase().trim();
-      if (!cleanEmail) continue;
-      const duplicateParticipant = mockStorage.participants.find(
-        (existing) => (existing as any).edition_slug === params.editionSlug &&
-          (existing as any).email.toLowerCase().trim() === cleanEmail &&
-          mockStorage.teams.some((team: any) => team.id === (existing as any).team_id && team.status !== 'cancelled')
-      );
-      if (duplicateParticipant) {
-        throw new Error(`Participant with email '${cleanEmail}' is already registered in edition ${params.editionSlug}.`);
-      }
-    }
-
     // Generate squad unique referral code (e.g. SQ-XXXXXX)
     let squadReferralCode = generateSquadReferralCode();
     while (mockStorage.teams.some((t: any) => t.referral_code === squadReferralCode)) {

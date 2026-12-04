@@ -273,13 +273,14 @@ export class SquadsService {
         throw new Error(`Squad has already reached maximum roster limit of ${maxTeamSize} members.`);
       }
 
-      // 2. Check if email already registered
+      // 2. Prevent the same email from appearing twice on this squad. A builder
+      // may be rostered on another squad in the same edition.
       const { data: dup, error: dupErr } = await this.connection.client
         .from('participants')
-        .select('id,teams!inner(status)')
+        .select('id')
         .eq('email', email)
         .eq('edition_slug', editionSlug)
-        .neq('teams.status', 'cancelled')
+        .eq('team_id', teamId)
         .maybeSingle();
       if (dupErr) throw new Error(`Database error checking duplicate email: ${dupErr.message}`);
       if (dup) {
@@ -338,11 +339,9 @@ export class SquadsService {
       throw new Error(`Squad has already reached maximum roster limit of ${maxTeamSize} members.`);
     }
 
-    const duplicate = mockStorage.participants.find((p: any) => {
-      if (p.email?.toLowerCase() !== email || p.edition_slug !== editionSlug) return false;
-      const existingTeam = mockStorage.teams.find((team: any) => team.id === p.team_id);
-      return existingTeam && existingTeam.status !== 'cancelled';
-    });
+    const duplicate = mockStorage.participants.find((p: any) =>
+      p.email?.toLowerCase() === email && p.edition_slug === editionSlug && p.team_id === teamId
+    );
     if (duplicate) {
       throw new Error(`Participant with email '${email}' is already registered in a squad.`);
     }
