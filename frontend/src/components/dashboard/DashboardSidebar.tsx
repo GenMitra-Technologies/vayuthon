@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { adminNavigation, getAdminHash } from './admin-navigation';
+import { adminWorkAreas, getAdminHash, getAdminWorkArea } from './admin-navigation';
 import { adminNavIcons } from './admin-nav-icons';
 import type { AuthUser, TeamData, DashboardSection, DashboardTab, AdminSubView } from './types';
 
@@ -524,31 +524,31 @@ export default function DashboardSidebar({
         {/* Admin Direct Navigation Menu (Replacing Admin Panel with Dashboard & direct menu items) */}
         {(user?.role === 'admin' || user?.role === 'super_admin') && (
           <>
-            {adminNavigation.map((group) => (
-              <React.Fragment key={group.label ?? 'overview'}>
-                {group.label && <div className="dash-nav-group-label">{group.label}</div>}
-                {group.views.map(({ id, label }) => {
-                  const isActive = selectedSection === 'admin' && (adminSubView ?? 'dashboard') === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => handleAdminSubSelect(id)}
-                      className={`dashboard-nav-btn ${isActive ? 'active' : ''}`}
-                      aria-current={isActive ? 'page' : undefined}
-                    >
-                      <div className="nav-btn-content">
-                        <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          {adminNavIcons[id]}
-                        </svg>
-                        <span>{label}</span>
-                      </div>
-                    </button>
-                  );
-                })}
-                {'extra' in group && { deskConsentLink, networkNavBtn, profileNavBtn }[group.extra]}
-              </React.Fragment>
-            ))}
+            <div className="dash-nav-group-label">Staff workspace</div>
+            {adminWorkAreas.map((area) => {
+              const isActive = selectedSection === 'admin' && getAdminWorkArea(adminSubView ?? 'dashboard') === area.id;
+              const view = area.views[0] as AdminSubView;
+              return (
+                <button
+                  key={area.id}
+                  type="button"
+                  onClick={() => handleAdminSubSelect(view)}
+                  className={`dashboard-nav-btn ${isActive ? 'active' : ''}`}
+                  aria-current={isActive ? 'page' : undefined}
+                >
+                  <div className="nav-btn-content">
+                    <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      {adminNavIcons[view]}
+                    </svg>
+                    <span>{area.label}</span>
+                  </div>
+                </button>
+              );
+            })}
+            <div className="dash-nav-group-label">Quick links</div>
+            {deskConsentLink}
+            {networkNavBtn}
+            {profileNavBtn}
           </>
         )}
         {user && !isBuilder && user.role !== 'admin' && user.role !== 'super_admin' && (

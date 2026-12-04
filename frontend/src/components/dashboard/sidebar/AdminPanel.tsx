@@ -5,6 +5,8 @@ import type { SquadRegistration } from './admin/admin-roster-types';
 import { resolveApiBase } from '../../../utils/api-base';
 import { useState, lazy } from 'react';
 import type { AdminSubView, AuthUser, AdminRegistrationSummary } from '../types';
+import StaffRoleGrants from './StaffRoleGrants';
+import { adminWorkAreas, getAdminWorkArea, getAdminHash } from '../admin-navigation';
 
 const AdminAccounts = lazy(() => import('./admin/AdminAccounts'));
 const AdminConductPanel = lazy(() => import('./admin/AdminConductPanel'));
@@ -94,6 +96,15 @@ export default function AdminPanel({
     ? new URLSearchParams(adminQuery).get('squad')
     : null;
   const apiBase = resolveApiBase();
+  const activeWorkArea = getAdminWorkArea(activeSubView);
+  const activeWorkAreaConfig = adminWorkAreas.find((area) => area.id === activeWorkArea);
+  const workAreaLabels: Record<string, string> = {
+    dashboard: 'Overview', squads: 'Squads', registrationFollowUp: 'Registration follow-up', leads: 'CRM leads', colleges: 'Colleges',
+    visitors: 'Visitors', badges: 'Event badges', seating: 'Seating', accommodation: 'Accommodation', redemptions: 'Food & swag', coordinatorOps: 'Coordinator tasks', complaints: 'Complaints & incidents', feedback: 'Feedback inbox',
+    collections: 'Visitor collections', upgrades: 'Plan upgrades', coupons: 'Coupons', payments: 'Payment methods',
+    submissions: 'Submission review', presentation: 'Stage presentations', deliberation: 'Final judging & results', conduct: 'Fair play', prizes: 'Prizes', credentials: 'Certificates', leaderboard: 'College rankings',
+    schedule: 'Schedule', announcements: 'Announcements', emailDelivery: 'Email delivery', projectFeedback: 'Project feedback', rules: 'Rules', sponsors: 'Sponsors', referrals: 'Referrals & ambassadors', attribution: 'Traffic sources', users: 'Accounts & access', config: 'Event settings',
+  };
 
   const handleExportCsv = async () => {
     const t = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
@@ -350,6 +361,16 @@ export default function AdminPanel({
     <>
       {recordsStatus}
     <div className={activeSubView === 'submissions' ? 'admin-panel-content admin-panel-content--submissions' : 'admin-panel-content'} hidden={Boolean(recordsStatus)} style={{ display: recordsStatus ? 'none' : 'flex', flexDirection: 'column', gap: '16px' }}>
+      {activeSubView !== 'dashboard' && activeWorkAreaConfig && (
+        <nav className="admin-work-area-nav" aria-label={`${activeWorkAreaConfig.label} tools`}>
+          <span>{activeWorkAreaConfig.label}</span>
+          {activeWorkAreaConfig.views.map((view) => (
+            <a key={view} href={getAdminHash(view as AdminSubView)} aria-current={activeSubView === view ? 'page' : undefined}>
+              {workAreaLabels[view] || view}
+            </a>
+          ))}
+        </nav>
+      )}
       {activeSubView !== 'visitors' && activeSubView !== 'collections' && <div style={{
         background: '#FFFFFF',
         border: '1px solid #CBD5E1',
@@ -478,6 +499,7 @@ export default function AdminPanel({
       </div>}
 
       {activeSubView === 'dashboard' && (
+        <>
         <AdminOverview
           apiBase={apiBase}
           token={token}
@@ -493,6 +515,25 @@ export default function AdminPanel({
             setActiveSubView('squads');
           }}
         />
+        <section className="dash-card" aria-labelledby="admin-work-areas-title">
+          <div className="admin-workspace-toolbar">
+            <div>
+              <p className="dash-eyebrow">ONE STAFF WORKSPACE</p>
+              <h2 id="admin-work-areas-title" className="dash-panel-title">Open a work area</h2>
+              <p className="dashboard-panel-copy">Related tools are grouped together so staff can find the next step quickly.</p>
+            </div>
+          </div>
+          <div className="admin-work-area-grid">
+            {adminWorkAreas.filter((area) => area.id !== 'dashboard').map((area) => (
+              <button key={area.id} type="button" className="admin-work-area-card" onClick={() => setActiveSubView(area.views[0] as AdminSubView)}>
+                <strong>{area.label}</strong>
+                <span>{area.views.length} tools</span>
+                <span aria-hidden="true">Open →</span>
+              </button>
+            ))}
+          </div>
+        </section>
+        </>
       )}
       {activeSubView === 'squads' && (
         <AdminRegistrationStats adminRegistrations={adminRegistrations} isSuperAdmin={isSuperAdmin} totalUserCount={totalUserCount} />
@@ -515,6 +556,7 @@ export default function AdminPanel({
 
       {showCoordinatorWorkstreams && <AdminCoordinatorWorkstreams apiBase={apiBase} token={token || ''} />}
       {accountView && (
+        <>
         <AdminAccounts
           adminUsers={adminUsers}
           adminRegistrations={adminRegistrations}
@@ -525,6 +567,8 @@ export default function AdminPanel({
           onRefresh={onRefresh}
           onLoginAsAccount={isSuperAdmin ? onLoginAsAccount : undefined}
         />
+        <StaffRoleGrants token={token || ''} />
+        </>
       )}
 
       {activeSubView === 'visitors' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="list" />}
