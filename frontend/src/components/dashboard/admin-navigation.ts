@@ -11,6 +11,7 @@ export const adminNavigation = [
     views: [
       { id: 'squads', label: 'Squads' },
       { id: 'registrationFollowUp', label: 'Registration Follow-up' },
+      { id: 'leads', label: 'CRM Leads' },
       { id: 'colleges', label: 'Colleges' },
     ],
   },

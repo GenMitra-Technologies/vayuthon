@@ -39,6 +39,7 @@ const AdminAttributionPanel = lazy(() => import('./admin/AdminAttributionPanel')
 const AdminSubmissionReviewPanel = lazy(() => import('./admin/AdminSubmissionReviewPanel'));
 const AdminSquadRoster = lazy(() => import('./admin/AdminSquadRoster'));
 const AdminDirectSquadPanel = lazy(() => import('./admin/AdminDirectSquadPanel'));
+const HelpdeskLeads = lazy(() => import('./HelpdeskLeads'));
 
 interface AdminPanelProps {
   adminUsers: any[];
@@ -167,6 +168,11 @@ export default function AdminPanel({
       tag: 'REGISTRATION',
       title: 'Registration Follow-up',
       subtitle: 'Review unpaid squads, waitlist totals, and checkout feedback. Send reminders to eligible squads.',
+    },
+    leads: {
+      tag: 'REGISTRATION · CRM',
+      title: 'CRM Leads',
+      subtitle: 'Track participant and captain outreach, lead stages, notes, and follow-up dates.',
     },
     seating: {
       tag: 'EVENT OPERATIONS',
@@ -400,7 +406,7 @@ export default function AdminPanel({
             </button>
           )}
           {showCoordinatorWorkstreams && <a className="btn-builder-white" href="#admin/users">Back to accounts</a>}
-          {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'badges', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'emailDelivery', 'projectFeedback', 'accommodation'].includes(activeSubView) && (
+          {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'badges', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'leads', 'emailDelivery', 'projectFeedback', 'accommodation'].includes(activeSubView) && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -532,6 +538,7 @@ export default function AdminPanel({
 
       {/* SUBVIEW 3: EVENT CONFIG */}
       {activeSubView === 'registrationFollowUp' && <AdminRegistrationFollowUp apiBase={apiBase} token={token || ''} refreshVersion={refreshVersion} />}
+      {activeSubView === 'leads' && <HelpdeskLeads apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} selectedTab={selectedTab} />}
       {activeSubView === 'payments' && <AdminPaymentsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'coupons' && <AdminCouponsPanel apiBase={apiBase} token={token || ''} />}

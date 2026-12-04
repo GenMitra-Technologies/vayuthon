@@ -1442,7 +1442,7 @@ export default function DashboardApp() {
           {effectiveTab === 'helpdeskRegistration' && user?.role === 'helpdesk' && (
             <AdminDirectSquadPanel apiBase={apiBase} token={token || ''} inline />
           )}
-          {effectiveTab === 'helpdeskLeads' && user?.role === 'helpdesk' && <HelpdeskLeads apiBase={apiBase} token={token} />}
+          {effectiveTab === 'helpdeskLeads' && (user?.role === 'helpdesk' || isAdminRole(user?.role)) && <HelpdeskLeads apiBase={apiBase} token={token} />}
           {effectiveTab === 'onboarderOverview' && isTabAllowedForRole(user?.role, 'onboarderOverview') && <OnboarderOverview apiBase={apiBase} token={token} />}
           {effectiveTab === 'onboarderPayments' && isTabAllowedForRole(user?.role, 'onboarderPayments') && <OnboarderPaymentDesk apiBase={apiBase} token={token} />}
           {effectiveTab === 'onboarderVisitors' && isTabAllowedForRole(user?.role, 'onboarderVisitors') && <VisitorDesk apiBase={apiBase} token={token} />}

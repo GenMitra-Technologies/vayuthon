@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ModalPortal from '../ModalPortal';
 
 type Props = { apiBase: string; token: string | null };
@@ -20,7 +20,7 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const headers = useMemo(() => ({ Authorization: `Bearer ${token || ''}`, 'Content-Type': 'application/json' }), [token]);
-  const load = async (search = query, requestedPage = 1) => {
+  const load = useCallback(async (search = query, requestedPage = 1) => {
     setBusy(true); setMessage('');
     try {
       const params = new URLSearchParams({ page: String(requestedPage), pageSize: String(pageSize) });
@@ -33,8 +33,12 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
       if (!data.leads?.length) setMessage(search ? 'No accounts matched your search.' : 'No participant or captain accounts were found.');
     } catch (error: any) { setMessage(error.message || 'Unable to load leads.'); }
     finally { setBusy(false); }
-  };
-  useEffect(() => { void load(); }, [apiBase, token]);
+  }, [apiBase, headers, query]);
+  useEffect(() => {
+    void load();
+    const refresh = window.setInterval(() => { if (document.visibilityState === 'visible') void load(query, page); }, 30000);
+    return () => window.clearInterval(refresh);
+  }, [load, page]);
   const selected = leads.find((lead) => lead.id === selectedId) || null;
   useEffect(() => {
     setStage(selected?.lead?.stage || 'new');

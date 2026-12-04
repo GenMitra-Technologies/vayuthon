@@ -367,10 +367,10 @@ export class PaymentsService {
     if (this.connection.isLive && this.connection.client) {
       const pageSize = Math.max(1, Math.min(limit, 100));
       const start = (Math.max(1, page) - 1) * pageSize;
-      const end = start + pageSize - 1;
+      const accountLimit = Math.min(10000, start + pageSize + 1);
       let profileQuery = this.connection.client.from('profiles').select('id, full_name, email, phone, role, organization, created_at').in('role', ['participant', 'captain']);
       if (clean.length >= 2) profileQuery = profileQuery.or(`full_name.ilike.%${clean}%,email.ilike.%${clean}%,phone.ilike.%${clean}%,organization.ilike.%${clean}%`);
-      const { data: profiles, error: profileError } = await profileQuery.order('created_at', { ascending: false }).limit(1000);
+      const { data: profiles, error: profileError } = await profileQuery.order('created_at', { ascending: false }).limit(accountLimit);
       if (profileError) throw new Error(`Unable to load user accounts: ${profileError.message}`);
       const profileIds = (profiles || []).map((profile: any) => profile.id);
       const userLeadById = new Map<string, any>();
@@ -387,9 +387,9 @@ export class PaymentsService {
       ).eq('edition_slug', editionSlug).in('status', ['draft', 'pending_payment', 'waitlisted']);
       if (clean.length >= 2) teamQuery = teamQuery.or(`team_name.ilike.%${clean}%,captain_name.ilike.%${clean}%,captain_email.ilike.%${clean}%,captain_phone.ilike.%${clean}%`);
       const [teamResult, captainTeamResult, participantResult] = await Promise.all([
-        teamQuery.order('created_at', { ascending: false }).limit(1000),
-        teamQuery.limit(1000),
-        profileIds.length ? this.connection.client.from('participants').select('id, team_id, name, email, phone, is_captain, user_id, teams!inner(id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at)').eq('edition_slug', editionSlug).in('user_id', profileIds).limit(1000) : Promise.resolve({ data: [], error: null }),
+        teamQuery.order('created_at', { ascending: false }).limit(accountLimit),
+        teamQuery.limit(accountLimit),
+        profileIds.length ? this.connection.client.from('participants').select('id, team_id, name, email, phone, is_captain, user_id, teams!inner(id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at)').eq('edition_slug', editionSlug).in('user_id', profileIds).limit(accountLimit) : Promise.resolve({ data: [], error: null }),
       ]);
       if (teamResult.error) throw new Error(`Unable to load squads: ${teamResult.error.message}`);
       if (captainTeamResult.error) throw new Error(`Unable to match captain accounts: ${captainTeamResult.error.message}`);
