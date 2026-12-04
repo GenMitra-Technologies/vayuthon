@@ -45,10 +45,16 @@ export function initializeHomeCarousel(bannerEl: HTMLElement) {
   bannerEl.addEventListener('focusout', () => queueMicrotask(startAutoPlay));
   bannerEl.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-      event.preventDefault(); stopAutoPlay(); showSlide(currentSlide + (event.key === 'ArrowRight' ? 1 : -1));
+      event.preventDefault();
+      stopAutoPlay();
+      showSlide(currentSlide + (event.key === 'ArrowRight' ? 1 : -1));
     }
   });
-  bannerEl.querySelectorAll<HTMLButtonElement>('[data-banner-index]').forEach(button => button.addEventListener('click', () => { stopAutoPlay(); showSlide(Number(button.dataset.bannerIndex)); }));
+  bannerEl.querySelectorAll<HTMLButtonElement>('[data-banner-index]').forEach(button => button.addEventListener('click', () => {
+    stopAutoPlay();
+    showSlide(Number(button.dataset.bannerIndex));
+    queueMicrotask(startAutoPlay);
+  }));
   bannerMotion.addEventListener('change', startAutoPlay);
   document.addEventListener('visibilitychange', startAutoPlay);
   startAutoPlay();

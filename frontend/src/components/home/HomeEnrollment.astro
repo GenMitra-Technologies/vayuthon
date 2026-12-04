@@ -5,6 +5,9 @@ const eventDateDisplay = eventData.dates.display;
 const eventDateShort = eventData.dates.display;
 
 const closesAt = new Date(eventData.registration.closesAt);
+const registrationDeadlineDisplay = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata',
+}).format(closesAt);
 const now = new Date();
 const diffMs = Math.max(0, closesAt.getTime() - now.getTime());
 const initialDays = String(Math.floor(diffMs / (1000 * 60 * 60 * 24))).padStart(2, '0');
@@ -29,7 +32,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
     <div class="countdown-tagline">
       <span id="registrationCountdownLabel">Registration open</span>
     </div>
-    <span class="countdown-schedule" id="registrationCountdownSchedule">Register by 15 December 2026</span>
+    <span class="countdown-schedule" id="registrationCountdownSchedule">Register by {registrationDeadlineDisplay}</span>
     <div class="countdown-display-boxes" id="heroCountdownTimer">
       <div class="cd-digit-box">
         <span class="cd-num" id="cdDays">{initialDays}</span>
