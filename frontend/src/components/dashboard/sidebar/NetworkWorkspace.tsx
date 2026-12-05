@@ -1,46 +1,60 @@
 import React, { useState, useEffect } from 'react';
-import type { TeamData } from '../types';
-
 interface NetworkWorkspaceProps {
-  team: TeamData | null;
   apiBase?: string;
   token?: string | null;
 }
 
-export default function NetworkWorkspace({ team, apiBase = '', token }: NetworkWorkspaceProps) {
+export default function NetworkWorkspace({ apiBase = '', token }: NetworkWorkspaceProps) {
   const [copied, setCopied] = useState(false);
   const [configWifi, setConfigWifi] = useState<{ ssid: string; password: string; zone: string } | null>(null);
+  const [networkError, setNetworkError] = useState('');
 
   useEffect(() => {
-    // Fetch live config from server
-    fetch(`${apiBase}/api/content/config`)
+    if (!token) {
+      setConfigWifi(null);
+      setNetworkError('Sign in again to view campus network details.');
+      return;
+    }
+    const controller = new AbortController();
+    setConfigWifi(null);
+    setNetworkError('');
+    fetch(`${apiBase}/api/content/network-config`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      signal: controller.signal,
+    })
       .then((res) => {
-        if (!res.ok) throw new Error('Unable to load network settings');
+        if (!res.ok) return res.json().then((data) => { throw new Error(data.error || 'Unable to load network settings.'); });
         return res.json();
       })
       .then((data) => {
-        if (data.success && data.config) {
-          const wifi = data.config.wifi || {};
-          setConfigWifi({
-            ssid: wifi.ssid || data.config.wifi_ssid || 'Chalapathi-Vayuthon-5G',
-            password: wifi.password || data.config.wifi_password || 'innovate@vayu2026',
-            zone: wifi.zone || data.config.venue_zone || 'Innovation Hall & Ground Floor Labs',
-          });
+        if (!data.success || !data.network || typeof data.network.ssid !== 'string' || typeof data.network.password !== 'string') {
+          throw new Error('Campus network details are temporarily unavailable. Please try again.');
         }
+        setConfigWifi({
+          ssid: data.network.ssid,
+          password: data.network.password,
+          zone: typeof data.network.zone === 'string' ? data.network.zone : '',
+        });
       })
-      .catch(() => {});
-  }, [apiBase]);
-
-  const ssid = configWifi?.ssid || team?.wifi?.ssid || 'Chalapathi-Vayuthon-5G';
-  const password = configWifi?.password || team?.wifi?.password || 'innovate@vayu2026';
-  const zone = configWifi?.zone || team?.wifi?.zone || 'Innovation Hall & Ground Floor Labs';
-
-  const handleCopyPass = () => {
-    if (navigator?.clipboard) {
-      navigator.clipboard.writeText(password).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+      .catch((error) => {
+        if (!controller.signal.aborted) setNetworkError(error instanceof Error ? error.message : 'Unable to load network settings.');
       });
+    return () => controller.abort();
+  }, [apiBase, token]);
+
+  const ssid = configWifi?.ssid;
+  const password = configWifi?.password;
+  const zone = configWifi?.zone;
+
+  const handleCopyPass = async () => {
+    try {
+      if (!password || !navigator.clipboard) throw new Error('Clipboard access is unavailable in this browser.');
+      await navigator.clipboard.writeText(password);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch (error) {
+      setNetworkError(error instanceof Error ? error.message : 'Could not copy the network key.');
     }
   };
 
@@ -55,34 +69,37 @@ export default function NetworkWorkspace({ team, apiBase = '', token }: NetworkW
           fontWeight: 800,
           padding: '4px 10px',
           borderRadius: '6px',
-          background: '#DCFCE7',
-          color: '#15803D',
-          border: '1px solid #86EFAC',
+          background: configWifi ? '#DCFCE7' : networkError ? '#FEF2F2' : '#F1F5F9',
+          color: configWifi ? '#15803D' : networkError ? '#B91C1C' : '#475569',
+          border: `1px solid ${configWifi ? '#86EFAC' : networkError ? '#FCA5A5' : '#CBD5E1'}`,
         }}>
-          ● PRIVATE ACCESS
+          {configWifi ? '● PRIVATE ACCESS' : networkError ? '● ACCESS UNAVAILABLE' : '● VERIFYING ACCESS'}
         </span>
       </div>
       <p className="dash-subtitle">
         Confidential campus wireless credentials, security passkeys, and table power specifications for registered participants.
       </p>
 
+      {networkError && <p role="alert" className="dashboard-alert">{networkError}</p>}
+
       {/* Details Grid */}
       <div className="dash-detail-grid">
         <div>
           <span>Campus SSID</span>
           <strong style={{ color: '#4F46E5', fontFamily: "'JetBrains Mono', monospace" }}>
-            {ssid}
+            {ssid || (networkError ? 'Unavailable' : 'Loading…')}
           </strong>
         </div>
         <div>
           <span>Wi-Fi Passkey</span>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginTop: '4px' }}>
             <strong style={{ color: '#C2410C', fontFamily: "'JetBrains Mono', monospace" }}>
-              {password}
+              {password || (networkError ? 'Unavailable' : 'Loading…')}
             </strong>
             <button
               type="button"
               onClick={handleCopyPass}
+              disabled={!password}
               style={{
                 background: copied ? '#15803D' : '#0B0F19',
                 color: '#FFFFFF',
@@ -105,7 +122,7 @@ export default function NetworkWorkspace({ team, apiBase = '', token }: NetworkW
         </div>
         <div>
           <span>Coverage Zone</span>
-          <strong>{zone}</strong>
+          <strong>{zone || (networkError ? 'Unavailable' : 'Loading…')}</strong>
         </div>
       </div>
 

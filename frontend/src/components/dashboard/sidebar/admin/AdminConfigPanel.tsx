@@ -44,8 +44,9 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
   const [venueName, setVenueName] = useState('Chalapathi University');
   const [venueAddress, setVenueAddress] = useState('Chalapathi University Campus, AR Nagar, Mothadaka, Guntur - 522016, Andhra Pradesh');
   const [venueZone, setVenueZone] = useState('Innovation Hall & Ground Floor Labs');
-  const [wifiSsid, setWifiSsid] = useState('Chalapathi-Vayuthon-5G');
-  const [wifiPassword, setWifiPassword] = useState('innovate@vayu2026');
+  const [wifiSsid, setWifiSsid] = useState('');
+  const [wifiPassword, setWifiPassword] = useState('');
+  const [networkConfigLoaded, setNetworkConfigLoaded] = useState(false);
   const [contactPhone, setContactPhone] = useState('+91 7399994699');
   const [contactEmail, setContactEmail] = useState('vayuthon@genmitra.com');
   const [liveStreamUrl, setLiveStreamUrl] = useState('');
@@ -111,6 +112,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
 
   const fetchConfig = async () => {
     setLoading(true);
+    setNetworkConfigLoaded(false);
     try {
       const res = await fetch(`${apiBase}/api/config`);
       if (res.ok) {
@@ -128,8 +130,6 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
         if (cfg.venue?.name) setVenueName(cfg.venue.name);
         if (cfg.venue?.address) setVenueAddress(cfg.venue.address);
         if (cfg.venue?.zone) setVenueZone(cfg.venue.zone);
-        if (cfg.wifi?.ssid) setWifiSsid(cfg.wifi.ssid);
-        if (cfg.wifi?.password) setWifiPassword(cfg.wifi.password);
         if (cfg.contact?.phone) setContactPhone(cfg.contact.phone);
         if (cfg.contact?.email) setContactEmail(cfg.contact.email);
         if (cfg.liveStreamUrl !== undefined) setLiveStreamUrl(cfg.liveStreamUrl);
@@ -156,6 +156,21 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
           if (mealsPlan) setMealsPlanAvailable(mealsPlan.active !== false);
         }
       }
+      const activeToken = getAuthToken();
+      if (!activeToken) throw new Error('Sign in again to load protected venue settings.');
+      const privateConfigResponse = await fetch(`${apiBase}/api/admin/config`, {
+        headers: { Authorization: `Bearer ${activeToken}` },
+        cache: 'no-store',
+      });
+      if (!privateConfigResponse.ok) throw new Error('Unable to load protected venue settings. Reload before saving.');
+      const privateConfigData = await privateConfigResponse.json();
+      const privateConfig = privateConfigData.config || {};
+      if (typeof privateConfig.wifi_ssid !== 'string' || typeof privateConfig.wifi_password !== 'string') {
+        throw new Error('Protected Wi-Fi settings are missing. Reload before saving.');
+      }
+      setWifiSsid(privateConfig.wifi_ssid);
+      setWifiPassword(privateConfig.wifi_password);
+      setNetworkConfigLoaded(true);
     } catch (e: any) {
       setMsg({ type: 'error', text: 'Failed to load configuration: ' + e.message });
     } finally {
@@ -171,6 +186,12 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
     const activeToken = getAuthToken();
     if (!activeToken) {
       setMsg({ type: 'error', text: 'You must be signed in with an admin account to update configuration.' });
+      setSaving(false);
+      return;
+    }
+
+    if (!networkConfigLoaded) {
+      setMsg({ type: 'error', text: 'Protected Wi-Fi settings have not loaded. Reload settings before saving.' });
       setSaving(false);
       return;
     }

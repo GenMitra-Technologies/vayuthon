@@ -32,7 +32,54 @@ contentRouter.get('/config', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
   const cfg = await db.getEventConfig(editionSlug);
-  return c.json({ success: true, config: cfg });
+  return c.json({ success: true, config: {
+    status: cfg.status,
+    current_phase: cfg.current_phase,
+    event_date: cfg.event_date,
+    venue_name: cfg.venue_name,
+    venue_address: cfg.venue_address,
+    venue_zone: cfg.venue_zone,
+    live_stream_status: cfg.live_stream_status,
+    live_stream_url: cfg.live_stream_url,
+    live_stream_title: cfg.live_stream_title,
+  } });
+});
+
+/**
+ * GET /api/content/network-config
+ * Private campus network details for paid builders and assigned event staff.
+ */
+contentRouter.get('/network-config', requireAuth(), async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  const staffRoles = ['judge', 'mentor', 'volunteer', 'onboarder', 'coordinator', 'helpdesk', 'admin', 'super_admin'];
+  let isAuthorizedStaff = staffRoles.includes(user.role);
+  if (!isAuthorizedStaff) {
+    try {
+      const grants = await db.getRoleGrants(user.id);
+      isAuthorizedStaff = grants.some((role) => staffRoles.includes(role));
+    } catch {
+      // Primary staff roles remain available if the optional grants table is not installed.
+    }
+  }
+
+  if (!isAuthorizedStaff) {
+    if (!['captain', 'participant'].includes(user.role)) {
+      return c.json({ success: false, error: 'Campus network details are available to registered participants and event staff.' }, 403);
+    }
+    const team = await db.getTeamForUser(user.id, user.email, 'id,status');
+    if (!team || !['confirmed', 'checked_in'].includes(team.status)) {
+      return c.json({ success: false, error: 'Campus network details are available after squad payment is confirmed.' }, 403);
+    }
+  }
+
+  const config = await db.getEventConfig(c.env.EDITION_SLUG || '2026');
+  c.header('Cache-Control', 'private, no-store');
+  return c.json({ success: true, network: {
+    ssid: config.wifi_ssid || 'Chalapathi-Vayuthon-5G',
+    password: config.wifi_password || 'innovate@vayu2026',
+    zone: config.venue_zone || 'Innovation Hall & Ground Floor Labs',
+  } });
 });
 
 /**

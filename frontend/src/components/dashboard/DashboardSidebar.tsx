@@ -77,13 +77,15 @@ export default function DashboardSidebar({
     // Route hydration and responsive/font layout can finish after the first
     // effect. Recheck after size or active-item changes so deep links always
     // open with their selected navigation item visible.
-    const resizeObserver = new ResizeObserver(revealActive);
+    const resizeObserver = typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(revealActive);
     const observeNavItems = () => {
-      navigation.querySelectorAll<HTMLElement>('.dashboard-nav-btn').forEach((item) => resizeObserver.observe(item));
+      navigation.querySelectorAll<HTMLElement>('.dashboard-nav-btn').forEach((item) => resizeObserver?.observe(item));
       revealActive();
     };
     const mutationObserver = new MutationObserver(observeNavItems);
-    resizeObserver.observe(navigation);
+    resizeObserver?.observe(navigation);
     mutationObserver.observe(navigation, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
     observeNavItems();
     void document.fonts?.ready.then(revealActive);
@@ -91,7 +93,7 @@ export default function DashboardSidebar({
 
     return () => {
       cancelAnimationFrame(frame);
-      resizeObserver.disconnect();
+      resizeObserver?.disconnect();
       mutationObserver.disconnect();
     };
   }, [currentSection, adminSubView, user?.role]);
@@ -273,6 +275,14 @@ export default function DashboardSidebar({
         <div
           className="dash-user-card"
           onClick={() => handleSelect('profile')}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              handleSelect('profile');
+            }
+          }}
+          role="button"
+          tabIndex={0}
           style={{ cursor: 'pointer' }}
           title="View & Edit Profile"
         >

@@ -161,11 +161,6 @@ function teamPayload(team: any, user: { id: string; email: string; impersonation
     ...(Array.isArray(team.memberProgress) && {
       pendingConfirmations: team.memberProgress.filter((member: any) => !member.is_captain && member.confirmation_status === 'pending').length,
     }),
-    wifi: {
-      ssid: config?.wifi_ssid || 'Chalapathi-Vayuthon-5G',
-      password: config?.wifi_password || 'innovate@vayu2026',
-      zone: config?.venue_zone || 'Innovation Hall & Ground Floor Labs',
-    },
   };
 }
 
