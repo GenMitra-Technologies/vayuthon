@@ -590,10 +590,14 @@ test('project feedback is controlled from Communications with a field-only updat
   await mockDashboard(page, (route, url) => {
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
     if (url.pathname === '/api/config') return route.fulfill({ json: { success: true, config: { projectFeedbackEnabled: enabled } } });
-    if (url.pathname === '/api/admin/config') {
+    if (url.pathname === '/api/admin/config' && route.request().method() === 'GET') {
+      return route.fulfill({ json: { success: true, config: { wifi_ssid: 'test-network', wifi_password: 'test-password' } } });
+    }
+    if (url.pathname === '/api/admin/config' && route.request().method() === 'PATCH') {
       const update = route.request().postDataJSON();
       writes.push(update);
       enabled = update.project_feedback_enabled;
+      return route.fulfill({ json: { success: true, config: { projectFeedbackEnabled: enabled } } });
     }
     return route.fulfill({ json: { success: true, feedback: [], entries: [] } });
   });
