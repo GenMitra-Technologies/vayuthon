@@ -22,7 +22,6 @@ export default function PartnerOnboardingForm() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<any | null>(null);
-  const [copyStatus, setCopyStatus] = useState<string | null>(null);
 
   const apiBase = resolveApiBase();
 
@@ -45,7 +44,7 @@ export default function PartnerOnboardingForm() {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [apiBase, collegeSearch, selectedCollege]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -102,17 +101,6 @@ export default function PartnerOnboardingForm() {
       setErrorMsg('Network error. Please check your connection and try again.');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const copyToClipboard = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyStatus(`${label} copied to clipboard.`);
-      setTimeout(() => setCopyStatus(null), 2500);
-    } catch {
-      setCopyStatus(`Could not copy ${label.toLowerCase()}. Select and copy the draft text instead.`);
-      setTimeout(() => setCopyStatus(null), 5000);
     }
   };
 
