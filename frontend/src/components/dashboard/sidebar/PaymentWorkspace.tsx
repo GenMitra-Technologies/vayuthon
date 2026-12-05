@@ -62,6 +62,34 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
     setCheckingStatus(true);
     setMessage(null);
     try {
+      // Reuse the server reconciliation performed by Continue payment: it
+      // checks Cashfree directly and records a completed payment before the
+      // dashboard reloads the squad state. Do not open checkout from this
+      // status-only action.
+      if (payment?.orderId && ['created', 'processing'].includes(payment.status)) {
+        const token = localStorage.getItem('vayuthon_token');
+        if (!token) throw new Error('Your session has expired. Please sign in again.');
+        const response = await fetch(`${apiBase}/api/squad/payment/retry`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await response.json();
+        if (response.status === 409) {
+          const refreshed = await onPaymentUpdated();
+          if (refreshed === 'confirmed') {
+            setMessage({ type: 'success', text: 'Your team registration is confirmed.' });
+            return;
+          }
+          throw new Error(data.error || 'Unable to reconcile this payment.');
+        }
+        if (!response.ok || !data.success) throw new Error(data.error || 'Unable to reconcile this payment.');
+        if (data.status === 'confirmed') {
+          await onPaymentUpdated();
+          setMessage({ type: 'success', text: 'Your team registration is confirmed.' });
+          return;
+        }
+      }
+
       const status = await onPaymentUpdated();
       setMessage(status === 'confirmed'
         ? { type: 'success', text: 'Your team registration is confirmed.' }
