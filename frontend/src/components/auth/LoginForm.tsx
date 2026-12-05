@@ -6,7 +6,7 @@ interface LoginFormProps {
   password: string;
   setPassword: (val: string) => void;
   loading: boolean;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (e: React.SubmitEvent) => void;
   onForgotPassword?: () => void;
 }
 

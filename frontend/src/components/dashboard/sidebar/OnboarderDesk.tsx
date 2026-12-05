@@ -88,7 +88,7 @@ export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
     );
   }
 
-  const createCaptain = async (event: React.FormEvent) => {
+  const createCaptain = async (event: React.SubmitEvent) => {
     event.preventDefault(); setSubmitting(true); setError(null); setNotice(null);
     try {
       const response = await fetch(`${apiBase}/api/onboarder/captains`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(captain) });

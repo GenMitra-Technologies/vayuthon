@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 interface NetworkWorkspaceProps {
   apiBase?: string;
   token?: string | null;
@@ -19,16 +19,15 @@ export default function NetworkWorkspace({ apiBase = '', token, tableNumber }: N
     const controller = new AbortController();
     setConfigWifi(null);
     setNetworkError('');
-    fetch(`${apiBase}/api/content/network-config`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
-      signal: controller.signal,
-    })
-      .then((res) => {
-        if (!res.ok) return res.json().then((data) => { throw new Error(data.error || 'Unable to load network settings.'); });
-        return res.json();
-      })
-      .then((data) => {
+    const loadNetworkConfig = async () => {
+      try {
+        const res = await fetch(`${apiBase}/api/content/network-config`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Unable to load network settings.');
         if (!data.success || !data.network || typeof data.network.ssid !== 'string' || typeof data.network.password !== 'string') {
           throw new Error('Campus network details are temporarily unavailable. Please try again.');
         }
@@ -37,10 +36,11 @@ export default function NetworkWorkspace({ apiBase = '', token, tableNumber }: N
           password: data.network.password,
           zone: typeof data.network.zone === 'string' ? data.network.zone : '',
         });
-      })
-      .catch((error) => {
+      } catch (error) {
         if (!controller.signal.aborted) setNetworkError(error instanceof Error ? error.message : 'Unable to load network settings.');
-      });
+      }
+    };
+    void loadNetworkConfig();
     return () => controller.abort();
   }, [apiBase, token]);
 

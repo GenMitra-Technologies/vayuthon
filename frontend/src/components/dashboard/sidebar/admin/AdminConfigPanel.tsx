@@ -178,7 +178,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
     }
   };
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setSaving(true);
     setMsg(null);

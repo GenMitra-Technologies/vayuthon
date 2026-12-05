@@ -1,5 +1,3 @@
-import React from 'react';
-
 interface StaffOverviewProps {
   eyebrow: string;
   title: string;

@@ -16,10 +16,6 @@ interface Step3ReviewProps {
   participants: Participant[];
   preferredProvider: PaymentProvider;
   setPreferredProvider: (val: PaymentProvider) => void;
-  consent: boolean;
-  setConsent: (val: boolean) => void;
-  consents: ConsentChoices;
-  setConsents: (val: ConsentChoices) => void;
   loading: boolean;
   onSubmit: (choices?: ConsentChoices) => void;
   onBack: () => void;
@@ -40,10 +36,6 @@ export default function Step3Review({
   participants,
   preferredProvider,
   setPreferredProvider,
-  consent,
-  setConsent,
-  consents,
-  setConsents,
   loading,
   onSubmit,
   onBack,

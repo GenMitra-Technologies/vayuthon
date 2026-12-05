@@ -7,7 +7,7 @@ export default function VisitorDesk({ apiBase, token }: { apiBase: string; token
   const [submitting, setSubmitting] = useState(false);
   const [payment, setPayment] = useState({ registrationEnabled: true, required: false, fee: 0, mode: 'both' });
   useEffect(() => { fetch(`${apiBase}/api/config`).then((response) => response.json()).then((data) => setPayment({ registrationEnabled: data.config?.visitorRegistrationEnabled !== false, required: Boolean(data.config?.visitorPaymentRequired), fee: Number(data.config?.visitorFee || 0), mode: data.config?.visitorPaymentMode || 'both' })).catch(() => {}); }, [apiBase]);
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: React.SubmitEvent) => {
     event.preventDefault(); setMessage('');
     const name = validateFullName(form.fullName, 'Visitor name'); if (!name.valid) { setMessage(name.error || 'Enter a visitor name.'); return; }
     if (form.phone) { const phone = validateIndianPhone(form.phone, 'Phone number'); if (!phone.valid) { setMessage(phone.error || 'Enter a valid phone number.'); return; } }

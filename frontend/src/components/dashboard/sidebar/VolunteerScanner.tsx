@@ -1,7 +1,7 @@
 import QrCameraFrame from '../QrCameraFrame';
 import { resolveApiBase } from '../../../utils/api-base';
 import "../../privacy/privacy.css";
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQrCamera } from '../useQrCamera';
 
 interface VolunteerScannerProps {

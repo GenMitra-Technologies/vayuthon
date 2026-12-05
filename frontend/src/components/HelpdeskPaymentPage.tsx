@@ -1,5 +1,5 @@
 import { resolveApiBase } from '../utils/api-base';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { openRazorpayCheckout } from '../utils/razorpay';
 import { getCashfreeMode, loadCashfreeCheckout } from '../utils/cashfree';
 

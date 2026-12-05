@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import AdminPaymentConfigPanel from './AdminPaymentConfigPanel';
 
 type PaymentTab = 'portal' | 'squad' | 'visitors';

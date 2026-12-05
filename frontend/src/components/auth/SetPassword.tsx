@@ -55,7 +55,7 @@ export default function SetPassword({ ambassador = false }: { ambassador?: boole
     return valid;
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: React.SubmitEvent) => {
     event.preventDefault();
     setError('');
     if (!tokenHash || !validate()) return;

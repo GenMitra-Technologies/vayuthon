@@ -1,5 +1,5 @@
 import DashboardLoader from '../DashboardLoader';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 type Overview = {
   squads: { total: number; confirmed: number; pending: number };

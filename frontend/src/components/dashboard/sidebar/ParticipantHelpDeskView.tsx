@@ -8,7 +8,7 @@ interface ParticipantHelpDeskViewProps {
   user: AuthUser | null;
 }
 
-export default function ParticipantHelpDeskView({ apiBase, team, user }: ParticipantHelpDeskViewProps) {
+export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHelpDeskViewProps) {
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -44,7 +44,7 @@ export default function ParticipantHelpDeskView({ apiBase, team, user }: Partici
     return () => clearInterval(interval);
   }, [apiBase]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
     const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
     if (!token) return;

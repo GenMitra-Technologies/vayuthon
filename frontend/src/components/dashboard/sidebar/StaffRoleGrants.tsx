@@ -1,6 +1,6 @@
 import DashboardLoader from '../DashboardLoader';
 import ActionDialog from '../ActionDialog';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { ADDITIONAL_ROLES, type AdditionalRole } from '../../../../../shared/staff-roles';
 import { resolveApiBase } from '../../../utils/api-base';
 
@@ -55,7 +55,7 @@ export default function StaffRoleGrants({ token, target, onClose }: {
     return () => controller.abort();
   }, [target, loadAccount]);
 
-  const findAccount = async (event: FormEvent<HTMLFormElement>) => {
+  const findAccount = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true);
     setAccount(null);

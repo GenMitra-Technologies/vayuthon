@@ -1,6 +1,6 @@
 import DashboardLoader from '../DashboardLoader';
-import React, { useState, useEffect } from 'react';
-import type { AuthUser, TeamData } from '../types';
+import { useState, useEffect } from 'react';
+import type { AuthUser } from '../types';
 
 interface JudgeDeliberationViewProps {
   user: AuthUser | null;
@@ -8,7 +8,7 @@ interface JudgeDeliberationViewProps {
   token?: string | null;
 }
 
-export default function JudgeDeliberationView({ user, apiBase, token }: JudgeDeliberationViewProps) {
+export default function JudgeDeliberationView({ apiBase, token }: JudgeDeliberationViewProps) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<any | null>(null);
   const [selectedSquadId, setSelectedSquadId] = useState<string>('');

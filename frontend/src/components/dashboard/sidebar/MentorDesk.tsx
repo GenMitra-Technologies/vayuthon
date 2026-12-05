@@ -1,6 +1,6 @@
 import DashboardLoader from '../DashboardLoader';
 import { resolveApiBase } from '../../../utils/api-base';
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { MentorTeam } from '../types';
 
 type MentorView = 'roster' | 'tickets';
@@ -21,7 +21,7 @@ function formatRequestAge(createdAt: string) {
   return hours < 24 ? `${hours} hr ago` : `${Math.floor(hours / 24)} days ago`;
 }
 
-export default function MentorDesk({ teams, loading, userId, activeView, onViewChange }: MentorDeskProps) {
+export default function MentorDesk({ teams, userId, activeView, onViewChange }: MentorDeskProps) {
   const [localView, setLocalView] = useState<MentorView>(activeView);
   const activeTab = onViewChange ? activeView : localView;
   const setActiveTab = onViewChange || setLocalView;

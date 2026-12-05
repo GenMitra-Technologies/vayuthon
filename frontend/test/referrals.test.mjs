@@ -7,9 +7,6 @@ import { fileURLToPath } from 'node:url';
 import {
   VAYUTHON_REF_KEY,
   REF_COOKIE_MAX_AGE_SECONDS,
-  EVENT_NAME,
-  EVENT_DATES,
-  REGISTRATION_PRICE_TEXT,
   buildReferralLink,
   buildWhatsAppShareMessage,
   buildWhatsAppShareUrl,

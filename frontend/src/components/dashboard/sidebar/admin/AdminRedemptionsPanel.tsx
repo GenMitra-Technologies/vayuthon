@@ -119,7 +119,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
     }
   };
 
-  const handleAddItem = (e: React.FormEvent) => {
+  const handleAddItem = (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!newKey.trim() || !newLabel.trim()) return;
 

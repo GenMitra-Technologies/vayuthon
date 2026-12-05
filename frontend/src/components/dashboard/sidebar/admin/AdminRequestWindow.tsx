@@ -1,6 +1,6 @@
 import DashboardLoader from '../../DashboardLoader';
 import { workflowEmailSettings } from '../../../../../../shared/workflow-email-settings';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import ActionDialog from '../../ActionDialog';
 import { toIstDateTimeLocal } from './ist-date-time';
 
@@ -72,7 +72,7 @@ function AdminRequestWindowDialog({ apiBase, token, kind, onClose }: Props & { o
 
   const emailUpdates = Object.entries(emails).filter(([key, value]) => value !== saved?.emails[key]);
 
-  async function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!saved || saving) return;
     setSaving(true);

@@ -54,7 +54,7 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
       .catch(() => undefined);
     return () => { active = false; };
   }, [apiBase, token]);
-  const search = async (event?: React.FormEvent) => {
+  const search = async (event?: React.SubmitEvent) => {
     event?.preventDefault();
     if (query.trim().length < 2) { setMessage('Enter a squad name, squad ID, lead email, or phone number.'); return; }
     setBusy(true); setMessage(''); setPaymentUrl(''); setPaymentRecipientNumber(''); setPaymentAmount(null); setPaymentExpiresAt('');

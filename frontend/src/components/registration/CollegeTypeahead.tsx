@@ -225,7 +225,7 @@ export default function CollegeTypeahead({
     setIsOpen(false);
   };
 
-  const handleSubmitUnlisted = async (e?: React.FormEvent | React.MouseEvent) => {
+  const handleSubmitUnlisted = async (e?: React.SubmitEvent | React.MouseEvent) => {
     if (e && 'preventDefault' in e) e.preventDefault();
     const trimmed = unlistedName.trim();
     if (!trimmed) {

@@ -1972,7 +1972,7 @@ import Layout from '../layouts/Layout.astro';
 
     // Handle clicks on tier picker cards to toggle radio
     tierCards.forEach((card) => {
-      card.addEventListener('click', (e) => {
+      card.addEventListener('click', () => {
         const radio = card.querySelector<HTMLInputElement>('input[type="radio"]');
         if (radio && !radio.checked) {
           radio.checked = true;

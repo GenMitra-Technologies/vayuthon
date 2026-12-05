@@ -1,5 +1,3 @@
-import React from 'react';
-
 interface StepTrackerProps {
   currentStep: 1 | 2 | 3;
   participantsCount: number;

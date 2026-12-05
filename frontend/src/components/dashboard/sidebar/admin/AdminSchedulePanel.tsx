@@ -35,7 +35,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
   const [description, setDescription] = useState('');
   const [badgeText, setBadgeText] = useState('MILESTONE');
   const [badgeColor, setBadgeColor] = useState('indigo');
-  const [displayOrder, setDisplayOrder] = useState(10);
+  const [displayOrder] = useState(10);
 
   const authToken = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
@@ -60,7 +60,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
     }
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleCreate = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!title || !timeSlot) {
       setMsg({ type: 'error', text: 'Title and Time Slot are required.' });

@@ -12,7 +12,6 @@ interface DashboardSidebarProps {
   activeTab?: DashboardTab;
   setActiveSection?: (section: DashboardSection) => void;
   setActiveTab?: (tab: DashboardTab) => void;
-  judgeCount: number;
   deliberationActive?: boolean;
   projectReportNavigation?: boolean;
   mentorCount?: number;
@@ -34,16 +33,11 @@ export default function DashboardSidebar({
   activeTab,
   setActiveSection,
   setActiveTab,
-  judgeCount,
   deliberationActive = false,
   projectReportNavigation = false,
-  mentorCount = 0,
-  volunteerCount = 0,
   onLogout,
   adminSubView,
   setAdminSubView,
-  adminRegistrationCount = 0,
-  adminUserCount = 0,
   coordinatorCapabilities,
 }: DashboardSidebarProps) {
   const selectedSection = activeSection || activeTab || 'squad';

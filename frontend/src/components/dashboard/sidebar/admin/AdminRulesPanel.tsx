@@ -30,7 +30,7 @@ export default function AdminRulesPanel({ apiBase, token }: AdminRulesPanelProps
   const [category, setCategory] = useState<'eligibility' | 'code_policy' | 'evaluation' | 'conduct' | 'general'>('general');
   const [accentColor, setAccentColor] = useState('indigo');
   const [bulletsText, setBulletsText] = useState('Rule bullet 1\nRule bullet 2');
-  const [displayOrder, setDisplayOrder] = useState(5);
+  const [displayOrder] = useState(5);
 
   const authToken = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
@@ -55,7 +55,7 @@ export default function AdminRulesPanel({ apiBase, token }: AdminRulesPanelProps
     }
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleCreate = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!sectionTitle) {
       setMsg({ type: 'error', text: 'Section title is required.' });

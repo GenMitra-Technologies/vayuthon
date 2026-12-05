@@ -58,7 +58,7 @@ export default function AdminCouponsPanel({ apiBase, token }: { apiBase: string;
 
   const update = (key: keyof typeof emptyForm, value: string) => setForm((current) => ({ ...current, [key]: value }));
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: React.SubmitEvent) => {
     event.preventDefault();
     if (saving) return;
     setSaving(true);

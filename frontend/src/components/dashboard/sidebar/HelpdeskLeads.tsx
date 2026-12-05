@@ -46,7 +46,7 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
     setNote('');
   }, [selectedId, leads]);
 
-  const save = async (event: React.FormEvent) => {
+  const save = async (event: React.SubmitEvent) => {
     event.preventDefault();
     if (!selected) return;
     setBusy(true); setMessage('');

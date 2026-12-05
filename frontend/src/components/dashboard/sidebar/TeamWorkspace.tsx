@@ -12,7 +12,6 @@ import {
   validateFullName,
   validateEmail,
   validateIndianPhone,
-  validateGraduationYear,
   sanitizePhone,
 } from '../../../utils/validations';
 
@@ -32,7 +31,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState('');
 
-  async function renameTeam(event: React.FormEvent<HTMLFormElement>) {
+  async function renameTeam(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (teamNameDraft === null || renaming) return;
     const name = teamNameDraft.trim();
@@ -195,7 +194,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
     setErrorMsg('');
   };
 
-  const handleSaveEdit = async (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!editingMember) return;
     setErrorMsg('');
@@ -251,7 +250,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
     }
   };
 
-  const handleAddMember = async (e: React.FormEvent) => {
+  const handleAddMember = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');

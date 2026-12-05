@@ -76,7 +76,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
   const [pipelineFilter, setPipelineFilter] = useState<'all' | 'interested' | 'onboarding' | 'partner' | 'declined'>('all');
   const [pipelineSearch, setPipelineSearch] = useState('');
   const [updatingPartnerStatusId, setUpdatingPartnerStatusId] = useState<string | null>(null);
-  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [, setActionLoadingId] = useState<string | null>(null);
   const [collegePage, setCollegePage] = useState(1);
   const [pipelinePage, setPipelinePage] = useState(1);
   const [analyticsPage, setAnalyticsPage] = useState(1);
@@ -137,9 +137,6 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
 
   // Registrations state
   const [participants, setParticipants] = useState<any[]>([]);
-  const [participantFilter, setParticipantFilter] = useState<'all' | 'unverified' | 'verified' | 'revoked'>('all');
-  const [revokingParticipant, setRevokingParticipant] = useState<any | null>(null);
-  const [revokeReason, setRevokeReason] = useState('');
 
   // Modals & form state
   const [editingCollege, setEditingCollege] = useState<College | null>(null);
@@ -148,9 +145,6 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
   const [showMergeModal, setShowMergeModal] = useState(false);
   const [csvText, setCsvText] = useState('');
   const [showImportModal, setShowImportModal] = useState(false);
-  const [backfillReport, setBackfillReport] = useState<any | null>(null);
-  const [weeklySocialScope, setWeeklySocialScope] = useState('overall');
-  const [socialPostData, setSocialPostData] = useState<any | null>(null);
 
   const authHeaders = {
     'Content-Type': 'application/json',
@@ -455,7 +449,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
     }
   };
 
-  const handleMergeColleges = async (e: React.FormEvent) => {
+  const handleMergeColleges = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!mergingSourceId || !mergingTargetId) {
       setStatusMsg({ type: 'error', text: 'Select both duplicate source and target keeper colleges.' });
@@ -490,7 +484,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
     }
   };
 
-  const handleImportColleges = async (e: React.FormEvent) => {
+  const handleImportColleges = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!csvText.trim()) {
       setStatusMsg({ type: 'error', text: 'Paste CSV content to import.' });
@@ -519,7 +513,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
     }
   };
 
-  const handleSaveCollegeEdit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSaveCollegeEdit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editingCollege) return;
     const milestoneTarget = Number(new FormData(e.currentTarget).get('milestoneTarget'));
@@ -579,7 +573,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
     }
   };
 
-  const handleAssignAward = async (e: React.FormEvent) => {
+  const handleAssignAward = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!selectedAwardCatId || !selectedAwardCollegeId) {
       setStatusMsg({ type: 'error', text: 'Select both award category and college' });
@@ -626,7 +620,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
     }
   };
 
-  const handleSaveConfig = async (e: React.FormEvent) => {
+  const handleSaveConfig = async (e: React.SubmitEvent) => {
     e.preventDefault();
     try {
       const res = await fetch(`${apiBase}/api/admin/leaderboard/config`, {
@@ -646,7 +640,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
     }
   };
 
-  const handleSaveHelpdesk = async (e: React.FormEvent) => {
+  const handleSaveHelpdesk = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!contactsLoaded || savingContacts) return;
     setSavingContacts(true);

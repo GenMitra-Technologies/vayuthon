@@ -73,7 +73,7 @@ export default function SquadComplaintsView({ team, apiBase, token }: SquadCompl
     }
   }, [apiBase, token]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setError('');
     setSuccess('');

@@ -1,5 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { feedbackCsvCell } from "../../../../utils/feedback-csv";
 import "../../../../styles/event-feedback.css";
 

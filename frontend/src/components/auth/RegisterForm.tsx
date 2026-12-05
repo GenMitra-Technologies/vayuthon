@@ -14,10 +14,9 @@ interface RegisterFormProps {
   setPhone: (val: string) => void;
   role: 'participant' | 'captain';
   setRole: (val: 'participant' | 'captain') => void;
-  consents: ConsentChoices;
   setConsents: (val: ConsentChoices) => void;
   loading: boolean;
-  onSubmit: (e: React.FormEvent, choices?: ConsentChoices) => void;
+  onSubmit: (e: React.SubmitEvent, choices?: ConsentChoices) => void;
 }
 
 export default function RegisterForm({
@@ -31,7 +30,6 @@ export default function RegisterForm({
   setPhone,
   role,
   setRole,
-  consents,
   setConsents,
   loading,
   onSubmit,
@@ -125,7 +123,7 @@ export default function RegisterForm({
         </div>
       </div>
 
-      {modalOpen && <ConsentModal variant="adult_captain" onCancel={() => setModalOpen(false)} onAgree={({ optionalOpportunities }) => { setModalOpen(false); const choices={ event_processing:true, college_sharing:true, event_media:true, age_18_declaration:true, career_opportunities:optionalOpportunities, study_abroad_partners:optionalOpportunities }; setConsents(choices); onSubmit({ preventDefault() {} } as React.FormEvent, choices); }} />}
+      {modalOpen && <ConsentModal variant="adult_captain" onCancel={() => setModalOpen(false)} onAgree={({ optionalOpportunities }) => { setModalOpen(false); const choices={ event_processing:true, college_sharing:true, event_media:true, age_18_declaration:true, career_opportunities:optionalOpportunities, study_abroad_partners:optionalOpportunities }; setConsents(choices); onSubmit({ preventDefault() {} } as React.SubmitEvent, choices); }} />}
 
       <button
         type="submit"

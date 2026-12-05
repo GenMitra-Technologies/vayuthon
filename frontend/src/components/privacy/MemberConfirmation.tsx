@@ -1,5 +1,5 @@
 import { resolveApiBase } from '../../utils/api-base';
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import ConsentModal from "./ConsentModal";
 import "./privacy.css";
 export default function MemberConfirmation() {

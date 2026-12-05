@@ -99,7 +99,7 @@ export default function AdminSquadRoster({
     if (linkedSquadId) window.location.hash = `admin/${activeSubView}`;
   };
 
-  const handleStaffAssignment = async (event: React.FormEvent, teamId: string) => {
+  const handleStaffAssignment = async (event: React.SubmitEvent, teamId: string) => {
     event.preventDefault();
     if (!token) return;
     setAssigningTeamId(teamId);

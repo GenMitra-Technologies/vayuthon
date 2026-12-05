@@ -315,7 +315,7 @@ export default function ProfileWorkspace({
     setCustomDomainInput('');
   };
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (isSystemToken) return;
     setSaving(true);

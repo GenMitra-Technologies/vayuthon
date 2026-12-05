@@ -28,7 +28,6 @@ interface SquadPresentationViewProps {
 
 export default function SquadPresentationView({
   user,
-  team,
   apiBase,
   token,
 }: SquadPresentationViewProps) {
@@ -135,7 +134,7 @@ export default function SquadPresentationView({
     setScores((prev) => ({ ...prev, [key]: val }));
   };
 
-  const handleSubmitBallot = async (e: React.FormEvent) => {
+  const handleSubmitBallot = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setMsg(null);

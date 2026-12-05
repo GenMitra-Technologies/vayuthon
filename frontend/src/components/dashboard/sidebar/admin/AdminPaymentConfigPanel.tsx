@@ -57,7 +57,7 @@ export default function AdminPaymentConfigPanel({ apiBase, token, section }: { a
     load();
   }, [apiBase, token]);
 
-  const save = async (event: React.FormEvent) => {
+  const save = async (event: React.SubmitEvent) => {
     event.preventDefault(); setMessage(null);
     if (section === 'visitors' && (!Number.isFinite(visitorFee) || visitorFee < 0)) { setMessage({ type: 'error', text: 'Fees must be valid, non-negative amounts.' }); return; }
     if (section === 'portal' && publicCheckoutEnabled && publicGateways.length === 0) { setMessage({ type: 'error', text: 'Select Razorpay or Cashfree before enabling public checkout.' }); return; }

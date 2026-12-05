@@ -15,7 +15,7 @@ export default function VisitorVerificationDesk({ apiBase, token }: { apiBase: s
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [visitor, setVisitor] = useState<VerifiedVisitor | null>(null);
 
-  const verify = async (event: React.FormEvent) => {
+  const verify = async (event: React.SubmitEvent) => {
     event.preventDefault();
     const suffix = visitorNumber.replace(/\D/g, '');
     if (!suffix) {

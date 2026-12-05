@@ -59,7 +59,7 @@ function PrizeDisplaySettings({ apiBase, token }: { apiBase: string; token: stri
     return () => controller.abort();
   }, [load]);
 
-  const save = async (event: React.FormEvent<HTMLFormElement>) => {
+  const save = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = text.trim();
     if (!token || saving || savedText === null || !value || value === savedText) return;
@@ -185,7 +185,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
     setMsg(null);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (saving) return;
     setFormError('');

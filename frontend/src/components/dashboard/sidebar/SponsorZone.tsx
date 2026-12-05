@@ -1,4 +1,4 @@
-import React, { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import ModalPortal from '../ModalPortal';
 
 interface Sponsor { id: string; name: string; tier: string; category?: string; subtitle?: string; logo_url?: string | null; website_url?: string | null; display_order?: number; is_featured?: boolean; featured_message?: string; banner_url?: string | null; offer_url?: string | null; offer_label?: string | null; offer_description?: string | null; offer_instructions?: string | null; benefit_claim_url?: string | null; }

@@ -1,5 +1,5 @@
 import { resolveApiBase } from '../../utils/api-base';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { RegistrationSuccessData } from './types';
 import { buildWhatsAppShareUrl, buildReferralLink } from '../../../../shared/referrals';
 import { siteUrl } from '../../data/site';

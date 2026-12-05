@@ -53,7 +53,7 @@ interface ProjectDeliverablesProps {
   documentationUrl: string;
   setDocumentationUrl: (value: string) => void;
   submittingDocumentation: boolean;
-  onSubmitDocumentation: (e: React.FormEvent) => void;
+  onSubmitDocumentation: (e: React.SubmitEvent) => void;
   onGoToSquadHub: () => void;
   onGoToRegister: () => void;
   subTitle: string;
@@ -66,7 +66,7 @@ interface ProjectDeliverablesProps {
   setSubTechStack: (val: string) => void;
   submittingProject: boolean;
   projectSubmissionNotice: { type: 'success' | 'error'; text: string } | null;
-  onSubmitProject: (e: React.FormEvent) => void;
+  onSubmitProject: (e: React.SubmitEvent) => void;
   onSaveProjectDetails: (details: ProjectDetails) => Promise<void>;
 }
 
@@ -147,7 +147,7 @@ export default function ProjectDeliverables({
   const [detailsError, setDetailsError] = useState('');
   const [detailsSaved, setDetailsSaved] = useState(false);
 
-  async function saveProjectDetails(event: React.FormEvent<HTMLFormElement>) {
+  async function saveProjectDetails(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft || savingDetails) return;
     const details = { ...draft, problemStatementTitle: draft.problemStatementTitle.trim() };

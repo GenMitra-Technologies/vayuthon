@@ -10,8 +10,6 @@ import {
   validateTeamName,
   validateProblemTitle,
   validateSquadRoster,
-  INDIAN_PHONE_REGEX,
-  EMAIL_REGEX,
 } from '../src/utils/validations.ts';
 
 describe('VAYUTHON Reusable Form Validations', () => {

@@ -1,5 +1,5 @@
 import { resolveApiBase } from '../../utils/api-base';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 
 export default function PublicAwardsView() {
   const [categories, setCategories] = useState<any[]>([]);

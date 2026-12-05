@@ -2,7 +2,7 @@ import CollegePageHeader from './CollegePageHeader';
 import { resolveApiBase } from '../../utils/api-base';
 import CollegePagination from './CollegePagination';
 import './spotlight.css';
-import React, { useState, useEffect, useMemo, useRef, Component, type ReactNode } from 'react';
+import { useState, useEffect, useRef, Component, type ReactNode } from 'react';
 
 export interface LeaderboardRow {
   rank: number;
@@ -101,10 +101,10 @@ function LeaderboardViewContent() {
   const [loadError, setLoadError] = useState('');
   const rankingsRequest = useRef<AbortController | null>(null);
   const [isFrozen, setIsFrozen] = useState(false);
-  const [frozenAt, setFrozenAt] = useState<string | null>(null);
+  const [, setFrozenAt] = useState<string | null>(null);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [activeCollegeDetail, setActiveCollegeDetail] = useState<CollegeDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [, setDetailLoading] = useState(false);
   const [copiedCollegeId, setCopiedCollegeId] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
 

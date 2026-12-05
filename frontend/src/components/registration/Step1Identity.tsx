@@ -1,4 +1,3 @@
-import React from 'react';
 import type { SolutionMedium } from './types';
 
 interface Step1IdentityProps {

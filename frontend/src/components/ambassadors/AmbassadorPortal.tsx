@@ -1,6 +1,6 @@
 import DashboardLoader from '../dashboard/DashboardLoader';
 import { resolveApiBase } from '../../utils/api-base';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 
 interface LeaderboardItem {
   rank: number;

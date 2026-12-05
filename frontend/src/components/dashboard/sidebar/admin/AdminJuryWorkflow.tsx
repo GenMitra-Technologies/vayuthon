@@ -1,5 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import "../../../../styles/jury-workflow.css";
 
 type Round = {

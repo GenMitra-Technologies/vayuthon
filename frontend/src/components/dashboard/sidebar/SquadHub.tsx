@@ -1,5 +1,5 @@
 import TeamJoin from './TeamJoin';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { TeamData, AuthUser, DashboardTab } from '../types';
 import SponsorZone from './SponsorZone';

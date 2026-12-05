@@ -1,6 +1,6 @@
 import ActionDialog from '../ActionDialog';
 import ConfirmActionDialog from '../ConfirmActionDialog';
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TeamData, TeamParticipant } from "../types";
 
 export default function MemberActions({

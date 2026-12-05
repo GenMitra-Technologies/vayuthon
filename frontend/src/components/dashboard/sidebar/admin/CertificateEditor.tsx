@@ -303,9 +303,10 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     const pad = includeCropMarks ? 40 : includeBleed ? 12 : 0;
     const pageWidthMm = ((1200 + pad * 2) * 297 / 1200).toFixed(2);
     const pageHeightMm = ((850 + pad * 2) * 210 / 850).toFixed(2);
-    popup.document.open();
-    popup.document.write(`<!doctype html><html><head><title>VAYUTHON ${activeRole} certificate</title><style>@page{size:${pageWidthMm}mm ${pageHeightMm}mm;margin:0}html,body{width:100%;height:100%;margin:0}svg{display:block;width:100%;height:100%}</style></head><body>${createPrintSvg()}<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250))<\/script></body></html>`);
-    popup.document.close();
+    popup.document.title = `VAYUTHON ${activeRole} certificate`;
+    popup.document.head.innerHTML = `<style>@page{size:${pageWidthMm}mm ${pageHeightMm}mm;margin:0}html,body{width:100%;height:100%;margin:0}svg{display:block;width:100%;height:100%}</style>`;
+    popup.document.body.innerHTML = createPrintSvg();
+    popup.setTimeout(() => popup.print(), 250);
   };
   const textBox = (item: CertificateTemplate['elements'][number]) => {
     const sample = (item.text || '').replace(/\{\{\s*(name|award|track|squad|id|date|edition|verifyUrl)\s*\}\}/gi, (_token, field: string) => ({ name: 'Aarav Kumar', award: 'Official Participant & Solution Builder', track: 'Open Innovation', squad: 'The Builders', id: 'VAYU-2026-DEMO', date: '19 December 2026', edition: '2026', verifyUrl: 'https://vayuthon.in/verify?id=VAYU-2026-DEMO' } as Record<string, string>)[field.toLowerCase()] || '');

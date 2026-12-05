@@ -1,5 +1,5 @@
 import DashboardLoader from '../dashboard/DashboardLoader';
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import ConsentFields from "./ConsentFields";
 import { allChoices, type ConsentChoices } from "../../../../shared/consent";
 export default function MyPrivacy({

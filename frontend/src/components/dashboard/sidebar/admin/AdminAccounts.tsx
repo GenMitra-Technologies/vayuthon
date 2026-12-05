@@ -179,7 +179,7 @@ function AccountDirectory({
     return order(a) - order(b);
   });
 
-  const handleAddStaff = async (event: React.FormEvent) => {
+  const handleAddStaff = async (event: React.SubmitEvent) => {
     event.preventDefault();
     if (addingStaff) return;
     if (!token) {
@@ -206,7 +206,7 @@ function AccountDirectory({
     }
   };
 
-  const saveRole = async (event: React.FormEvent) => {
+  const saveRole = async (event: React.SubmitEvent) => {
     event.preventDefault();
     if (!roleDialogUser || savingRole || roleDialogSelection === roleDialogUser.role) return;
     setDialogError('');

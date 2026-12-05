@@ -1,6 +1,6 @@
 import DashboardLoader from '../DashboardLoader';
 import { resolveApiBase } from '../../../utils/api-base';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 
 interface CheckInPassProps {

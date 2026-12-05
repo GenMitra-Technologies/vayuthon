@@ -16,7 +16,7 @@ export default function CoordinatorDesk({ apiBase, token, view }: { apiBase: str
   const load = async () => { try { setError(''); const response = await fetch(`${apiBase}/api/coordinator/${endpoint}`, { headers: { Authorization: `Bearer ${token}` } }); const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.error || 'Unable to load operations.'); setData(result); } catch (err: any) { setError(err.message || 'Unable to load operations.'); } };
   useEffect(() => { load(); }, [apiBase, token, endpoint]);
   const updateTask = async (id: string, status: string) => { setSaving(id); try { const response = await fetch(`${apiBase}/api/coordinator/assignments/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ status }) }); const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.error); await load(); } catch (err: any) { setError(err.message || 'Unable to update task.'); } finally { setSaving(null); } };
-  const reportIncident = async (event: React.FormEvent<HTMLFormElement>) => {
+  const reportIncident = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving === 'incident') return;
     setSaving('incident');

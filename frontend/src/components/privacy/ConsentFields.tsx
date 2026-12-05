@@ -1,4 +1,3 @@
-import React from "react";
 import {
   PURPOSES,
   CONSENT_LABELS,

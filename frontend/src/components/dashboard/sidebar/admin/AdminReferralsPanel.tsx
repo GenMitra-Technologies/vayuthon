@@ -175,7 +175,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
     }
   };
 
-  const handleSaveConfig = async (e: React.FormEvent) => {
+  const handleSaveConfig = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setSavingConfig(true);
     setMsg(null);

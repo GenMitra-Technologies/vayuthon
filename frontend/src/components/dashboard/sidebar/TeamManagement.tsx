@@ -1,5 +1,5 @@
 import ConfirmActionDialog from '../ConfirmActionDialog';
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { AuthUser, TeamData } from "../types";
 type Change = {
   id: string;

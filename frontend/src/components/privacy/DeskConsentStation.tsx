@@ -5,7 +5,7 @@ import QrCameraFrame from '../dashboard/QrCameraFrame';
 import ModalPortal from '../dashboard/ModalPortal';
 import { useQrCamera } from '../dashboard/useQrCamera';
 import { resolveApiBase } from '../../utils/api-base';
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import ConsentFields from "./ConsentFields";
 import { allChoices, type ConsentChoices } from "../../../../shared/consent";
 import "./privacy.css";

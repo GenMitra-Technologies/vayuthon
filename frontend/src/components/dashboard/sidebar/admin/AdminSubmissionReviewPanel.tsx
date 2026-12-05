@@ -114,7 +114,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
     });
   }, [squads, filter, search]);
 
-  const saveDeadline = async (event: React.FormEvent) => {
+  const saveDeadline = async (event: React.SubmitEvent) => {
     event.preventDefault();
     if (startAt && deadline && new Date(startAt).getTime() >= new Date(deadline).getTime()) {
       setNotice({ type: 'error', text: 'The end time must be later than the start time.' });
@@ -158,7 +158,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
     } finally { setSavingDeadline(false); }
   };
 
-  const saveDocumentationWindow = async (event: React.FormEvent) => {
+  const saveDocumentationWindow = async (event: React.SubmitEvent) => {
     event.preventDefault();
     if (!documentationStartAt || !documentationDeadline) {
       setNotice({ type: 'error', text: 'Set both documentation window start and end times.' });

@@ -1,5 +1,5 @@
 import DashboardLoader from '../DashboardLoader';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 
 import {
   accommodationAcknowledgments, accommodationArrivalWindows, accommodationCheckInDate, accommodationConsentVersion,
@@ -218,7 +218,7 @@ export function SquadAccommodation({ apiBase, token }: Props) {
   const canSubmit = canReview && minors !== '' && (minors === 'no' || guardianPermission)
     && Object.keys(accommodationAcknowledgments).every((key) => acknowledgments[key] === true);
 
-  function reviewConsent(event: FormEvent<HTMLFormElement>) {
+  function reviewConsent(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setReviewAttempted(true);
     if (!canReview) return;
@@ -235,7 +235,7 @@ export function SquadAccommodation({ apiBase, token }: Props) {
     setConsentOpen(false);
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!state?.eligible || !consentOpen || !canSubmit || saving) return;
     setSaving(true);

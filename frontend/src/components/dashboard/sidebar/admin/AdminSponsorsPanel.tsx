@@ -166,7 +166,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: React.SubmitEvent) => {
     event.preventDefault();
     setSaving(true);
     setMessage(null);

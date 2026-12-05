@@ -1,5 +1,5 @@
 import DashboardLoader from '../DashboardLoader';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import type { TeamData, AuthUser } from '../types';
 import { createCertificateSvg } from '../../../utils/certificate-svg';
 import type { CertificateTemplate, CertificateTemplateSet } from '../../../utils/certificate-svg';

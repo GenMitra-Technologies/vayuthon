@@ -64,7 +64,7 @@ export default function AdminAnnouncementsPanel({ apiBase, token, channel, refre
     }
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleCreate = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!hasValidAudience) return;
     if (!message) {

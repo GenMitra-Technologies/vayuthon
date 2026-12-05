@@ -1,6 +1,6 @@
 import AffiliationFields from '../../registration/AffiliationFields';
 import type { ParticipantStatus } from '../../../../../shared/participant-affiliation';
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { AuthUser } from "../types";
 
 type Request = { id: string; name: string; college: string };

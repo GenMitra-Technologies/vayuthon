@@ -75,7 +75,7 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated, inlin
     setStep(next);
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: React.SubmitEvent) => {
     event.preventDefault(); setNotice(null);
     if (!config) { setNotice({ type: 'error', text: 'Registration settings could not be loaded.' }); return; }
     if (members.length < config.minTeamSize || members.length > config.maxTeamSize) { setNotice({ type: 'error', text: `Add between ${config.minTeamSize} and ${config.maxTeamSize} builders.` }); return; }

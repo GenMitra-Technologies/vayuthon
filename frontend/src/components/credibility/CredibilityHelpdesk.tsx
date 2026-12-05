@@ -1,10 +1,9 @@
 import { resolveApiBase } from '../../utils/api-base';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { eventData } from '../../data/event';
 
 export default function CredibilityHelpdesk() {
   const [contacts, setContacts] = useState<any | null>(null);
-  const [loading, setLoading] = useState(true);
 
   const apiBase = resolveApiBase();
 
@@ -16,8 +15,7 @@ export default function CredibilityHelpdesk() {
           setContacts(data.credibility.verified_contacts);
         }
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => {});
   }, []);
 
   const facultyConvener = eventData.contacts.facultyConvener || (contacts?.is_published && contacts?.convenor_name ? {

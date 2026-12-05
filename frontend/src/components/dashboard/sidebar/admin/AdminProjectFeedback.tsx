@@ -1,6 +1,6 @@
 import DashboardLoader from '../../DashboardLoader';
 import { useCallback, useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 
 export default function AdminProjectFeedback({ apiBase, token }: { apiBase: string; token: string }) {
   const [saved, setSaved] = useState<boolean | null>(null);
@@ -34,7 +34,7 @@ export default function AdminProjectFeedback({ apiBase, token }: { apiBase: stri
     return () => controller.abort();
   }, [load]);
 
-  const save = async (event: FormEvent<HTMLFormElement>) => {
+  const save = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!token || saving || saved === null || saved === enabled) return;
     setSaving(true);

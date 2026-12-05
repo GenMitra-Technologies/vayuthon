@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CONDUCT_PRIVACY_NOTICE, CONSENT_MODAL_COPY, LEGAL_SAFETY_NOTICE, NOTICE_VERSION } from "../../../../shared/consent";
 import { createPortal } from "react-dom";
 import "./privacy.css";

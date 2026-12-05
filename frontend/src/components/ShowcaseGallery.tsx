@@ -1,5 +1,5 @@
 import { resolveApiBase } from '../utils/api-base';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 
 interface ShowcaseSquad {
   id: string;

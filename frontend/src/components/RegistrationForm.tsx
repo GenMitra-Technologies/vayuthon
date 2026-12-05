@@ -94,8 +94,7 @@ export default function RegistrationForm({
   const [theme, setTheme] = useState('Open Innovation');
   const [referralCode, setReferralCode] = useState('');
   const [referralValidation, setReferralValidation] = useState<{ status: 'idle' | 'checking' | 'valid' | 'invalid'; name?: string }>({ status: 'idle' });
-  const [consent, setConsent] = useState(false);
-  const [consents, setConsents] = useState<ConsentChoices>({});
+  const [consents] = useState<ConsentChoices>({});
   const [gateways, setGateways] = useState<Array<'razorpay' | 'cashfree'>>(
     propGateways || ['razorpay', 'cashfree']
   );
@@ -679,7 +678,7 @@ export default function RegistrationForm({
     }
   };
 
-  const handleJoinWaitlist = async (e: React.FormEvent) => {
+  const handleJoinWaitlist = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setWaitlistLoading(true);
     setWaitlistMsg(null);
@@ -910,10 +909,6 @@ export default function RegistrationForm({
           participants={participants}
           preferredProvider={preferredProvider}
           setPreferredProvider={setPreferredProvider}
-          consent={consent}
-          setConsent={setConsent}
-          consents={consents}
-          setConsents={setConsents}
           loading={loading}
           onSubmit={handleSubmit}
           onBack={() => setCurrentStep(2)}

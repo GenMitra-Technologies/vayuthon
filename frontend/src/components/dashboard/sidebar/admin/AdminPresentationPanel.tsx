@@ -9,14 +9,6 @@ interface Criterion {
   max: number;
 }
 
-interface PresentationConfig {
-  mode: 'single' | 'multiple';
-  scaleMin: number;
-  scaleMax: number;
-  allowFeedback: boolean;
-  criteria: Criterion[];
-}
-
 interface AdminPresentationPanelProps {
   apiBase: string;
   token?: string | null;
@@ -32,7 +24,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
   // State from server
   const [enabled, setEnabled] = useState(false);
   const [published, setPublished] = useState(false);
-  const [presentingTeamId, setPresentingTeamId] = useState<string | null>(null);
+  const [, setPresentingTeamId] = useState<string | null>(null);
   const [presentingTeam, setPresentingTeam] = useState<any | null>(null);
   const [confirmedTeams, setConfirmedTeams] = useState<any[]>([]);
   const [currentStats, setCurrentStats] = useState<any>({
@@ -58,7 +50,6 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
   const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet'>('stages');
   const [stages, setStages] = useState<any[]>([]);
   const [masterSheet, setMasterSheet] = useState<any[]>([]);
-  const [loadingStages, setLoadingStages] = useState(false);
   const [newStageName, setNewStageName] = useState('');
   const [newVenueName, setNewVenueName] = useState('');
   const [newTrackTheme, setNewTrackTheme] = useState('');
@@ -186,7 +177,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
     }
   };
 
-  const handleSaveConfig = async (e: React.FormEvent) => {
+  const handleSaveConfig = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setSaving(true);
     setMsg(null);

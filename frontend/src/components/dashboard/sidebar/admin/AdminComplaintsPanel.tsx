@@ -80,7 +80,7 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
   }, [apiBase, token]);
 
   // Handle Assigning Coordinator
-  const handleAssign = async (e: React.FormEvent) => {
+  const handleAssign = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!assignModal || saving) return;
     setSaving(true);
@@ -111,7 +111,7 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
   };
 
   // Handle Resolving Complaint
-  const handleResolve = async (e: React.FormEvent) => {
+  const handleResolve = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!resolveModal || saving) return;
     setSaving(true);
@@ -143,7 +143,7 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
   };
 
   // Handle Disciplinary Action Against Coordinator
-  const handleCoordinatorAction = async (e: React.FormEvent) => {
+  const handleCoordinatorAction = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!actionModal || saving) return;
     if (!targetCoordId) {

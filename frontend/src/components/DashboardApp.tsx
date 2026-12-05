@@ -826,7 +826,7 @@ export default function DashboardApp() {
     }
   };
 
-  const handleSubmitProject = async (e: React.FormEvent) => {
+  const handleSubmitProject = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!team || !token) return;
     setProjectSubmissionNotice(null);
@@ -883,7 +883,7 @@ export default function DashboardApp() {
     }
   };
 
-  const handleSubmitDocumentation = async (e: React.FormEvent) => {
+  const handleSubmitDocumentation = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!team || !token) return;
     setStatusMsg(null);
@@ -1026,7 +1026,6 @@ export default function DashboardApp() {
           team={team}
           activeTab={effectiveTab}
           setActiveTab={setActiveTab}
-          judgeCount={judgeAssignmentCount}
           deliberationActive={deliberationActive}
           projectReportNavigation={['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus)}
           mentorCount={mentorAssignmentCount}

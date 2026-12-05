@@ -36,8 +36,8 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<'participant' | 'captain'>('captain');
-  const [linkedinUrl, setLinkedinUrl] = useState('');
-  const [githubUrl, setGithubUrl] = useState('');
+  const linkedinUrl = '';
+  const githubUrl = '';
   const [consents, setConsents] = useState<ConsentChoices>({});
 
   const [loading, setLoading] = useState(false);
@@ -53,7 +53,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
 
   const apiBase = resolveApiBase();
 
-  const handleForgotPassword = async (e: React.FormEvent) => {
+  const handleForgotPassword = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -86,7 +86,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     }
   };
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -151,7 +151,7 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
     }
   };
 
-  const handleRegister = async (e: React.FormEvent, modalChoices = consents) => {
+  const handleRegister = async (e: React.SubmitEvent, modalChoices = consents) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -482,7 +482,6 @@ export default function AuthPortal({ initialMode = 'login' }: AuthPortalProps) {
             setPhone={setPhone}
             role={role}
             setRole={setRole}
-            consents={consents}
             setConsents={setConsents}
             loading={loading}
             onSubmit={handleRegister}

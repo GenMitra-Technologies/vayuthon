@@ -1,4 +1,3 @@
-import React from 'react';
 import CollegeTypeahead from './CollegeTypeahead';
 import { PARTICIPANT_STATUSES, PARTICIPANT_STATUS_LABELS, isInstitutionParticipant, type ParticipantAffiliation, type ParticipantStatus } from '../../../../shared/participant-affiliation';
 

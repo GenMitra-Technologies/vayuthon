@@ -1,5 +1,5 @@
 import QrCameraFrame from '../QrCameraFrame';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { useQrCamera } from '../useQrCamera';
 
 interface CollectionTeam {
@@ -95,7 +95,7 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
     setMethod('cash');
   }
 
-  async function confirm(event: FormEvent<HTMLFormElement>) {
+  async function confirm(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!team || !payment || !canConfirm || confirmationRequest.current) return;
     const reference = method === 'upi' ? utr.trim() : '';

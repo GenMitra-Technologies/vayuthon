@@ -268,7 +268,7 @@ export default function AmbassadorSignupForm() {
   };
 
   // Submit Handler
-  const handleApply = async (e: React.FormEvent) => {
+  const handleApply = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setApiError(null);
 

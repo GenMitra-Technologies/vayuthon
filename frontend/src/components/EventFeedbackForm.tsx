@@ -74,7 +74,7 @@ export default function EventFeedbackForm({ apiBase }: { apiBase: string }) {
     return () => controller.abort();
   }, []);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
     const form = event.currentTarget;

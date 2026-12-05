@@ -1,5 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 
 interface AdminAttributionPanelProps {
   apiBase: string;
