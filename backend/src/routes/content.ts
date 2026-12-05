@@ -33,6 +33,7 @@ contentRouter.get('/config', async (c) => {
   const db = new DatabaseService(c.env);
   const cfg = await db.getEventConfig(editionSlug);
   return c.json({ success: true, config: {
+    edition_slug: cfg.edition_slug || editionSlug,
     status: cfg.status,
     current_phase: cfg.current_phase,
     event_date: cfg.event_date,

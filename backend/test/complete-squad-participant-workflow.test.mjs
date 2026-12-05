@@ -322,8 +322,6 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
     assert.equal(overview.team.teamName, 'Vayu Innovators Suite');
     assert.equal(overview.team.captain.name, captainUser.fullName);
     assert.equal(overview.team.captain.isMe, true);
-    assert.ok(overview.team.wifi.ssid);
-    assert.ok(overview.team.wifi.password);
 
     // 2.2: Teammate GET /api/squad/team
     const teamRes = await app.request('/api/squad/team', {
@@ -456,6 +454,13 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
     if (testPayment) { testPayment.status = 'success'; testPayment.amount = 499; }
     const testTeam = mockStorage.teams.find((team) => team.id === teamId);
     if (testTeam) { testTeam.status = 'confirmed'; testTeam.amount_paid = 499; }
+    const networkRes = await app.request('/api/content/network-config', {
+      headers: authHeader(captainUser),
+    }, env);
+    assert.equal(networkRes.status, 200);
+    const network = await networkRes.json();
+    assert.ok(network.network.ssid);
+    assert.ok(network.network.password);
     const passRes = await app.request('/api/squad/checkin-pass', {
       headers: authHeader(captainUser),
     }, env);
