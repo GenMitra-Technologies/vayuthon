@@ -33,6 +33,8 @@ test.beforeEach(() => {
   mockStorage.ambassadors = [];
   mockStorage.users = [];
   mockStorage.profiles = [];
+  mockStorage.staffRoleGrants = new Map();
+  mockStorage.staffRoleGrantAudit = [];
   mockStorage.ambassadorAuthAudit = [];
   mockStorage.ambassadorPasswordResetRequests = new Map();
   mockStorage.ambassadorMilestoneEvents = [];
@@ -1461,4 +1463,29 @@ test('Open squad recognition uses the configured threshold, shows only paid opte
 
   await db.setSquadPublicReferralPreference(referrer.team_id, false);
   assert.deepEqual((await db.getTopReferringSquads()).squads, []);
+});
+
+
+test('Approved applications supply additive effective grants without changing the primary role', async () => {
+  const db = new DatabaseService(testEnv);
+  await db.signUpUser({ email: 'dual-role@example.com', password: 'original-password-123', fullName: 'Dual Role', role: 'participant', autoConfirm: true });
+  const user = mockStorage.users[0];
+  const application = await db.createAmbassadorApplication({ name: 'Dual Role', email: user.email, phone: '9876500042', type: 'student_ambassador' });
+  await db.provisionAmbassadorAuthAndGenerateSetupLink(application.id, 'https://vayuthon.genmitra.com/ambassadors/set-password');
+  assert.deepEqual(await db.getRoleGrants(user.id), []);
+  await db.updateAmbassadorStatus(application.id, 'approved');
+  assert.deepEqual(await db.getRoleGrants(user.id), ['ambassador']);
+  assert.equal((await db.getProfile(user.id)).role, 'participant');
+  assert.equal(mockStorage.users.length, 1);
+  const lookup = await adminRouter.fetch(new Request('http://localhost/role-grants?email=dual-role%40example.com', { headers: { Authorization: `Bearer ${testEnv.ADMIN_API_TOKEN}` } }), testEnv);
+  assert.equal(lookup.status, 200);
+  assert.deepEqual((await lookup.json()).account.grants, ['ambassador']);
+  await db.updateAmbassadorStatus(application.id, 'approved');
+  assert.deepEqual(await db.getRoleGrants(user.id), ['ambassador']);
+  await db.updateAmbassadorStatus(application.id, 'suspended', { notes: 'Test suspension' });
+  assert.deepEqual(await db.getRoleGrants(user.id), []);
+  assert.equal((await db.getProfile(user.id)).role, 'participant');
+  assert.equal(user.banned, false);
+  await db.updateAmbassadorStatus(application.id, 'approved');
+  assert.deepEqual(await db.getRoleGrants(user.id), ['ambassador']);
 });
