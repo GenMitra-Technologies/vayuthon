@@ -1165,7 +1165,7 @@ export default function DashboardApp() {
 
           {/* SIDEBAR VIEW 1A-NET: PRIVATE WI-FI & NETWORK LOGISTICS (Authenticated builders) */}
           {effectiveTab === 'network' && (
-            <NetworkWorkspace apiBase={apiBase} token={token} />
+            <NetworkWorkspace apiBase={apiBase} token={token} tableNumber={team?.tableNumber} />
           )}
 
           {effectiveTab === 'project-report' && isTabAllowedForRole(user?.role, 'project-report') && token && (

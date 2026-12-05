@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 interface NetworkWorkspaceProps {
   apiBase?: string;
   token?: string | null;
+  tableNumber?: string | null;
 }
 
-export default function NetworkWorkspace({ apiBase = '', token }: NetworkWorkspaceProps) {
+export default function NetworkWorkspace({ apiBase = '', token, tableNumber }: NetworkWorkspaceProps) {
   const [copied, setCopied] = useState(false);
   const [configWifi, setConfigWifi] = useState<{ ssid: string; password: string; zone: string } | null>(null);
   const [networkError, setNetworkError] = useState('');
@@ -118,7 +119,7 @@ export default function NetworkWorkspace({ apiBase = '', token }: NetworkWorkspa
         </div>
         <div>
           <span>Allocated Desk</span>
-          <strong>{team?.tableNumber || 'Assigned at Check-in'}</strong>
+          <strong>{tableNumber || 'Assigned at Check-in'}</strong>
         </div>
         <div>
           <span>Coverage Zone</span>
