@@ -585,8 +585,24 @@ export class DatabaseService {
     return this.accountsService.getStaffRoleGrants(profileId);
   }
 
-  async getRoleGrants(profileId: string) {
-    return this.accountsService.getStaffRoleGrants(profileId);
+  async getRoleGrants(profileId: string): Promise<AdditionalRole[]> {
+    const grants = await this.accountsService.getStaffRoleGrants(profileId);
+    // An approved, linked application is itself a revocable Ambassador grant.
+    // Do not duplicate it in staff_role_grants or overwrite the primary role:
+    // suspension/rejection must remove application-derived access immediately.
+    if (grants.includes('ambassador')) return grants;
+    const profile = await this.accountsService.getProfile(profileId);
+    if (!profile || ['admin', 'super_admin', 'ambassador'].includes(profile.role)) return grants;
+    if (this.isLive && this.client) {
+      const { data, error } = await this.client.from('ambassadors')
+        .select('id').eq('auth_user_id', profileId).eq('status', 'approved').limit(1);
+      if (error) throw error;
+      if (data?.length) return [...grants, 'ambassador'];
+    } else if (mockStorage.ambassadors.some((row: any) =>
+      row.auth_user_id === profileId && row.status === 'approved')) {
+      return [...grants, 'ambassador'];
+    }
+    return grants;
   }
 
   async findStaffRoleAccount(email: string) {
