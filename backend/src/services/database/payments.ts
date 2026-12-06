@@ -363,97 +363,43 @@ export class PaymentsService {
 
   async listHelpdeskLeads(editionSlug: string, query = '', limit = 25, page = 1) {
     this.connection.assertCanExecute();
-    const clean = query.trim().replace(/[%,()\\]/g, '').slice(0, 80);
+    const clean = query.trim().toLowerCase().slice(0, 80);
+    let profiles: any[], teams: any[], participants: any[], teamNotes: any[], userNotes: any[];
     if (this.connection.isLive && this.connection.client) {
-      const pageSize = Math.max(1, Math.min(limit, 100));
-      const start = (Math.max(1, page) - 1) * pageSize;
-      const accountLimit = Math.min(10000, start + pageSize + 1);
-      let profileQuery = this.connection.client.from('profiles').select('id, full_name, email, phone, role, organization, created_at').in('role', ['participant', 'captain']);
-      if (clean.length >= 2) profileQuery = profileQuery.or(`full_name.ilike.%${clean}%,email.ilike.%${clean}%,phone.ilike.%${clean}%,organization.ilike.%${clean}%`);
-      const { data: profiles, error: profileError } = await profileQuery.order('created_at', { ascending: false }).limit(accountLimit);
-      if (profileError) throw new Error(`Unable to load user accounts: ${profileError.message}`);
-      const profileIds = (profiles || []).map((profile: any) => profile.id);
-      const userLeadById = new Map<string, any>();
-      if (profileIds.length) {
-        const { data: userLeads, error: userLeadError } = await this.connection.client.from('helpdesk_user_leads').select('user_id, stage, next_follow_up_at, notes, updated_at').in('user_id', profileIds);
-        // The feature migration may not have reached every environment yet.
-        // In that case keep account browsing available; saving will report the
-        // migration requirement explicitly via the write endpoint.
-        if (userLeadError && !/helpdesk_user_leads.*schema cache|could not find the table/i.test(userLeadError.message)) throw new Error(`Unable to load user lead details: ${userLeadError.message}`);
-        for (const item of userLeads || []) userLeadById.set(item.user_id, item);
-      }
-      let teamQuery = this.connection.client.from('teams').select(
-        'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at, participants(id, name, email, phone, is_captain, user_id)'
-      ).eq('edition_slug', editionSlug).in('status', ['draft', 'pending_payment', 'waitlisted']);
-      if (clean.length >= 2) teamQuery = teamQuery.or(`team_name.ilike.%${clean}%,captain_name.ilike.%${clean}%,captain_email.ilike.%${clean}%,captain_phone.ilike.%${clean}%`);
-      const [teamResult, captainTeamResult, participantResult] = await Promise.all([
-        teamQuery.order('created_at', { ascending: false }).limit(accountLimit),
-        teamQuery.limit(accountLimit),
-        profileIds.length ? this.connection.client.from('participants').select('id, team_id, name, email, phone, is_captain, user_id, teams!inner(id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at)').eq('edition_slug', editionSlug).in('user_id', profileIds).limit(accountLimit) : Promise.resolve({ data: [], error: null }),
+      const client = this.connection.client;
+      const readAll = async (makeQuery: () => any, key = 'id', optional = false): Promise<any[]> => {
+        const rows: any[] = [];
+        for (let offset = 0; ; offset += 500) {
+          const { data, error } = await makeQuery().order(key).range(offset, offset + 499);
+          if (error) {
+            if (optional && /schema cache|could not find the table/i.test(error.message)) return [];
+            throw new Error(error.message);
+          }
+          rows.push(...(data || []));
+          if (!data || data.length < 500) return rows;
+        }
+      };
+      [profiles, teams, participants, teamNotes, userNotes] = await Promise.all([
+        readAll(() => client.from('profiles').select('id, full_name, email, phone, role, organization, created_at').in('role', ['participant', 'captain'])),
+        readAll(() => client.from('teams').select('id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at, payments(status, upgrade_for_plan)').eq('edition_slug', editionSlug)),
+        readAll(() => client.from('participants').select('id, team_id, name, email, phone, is_captain, user_id').eq('edition_slug', editionSlug)),
+        readAll(() => client.from('helpdesk_leads').select('team_id, stage, next_follow_up_at, notes, updated_at'), 'team_id'),
+        readAll(() => client.from('helpdesk_user_leads').select('user_id, stage, next_follow_up_at, notes, updated_at'), 'user_id', true),
       ]);
-      if (teamResult.error) throw new Error(`Unable to load squads: ${teamResult.error.message}`);
-      if (captainTeamResult.error) throw new Error(`Unable to match captain accounts: ${captainTeamResult.error.message}`);
-      if (participantResult.error) throw new Error(`Unable to match participant accounts: ${participantResult.error.message}`);
-      const teamsById = new Map<string, any>();
-      for (const team of [...(teamResult.data || []), ...(captainTeamResult.data || [])]) teamsById.set(team.id, team);
-      const userTeams = new Map<string, any[]>();
-      for (const participant of participantResult.data || []) {
-        const team = participant.teams as any;
-        if (!team || team.edition_slug !== editionSlug || !['draft', 'pending_payment', 'waitlisted'].includes(team.status)) continue;
-        const members = userTeams.get(participant.user_id) || [];
-        members.push({ id: participant.id, name: participant.name, email: participant.email, phone: participant.phone, is_captain: participant.is_captain, team });
-        userTeams.set(participant.user_id, members);
-        teamsById.set(team.id, team);
-      }
-      const ids = [...teamsById.keys()];
-      const notesByTeam = new Map<string, any>();
-      if (ids.length) {
-        const { data: notes, error: notesError } = await this.connection.client.from('helpdesk_leads').select('team_id, stage, next_follow_up_at, updated_at').in('team_id', ids);
-        if (notesError) throw new Error(`Unable to load lead details: ${notesError.message}`);
-        for (const note of notes || []) notesByTeam.set(note.team_id, note);
-      }
-      const teamRecords = [...teamsById.values()].map((team: any) => ({ ...team, account_type: 'squad', account_id: team.id, display_name: team.captain_name, account_email: team.captain_email, account_phone: team.captain_phone, lead: notesByTeam.get(team.id) || null, notes: notesByTeam.get(team.id)?.notes || [] }));
-      const profileRecords = (profiles || []).map((profile: any) => {
-        const linkedTeams = [...new Map([
-          ...(userTeams.get(profile.id) || []).map((member: any) => [member.team.id, member.team] as const),
-          ...[...teamsById.values()].filter((team: any) => team.captain_user_id === profile.id).map((team: any) => [team.id, team] as const),
-        ]).values()];
-        const userLead = userLeadById.get(profile.id);
-        return { id: `user:${profile.id}`, account_id: profile.id, account_type: 'user', user_id: profile.id, captain_name: profile.full_name, captain_email: profile.email, captain_phone: profile.phone, organization: profile.organization, user_role: profile.role, created_at: profile.created_at, status: 'user_account', team_name: linkedTeams.map((team: any) => team.team_name).filter(Boolean).join(', ') || 'No squad linked', public_id: linkedTeams[0]?.public_id || null, squad_status: linkedTeams[0]?.status || null, participants: (userTeams.get(profile.id) || []).map(({ team: _team, ...member }: any) => member), linked_teams: linkedTeams, lead: userLead || linkedTeams.map((team: any) => notesByTeam.get(team.id)).find(Boolean) || null, notes: userLead?.notes || (linkedTeams.map((team: any) => notesByTeam.get(team.id)?.notes).find(Array.isArray)) || [] };
-      });
-      const records = [...profileRecords, ...teamRecords];
-      const deduped = new Map<string, any>();
-      for (const item of records) deduped.set(`${item.account_type}:${item.account_id}`, item);
-      const ordered = [...deduped.values()].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-      const total = ordered.length;
-      return { leads: ordered.slice(start, start + pageSize), total, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
+    } else {
+      profiles = (mockStorage as any).profiles || [];
+      teams = (mockStorage.teams as any[]).filter(team => team.edition_slug === editionSlug).map(team => ({ ...team, payments: (mockStorage.payments as any[]).filter(payment => payment.team_id === team.id) }));
+      participants = (mockStorage.participants as any[]).filter(member => member.edition_slug === editionSlug);
+      teamNotes = (mockStorage as any).helpdeskLeadNotes || [];
+      userNotes = (mockStorage as any).helpdeskUserLeadNotes || [];
     }
-    const normalized = clean.toLowerCase();
-    const teams = (mockStorage.teams as any[]).filter((team) => team.edition_slug === editionSlug && ['draft', 'pending_payment', 'waitlisted'].includes(String(team.status)) && (!normalized || [team.team_name, team.captain_name, team.captain_email, team.captain_phone].some((v) => String(v || '').toLowerCase().includes(normalized)))).slice(0, limit).map((team) => ({
-      ...team,
-      account_id: team.id,
-      account_type: 'squad',
-      display_name: team.captain_name,
-      account_email: team.captain_email,
-      account_phone: team.captain_phone,
-      participants: (mockStorage.participants as any[]).filter((participant) => participant.team_id === team.id).map((participant) => ({ id: participant.id, name: participant.name, email: participant.email, phone: participant.phone, is_captain: participant.is_captain })),
-      lead: (((mockStorage as any).helpdeskLeadNotes || []) as any[]).find((record) => record.team_id === team.id) || null,
-    }));
-    const profiles = ((mockStorage as any).profiles || []) as any[];
-    const userLeadNotes = ((mockStorage as any).helpdeskUserLeadNotes || []) as any[];
-    const users = profiles.filter((profile) => ['participant', 'captain'].includes(profile.role) && (!normalized || [profile.full_name, profile.email, profile.phone, profile.organization].some((v) => String(v || '').toLowerCase().includes(normalized)))).map((profile) => {
-      const linked = (mockStorage.participants as any[]).filter((member) => member.user_id === profile.id && member.edition_slug === editionSlug).map((member) => ({ ...member, team: teams.find((team) => team.id === member.team_id) || (mockStorage.teams as any[]).find((team) => team.id === member.team_id) }));
-      const captainTeams = (mockStorage.teams as any[]).filter((team) => team.edition_slug === editionSlug && ['draft', 'pending_payment', 'waitlisted'].includes(String(team.status)) && team.captain_user_id === profile.id);
-      const squads = [...new Map([...linked.map((member) => [member.team?.id, member.team] as const), ...captainTeams.map((team) => [team.id, team] as const)].filter(([id]) => Boolean(id))).values()];
-      const lead = squads.map((team) => ((mockStorage as any).helpdeskLeadNotes || []).find((record: any) => record.team_id === team.id)).find(Boolean) || null;
-      const userLead = userLeadNotes.find((item) => item.user_id === profile.id);
-      return { id: `user:${profile.id}`, account_id: profile.id, account_type: 'user', user_id: profile.id, captain_name: profile.full_name, captain_email: profile.email, captain_phone: profile.phone, organization: profile.organization, user_role: profile.role, created_at: profile.created_at, status: 'user_account', team_name: squads.map((team: any) => team.team_name).filter(Boolean).join(', ') || 'No squad linked', public_id: squads[0]?.public_id || null, squad_status: squads[0]?.status || null, participants: linked.map((member) => ({ id: member.id, name: member.name, email: member.email, phone: member.phone, is_captain: member.is_captain })), linked_teams: squads, lead: userLead || lead, notes: userLead?.notes || lead?.notes || [] };
-    });
-    const combined = [...users, ...teams].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-    const total = combined.length;
+    const records = buildPendingCrmLeads(profiles, teams, participants, teamNotes, userNotes, clean);
     const pageSize = Math.max(1, Math.min(limit, 100));
-    const start = (Math.max(1, page) - 1) * pageSize;
-    return { leads: combined.slice(start, start + pageSize), total, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
+    const total = records.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const currentPage = Math.min(Math.max(1, page), totalPages);
+    const start = (currentPage - 1) * pageSize;
+    return { leads: records.slice(start, start + pageSize), total, totalPages, page: currentPage };
   }
 
   async updateHelpdeskLead(teamId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
@@ -696,3 +642,44 @@ export class PaymentsService {
     return this.db.markPaymentFailed(orderId);
   }
 }
+
+export function buildPendingCrmLeads(profiles: any[], teams: any[], participants: any[], teamNotes: any[], userNotes: any[], query = '') {
+  const email = (value: unknown) => String(value || '').trim().toLowerCase();
+  const linkedIds = new Set<string>();
+  const linkedEmails = new Set<string>();
+  const teamIds = new Set(teams.map(team => team.id));
+  const link = (id: string, address: unknown) => {
+    if (id) linkedIds.add(id);
+    if (email(address)) linkedEmails.add(email(address));
+  };
+  const membersByTeam = new Map<string, any[]>();
+  for (const team of teams) link(team.captain_user_id, team.captain_email);
+  for (const member of participants) {
+    if (!teamIds.has(member.team_id)) continue;
+    link(member.user_id, member.email);
+    const members = membersByTeam.get(member.team_id) || [];
+    members.push(member);
+    membersByTeam.set(member.team_id, members);
+  }
+  const matches = (...values: unknown[]) => !query || values.some(value => String(value || '').toLowerCase().includes(query));
+  const squadNotes = new Map(teamNotes.map(note => [note.team_id, note]));
+  const profileNotes = new Map(userNotes.map(note => [note.user_id, note]));
+  const squads = teams.filter(team => ['draft', 'pending_payment', 'waitlisted'].includes(team.status)
+    && !(team.payments || []).some((payment: any) => payment.status === 'success' && !payment.upgrade_for_plan)
+    && matches(team.team_name, team.captain_name, team.captain_email, team.captain_phone,
+      ...(membersByTeam.get(team.id) || []).flatMap(member => [member.name, member.email, member.phone])))
+    .map(team => {
+      const { payments: _payments, ...record } = team;
+      const lead = squadNotes.get(team.id) || null;
+      return { ...record, account_id: team.id, account_type: 'squad', participants: membersByTeam.get(team.id) || [], lead, notes: lead?.notes || [] };
+    });
+  const users = profiles.filter(profile => ['participant', 'captain'].includes(profile.role)
+    && !linkedIds.has(profile.id) && !linkedEmails.has(email(profile.email))
+    && matches(profile.full_name, profile.email, profile.phone, profile.organization))
+    .map(profile => {
+      const lead = profileNotes.get(profile.id) || null;
+      return { id: `user:${profile.id}`, account_id: profile.id, account_type: 'user', user_id: profile.id, captain_name: profile.full_name, captain_email: profile.email, captain_phone: profile.phone, organization: profile.organization, user_role: profile.role, created_at: profile.created_at, status: 'user_account', team_name: 'No squad linked', participants: [], lead, notes: lead?.notes || [] };
+    });
+  return [...users, ...squads].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || String(a.id).localeCompare(String(b.id)));
+}
+
