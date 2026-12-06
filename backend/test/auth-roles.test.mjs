@@ -1888,3 +1888,15 @@ test('Worker keeps CORS and primary dashboard access when the grants table is mi
   assert.equal(failure.headers.get('access-control-allow-origin'), origin);
   assert.equal((await failure.json()).error, 'Unable to verify staff access.');
 });
+
+
+test('Admin account mutations reject non-object JSON', async () => {
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` };
+  for (const [path, method] of [['/api/admin/staff', 'POST'], ['/api/admin/users/invalid-target/role', 'PATCH']]) {
+    for (const body of [null, [], false, 42, 'invalid']) {
+      const response = await app.request(path, { method, headers, body: JSON.stringify(body) }, mockEnv);
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).success, false);
+    }
+  }
+});
