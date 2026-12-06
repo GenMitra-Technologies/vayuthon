@@ -424,17 +424,22 @@ export function applyConfigToDOM(
   setText('[data-cfg="rules-fee-text"]', feeInfo.rulesText);
 
   // 5. Registration status & CTAs
-  const regStatus = formatRegistrationStatus(cfg.status, cfg.minTeamSize, cfg.maxTeamSize);
+  const capacityFull = cfg.registrationCapacity?.full === true;
   const registrationClock = getRegistrationCountdownState(
     cfg.status,
     cfg.registrationOpenAt,
     cfg.registrationCloseAt,
   );
-  const registrationAvailable = !cfg.registrationCapacity?.full && regStatus.isOpen && (
+  const registrationAvailable = !capacityFull && (
     registrationClock.mode === 'closing' || registrationClock.mode === 'open-no-deadline'
   );
-  setText('[data-cfg="pill-status"]', regStatus.pill);
-  setText('[data-cfg="wb-status"]', regStatus.workbench);
+  const regStatus = formatRegistrationStatus(
+    registrationAvailable ? 'REGISTRATION_OPEN' : undefined,
+    cfg.minTeamSize,
+    cfg.maxTeamSize,
+  );
+  setText('[data-cfg="pill-status"]', capacityFull ? 'Registration: Full' : regStatus.pill);
+  setText('[data-cfg="wb-status"]', capacityFull ? 'REGISTRATION_FULL' : regStatus.workbench);
 
   const wbStatusEl = targetDoc.querySelector('[data-cfg="wb-status"]');
   if (wbStatusEl && (wbStatusEl as HTMLElement).style) {
@@ -442,17 +447,21 @@ export function applyConfigToDOM(
   }
 
   // Update CTA button labels
-  const ctaText = cfg.registrationCapacity?.full ? 'Registration Full' : registrationAvailable ? regStatus.ctaText : 'Registration Closed';
+  const ctaText = capacityFull ? 'Registration Full' : regStatus.ctaText;
   setText('[data-cfg="reg-cta-text"]', ctaText);
   setText('[data-cfg="final-reg-cta-text"]', ctaText);
 
-  if (registrationAvailable) {
-    targetDoc.querySelectorAll('[data-cfg="reg-cta"]').forEach((el) => {
-      el.setAttribute('aria-disabled', 'false');
-    });
-  } else {
-    targetDoc.querySelectorAll('[data-cfg="reg-cta"]').forEach((el) => {
-      el.setAttribute('aria-disabled', 'true');
+  for (const selector of ['[data-cfg="reg-cta"]', '[data-cfg="final-reg-cta"]']) {
+    targetDoc.querySelectorAll<HTMLAnchorElement>(selector).forEach((link) => {
+      link.setAttribute('aria-disabled', registrationAvailable ? 'false' : 'true');
+      if (registrationAvailable) {
+        const href = link.getAttribute('data-registration-href');
+        if (href) link.setAttribute('href', href);
+      } else {
+        const href = link.getAttribute('href');
+        if (href) link.setAttribute('data-registration-href', href);
+        link.removeAttribute('href');
+      }
     });
   }
 
