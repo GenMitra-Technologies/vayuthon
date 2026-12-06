@@ -17,13 +17,14 @@ export class RedemptionsService {
   // ==========================================
   // 2. MULTI-MEAL & SWAG REDEMPTION (CONFIGURABLE PLAN PERKS)
   // ==========================================
-  async getRedemptionItems(editionSlug: string) {
+  async getRedemptionItems(editionSlug: string, options?: { strict?: boolean }) {
     if (this.connection.client) {
       const { data, error } = await this.connection.client
         .from('event_config')
         .select('redemption_items')
         .eq('edition_slug', editionSlug)
         .maybeSingle();
+      if (error && options?.strict) throw new Error('Unable to load perk settings. Please retry.');
       if (!error && data?.redemption_items && Array.isArray(data.redemption_items) && data.redemption_items.length > 0) {
         return data.redemption_items;
       }

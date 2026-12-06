@@ -1,5 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import ModalPortal from '../../ModalPortal';
 
@@ -30,6 +30,9 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
   const [items, setItems] = useState<RedemptionItemConfig[]>([]);
   const [loading, setLoading] = useState(Boolean(token));
   const [loaded, setLoaded] = useState(false);
+  const [configReady, setConfigReady] = useState(false);
+  const [configError, setConfigError] = useState(false);
+  const configLoadVersion = useRef(0);
   const [savingConfig, setSavingConfig] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [filterPlan, setFilterPlan] = useState<string>('all');
@@ -53,18 +56,23 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
     if (!token) return;
     setLoading(true);
 
-    const loadItems = async () => {
-      const response = await fetch(`${apiBase}/api/admin/redemptions/config`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+    const version = ++configLoadVersion.current;
+    const itemsRequest = fetch(`${apiBase}/api/admin/redemptions/config`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    }).then(async (response) => {
       const data = await response.json();
-      if (!data.success || !Array.isArray(data.items)) throw new Error('Perk settings unavailable');
-      setItems(data.items);
-    };
-    const itemsRequest = loadItems().catch(async () => {
-      const response = await fetch(`${apiBase}/api/content/redemptions/items`);
-      const data = await response.json();
-      if (data.success && Array.isArray(data.items)) setItems(data.items);
+      if (!response.ok || !data.success || !Array.isArray(data.items)) throw new Error('Perk settings unavailable');
+      if (version === configLoadVersion.current) {
+        setItems(data.items);
+        setConfigReady(true);
+        setConfigError(false);
+      }
+    }).catch(() => {
+      if (version === configLoadVersion.current) {
+        setConfigReady(false);
+        setConfigError(true);
+      }
     });
     const statsRequest = fetch(`${apiBase}/api/admin/redemptions/stats`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -79,12 +87,16 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
   };
 
   useEffect(() => {
+    setConfigReady(false);
+    setConfigError(false);
     loadData();
     const interval = setInterval(loadData, 15000);
-    return () => clearInterval(interval);
+    return () => { clearInterval(interval); configLoadVersion.current++; };
   }, [apiBase, token]);
 
   const handleSaveItems = async (updatedItems: RedemptionItemConfig[]) => {
+    if (!configReady || savingConfig) return;
+    configLoadVersion.current++;
     setSavingConfig(true);
     setMsg(null);
     try {
@@ -121,7 +133,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
 
   const handleAddItem = (e: React.SubmitEvent) => {
     e.preventDefault();
-    if (!newKey.trim() || !newLabel.trim()) return;
+    if (!configReady || savingConfig || !newKey.trim() || !newLabel.trim()) return;
 
     const plans = newEligiblePlans.length > 0 ? newEligiblePlans : ['team_pass'];
     const newItem: RedemptionItemConfig = {
@@ -145,7 +157,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
 
   const handleTogglePlanForPerk = (itemKey: string, planId: string) => {
     const item = items.find((entry) => entry.key === itemKey);
-    if (!item || savingConfig) return;
+    if (!configReady || !item || savingConfig) return;
     const currentPlans = item.eligiblePlans || ['team_pass'];
     const nextPlans = currentPlans.includes(planId)
       ? currentPlans.filter((plan) => plan !== planId)
@@ -164,6 +176,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
   };
 
   const handleDeleteItem = (key: string) => {
+    if (!configReady || savingConfig) return;
     if (!confirm('Are you sure you want to delete this perk rule?')) return;
     const updated = items.filter((it) => it.key !== key);
     handleSaveItems(updated);
@@ -236,6 +249,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
       <button
         type="button"
         onClick={() => setShowAddModal(true)}
+        disabled={!configReady || savingConfig}
         className="btn-builder"
         style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}
       >
@@ -250,6 +264,12 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {headerActions}
+      {configError && (
+        <div>
+          <p role="alert">Couldn’t load perk settings. Editing is unavailable until the current settings load.</p>
+          <button type="button" className="btn-builder-white" onClick={loadData} disabled={loading}>Retry perk settings</button>
+        </div>
+      )}
 
       {msg && (
         <div role={msg.type === 'error' ? 'alert' : 'status'} style={{
@@ -411,7 +431,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
               {displayedItems.length === 0 ? (
                 <tr>
                   <td colSpan={9} style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>
-                    No perks configured for this filter. Click "+ Add Plan Perk" to create one.
+                    {configReady ? 'No perks configured for this filter. Click "+ Add Plan Perk" to create one.' : 'Perk settings unavailable.'}
                   </td>
                 </tr>
               ) : (
@@ -450,6 +470,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                                 key={p.id}
                                 type="button"
                                 onClick={() => handleTogglePlanForPerk(it.key, p.id)}
+                                disabled={!configReady || savingConfig}
                                 title={`Click to toggle for ${p.name}`}
                                 style={{
                                   border: isIncluded ? '1px solid #10B981' : '1px solid #CBD5E1',
@@ -499,6 +520,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                         <button
                           type="button"
                           onClick={() => handleToggleItem(it.key)}
+                                disabled={!configReady || savingConfig}
                           style={{
                             padding: '3px 8px',
                             background: '#F8FAFC',
@@ -515,6 +537,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                         <button
                           type="button"
                           onClick={() => handleDeleteItem(it.key)}
+                                disabled={!configReady || savingConfig}
                           style={{
                             padding: '3px 8px',
                             background: '#FEF2F2',
@@ -673,7 +696,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
               </button>
               <button
                 type="submit"
-                disabled={savingConfig}
+                disabled={!configReady || savingConfig}
                 className="btn-builder"
                 style={{ padding: '8px 18px', background: '#FF5500', color: '#FFF', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 800 }}
               >
