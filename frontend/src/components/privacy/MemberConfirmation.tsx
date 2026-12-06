@@ -3,7 +3,11 @@ import { useEffect, useState } from "react";
 import ConsentModal from "./ConsentModal";
 import "./privacy.css";
 export default function MemberConfirmation() {
-  const [token, setToken] = useState("");
+  const [token, setToken] = useState(() => typeof window === "undefined"
+    ? ""
+    : window.location.pathname.split("/").filter(Boolean)[1] || "");
+  const [retryVersion, setRetryVersion] = useState(0);
+  const [canRetryRead, setCanRetryRead] = useState(false);
   const [member, setMember] = useState<any>(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -11,26 +15,48 @@ export default function MemberConfirmation() {
   const [loading, setLoading] = useState(true);
   const api = resolveApiBase();
   useEffect(() => {
-    const raw = window.location.pathname.split("/").filter(Boolean)[1] || "";
-    setToken(raw);
+    if (!token || token === "member") {
+      setLoading(false);
+      return;
+    }
     window.history.replaceState(null, "", "/confirm/member/");
-    fetch(`${api}/api/consent/confirm/${encodeURIComponent(raw)}`, {
-      cache: "no-store",
-    })
-      .then(async (res) => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setLoading(true);
+    setError("");
+    setCanRetryRead(false);
+    async function loadMember() {
+      try {
+        const res = await fetch(`${api}/api/consent/confirm/${encodeURIComponent(token)}`, {
+          cache: "no-store",
+          signal,
+        });
+        if (res.status >= 500 || res.status === 429) throw new Error("Temporary failure");
         const data = await res.json();
-        if (!res.ok)
-          throw new Error(data.error || "Ask your captain for a new link.");
+        if (signal.aborted) return;
+        if (!res.ok) {
+          setError(data.error || "Ask your captain for a new link.");
+          return;
+        }
         setMember(data);
-      })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, []);
+      } catch {
+        if (!signal.aborted) {
+          setError("Could not load your registration right now. Try again.");
+          setCanRetryRead(true);
+        }
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }
+    void loadMember();
+    return () => controller.abort();
+  }, [api, token, retryVersion]);
   async function submit(optionalOpportunities: boolean) {
+    if (!token || loading) return;
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`${api}/api/consent/confirm/${token}`, {
+      const res = await fetch(`${api}/api/consent/confirm/${encodeURIComponent(token)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -74,6 +100,13 @@ export default function MemberConfirmation() {
       <h1 className="privacy-title">Confirm your VAYUTHON registration</h1>
       {loading && <p className="privacy-status" role="status">Loading…</p>}
       {error && <p className="privacy-status" role="alert">{error}</p>}
+      {!done && !loading && (!token || token === "member") && (
+        <p className="privacy-copy">Open the original confirmation link from your squad captain.</p>
+      )}
+      {canRetryRead && !loading && (
+        <button type="button" className="btn-builder-white privacy-button"
+          onClick={() => setRetryVersion(version => version + 1)}>Try again</button>
+      )}
       {done ? (
         <p className="privacy-status" role="status">
           Your registration and privacy choices are confirmed. You can change
