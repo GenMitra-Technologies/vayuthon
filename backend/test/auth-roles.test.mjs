@@ -1890,6 +1890,25 @@ test('Worker keeps CORS and primary dashboard access when the grants table is mi
 });
 
 
+test('Auth: profile rejects non-object JSON and preserves valid updates', async () => {
+  const email = `profile_payload_${crypto.randomUUID()}@example.com`;
+  const reg = await app.request('/api/auth/register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: 'password123', fullName: 'Original Name', phone: '9876543210', consents: requiredConsents }),
+  }, mockEnv);
+  assert.equal(reg.status, 201);
+  const { session } = await reg.json();
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` };
+  const patch = (body) => app.request('/api/auth/profile', { method: 'PATCH', headers, body: JSON.stringify(body) }, mockEnv);
+  for (const body of [null, [], false, 42, 'invalid']) {
+    assert.equal((await patch(body)).status, 400);
+  }
+  assert.equal((await patch({ fullName: 'Updated Name' })).status, 200);
+  const me = await app.request('/api/auth/me', { headers }, mockEnv);
+  assert.equal((await me.json()).user.fullName, 'Updated Name');
+});
+
+
 test('Admin account mutations reject non-object JSON', async () => {
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` };
   for (const [path, method] of [['/api/admin/staff', 'POST'], ['/api/admin/users/invalid-target/role', 'PATCH']]) {
