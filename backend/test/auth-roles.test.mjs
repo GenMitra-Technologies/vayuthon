@@ -1919,3 +1919,25 @@ test('Admin account mutations reject non-object JSON', async () => {
     }
   }
 });
+
+test('Admin staff provisioning uses administrative confirmation flow', async () => {
+  const original = DatabaseService.prototype.signUpUser;
+  const email = `staff_provision_${crypto.randomUUID()}@example.com`;
+  let observed;
+  DatabaseService.prototype.signUpUser = async function (params) {
+    if (params.email === email) observed = params.autoConfirm;
+    return original.call(this, params);
+  };
+  try {
+    const response = await app.request('/api/admin/staff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` },
+      body: JSON.stringify({ email, password: 'StaffPassword123!', fullName: 'Provisioned Staff', phone: '9876543210', role: 'mentor' }),
+    }, mockEnv);
+    assert.equal(response.status, 201);
+    assert.equal(observed, true);
+    assert.equal((await response.json()).user.role, 'mentor');
+  } finally {
+    DatabaseService.prototype.signUpUser = original;
+  }
+});
