@@ -12,6 +12,7 @@ interface VolunteerScannerProps {
 interface ScanStationMode {
   key: string;
   label: string;
+  category?: string;
 }
 
 const DEFAULT_STATIONS: ScanStationMode[] = [
@@ -29,7 +30,9 @@ function getCategoryIcon(category?: string, label?: string) {
 /** Camera desk for arrivals, meal tokens, and swag kit distribution. */
 export default function VolunteerScanner({ onCheckInToken, initialMode }: VolunteerScannerProps) {
   const [stationModes, setStationModes] = useState<ScanStationMode[]>(DEFAULT_STATIONS);
-  const [scanMode, setScanMode] = useState<string>(initialMode || 'checkin');
+  const [scanMode, setScanMode] = useState<string | null>(initialMode && initialMode !== 'checkin' ? null : 'checkin');
+  const [stationsError, setStationsError] = useState(false);
+  const [stationsAttempt, setStationsAttempt] = useState(0);
   const [scanError, setScanError] = useState('');
   const [scanSuccess, setScanSuccess] = useState<string>('');
   const [blockedParticipantId, setBlockedParticipantId] = useState<string | null>(null);
@@ -39,33 +42,36 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
   const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
 
   useEffect(() => {
-    // Dynamically load configured redemption items from server
-    fetch(`${apiBase}/api/content/redemptions/items`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.items)) {
-          const dynamicModes: ScanStationMode[] = data.items
-            .filter((it: any) => it.isActive !== false)
-            .map((it: any) => {
-              const isMealPassOnly = Array.isArray(it.eligiblePlans) && it.eligiblePlans.length === 1 && it.eligiblePlans[0] === 'team_pass_meals';
-              const planSuffix = isMealPassOnly ? ' — Meal Pass only' : '';
-              return {
-                key: it.key,
-                label: `${getCategoryIcon(it.category, it.label)} ${it.label}${planSuffix}`,
-              };
-            });
-          setStationModes([...DEFAULT_STATIONS, ...dynamicModes]);
-          if (initialMode && initialMode !== 'checkin') {
-            const found = dynamicModes.find((m) => m.key === initialMode || m.key.includes(initialMode));
-            if (found) setScanMode(found.key);
-            else if (dynamicModes.length > 0) setScanMode(dynamicModes[0].key);
-          }
-        }
+    const controller = new AbortController();
+    setStationsError(false);
+    fetch(`${apiBase}/api/content/redemptions/items`, { signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.items)) throw new Error('Stations unavailable');
+        if (controller.signal.aborted) return;
+        const modes: ScanStationMode[] = data.items
+          .filter((item: any) => item.isActive !== false && typeof item.key === 'string' && typeof item.label === 'string')
+          .map((item: any) => {
+            const mealOnly = Array.isArray(item.eligiblePlans) && item.eligiblePlans.length === 1 && item.eligiblePlans[0] === 'team_pass_meals';
+            return { key: item.key, category: item.category, label: `${getCategoryIcon(item.category, item.label)} ${item.label}${mealOnly ? ' — Meal Pass only' : ''}` };
+          });
+        setStationModes([...DEFAULT_STATIONS, ...modes]);
+        const defaults = initialMode === 'meal'
+          ? modes.filter((mode) => mode.category === 'meal')
+          : modes.filter((mode) => mode.key === initialMode);
+        // Do not treat an alias or a substring as a redemption item.
+        setScanMode((current) => {
+          if (current === 'checkin' || modes.some((mode) => mode.key === current)) return current;
+          return defaults.length === 1 ? defaults[0].key : null;
+        });
       })
-      .catch(() => {});
-  }, [initialMode, apiBase]);
+      .catch(() => { if (!controller.signal.aborted) setStationsError(true); });
+    return () => controller.abort();
+  }, [initialMode, apiBase, stationsAttempt]);
 
+  const selectedStation = stationModes.find((mode) => mode.key === scanMode);
   const handleScan = async (decodedText: string) => {
+    if (!selectedStation) return;
     setScanError('');
     setScanSuccess('');
 
@@ -83,7 +89,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
         },
         body: JSON.stringify({
           participantToken: decodedText,
-          itemType: scanMode,
+          itemType: selectedStation.key,
         }),
       });
       const data = await res.json();
@@ -103,6 +109,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
   );
 
   const startCamera = () => {
+    if (!selectedStation) return;
     setScanError('');
     setScanSuccess('');
     camera.start();
@@ -124,7 +131,10 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
             <button
               key={mode.key}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => {
+                camera.close();
+                setPendingToken('');
                 setScanMode(mode.key);
                 setScanError('');
                 setScanSuccess('');
@@ -148,9 +158,15 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
         })}
       </div>
 
+      {stationsError && (
+        <div><p role="alert">Couldn’t load the redemption stations.</p>
+          <button type="button" className="btn-builder-white" onClick={() => setStationsAttempt((attempt) => attempt + 1)}>Retry loading stations</button>
+        </div>
+      )}
+      {!selectedStation && <p role="status">Select a station before scanning.</p>}
       <div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid #E2E8F0' }}>
-        <button type="button" onClick={camera.open ? camera.close : startCamera} className="btn-builder" style={{ padding: '10px 18px', fontSize: '13px', cursor: 'pointer' }}>
-          {camera.open ? 'Close scanner' : `Open QR scanner (${stationModes.find(m => m.key === scanMode)?.label.split(' ')[1] || 'Check-In'})`}
+        <button type="button" onClick={camera.open ? camera.close : startCamera} disabled={!camera.open && !selectedStation} className="btn-builder" style={{ padding: '10px 18px', fontSize: '13px', cursor: 'pointer' }}>
+          {camera.open ? 'Close scanner' : `Open QR scanner${selectedStation ? ` (${selectedStation.label})` : ''}`}
         </button>
         {pendingToken && (
           <div role="region" aria-label="Entrance age check" style={{ marginTop: 14, padding: 14, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 8 }}>
