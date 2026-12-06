@@ -23,6 +23,9 @@ test('a check-in pass outage offers retry instead of saying the pass is unavaila
   let mode = 'outage';
   await mockDashboard(page, (route, url) => {
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: participant } });
+    if (url.pathname === '/api/squad/overview') return route.fulfill({ json: {
+      success: true, team: { id: 'confirmed-test-squad', teamName: 'Confirmed Test Squad', status: 'confirmed', participants: [] },
+    } });
     if (url.pathname === '/api/squad/checkin-pass') {
       if (mode === 'outage') return route.fulfill({ status: 503, json: { success: false } });
       if (mode === 'unavailable') return route.fulfill({ status: 403, json: { success: false, code: 'PAYMENT_PENDING' } });

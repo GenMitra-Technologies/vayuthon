@@ -1530,3 +1530,42 @@ test('CRM allows clearing an active filter even after deleting the search text',
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(row).toBeVisible();
 });
+
+test('changing a team code while preview is loading hides the old team', async ({ page }) => {
+  const account = { id: 'new-participant', email: 'new@example.test', fullName: 'New Participant', role: 'participant', profileComplete: true };
+  const firstCode = 'A1234567890ABCDE';
+  const secondCode = 'B1234567890ABCDE';
+  let releaseFirst;
+  const firstResponse = new Promise(resolve => { releaseFirst = resolve; });
+  const previews = [];
+  await mockDashboard(page, async (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: account } });
+    if (url.pathname === '/api/team-join') {
+      const input = route.request().postDataJSON();
+      if (input.action === 'preview') {
+        previews.push(input.code);
+        if (input.code === firstCode) await firstResponse;
+        return route.fulfill({ json: { success: true, teamName: input.code === firstCode ? 'First Team' : 'Second Team', captainName: 'Captain' } });
+      }
+      return route.fulfill({ json: { success: true, request: null } });
+    }
+    return route.fulfill({ json: { success: true } });
+  }, account);
+  await page.goto(`${origin}/dashboard/?action=join#squad`);
+  const code = page.getByRole('textbox', { name: 'Team code' });
+  const previewButton = page.getByRole('button', { name: 'Preview team' });
+  const requestButton = page.getByRole('button', { name: 'Request to join' });
+  await code.fill(firstCode);
+  await previewButton.click();
+  await expect.poll(() => previews.length).toBe(1);
+  await code.fill(secondCode);
+  releaseFirst();
+  await expect(previewButton).toBeEnabled();
+  await expect(page.getByText('First Team', { exact: true })).toHaveCount(0);
+  await expect(requestButton).toHaveCount(0);
+
+  await previewButton.click();
+  await expect(page.getByText('Second Team', { exact: true })).toBeVisible();
+  await expect(requestButton).toBeVisible();
+  expect(previews).toEqual([firstCode, secondCode]);
+});
