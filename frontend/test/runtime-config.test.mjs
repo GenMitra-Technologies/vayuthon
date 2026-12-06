@@ -34,6 +34,9 @@ function createMockDocument(initialHtml = {}) {
       getAttribute(name) {
         return this.attributes[name];
       },
+      removeAttribute(name) {
+        delete this.attributes[name];
+      },
       querySelector(subSelector) {
         return this.children.find((c) => c.classes.includes(subSelector.replace('.', ''))) || null;
       },
@@ -64,6 +67,7 @@ function createMockDocument(initialHtml = {}) {
     '[data-cfg="prize-tag"]',
     '[data-cfg="prize-fact"]',
     '[data-cfg="final-reg-cta-text"]',
+    '[data-cfg="final-reg-cta"]',
     '[data-cfg="strip-event-info"]',
     '[data-cfg="footer-venue"]',
     '[data-cfg="contact-email"]',
@@ -543,4 +547,22 @@ describe('Public registration availability', () => {
     assert.match(guide, /Team Pass \+ Meals \(₹1,199\)<\/strong> if meal slots are available/);
     assert.match(guide, /See available passes in the portal/);
   });
+});
+
+it('disables both signup links when closed and restores both if registration reopens', () => {
+  const doc = createMockDocument();
+  const links = ['reg-cta', 'final-reg-cta'].map(key => doc.querySelector(`[data-cfg="${key}"]`));
+  for (const link of links) link.setAttribute('href', '/dashboard?action=register');
+  const apply = (status) => applyConfigToDOM({ success: true, config: { status } }, doc);
+  apply('REGISTRATION_CLOSED');
+  apply('REGISTRATION_CLOSED'); // Repeated refreshes must not lose the original destination.
+  for (const link of links) {
+    assert.equal(link.getAttribute('aria-disabled'), 'true');
+    assert.equal(link.getAttribute('href'), undefined);
+  }
+  apply('REGISTRATION_OPEN');
+  for (const link of links) {
+    assert.equal(link.getAttribute('aria-disabled'), 'false');
+    assert.equal(link.getAttribute('href'), '/dashboard?action=register');
+  }
 });

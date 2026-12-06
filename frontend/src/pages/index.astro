@@ -1107,6 +1107,7 @@ import { eventData } from '../data/event';
         if (timer) timer.style.display = 'none';
         if (label) label.textContent = 'Registration closed';
         if (schedule) schedule.textContent = 'Registration deadline has passed';
+        if (config) applyConfigToDOM({ success: true, config }, document);
         updateRegistrationAlert(config);
         return;
       }

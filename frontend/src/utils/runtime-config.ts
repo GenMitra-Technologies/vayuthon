@@ -451,13 +451,17 @@ export function applyConfigToDOM(
   setText('[data-cfg="reg-cta-text"]', ctaText);
   setText('[data-cfg="final-reg-cta-text"]', ctaText);
 
-  if (registrationAvailable) {
-    targetDoc.querySelectorAll('[data-cfg="reg-cta"]').forEach((el) => {
-      el.setAttribute('aria-disabled', 'false');
-    });
-  } else {
-    targetDoc.querySelectorAll('[data-cfg="reg-cta"]').forEach((el) => {
-      el.setAttribute('aria-disabled', 'true');
+  for (const selector of ['[data-cfg="reg-cta"]', '[data-cfg="final-reg-cta"]']) {
+    targetDoc.querySelectorAll<HTMLAnchorElement>(selector).forEach((link) => {
+      link.setAttribute('aria-disabled', registrationAvailable ? 'false' : 'true');
+      if (registrationAvailable) {
+        const href = link.getAttribute('data-registration-href');
+        if (href) link.setAttribute('href', href);
+      } else {
+        const href = link.getAttribute('href');
+        if (href) link.setAttribute('data-registration-href', href);
+        link.removeAttribute('href');
+      }
     });
   }
 
