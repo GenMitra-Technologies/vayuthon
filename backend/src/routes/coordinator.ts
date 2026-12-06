@@ -89,7 +89,8 @@ const contentMethods: Record<string, { list: string; update: string }> = {
 
 coordinatorRouter.get('/content/:resource', async (c) => {
   const denied = await requireCapability(c, 'content'); if (denied) return denied;
-  const resource = contentMethods[c.req.param('resource')];
+  const key = c.req.param('resource');
+  const resource = Object.prototype.hasOwnProperty.call(contentMethods, key) ? contentMethods[key] : undefined;
   if (!resource) return c.json({ success: false, error: 'Unknown content resource.' }, 404);
   try {
     const db: any = new DatabaseService(c.env);
@@ -100,7 +101,8 @@ coordinatorRouter.get('/content/:resource', async (c) => {
 
 coordinatorRouter.patch('/content/:resource/:id', async (c) => {
   const denied = await requireCapability(c, 'content'); if (denied) return denied;
-  const resource = contentMethods[c.req.param('resource')];
+  const key = c.req.param('resource');
+  const resource = Object.prototype.hasOwnProperty.call(contentMethods, key) ? contentMethods[key] : undefined;
   const body: any = await c.req.json().catch(() => null);
   if (!resource) return c.json({ success: false, error: 'Unknown content resource.' }, 404);
   if (typeof body?.isActive !== 'boolean') return c.json({ success: false, error: 'Only publication status can be changed from the coordinator workspace.' }, 400);
