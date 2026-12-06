@@ -65,7 +65,7 @@ export async function verifyOrderStatusOnServer(
     };
   }
 
-  if (!statusRes.ok || !statusData) {
+  if (!statusRes.ok || statusData?.success !== true) {
     return {
       state: 'error',
       orderId,
@@ -85,7 +85,7 @@ export async function verifyOrderStatusOnServer(
     return {
       state: 'refunded',
       orderId: statusData.orderId || orderId,
-      message: 'This payment order was refunded, so the squad registration is not active.',
+      message: 'This payment order was refunded. Open your dashboard to see your current squad registration status.',
     };
   }
 
@@ -97,7 +97,8 @@ export async function verifyOrderStatusOnServer(
     };
   }
 
-  if (statusData.provider && statusData.provider !== 'cashfree') {
+  if (!statusData.provider) return verificationUnavailable;
+  if (statusData.provider !== 'cashfree') {
     return {
       state: 'pending',
       orderId,

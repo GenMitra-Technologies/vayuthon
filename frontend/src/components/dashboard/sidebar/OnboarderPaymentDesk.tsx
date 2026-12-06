@@ -23,13 +23,15 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
   const [method, setMethod] = useState<'cash' | 'upi'>('cash');
   const [utr, setUtr] = useState('');
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const [refreshWarning, setRefreshWarning] = useState('');
+  const confirmedOrders = useRef(new Set<string>());
   const [searching, setSearching] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const lookupRequest = useRef<AbortController | null>(null);
   const confirmationRequest = useRef<AbortController | null>(null);
   const cameraId = useId();
   const payment = team?.payment;
-  const canConfirm = payment?.provider === 'cash_on_site' &&
+  const canConfirm = payment?.provider === 'cash_on_site' && !confirmedOrders.current.has(payment.order_id) &&
     (payment.status === 'created' || payment.status === 'processing') &&
     /^(cash|cash_upgrade)_[A-Za-z0-9_-]+$/.test(payment.order_id);
 
@@ -41,7 +43,8 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
   async function lookup(id: string, successMessage?: string) {
     lookupRequest.current?.abort();
     setTeam(null);
-    setNotice(null);
+    setNotice(successMessage ? { text: successMessage } : null);
+    setRefreshWarning('');
     setUtr('');
     setMethod('cash');
     const trimmed = id.trim().replace(/^team:/i, '').trim();
@@ -65,14 +68,26 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
       const data = await response.json();
       if (request.signal.aborted) return;
       if (!response.ok || !data.success || !data.team) {
-        setNotice({ text: successMessage || data.error || 'Squad lookup failed. Try again.', error: !successMessage });
+        if (successMessage) {
+          setRefreshWarning('Collection was confirmed, but squad details did not reload. Use Find squad to refresh them.');
+        } else {
+          setNotice({ text: data.error || 'Squad lookup failed. Try again.', error: true });
+        }
         return;
       }
       setTeam(data.team);
-      if (successMessage) setNotice({ text: successMessage });
+      const latestPayment = data.team.payment;
+      if (latestPayment && confirmedOrders.current.has(latestPayment.order_id) &&
+          (latestPayment.status === 'created' || latestPayment.status === 'processing')) {
+        setRefreshWarning('Collection was already confirmed for this order. The displayed status is not up to date; do not collect again.');
+      }
     } catch {
       if (!request.signal.aborted) {
-        setNotice({ text: successMessage || 'Could not reach the server. Try the squad search again.', error: !successMessage });
+        if (successMessage) {
+          setRefreshWarning('Collection was confirmed, but squad details did not reload. Use Find squad to refresh them.');
+        } else {
+          setNotice({ text: 'Could not reach the server. Try the squad search again.', error: true });
+        }
       }
     } finally {
       if (!request.signal.aborted) setSearching(false);
@@ -91,13 +106,14 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
     setTeam(null);
     setSearching(false);
     setNotice(null);
+    setRefreshWarning('');
     setUtr('');
     setMethod('cash');
   }
 
   async function confirm(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!team || !payment || !canConfirm || confirmationRequest.current) return;
+    if (!team || !payment || !canConfirm || confirmedOrders.current.has(payment.order_id) || confirmationRequest.current) return;
     const reference = method === 'upi' ? utr.trim() : '';
     if (method === 'upi' && reference.length < 6) {
       setNotice({ text: 'Enter a UTR number with at least 6 characters.', error: true });
@@ -122,6 +138,7 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
         setNotice({ text: data.error || 'Could not confirm collection. Check the payment status.', error: true });
         return;
       }
+      confirmedOrders.current.add(payment.order_id);
       await lookup(team.publicId || team.id, data.message || 'Payment collection confirmed.');
     } catch {
       if (!request.signal.aborted) {
@@ -141,6 +158,7 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          if (confirmationRequest.current) return;
           camera.close();
           void lookup(teamId);
         }}
@@ -168,6 +186,7 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
       <QrCameraFrame id={cameraId} open={camera.open} loading={camera.loading} />
       {searching && <p role="status">Looking up squad…</p>}
       {notice && <p className="dashboard-panel-copy" role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
+      {refreshWarning && <p className="dashboard-panel-copy" role="alert">{refreshWarning}</p>}
       {team && (
         <form onSubmit={confirm} style={{ marginTop: 20, borderTop: '1px solid #E2E8F0', paddingTop: 16 }}>
           <strong>{team.teamName}</strong>
