@@ -65,9 +65,18 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
       const coordData = await coordRes.json();
       const actData = await actRes.json();
 
-      if (compData.success) setComplaints(compData.complaints || []);
-      if (coordData.success) setCoordinators(coordData.coordinators || []);
-      if (actData.success) setActions(actData.actions || []);
+      if (!compRes.ok || !compData.success || !Array.isArray(compData.complaints)) {
+        throw new Error('Unable to load squad complaints. Try again.');
+      }
+      if (!coordRes.ok || !coordData.success || !Array.isArray(coordData.coordinators)) {
+        throw new Error('Unable to load the coordinator roster. Try again.');
+      }
+      if (!actRes.ok || !actData.success || !Array.isArray(actData.actions)) {
+        throw new Error('Unable to load coordinator action history. Try again.');
+      }
+      setComplaints(compData.complaints);
+      setCoordinators(coordData.coordinators);
+      setActions(actData.actions);
     } catch (err: any) {
       setError(err.message || 'Unable to load complaints triage.');
     } finally {
@@ -209,6 +218,7 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
     return true;
   });
 
+  const queueUnavailable = loading || Boolean(error);
   const openCount = complaints.filter((c) => c.status === 'open').length;
   const criticalCount = complaints.filter((c) => c.severity === 'critical' && c.status !== 'resolved').length;
   const conductCount = complaints.filter((c) => c.category === 'coordinator_conduct').length;
@@ -226,25 +236,25 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
           <div style={{ padding: '14px 18px', background: '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
             <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Open Concerns</div>
             <div style={{ fontSize: '26px', fontWeight: 900, color: openCount > 0 ? '#C2410C' : '#0F172A', marginTop: '4px' }}>
-              {openCount}
+              {queueUnavailable ? '—' : openCount}
             </div>
           </div>
           <div style={{ padding: '14px 18px', background: criticalCount > 0 ? '#FEE2E2' : '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
             <div style={{ fontSize: '11px', fontWeight: 700, color: criticalCount > 0 ? '#DC2626' : '#64748B', textTransform: 'uppercase' }}>Critical / High Priority</div>
             <div style={{ fontSize: '26px', fontWeight: 900, color: criticalCount > 0 ? '#DC2626' : '#0F172A', marginTop: '4px' }}>
-              {criticalCount}
+              {queueUnavailable ? '—' : criticalCount}
             </div>
           </div>
           <div style={{ padding: '14px 18px', background: '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
             <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Coordinator Conduct Reports</div>
             <div style={{ fontSize: '26px', fontWeight: 900, color: '#4F46E5', marginTop: '4px' }}>
-              {conductCount}
+              {queueUnavailable ? '—' : conductCount}
             </div>
           </div>
           <div style={{ padding: '14px 18px', background: '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
             <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Disciplinary Actions Taken</div>
             <div style={{ fontSize: '26px', fontWeight: 900, color: '#0F172A', marginTop: '4px' }}>
-              {actions.length}
+              {queueUnavailable ? '—' : actions.length}
             </div>
           </div>
         </div>
@@ -316,8 +326,8 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
           {/* Complaints Table/Cards */}
           {loading ? (
             <DashboardLoader>Loading complaints queue…</DashboardLoader>
-          ) : filteredComplaints.length === 0 ? (
-            !error && <p className="dashboard-empty">No complaints match the selected filters.</p>
+          ) : error ? null : filteredComplaints.length === 0 ? (
+            <p className="dashboard-empty">No complaints match the selected filters.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {filteredComplaints.map((item) => {
@@ -487,12 +497,18 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
                 setTargetCoordId(coordinators[0]?.id || '');
                 setActionReason('');
               }}
+              disabled={queueUnavailable}
             >
               + Log New Action Against Coordinator
             </button>
+            <button type="button" onClick={loadData} disabled={loading} className="btn-builder-white">
+              {error ? 'Try again' : 'Refresh action log'}
+            </button>
           </div>
 
-          {actions.length === 0 ? (
+          {loading ? (
+            <DashboardLoader>Loading coordinator action history…</DashboardLoader>
+          ) : error ? null : actions.length === 0 ? (
             <div style={{ padding: '36px', textAlign: 'center', background: '#F8FAFC', borderRadius: '8px', border: '1px dashed #CBD5E1' }}>
               <div style={{ fontSize: '24px', marginBottom: '8px' }}>🛡️</div>
               <div style={{ fontWeight: 700, color: '#334155' }}>No disciplinary actions logged yet.</div>
