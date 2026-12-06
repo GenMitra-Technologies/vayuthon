@@ -15,6 +15,7 @@ export const APP_TIMEZONE = 'Asia/Kolkata';
  */
 export function formatCalendarDate(dateStr: string | null | undefined): string {
   if (!dateStr) return 'To be announced';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
   const parts = dateStr.split('-');
   if (parts.length !== 3) return dateStr;
   const year = parseInt(parts[0], 10);
@@ -22,7 +23,8 @@ export function formatCalendarDate(dateStr: string | null | undefined): string {
   const day = parseInt(parts[2], 10);
   if (isNaN(year) || isNaN(month) || isNaN(day)) return dateStr;
 
-  const d = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  const d = new Date(`${dateStr}T12:00:00Z`);
+  if (!Number.isFinite(d.getTime()) || d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return dateStr;
   return new Intl.DateTimeFormat('en-IN', {
     timeZone: APP_TIMEZONE,
     day: 'numeric',
@@ -37,6 +39,7 @@ export function formatCalendarDate(dateStr: string | null | undefined): string {
  */
 export function formatCalendarDateShort(dateStr: string | null | undefined): string {
   if (!dateStr) return 'To be announced';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
   const parts = dateStr.split('-');
   if (parts.length !== 3) return dateStr;
   const year = parseInt(parts[0], 10);
@@ -44,7 +47,8 @@ export function formatCalendarDateShort(dateStr: string | null | undefined): str
   const day = parseInt(parts[2], 10);
   if (isNaN(year) || isNaN(month) || isNaN(day)) return dateStr;
 
-  const d = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  const d = new Date(`${dateStr}T12:00:00Z`);
+  if (!Number.isFinite(d.getTime()) || d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return dateStr;
   return new Intl.DateTimeFormat('en-IN', {
     timeZone: APP_TIMEZONE,
     day: 'numeric',
