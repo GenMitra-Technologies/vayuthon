@@ -1,5 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface UnpaidSquad {
   id: string;
@@ -25,10 +25,15 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   const [loadError, setLoadError] = useState('');
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [sendingAccountId, setSendingAccountId] = useState<string | null>(null);
+  const sendInFlight = useRef(false);
+  const loadVersion = useRef(0);
+  const sending = Boolean(sendingId || sendingAccountId);
   const [selectedQueue, setSelectedQueue] = useState<'pendingSquad' | 'pendingPayment'>('pendingSquad');
   const [notice, setNotice] = useState<{ error: boolean; text: string }>();
 
   const load = useCallback(async (signal?: AbortSignal) => {
+    const version = ++loadVersion.current;
+    const current = () => !signal?.aborted && version === loadVersion.current;
     setLoading(true);
     setLoadError('');
     try {
@@ -40,11 +45,11 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
       if (!response.ok || !result.success || !Array.isArray(result.unpaid) || !Array.isArray(result.pendingSquads) || !result.counts) {
         throw new Error(result.error || 'Unable to load registration follow-up.');
       }
-      if (!signal?.aborted) setData(result);
+      if (current()) setData(result);
     } catch (error) {
-      if (!signal?.aborted) setLoadError(error instanceof Error ? error.message : 'Unable to load registration follow-up.');
+      if (current()) setLoadError(error instanceof Error ? error.message : 'Unable to load registration follow-up.');
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (current()) setLoading(false);
     }
   }, [apiBase, token]);
 
@@ -55,7 +60,8 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   }, [load, refreshVersion]);
 
   const sendReminder = async (squad: UnpaidSquad) => {
-    if (sendingId || loading || loadError || ['cancelled', 'canceled'].includes(squad.status.toLowerCase()) || squad.unsubscribed || squad.remindersSentCount >= 4) return;
+    if (sendInFlight.current || loading || loadError || ['cancelled', 'canceled'].includes(squad.status.toLowerCase()) || squad.unsubscribed || squad.remindersSentCount >= 4) return;
+    sendInFlight.current = true;
     setSendingId(squad.id);
     setNotice(undefined);
     try {
@@ -70,12 +76,14 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
     } catch (error) {
       setNotice({ error: true, text: error instanceof Error ? error.message : 'Failed to send reminder.' });
     } finally {
+      sendInFlight.current = false;
       setSendingId(null);
     }
   };
 
   const sendAccountEmail = async (account: FollowUpData['pendingSquads'][number]) => {
-    if (sendingAccountId || loading || loadError) return;
+    if (sendInFlight.current || loading || loadError) return;
+    sendInFlight.current = true;
     setSendingAccountId(account.id);
     setNotice(undefined);
     try {
@@ -89,6 +97,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
     } catch (error) {
       setNotice({ error: true, text: error instanceof Error ? error.message : 'Failed to send the email.' });
     } finally {
+      sendInFlight.current = false;
       setSendingAccountId(null);
     }
   };
@@ -131,7 +140,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
                     </div>
                   </div>
                   <div className="registration-follow-up-account-actions">
-                    <button className="btn-builder-white" type="button" disabled={sendingAccountId !== null} onClick={() => void sendAccountEmail(account)}>{sendingAccountId === account.id ? 'Sending…' : 'Email account'}</button>
+                    <button className="btn-builder-white" type="button" disabled={sending} onClick={() => void sendAccountEmail(account)}>{sendingAccountId === account.id ? 'Sending…' : 'Email account'}</button>
                     {account.phone && <a className="btn-builder-white" href={`tel:${account.phone}`}>Call</a>}
                   </div>
                 </article>
@@ -159,7 +168,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
                     className="btn-builder-orange"
                     type="button"
                     aria-label={`Send reminder to ${squad.teamName}`}
-                    disabled={sendingId !== null || ['cancelled', 'canceled'].includes(squad.status.toLowerCase()) || squad.unsubscribed || squad.remindersSentCount >= 4}
+                    disabled={sending || ['cancelled', 'canceled'].includes(squad.status.toLowerCase()) || squad.unsubscribed || squad.remindersSentCount >= 4}
                     onClick={() => void sendReminder(squad)}
                   >
                     {sendingId === squad.id ? 'Sending…' : ['cancelled', 'canceled'].includes(squad.status.toLowerCase()) ? 'Cancelled' : 'Send reminder'}
