@@ -131,6 +131,7 @@ export class PresentationsService {
     userEmail: string;
     editionSlug: string;
     stageId?: string;
+    presentingTeamId?: string;
     scores: Record<string, number>;
     feedback?: string;
   }) {
@@ -138,6 +139,10 @@ export class PresentationsService {
     const config = await this.db.getEventConfig(params.editionSlug);
     if (!config.presentation_ranking_enabled || !config.presenting_team_id) {
       throw new Error('No presentation is currently open for ranking.');
+    }
+
+    if (params.presentingTeamId && params.presentingTeamId !== config.presenting_team_id) {
+      throw new Error('The presentation changed. Review the current squad before voting.');
     }
 
     const userTeam = await this.db.getTeamForUser(params.userId, params.userEmail, 'id, team_name, status');
