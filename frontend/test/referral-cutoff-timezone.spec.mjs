@@ -40,7 +40,7 @@ test('referral prize cutoff shows and saves India time regardless of browser tim
   const cutoff = page.getByLabel(/contest cutoff.*IST/i);
   const save = page.getByRole('button', { name: 'Update Settings' });
   await expect(cutoff).toHaveValue('2026-12-15T18:00');
-  await expect(page.getByText(/Active Contest Cutoff:/)).toContainText('IST');
+  await expect(page.getByText('Active Contest Cutoff:', { exact: true }).locator('..')).toContainText('IST');
   await save.click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0]).toBe('2026-12-15T12:30:17.000Z');
