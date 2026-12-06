@@ -681,6 +681,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
                 <input
                   id="referral-contest-cutoff"
                   type="datetime-local"
+                  disabled={savingConfig || loading || !overview?.config}
                   value={contestEndAt}
                   onChange={(e) => setContestEndAt(e.target.value)}
                   style={{ width: '100%', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '12.5px' }}
@@ -729,7 +730,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
               <div>
                 <button
                   type="submit"
-                  disabled={savingConfig || !overview?.config}
+                  disabled={savingConfig || loading || !overview?.config}
                   className="btn-builder-orange"
                   style={{ padding: '8px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', border: 'none' }}
                 >
