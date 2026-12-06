@@ -128,3 +128,28 @@ test('dashboard registration keeps unpaid squads on payment and confirms only pa
   assert.match(source, /setActiveTab\(newTeamData\.status === 'confirmed' \? 'squad' : 'payment'\)/);
   assert.match(source, /if \(newTeamData\.status === 'confirmed'\)\s*\{\s*setStatusMsg/);
 });
+
+test('the payment status request has a timeout and a retryable error', async () => {
+  const result = await verifyOrderStatusOnServer('CF_test_status_timeout', 'https://api.example.com', async (_url, init) => {
+    assert.ok(init.signal instanceof AbortSignal);
+    throw new DOMException('Timed out', 'TimeoutError');
+  });
+  assert.equal(result.state, 'error');
+  assert.match(result.message, /re-check before making another payment/);
+});
+
+test('a failing gateway verification is an error, not an unpaid result', async () => {
+  for (const status of [429, 503]) {
+    let calls = 0;
+    const result = await verifyOrderStatusOnServer('CF_test_retry', 'https://api.example.com', async (_url, init) => {
+      assert.ok(init.signal instanceof AbortSignal);
+      calls += 1;
+      return calls === 1
+        ? Response.json({ success: true, orderId: 'CF_test_retry', status: 'processing', provider: 'cashfree' })
+        : Response.json({ success: false, error: 'Gateway unavailable' }, { status });
+    });
+    assert.equal(calls, 2);
+    assert.equal(result.state, 'error');
+    assert.match(result.message, /re-check before making another payment/);
+  }
+});

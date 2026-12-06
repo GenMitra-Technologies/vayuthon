@@ -42,11 +42,11 @@ export default function RegistrationStatus() {
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    if (result.state === 'confirmed') {
-      document.title = 'Registration Confirmed — VAYUTHON 2026';
-    } else if (result.state === 'pending') {
-      document.title = 'Payment Pending Verification — VAYUTHON 2026';
-    }
+    document.title = result.state === 'confirmed'
+      ? 'Registration Confirmed — VAYUTHON 2026'
+      : result.state === 'pending'
+        ? 'Payment Pending Verification — VAYUTHON 2026'
+        : 'Registration Payment Status — VAYUTHON 2026';
   }, [result.state]);
 
   const badgeStyles: Record<OrderVerificationState, { bg: string; border: string; text: string; label: string }> = {

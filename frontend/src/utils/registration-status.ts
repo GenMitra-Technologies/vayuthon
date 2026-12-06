@@ -33,10 +33,21 @@ export async function verifyOrderStatusOnServer(
     };
   }
 
+  const verificationUnavailable: OrderVerificationResult = {
+    state: 'error',
+    orderId,
+    message: 'Payment verification is temporarily unavailable. Please re-check before making another payment.',
+  };
+  const request = async (url: string, init: RequestInit = {}) => {
+    try {
+      return await fetchImpl(url, { ...init, cache: 'no-store', signal: AbortSignal.timeout(12_000) });
+    } catch {
+      return null;
+    }
+  };
   const base = apiBase.replace(/\/+$/, '');
-  const statusRes = await fetchImpl(`${base}/api/payments/status/${encodeURIComponent(orderId)}`, {
-    cache: 'no-store',
-  });
+  const statusRes = await request(`${base}/api/payments/status/${encodeURIComponent(orderId)}`);
+  if (!statusRes || statusRes.status >= 500 || statusRes.status === 429) return verificationUnavailable;
   const statusData = (await statusRes.json().catch(() => null)) as {
     success?: boolean;
     orderId?: string;
@@ -96,12 +107,12 @@ export async function verifyOrderStatusOnServer(
 
   // Payment is not yet finalized in our DB (e.g. webhook still in flight):
   // ask the backend to verify the order live with Cashfree PG API.
-  const verifyRes = await fetchImpl(`${base}/api/payments/verify`, {
+  const verifyRes = await request(`${base}/api/payments/verify`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    cache: 'no-store',
     body: JSON.stringify({ provider: 'cashfree', orderId }),
   });
+  if (!verifyRes || verifyRes.status >= 500 || verifyRes.status === 429) return verificationUnavailable;
   const verifyData = (await verifyRes.json().catch(() => null)) as {
     success?: boolean;
     status?: string;
@@ -109,7 +120,8 @@ export async function verifyOrderStatusOnServer(
     error?: string;
   } | null;
 
-  if (verifyRes.ok && verifyData?.success && verifyData.status === 'confirmed') {
+  if (!verifyData) return verificationUnavailable;
+  if (verifyRes.ok && verifyData.success && verifyData.status === 'confirmed') {
     return {
       state: 'confirmed',
       orderId,

@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   parseEventConfig,
   formatFeeDisplay,
@@ -33,6 +34,9 @@ function createMockDocument(initialHtml = {}) {
       getAttribute(name) {
         return this.attributes[name];
       },
+      removeAttribute(name) {
+        delete this.attributes[name];
+      },
       querySelector(subSelector) {
         return this.children.find((c) => c.classes.includes(subSelector.replace('.', ''))) || null;
       },
@@ -63,6 +67,7 @@ function createMockDocument(initialHtml = {}) {
     '[data-cfg="prize-tag"]',
     '[data-cfg="prize-fact"]',
     '[data-cfg="final-reg-cta-text"]',
+    '[data-cfg="final-reg-cta"]',
     '[data-cfg="strip-event-info"]',
     '[data-cfg="footer-venue"]',
     '[data-cfg="contact-email"]',
@@ -498,4 +503,66 @@ describe('VAYUTHON Runtime Database-Driven Frontend', () => {
       assert.equal(mockDoc.querySelector('[data-cfg="pill-status"]').textContent, 'Registration: Closed');
     });
   });
+});
+
+describe('Public registration availability', () => {
+  const apply = (config) => {
+    const mockDoc = createMockDocument();
+    assert.equal(applyConfigToDOM({ success: true, config }, mockDoc), true);
+    const text = key => mockDoc.querySelector(`[data-cfg="${key}"]`).textContent;
+    return {
+      pill: text('pill-status'),
+      workbench: text('wb-status'),
+      cta: text('reg-cta-text'),
+      finalCta: text('final-reg-cta-text'),
+      disabled: mockDoc.querySelector('[data-cfg="reg-cta"]').getAttribute('aria-disabled'),
+    };
+  };
+
+  it('shows closed consistently before opening and after the deadline', () => {
+    for (const schedule of [
+      { registrationOpenAt: '2099-12-15T12:00:00Z' },
+      { registrationCloseAt: '2000-12-15T12:00:00Z' },
+    ]) {
+      assert.deepEqual(apply({ status: 'REGISTRATION_OPEN', ...schedule }), {
+        pill: 'Registration: Closed', workbench: 'REGISTRATION_CLOSED',
+        cta: 'Registration Closed', finalCta: 'Registration Closed', disabled: 'true',
+      });
+    }
+  });
+
+  it('distinguishes full capacity from open signups', () => {
+    assert.deepEqual(apply({ status: 'REGISTRATION_OPEN', registrationCapacity: { full: true, confirmed: 50, limit: 50, remaining: 0 } }), {
+      pill: 'Registration: Full', workbench: 'REGISTRATION_FULL',
+      cta: 'Registration Full', finalCta: 'Registration Full', disabled: 'true',
+    });
+    const open = apply({ status: 'REGISTRATION_OPEN', registrationCloseAt: '2099-12-15T12:00:00Z' });
+    assert.equal(open.pill, 'Registration: Open');
+    assert.equal(open.disabled, 'false');
+    assert.equal(open.cta, open.finalCta);
+  });
+
+  it('qualifies the meals pass in the guide and points captains to current availability', async () => {
+    const guide = await readFile(new URL('../src/pages/how-to-register.astro', import.meta.url), 'utf8');
+    assert.match(guide, /Team Pass \+ Meals \(₹1,199\)<\/strong> if meal slots are available/);
+    assert.match(guide, /See available passes in the portal/);
+  });
+});
+
+it('disables both signup links when closed and restores both if registration reopens', () => {
+  const doc = createMockDocument();
+  const links = ['reg-cta', 'final-reg-cta'].map(key => doc.querySelector(`[data-cfg="${key}"]`));
+  for (const link of links) link.setAttribute('href', '/dashboard?action=register');
+  const apply = (status) => applyConfigToDOM({ success: true, config: { status } }, doc);
+  apply('REGISTRATION_CLOSED');
+  apply('REGISTRATION_CLOSED'); // Repeated refreshes must not lose the original destination.
+  for (const link of links) {
+    assert.equal(link.getAttribute('aria-disabled'), 'true');
+    assert.equal(link.getAttribute('href'), undefined);
+  }
+  apply('REGISTRATION_OPEN');
+  for (const link of links) {
+    assert.equal(link.getAttribute('aria-disabled'), 'false');
+    assert.equal(link.getAttribute('href'), '/dashboard?action=register');
+  }
 });
