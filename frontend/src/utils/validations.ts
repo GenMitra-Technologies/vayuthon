@@ -104,7 +104,7 @@ export function validateFullName(name: string, label = 'Full Name'): ValidationR
     return { valid: false, error: `${label} cannot exceed 70 characters.` };
   }
   if (!FULL_NAME_REGEX.test(clean)) {
-    return { valid: false, error: `${label} can only contain letters, spaces, dots, and hyphens.` };
+    return { valid: false, error: `${label} can only contain letters, spaces, dots, hyphens, and apostrophes.` };
   }
   return { valid: true };
 }
@@ -195,11 +195,11 @@ export function validateProjectSubmission(
     if (!['http:', 'https:'].includes(parsed.protocol)) {
       return { valid: false, error: 'Repository URL must begin with http:// or https://' };
     }
+    if (!['github.com', 'www.github.com', 'gitlab.com', 'www.gitlab.com'].includes(parsed.hostname)) {
+      return { valid: false, error: 'Repository URL must be a valid GitHub or GitLab repository.' };
+    }
   } catch {
     return { valid: false, error: 'Please enter a valid repository URL.' };
-  }
-  if (!cleanGit.includes('github.com') && !cleanGit.includes('gitlab.com')) {
-    return { valid: false, error: 'Repository URL must be a valid GitHub or GitLab repository.' };
   }
 
   return { valid: true };
