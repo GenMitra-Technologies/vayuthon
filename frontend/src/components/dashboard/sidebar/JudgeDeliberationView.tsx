@@ -1,5 +1,5 @@
 import DashboardLoader from '../DashboardLoader';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { AuthUser } from '../types';
 
 interface JudgeDeliberationViewProps {
@@ -10,6 +10,9 @@ interface JudgeDeliberationViewProps {
 
 export default function JudgeDeliberationView({ apiBase, token }: JudgeDeliberationViewProps) {
   const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState('');
+  const sessionRequest = useRef(0);
+  const currentSessionId = useRef<string | null>(null);
   const [session, setSession] = useState<any | null>(null);
   const [selectedSquadId, setSelectedSquadId] = useState<string>('');
   const [rationale, setRationale] = useState<string>('');
@@ -18,33 +21,43 @@ export default function JudgeDeliberationView({ apiBase, token }: JudgeDeliberat
 
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
-  const loadSession = () => {
-    const authToken = getAuthToken();
-    if (!authToken) return;
-    setLoading(true);
-    fetch(`${apiBase}/api/judge/deliberation/current`, {
-      headers: { Authorization: `Bearer ${authToken}` },
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.success && d.session) {
-          setSession(d.session);
-        } else {
-          setSession(null);
-        }
-      })
-      .catch(() => setSession(null))
-      .finally(() => setLoading(false));
-  };
+  const loadSession = useCallback(async (quiet = false) => {
+    const request = ++sessionRequest.current;
+    if (!quiet) setLoading(true);
+    try {
+      const authToken = token || localStorage.getItem('vayuthon_token');
+      if (!authToken) throw new Error('Sign in again to check deliberation status.');
+      const res = await fetch(`${apiBase}/api/judge/deliberation/current`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !('session' in data)) throw new Error('Couldn’t check deliberation status. Try refreshing.');
+      if (request !== sessionRequest.current) return;
+      const nextSession = data.session || null;
+      if (currentSessionId.current !== (nextSession?.id ?? null)) {
+        currentSessionId.current = nextSession?.id ?? null;
+        setSelectedSquadId('');
+        setRationale('');
+        setMsg(null);
+      }
+      setSession(nextSession);
+      setSessionError('');
+    } catch (error) {
+      if (request === sessionRequest.current) setSessionError(error instanceof Error ? error.message : 'Couldn’t check deliberation status.');
+    } finally {
+      if (request === sessionRequest.current) setLoading(false);
+    }
+  }, [apiBase, token]);
 
   useEffect(() => {
-    loadSession();
-    const interval = setInterval(loadSession, 12000);
-    return () => clearInterval(interval);
-  }, [apiBase]);
+    void loadSession();
+    const interval = setInterval(() => { void loadSession(true); }, 12000);
+    return () => { clearInterval(interval); sessionRequest.current++; };
+  }, [loadSession]);
 
   const handleVote = async (squadId: string) => {
-    if (!session) return;
+    if (!session || sessionError || loading || submitting) return;
     setSubmitting(true);
     setMsg(null);
     const authToken = getAuthToken();
@@ -65,7 +78,7 @@ export default function JudgeDeliberationView({ apiBase, token }: JudgeDeliberat
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to submit vote');
       setSelectedSquadId(squadId);
       setMsg({ type: 'success', text: 'Your vote has been submitted successfully!' });
-      loadSession();
+      void loadSession(true);
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || 'Error submitting vote' });
     } finally {
@@ -108,7 +121,8 @@ export default function JudgeDeliberationView({ apiBase, token }: JudgeDeliberat
 
         <button
           type="button"
-          onClick={loadSession}
+          onClick={() => void loadSession()}
+          disabled={loading || submitting}
           style={{
             padding: '8px 14px',
             background: '#F8FAFC',
@@ -122,6 +136,8 @@ export default function JudgeDeliberationView({ apiBase, token }: JudgeDeliberat
           ⟳ Refresh Status
         </button>
       </div>
+
+      {sessionError && <p role="alert">{sessionError}</p>}
 
       {msg && (
         <div style={{
@@ -138,7 +154,7 @@ export default function JudgeDeliberationView({ apiBase, token }: JudgeDeliberat
       )}
 
       {/* No Active Deliberation State */}
-      {(!session || !['active', 'head_to_head'].includes(session.status)) && (
+      {!sessionError && (!session || !['active', 'head_to_head'].includes(session.status)) && (
         <div style={{
           background: '#FFFFFF',
           border: '1px solid #E2E8F0',
@@ -176,7 +192,7 @@ export default function JudgeDeliberationView({ apiBase, token }: JudgeDeliberat
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
             <div>
               <span style={{ fontSize: '11px', color: '#FF5500', fontWeight: 800, fontFamily: "'JetBrains Mono', monospace" }}>
-                LIVE VOTING OPEN
+                {sessionError ? 'VOTING STATUS UNAVAILABLE' : 'LIVE VOTING OPEN'}
               </span>
               <h3 style={{ margin: '4px 0 0', fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, color: '#FFFFFF' }}>
                 {session.title || 'Grand Finale Lead Jury Deliberation'}
@@ -231,7 +247,7 @@ export default function JudgeDeliberationView({ apiBase, token }: JudgeDeliberat
 
                   <button
                     type="button"
-                    disabled={submitting}
+                    disabled={submitting || loading || Boolean(sessionError)}
                     onClick={() => handleVote(squad.id)}
                     style={{
                       padding: '10px 16px',
