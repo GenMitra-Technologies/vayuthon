@@ -29,3 +29,15 @@ export const CAPACITY_FULL_MESSAGE = 'Squad registration is full. The confirmed-
 export const CAPACITY_FULL_WAITLIST_MESSAGE = 'Registration full. Join the waitlist';
 export const CONFIRMATION_PAYMENT_NOTICE = 'Your place is confirmed only after payment.';
 
+
+/** Only a confirmed squad capacity response should switch registration to the waitlist. */
+export function isRegistrationCapacityFailure(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const { full, error, message } = value as { full?: unknown; error?: unknown; message?: unknown };
+  if (full === true) return true;
+  return [error, message].some(text => typeof text === 'string' && (
+    text.includes(CAPACITY_FULL_MESSAGE)
+    || text.trim() === 'Squad capacity has been reached.'
+    || text.trim() === CAPACITY_FULL_WAITLIST_MESSAGE
+  ));
+}
