@@ -25,6 +25,7 @@ export default function AdminTargetedBroadcasts({ apiBase, token, refreshVersion
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState('');
   const historyRequest = useRef(0);
+  const historyEverLoaded = useRef(false);
   const [roles, setRoles] = useState<string[]>([]);
   const [kind, setKind] = useState<'confirmed' | 'selected' | 'roles'>('confirmed');
   const [members, setMembers] = useState<'captains' | 'all'>('captains');
@@ -65,10 +66,13 @@ export default function AdminTargetedBroadcasts({ apiBase, token, refreshVersion
       const data = await request('', undefined, signal);
       if (!Array.isArray(data?.broadcasts) || !Array.isArray(data?.roles)) throw new Error('Invalid history response');
       if (!isCurrent()) return;
+      historyEverLoaded.current = true;
       setHistory(data.broadcasts);
       setRoles(data.roles);
     } catch {
-      if (isCurrent()) setHistoryError('Could not refresh broadcast history. Refresh history before running another email action.');
+      if (isCurrent()) setHistoryError(historyEverLoaded.current
+        ? 'Could not refresh broadcast history. Refresh history before running another email action.'
+        : 'Could not load broadcast history. Open Recent targeted broadcasts to retry.');
     } finally {
       if (isCurrent()) setHistoryLoading(false);
     }
@@ -218,6 +222,7 @@ export default function AdminTargetedBroadcasts({ apiBase, token, refreshVersion
         </section>
       )}
       {status && <p className="dashboard-panel-copy" role="status">{status}</p>}
+      {historyError && <p className="dashboard-panel-copy" role="status">{historyError}</p>}
       <details className="admin-announcement-history">
         <summary>Recent targeted broadcasts</summary>
         <div className="dashboard-card-actions">
@@ -230,7 +235,6 @@ export default function AdminTargetedBroadcasts({ apiBase, token, refreshVersion
             })}>Process next email batch</button>
           )}
         </div>
-        {historyError && <p role="alert">{historyError}</p>}
         {historyLoading && <p role="status">Loading broadcast history…</p>}
         {history.length > 0 && <div className="dashboard-list">{history.map(item => (
           <article key={item.id} className="dashboard-list-card">
