@@ -22,6 +22,8 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   const [followUp, setFollowUp] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [savingLead, setSavingLead] = useState(false);
+  const saveInFlight = useRef(false);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
@@ -67,6 +69,7 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
     setSelectedId(id);
   };
   const closeLead = () => {
+    if (saveInFlight.current) return;
     editor.current.open = false;
     setSelectedId('');
   };
@@ -79,8 +82,9 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
 
   const save = async (event: React.SubmitEvent) => {
     event.preventDefault();
-    if (!selected) return;
-    setBusy(true); setSaveMessage('');
+    if (!selected || saveInFlight.current) return;
+    saveInFlight.current = true;
+    setSavingLead(true); setSaveMessage('');
     try {
       const recordId = selected.account_type === 'user' ? `user:${selected.user_id}` : selected.id;
       const response = await fetch(`${apiBase}/api/helpdesk/leads/${encodeURIComponent(recordId)}`, { method: 'PUT', headers, body: JSON.stringify({ stage, nextFollowUpAt: followUp || null, note }) });
@@ -89,7 +93,10 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
       setLeads((items) => items.map((item) => item.id === selected.id ? { ...item, lead: data.lead, notes: data.lead.notes || [] } : item));
       setNote(''); setSaveMessage('Lead details saved.');
     } catch (error: any) { setSaveMessage(error.message || 'Unable to save lead details.'); }
-    finally { setBusy(false); }
+    finally {
+      saveInFlight.current = false;
+      setSavingLead(false);
+    }
   };
   const phone = String(selected?.captain_phone || selected?.participants?.find((person: any) => person.is_captain)?.phone || '').replace(/\D/g, '');
   const waPhone = phone.length === 10 ? `91${phone}` : phone;
@@ -115,17 +122,17 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
     </section>
     <ModalPortal isOpen={Boolean(selected)} onClose={closeLead} maxWidth="640px" ariaLabel="Lead account details">
     {selected && <section className="helpdesk-lead-dialog">
-      <header className="dashboard-action-dialog-header helpdesk-lead-dialog-head"><div className="helpdesk-lead-avatar large">{String(selected.captain_name || '?').trim().slice(0, 1).toUpperCase()}</div><div className="helpdesk-lead-dialog-title"><p className="dashboard-eyebrow">{selected.account_type === 'user' ? 'USER ACCOUNT' : 'SQUAD ACCOUNT'}</p><h2 id="helpdesk-lead-dialog-title">{selected.captain_name || 'Lead details'}</h2><p>{selected.team_name || 'Participant account'}{selected.public_id ? ` · ${selected.public_id}` : ''}</p></div><div className="helpdesk-lead-header-badges"><span className={`helpdesk-stage-badge stage-${selected.lead?.stage || 'new'}`}>{stageLabel(selected.lead?.stage || 'new')}</span>{selected.account_type !== 'user' && <span className="helpdesk-pending-badge">{selected.status === 'waitlisted' ? 'Waitlisted squad' : 'Pending squad'}</span>}</div><button type="button" className="helpdesk-dialog-close" aria-label="Close lead details" onClick={(event) => { event.preventDefault(); event.stopPropagation(); closeLead(); }}>×</button></header>
+      <header className="dashboard-action-dialog-header helpdesk-lead-dialog-head"><div className="helpdesk-lead-avatar large">{String(selected.captain_name || '?').trim().slice(0, 1).toUpperCase()}</div><div className="helpdesk-lead-dialog-title"><p className="dashboard-eyebrow">{selected.account_type === 'user' ? 'USER ACCOUNT' : 'SQUAD ACCOUNT'}</p><h2 id="helpdesk-lead-dialog-title">{selected.captain_name || 'Lead details'}</h2><p>{selected.team_name || 'Participant account'}{selected.public_id ? ` · ${selected.public_id}` : ''}</p></div><div className="helpdesk-lead-header-badges"><span className={`helpdesk-stage-badge stage-${selected.lead?.stage || 'new'}`}>{stageLabel(selected.lead?.stage || 'new')}</span>{selected.account_type !== 'user' && <span className="helpdesk-pending-badge">{selected.status === 'waitlisted' ? 'Waitlisted squad' : 'Pending squad'}</span>}</div><button type="button" className="helpdesk-dialog-close" aria-label="Close lead details" disabled={savingLead} onClick={(event) => { event.preventDefault(); event.stopPropagation(); closeLead(); }}>×</button></header>
       <div className="helpdesk-lead-dialog-body">
       <section className="helpdesk-lead-section helpdesk-lead-contact"><div className="helpdesk-lead-section-heading"><h3>Contact</h3></div><div className="helpdesk-contact-summary"><div><span>Email</span><strong>{selected.captain_email || '—'}</strong></div><div><span>Phone</span><strong>{selected.captain_phone || selected.participants?.find((person: any) => person.is_captain)?.phone || '—'}</strong></div><div><span>Created</span><strong>{selected.created_at ? new Date(selected.created_at).toLocaleDateString() : '—'}</strong></div></div><div className="helpdesk-contact-actions">{selected.captain_email && <a className="btn-builder-white" href={`mailto:${selected.captain_email}`}>Email</a>}{phone && <a className="btn-builder-white" href={`tel:${phone}`}>Call</a>}{waPhone.length >= 10 && <a className="btn-builder-white" href={`https://wa.me/${waPhone}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</div></section>
       {selected.participants?.length > 0 && <div className="helpdesk-lead-section"><h3>Participants</h3><div className="helpdesk-lead-participants">{selected.participants.map((person: any) => <div key={person.id}><strong>{person.name || 'Participant'}</strong><span>{person.is_captain ? 'Captain · ' : ''}{person.email || person.phone || 'No contact on file'}</span></div>)}</div></div>}
       <form onSubmit={save} className="helpdesk-lead-form">
         <div className="helpdesk-lead-section-heading"><div><h3>Follow-up</h3><p>Track the conversation and set a reminder date.</p></div></div><div className="helpdesk-actions">
-          <label>Stage<select className="dashboard-control" value={stage} onChange={(event) => setStage(event.target.value)}>{stages.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label>Next follow-up<input className="dashboard-control" type="date" value={followUp} onChange={(event) => setFollowUp(event.target.value)} /></label>
+          <label>Stage<select className="dashboard-control" disabled={savingLead} value={stage} onChange={(event) => setStage(event.target.value)}>{stages.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label>Next follow-up<input className="dashboard-control" type="date" disabled={savingLead} value={followUp} onChange={(event) => setFollowUp(event.target.value)} /></label>
         </div>
-        <label className="helpdesk-note-label">Internal note<textarea className="dashboard-control" value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} rows={3} placeholder="Add a conversation summary or agreed next step…" /></label>
-        <div className="helpdesk-save-row">{saveMessage && <span role="status">{saveMessage}</span>}<button type="submit" className="btn-builder-orange" disabled={busy}>{busy ? 'Saving…' : 'Save follow-up'}</button></div>
+        <label className="helpdesk-note-label">Internal note<textarea className="dashboard-control" disabled={savingLead} value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} rows={3} placeholder="Add a conversation summary or agreed next step…" /></label>
+        <div className="helpdesk-save-row">{saveMessage && <span role="status">{saveMessage}</span>}<button type="submit" className="btn-builder-orange" disabled={savingLead}>{savingLead ? 'Saving…' : 'Save follow-up'}</button></div>
       </form>
       <div className="helpdesk-lead-section"><div className="helpdesk-lead-section-heading"><div><h3>Notes history</h3><p>Private notes for helpdesk staff.</p></div><span>{(selected.notes || selected.lead?.notes || []).length}</span></div>{(selected.notes || selected.lead?.notes || []).length ? <div className="helpdesk-notes-timeline">{[...(selected.notes || selected.lead.notes)].reverse().map((item: any) => <article key={item.id}><span className="helpdesk-note-dot"/><time>{new Date(item.created_at).toLocaleString()}</time><p>{item.note}</p></article>)}</div> : <p className="helpdesk-notes-empty">No internal notes yet. Add one above to keep the conversation history here.</p>}</div>
       </div>

@@ -35,13 +35,16 @@ export class ReferralsService {
     code: string,
     captainEmail?: string,
     captainPhone?: string,
-    editionSlug: string = '2026'
+    editionSlug: string = '2026',
+    options?: { requireAvailableLookup?: boolean },
   ): Promise<{ code: string; type: 'squad' | 'student_ambassador' | 'influencer'; id: string; name: string } | null> {
     if (!code || typeof code !== 'string') return null;
     const cleanCode = code.trim().toUpperCase();
     if (!isValidReferralCodeFormat(cleanCode)) return null;
 
-    const config = await this.db.getEventConfig(editionSlug).catch(() => null);
+    const config = options?.requireAvailableLookup
+      ? await this.db.getEventConfig(editionSlug)
+      : await this.db.getEventConfig(editionSlug).catch(() => null);
     if (config && config.referrals_enabled === false) return null;
 
     const normEmail = captainEmail?.toLowerCase().trim() || '';
@@ -49,7 +52,7 @@ export class ReferralsService {
 
     // 1. Check approved ambassadors
     if (this.connection.isLive && this.connection.client) {
-      const { data: ambassador } = await this.connection.client
+      const { data: ambassador, error } = await this.connection.client
         .from('ambassadors')
         .select('id, name, email, phone, type, status, referral_code')
         .eq('edition_slug', editionSlug)
@@ -57,6 +60,7 @@ export class ReferralsService {
         .eq('status', 'approved')
         .maybeSingle();
 
+      if (error && options?.requireAvailableLookup) throw error;
       if (ambassador) {
         // Self-referral checks
         if (normEmail && ambassador.email?.toLowerCase().trim() === normEmail) return null;
@@ -91,13 +95,14 @@ export class ReferralsService {
 
     // 2. Check squads (teams)
     if (this.connection.isLive && this.connection.client) {
-      const { data: squad } = await this.connection.client
+      const { data: squad, error } = await this.connection.client
         .from('teams')
         .select('id, team_name, captain_email, captain_phone, referral_code')
         .eq('edition_slug', editionSlug)
         .eq('referral_code', cleanCode)
         .maybeSingle();
 
+      if (error && options?.requireAvailableLookup) throw error;
       if (squad) {
         // Self-referral checks
         if (normEmail && squad.captain_email?.toLowerCase().trim() === normEmail) return null;
