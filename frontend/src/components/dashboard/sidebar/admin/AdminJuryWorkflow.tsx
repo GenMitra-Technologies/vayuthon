@@ -101,7 +101,9 @@ export default function AdminJuryWorkflow({
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  const [needsRefresh, setNeedsRefresh] = useState(false);
+  const busy = saving || needsRefresh;
   const [loading, setLoading] = useState(true);
   const [judgeDomainDrafts, setJudgeDomainDrafts] = useState<Record<string, string>>({});
   const [savingJudgeId, setSavingJudgeId] = useState<string | null>(null);
@@ -127,6 +129,7 @@ export default function AdminJuryWorkflow({
     if (signal?.aborted) return;
     setData(result);
     setSession(current.session);
+    setNeedsRefresh(false);
     if (reset || !data) {
       setSelected(result.finalistIds);
       setPanel(
@@ -161,6 +164,15 @@ export default function AdminJuryWorkflow({
       });
     return () => controller.abort();
   }, [apiBase, token]);
+  async function refreshAfterDecision(reset = false) {
+    setNeedsRefresh(true);
+    try {
+      await load(undefined, reset);
+    } catch {
+      setError("The decision was saved, but the workflow could not refresh. Refresh before making another change.");
+    }
+  }
+
   async function act(action: string, payload: Record<string, unknown> = {}) {
     if (busy) return;
     if (reason.trim().length < 5) {
@@ -180,7 +192,7 @@ export default function AdminJuryWorkflow({
       });
       setNotice("Decision saved.");
       setReason("");
-      await load(undefined, true);
+      await refreshAfterDecision(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save decision.");
     } finally {
@@ -188,7 +200,7 @@ export default function AdminJuryWorkflow({
     }
   }
   async function saveJudgeExpertise(judgeId: string) {
-    if (!data || savingJudgeId) return;
+    if (!data || busy || savingJudgeId) return;
     const judge = data.judges.find((item) => item.id === judgeId);
     if (!judge) return;
     const domains = Array.from(new Set(
@@ -266,12 +278,12 @@ export default function AdminJuryWorkflow({
         </div>
         <button
           className="btn-builder-white"
-          disabled={busy || loading}
+          disabled={saving || loading}
           onClick={async () => {
             setLoading(true);
             setError("");
             try {
-              await load();
+              await load(undefined, needsRefresh);
             } catch (err) {
               setError(err instanceof Error ? err.message : "Refresh failed.");
             } finally {
@@ -695,7 +707,8 @@ export default function AdminJuryWorkflow({
                       reason,
                     });
                     setReason("");
-                    await load(undefined, true);
+                    setNotice("Deliberation started.");
+                    await refreshAfterDecision(true);
                   } catch (err) {
                     setError(
                       err instanceof Error
@@ -785,7 +798,7 @@ export default function AdminJuryWorkflow({
                       setNotice(
                         "Judge feedback released to participating teams.",
                       );
-                      await load();
+                      await refreshAfterDecision();
                     } catch (err) {
                       setError(
                         err instanceof Error
