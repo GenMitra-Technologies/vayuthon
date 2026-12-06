@@ -11,11 +11,15 @@ test('removing a perk’s last plan cannot silently switch its eligibility', asy
   let items = [{ key: 'test_meal', label: 'Test Meal', category: 'meal', maxCount: 1,
     stationName: 'Desk', eligiblePlans: ['team_pass_meals'], isActive: true }];
   const writes = [];
+  let failConfig = true;
+  let publicCatalogReads = 0;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     const reply = value => route.fulfill({ json: { success: true, ...value } });
     if (url.pathname === '/api/auth/me') return reply({ user });
+    if (url.pathname === '/api/content/redemptions/items') { publicCatalogReads++; return reply({ items }); }
     if (url.pathname === '/api/admin/redemptions/config') {
+      if (route.request().method() === 'GET' && failConfig) return route.fulfill({ status: 503, json: { success: false } });
       if (route.request().method() === 'POST') {
         items = route.request().postDataJSON().items;
         writes.push(items[0].eligiblePlans);
@@ -27,6 +31,14 @@ test('removing a perk’s last plan cannot silently switch its eligibility', asy
     return url.origin === origin ? route.continue() : route.abort();
   });
   await page.goto(origin + '/dashboard/#admin/redemptions');
+  const addPerk = page.getByRole('button', { name: 'Add Plan Perk' });
+  await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t load perk settings' })).toBeVisible();
+  await expect(addPerk).toBeDisabled();
+  expect(publicCatalogReads).toBe(0);
+  expect(writes).toHaveLength(0);
+  failConfig = false;
+  await page.getByRole('button', { name: 'Retry perk settings' }).click();
+  await expect(addPerk).toBeEnabled();
   const perk = page.getByRole('row').filter({ hasText: 'Test Meal' });
   await perk.getByRole('button', { name: /^✓ Team Pass \+ Meals$/ }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Keep at least one plan assigned' })).toBeVisible();

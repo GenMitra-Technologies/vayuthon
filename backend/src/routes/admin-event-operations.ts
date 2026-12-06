@@ -67,7 +67,7 @@ adminEventOperationsRouter.get('/redemptions/config', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
-    const items = await db.getRedemptionItems(editionSlug);
+    const items = await db.getRedemptionItems(editionSlug, { strict: true });
     return c.json({ success: true, items });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);

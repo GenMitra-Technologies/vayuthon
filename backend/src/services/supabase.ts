@@ -1124,8 +1124,8 @@ export class DatabaseService {
     return this.mentorTicketsService.resolveMentorTicket(ticketId, mentorUserId, resolutionNotes);
   }
 
-  async getRedemptionItems(editionSlug: string) {
-    return this.redemptionsService.getRedemptionItems(editionSlug);
+  async getRedemptionItems(editionSlug: string, options?: { strict?: boolean }) {
+    return this.redemptionsService.getRedemptionItems(editionSlug, options);
   }
 
   async updateRedemptionItems(editionSlug: string, items: Array<any>) {
