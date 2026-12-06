@@ -17,7 +17,7 @@ helpdeskRouter.get('/leads', staffOnly, async (c) => {
   if (query && query.length < 2) return c.json({ success: false, error: 'Enter at least 2 characters to search.' }, 400);
   try {
     const result = await new DatabaseService(c.env).listHelpdeskLeads(c.env.EDITION_SLUG || '2026', query, pageSize, page);
-    return c.json({ success: true, ...result, page, pageSize });
+    return c.json({ success: true, ...result, page: result.page, pageSize });
   } catch (error: any) {
     return c.json({ success: false, error: error.message || 'Unable to load leads.' }, 500);
   }

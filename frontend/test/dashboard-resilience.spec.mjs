@@ -1419,3 +1419,75 @@ test('an eligible legacy browser session upgrades before requesting dashboard re
   expect(upgraded).toBe(true);
   expect(await page.evaluate(() => localStorage.getItem('vayuthon_token'))).toBe(handle);
 });
+
+const crmLead = { id: 'pending-squad', account_id: 'pending-squad', account_type: 'squad', captain_name: 'Pending Captain', team_name: 'Test Squad', status: 'pending_payment' };
+const noCrmLeads = 'No pending registration leads were found.';
+function crmResponse(leads) {
+  return { success: true, page: 1, total: leads.length, totalPages: 1, leads };
+}
+
+test('CRM auto-refresh removes the empty message when a lead arrives', async ({ page }) => {
+  let leads = [];
+  await page.clock.install();
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/helpdesk/leads') return route.fulfill({ json: crmResponse(leads) });
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/leads`);
+  await expect(page.getByText(noCrmLeads, { exact: true })).toBeVisible();
+
+  leads = [crmLead];
+  await page.clock.fastForward(31_000);
+  await expect(page.getByRole('row', { name: /Pending Captain/ })).toBeVisible();
+  await expect(page.getByText(noCrmLeads, { exact: true })).toHaveCount(0);
+});
+
+test('CRM keeps the draft when an in-flight refresh returns during editing', async ({ page }) => {
+  let reads = 0;
+  let startRefresh;
+  let releaseRefresh;
+  const refreshStarted = new Promise(resolve => { startRefresh = resolve; });
+  const refreshReleased = new Promise(resolve => { releaseRefresh = resolve; });
+  await page.clock.install();
+  await mockDashboard(page, async (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/helpdesk/leads') {
+      reads++;
+      if (reads === 1) return route.fulfill({ json: crmResponse([crmLead]) });
+      if (reads === 2) {
+        startRefresh();
+        await refreshReleased;
+      }
+      return route.fulfill({ json: crmResponse([]) });
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/leads`);
+  const row = page.getByRole('row', { name: /Pending Captain/ });
+  await expect(row).toBeVisible();
+  await page.clock.fastForward(31_000);
+  await refreshStarted;
+
+  const editor = page.getByRole('dialog', { name: 'Lead account details' });
+  const note = editor.getByRole('textbox', { name: 'Internal note' });
+  try {
+    await row.click();
+    await note.fill('Call back tomorrow');
+    const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/api/helpdesk/leads');
+    releaseRefresh();
+    await (await refreshed).finished();
+    await page.clock.runFor(31_000);
+    await expect(editor).toBeVisible();
+    await expect(note).toHaveValue('Call back tomorrow');
+    expect(reads).toBe(2);
+  } finally {
+    releaseRefresh();
+  }
+
+  await editor.getByRole('button', { name: 'Close lead details' }).click();
+  await expect(editor).toHaveCount(0);
+  await page.clock.fastForward(31_000);
+  await expect(page.getByText(noCrmLeads, { exact: true })).toBeVisible();
+  expect(reads).toBe(3);
+});
