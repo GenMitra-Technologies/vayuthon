@@ -18,44 +18,54 @@ interface SpotRegistrationConfig {
 export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
   const [config, setConfig] = useState<SpotRegistrationConfig | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [configError, setConfigError] = useState<string | null>(null);
+  const [configAttempt, setConfigAttempt] = useState(0);
+  const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [captain, setCaptain] = useState({ fullName: '', email: '', phone: '', organization: '', password: '' });
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    setLoading(true);
+    setConfigError(null);
     const load = async () => {
       if (!token) {
-        if (active) {
-          setError('Your session has expired. Sign in again to use on-site registration.');
-          setLoading(false);
-        }
+        setConfigError('Your session has expired. Sign in again to use on-site registration.');
+        setLoading(false);
         return;
       }
       try {
         const response = await fetch(`${apiBase}/api/onboarder/config`, {
           headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
         });
         const data = await response.json();
-        if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load on-site registration settings.');
-        if (active) setConfig(data.spotRegistration);
+        if (!response.ok || !data.success || typeof data.spotRegistration?.enabled !== 'boolean') {
+          throw new Error(data.error || 'Unable to load on-site registration settings.');
+        }
+        if (!controller.signal.aborted) setConfig(data.spotRegistration);
       } catch (err: any) {
-        if (active) setError(err.message || 'Unable to load on-site registration settings.');
+        if (!controller.signal.aborted) setConfigError(err.message || 'Unable to load on-site registration settings.');
       } finally {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
-    load();
-    return () => { active = false; };
-  }, [apiBase, token]);
+    void load();
+    return () => controller.abort();
+  }, [apiBase, token, configAttempt]);
 
   if (loading) {
     return <section className="dashboard-panel"><DashboardLoader>Loading on-site registration settings…</DashboardLoader></section>;
   }
 
-  if (error) {
-    return <section className="dashboard-panel"><h1 className="dashboard-panel-title">On-site registration unavailable</h1><p className="dashboard-panel-copy">{error}</p></section>;
+  if (configError) {
+    return <section className="dashboard-panel">
+      <h1 className="dashboard-panel-title">On-site registration unavailable</h1>
+      <p className="dashboard-panel-copy" role="alert">{configError}</p>
+      {token && <button type="button" className="btn-builder-white" onClick={() => setConfigAttempt((attempt) => attempt + 1)}>Retry registration settings</button>}
+      {' '}<a href="/desk/consent">Open Desk Consent Station</a>
+    </section>;
   }
 
   if (!config?.enabled) {
@@ -89,14 +99,16 @@ export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
   }
 
   const createCaptain = async (event: React.SubmitEvent) => {
-    event.preventDefault(); setSubmitting(true); setError(null); setNotice(null);
+    event.preventDefault();
+    if (submitting) return;
+    setSubmitting(true); setFormError(null); setNotice(null);
     try {
       const response = await fetch(`${apiBase}/api/onboarder/captains`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(captain) });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to create captain account.');
       setNotice(`Captain account created for ${captain.email}. Ask them to sign in and complete the squad registration themselves.`);
       setCaptain({ fullName: '', email: '', phone: '', organization: '', password: '' });
-    } catch (err: any) { setError(err.message || 'Unable to create captain account.'); } finally { setSubmitting(false); }
+    } catch (err: any) { setFormError(err.message || 'Unable to create captain account.'); } finally { setSubmitting(false); }
   };
 
   return (
@@ -130,7 +142,7 @@ export default function OnboarderDesk({ apiBase, token }: OnboarderDeskProps) {
           <span className="dashboard-status-pill">{config.paymentMode === 'both' ? 'PORTAL OR CASH' : config.paymentMode === 'cash' ? 'CASH ONLY' : 'PORTAL ONLY'}</span>
         </div>
       </section>
-      {error && <section className="dashboard-panel" style={{ borderColor: '#FCA5A5' }}><p className="dashboard-panel-copy" style={{ color: '#B91C1C' }}>{error}</p></section>}
+      {formError && <section className="dashboard-panel" style={{ borderColor: '#FCA5A5' }}><p role="alert" className="dashboard-panel-copy" style={{ color: '#B91C1C' }}>{formError}</p></section>}
       {notice && <section className="dashboard-panel" style={{ borderColor: '#86EFAC' }}><p className="dashboard-panel-copy" style={{ color: '#15803D' }}>{notice}</p></section>}
       <form className="dashboard-panel" onSubmit={createCaptain} style={{ display: 'grid', gap: '13px' }}>
         <div className="dashboard-eyebrow">// CAPTAIN ACCOUNT</div>
