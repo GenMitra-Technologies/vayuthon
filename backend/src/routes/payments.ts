@@ -61,8 +61,8 @@ function refundResponse(result: Awaited<ReturnType<DatabaseService['recordGatewa
   };
 }
 
-export function validWebhookCapture(paymentId: unknown, amountSubunits: unknown, currency: unknown): amountSubunits is number {
-  return typeof paymentId === 'string' && paymentId.trim().length > 0
+export function validWebhookCapture(paymentId: unknown, amountSubunits: unknown, currency: unknown, allowOrderOnly = false): amountSubunits is number {
+  return (allowOrderOnly && paymentId === undefined || typeof paymentId === 'string' && paymentId.trim().length > 0)
     && typeof amountSubunits === 'number' && Number.isSafeInteger(amountSubunits) && amountSubunits > 0
     && typeof currency === 'string' && /^[a-z]{3}$/i.test(currency);
 }
@@ -242,7 +242,7 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
           return c.json({ success: false, error: 'Missing order_id in webhook entity' }, 400);
         }
 
-        if (!validWebhookCapture(paymentId, amountPaise, currency)) {
+        if (!validWebhookCapture(paymentId, amountPaise, currency, event === 'order.paid' && !paymentEntity && orderEntity?.status === 'paid')) {
           return c.json({ success: false, error: 'Incomplete Razorpay capture details' }, 400);
         }
 
