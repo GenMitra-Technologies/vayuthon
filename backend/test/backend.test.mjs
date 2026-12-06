@@ -3077,7 +3077,7 @@ test('payment webhook reports a temporary processing failure and accepts a later
 
   const body = JSON.stringify({
     event: 'payment.captured',
-    payload: { payment: { entity: { order_id: orderId, amount: 49900, currency: 'INR' } } },
+    payload: { payment: { entity: { id: 'pay_retryable_webhook', order_id: orderId, amount: 49900, currency: 'INR' } } },
   });
   const signature = generateRazorpayWebhookSig(mockEnv.RAZORPAY_WEBHOOK_SECRET, body);
   const deliver = () => app.request('/api/payments/webhook/razorpay', {

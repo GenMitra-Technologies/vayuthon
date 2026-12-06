@@ -61,6 +61,12 @@ function refundResponse(result: Awaited<ReturnType<DatabaseService['recordGatewa
   };
 }
 
+export function validWebhookCapture(paymentId: unknown, amountSubunits: unknown, currency: unknown, allowOrderOnly = false): amountSubunits is number {
+  return (allowOrderOnly && paymentId === undefined || typeof paymentId === 'string' && paymentId.trim().length > 0)
+    && typeof amountSubunits === 'number' && Number.isSafeInteger(amountSubunits) && amountSubunits > 0
+    && typeof currency === 'string' && /^[a-z]{3}$/i.test(currency);
+}
+
 function validRefundDetails(refundId: unknown, amountSubunits: number, currency: unknown) {
   return typeof refundId === 'string' && refundId.trim().length > 0 && refundId.length <= 128
     && Number.isSafeInteger(amountSubunits) && amountSubunits > 0
@@ -236,6 +242,10 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
           return c.json({ success: false, error: 'Missing order_id in webhook entity' }, 400);
         }
 
+        if (!validWebhookCapture(paymentId, amountPaise, currency, event === 'order.paid' && !paymentEntity && orderEntity?.status === 'paid')) {
+          return c.json({ success: false, error: 'Incomplete Razorpay capture details' }, 400);
+        }
+
         const res = await db.markPaymentSuccess({
           orderId,
           paymentId,
@@ -301,7 +311,7 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
         const orderId = payload.data?.order?.order_id;
         const paymentId = payload.data?.payment?.cf_payment_id?.toString();
         const orderAmount = payload.data?.order?.order_amount;
-        const currency = payload.data?.order?.order_currency || 'INR';
+        const currency = payload.data?.order?.order_currency;
 
         if (!orderId) {
           return c.json({ success: false, error: 'Missing order_id in Cashfree payload' }, 400);
@@ -319,8 +329,8 @@ paymentsRouter.post('/webhook/:provider', async (c) => {
           }
           return subunits;
         })() : undefined;
-        if (amountSubunits === null) {
-          return c.json({ success: false, error: 'Invalid order amount' }, 400);
+        if (!validWebhookCapture(paymentId, amountSubunits, currency)) {
+          return c.json({ success: false, error: 'Incomplete Cashfree capture details' }, 400);
         }
 
         const res = await db.markPaymentSuccess({
