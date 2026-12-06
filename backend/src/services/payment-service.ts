@@ -80,9 +80,14 @@ export class PaymentService {
       const payment = await this.razorpay.getPayment(params.paymentId || '');
       // Local unit-test simulation has no remote payment entity. Production and
       // staging always return and validate the real provider entity.
-      const reportedOrderId = payment.orderId || params.orderId;
-      const reportedAmount = payment.amountSubunits || params.expectedAmountSubunits;
-      const reportedCurrency = payment.currency || params.expectedCurrency;
+      const simulated = !this.razorpay.isConfigured();
+      if (!simulated && (!payment.orderId || !Number.isSafeInteger(payment.amountSubunits)
+        || payment.amountSubunits <= 0 || !/^[a-z]{3}$/i.test(payment.currency))) {
+        return { valid: false, error: 'Incomplete Razorpay capture details' };
+      }
+      const reportedOrderId = simulated ? payment.orderId || params.orderId : payment.orderId;
+      const reportedAmount = simulated ? payment.amountSubunits || params.expectedAmountSubunits : payment.amountSubunits;
+      const reportedCurrency = simulated ? payment.currency || params.expectedCurrency : payment.currency;
       if (payment.status !== 'captured') {
         return { valid: false, error: `Razorpay payment status is ${payment.status}, expected captured` };
       }
