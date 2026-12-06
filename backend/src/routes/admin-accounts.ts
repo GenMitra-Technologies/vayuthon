@@ -185,6 +185,7 @@ adminAccountsRouter.post('/staff', requireAuth(['super_admin']), async (c) => {
       password,
       fullName,
       role: body.role,
+      autoConfirm: true,
       phone,
       organization: typeof body.organization === 'string' ? body.organization.trim() : undefined,
     });
