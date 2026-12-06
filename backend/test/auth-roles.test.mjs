@@ -1907,3 +1907,15 @@ test('Auth: profile rejects non-object JSON and preserves valid updates', async 
   const me = await app.request('/api/auth/me', { headers }, mockEnv);
   assert.equal((await me.json()).user.fullName, 'Updated Name');
 });
+
+
+test('Admin account mutations reject non-object JSON', async () => {
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${mockEnv.ADMIN_API_TOKEN}` };
+  for (const [path, method] of [['/api/admin/staff', 'POST'], ['/api/admin/users/invalid-target/role', 'PATCH']]) {
+    for (const body of [null, [], false, 42, 'invalid']) {
+      const response = await app.request(path, { method, headers, body: JSON.stringify(body) }, mockEnv);
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).success, false);
+    }
+  }
+});
