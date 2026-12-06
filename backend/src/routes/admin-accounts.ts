@@ -119,6 +119,10 @@ adminAccountsRouter.patch('/users/:id/role', requireAuth(['super_admin']), async
     return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
   }
 
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json({ success: false, error: 'Invalid account payload' }, 400);
+  }
+
   const validRoles = ['super_admin', 'admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador'];
   if (!body.role || !validRoles.includes(body.role)) {
     return c.json(
@@ -155,6 +159,10 @@ adminAccountsRouter.post('/staff', requireAuth(['super_admin']), async (c) => {
     body = await c.req.json();
   } catch {
     return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
+  }
+
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json({ success: false, error: 'Invalid account payload' }, 400);
   }
 
   const allowedRoles = ['super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'captain', 'participant'];
