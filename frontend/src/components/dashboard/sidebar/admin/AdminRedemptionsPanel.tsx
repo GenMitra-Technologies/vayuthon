@@ -144,15 +144,17 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
   };
 
   const handleTogglePlanForPerk = (itemKey: string, planId: string) => {
-    const updated = items.map((it) => {
-      if (it.key !== itemKey) return it;
-      const currentPlans = it.eligiblePlans || ['team_pass'];
-      const nextPlans = currentPlans.includes(planId)
-        ? currentPlans.filter((p) => p !== planId)
-        : [...currentPlans, planId];
-      // Keep at least one plan or 'none'
-      return { ...it, eligiblePlans: nextPlans.length > 0 ? nextPlans : [] };
-    });
+    const item = items.find((entry) => entry.key === itemKey);
+    if (!item || savingConfig) return;
+    const currentPlans = item.eligiblePlans || ['team_pass'];
+    const nextPlans = currentPlans.includes(planId)
+      ? currentPlans.filter((plan) => plan !== planId)
+      : [...currentPlans, planId];
+    if (nextPlans.length === 0) {
+      setMsg({ type: 'error', text: 'Keep at least one plan assigned, or deactivate the perk instead.' });
+      return;
+    }
+    const updated = items.map((entry) => entry.key === itemKey ? { ...entry, eligiblePlans: nextPlans } : entry);
     handleSaveItems(updated);
   };
 
@@ -250,7 +252,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
       {headerActions}
 
       {msg && (
-        <div style={{
+        <div role={msg.type === 'error' ? 'alert' : 'status'} style={{
           padding: '14px 18px',
           borderRadius: '10px',
           background: msg.type === 'success' ? '#ECFDF5' : '#FEF2F2',
