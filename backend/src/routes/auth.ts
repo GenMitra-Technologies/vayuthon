@@ -556,7 +556,7 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
 
   if (body.consents !== undefined) {
     const parsed = ConsentChoicesSchema.parse(body.consents);
-    await db.recordConsentEvents(consentEvents(user.email, c.env.EDITION_SLUG || '2026', parsed.data, 'self_web', await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT), user.id));
+    await db.recordConsentEvents(consentEvents(user.email, c.env.EDITION_SLUG || '2026', parsed, 'self_web', await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT), user.id));
     invalidateLeaderboardCache();
   }
 
