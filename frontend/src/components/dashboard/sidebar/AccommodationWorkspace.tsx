@@ -173,6 +173,7 @@ export function SquadAccommodation({ apiBase, token }: Props) {
   const [needs, setNeeds] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const url = `${apiBase}/api/squad/accommodation`;
 
   useEffect(() => {
@@ -194,7 +195,7 @@ export function SquadAccommodation({ apiBase, token }: Props) {
       })
       .catch((error) => { if (!controller.signal.aborted) setError(error.message); });
     return () => controller.abort();
-  }, [url, token]);
+  }, [url, token, loadAttempt]);
 
   const boysCount = Number(boys);
   const girlsCount = Number(girls);
@@ -268,6 +269,7 @@ export function SquadAccommodation({ apiBase, token }: Props) {
       </div>
       {!state?.request && state?.requestsOpen !== false && <p className="dashboard-panel-copy">Outstation participants can submit one request per paid squad.</p>}
       {error && !consentOpen && <p role="alert" className="dashboard-alert">{error}</p>}
+      {!state && error && <button type="button" className="btn-builder-white" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Retry loading accommodation</button>}
       {!state && !error && <p role="status">Checking accommodation eligibility…</p>}
       {state?.request ? (
         <>
