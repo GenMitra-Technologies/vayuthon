@@ -464,6 +464,10 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
     return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
   }
 
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json({ success: false, error: 'Invalid profile payload' }, 400);
+  }
+
   if (body.consents !== undefined && !ConsentChoicesSchema.safeParse(body.consents).success) return c.json({ success: false, error: 'Invalid consent choices' }, 400);
   const allowedUpdates: Record<string, unknown> = {};
   if (typeof body.fullName === 'string' && body.fullName.trim().length >= 2) {
@@ -539,8 +543,6 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
   }
 
   const db = new DatabaseService(c.env);
-  const updated = await db.updateProfile(user.id, allowedUpdates, user.email);
-
   if (body.consents !== undefined) {
     const parsed = ConsentChoicesSchema.safeParse(body.consents);
     if (!parsed.success) return c.json({ success: false, error: 'Invalid consent choices' }, 400);
@@ -548,7 +550,13 @@ authRouter.patch('/profile', requireAuth(), async (c) => {
     if ((participant as any)?.age_category === 'minor' && (parsed.data.career_opportunities || parsed.data.study_abroad_partners)) {
       return c.json({ success: false, error: 'Optional sharing is not available for players under 18.' }, 403);
     }
-    await db.recordConsentEvents(consentEvents(user.email, c.env.EDITION_SLUG || '2026', parsed.data, 'self_web', await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT), user.id));
+  }
+
+  const updated = await db.updateProfile(user.id, allowedUpdates, user.email);
+
+  if (body.consents !== undefined) {
+    const parsed = ConsentChoicesSchema.parse(body.consents);
+    await db.recordConsentEvents(consentEvents(user.email, c.env.EDITION_SLUG || '2026', parsed, 'self_web', await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT), user.id));
     invalidateLeaderboardCache();
   }
 
