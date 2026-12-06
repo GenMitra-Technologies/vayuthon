@@ -1489,3 +1489,24 @@ test('Approved applications supply additive effective grants without changing th
   await db.updateAmbassadorStatus(application.id, 'approved');
   assert.deepEqual(await db.getRoleGrants(user.id), ['ambassador']);
 });
+
+test('Milestone CSV export neutralizes formula-leading applicant fields', async () => {
+  const original = DatabaseService.prototype.getAmbassadorMilestoneEvents;
+  DatabaseService.prototype.getAmbassadorMilestoneEvents = async () => [{
+    threshold: 5, ambassador: { name: '=1+1', college: '  +1+1', email: 'test@example.com', phone: '9876543210' },
+    stillQualifies: true,
+  }];
+  try {
+    const response = await adminRouter.fetch(new Request('http://localhost/referrals/milestones/export', {
+      headers: { Authorization: 'Bearer ' + testEnv.ADMIN_API_TOKEN },
+    }), testEnv);
+    assert.equal(response.status, 200);
+    const csv = await response.text();
+    assert.ok(csv.includes("\"'=1+1\""));
+    assert.ok(csv.includes("\"'  +1+1\""));
+    assert.ok(csv.includes('"test@example.com"'));
+    assert.ok(csv.includes('"5"'));
+  } finally {
+    DatabaseService.prototype.getAmbassadorMilestoneEvents = original;
+  }
+});
