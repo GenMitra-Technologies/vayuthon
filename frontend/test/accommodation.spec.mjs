@@ -13,6 +13,7 @@ test('squad accommodation form and admin review show the same request status', a
   ];
   let user = captain;
   let eligible = false;
+  let firstAccommodationLoad = true;
   let request = null;
   let invalidAdminResponse = true;
   let submissions = 0;
@@ -32,6 +33,10 @@ test('squad accommodation form and admin review show the same request status', a
     if (url.pathname === '/api/auth/me') return reply({ user });
     if (['/api/squad/overview', '/api/squad/team'].includes(url.pathname)) return reply({ team });
     if (url.pathname === '/api/squad/accommodation') {
+      if (route.request().method() === 'GET' && firstAccommodationLoad) {
+        firstAccommodationLoad = false;
+        return route.fulfill({ status: 503, json: { success: false, error: 'Accommodation temporarily unavailable.' } });
+      }
       if (route.request().method() === 'POST') {
         submissions += 1;
         expect(route.request().postDataJSON()).toEqual({
@@ -69,7 +74,10 @@ test('squad accommodation form and admin review show the same request status', a
   });
   await page.goto(origin + '/dashboard/#accommodation');
   const squad = page.getByRole('region', { name: 'Accommodation' });
+  await expect(squad.getByRole('alert')).toContainText('Accommodation temporarily unavailable.');
+  await squad.getByRole('button', { name: 'Retry loading accommodation' }).click();
   await expect(squad).toContainText('Complete your squad payment');
+  await expect(squad.getByRole('button', { name: 'Retry loading accommodation' })).toHaveCount(0);
   await expect(squad.getByRole('button', { name: 'Review and agree' })).toHaveCount(0);
 
   eligible = true;
