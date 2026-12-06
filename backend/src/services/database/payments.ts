@@ -413,18 +413,46 @@ export class PaymentsService {
     return { leads: attachCrmLeadNotes(pageRows, teamNotes, userNotes), total, totalPages, page: currentPage };
   }
 
+  private async saveLiveHelpdeskLead(client: NonNullable<DatabaseConnection['client']>, kind: 'team' | 'user', leadId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
+    const table = kind === 'team' ? 'helpdesk_leads' : 'helpdesk_user_leads';
+    const key = kind === 'team' ? 'team_id' : 'user_id';
+    const columns = `${key}, stage, next_follow_up_at, notes, updated_at`;
+    const text = input.note?.trim();
+    const entry = text ? { id: crypto.randomUUID(), note: text, author_id: actorId, created_at: new Date().toISOString() } : null;
+    const saveError = (message: string) => new Error(/helpdesk_(?:user_)?leads.*schema cache|could not find the table/i.test(message)
+      ? 'Lead tracking is not enabled in the database yet. Apply migration 20261202120000_helpdesk_leads.sql, then retry.'
+      : `Unable to save lead details: ${message}`);
+
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { data: existing, error: readError } = await client.from(table).select('notes, updated_at').eq(key, leadId).maybeSingle();
+      if (readError) throw saveError(readError.message);
+      const existingNotes = Array.isArray(existing?.notes) ? existing.notes : [];
+      // Treat updated_at as a version. Concurrent writers must not reuse it even in the same millisecond.
+      const updated_at = new Date(Math.max(Date.now(), existing ? Date.parse(existing.updated_at) + 1 : 0)).toISOString();
+      const fields = { stage: input.stage, next_follow_up_at: input.nextFollowUpAt, updated_by: actorId, updated_at };
+      if (existing) {
+        const { data, error } = await client.from(table)
+          .update(entry ? { ...fields, notes: [...existingNotes, entry] } : fields)
+          .eq(key, leadId).eq('updated_at', existing.updated_at).select(columns).maybeSingle();
+        if (error) throw saveError(error.message);
+        if (data) return data;
+      } else {
+        const { data, error } = await client.from(table)
+          .insert({ [key]: leadId, ...fields, ...(entry ? { notes: [entry] } : {}) }).select(columns).single();
+        if (!error) return data;
+        if (error.code !== '23505') throw saveError(error.message);
+      }
+      // Another save changed or created the row. Read its latest notes before trying again.
+    }
+    throw new Error('This lead changed while you were saving. Please retry.');
+  }
+
   async updateHelpdeskLead(teamId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
     this.connection.assertCanExecute();
     const stamp = new Date().toISOString();
     const note = input.note?.trim();
     if (this.connection.isLive && this.connection.client) {
-      const { data: existing, error: readError } = await this.connection.client.from('helpdesk_leads').select('notes').eq('team_id', teamId).maybeSingle();
-      if (readError) throw new Error(`Unable to load lead notes: ${readError.message}`);
-      const notes = Array.isArray(existing?.notes) ? existing.notes : [];
-      if (note) notes.push({ id: crypto.randomUUID(), note, author_id: actorId, created_at: stamp });
-      const { data, error } = await this.connection.client.from('helpdesk_leads').upsert({ team_id: teamId, stage: input.stage, next_follow_up_at: input.nextFollowUpAt, notes, updated_by: actorId, updated_at: stamp }, { onConflict: 'team_id' }).select('team_id, stage, next_follow_up_at, notes, updated_at').single();
-      if (error) throw new Error(/helpdesk_user_leads.*schema cache|could not find the table/i.test(error.message) ? 'Lead tracking is not enabled in the database yet. Apply migration 20261202120000_helpdesk_leads.sql, then retry.' : `Unable to save lead details: ${error.message}`);
-      return data;
+      return this.saveLiveHelpdeskLead(this.connection.client, 'team', teamId, actorId, input);
     }
     const leads = ((mockStorage as any).helpdeskLeadNotes ||= []) as any[];
     let lead = leads.find((record) => record.team_id === teamId);
@@ -445,13 +473,7 @@ export class PaymentsService {
       const { data: profile, error: profileError } = await this.connection.client.from('profiles').select('id').eq('id', userId).in('role', ['participant', 'captain']).maybeSingle();
       if (profileError) throw new Error(`Unable to verify user account: ${profileError.message}`);
       if (!profile) throw new Error('Participant or captain account not found.');
-      const { data: existing, error: readError } = await this.connection.client.from('helpdesk_user_leads').select('notes').eq('user_id', userId).maybeSingle();
-      if (readError) throw new Error(`Unable to load lead notes: ${readError.message}`);
-      const notes = Array.isArray(existing?.notes) ? existing.notes : [];
-      if (note) notes.push({ id: crypto.randomUUID(), note, author_id: actorId, created_at: stamp });
-      const { data, error } = await this.connection.client.from('helpdesk_user_leads').upsert({ user_id: userId, stage: input.stage, next_follow_up_at: input.nextFollowUpAt, notes, updated_by: actorId, updated_at: stamp }, { onConflict: 'user_id' }).select('user_id, stage, next_follow_up_at, notes, updated_at').single();
-      if (error) throw new Error(`Unable to save lead details: ${error.message}`);
-      return data;
+      return this.saveLiveHelpdeskLead(this.connection.client, 'user', userId, actorId, input);
     }
     const leads = ((mockStorage as any).helpdeskUserLeadNotes ||= []) as any[];
     let lead = leads.find((record) => record.user_id === userId);

@@ -24,10 +24,13 @@ export default function TeamJoin({
 }) {
   const [code, setCode] = useState("");
   const [activeCode, setActiveCode] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{
+  const [previewResult, setPreview] = useState<{
+    code: string;
     teamName: string;
     captainName: string;
   } | null>(null);
+  // Ignore a preview that arrives after the participant edits the code.
+  const preview = previewResult?.code === code ? previewResult : null;
   const [requests, setRequests] = useState<Request[]>([]);
   const [mine, setMine] = useState<Mine | null>(null);
   const [busy, setBusy] = useState(false),
@@ -372,7 +375,8 @@ export default function TeamJoin({
               e.preventDefault();
               run(async () => {
                 setPreview(null);
-                setPreview(await command("preview", { code }));
+                const result = await command("preview", { code });
+                setPreview({ code, teamName: result.teamName, captainName: result.captainName });
               });
             }}
             style={{
@@ -415,7 +419,7 @@ export default function TeamJoin({
               onSubmit={(e) => {
                 e.preventDefault();
                 run(async () => {
-                  await command("request", { code, details });
+                  await command("request", { code: preview.code, details });
                   setPreview(null);
                   await load();
                   setMessage(

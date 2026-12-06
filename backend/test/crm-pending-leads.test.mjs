@@ -64,3 +64,63 @@ test('CRM only fetches notes for leads on the current page', async () => {
   assert.deepEqual((await service.listHelpdeskLeads('2026', 'no match', 2, 1)).leads, []);
   assert.deepEqual(notesReads, []);
 });
+
+for (const { kind, fn, key } of [
+  { kind: 'squad', fn: 'updateHelpdeskLead', key: 'team_id' },
+  { kind: 'account', fn: 'updateHelpdeskUserLead', key: 'user_id' },
+]) {
+  test(`CRM keeps both ${kind} notes when two saves overlap`, async () => {
+    let row = null;
+    let duplicateInserts = 0;
+    let changedRows = 0;
+    const client = {
+      from(table) {
+        let op = 'read';
+        let changes;
+        const filters = {};
+        const matches = () => row && Object.entries(filters).every(([field, value]) => row[field] === value);
+        return {
+          select() { return this; },
+          eq(field, value) { filters[field] = value; return this; },
+          in() { return this; },
+          insert(fields) { changes = fields; return this; },
+          update(fields) { op = 'update'; changes = fields; return this; },
+          async single() {
+            if (row) {
+              duplicateInserts++;
+              return { data: null, error: { code: '23505', message: 'duplicate key' } };
+            }
+            row = { notes: [], ...changes };
+            return { data: structuredClone(row), error: null };
+          },
+          async maybeSingle() {
+            if (table === 'profiles') return { data: { id: filters.id }, error: null };
+            if (op === 'update') {
+              if (!matches()) {
+                changedRows++;
+                return { data: null, error: null };
+              }
+              row = { ...row, ...changes };
+            }
+            return { data: matches() || op === 'update' ? structuredClone(row) : null, error: null };
+          },
+        };
+      },
+    };
+    const service = new PaymentsService({ isLive: true, client, assertCanExecute() {} }, {});
+    const save = (actor, note, stage = 'contacted') => service[fn]('lead', actor, { stage, nextFollowUpAt: null, note });
+    await Promise.all([save('a', 'one'), save('b', 'two')]);
+    assert.equal(duplicateInserts, 1);
+    assert.equal(row[key], 'lead');
+    assert.deepEqual(row.notes.map(n => n.note).sort(), ['one', 'two']);
+
+    const firstVersion = row.updated_at;
+    await Promise.all([save('a', 'three'), save('b', 'four')]);
+    assert.equal(changedRows, 1);
+    assert.ok(Date.parse(row.updated_at) >= Date.parse(firstVersion) + 2);
+    assert.deepEqual(row.notes.map(n => n.note).sort(), ['four', 'one', 'three', 'two']);
+    assert.equal(new Set(row.notes.map(n => n.id)).size, 4);
+    await Promise.all([save('a', undefined, 'interested'), save('b', 'five')]);
+    assert.deepEqual(row.notes.map(n => n.note).sort(), ['five', 'four', 'one', 'three', 'two']);
+  });
+}
