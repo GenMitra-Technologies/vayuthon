@@ -560,3 +560,15 @@ test("docs/dpdp/purge-minor-data.sql covers minor_guardian_calls, phone_reveal_a
   assert.match(purgeSql, /BEGIN;/);
   assert.match(purgeSql, /COMMIT;/);
 });
+
+
+test("Rejected minor profile consent does not change profile", async () => {
+  const { minor } = await setupFixture();
+  const user = await db.signUpUser({ email: minor.email, password: "Password123!", fullName: "Original Minor Name", role: "participant", autoConfirm: true });
+  const headers = { "Content-Type": "application/json", Authorization: `Bearer ${user.session.access_token}` };
+  const res = await app.request("/api/auth/profile", { method: "PATCH", headers, body: JSON.stringify({ fullName: "Changed Name", consents: { career_opportunities: true } }) }, env);
+  assert.equal(res.status, 403);
+  const me = await app.request("/api/auth/me", { headers }, env);
+  assert.equal(me.status, 200);
+  assert.equal((await me.json()).user.fullName, "Original Minor Name");
+});
