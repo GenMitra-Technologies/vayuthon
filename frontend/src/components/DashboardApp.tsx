@@ -1256,7 +1256,7 @@ export default function DashboardApp() {
 
           {/* SIDEBAR VIEW 1E: VERIFIABLE DIGITAL CREDENTIALS & CERTIFICATES */}
           {effectiveTab === 'credentials' && (user?.role === 'captain' || user?.role === 'participant' || isAdminRole(user?.role)) && (
-            <ParticipantCredentialsView apiBase={apiBase} team={team} user={user} />
+            <ParticipantCredentialsView key={token ?? ''} apiBase={apiBase} team={team} user={user} token={token} />
           )}
 
           {/* SIDEBAR VIEW 1F: SQUAD COMPLAINTS & CONCERNS */}
