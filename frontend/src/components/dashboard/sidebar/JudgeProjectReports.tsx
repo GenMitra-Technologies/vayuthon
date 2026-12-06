@@ -16,6 +16,8 @@ const emptyNotes: ReportNotes = { strengths: '', improvements: '', nextSteps: ''
 
 export default function JudgeProjectReports({ apiBase, token }: { apiBase: string; token: string }) {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [listStatus, setListStatus] = useState<'loading' | 'error' | 'ready'>('loading');
+  const [listAttempt, setListAttempt] = useState(0);
   const [selected, setSelected] = useState<Assignment | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [notes, setNotes] = useState<ReportNotes>(emptyNotes);
@@ -39,11 +41,24 @@ export default function JudgeProjectReports({ apiBase, token }: { apiBase: strin
 
   useEffect(() => {
     const controller = new AbortController();
+    setListStatus('loading');
+    setError('');
     void request<{ reports: Assignment[] }>(undefined, controller.signal)
-      .then(data => { if (!controller.signal.aborted) setAssignments(data.reports ?? []); })
-      .catch(err => { if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Could not load project reports.'); });
+      .then(data => {
+        if (!Array.isArray(data.reports)) throw new Error('Could not load project report assignments.');
+        if (!controller.signal.aborted) {
+          setAssignments(data.reports);
+          setListStatus('ready');
+        }
+      })
+      .catch(err => {
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : 'Could not load project reports.');
+          setListStatus('error');
+        }
+      });
     return () => controller.abort();
-  }, [request]);
+  }, [request, listAttempt]);
 
   async function open(assignment: Assignment) {
     setBusy(true);
@@ -92,7 +107,9 @@ export default function JudgeProjectReports({ apiBase, token }: { apiBase: strin
     <h2 className="dashboard-panel-title">Project report feedback</h2>
     {!selected && error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
-    {assignments.length === 0 ? <p>No project reports are assigned to you.</p> :
+    {listStatus === 'loading' && <p role="status">Loading project report assignments…</p>}
+    {listStatus === 'error' && <button type="button" className="btn-builder-white" onClick={() => setListAttempt((attempt) => attempt + 1)}>Retry project report assignments</button>}
+    {listStatus === 'ready' && (assignments.length === 0 ? <p>No project reports are assigned to you.</p> :
       <ul className="admin-project-reports-list" aria-label="Assigned project reports">
         {assignments.map(assignment => <li className="admin-project-reports-row" key={assignment.id}>
           <div className="admin-project-reports-identity">
@@ -104,7 +121,7 @@ export default function JudgeProjectReports({ apiBase, token }: { apiBase: strin
             {assignment.status === 'draft' ? 'Review feedback' : 'View report'}
           </button>
         </li>)}
-      </ul>}
+      </ul>)}
     {selected && detail && <ModalPortal isOpen onClose={() => close()} labelledBy="judge-project-report-title" maxWidth="820px">
       <section className="admin-project-reports-editor">
         <header className="admin-project-reports-header">
