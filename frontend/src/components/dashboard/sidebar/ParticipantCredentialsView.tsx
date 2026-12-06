@@ -8,36 +8,48 @@ interface ParticipantCredentialsViewProps {
   apiBase: string;
   team: TeamData | null;
   user: AuthUser | null;
+  token: string | null;
 }
 
-export default function ParticipantCredentialsView({ apiBase, team, user }: ParticipantCredentialsViewProps) {
+export default function ParticipantCredentialsView({ apiBase, team, user, token }: ParticipantCredentialsViewProps) {
   const [credentials, setCredentials] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [certificateTemplate, setCertificateTemplate] = useState<CertificateTemplate | CertificateTemplateSet | undefined>();
 
-  const loadCredentials = () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
-    if (!token) return;
+  useEffect(() => {
+    const controller = new AbortController();
+    if (!token) {
+      setLoading(false);
+      setLoadError('Sign in again to load your certificates.');
+      return;
+    }
     setLoading(true);
     setLoadError(null);
     fetch(`${apiBase}/api/squad/credentials`, {
       headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+      cache: 'no-store',
     })
       .then(async (response) => {
         const data = await response.json();
-        if (!response.ok || !data.success) throw new Error(data.error || 'Could not load certificates.');
-        setCredentials(Array.isArray(data.credentials) ? data.credentials : []);
+        if (!response.ok || !data.success || !Array.isArray(data.credentials)) {
+          throw new Error(data.error || 'Could not load certificates.');
+        }
+        if (!controller.signal.aborted) setCredentials(data.credentials);
       })
-      .catch((error) => setLoadError(error.message || 'Could not load certificates.'))
-      .finally(() => setLoading(false));
-  };
+      .catch((error) => { if (!controller.signal.aborted) setLoadError(error.message || 'Could not load certificates.'); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [apiBase, token, attempt]);
 
   useEffect(() => {
-    loadCredentials();
-    fetch(`${apiBase}/api/config`).then(response => response.json()).then(data => {
-      if (data.config?.certificateTemplate) setCertificateTemplate(data.config.certificateTemplate);
+    const controller = new AbortController();
+    fetch(`${apiBase}/api/config`, { signal: controller.signal }).then(response => response.json()).then(data => {
+      if (!controller.signal.aborted && data.config?.certificateTemplate) setCertificateTemplate(data.config.certificateTemplate);
     }).catch(() => {});
+    return () => controller.abort();
   }, [apiBase]);
 
   const handleDownloadSVG = (cred: any) => {
@@ -112,7 +124,8 @@ export default function ParticipantCredentialsView({ apiBase, team, user }: Part
 
       {!loading && loadError && (
         <div role="alert" style={{ textAlign: 'center', padding: '24px', color: '#B91C1C', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '12px' }}>
-          {loadError}
+          <p>{loadError}</p>
+          {token && <button type="button" className="btn-builder-white" onClick={() => setAttempt((value) => value + 1)}>Retry loading certificates</button>}
         </div>
       )}
 
@@ -190,7 +203,7 @@ export default function ParticipantCredentialsView({ apiBase, team, user }: Part
                 ⬇ Download Certificate (SVG)
               </button>
               <a
-                href={`/verify?id=${cred.id}`}
+                href={`/verify?id=${encodeURIComponent(cred.id)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
