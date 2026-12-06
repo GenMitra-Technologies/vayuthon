@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { RedemptionsService } from '../src/services/database/redemptions.ts';
 import { DatabaseService, mockStorage } from '../src/services/supabase.ts';
 
 test('Plan ➔ Perks Architecture: Admin Configuration and Verification', async (t) => {
@@ -182,4 +183,20 @@ test('Plan ➔ Perks Architecture: Admin Configuration and Verification', async 
     assert.equal(Array.isArray(stats.recentRedemptions), true);
     assert.equal(stats.recentRedemptions.length, 4);
   });
+});
+
+test('strict perk reads fail closed while public catalog keeps its fallback', async () => {
+  let error = { message: 'temporary read failure' };
+  let data = null;
+  const client = { from: () => ({
+    select() { return this; },
+    eq() { return this; },
+    async maybeSingle() { return { data, error }; },
+  }) };
+  const service = new RedemptionsService({ client }, {});
+  await assert.rejects(service.getRedemptionItems('2026', { strict: true }), /Unable to load perk settings/);
+  assert.ok((await service.getRedemptionItems('2026')).length > 0);
+  error = null;
+  data = { redemption_items: [{ key: 'current-catalog-item' }] };
+  assert.deepEqual(await service.getRedemptionItems('2026', { strict: true }), data.redemption_items);
 });
