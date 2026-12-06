@@ -992,6 +992,7 @@ export class DatabaseService {
     userEmail: string;
     editionSlug: string;
     stageId?: string;
+    presentingTeamId?: string;
     scores: Record<string, number>;
     feedback?: string;
   }) {

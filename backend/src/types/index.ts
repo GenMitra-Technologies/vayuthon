@@ -449,6 +449,7 @@ export type LockPodiumInput = z.infer<typeof LockPodiumSchema>;
 
 
 export const SubmitPresentationRankingSchema = z.object({
+  presentingTeamId: z.string().uuid().optional(),
   stageId: z.string().uuid().optional(),
   scores: z.record(z.string(), z.number()),
   feedback: z.string().max(1000).optional(),
