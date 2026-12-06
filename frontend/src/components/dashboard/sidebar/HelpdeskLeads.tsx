@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ModalPortal from '../ModalPortal';
 
 type Props = { apiBase: string; token: string | null };
@@ -9,6 +9,8 @@ const stages = [
 
 export default function HelpdeskLeads({ apiBase, token }: Props) {
   const [query, setQuery] = useState('');
+  const [activeQuery, setActiveQuery] = useState('');
+  const requestId = useRef(0);
   const [leads, setLeads] = useState<any[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -20,31 +22,37 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const headers = useMemo(() => ({ Authorization: `Bearer ${token || ''}`, 'Content-Type': 'application/json' }), [token]);
-  const load = useCallback(async (search = query, requestedPage = 1) => {
-    setBusy(true); setMessage('');
+  const load = useCallback(async (search = '', requestedPage = 1, silent = false) => {
+    const id = ++requestId.current;
+    if (!silent) { setBusy(true); setMessage(''); }
     try {
       const params = new URLSearchParams({ page: String(requestedPage), pageSize: String(pageSize) });
       if (search) params.set('q', search);
       const response = await fetch(`${apiBase}/api/helpdesk/leads?${params}`, { headers });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load leads.');
+      if (id !== requestId.current) return;
       setLeads(data.leads || []); setPage(Number(data.page) || requestedPage); setTotal(Number(data.total) || 0);
       setSelectedId((current) => (data.leads || []).some((lead: any) => lead.id === current) ? current : '');
-      if (!data.leads?.length) setMessage(search ? 'No accounts matched your search.' : 'No participant or captain accounts were found.');
-    } catch (error: any) { setMessage(error.message || 'Unable to load leads.'); }
-    finally { setBusy(false); }
-  }, [apiBase, headers, query]);
+      if (!data.leads?.length) setMessage(search ? 'No accounts matched your search.' : 'No pending registration leads were found.');
+    } catch (error: any) { if (id === requestId.current && !silent) setMessage(error.message || 'Unable to load leads.'); }
+    finally { if (id === requestId.current) setBusy(false); }
+  }, [apiBase, headers]);
   useEffect(() => {
-    void load();
-    const refresh = window.setInterval(() => { if (document.visibilityState === 'visible') void load(query, page); }, 30000);
+    void load(activeQuery, 1);
+    return () => { requestId.current++; };
+  }, [load, activeQuery]);
+  useEffect(() => {
+    if (selectedId || busy) return;
+    const refresh = window.setInterval(() => { if (document.visibilityState === 'visible') void load(activeQuery, page, true); }, 30000);
     return () => window.clearInterval(refresh);
-  }, [load, page]);
+  }, [load, activeQuery, page, selectedId, busy]);
   const selected = leads.find((lead) => lead.id === selectedId) || null;
   useEffect(() => {
     setStage(selected?.lead?.stage || 'new');
     setFollowUp(selected?.lead?.next_follow_up_at || '');
     setNote('');
-  }, [selectedId, leads]);
+  }, [selectedId]);
 
   const save = async (event: React.SubmitEvent) => {
     event.preventDefault();
@@ -68,16 +76,16 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
 
   return <div className="helpdesk-workspace">
     <section className="dashboard-panel dashboard-workspace-panel">
-      <div className="helpdesk-leads-hero"><div><p className="dashboard-eyebrow">// PRIVATE SUPPORT DESK</p><h1 className="dashboard-panel-title">Manage leads</h1><p className="dashboard-panel-copy">Pending and unconfirmed squads, plus participant and captain accounts.</p></div><div className="helpdesk-leads-stats"><div><strong>{leads.length}</strong><span>Accounts shown</span></div><div><strong>{openFollowUps}</strong><span>Follow-ups set</span></div></div></div>
-      <form className="helpdesk-search helpdesk-leads-search" onSubmit={(event) => { event.preventDefault(); void load(query.trim(), 1); }}>
+      <div className="helpdesk-leads-hero"><div><p className="dashboard-eyebrow">// PRIVATE SUPPORT DESK</p><h1 className="dashboard-panel-title">Manage leads</h1><p className="dashboard-panel-copy">Only accounts without a squad and squads with incomplete registration.</p></div><div className="helpdesk-leads-stats"><div><strong>{leads.length}</strong><span>Accounts shown</span></div><div><strong>{openFollowUps}</strong><span>Follow-ups set</span></div></div></div>
+      <form className="helpdesk-search helpdesk-leads-search" onSubmit={(event) => { event.preventDefault(); setActiveQuery(query.trim()); if (activeQuery === query.trim()) void load(activeQuery, 1); }}>
         <input className="dashboard-control" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, email, phone, organization, or squad" aria-label="Search leads" />
         <button className="btn-builder-orange" type="submit" disabled={busy}>{busy ? 'Loading…' : 'Search'}</button>
-        {query && <button className="btn-builder-white" type="button" disabled={busy} onClick={() => { setQuery(''); void load('', 1); }}>Clear</button>}
+        {query && <button className="btn-builder-white" type="button" disabled={busy} onClick={() => { setQuery(''); setActiveQuery(''); if (!activeQuery) void load('', 1); }}>Clear</button>}
       </form>
-      <div className="helpdesk-leads-list-head"><div><h2>Pending squads &amp; user accounts</h2><p>Confirmed squads are excluded. Choose a row to view contacts and follow-ups.</p></div><span>{busy ? 'Refreshing…' : `${total} total`}</span></div>
+      <div className="helpdesk-leads-list-head"><div><h2>Squad pending &amp; payment pending</h2><p>Completed registrations and linked member accounts are excluded.</p></div><span>{busy ? 'Refreshing…' : `${total} total`}</span></div>
       {message && <p className="helpdesk-message" role="status">{message}</p>}
-      <div className="helpdesk-leads-table-wrap"><table className="helpdesk-leads-table"><thead><tr><th>Name</th><th>Status</th><th>Squad / User</th><th>Lead Stage</th><th>Next Follow-up</th><th><span className="sr-only">Open account</span></th></tr></thead><tbody>{leads.map((lead) => <tr key={`${lead.account_type}:${lead.account_id}`} onClick={() => setSelectedId(lead.id)} tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedId(lead.id); } }}><td><div className="helpdesk-table-name"><span className="helpdesk-lead-avatar">{String(lead.captain_name || '?').trim().slice(0, 1).toUpperCase()}</span><strong>{lead.captain_name || 'Unnamed lead'}</strong></div></td><td>{lead.account_type === 'user' ? 'User account' : lead.status === 'waitlisted' ? 'Waitlisted' : 'Pending'}</td><td><span className={`helpdesk-type-badge ${lead.account_type}`}>{lead.account_type === 'user' ? 'User' : 'Squad'}</span><span className="helpdesk-table-squad">{lead.account_type === 'user' ? (lead.team_name === 'No squad linked' ? 'No squad' : lead.team_name || 'No squad') : (lead.team_name || '—')}</span></td><td><span className={`helpdesk-stage-badge stage-${lead.lead?.stage || 'new'}`}>{stageLabel(lead.lead?.stage || 'new')}</span></td><td>{lead.lead?.next_follow_up_at ? new Date(`${lead.lead.next_follow_up_at}T00:00:00`).toLocaleDateString() : '—'}</td><td><span className="helpdesk-lead-chevron" aria-hidden="true">›</span></td></tr>)}</tbody></table></div>
-      {totalPages > 1 && <nav className="helpdesk-pagination" aria-label="Lead list pages"><span>Page {page} of {totalPages}</span><div><button type="button" className="btn-builder-white" disabled={busy || page <= 1} onClick={() => void load(query.trim(), page - 1)}>Previous</button><button type="button" className="btn-builder-white" disabled={busy || page >= totalPages} onClick={() => void load(query.trim(), page + 1)}>Next</button></div></nav>}
+      <div className="helpdesk-leads-table-wrap"><table className="helpdesk-leads-table"><thead><tr><th>Name</th><th>Status</th><th>Squad / User</th><th>Lead Stage</th><th>Next Follow-up</th><th><span className="sr-only">Open account</span></th></tr></thead><tbody>{leads.map((lead) => <tr key={`${lead.account_type}:${lead.account_id}`} onClick={() => setSelectedId(lead.id)} tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedId(lead.id); } }}><td><div className="helpdesk-table-name"><span className="helpdesk-lead-avatar">{String(lead.captain_name || '?').trim().slice(0, 1).toUpperCase()}</span><strong>{lead.captain_name || 'Unnamed lead'}</strong></div></td><td>{lead.account_type === 'user' ? 'Squad pending' : lead.status === 'waitlisted' ? 'Waitlisted' : lead.status === 'draft' ? 'Squad incomplete' : 'Payment pending'}</td><td><span className={`helpdesk-type-badge ${lead.account_type}`}>{lead.account_type === 'user' ? 'User' : 'Squad'}</span><span className="helpdesk-table-squad">{lead.account_type === 'user' ? (lead.team_name === 'No squad linked' ? 'No squad' : lead.team_name || 'No squad') : (lead.team_name || '—')}</span></td><td><span className={`helpdesk-stage-badge stage-${lead.lead?.stage || 'new'}`}>{stageLabel(lead.lead?.stage || 'new')}</span></td><td>{lead.lead?.next_follow_up_at ? new Date(`${lead.lead.next_follow_up_at}T00:00:00`).toLocaleDateString() : '—'}</td><td><span className="helpdesk-lead-chevron" aria-hidden="true">›</span></td></tr>)}</tbody></table></div>
+      {totalPages > 1 && <nav className="helpdesk-pagination" aria-label="Lead list pages"><span>Page {page} of {totalPages}</span><div><button type="button" className="btn-builder-white" disabled={busy || page <= 1} onClick={() => void load(activeQuery, page - 1)}>Previous</button><button type="button" className="btn-builder-white" disabled={busy || page >= totalPages} onClick={() => void load(activeQuery, page + 1)}>Next</button></div></nav>}
     </section>
     <ModalPortal isOpen={Boolean(selected)} onClose={() => setSelectedId('')} maxWidth="640px" ariaLabel="Lead account details">
     {selected && <section className="helpdesk-lead-dialog">
