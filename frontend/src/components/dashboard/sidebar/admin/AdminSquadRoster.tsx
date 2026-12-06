@@ -63,25 +63,24 @@ export default function AdminSquadRoster({
   // Filter squads
   const filteredSquads = adminRegistrations.filter((t) => {
     const q = searchSquad.toLowerCase().trim();
+    const phones = [t.captain?.phone, ...(t.participants || []).map((participant) => participant.phone)];
     const searchableDetails = [
       t.publicId,
       t.teamName,
       t.problemStatement,
       t.captain?.name,
       t.captain?.email,
-      t.captain?.phone,
+      ...phones,
       ...(t.participants || []).flatMap((participant) => [
         participant.name,
         participant.email,
-        participant.phone,
         participant.college,
         participant.degree,
       ]),
-    ].filter(Boolean).join(' ').toLowerCase();
-    const queryDigits = q.replace(/\D/g, '');
-    const searchableDigits = searchableDetails.replace(/\D/g, '');
-    const matchesSearch = !q || searchableDetails.includes(q)
-      || (queryDigits.length > 0 && searchableDigits.includes(queryDigits));
+    ];
+    const queryDigits = /^[+()\d.\s-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+    const matchesSearch = !q || searchableDetails.some((field) => field?.toLowerCase().includes(q))
+      || Boolean(queryDigits && phones.some((phone) => phone?.replace(/\D/g, '').includes(queryDigits)));
 
     const matchesMedium = mediumFilter === 'all' || (t.medium || '').toLowerCase() === mediumFilter;
     const confirmed = ['confirmed', 'checked_in'].includes(t.status) || ['success', 'captured'].includes(t.payment?.status || '');
