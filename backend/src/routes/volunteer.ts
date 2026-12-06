@@ -61,7 +61,7 @@ volunteerRouter.post('/checkin-token', async (c) => {
   } catch {
     return c.json({ success: false, error: 'Malformed JSON payload' }, 400);
   }
-  const token = typeof body.token === 'string' ? body.token.trim() : '';
+  const token = typeof body?.token === 'string' ? body.token.trim() : '';
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token)) {
     return c.json({ success: false, error: 'Invalid check-in pass.' }, 400);
   }
