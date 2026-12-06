@@ -1,6 +1,6 @@
 import { REGISTRATION_PLANS, type RegistrationPlan } from '../../../shared/registration-plans';
 import { resolveApiBase } from '../utils/api-base';
-import { capacityMessage, CAPACITY_FULL_MESSAGE, type RegistrationCapacity } from '../../../shared/registration-capacity';
+import { capacityMessage, CAPACITY_FULL_MESSAGE, isRegistrationCapacityFailure, type RegistrationCapacity } from '../../../shared/registration-capacity';
 import { allChoices, type ConsentChoices } from '../../../shared/consent';
 import React, { useState, useEffect, useRef, useId } from 'react';
 import type {
@@ -525,7 +525,7 @@ export default function RegistrationForm({
       const data = await res.json().catch(() => null);
 
       if (!res.ok || !data?.success) {
-        if (data?.full || (data?.error && (data.error.includes('full') || data.error.includes('capacity') || data.error.includes('limit')))) {
+        if (isRegistrationCapacityFailure(data)) {
           setBlockedAtCheckout(true);
           setRegistrationCapacity(prev => prev ? { ...prev, full: true } : { limit: null, confirmed: 0, remaining: 0, full: true });
           throw new Error('Registration full. Join the waitlist');
@@ -650,14 +650,14 @@ export default function RegistrationForm({
         }),
       });
 
-      const verifyData = await verifyRes.json();
-      if (!verifyRes.ok || !verifyData.success) {
-        if (verifyData.full || (verifyData.error && (verifyData.error.includes('full') || verifyData.error.includes('capacity') || verifyData.error.includes('limit')))) {
+      const verifyData = await verifyRes.json().catch(() => null);
+      if (!verifyRes.ok || !verifyData?.success) {
+        if (isRegistrationCapacityFailure(verifyData)) {
           setBlockedAtCheckout(true);
           setRegistrationCapacity(prev => prev ? { ...prev, full: true } : { limit: null, confirmed: 0, remaining: 0, full: true });
           throw new Error('Registration full. Join the waitlist');
         }
-        throw new Error(verifyData.error || 'Payment verification failed.');
+        throw new Error(verifyData?.error || 'Payment verification failed.');
       }
 
       const updated = {

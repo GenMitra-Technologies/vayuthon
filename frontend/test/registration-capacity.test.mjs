@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { capacityFromCount, capacityMessage, registrationLimitError } from '../../shared/registration-capacity.ts';
+import { capacityFromCount, capacityMessage, CAPACITY_FULL_MESSAGE, isRegistrationCapacityFailure, registrationLimitError } from '../../shared/registration-capacity.ts';
 import { applyConfigToDOM } from '../src/utils/runtime-config.ts';
 test('capacity wording uses confirmed counts and never advertises fake selection or negative places',()=>{
  assert.equal(capacityMessage(capacityFromCount(null,10)),'');
@@ -21,4 +21,16 @@ test('full capacity disables homepage CTA even while the registration window is 
   assert.equal(link.getAttribute('href'),null);
  }
  assert.match(get('[data-registration-capacity]').textContent,/Registration full/);
+});
+
+test('only actual squad capacity errors switch checkout to the waitlist', () => {
+  assert.equal(isRegistrationCapacityFailure({ full: true }), true);
+  assert.equal(isRegistrationCapacityFailure({ error: 'Squad capacity has been reached.' }), true);
+  assert.equal(isRegistrationCapacityFailure({ error: 'Registration failed', message: `Insert failed: ${CAPACITY_FULL_MESSAGE}` }), true);
+  assert.equal(isRegistrationCapacityFailure({ error: CAPACITY_FULL_MESSAGE }), true);
+  assert.equal(isRegistrationCapacityFailure({ error: 'This coupon has reached its redemption limit.' }), false);
+  assert.equal(isRegistrationCapacityFailure({ error: 'Payment gateway rate limit exceeded.' }), false);
+  assert.equal(isRegistrationCapacityFailure({ error: 'Your squad is full.' }), false);
+  assert.equal(isRegistrationCapacityFailure({ error: 'Payment confirmation pending successfully.' }), false);
+  assert.equal(isRegistrationCapacityFailure(null), false);
 });
