@@ -364,42 +364,53 @@ export class PaymentsService {
   async listHelpdeskLeads(editionSlug: string, query = '', limit = 25, page = 1) {
     this.connection.assertCanExecute();
     const clean = query.trim().toLowerCase().slice(0, 80);
-    let profiles: any[], teams: any[], participants: any[], teamNotes: any[], userNotes: any[];
-    if (this.connection.isLive && this.connection.client) {
-      const client = this.connection.client;
-      const readAll = async (makeQuery: () => any, key = 'id', optional = false): Promise<any[]> => {
+    let profiles: any[], teams: any[], participants: any[];
+    const client = this.connection.isLive ? this.connection.client : null;
+    if (client) {
+      const readAll = async (makeQuery: () => any): Promise<any[]> => {
         const rows: any[] = [];
         for (let offset = 0; ; offset += 500) {
-          const { data, error } = await makeQuery().order(key).range(offset, offset + 499);
-          if (error) {
-            if (optional && /schema cache|could not find the table/i.test(error.message)) return [];
-            throw new Error(error.message);
-          }
+          const { data, error } = await makeQuery().order('id').range(offset, offset + 499);
+          if (error) throw new Error(error.message);
           rows.push(...(data || []));
           if (!data || data.length < 500) return rows;
         }
       };
-      [profiles, teams, participants, teamNotes, userNotes] = await Promise.all([
+      [profiles, teams, participants] = await Promise.all([
         readAll(() => client.from('profiles').select('id, full_name, email, phone, role, organization, created_at').in('role', ['participant', 'captain'])),
         readAll(() => client.from('teams').select('id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at, payments(status, upgrade_for_plan)').eq('edition_slug', editionSlug)),
         readAll(() => client.from('participants').select('id, team_id, name, email, phone, is_captain, user_id').eq('edition_slug', editionSlug)),
-        readAll(() => client.from('helpdesk_leads').select('team_id, stage, next_follow_up_at, notes, updated_at'), 'team_id'),
-        readAll(() => client.from('helpdesk_user_leads').select('user_id, stage, next_follow_up_at, notes, updated_at'), 'user_id', true),
       ]);
     } else {
       profiles = (mockStorage as any).profiles || [];
       teams = (mockStorage.teams as any[]).filter(team => team.edition_slug === editionSlug).map(team => ({ ...team, payments: (mockStorage.payments as any[]).filter(payment => payment.team_id === team.id) }));
       participants = (mockStorage.participants as any[]).filter(member => member.edition_slug === editionSlug);
-      teamNotes = (mockStorage as any).helpdeskLeadNotes || [];
-      userNotes = (mockStorage as any).helpdeskUserLeadNotes || [];
     }
-    const records = buildPendingCrmLeads(profiles, teams, participants, teamNotes, userNotes, clean);
+    const records = selectPendingCrmLeads(profiles, teams, participants, clean);
     const pageSize = Math.max(1, Math.min(limit, 100));
     const total = records.length;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     const currentPage = Math.min(Math.max(1, page), totalPages);
     const start = (currentPage - 1) * pageSize;
-    return { leads: records.slice(start, start + pageSize), total, totalPages, page: currentPage };
+    const pageRows = records.slice(start, start + pageSize);
+    let teamNotes: any[], userNotes: any[];
+    if (client) {
+      // Notes do not affect eligibility, ordering, or search. Fetch only for visible leads.
+      const teamIds = pageRows.filter(row => row.account_type === 'squad').map(row => row.account_id);
+      const userIds = pageRows.filter(row => row.account_type === 'user').map(row => row.account_id);
+      const [teamResult, userResult] = await Promise.all([
+        teamIds.length ? client.from('helpdesk_leads').select('team_id, stage, next_follow_up_at, notes, updated_at').in('team_id', teamIds) : { data: [], error: null },
+        userIds.length ? client.from('helpdesk_user_leads').select('user_id, stage, next_follow_up_at, notes, updated_at').in('user_id', userIds) : { data: [], error: null },
+      ]);
+      if (teamResult.error) throw new Error(teamResult.error.message);
+      if (userResult.error && !/schema cache|could not find the table/i.test(userResult.error.message)) throw new Error(userResult.error.message);
+      teamNotes = teamResult.data || [];
+      userNotes = userResult.data || [];
+    } else {
+      teamNotes = (mockStorage as any).helpdeskLeadNotes || [];
+      userNotes = (mockStorage as any).helpdeskUserLeadNotes || [];
+    }
+    return { leads: attachCrmLeadNotes(pageRows, teamNotes, userNotes), total, totalPages, page: currentPage };
   }
 
   async updateHelpdeskLead(teamId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
@@ -644,6 +655,19 @@ export class PaymentsService {
 }
 
 export function buildPendingCrmLeads(profiles: any[], teams: any[], participants: any[], teamNotes: any[], userNotes: any[], query = '') {
+  return attachCrmLeadNotes(selectPendingCrmLeads(profiles, teams, participants, query), teamNotes, userNotes);
+}
+
+function attachCrmLeadNotes<T extends { account_type: string; account_id: string }>(rows: T[], teamNotes: any[], userNotes: any[]) {
+  const squadNotes = new Map(teamNotes.map(note => [note.team_id, note]));
+  const profileNotes = new Map(userNotes.map(note => [note.user_id, note]));
+  return rows.map(row => {
+    const lead = (row.account_type === 'squad' ? squadNotes : profileNotes).get(row.account_id) || null;
+    return { ...row, lead, notes: lead?.notes || [] };
+  });
+}
+
+function selectPendingCrmLeads(profiles: any[], teams: any[], participants: any[], query: string) {
   const email = (value: unknown) => String(value || '').trim().toLowerCase();
   const linkedIds = new Set<string>();
   const linkedEmails = new Set<string>();
@@ -662,24 +686,18 @@ export function buildPendingCrmLeads(profiles: any[], teams: any[], participants
     membersByTeam.set(member.team_id, members);
   }
   const matches = (...values: unknown[]) => !query || values.some(value => String(value || '').toLowerCase().includes(query));
-  const squadNotes = new Map(teamNotes.map(note => [note.team_id, note]));
-  const profileNotes = new Map(userNotes.map(note => [note.user_id, note]));
   const squads = teams.filter(team => ['draft', 'pending_payment', 'waitlisted'].includes(team.status)
     && !(team.payments || []).some((payment: any) => payment.status === 'success' && !payment.upgrade_for_plan)
     && matches(team.team_name, team.captain_name, team.captain_email, team.captain_phone,
       ...(membersByTeam.get(team.id) || []).flatMap(member => [member.name, member.email, member.phone])))
     .map(team => {
       const { payments: _payments, ...record } = team;
-      const lead = squadNotes.get(team.id) || null;
-      return { ...record, account_id: team.id, account_type: 'squad', participants: membersByTeam.get(team.id) || [], lead, notes: lead?.notes || [] };
+      return { ...record, account_id: team.id, account_type: 'squad', participants: membersByTeam.get(team.id) || [] };
     });
   const users = profiles.filter(profile => ['participant', 'captain'].includes(profile.role)
     && !linkedIds.has(profile.id) && !linkedEmails.has(email(profile.email))
     && matches(profile.full_name, profile.email, profile.phone, profile.organization))
-    .map(profile => {
-      const lead = profileNotes.get(profile.id) || null;
-      return { id: `user:${profile.id}`, account_id: profile.id, account_type: 'user', user_id: profile.id, captain_name: profile.full_name, captain_email: profile.email, captain_phone: profile.phone, organization: profile.organization, user_role: profile.role, created_at: profile.created_at, status: 'user_account', team_name: 'No squad linked', participants: [], lead, notes: lead?.notes || [] };
-    });
+    .map(profile => ({ id: `user:${profile.id}`, account_id: profile.id, account_type: 'user', user_id: profile.id, captain_name: profile.full_name, captain_email: profile.email, captain_phone: profile.phone, organization: profile.organization, user_role: profile.role, created_at: profile.created_at, status: 'user_account', team_name: 'No squad linked', participants: [] }));
   return [...users, ...squads].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || String(a.id).localeCompare(String(b.id)));
 }
 
