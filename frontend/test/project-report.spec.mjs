@@ -210,6 +210,7 @@ for (const legacy of [false, true]) {
 test('assigned judge consolidates prefilled scorecard feedback after judging closes', async ({ page }) => {
   const user = { id: 'judge', email: 'judge@example.test', fullName: 'Judge', role: 'judge', profileComplete: true };
   const assignment = { id: 'team', name: 'Test Squad', title: 'Field monitor', status: 'draft', submitted: false };
+  let assignmentsUnavailable = true;
   const notes = { strengths: 'Clear prototype', improvements: 'Calibrate the sensor', nextSteps: 'Test under load' };
   await page.addInitScript(user => {
     localStorage.setItem('vayuthon_user', JSON.stringify(user));
@@ -221,7 +222,9 @@ test('assigned judge consolidates prefilled scorecard feedback after judging clo
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
     if (url.pathname === '/api/judge/teams') return route.fulfill({ json: { success: true, stageOpen: false, teams: [] } });
     if (url.pathname === '/api/judge/project-reports') {
-      if (route.request().method() === 'GET') return route.fulfill({ json: { reports: [assignment] } });
+      if (route.request().method() === 'GET') return assignmentsUnavailable
+        ? route.fulfill({ status: 503, json: { error: 'Assignments temporarily unavailable.' } })
+        : route.fulfill({ json: { reports: [assignment] } });
       const request = route.request().postDataJSON();
       if (request.action === 'detail') return route.fulfill({ json: {
         project: { teamName: assignment.name, title: assignment.title, summary: 'Measures water levels.', artifacts: {}, rounds: [] },
@@ -237,6 +240,10 @@ test('assigned judge consolidates prefilled scorecard feedback after judging clo
   });
 
   await page.goto(`${origin}/dashboard/#judge`);
+  await expect(page.getByRole('alert').filter({ hasText: 'Assignments temporarily unavailable.' })).toBeVisible();
+  await expect(page.getByText('No project reports are assigned to you.')).toHaveCount(0);
+  assignmentsUnavailable = false;
+  await page.getByRole('button', { name: 'Retry project report assignments' }).click();
   await page.getByRole('button', { name: 'Review feedback' }).click();
   const dialog = page.getByRole('dialog', { name: 'Test Squad report' });
   await expect(dialog.getByLabel('What worked')).toHaveValue(notes.strengths);
