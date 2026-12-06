@@ -11,6 +11,7 @@ import { getDefaultTabForRole, isAdminRole, isTabAllowedForRole, parseDashboardH
 import { readSubmissionArtifacts, validateSubmissionArtifacts, type SubmissionArtifacts } from '../../../shared/submission-paths';
 import type { JudgeDrafts, JudgeSaveInput, JudgeSaveResult } from '../utils/judge-scorecard';
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import type { EventPass } from './dashboard/sidebar/CheckInPass';
 import { validateProjectSubmission } from '../utils/validations';
 import type {
   AuthUser,
@@ -109,8 +110,9 @@ export default function DashboardApp() {
   const [profileComplete, setProfileComplete] = useState(false);
   const [profileCompletionLoading, setProfileCompletionLoading] = useState(true);
   const [teamDetailsLoading, setTeamDetailsLoading] = useState(false);
-  const [checkInPass, setCheckInPass] = useState<{ token: string; name: string; checkedInAt?: string | null; teamName?: string | null } | null>(null);
-  const [checkInPassLoading, setCheckInPassLoading] = useState(false);
+  const [checkInPassState, setCheckInPassState] = useState<{ authToken: string; status: 'loading' | 'unavailable' | 'error' | 'ready'; pass: EventPass | null } | null>(null);
+  const checkInPassRequest = useRef(0);
+  const currentCheckInPass = checkInPassState?.authToken === token ? checkInPassState : null;
   const [judgeTeams, setJudgeTeams] = useState<any[]>([]);
   const [judgeRoundKind, setJudgeRoundKind] = useState<string>();
   const [judgeQueueError, setJudgeQueueError] = useState(false);
@@ -557,21 +559,29 @@ export default function DashboardApp() {
   };
 
   const fetchCheckInPass = async (authToken: string) => {
-    if (user?.isAdminImpersonation && user.impersonation?.mode !== 'account') {
-      setCheckInPass(null);
-      setCheckInPassLoading(false);
-      return;
-    }
-    setCheckInPassLoading(true);
+    if (user?.isAdminImpersonation && user.impersonation?.mode !== 'account') return;
+    const request = ++checkInPassRequest.current;
+    const update = (status: 'loading' | 'unavailable' | 'error' | 'ready', pass: EventPass | null = null) => {
+      if (request === checkInPassRequest.current && localStorage.getItem('vayuthon_token') === authToken) {
+        setCheckInPassState({ authToken, status, pass });
+      }
+    };
+    update('loading');
     try {
-      const res = await fetch(`${apiBase}/api/squad/checkin-pass`, { headers: { Authorization: `Bearer ${authToken}` } });
-      if (!res.ok) return;
+      const res = await fetch(`${apiBase}/api/squad/checkin-pass`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+        signal: AbortSignal.timeout(10000),
+      });
       const data = await res.json();
-      setCheckInPass(data.pass || null);
-    } catch (e) {
-      setCheckInPass(null);
-    } finally {
-      setCheckInPassLoading(false);
+      if ((res.status === 404 && data.success === false) || (res.status === 403 && data.code === 'PAYMENT_PENDING')) {
+        update('unavailable');
+      } else if (res.ok && data.success === true && typeof data.pass?.token === 'string' && data.pass.token) {
+        update('ready', data.pass);
+      } else {
+        update('error');
+      }
+    } catch {
+      update('error');
     }
   };
 
@@ -1159,7 +1169,12 @@ export default function DashboardApp() {
                 <p className="dash-panel-copy">Personal check-in QR codes belong to individual squad members. They aren’t shown in a super-admin troubleshooting session.</p>
                 <button type="button" className="btn-builder-orange" onClick={() => { setActiveTab('squad'); window.location.hash = 'squad'; }}>Return to Squad Hub</button>
               </section>
-            ) : <CheckInPass pass={checkInPass} loading={checkInPassLoading} />
+            ) : <CheckInPass
+              pass={currentCheckInPass?.pass ?? null}
+              loading={!currentCheckInPass || currentCheckInPass.status === 'loading'}
+              loadFailed={currentCheckInPass?.status === 'error'}
+              onRetry={() => { if (token) void fetchCheckInPass(token); }}
+            />
           )}
 
           {/* SIDEBAR VIEW 1A-NET: PRIVATE WI-FI & NETWORK LOGISTICS (Authenticated builders) */}

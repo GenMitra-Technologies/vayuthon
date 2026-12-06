@@ -3,9 +3,13 @@ import { resolveApiBase } from '../../../utils/api-base';
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 
+export interface EventPass { token: string; name: string; checkedInAt?: string | null; teamName?: string | null; plan?: string | null }
+
 interface CheckInPassProps {
-  pass: { token: string; name: string; checkedInAt?: string | null; teamName?: string | null; plan?: string | null } | null;
+  pass: EventPass | null;
   loading?: boolean;
+  loadFailed?: boolean;
+  onRetry?: () => void;
 }
 
 interface ConfiguredRedemptionItem {
@@ -17,7 +21,7 @@ interface ConfiguredRedemptionItem {
   registrationPlan?: string;
 }
 
-export default function CheckInPass({ pass, loading = false }: CheckInPassProps) {
+export default function CheckInPass({ pass, loading = false, loadFailed = false, onRetry }: CheckInPassProps) {
   const [qrImage, setQrImage] = useState<string>('');
   const [redemptionItems, setRedemptionItems] = useState<ConfiguredRedemptionItem[]>([]);
   const [redemptions, setRedemptions] = useState<string[]>([]);
@@ -56,12 +60,22 @@ export default function CheckInPass({ pass, loading = false }: CheckInPassProps)
 
   if (!pass && loading) return <DashboardLoader>Loading your event pass…</DashboardLoader>;
 
+  if (loadFailed) {
+    return (
+      <section className="dash-card">
+        <h1 className="dash-panel-title">Couldn’t load your event pass</h1>
+        <p role="alert">Try again to check whether your pass is available.</p>
+        <button type="button" className="btn-builder-orange" onClick={onRetry}>Retry loading pass</button>
+      </section>
+    );
+  }
+
   if (!pass) {
     return (
       <section style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '16px', padding: '28px', boxShadow: '4px 4px 0 #0B0F19' }}>
         <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10px', fontWeight: 800, color: '#FF5500' }}>// CHECK-IN PASS</div>
         <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '22px', margin: '6px 0 8px', color: '#0B0F19' }}>Your event pass is not available yet</h1>
-        <p style={{ margin: 0, color: '#64748B', fontSize: '13px', lineHeight: 1.55 }}>{loading ? 'Retrieving your secure personal QR pass.' : 'Your personal QR pass is issued only after your squad payment has been confirmed by the onboarding desk.'}</p>
+        <p style={{ margin: 0, color: '#64748B', fontSize: '13px', lineHeight: 1.55 }}>Your pass appears here once it’s linked to your account and your squad payment is confirmed.</p>
       </section>
     );
   }
