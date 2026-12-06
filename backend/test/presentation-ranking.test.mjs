@@ -368,3 +368,15 @@ test('Multi-Venue & Multi-Stage Jury: Stage Creation, Judge Assignment, and Mast
   assert.ok(Array.isArray(masterData.stages));
   assert.ok(Array.isArray(masterData.masterSheet));
 });
+
+test('a ballot tied to the previous presenter is not saved for the current presenter', async () => {
+  const { PresentationsService } = await import('../src/services/database/presentations.ts');
+  const service = new PresentationsService({ assertCanExecute() {} }, {
+    getEventConfig: async () => ({ presentation_ranking_enabled: true, presenting_team_id: 'current-presenter' }),
+    getTeamForUser: async () => assert.fail('A stale ballot should be rejected before preparing a write'),
+  });
+  await assert.rejects(service.submitParticipantPresentationRanking({
+    editionSlug: '2026', userId: 'test-user', userEmail: 'test@example.test',
+    presentingTeamId: 'previous-presenter', scores: { overall: 7 },
+  }), /The presentation changed/);
+});

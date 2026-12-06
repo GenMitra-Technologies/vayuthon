@@ -1,5 +1,5 @@
 import DashboardLoader from '../DashboardLoader';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { AuthUser, TeamData } from '../types';
 
 interface Criterion {
@@ -52,6 +52,8 @@ export default function SquadPresentationView({
   // Form input state
   const [scores, setScores] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState<string>('');
+  const activePresenter = useRef<string | null>(null);
+  const activeRequest = useRef(0);
 
   // Published results state
   const [publishedResults, setPublishedResults] = useState<any[]>([]);
@@ -63,6 +65,7 @@ export default function SquadPresentationView({
 
   const fetchActivePresentation = async (quiet = false) => {
     if (!quiet) setLoading(true);
+    const request = ++activeRequest.current;
     const authToken = getAuthToken();
     try {
       const res = await fetch(`${apiBase}/api/squad/presentation/active`, {
@@ -70,6 +73,14 @@ export default function SquadPresentationView({
       });
       if (res.ok) {
         const data = await res.json();
+        if (request !== activeRequest.current) return;
+        const nextPresenter = data.enabled ? data.presenting?.id || null : null;
+        if (nextPresenter !== activePresenter.current) {
+          activePresenter.current = nextPresenter;
+          setMsg((current) => current?.type === 'success' ? null : current);
+          setScores(nextPresenter ? data.myRanking?.scores || {} : {});
+          setFeedback(nextPresenter ? data.myRanking?.feedback || '' : '');
+        }
         setEnabled(Boolean(data.enabled));
         setPublished(Boolean(data.published));
         setIsSelf(Boolean(data.isSelf));
@@ -89,13 +100,7 @@ export default function SquadPresentationView({
         };
         setConfig(normalizedConfig);
 
-        if (data.myRanking) {
-          setMyRanking(data.myRanking);
-          setScores(data.myRanking.scores || {});
-          setFeedback(data.myRanking.feedback || '');
-        } else {
-          setMyRanking(null);
-        }
+        setMyRanking(data.myRanking || null);
 
         // If published, fetch leaderboard
         if (data.published) {
@@ -127,7 +132,7 @@ export default function SquadPresentationView({
   useEffect(() => {
     fetchActivePresentation();
     const interval = setInterval(() => fetchActivePresentation(true), 5000);
-    return () => clearInterval(interval);
+    return () => { clearInterval(interval); activeRequest.current++; };
   }, []);
 
   const handleScoreSelect = (key: string, val: number) => {
@@ -136,6 +141,8 @@ export default function SquadPresentationView({
 
   const handleSubmitBallot = async (e: React.SubmitEvent) => {
     e.preventDefault();
+    const presentingTeamId = presenting?.id;
+    if (!presentingTeamId || submitting || presentingTeamId !== activePresenter.current) return;
     setSubmitting(true);
     setMsg(null);
     const authToken = getAuthToken();
@@ -158,16 +165,18 @@ export default function SquadPresentationView({
           Authorization: `Bearer ${authToken}`,
         },
         body: JSON.stringify({
+          presentingTeamId,
           scores,
           feedback: feedback.trim() || undefined,
         }),
       });
       const data = await res.json();
       if (res.ok) {
-        setMsg({ type: 'success', text: 'Your confidential ballot has been recorded.' });
+        if (activePresenter.current === presentingTeamId) setMsg({ type: 'success', text: 'Your confidential ballot has been recorded.' });
         fetchActivePresentation(true);
       } else {
         setMsg({ type: 'error', text: data.error || 'Failed to submit ballot.' });
+        if (data.code === 'PRESENTATION_CHANGED') void fetchActivePresentation(true);
       }
     } catch (e: any) {
       setMsg({ type: 'error', text: e.message || 'Network error submitting ballot.' });

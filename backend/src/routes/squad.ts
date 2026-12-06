@@ -852,6 +852,7 @@ squadRouter.post('/presentation/rank', async (c) => {
       userEmail: user.email,
       editionSlug,
       stageId: parseResult.data.stageId,
+      presentingTeamId: parseResult.data.presentingTeamId,
       scores: parseResult.data.scores,
       feedback: parseResult.data.feedback,
     });
@@ -862,6 +863,7 @@ squadRouter.post('/presentation/rank', async (c) => {
   } catch (err: any) {
     console.error('[SquadRoute] Ranking error:', err.message);
     const msg = err.message || 'Unable to record ballot';
+    if (msg.startsWith('The presentation changed.')) return c.json({ success: false, code: 'PRESENTATION_CHANGED', error: msg }, 409);
     const isForbidden = msg.includes('cannot rank') || msg.includes('Only participants') || msg.includes('No presentation');
     return c.json({ success: false, error: msg }, isForbidden ? 403 : 500);
   }
