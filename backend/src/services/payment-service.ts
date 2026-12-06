@@ -108,6 +108,9 @@ export class PaymentService {
       if (!order) {
         return { valid: false, error: 'Order not found on Cashfree gateway' };
       }
+      if (order.orderId !== params.orderId) {
+        return { valid: false, error: 'Cashfree response belongs to a different order' };
+      }
       if (order.status !== 'PAID') {
         return { valid: false, error: `Cashfree order status is ${order.status}, expected PAID` };
       }
@@ -118,7 +121,7 @@ export class PaymentService {
         return { valid: false, error: `Currency mismatch: expected ${params.expectedCurrency}, received ${order.currency}` };
       }
       const actualSubunits = Math.round(Number(order.amount) * 100);
-      if (isNaN(actualSubunits) || actualSubunits <= 0) {
+      if (!Number.isSafeInteger(actualSubunits) || actualSubunits <= 0) {
         return { valid: false, error: 'Invalid order amount reported by Cashfree' };
       }
       if (params.expectedAmountSubunits !== undefined && actualSubunits !== params.expectedAmountSubunits) {
