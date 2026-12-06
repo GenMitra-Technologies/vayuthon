@@ -1,3 +1,4 @@
+import { formatEventTime } from '../dashboard/submission-window';
 import DashboardLoader from '../dashboard/DashboardLoader';
 import { resolveApiBase } from '../../utils/api-base';
 import React, { useEffect, useState } from 'react';
@@ -82,7 +83,7 @@ export default function AmbassadorDashboard({ token, page = 'referrals' }: { tok
 
         <section className="ambassador-dashboard__metrics">
           <Metric label="Category rank" value={data.rank ? `#${data.rank}` : '—'} />
-          <Metric label="Contest ends" value={data.contestEndAt ? new Date(data.contestEndAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not set'} />
+          <Metric label="Contest ends" value={data.contestEndAt ? formatEventTime(data.contestEndAt) : 'Not set'} />
         </section>
 
       </> : null}
