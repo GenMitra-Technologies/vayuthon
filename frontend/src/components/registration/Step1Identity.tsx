@@ -10,9 +10,10 @@ interface Step1IdentityProps {
   setTeamName: (val: string) => void;
   solutionMedium: SolutionMedium;
   setSolutionMedium: (val: SolutionMedium) => void;
+  onRetryReferralValidation?: () => void;
   referralCode?: string;
   setReferralCode?: (val: string) => void;
-  referralValidation?: { status: 'idle' | 'checking' | 'valid' | 'invalid'; name?: string };
+  referralValidation?: { status: 'idle' | 'checking' | 'valid' | 'invalid' | 'unavailable'; name?: string };
   problemTitle: string;
   setProblemTitle: (val: string) => void;
   hardwareDetails: string;
@@ -31,6 +32,7 @@ export default function Step1Identity({
   setTeamName,
   solutionMedium,
   setSolutionMedium,
+  onRetryReferralValidation,
   referralCode = '',
   setReferralCode,
   referralValidation = { status: 'idle' },
@@ -213,8 +215,12 @@ export default function Step1Identity({
             {referralValidation.status === 'checking' && 'Checking referral code…'}
             {referralValidation.status === 'valid' && `Code recognized${referralValidation.name ? `: ${referralValidation.name}` : ''}. Referral credit is subject to payment and eligibility checks.`}
             {referralValidation.status === 'invalid' && 'We could not find this code. Check it for typos or continue without a referral.'}
+            {referralValidation.status === 'unavailable' && 'Could not check this code right now. Your code is still entered.'}
             {referralValidation.status === 'idle' && 'Squad and ambassador codes are accepted. You can continue without one.'}
           </p>
+          {referralValidation.status === 'unavailable' && onRetryReferralValidation && (
+            <button type="button" className="btn-builder-white" onClick={onRetryReferralValidation}>Retry referral check</button>
+          )}
         </div>
 
         <div style={{ gridColumn: '1 / -1' }}>
