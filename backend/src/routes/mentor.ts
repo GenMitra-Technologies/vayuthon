@@ -103,9 +103,10 @@ mentorRouter.patch('/tickets/:id/resolve', async (c) => {
   const ticketId = c.req.param('id');
 
   try {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json().catch(() => null);
     const parsed = UpdateMentorTicketSchema.safeParse(body);
-    const notes = parsed.success ? parsed.data.resolutionNotes : undefined;
+    if (!parsed.success) return c.json({ success: false, error: 'Invalid resolution payload.' }, 400);
+    const notes = parsed.data.resolutionNotes;
 
     const ticket = await db.resolveMentorTicket(ticketId, user.id, notes);
     return c.json({ success: true, ticket });
