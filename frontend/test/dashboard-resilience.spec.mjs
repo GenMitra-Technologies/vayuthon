@@ -1491,3 +1491,42 @@ test('CRM keeps the draft when an in-flight refresh returns during editing', asy
   await expect(page.getByText(noCrmLeads, { exact: true })).toBeVisible();
   expect(reads).toBe(3);
 });
+
+test('CRM auto-refresh clears a load error when the list recovers', async ({ page }) => {
+  let failing = true;
+  await page.clock.install();
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/helpdesk/leads') return failing
+      ? route.fulfill({ status: 503, json: { success: false, error: 'Lead list is temporarily unavailable.' } })
+      : route.fulfill({ json: crmResponse([crmLead]) });
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/leads`);
+  const notice = page.getByText('Lead list is temporarily unavailable.', { exact: true });
+  await expect(notice).toBeVisible();
+  failing = false;
+  await page.clock.fastForward(31_000);
+  await expect(page.getByRole('row', { name: /Pending Captain/ })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});
+
+test('CRM allows clearing an active filter even after deleting the search text', async ({ page }) => {
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/helpdesk/leads') return route.fulfill({
+      json: crmResponse(url.searchParams.has('q') ? [] : [crmLead]),
+    });
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/leads`);
+  const row = page.getByRole('row', { name: /Pending Captain/ });
+  await expect(row).toBeVisible();
+  const search = page.getByRole('textbox', { name: 'Search leads' });
+  await search.fill('No matches');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByText('No accounts matched your search.', { exact: true })).toBeVisible();
+  await search.fill('');
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(row).toBeVisible();
+});
