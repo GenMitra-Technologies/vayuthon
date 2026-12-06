@@ -3,6 +3,8 @@ import ConfirmActionDialog from '../../ConfirmActionDialog';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import ModalPortal from '../../ModalPortal';
+import { formatEventTime } from '../../submission-window';
+import { parseIstDateTimeLocal, toIstDateTimeLocal } from './ist-date-time';
 
 interface AdminReferralsPanelProps {
   apiBase: string;
@@ -63,6 +65,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
   // Settings State
   const [referralsEnabled, setReferralsEnabled] = useState(true);
   const [contestEndAt, setContestEndAt] = useState('');
+  const savedContestEndAt = overview?.config?.referrals_contest_end_at ?? null;
   const [milestones, setMilestones] = useState<Array<{ threshold: number; reward_label: string }>>([5, 10, 20].map((threshold) => ({ threshold, reward_label: '' })));
   const [squadThreshold, setSquadThreshold] = useState(3);
   const [publicTopSquadsEnabled, setPublicTopSquadsEnabled] = useState(false);
@@ -155,7 +158,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
       if (overData.success) {
         setOverview(overData);
         setReferralsEnabled(overData.config?.referrals_enabled !== false);
-        setContestEndAt(overData.config?.referrals_contest_end_at ? overData.config.referrals_contest_end_at.slice(0, 16) : '');
+        setContestEndAt(toIstDateTimeLocal(overData.config?.referrals_contest_end_at));
         if (Array.isArray(overData.config?.referrals_milestone_thresholds)) setMilestones(overData.config.referrals_milestone_thresholds.map((item: any) => typeof item === 'number' ? { threshold: item, reward_label: '' } : { threshold: Number(item.threshold), reward_label: String(item.reward_label || '') }));
         setSquadThreshold(Number(overData.config?.referrals_top_squad_threshold) || 3);
         setPublicTopSquadsEnabled(overData.config?.public_top_referring_squads_enabled === true);
@@ -177,10 +180,14 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
 
   const handleSaveConfig = async (e: React.SubmitEvent) => {
     e.preventDefault();
+    if (!overview?.config || savingConfig) return;
     setSavingConfig(true);
     setMsg(null);
 
     try {
+      const cutoff = contestEndAt === toIstDateTimeLocal(savedContestEndAt)
+        ? savedContestEndAt : parseIstDateTimeLocal(contestEndAt);
+      if (contestEndAt && !cutoff) throw new Error('Enter a valid contest cutoff in India Standard Time (IST).');
       const parsedMilestones = milestones
         .map((item) => ({ threshold: Number(item.threshold), reward_label: item.reward_label.trim() }))
         .filter((item) => Number.isSafeInteger(item.threshold) && item.threshold > 0);
@@ -194,7 +201,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
         },
         body: JSON.stringify({
           referrals_enabled: referralsEnabled,
-          referrals_contest_end_at: contestEndAt ? new Date(contestEndAt).toISOString() : null,
+          referrals_contest_end_at: cutoff,
           referrals_milestone_thresholds: parsedMilestones.length > 0 ? parsedMilestones : [5, 10, 20],
           referrals_top_squad_threshold: squadThreshold,
           public_top_referring_squads_enabled: publicTopSquadsEnabled,
@@ -208,7 +215,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to update configuration.');
 
       setMsg({ type: 'success', text: 'Referral configuration saved successfully.' });
-      loadData();
+      await loadData(false);
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || 'Failed to save configuration.' });
     } finally {
@@ -668,16 +675,18 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
-                  CONTEST CUTOFF (PRIZE CUTOFF)
+                <label htmlFor="referral-contest-cutoff" style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                  CONTEST CUTOFF (PRIZE CUTOFF) · IST
                 </label>
                 <input
+                  id="referral-contest-cutoff"
                   type="datetime-local"
+                  disabled={savingConfig || loading || !overview?.config}
                   value={contestEndAt}
                   onChange={(e) => setContestEndAt(e.target.value)}
                   style={{ width: '100%', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '12.5px' }}
                 />
-                <span style={{ fontSize: '11px', color: '#64748B' }}>Referrals confirmed after this don't count for prizes</span>
+                <span style={{ fontSize: '11px', color: '#64748B' }}>Times are in India Standard Time (UTC+05:30). Referrals confirmed after the saved cutoff don’t count for prizes.</span>
               </div>
 
               <div style={{ gridColumn: '1 / -1' }}>
@@ -721,7 +730,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
               <div>
                 <button
                   type="submit"
-                  disabled={savingConfig}
+                  disabled={savingConfig || loading || !overview?.config}
                   className="btn-builder-orange"
                   style={{ padding: '8px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', border: 'none' }}
                 >
@@ -730,10 +739,10 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
               </div>
             </form>
 
-            {contestEndAt ? (
+            {savedContestEndAt ? (
               <div style={{ marginTop: '14px', padding: '10px 14px', background: '#F0FDF4', border: '1px solid #86EFAC', borderRadius: '8px', fontSize: '12.5px', color: '#166534', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span>✓</span>
-                <span><strong>Active Contest Cutoff:</strong> Referrals confirmed after <strong>{new Date(contestEndAt).toLocaleString()}</strong> will not count towards ambassador prize leaderboards or exports.</span>
+                <span><strong>Active Contest Cutoff:</strong> Referrals confirmed after <strong>{formatEventTime(savedContestEndAt)}</strong> will not count towards ambassador prize leaderboards or exports.</span>
               </div>
             ) : (
               <div style={{ marginTop: '14px', padding: '10px 14px', background: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: '8px', fontSize: '12.5px', color: '#92400E', display: 'flex', alignItems: 'center', gap: '8px' }}>
