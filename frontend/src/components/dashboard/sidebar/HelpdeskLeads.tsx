@@ -23,14 +23,15 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [message, setMessage] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [saveMessage, setSaveMessage] = useState('');
   const headers = useMemo(() => ({ Authorization: `Bearer ${token || ''}`, 'Content-Type': 'application/json' }), [token]);
   const load = useCallback(async (search = '', requestedPage = 1, silent = false) => {
     if (editor.current.open || (silent && foregroundRequestId.current)) return;
     const generation = editor.current.generation;
     const id = ++requestId.current;
     const isCurrent = () => id === requestId.current && generation === editor.current.generation;
-    if (!silent) { foregroundRequestId.current = id; setBusy(true); setMessage(''); }
+    if (!silent) { foregroundRequestId.current = id; setBusy(true); setLoadError(''); }
     try {
       const params = new URLSearchParams({ page: String(requestedPage), pageSize: String(pageSize) });
       if (search) params.set('q', search);
@@ -40,7 +41,8 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
       if (!isCurrent()) return;
       setLeads(data.leads || []); setPage(Number(data.page) || requestedPage); setTotal(Number(data.total) || 0);
       setHasLoaded(true);
-    } catch (error: any) { if (isCurrent() && !silent) setMessage(error.message || 'Unable to load leads.'); }
+      setLoadError('');
+    } catch (error: any) { if (isCurrent() && !silent) setLoadError(error.message || 'Unable to load leads.'); }
     finally {
       if (!silent && id === foregroundRequestId.current) {
         foregroundRequestId.current = 0;
@@ -61,6 +63,7 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
     // Invalidate responses started before this editor opened, even if it closes before they finish.
     editor.current.open = true;
     editor.current.generation++;
+    setSaveMessage('');
     setSelectedId(id);
   };
   const closeLead = () => {
@@ -77,21 +80,21 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   const save = async (event: React.SubmitEvent) => {
     event.preventDefault();
     if (!selected) return;
-    setBusy(true); setMessage('');
+    setBusy(true); setSaveMessage('');
     try {
       const recordId = selected.account_type === 'user' ? `user:${selected.user_id}` : selected.id;
       const response = await fetch(`${apiBase}/api/helpdesk/leads/${encodeURIComponent(recordId)}`, { method: 'PUT', headers, body: JSON.stringify({ stage, nextFollowUpAt: followUp || null, note }) });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to save lead details.');
       setLeads((items) => items.map((item) => item.id === selected.id ? { ...item, lead: data.lead, notes: data.lead.notes || [] } : item));
-      setNote(''); setMessage('Lead details saved.');
-    } catch (error: any) { setMessage(error.message || 'Unable to save lead details.'); }
+      setNote(''); setSaveMessage('Lead details saved.');
+    } catch (error: any) { setSaveMessage(error.message || 'Unable to save lead details.'); }
     finally { setBusy(false); }
   };
   const phone = String(selected?.captain_phone || selected?.participants?.find((person: any) => person.is_captain)?.phone || '').replace(/\D/g, '');
   const waPhone = phone.length === 10 ? `91${phone}` : phone;
   const stageLabel = (value: string) => stages.find(([key]) => key === value)?.[1] || 'New';
-  const listMessage = message || (hasLoaded && !busy && !leads.length
+  const listMessage = loadError || (hasLoaded && !busy && !leads.length
     ? (activeQuery ? 'No accounts matched your search.' : 'No pending registration leads were found.')
     : '');
   const openFollowUps = leads.filter((lead) => lead.lead?.next_follow_up_at).length;
@@ -103,7 +106,7 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
       <form className="helpdesk-search helpdesk-leads-search" onSubmit={(event) => { event.preventDefault(); setActiveQuery(query.trim()); if (activeQuery === query.trim()) void load(activeQuery, 1); }}>
         <input className="dashboard-control" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, email, phone, organization, or squad" aria-label="Search leads" />
         <button className="btn-builder-orange" type="submit" disabled={busy}>{busy ? 'Loading…' : 'Search'}</button>
-        {query && <button className="btn-builder-white" type="button" disabled={busy} onClick={() => { setQuery(''); setActiveQuery(''); if (!activeQuery) void load('', 1); }}>Clear</button>}
+        {(query || activeQuery) && <button className="btn-builder-white" type="button" disabled={busy} onClick={() => { setQuery(''); setActiveQuery(''); if (!activeQuery) void load('', 1); }}>Clear</button>}
       </form>
       <div className="helpdesk-leads-list-head"><div><h2>Squad pending &amp; payment pending</h2><p>Completed registrations and linked member accounts are excluded.</p></div><span>{busy ? 'Refreshing…' : `${total} total`}</span></div>
       {listMessage && <p className="helpdesk-message" role="status">{listMessage}</p>}
@@ -122,7 +125,7 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
           <label>Next follow-up<input className="dashboard-control" type="date" value={followUp} onChange={(event) => setFollowUp(event.target.value)} /></label>
         </div>
         <label className="helpdesk-note-label">Internal note<textarea className="dashboard-control" value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} rows={3} placeholder="Add a conversation summary or agreed next step…" /></label>
-        <div className="helpdesk-save-row">{message && <span role="status">{message}</span>}<button type="submit" className="btn-builder-orange" disabled={busy}>{busy ? 'Saving…' : 'Save follow-up'}</button></div>
+        <div className="helpdesk-save-row">{saveMessage && <span role="status">{saveMessage}</span>}<button type="submit" className="btn-builder-orange" disabled={busy}>{busy ? 'Saving…' : 'Save follow-up'}</button></div>
       </form>
       <div className="helpdesk-lead-section"><div className="helpdesk-lead-section-heading"><div><h3>Notes history</h3><p>Private notes for helpdesk staff.</p></div><span>{(selected.notes || selected.lead?.notes || []).length}</span></div>{(selected.notes || selected.lead?.notes || []).length ? <div className="helpdesk-notes-timeline">{[...(selected.notes || selected.lead.notes)].reverse().map((item: any) => <article key={item.id}><span className="helpdesk-note-dot"/><time>{new Date(item.created_at).toLocaleString()}</time><p>{item.note}</p></article>)}</div> : <p className="helpdesk-notes-empty">No internal notes yet. Add one above to keep the conversation history here.</p>}</div>
       </div>
