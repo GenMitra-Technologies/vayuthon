@@ -1134,6 +1134,8 @@ test('Admin grants Helpdesk from Users without loading the full user directory',
 
 test('Super Admin grants staff access directly from the selected user’s Actions menu', async ({ page }) => {
   const account = { id: 'staff', email: 'staff@example.test', fullName: 'Staff Account', primaryRole: 'volunteer', grants: [] };
+  let failRefresh = false;
+  let writes = 0;
   await mockDashboard(page, (route, url) => {
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
     if (url.pathname === '/api/admin/users') {
@@ -1143,9 +1145,12 @@ test('Super Admin grants staff access directly from the selected user’s Action
     if (url.pathname === '/api/admin/role-grants') {
       if (route.request().method() === 'PATCH') {
         expect(route.request().postDataJSON()).toEqual({ profileId: account.id, role: 'helpdesk', granted: true });
+        writes++;
         account.grants = ['helpdesk'];
+        failRefresh = true;
       } else {
         expect(url.searchParams.get('email')).toBe(account.email);
+        if (failRefresh) return route.fulfill({ status: 503, json: { error: 'Temporary role lookup outage.' } });
       }
     }
     return route.fulfill({ json: { success: true, account } });
@@ -1162,7 +1167,13 @@ test('Super Admin grants staff access directly from the selected user’s Action
   await page.getByRole('menuitem', { name: 'Manage additional roles' }).click();
   const dialog = page.getByRole('dialog', { name: 'Additional role access' });
   await dialog.getByRole('button', { name: 'Grant Helpdesk' }).click();
+  await expect(dialog.getByRole('status').filter({ hasText: 'Helpdesk access granted.' })).toBeVisible();
+  await expect(dialog.getByRole('alert').filter({ hasText: 'The access change was saved' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Grant Helpdesk' })).toHaveCount(0);
+  failRefresh = false;
+  await dialog.getByRole('button', { name: 'Retry loading roles' }).click();
   await expect(dialog.getByRole('button', { name: 'Revoke Helpdesk' })).toBeVisible();
+  expect(writes).toBe(1);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'More actions for Staff Account' })).toBeFocused();

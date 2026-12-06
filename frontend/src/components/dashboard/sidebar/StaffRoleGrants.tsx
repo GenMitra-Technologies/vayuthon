@@ -29,6 +29,7 @@ export default function StaffRoleGrants({ token, target, onClose }: {
   const [email, setEmail] = useState('');
   const [account, setAccount] = useState<StaffAccount | null>(null);
   const [busy, setBusy] = useState(Boolean(target));
+  const [lookupAttempt, setLookupAttempt] = useState(0);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const endpoint = `${resolveApiBase()}/api/admin/role-grants`;
@@ -40,20 +41,24 @@ export default function StaffRoleGrants({ token, target, onClose }: {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Could not load the account.');
+    if (!result.account?.id || !Array.isArray(result.account.grants)) throw new Error('Could not load the account.');
     if (target && result.account.id !== target.id) throw new Error('The selected account has changed.');
-    setAccount(result.account);
+    if (!signal?.aborted) setAccount(result.account);
   }, [endpoint, token, target]);
 
   useEffect(() => {
     if (!target) return;
     const controller = new AbortController();
+    setBusy(true);
+    setError('');
+    setAccount(null);
     void loadAccount(target.email, controller.signal)
       .catch((err: unknown) => {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Could not load the account.');
       })
       .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
-  }, [target, loadAccount]);
+  }, [target, loadAccount, lookupAttempt]);
 
   const findAccount = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -71,7 +76,7 @@ export default function StaffRoleGrants({ token, target, onClose }: {
   };
 
   const changeGrant = async (role: AdditionalRole, granted: boolean) => {
-    if (!account) return;
+    if (!account || busy) return;
     setBusy(true);
     setNotice('');
     setError('');
@@ -87,7 +92,11 @@ export default function StaffRoleGrants({ token, target, onClose }: {
       }
       setAccount(null);
       setNotice(granted ? `${roleLabels[role]} access granted.` : `${roleLabels[role]} access revoked.`);
-      await loadAccount(account.email);
+      try {
+        await loadAccount(account.email);
+      } catch {
+        setError('The access change was saved, but the current roles could not reload. Retry loading roles.');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the role grant.');
     } finally {
@@ -129,6 +138,7 @@ export default function StaffRoleGrants({ token, target, onClose }: {
       )}
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
+      {target && error && !account && !busy && <button type="button" className="btn-builder-white" onClick={() => setLookupAttempt((attempt) => attempt + 1)}>Retry loading roles</button>}
     </>
   );
 
