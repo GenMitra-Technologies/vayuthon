@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type Counts = { dashboard: number; email: number };
 type Squad = { id: string; team_name: string };
@@ -22,6 +22,9 @@ function audienceLabel(audience: Broadcast['audience']) {
 
 export default function AdminTargetedBroadcasts({ apiBase, token, refreshVersion }: { apiBase: string; token: string; refreshVersion: number }) {
   const [history, setHistory] = useState<Broadcast[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
+  const historyRequest = useRef(0);
   const [roles, setRoles] = useState<string[]>([]);
   const [kind, setKind] = useState<'confirmed' | 'selected' | 'roles'>('confirmed');
   const [members, setMembers] = useState<'captains' | 'all'>('captains');
@@ -54,19 +57,26 @@ export default function AdminTargetedBroadcasts({ apiBase, token, refreshVersion
   }
 
   async function loadHistory(signal?: AbortSignal) {
-    const data = await request('', undefined, signal);
-    if (!Array.isArray(data?.broadcasts) || !Array.isArray(data?.roles)) {
-      throw new Error('Could not load broadcast history. Try refreshing history.');
+    const version = ++historyRequest.current;
+    const isCurrent = () => version === historyRequest.current && !signal?.aborted;
+    setHistoryLoading(true);
+    setHistoryError('');
+    try {
+      const data = await request('', undefined, signal);
+      if (!Array.isArray(data?.broadcasts) || !Array.isArray(data?.roles)) throw new Error('Invalid history response');
+      if (!isCurrent()) return;
+      setHistory(data.broadcasts);
+      setRoles(data.roles);
+    } catch {
+      if (isCurrent()) setHistoryError('Could not refresh broadcast history. Refresh history before running another email action.');
+    } finally {
+      if (isCurrent()) setHistoryLoading(false);
     }
-    setHistory(data.broadcasts);
-    setRoles(data.roles);
   }
 
   useEffect(() => {
     const controller = new AbortController();
-    loadHistory(controller.signal).catch(error => {
-      if (!controller.signal.aborted) setStatus(error instanceof Error ? error.message : 'Could not load broadcast history.');
-    });
+    void loadHistory(controller.signal);
     return () => controller.abort();
   }, [base, token, refreshVersion]);
 
@@ -115,7 +125,7 @@ export default function AdminTargetedBroadcasts({ apiBase, token, refreshVersion
       setLink('');
       setSendEmail(false);
       setStatus(sendEmail ? 'Broadcast published and email queued.' : 'Broadcast published.');
-      await loadHistory().catch(() => setStatus('Broadcast published. Could not refresh history.'));
+      await loadHistory();
     });
   }
 
@@ -211,14 +221,17 @@ export default function AdminTargetedBroadcasts({ apiBase, token, refreshVersion
       <details className="admin-announcement-history">
         <summary>Recent targeted broadcasts</summary>
         <div className="dashboard-card-actions">
-          <button type="button" className="btn-builder-white" disabled={busy} onClick={() => run(() => loadHistory())}>Refresh history</button>
-          {history.some(item => item.email_counts.pending || item.email_counts.sending) && (
+          <button type="button" className="btn-builder-white" disabled={historyLoading || busy} onClick={() => void loadHistory()}>Refresh history</button>
+          {!historyError && !historyLoading && history.some(item => item.email_counts.pending || item.email_counts.sending) && (
             <button type="button" className="btn-builder-white" disabled={busy} onClick={() => run(async () => {
               await request('/send-batch', {});
+              setStatus('Email batch processed.');
               await loadHistory();
             })}>Process next email batch</button>
           )}
         </div>
+        {historyError && <p role="alert">{historyError}</p>}
+        {historyLoading && <p role="status">Loading broadcast history…</p>}
         {history.length > 0 && <div className="dashboard-list">{history.map(item => (
           <article key={item.id} className="dashboard-list-card">
             <div className="dashboard-list-card-copy">
@@ -229,9 +242,10 @@ export default function AdminTargetedBroadcasts({ apiBase, token, refreshVersion
                 <span>Email · {Object.entries(item.email_counts).map(([state, count]) => `${count} ${state}`).join(' · ')}</span>
               )}
             </div>
-            {Boolean(item.email_counts.failed) && (
+            {!historyError && !historyLoading && Boolean(item.email_counts.failed) && (
               <button type="button" className="btn-builder-white" disabled={busy} onClick={() => run(async () => {
                 await request(`/${item.id}/retry`, {});
+                setStatus('Failed emails requeued.');
                 await loadHistory();
               })}>Requeue failed emails</button>
             )}
