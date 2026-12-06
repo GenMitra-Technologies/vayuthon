@@ -85,14 +85,13 @@ adminReferralsRouter.get('/referrals/milestones/export', async (c) => {
   try {
     const events = await db.getAmbassadorMilestoneEvents(editionSlug);
     const filtered = thresholdFilter ? events.filter((event: any) => Number(event.threshold) === thresholdFilter) : events;
-    const csv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const rows = [['Ambassador name','Type','College','Email','Phone','Code','Current paid count','Threshold','Reached at','Still qualifies','Reward label','Reward given','Reward given at','Reward given by']];
     for (const event of filtered as any[]) {
       const ambassador = event.ambassador || event.ambassadors || {};
       const paidCount = ambassador.referral_code ? (await db.getQualifiedReferrals(ambassador.referral_code, null, editionSlug)).length : 0;
       const config = await db.getEventConfig(editionSlug).catch(() => null);
       const rewardLabel = normalizeReferralMilestones(config?.referrals_milestone_thresholds).find((item) => item.threshold === Number(event.threshold))?.reward_label || '';
-      rows.push([ambassador.name, ambassador.type, ambassador.college, ambassador.email, ambassador.phone, ambassador.referral_code, paidCount, event.threshold, event.reached_at, event.stillQualifies ? 'yes' : 'no', rewardLabel, event.reward_given ? 'yes' : 'no', event.reward_given_at, event.reward_given_by].map(csv));
+      rows.push([ambassador.name, ambassador.type, ambassador.college, ambassador.email, ambassador.phone, ambassador.referral_code, paidCount, event.threshold, event.reached_at, event.stillQualifies ? 'yes' : 'no', rewardLabel, event.reward_given ? 'yes' : 'no', event.reward_given_at, event.reward_given_by].map(csvCell));
     }
     return c.text(rows.map((row) => row.join(',')).join('\n'), 200, { 'Content-Type': 'text/csv; charset=UTF-8', 'Content-Disposition': `attachment; filename="vayuthon_referral_milestones_${editionSlug}.csv"` });
   } catch (err: any) { return c.json({ success: false, error: err.message }, 500); }
