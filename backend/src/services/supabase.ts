@@ -1443,9 +1443,10 @@ export class DatabaseService {
     code: string,
     captainEmail?: string,
     captainPhone?: string,
-    editionSlug: string = '2026'
+    editionSlug: string = '2026',
+    options?: { requireAvailableLookup?: boolean },
   ): Promise<{ code: string; type: 'squad' | 'student_ambassador' | 'influencer'; id: string; name: string } | null> {
-    return this.referralsService.resolveReferralCode(code, captainEmail, captainPhone, editionSlug);
+    return this.referralsService.resolveReferralCode(code, captainEmail, captainPhone, editionSlug, options);
   }
 
   async getQualifiedReferrals(code: string, contestEndAt?: string | null, editionSlug = '2026') {

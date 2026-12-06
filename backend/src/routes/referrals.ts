@@ -23,7 +23,7 @@ referralsRouter.get('/validate/:code', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
-    const resolved = await db.resolveReferralCode(code, undefined, undefined, editionSlug);
+    const resolved = await db.resolveReferralCode(code, undefined, undefined, editionSlug, { requireAvailableLookup: true });
     if (!resolved) {
       return c.json({
         success: true,
@@ -38,7 +38,7 @@ referralsRouter.get('/validate/:code', async (c) => {
       name: resolved.name,
     });
   } catch {
-    return c.json({ success: true, valid: false });
+    return c.json({ success: false, error: 'Referral code lookup is temporarily unavailable.' }, 503);
   }
 });
 

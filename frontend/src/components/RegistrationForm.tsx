@@ -93,7 +93,8 @@ export default function RegistrationForm({
   const [couponCode, setCouponCode] = useState('');
   const [theme, setTheme] = useState('Open Innovation');
   const [referralCode, setReferralCode] = useState('');
-  const [referralValidation, setReferralValidation] = useState<{ status: 'idle' | 'checking' | 'valid' | 'invalid'; name?: string }>({ status: 'idle' });
+  const [referralValidation, setReferralValidation] = useState<{ status: 'idle' | 'checking' | 'valid' | 'invalid' | 'unavailable'; name?: string }>({ status: 'idle' });
+  const [referralRetryVersion, setReferralRetryVersion] = useState(0);
   const [consents] = useState<ConsentChoices>({});
   const [gateways, setGateways] = useState<Array<'razorpay' | 'cashfree'>>(
     propGateways || ['razorpay', 'cashfree']
@@ -113,20 +114,21 @@ export default function RegistrationForm({
       try {
         const response = await fetch(`${apiBase}/api/referrals/validate/${encodeURIComponent(code)}`, { signal: controller.signal });
         const data = await response.json();
+        if (!response.ok || !data.success || typeof data.valid !== 'boolean') throw new Error('Referral validation unavailable');
         if (!controller.signal.aborted) {
           setReferralValidation(data.valid
             ? { status: 'valid', name: data.name }
             : { status: 'invalid' });
         }
       } catch {
-        if (!controller.signal.aborted) setReferralValidation({ status: 'idle' });
+        if (!controller.signal.aborted) setReferralValidation({ status: 'unavailable' });
       }
     }, 350);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [referralCode, apiBase]);
+  }, [referralCode, apiBase, referralRetryVersion]);
 
   useEffect(() => {
     if (propGateways && propGateways.length > 0) {
@@ -871,6 +873,7 @@ export default function RegistrationForm({
           referralCode={referralCode}
           setReferralCode={setReferralCode}
           referralValidation={referralValidation}
+          onRetryReferralValidation={() => setReferralRetryVersion(version => version + 1)}
           problemTitle={problemTitle}
           setProblemTitle={setProblemTitle}
           hardwareDetails={hardwareDetails}
