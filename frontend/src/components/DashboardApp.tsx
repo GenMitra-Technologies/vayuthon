@@ -885,7 +885,9 @@ export default function DashboardApp() {
       }
 
       setProjectSubmissionNotice({ type: 'success', text: 'Project deliverables submitted successfully!' });
-      fetchMyTeam(token, 'submission');
+      if (data.submission) {
+        setTeam((current) => current?.id === team.id ? { ...current, submission: data.submission } : current);
+      }
     } catch (err: any) {
       setProjectSubmissionNotice({ type: 'error', text: err.message || 'Submission error' });
     } finally {
@@ -914,7 +916,9 @@ export default function DashboardApp() {
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to submit your documentation link.');
       setStatusMsg({ type: 'success', text: 'Project documentation link submitted.' });
-      await fetchMyTeam(token, 'submission');
+      if (data.documentationSubmission) {
+        setTeam((current) => current?.id === team.id ? { ...current, documentationSubmission: data.documentationSubmission } : current);
+      }
     } catch (error: any) {
       setStatusMsg({ type: 'error', text: error.message || 'Unable to submit your documentation link.' });
     } finally { setSubmittingDocumentation(false); }
