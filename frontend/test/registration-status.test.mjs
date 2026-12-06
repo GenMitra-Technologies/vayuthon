@@ -40,7 +40,7 @@ test('verifyOrderStatusOnServer verifies live with POST /api/payments/verify whe
     calls.push({ url: String(url), method: init?.method || 'GET', body: init?.body });
     if (String(url).includes('/api/payments/status/')) {
       return new Response(
-        JSON.stringify({ success: true, orderId: 'CF_pending_to_paid', status: 'created', verified: false }),
+        JSON.stringify({ success: true, orderId: 'CF_pending_to_paid', status: 'created', provider: 'cashfree', verified: false }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -64,7 +64,7 @@ test('verifyOrderStatusOnServer keeps status pending when server verify rejects 
   const mockFetch = async (url) => {
     if (String(url).includes('/api/payments/status/')) {
       return new Response(
-        JSON.stringify({ success: true, orderId: 'CF_still_active', status: 'processing', verified: false }),
+        JSON.stringify({ success: true, orderId: 'CF_still_active', status: 'processing', provider: 'cashfree', verified: false }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -152,4 +152,27 @@ test('a failing gateway verification is an error, not an unpaid result', async (
     assert.equal(result.state, 'error');
     assert.match(result.message, /re-check before making another payment/);
   }
+});
+
+test('registration status does not try a provider when the status response is incomplete', async () => {
+  for (const response of [
+    { success: false, error: 'Status lookup unavailable' },
+    { success: true, status: 'processing' },
+  ]) {
+    let calls = 0;
+    const result = await verifyOrderStatusOnServer('CF_test_contract', 'https://api.example.com', async () => {
+      ++calls;
+      return Response.json(response);
+    });
+    assert.equal(result.state, 'error');
+    assert.equal(calls, 1);
+  }
+});
+
+test('a refunded order does not assume the current squad registration was cancelled', async () => {
+  const result = await verifyOrderStatusOnServer('CF_refund_contract', 'https://api.example.com', async () =>
+    Response.json({ success: true, status: 'refunded', provider: 'cashfree' })
+  );
+  assert.equal(result.state, 'refunded');
+  assert.match(result.message, /see your current squad registration status/);
 });
