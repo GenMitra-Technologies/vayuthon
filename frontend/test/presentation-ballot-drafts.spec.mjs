@@ -59,3 +59,40 @@ test('presentation refresh preserves the current ballot draft but does not carry
   await expect.poll(() => votes.length).toBe(1);
   expect(votes[0]).toEqual({ presentingTeamId: second.id, scores: { overall: 7 } });
 });
+
+test('a live presentation read outage preserves the draft and offers a retry', async ({ page }) => {
+  const participant = { id: 'builder', email: 'builder@example.test', fullName: 'Test Builder', role: 'participant', profileComplete: true };
+  const team = { id: 'own-team', teamName: 'Own Squad', status: 'confirmed' };
+  const presenting = { id: '11111111-1111-4111-8111-111111111111', teamName: 'Fixture Presenter' };
+  let unavailable = true;
+  await page.clock.install();
+  await mockDashboard(page, (route, url) => {
+    const reply = data => route.fulfill({ json: { success: true, ...data } });
+    if (url.pathname === '/api/auth/me') return reply({ user: participant });
+    if (url.pathname === '/api/squad/overview') return reply({ team });
+    if (url.pathname === '/api/squad/presentation/active') {
+      if (unavailable) return route.fulfill({ status: 500, json: { success: false } });
+      return reply({ enabled: true, presenting, myRanking: { scores: { overall: 6 }, totalScore: 6, feedback: 'Saved' } });
+    }
+    if (url.pathname === '/api/squad/presentation/rank') throw new Error('Unexpected ballot write');
+    return reply({});
+  }, participant);
+  await page.goto(`${origin}/dashboard/#presentation`);
+  const retry = page.getByRole('button', { name: 'Retry live presentation' });
+  await expect(retry).toBeVisible();
+  await expect(page.getByText('STAGE STANDBY', { exact: true })).toHaveCount(0);
+  unavailable = false;
+  await retry.click();
+  const notes = page.getByPlaceholder(/What worked well/);
+  await expect(notes).toHaveValue('Saved');
+  await notes.fill('My unsaved draft');
+
+  unavailable = true;
+  await page.clock.fastForward(5_100);
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole('button', { name: /Confidential Ballot/ })).toHaveCount(0);
+  unavailable = false;
+  await retry.click();
+  await expect(notes).toHaveValue('My unsaved draft');
+  await expect(retry).toHaveCount(0);
+});
