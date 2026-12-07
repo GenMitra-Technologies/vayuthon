@@ -35,6 +35,7 @@ export default function EventBadgeDesk({ apiBase, token, admin = false, role }: 
   const [replacement, setReplacement] = useState('');
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const [pendingRefresh, setPendingRefresh] = useState('');
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
 
   const run = async (task: () => Promise<void>) => {
@@ -53,18 +54,25 @@ export default function EventBadgeDesk({ apiBase, token, admin = false, role }: 
   };
   const fetchBadge = async (code: string) => {
     const data = await request<{ badge: Badge }>('/lookup', { method: 'POST', body: JSON.stringify({ code }) });
+    if (!data.badge || !Number.isInteger(data.badge.serial)
+      || !['assigned', 'unassigned', 'voided'].includes(data.badge.status)) throw new Error('Badge details could not be loaded.');
     setBadge(data.badge);
   };
-  const lookup = (code: string) => run(async () => {
+  const clearBadge = () => {
     setBadge(undefined);
     setMode(undefined);
     setParticipants(undefined);
     setSelected(undefined);
     setQuery('');
     setReplacement('');
-    await fetchBadge(code);
+    setPendingRefresh('');
+  };
+  const lookup = (value: string) => run(async () => {
+    clearBadge();
+    await fetchBadge(value);
   });
   const camera = useQrCamera('admin-id-card-camera', decoded => {
+    if (busyRef.current) return;
     if (mode === 'replace') setReplacement(decoded);
     else {
       setCode(decoded);
@@ -76,6 +84,7 @@ export default function EventBadgeDesk({ apiBase, token, admin = false, role }: 
     setSelected(undefined);
     setParticipants(undefined);
     const data = await request<{ participants: Participant[] }>(`/participants?q=${encodeURIComponent(query.trim())}`);
+    if (!Array.isArray(data.participants)) throw new Error('Participant search results could not be loaded.');
     setParticipants(data.participants);
   });
   const change = (action: Change) => run(async () => {
@@ -91,9 +100,29 @@ export default function EventBadgeDesk({ apiBase, token, admin = false, role }: 
     const serial = badgeSerial(data.serial);
     setCode(serial);
     setBadge(undefined);
-    await fetchBadge(serial);
     setMessage({ text: action.action === 'replace' ? `Replacement issued as ${serial}. The old card is voided.` : action.action === 'assign' ? `${serial} assigned.` : `${serial} voided.` });
+    await refreshSavedBadge(serial);
   });
+  const refreshSavedBadge = async (serial: string) => {
+    try {
+      await fetchBadge(serial);
+      setPendingRefresh('');
+    } catch {
+      setPendingRefresh(serial);
+    }
+  };
+  const retrySavedBadge = async () => {
+    if (!pendingRefresh || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await refreshSavedBadge(pendingRefresh);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
   const selectMode = (next: typeof mode) => {
     camera.close();
     setMode(next);
@@ -103,7 +132,8 @@ export default function EventBadgeDesk({ apiBase, token, admin = false, role }: 
   return <section className="dashboard-panel badge-controls">
     <h3 className="dashboard-panel-title">Badge desk</h3>
     <form className="badge-actions" onSubmit={event => { event.preventDefault(); camera.close(); void lookup(code); }}>
-      <label>Badge serial or QR token<input required maxLength={64} value={code} onChange={event => setCode(event.target.value)} placeholder="VAY-0042" /></label>
+      <label>Badge serial or QR token<input required maxLength={64} value={code} disabled={busy}
+        onChange={event => { setCode(event.target.value); clearBadge(); setMessage(undefined); }} placeholder="VAY-0042" /></label>
       <button className="btn-builder" disabled={busy || !code.trim()}>Look up badge</button>
       {!camera.open && <button type="button" className="btn-builder-white" disabled={busy} onClick={() => { selectMode(undefined); camera.start(); }}>Scan badge</button>}
     </form>
@@ -112,6 +142,10 @@ export default function EventBadgeDesk({ apiBase, token, admin = false, role }: 
       <button type="button" className="btn-builder-white" onClick={camera.close}>Close camera</button>
     </>}
     {message && <p role={message.error ? 'alert' : 'status'}>{message.text}</p>}
+    {pendingRefresh && <>
+      <p role="alert">The change was saved, but badge details couldn’t be refreshed.</p>
+      <button type="button" className="btn-builder-white" disabled={busy} onClick={() => void retrySavedBadge()}>Reload badge details</button>
+    </>}
     {badge && <>
       <h4>{badgeSerial(badge.serial)} · {badge.status === 'assigned' ? 'Assigned' : badge.status === 'unassigned' ? 'Unassigned' : 'Voided'}</h4>
       {badge.participant && <dl className="badge-person">
@@ -126,7 +160,7 @@ export default function EventBadgeDesk({ apiBase, token, admin = false, role }: 
       </div>}
       {mode === 'assign' && <>
         <form className="badge-actions" onSubmit={event => { event.preventDefault(); void search(); }}>
-          <label>Search by name, team, or affiliation<input value={query} minLength={2} maxLength={100} required
+          <label>Search by name, team, or affiliation<input value={query} disabled={busy} minLength={2} maxLength={100} required
             onChange={event => { setQuery(event.target.value); setSelected(undefined); setParticipants(undefined); }} /></label>
           <button className="btn-builder-white" disabled={busy || query.trim().length < 2}>Search</button>
         </form>
@@ -139,7 +173,7 @@ export default function EventBadgeDesk({ apiBase, token, admin = false, role }: 
         {selected && <button type="button" className="btn-builder-orange" disabled={busy} onClick={() => void change({ action: 'assign', participant: selected.id })}>Confirm assignment to {selected.name}</button>}
       </>}
       {mode === 'replace' && <form className="badge-actions" onSubmit={event => { event.preventDefault(); camera.close(); void change({ action: 'replace', replacement }); }}>
-        <label>Blank replacement serial or QR token<input required maxLength={64} value={replacement} onChange={event => setReplacement(event.target.value)} /></label>
+        <label>Blank replacement serial or QR token<input required maxLength={64} value={replacement} disabled={busy} onChange={event => setReplacement(event.target.value)} /></label>
         {!camera.open && <button type="button" className="btn-builder-white" disabled={busy} onClick={camera.start}>Scan replacement</button>}
         <button className="btn-builder-orange" disabled={busy || !replacement.trim()}>Issue replacement and void old badge</button>
       </form>}
