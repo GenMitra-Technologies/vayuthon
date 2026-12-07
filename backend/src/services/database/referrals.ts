@@ -531,16 +531,50 @@ export class ReferralsService {
   }
 
   async getTopReferringSquads(editionSlug = '2026') {
-    const config = await this.db.getEventConfig(editionSlug).catch(() => null);
-    if (!config?.public_top_referring_squads_enabled) return { enabled: false, threshold: config?.referrals_top_squad_threshold || 3, squads: [] };
-    let teams: any[] = [];
+    const unavailable = () => new Error('Unable to verify public squad recognition.');
+    const config = await this.db.getEventConfig(editionSlug).catch(() => { throw unavailable(); });
+    if (!config) throw unavailable();
+    if (!config.public_top_referring_squads_enabled) return { enabled: false, threshold: config.referrals_top_squad_threshold || 3, squads: [] };
+    const cutoff = config.referrals_contest_end_at || null;
+    if (cutoff !== null && !Number.isFinite(Date.parse(cutoff))) throw unavailable();
+
+    let teams: any[];
     if (this.connection.isLive && this.connection.client) {
-      const { data, error } = await this.connection.client.from('teams').select('id,team_name,status,referral_code,show_in_top_referrers').eq('edition_slug', editionSlug).eq('show_in_top_referrers', true).in('status', ['confirmed', 'checked_in']).not('referral_code', 'is', null);
-      if (error) throw new Error(error.message);
-      teams = data || [];
-    } else teams = mockStorage.teams.filter((item: any) => item.edition_slug === editionSlug && item.show_in_top_referrers === true && ['confirmed', 'checked_in'].includes(item.status) && item.referral_code);
-    const eligibleTeams = (await Promise.all(teams.map(async (team) => ((await this.db.isSquadRegisteredAndPaid(team)) ? team : null)))).filter(Boolean) as any[];
-    const squads = await Promise.all(eligibleTeams.map(async (team) => ({ teamName: team.team_name, paidCount: (await this.db.getQualifiedReferrals(team.referral_code, config?.referrals_contest_end_at, editionSlug)).length })));
+      const client = this.connection.client;
+      const resource = 'public referring squads';
+      const ids = new Set<string>();
+      teams = await readAllPages<any>(async (from, to) => {
+        const page = await client.from('teams')
+          .select('id,team_name,status,referral_code,show_in_top_referrers,payments(status)', from === 0 ? { count: 'exact' } : undefined)
+          .eq('edition_slug', editionSlug)
+          .eq('show_in_top_referrers', true)
+          .in('status', ['confirmed', 'checked_in'])
+          .not('referral_code', 'is', null)
+          .order('id')
+          .range(from, to);
+        if (from === 0 && !page.error && page.count == null) throw new Error(`Unable to verify ${resource} count.`);
+        return page;
+      }, resource);
+      for (const row of teams) {
+        if (!row || typeof row.id !== 'string' || ids.has(row.id) || !Array.isArray(row.payments)
+            || row.show_in_top_referrers !== true || typeof row.team_name !== 'string' || typeof row.referral_code !== 'string') {
+          throw new Error(`Unable to verify ${resource}.`);
+        }
+        ids.add(row.id);
+      }
+    } else {
+      teams = mockStorage.teams.filter(
+        (team: any) => team.edition_slug === editionSlug && team.show_in_top_referrers === true
+          && ['confirmed', 'checked_in'].includes(team.status) && team.referral_code
+      );
+    }
+
+    const eligibleTeams = (await Promise.all(teams.map(async team => await this.db.isSquadRegisteredAndPaid(team) ? team : null))).filter(Boolean);
+    const referrals = await this.getQualifiedReferralsByCode(eligibleTeams.map(team => team.referral_code), cutoff, editionSlug);
+    const squads = eligibleTeams.map(team => ({
+      teamName: team.team_name,
+      paidCount: referrals.get(team.referral_code.trim().toUpperCase())?.length ?? 0,
+    }));
     const threshold = Math.max(1, Number(config.referrals_top_squad_threshold) || 3);
     return { enabled: true, threshold, squads: squads.filter((squad) => squad.paidCount >= threshold).sort((a, b) => b.paidCount - a.paidCount || a.teamName.localeCompare(b.teamName)).slice(0, 10) };
   }

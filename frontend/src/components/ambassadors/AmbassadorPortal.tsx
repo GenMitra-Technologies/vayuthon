@@ -1,7 +1,7 @@
 import DashboardLoader from '../dashboard/DashboardLoader';
 import { resolveApiBase } from '../../utils/api-base';
 import { formatDateTimeIST } from '../../utils/timezone';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 interface LeaderboardItem {
   rank: number;
@@ -30,19 +30,53 @@ export default function AmbassadorPortal() {
   const [totalPaidReferrals, setTotalPaidReferrals] = useState(0);
   const [topReferringSquads, setTopReferringSquads] = useState<Array<{ teamName: string; paidCount: number }> | null>(null);
 
+  const [topSquadsError, setTopSquadsError] = useState(false);
+  const [loadingTopSquads, setLoadingTopSquads] = useState(false);
+  const topSquadsRequest = useRef<AbortController | null>(null);
   const apiBase = resolveApiBase();
 
   useEffect(() => {
-    fetchLeaderboard();
+    void fetchLeaderboard();
+    void fetchTopReferringSquads();
+    return () => {
+      topSquadsRequest.current?.abort();
+      topSquadsRequest.current = null;
+    };
   }, []);
+
+  const fetchTopReferringSquads = async () => {
+    if (topSquadsRequest.current) return;
+    const request = new AbortController();
+    topSquadsRequest.current = request;
+    const timeout = window.setTimeout(() => request.abort(), 10000);
+    setLoadingTopSquads(true);
+    try {
+      const response = await fetch(`${apiBase}/api/referrals/top-squads`, { cache: 'no-store', signal: request.signal });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (topSquadsRequest.current !== request) return;
+      if (data?.success !== true || typeof data.enabled !== 'boolean'
+          || (data.enabled && (!Array.isArray(data.squads) || !data.squads.every((row: any) =>
+            typeof row?.teamName === 'string' && Number.isSafeInteger(row.paidCount) && row.paidCount >= 0)))) throw new Error();
+      setTopReferringSquads(data.enabled ? data.squads : null);
+      setTopSquadsError(false);
+    } catch {
+      if (topSquadsRequest.current === request) {
+        setTopReferringSquads(null);
+        setTopSquadsError(true);
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      if (topSquadsRequest.current === request) {
+        topSquadsRequest.current = null;
+        setLoadingTopSquads(false);
+      }
+    }
+  };
 
   const fetchLeaderboard = async () => {
     setLoadingLb(true);
     setLeaderboardError('');
-    void fetch(`${apiBase}/api/referrals/top-squads`, { cache: 'no-store' })
-      .then((response) => response.json())
-      .then((data) => setTopReferringSquads(data.success && data.enabled ? data.squads || [] : null))
-      .catch(() => setTopReferringSquads(null));
 
     try {
       const [boardRes, summaryRes] = await Promise.all([
@@ -488,7 +522,7 @@ export default function AmbassadorPortal() {
       </div>
 
       {/* Top Referring Squads */}
-      {topReferringSquads && (
+      {(topReferringSquads || topSquadsError) && (
         <section
           style={{
             marginTop: 28,
@@ -501,7 +535,13 @@ export default function AmbassadorPortal() {
         >
           <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", margin: '0 0 6px', fontSize: 20 }}>Top Referring Squads</h2>
           <p style={{ color: '#64748B', fontSize: 13, margin: '0 0 14px' }}>Only squads that opted in appear here.</p>
-          {topReferringSquads.length === 0 ? (
+          {topSquadsError ? (
+            <div role="alert">
+              <p>Top referring squads are temporarily unavailable.</p>
+              <button type="button" className="btn-builder-white" disabled={loadingTopSquads}
+                onClick={() => void fetchTopReferringSquads()}>Retry squad recognition</button>
+            </div>
+          ) : !topReferringSquads?.length ? (
             <p style={{ color: '#64748B', fontSize: 13 }}>No squads have reached the public recognition threshold yet.</p>
           ) : (
             <ol style={{ margin: 0, paddingLeft: 22, display: 'grid', gap: 8 }}>
