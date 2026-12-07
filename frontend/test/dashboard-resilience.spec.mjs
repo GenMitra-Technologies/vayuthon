@@ -1551,6 +1551,7 @@ test('changing a team code while preview is loading hides the old team', async (
   const previews = [];
   await mockDashboard(page, async (route, url) => {
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: account } });
+    if (url.pathname === '/api/squad/overview') return route.fulfill({ json: { success: true, team: null } });
     if (url.pathname === '/api/team-join') {
       const input = route.request().postDataJSON();
       if (input.action === 'preview') {

@@ -107,6 +107,9 @@ export default function DashboardApp() {
   const [loading, setLoading] = useState(true);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [team, setTeam] = useState<TeamData | null>(null);
+  const [squadOverview, setSquadOverview] = useState<{ authToken: string; status: 'loading' | 'ready' | 'error' } | null>(null);
+  const squadOverviewRead = useRef(0);
+  const squadOverviewStatus = squadOverview?.authToken === token ? squadOverview?.status : undefined;
   const [profileComplete, setProfileComplete] = useState(false);
   const [profileCompletionLoading, setProfileCompletionLoading] = useState(true);
   const [teamDetailsLoading, setTeamDetailsLoading] = useState(false);
@@ -320,7 +323,7 @@ export default function DashboardApp() {
   // Guard: For builders, systematically constrain navigation based on squad registration and payment confirmation
   useEffect(() => {
     const isBuilder = user?.role === 'captain' || user?.role === 'participant';
-    if (!loading && !showAmbassador && isBuilder) {
+    if (!loading && !showAmbassador && isBuilder && squadOverviewStatus === 'ready') {
       if (!team) {
         const allowedUnregisteredTabs: DashboardTab[] = ['squad', 'register', 'profile', 'privacy', 'eventFeedback', 'referrals'];
         if (!allowedUnregisteredTabs.includes(activeTab)) {
@@ -344,7 +347,7 @@ export default function DashboardApp() {
         }
       }
     }
-  }, [loading, team, activeTab, user?.role, showAmbassador]);
+  }, [loading, team, activeTab, user?.role, showAmbassador, squadOverviewStatus]);
 
   const fetchMe = async (authToken: string, allowRenewal = true): Promise<void> => {
     setLoading(true);
@@ -498,6 +501,13 @@ export default function DashboardApp() {
   }
 
   const fetchMyTeam = async (authToken: string, scope: 'overview' | 'team' | 'payment' | 'submission' = 'overview') => {
+    const overviewRead = scope === 'overview' ? ++squadOverviewRead.current : null;
+    const isCurrentOverview = () => overviewRead !== null && overviewRead === squadOverviewRead.current
+      && localStorage.getItem('vayuthon_token') === authToken;
+    if (overviewRead !== null) {
+      setSquadOverview(current => current?.authToken === authToken && current.status === 'ready'
+        ? current : { authToken, status: 'loading' });
+    }
     if (scope === 'team') setTeamDetailsLoading(true);
     if (scope === 'submission') {
       setSubmissionLoadStatus('loading');
@@ -505,7 +515,7 @@ export default function DashboardApp() {
     }
     try {
       const headers = { Authorization: `Bearer ${authToken}` };
-      let res = await fetch(`${apiBase}/api/squad/${scope}`, { headers });
+      let res = await fetch(`${apiBase}/api/squad/${scope}`, { headers, ...(scope === 'overview' && { signal: AbortSignal.timeout(12000) }) });
       let legacySubmission = false;
       if (scope === 'submission' && res.status === 404) {
         const body = await res.clone().text();
@@ -514,12 +524,23 @@ export default function DashboardApp() {
           legacySubmission = true;
         }
       }
+      if (scope === 'overview') {
+        if (!res.ok) throw new Error('Squad overview unavailable.');
+        const data = await res.json();
+        if (data?.success !== true || (data.team !== null && typeof data.team?.id !== 'string')) {
+          throw new Error('Squad overview unavailable.');
+        }
+        if (isCurrentOverview()) {
+          setTeam(data.team);
+          setSquadOverview({ authToken, status: 'ready' });
+        }
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         if (scope === 'team' && activeTabRef.current !== 'team') return;
         if (scope === 'payment' && !data.team) return false;
-        if (scope === 'overview') setTeam(data.team || null);
-        else if (data.team) setTeam((previous) => ({ ...previous, ...data.team }));
+        if (data.team) setTeam((previous) => ({ ...previous, ...data.team }));
         if (scope === 'payment') return ['confirmed', 'checked_in'].includes(data.team.status) ? 'confirmed' : 'pending';
         if (scope === 'submission' && data.team) {
           setDocumentationAvailable(!legacySubmission && data.documentationAvailable !== false);
@@ -549,9 +570,10 @@ export default function DashboardApp() {
         }
         setSubmissionLoadStatus('error');
       } else if (scope === 'team' && activeTabRef.current === 'team' && res.status === 404) {
-        setTeam(null);
+        void fetchMyTeam(authToken, 'overview');
       }
     } catch {
+      if (isCurrentOverview()) setSquadOverview({ authToken, status: 'error' });
       if (scope === 'payment') return false;
       if (scope === 'submission') setSubmissionLoadStatus('error');
     }
@@ -651,6 +673,9 @@ export default function DashboardApp() {
           user?.role === 'super_admin' ? request('users?view=overview') : null,
         ]);
         if (controller.signal.aborted) return;
+        if (!Array.isArray(registrations?.teams) || !Number.isFinite(registrations?.summary?.totalSquads)) {
+          throw new Error('Incomplete admin overview');
+        }
         setAdminOverview({
           teams: registrations.teams,
           summary: registrations.summary,
@@ -664,6 +689,9 @@ export default function DashboardApp() {
           adminSubView === 'users' ? request('users') : null,
         ]);
         if (controller.signal.aborted) return;
+        if (!Array.isArray(registrations?.teams) || (accounts && !Array.isArray(accounts.users))) {
+          throw new Error('Incomplete admin records');
+        }
         setAdminRegistrations(registrations.teams);
         if (accounts) setAdminUsers(accounts.users);
       }
@@ -985,6 +1013,9 @@ export default function DashboardApp() {
   const showProfileReminder = !user?.isSystemToken && !profileCompletionLoading && !profileComplete;
   const blurDashboardContent = showProfileReminder && activeTab !== 'profile' && activeTab !== 'eventFeedback';
   const effectiveTab = activeTab;
+  const needsSquadOverview = (user?.role === 'captain' || user?.role === 'participant')
+    && !['profile', 'privacy', 'eventFeedback'].includes(effectiveTab);
+  const blockUnverifiedSquad = needsSquadOverview && !team && squadOverviewStatus !== 'ready';
 
   if (sessionUnavailable) {
     return (
@@ -1048,7 +1079,7 @@ export default function DashboardApp() {
           onLogout={handleLogout}
           adminSubView={adminSubView}
           setAdminSubView={setAdminSubView}
-          adminRegistrationCount={adminOverview?.summary.totalSquads ?? adminRegistrations.length}
+          adminRegistrationCount={adminOverview?.summary?.totalSquads ?? adminRegistrations.length}
           adminUserCount={adminOverview?.totalUsers ?? adminUsers.length}
         />
 
@@ -1062,6 +1093,15 @@ export default function DashboardApp() {
 
           <div className={`dashboard-content-shell${blurDashboardContent ? ' has-profile-reminder' : ''}`}>
             <div className="dashboard-page-content" aria-hidden={blurDashboardContent} inert={blurDashboardContent}>
+          {needsSquadOverview && squadOverviewStatus === 'error' && (
+            <section className="dash-card">
+              <h2>Couldn’t load your squad</h2>
+              <p role="alert">{team ? 'Showing your last loaded squad details.' : 'Your session is still saved. Check your squad before starting or joining a team.'}</p>
+              <button type="button" className="btn-builder-orange" onClick={() => void fetchMyTeam(token, 'overview')}>Retry squad lookup</button>
+            </section>
+          )}
+          {blockUnverifiedSquad && squadOverviewStatus !== 'error' && <DashboardLoader>Loading your squad…</DashboardLoader>}
+          {!blockUnverifiedSquad && <>
           {effectiveTab === 'ambassador' && user?.role === 'ambassador' && <AmbassadorDashboard token={token} page="referrals" />}
           {effectiveTab === 'ambassadorMilestones' && user?.role === 'ambassador' && <AmbassadorDashboard token={token} page="milestones" />}
           {((lockedViewNotice === 'registration' && effectiveTab === 'squad' && !team)
@@ -1547,6 +1587,7 @@ export default function DashboardApp() {
               </button>
             </div>
           )}
+          </>}
             </div>
             {blurDashboardContent && (
               <div className="profile-access-overlay" role="status">
