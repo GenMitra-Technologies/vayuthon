@@ -285,22 +285,21 @@ export class CoordinatorOperationsService {
   async listAdminComplaints(editionSlug: string, filters?: { status?: string; category?: string; severity?: string }) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      let query = this.connection.client
-        .from('squad_complaints')
-        .select(`
-          *,
-          team:teams(id, team_name, table_number),
-          complainant:profiles!submitted_by(id, full_name, email, phone),
-          coordinator:profiles!assigned_coordinator_id(id, full_name, email)
-        `)
-        .eq('edition_slug', editionSlug)
-        .order('created_at', { ascending: false });
-      if (filters?.status) query = query.eq('status', filters.status);
-      if (filters?.category) query = query.eq('category', filters.category);
-      if (filters?.severity) query = query.eq('severity', filters.severity);
-      const { data, error } = await query;
-      if (error) throw new Error(error.message);
-      return data || [];
+      const client = this.connection.client;
+      return readAllPages((from, to) => {
+        let query = client.from('squad_complaints')
+          .select(`
+            *,
+            team:teams(id, team_name, table_number),
+            complainant:profiles!submitted_by(id, full_name, email, phone),
+            coordinator:profiles!assigned_coordinator_id(id, full_name, email)
+          `, { count: 'exact' })
+          .eq('edition_slug', editionSlug);
+        if (filters?.status) query = query.eq('status', filters.status);
+        if (filters?.category) query = query.eq('category', filters.category);
+        if (filters?.severity) query = query.eq('severity', filters.severity);
+        return query.order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to);
+      }, 'complaints');
     }
     return mockStorage.squadComplaints
       .filter((c: any) => {
