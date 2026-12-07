@@ -47,3 +47,59 @@ test('the volunteer meal desk never guesses a station when more than one meal is
   await dinner.click();
   await expect(page.getByRole('button', { name: /Open QR scanner.*Dinner Counter/ })).toBeEnabled();
 });
+
+test('the volunteer desk waits for a perk result before switching stations or scanning again', async ({ page }) => {
+  const volunteer = { id: 'volunteer', email: 'volunteer@example.test', fullName: 'Test Volunteer', role: 'volunteer', profileComplete: true };
+  const firstRelease = Promise.withResolvers();
+  const requestStarted = Promise.withResolvers();
+  const claims = [];
+  await mockDashboard(page, async (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: volunteer } });
+    if (url.pathname === '/api/content/redemptions/items') {
+      return route.fulfill({ json: { success: true, items: [
+        { key: 'day_lunch', label: 'Lunch Counter', category: 'meal' },
+        { key: 'swag_kit', label: 'Swag Counter', category: 'swag' },
+      ] } });
+    }
+    if (url.pathname === '/api/volunteer/redeem') {
+      const claim = route.request().postDataJSON();
+      claims.push(claim);
+      if (claims.length === 1) {
+        requestStarted.resolve();
+        await firstRelease.promise;
+        return route.fulfill({ status: 503, json: { success: false, error: 'Station unavailable' } });
+      }
+      return route.fulfill({ json: { success: true, participantName: 'Test Builder', squadName: 'Test Squad', itemType: claim.itemType } });
+    }
+    return route.fulfill({ json: { success: true } });
+  }, volunteer);
+  await page.route('**/*html5-qrcode*.js*', (route) => route.fulfill({
+    contentType: 'text/javascript',
+    body: `export class Html5Qrcode {
+      async start(a, b, success) { queueMicrotask(() => success('11111111-1111-4111-8111-111111111111')); }
+      async stop() {}
+      clear() {}
+    }`,
+  }));
+  await page.goto(`${origin}/dashboard/#volunteerRedeem`);
+  const lunch = page.getByRole('button', { name: /Lunch Counter/, exact: false }).and(page.getByRole('button', { pressed: true }));
+  const open = page.getByRole('button', { name: /Open QR scanner/ });
+  const swag = page.getByRole('button', { name: /Swag Counter/ });
+  await expect(lunch).toBeVisible();
+  await open.click();
+  await requestStarted.promise;
+  try {
+    await expect(open).toBeDisabled({ timeout: 3000 });
+    await expect(swag).toBeDisabled();
+    await expect(page.getByText('Checking redemption…')).toBeVisible();
+    expect(claims.map((claim) => claim.itemType)).toEqual(['day_lunch']);
+  } finally {
+    firstRelease.resolve();
+  }
+  await expect(page.getByRole('alert').filter({ hasText: 'Station unavailable' })).toBeVisible();
+  await expect(swag).toBeEnabled();
+  await swag.click();
+  await open.click();
+  await expect(page.getByText(/Redemption Approved: Test Builder/)).toBeVisible();
+  expect(claims.map((claim) => claim.itemType)).toEqual(['day_lunch', 'swag_kit']);
+});
