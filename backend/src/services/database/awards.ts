@@ -241,23 +241,29 @@ export class AwardsService {
     return { success: true };
   }
 
+  private async loadAutoAwardParticipants() {
+    if (!this.connection.isLive || !this.connection.client) return mockStorage.participants as any[];
+    // The project medium belongs to the squad; participant timestamps and scoring inputs stay on the builder row.
+    const { data, error, count } = await this.connection.client.from('participants')
+      .select('id,email,confirmation_status,college_id,verification_status,verified_at,created_at,theme,idea_submitted,idea_submitted_at,attendance_confirmed,participant_status,age_category,edition_slug,teams!participants_team_id_fkey(solution_medium)', { count: 'exact' })
+      .eq('edition_slug', '2026');
+    if (error || !Array.isArray(data) || count !== data.length) {
+      throw new Error('Unable to verify all award participants.');
+    }
+    return data.map((row) => {
+      const team = Array.isArray(row.teams) ? row.teams[0] : row.teams;
+      const { teams: _team, ...participant } = row;
+      return { ...participant, solution_medium: team?.solution_medium ?? null };
+    });
+  }
+
   /**
    * Calculates auto award leaders based on current verified participants and institutional thresholds.
    */
   async calculateAutoAwards() {
     this.connection.assertCanExecute();
     const colleges = (await this.db.getColleges('', 'approved', true)) as CollegeRecord[];
-    let participants: any[] = [];
-    if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client
-        .from('participants')
-        .select('id,email,confirmation_status,college_id,verification_status,theme,solution_medium,participant_status,age_category,edition_slug')
-        .eq('edition_slug', '2026');
-      participants = data || [];
-    } else {
-      participants = mockStorage.participants as any[];
-    }
-    participants = await this.db.collegeEligibleParticipants(participants);
+    const participants = await this.db.collegeEligibleParticipants(await this.loadAutoAwardParticipants());
 
 
     const config = await this.db.getLeaderboardConfig();
@@ -276,17 +282,7 @@ export class AwardsService {
     const colleges = (await this.db.getColleges('', 'approved', true)) as CollegeRecord[];
     const awards = await this.db.getAwards(false);
 
-    let participants: any[] = [];
-    if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client
-        .from('participants')
-        .select('id,email,confirmation_status,college_id,verification_status,theme,solution_medium,participant_status,age_category,edition_slug')
-        .eq('edition_slug', '2026');
-      participants = data || [];
-    } else {
-      participants = mockStorage.participants as any[];
-    }
-    participants = await this.db.collegeEligibleParticipants(participants);
+    const participants = await this.db.collegeEligibleParticipants(await this.loadAutoAwardParticipants());
 
 
     const config = await this.db.getLeaderboardConfig();
@@ -298,7 +294,17 @@ export class AwardsService {
 
     return LeaderboardEngine.calculateAwardsCoverage({
       colleges,
-      awards: awards as any,
+      awards: awards.map(award => ({
+        id: award.id,
+        college_id: award.collegeId,
+        category_id: award.categoryId,
+        college_name: award.collegeName,
+        category_name: award.categoryName,
+        awarded_at: award.awardedAt,
+        note: award.note,
+        published: award.published,
+        certificate_generated: award.certificateGenerated,
+      })),
       autoLeads: autoAwards.map((a) => ({
         categoryId: a.categoryId,
         leadingCollegeId: a.leadingCollegeId,

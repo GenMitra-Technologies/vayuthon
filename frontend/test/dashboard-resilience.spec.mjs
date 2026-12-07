@@ -1612,3 +1612,35 @@ test('changing a team code while preview is loading hides the old team', async (
   await expect(requestButton).toBeVisible();
   expect(previews).toEqual([firstCode, secondCode]);
 });
+
+test('award coverage and calculation outages are not shown as verified success', async ({ page }) => {
+  let coverageRequests = 0;
+  let calculationRequests = 0;
+  await mockDashboard(page, (route, url) => {
+    const ok = data => route.fulfill({ json: { success: true, ...data } });
+    if (url.pathname === '/api/auth/me') return ok({ user });
+    if (url.pathname === '/api/admin/awards/coverage') {
+      if (++coverageRequests === 1) return route.fulfill({ status: 503, json: { success: false } });
+      return ok({ coverage: { total_colleges: 0, covered_colleges: [], uncovered_colleges: [] } });
+    }
+    if (url.pathname === '/api/admin/awards/calculate-auto') {
+      if (++calculationRequests === 1) return route.fulfill({ status: 503, json: { success: false, error: 'Unable to verify all award participants.' } });
+      return ok({ results: [{}] });
+    }
+    return ok({ categories: [], awards: [], colleges: [], rankings: [] });
+  });
+
+  await page.goto(`${origin}/dashboard/#admin/leaderboard`);
+  await page.getByRole('tab', { name: 'Awards & Coverage' }).click();
+  await expect(page.getByText('Awards coverage could not be verified')).toBeVisible();
+  await expect(page.getByText(/100% Coverage/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Retry coverage' }).click();
+  await expect(page.getByText('No approved colleges to review.')).toBeVisible();
+  await expect(page.getByText(/100% Coverage/)).toHaveCount(0);
+  const compute = page.getByRole('button', { name: /Compute Auto Awards/ });
+  await compute.click();
+  await expect(page.getByText('Unable to verify all award participants.', { exact: true })).toBeVisible();
+  await compute.click();
+  await expect(page.getByText(/Auto awards calculated!/)).toBeVisible();
+  await expect(page.getByText('Unable to verify all award participants.', { exact: true })).toHaveCount(0);
+});
