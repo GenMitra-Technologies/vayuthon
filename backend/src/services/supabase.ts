@@ -541,6 +541,10 @@ export class DatabaseService {
     return this.accountsService.signInUser(params);
   }
 
+  async requestLoginEmailChange(params: { userId: string; currentEmail: string; newEmail: string; password: string }) {
+    return this.accountsService.requestLoginEmailChange(params);
+  }
+
   async resendConfirmationEmail(email: string, redirectTo?: string) {
     return this.accountsService.resendConfirmationEmail(email, redirectTo);
   }

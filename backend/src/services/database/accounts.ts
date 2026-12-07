@@ -318,6 +318,32 @@ export class AccountsService {
     };
   }
 
+  async requestLoginEmailChange(params: { userId: string; currentEmail: string; newEmail: string; password: string }) {
+    const { userId, currentEmail, newEmail, password } = params;
+    this.connection.assertCanExecute();
+    if (!this.connection.isLive || !this.connection.client || !this.connection.supabaseAnonKey) return 'unavailable' as const;
+
+    const provider = createClient(this.connection.supabaseUrl, this.connection.supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    try {
+      const { data, error } = await provider.auth.signInWithPassword({ email: currentEmail, password });
+      if (error && (!error.status || error.status === 429 || error.status >= 500)) return 'unavailable' as const;
+      if (error || !data.session || data.user?.id !== userId || !data.user.email_confirmed_at) return 'reauthenticate' as const;
+      const eligibility = await this.connection.client.rpc('builder_login_email_available', { p_user: userId, p_email: newEmail });
+      if (eligibility.error || typeof eligibility.data !== 'boolean') return 'unavailable' as const;
+      if (!eligibility.data) return 'rejected' as const;
+      const { error: updateError } = await provider.auth.updateUser({ email: newEmail }, {
+        emailRedirectTo: this.connection.publicSiteUrl,
+      });
+      if (updateError && (!updateError.status || updateError.status === 429 || updateError.status >= 500)) return 'unavailable' as const;
+      return updateError ? 'rejected' as const : 'pending' as const;
+    } finally {
+      // This is a separate password-check session, never a browser session.
+      await provider.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    }
+  }
+
   async resendConfirmationEmail(email: string, redirectTo?: string) {
     this.connection.assertCanExecute();
     const cleanEmail = email.toLowerCase().trim();

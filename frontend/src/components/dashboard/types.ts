@@ -1,5 +1,6 @@
 import type { ParticipantAffiliation } from '../../../../shared/participant-affiliation';
 export interface AuthUser {
+  canChangeLoginEmail?: boolean;
   id: string;
   email: string;
   fullName: string;
