@@ -58,6 +58,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
   const [configError, setConfigError] = useState(false);
   const configLoadVersion = useRef(0);
   const [savingConfig, setSavingConfig] = useState(false);
+  const configWritePending = useRef(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [filterPlan, setFilterPlan] = useState<string>('all');
 
@@ -154,7 +155,8 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
   }, [apiBase, token]);
 
   const handleSaveItems = async (updatedItems: RedemptionItemConfig[]) => {
-    if (!configReady || savingConfig) return;
+    if (!configReady || configWritePending.current) return false;
+    configWritePending.current = true;
     configLoadVersion.current++;
     setLoading(false);
     setSavingConfig(true);
@@ -184,14 +186,21 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
       setItems(data.items || updatedItems);
       setMsg({ type: 'success', text: 'Plan perks and counter allowances saved successfully!' });
       loadData();
+      return true;
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || 'Error updating config' });
+      return false;
     } finally {
+      configWritePending.current = false;
       setSavingConfig(false);
     }
   };
 
-  const handleAddItem = (e: React.SubmitEvent) => {
+  const closeAddModal = () => {
+    if (!configWritePending.current) setShowAddModal(false);
+  };
+
+  const handleAddItem = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!configReady || savingConfig || !newKey.trim() || !newLabel.trim()) return;
 
@@ -208,7 +217,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
     };
 
     const updated = [...items, newItem];
-    handleSaveItems(updated);
+    if (!(await handleSaveItems(updated))) return;
     setNewKey('');
     setNewLabel('');
     setNewEligiblePlans(['team_pass']);
@@ -307,7 +316,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
       </button>
       <button
         type="button"
-        onClick={() => setShowAddModal(true)}
+        onClick={() => { setMsg(null); setShowAddModal(true); }}
         disabled={!configReady || savingConfig}
         className="btn-builder"
         style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}
@@ -338,7 +347,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
         </div>
       )}
 
-      {msg && (
+      {msg && !showAddModal && (
         <div role={msg.type === 'error' ? 'alert' : 'status'} style={{
           padding: '14px 18px',
           borderRadius: '10px',
@@ -632,7 +641,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
       {showAddModal && (
         <ModalPortal
           isOpen={showAddModal}
-          onClose={() => setShowAddModal(false)}
+          onClose={closeAddModal}
           maxWidth="520px"
           ariaLabel="Configure New Plan Perk"
         >
@@ -642,7 +651,8 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
             </h3>
             <button
               type="button"
-              onClick={() => setShowAddModal(false)}
+              onClick={closeAddModal}
+              disabled={savingConfig}
               style={{ background: 'none', border: 'none', fontSize: '18px', fontWeight: 800, cursor: 'pointer', color: '#64748B', padding: '4px 8px' }}
               aria-label="Close dialog"
             >
@@ -651,7 +661,8 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
           </div>
 
           <form onSubmit={handleAddItem} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, margin: 0 }}>
-            <div style={{ padding: '20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <fieldset disabled={savingConfig} style={{ padding: '20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '14px', margin: 0, border: 0, minInlineSize: 0 }}>
+              {msg?.type === 'error' && <p className="dashboard-alert" role="alert">{msg.text}</p>}
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
                   Unique Slug Key
@@ -751,12 +762,13 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                   style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
                 />
               </div>
-            </div>
+            </fieldset>
 
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', borderTop: '1px solid #E2E8F0', padding: '14px 20px', background: '#F8FAFC', flexShrink: 0 }}>
               <button
                 type="button"
-                onClick={() => setShowAddModal(false)}
+                onClick={closeAddModal}
+                disabled={savingConfig}
                 style={{ padding: '8px 16px', background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 700 }}
               >
                 Cancel
