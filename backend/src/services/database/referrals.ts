@@ -10,6 +10,17 @@ import type { DatabaseService } from '../supabase.ts';
 import type { DatabaseConnection } from './connection.ts';
 import { mockStorage } from './mock-storage.ts';
 
+const ambassadorSnapshotCategories = ['student_ambassador', 'influencer'] as const;
+
+function latestAmbassadorSnapshotPair(rows: any[]) {
+  const latest = Date.parse(rows[0]?.taken_at);
+  if (!Number.isFinite(latest)) return null;
+  const batch = rows.filter(row => Date.parse(row?.taken_at) === latest);
+  const students = batch.find(row => row.category === 'student_ambassador');
+  const influencers = batch.find(row => row.category === 'influencer');
+  return batch.length === 2 && students && influencers ? { students, influencers } : null;
+}
+
 export class ReferralsService {
   private readonly connection: Pick<DatabaseConnection, 'assertCanExecute' | 'client' | 'isLive' | 'publicSiteUrl'>;
   private readonly db: Pick<
@@ -298,8 +309,14 @@ export class ReferralsService {
   }
 
   async getAmbassadorLeaderboard(editionSlug: string = '2026', options: { ignoreSnapshot?: boolean } = {}) {
-    const config = await this.db.getEventConfig(editionSlug).catch(() => null);
-    const contestEndAt = config?.referrals_contest_end_at || null;
+    const config = await this.db.getEventConfig(editionSlug).catch(() => {
+      throw new Error('Unable to verify the ambassador contest cutoff.');
+    });
+    if (!config) throw new Error('Unable to verify the ambassador contest cutoff.');
+    const contestEndAt = config.referrals_contest_end_at || null;
+    if (contestEndAt !== null && !Number.isFinite(Date.parse(contestEndAt))) {
+      throw new Error('Unable to verify the ambassador contest cutoff.');
+    }
     const milestones = normalizeReferralMilestones(config?.referrals_milestone_thresholds);
 
     let ambassadors: any[] = [];
@@ -380,20 +397,35 @@ export class ReferralsService {
     let influencerRows = formatLeaderboardRows(sortedInfluencers);
     let finalized = false;
     if (!options.ignoreSnapshot && contestEndAt && new Date(contestEndAt).getTime() <= Date.now()) {
-      for (const [category, key] of [['student_ambassador', 'student'], ['influencer', 'influencer']] as const) {
-        let snapshot: any = null;
-        if (this.connection.isLive && this.connection.client) {
-          const { data } = await this.connection.client.from('referral_leaderboard_snapshots').select('ranked_rows').eq('edition_slug', editionSlug).eq('category', category).order('taken_at', { ascending: false }).limit(1).maybeSingle();
-          snapshot = data;
-        } else {
-          snapshot = mockStorage.referralLeaderboardSnapshots.filter((row: any) => row.edition_slug === editionSlug && row.category === category).sort((a: any, b: any) => String(b.taken_at).localeCompare(String(a.taken_at)))[0];
-        }
-        if (Array.isArray(snapshot?.ranked_rows)) {
-          const rows = snapshot.ranked_rows.map((row: any) => ({ id: row.ambassadorId, rank: row.rank, name: row.displayName, college: row.college, paidCount: row.paidCount, milestoneBadges: row.milestoneBadges || [] }));
-          finalized = true;
-          if (key === 'student') studentRows = rows;
-          else influencerRows = rows;
-        }
+      let snapshots: any[];
+      const unavailable = () => new Error('Unable to verify frozen ambassador standings.');
+      if (this.connection.isLive && this.connection.client) {
+        // Read both categories at once so a concurrent freeze cannot mix two generations.
+        const { data, error } = await this.connection.client.from('referral_leaderboard_snapshots')
+          .select('category,taken_at,ranked_rows')
+          .eq('edition_slug', editionSlug)
+          .in('category', [...ambassadorSnapshotCategories])
+          .order('taken_at', { ascending: false })
+          .limit(3);
+        if (error || !Array.isArray(data)) throw unavailable();
+        snapshots = data;
+      } else {
+        snapshots = mockStorage.referralLeaderboardSnapshots
+          .filter((row: any) => row.edition_slug === editionSlug && ambassadorSnapshotCategories.includes(row.category))
+          .sort((a: any, b: any) => Date.parse(b.taken_at) - Date.parse(a.taken_at))
+          .slice(0, 3);
+      }
+
+      if (snapshots.length) {
+        const pair = latestAmbassadorSnapshotPair(snapshots);
+        if (!pair) throw unavailable();
+        const format = (rows: unknown) => {
+          if (!Array.isArray(rows) || !rows.every(row => row && typeof row === 'object')) throw unavailable();
+          return rows.map((row: any) => ({ id: row.ambassadorId, rank: row.rank, name: row.displayName, college: row.college, paidCount: row.paidCount, milestoneBadges: row.milestoneBadges || [], tieBreakTimestamp: null }));
+        };
+        studentRows = format(pair.students.ranked_rows);
+        influencerRows = format(pair.influencers.ranked_rows);
+        finalized = true;
       }
     }
 
@@ -425,8 +457,10 @@ export class ReferralsService {
     }));
     if (this.connection.isLive && this.connection.client) {
       const { data, error } = await this.connection.client.from('referral_leaderboard_snapshots').insert(records).select();
-      if (error) throw new Error(error.message);
-      return data || [];
+      if (error || !Array.isArray(data) || !latestAmbassadorSnapshotPair(data)) {
+        throw new Error('Unable to confirm the ambassador standings freeze.');
+      }
+      return data;
     }
     const snapshots = records.map((record) => ({ id: crypto.randomUUID(), ...record }));
     mockStorage.referralLeaderboardSnapshots.push(...snapshots);
@@ -436,8 +470,8 @@ export class ReferralsService {
   async listReferralLeaderboardSnapshots(editionSlug = '2026') {
     if (this.connection.isLive && this.connection.client) {
       const { data, error } = await this.connection.client.from('referral_leaderboard_snapshots').select('id,edition_slug,taken_at,taken_by,category').eq('edition_slug', editionSlug).order('taken_at', { ascending: false });
-      if (error) throw new Error(error.message);
-      return data || [];
+      if (error || !Array.isArray(data)) throw new Error('Unable to verify ambassador snapshot history.');
+      return data;
     }
     return mockStorage.referralLeaderboardSnapshots.filter((row: any) => row.edition_slug === editionSlug).sort((a: any, b: any) => String(b.taken_at).localeCompare(String(a.taken_at)));
   }
@@ -548,6 +582,7 @@ export class ReferralsService {
     ).length;
 
     const allSuspiciousFlags = ambassadors.flatMap((a) => a.suspiciousFlags);
+    const hasFinalSnapshot = Boolean(latestAmbassadorSnapshotPair(snapshots));
 
     return {
       config: {
@@ -572,8 +607,8 @@ export class ReferralsService {
         ambassadorsDisqualified: ambassadors.filter((a) => a.status === 'disqualified').length,
       },
       suspiciousFlags: [...new Set(allSuspiciousFlags)],
-      hasFinalSnapshot: snapshots.length > 0,
-      needsFinalSnapshot: Boolean(config.referrals_contest_end_at && new Date(config.referrals_contest_end_at).getTime() <= Date.now() && snapshots.length === 0),
+      hasFinalSnapshot,
+      needsFinalSnapshot: Boolean(config.referrals_contest_end_at && new Date(config.referrals_contest_end_at).getTime() <= Date.now() && !hasFinalSnapshot),
       snapshotHistory: snapshots,
     };
   }
