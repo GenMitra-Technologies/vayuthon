@@ -135,6 +135,8 @@ export class RazorpayProvider {
   }
 
   async getOrder(orderId: string): Promise<{
+    orderId?: string;
+    reportedCurrency?: string;
     status: 'created' | 'attempted' | 'paid' | string;
     amountSubunits: number;
     amountPaidSubunits: number;
@@ -149,8 +151,10 @@ export class RazorpayProvider {
       headers: { Authorization: this.getAuthHeader() },
     });
     if (!res.ok) throw new Error(`Razorpay order lookup failed (${res.status})`);
-    const data = await res.json() as { status?: string; amount?: number; amount_paid?: number; currency?: string };
+    const data = await res.json() as { id?: string; status?: string; amount?: number; amount_paid?: number; currency?: string };
     return {
+      orderId: data.id,
+      reportedCurrency: data.currency,
       status: data.status || 'unknown',
       amountSubunits: Number(data.amount || 0),
       amountPaidSubunits: Number(data.amount_paid || 0),

@@ -18,12 +18,16 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
   const [receiptIndex, setReceiptIndex] = useState(0);
   const [receiptLoading, setReceiptLoading] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
+  const [statusConfirmedTeam, setStatusConfirmedTeam] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [showGatewayPicker, setShowGatewayPicker] = useState(false);
   const [loadingGateways, setLoadingGateways] = useState(false);
   const [gatewayOptions, setGatewayOptions] = useState<Array<'razorpay' | 'cashfree'>>([]);
   const [message, setMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
   useEffect(() => { if (team?.id) QRCode.toDataURL(`team:${team.id}`, { width: 180, margin: 1 }).then(setQr).catch(() => setQr('')); }, [team?.id]);
+  useEffect(() => {
+    if (team?.status === 'confirmed' || team?.status === 'checked_in') setStatusConfirmedTeam(null);
+  }, [team?.id, team?.status]);
   if (!team) return <div className="dashboard-panel dashboard-workspace-panel"><h2 className="dashboard-panel-title">No payment record</h2><p className="dashboard-panel-copy">Payment details are available after a squad is registered.</p></div>;
   if (!('payment' in team)) {
     if (loadFailed) return (
@@ -44,7 +48,8 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
   const isPaid = payment?.status === 'success';
   const receipt = receipts[receiptIndex];
   const hasReceipt = team.hasPaymentReceipt ?? (isPaid && Number(payment?.amount) > 0);
-  const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in';
+  const confirmedByStatusCheck = statusConfirmedTeam === team.id;
+  const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in' || confirmedByStatusCheck;
   const canRetry = !isConfirmed && (isDeferredPayment || payment?.provider === 'cashfree' || payment?.provider === 'razorpay') && !isPaid;
 
   const openReceipt = async () => {
@@ -77,42 +82,37 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
     setCheckingStatus(true);
     setMessage(null);
     try {
-      // Reuse the server reconciliation performed by Continue payment: it
-      // checks Cashfree directly and records a completed payment before the
-      // dashboard reloads the squad state. Do not open checkout from this
-      // status-only action. On-site collections are recorded by staff and
-      // have no gateway order to reconcile.
+      let providerConfirmed = false;
+      let providerUnavailable = false;
       if (payment?.orderId && ['cashfree', 'razorpay'].includes(payment.provider)
           && ['created', 'processing'].includes(payment.status)) {
-        const token = localStorage.getItem('vayuthon_token');
-        if (!token) throw new Error('Your session has expired. Please sign in again.');
-        const response = await fetch(`${apiBase}/api/squad/payment/retry`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await response.json();
-        if (response.status === 409) {
-          const refreshed = await onPaymentUpdated();
-          if (refreshed === 'confirmed') {
-            setMessage({ type: 'success', text: 'Your team registration is confirmed.' });
-            return;
+        try {
+          const token = localStorage.getItem('vayuthon_token');
+          if (!token) throw new Error('Your session has expired. Please sign in again.');
+          const response = await fetch(`${apiBase}/api/squad/payment/reconcile`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(12000),
+          });
+          const data = await response.json();
+          if (!response.ok || !data?.success || !['confirmed', 'pending_payment'].includes(data.status)) {
+            throw new Error('Unable to check your payment with the gateway.');
           }
-          throw new Error(data.error || 'Unable to reconcile this payment.');
-        }
-        if (!response.ok || !data.success) throw new Error(data.error || 'Unable to reconcile this payment.');
-        if (data.status === 'confirmed') {
-          await onPaymentUpdated();
-          setMessage({ type: 'success', text: 'Your team registration is confirmed.' });
-          return;
+          providerConfirmed = data.status === 'confirmed';
+        } catch {
+          providerUnavailable = true;
         }
       }
 
-      const status = await onPaymentUpdated();
-      setMessage(status === 'confirmed'
-        ? { type: 'success', text: 'Your team registration is confirmed.' }
-        : { type: 'info', text: 'Payment confirmation is still pending.' });
-    } catch {
-      setMessage({ type: 'error', text: 'Could not refresh payment status. Try again.' });
+      const status = await onPaymentUpdated().catch(() => null);
+      if (providerConfirmed || status === 'confirmed') {
+        setStatusConfirmedTeam(team.id);
+        setMessage({ type: 'success', text: 'Your team registration is confirmed.' });
+      } else if (providerUnavailable || !status) {
+        setMessage({ type: 'error', text: 'Could not refresh payment status. Try again.' });
+      } else {
+        setMessage({ type: 'info', text: 'Payment confirmation is still pending.' });
+      }
     } finally {
       setCheckingStatus(false);
     }
@@ -243,7 +243,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
       {payment ? (
         <>
           <div className="dash-detail-grid">
-            <Detail label="Status" value={formatPaymentStatus(payment.status)} />
+            <Detail label="Status" value={confirmedByStatusCheck && !isPaid ? 'Registration confirmed' : formatPaymentStatus(payment.status)} />
             <Detail label="Amount" value={`₹${payment.amount}`} />
             {isPaid && <Detail label="Payment method" value={payment.method || 'Unavailable'} />}
             {isPaid && <Detail label="Invoice number" value={payment.invoiceNumber || 'Unavailable'} />}

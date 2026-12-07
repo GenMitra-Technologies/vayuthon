@@ -295,6 +295,61 @@ squadRouter.get('/payment/gateways', async (c) => {
   return c.json({ success: true, gateways, locked: false });
 });
 
+/** Check an existing online payment without opening or replacing checkout. */
+squadRouter.post('/payment/reconcile', async (c) => {
+  const user = c.get('user');
+  const db = new DatabaseService(c.env);
+  try {
+    const team = await getUserSquad(db, user, 'id, status, payments(order_id, provider, amount, amount_subunits, currency, status, created_at)');
+    if (!team) return c.json({ success: false, error: 'No squad registration was found for this account.' }, 404);
+
+    const records = team.payments || [];
+    if (['confirmed', 'checked_in'].includes(team.status) || records.some((row: any) => row.status === 'success')) {
+      return c.json({ success: true, status: 'confirmed' });
+    }
+
+    const current = displayedPayment(records);
+    if (!current?.order_id || !['created', 'processing'].includes(current.status)
+      || !['razorpay', 'cashfree'].includes(current.provider)) {
+      return c.json({ success: true, status: 'pending_payment' });
+    }
+    const expected = current.amount_subunits == null
+      ? Math.round(Number(current.amount) * 100) : Number(current.amount_subunits);
+    const currency = String(current.currency || '').toUpperCase();
+    if (!Number.isSafeInteger(expected) || expected <= 0 || !/^[A-Z]{3}$/.test(currency)) {
+      return c.json({ success: false, error: 'The stored payment details could not be verified.' }, 409);
+    }
+
+    // Always look up the existing order selected by the server. This path
+    // never creates orders, redirects to checkout, or uses client payment data.
+    const service = new PaymentService(c.env);
+    if (current.provider === 'razorpay') {
+      const order = await service.getRazorpayOrder(current.order_id);
+      if (order.status !== 'paid') return c.json({ success: true, status: 'pending_payment' });
+      if (order.orderId !== current.order_id || order.reportedCurrency?.toUpperCase() !== currency
+        || order.amountSubunits !== expected || order.amountPaidSubunits !== expected) {
+        return c.json({ success: false, error: 'The payment gateway details did not match this order.' }, 409);
+      }
+    } else {
+      const order = await service.getCashfreeOrder(current.order_id);
+      if (!order) return c.json({ success: false, error: 'Could not verify this payment with its gateway.' }, 502);
+      if (order.status !== 'PAID') return c.json({ success: true, status: 'pending_payment' });
+      if (order.orderId !== current.order_id || order.currency.toUpperCase() !== currency
+        || Math.round(order.amount * 100) !== expected) {
+        return c.json({ success: false, error: 'The payment gateway details did not match this order.' }, 409);
+      }
+    }
+
+    const result = await db.markPaymentSuccess({
+      orderId: current.order_id, capturedAmountSubunits: expected, capturedCurrency: currency,
+    });
+    if (!result.duplicate) await dispatchConfirmationEmailSafe(c.env, db, result.teamId, expected / 100);
+    return c.json({ success: true, status: 'confirmed' });
+  } catch {
+    return c.json({ success: false, error: 'Could not verify this payment. Please try again.' }, 502);
+  }
+});
+
 /** Reopen an unpaid online checkout for the signed-in squad. Reusable orders
  * stay attached to the same payment record to avoid multiple payable orders. */
 squadRouter.post('/payment/retry', async (c) => {
