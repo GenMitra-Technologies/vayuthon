@@ -15,7 +15,6 @@ export class CollegeLeaderboardService {
   private readonly db: Pick<
     DatabaseService,
     | 'collegeEligibleParticipants'
-    | 'getColleges'
     | 'getLatestSnapshotRows'
     | 'getLeaderboardConfig'
     | 'getPartnerWallColleges'
@@ -145,6 +144,35 @@ export class CollegeLeaderboardService {
     return updated;
   }
 
+  private async getApprovedLeaderboardColleges(): Promise<CollegeRecord[]> {
+    const client = this.connection.client;
+    if (!this.connection.isLive || !client) {
+      return (mockStorage.colleges as unknown as CollegeRecord[]).filter(college => college.status === 'approved');
+    }
+
+    const colleges: CollegeRecord[] = [];
+    const seen = new Set<string>();
+    while (true) {
+      const offset = colleges.length;
+      const { data, error } = await client.from('colleges')
+        .select(PUBLIC_COLLEGE_COLUMNS)
+        .eq('status', 'approved')
+        .order('student_strength', { ascending: false, nullsFirst: false })
+        .order('name', { ascending: true })
+        .order('id', { ascending: true })
+        .range(offset, offset + 199);
+      if (error || !Array.isArray(data)) throw new Error('Unable to load approved colleges for the leaderboard.');
+      if (!data.length) return colleges;
+      for (const row of data as unknown as CollegeRecord[]) {
+        if (!row || typeof row.id !== 'string' || !row.id || seen.has(row.id)) {
+          throw new Error('Unable to load approved colleges for the leaderboard.');
+        }
+        seen.add(row.id);
+        colleges.push(row);
+      }
+    }
+  }
+
   private async getLeaderboardParticipants() {
     const client = this.connection.client;
     if (!this.connection.isLive || !client) return mockStorage.participants as any[];
@@ -185,7 +213,7 @@ export class CollegeLeaderboardService {
     const isAdmin = Boolean(params.isAdmin);
 
     const config = await this.db.getLeaderboardConfig();
-    const colleges = (await this.db.getColleges('', 'approved', true)) as CollegeRecord[];
+    const colleges = await this.getApprovedLeaderboardColleges();
 
     // Load participants
     const participants = await this.db.collegeEligibleParticipants(await this.getLeaderboardParticipants());
@@ -280,7 +308,7 @@ export class CollegeLeaderboardService {
     if (!college) throw new Error(`College ${collegeId} not found`);
 
     const config = await this.db.getLeaderboardConfig();
-    const allColleges = (await this.db.getColleges('', 'approved', true)) as CollegeRecord[];
+    const allColleges = await this.getApprovedLeaderboardColleges();
 
     const participants = await this.db.collegeEligibleParticipants(await this.getLeaderboardParticipants());
 
@@ -298,7 +326,7 @@ export class CollegeLeaderboardService {
   async createLeaderboardSnapshot(snapshotType: 'daily' | 'weekly' | 'manual' = 'daily') {
     this.connection.assertCanExecute();
     const config = await this.db.getLeaderboardConfig();
-    const colleges = (await this.db.getColleges('', 'approved', true)) as CollegeRecord[];
+    const colleges = await this.getApprovedLeaderboardColleges();
 
     const participants = await this.db.collegeEligibleParticipants(await this.getLeaderboardParticipants());
 

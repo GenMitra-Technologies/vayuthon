@@ -17,7 +17,7 @@ function fixture(failTable) {
     granted: !(purpose === 'college_sharing' && i === 1001),
     notice_version: NOTICE_VERSION, method: 'self_web', created_at: '2026-12-06T00:00:00Z',
   })));
-  const all = { participants, current_consent };
+  const all = { participants, current_consent, colleges: [] };
   const client = { from(table) {
     let size = 1000, after, offset = 0, included = [];
     const reply = () => {
@@ -28,7 +28,7 @@ function fixture(failTable) {
     };
     const query = {
       select: () => query, order: () => query,
-      eq: (key, value) => { assert.deepEqual([key, value], ['edition_slug', edition]); return query; },
+      eq: (key, value) => { assert.deepEqual([key, value], table === 'colleges' ? ['status', 'approved'] : ['edition_slug', edition]); return query; },
       gt: (key, value) => { assert.equal(key, 'id'); after = value; return query; },
       in: (key, values) => { included.push([key, values]); return query; },
       range: (start, end) => { offset = start; size = Math.min(1000, end - start + 1); return query; },
@@ -41,7 +41,6 @@ function fixture(failTable) {
   const consent = new ParticipantConsentService(conn, {});
   const service = new CollegeLeaderboardService(conn, {
     getLeaderboardConfig: async () => ({ editionSlug: edition }),
-    getColleges: async () => [],
     getPartnerWallColleges: async () => [],
     getLatestSnapshotRows: async () => [],
     collegeEligibleParticipants: rows => consent.collegeEligibleParticipants(rows, edition),

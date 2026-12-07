@@ -11,6 +11,7 @@ function fixture({ readFail = false, saveFail = false } = {}) {
         eq: () => query,
         order: () => query,
         gt: () => query,
+        range: async () => ({ data: [], error: null }),
         limit: async () => ({ data: readFail ? null : [], error: readFail ? {} : null }),
         then: resolve => Promise.resolve({ data: readFail ? null : [], error: readFail ? {} : null }).then(resolve),
         upsert: async (payload, options) => {
@@ -23,7 +24,6 @@ function fixture({ readFail = false, saveFail = false } = {}) {
     } },
   }, {
     getLeaderboardConfig: async () => ({ editionSlug: '2026' }),
-    getColleges: async () => [],
     collegeEligibleParticipants: async rows => rows,
   });
   return { service, writes };
