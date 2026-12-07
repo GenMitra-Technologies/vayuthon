@@ -46,13 +46,16 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
   useEffect(() => {
     const controller = new AbortController();
     setStationsError(false);
-    fetch(`${apiBase}/api/content/redemptions/items`, { signal: controller.signal })
+    setStationModes(DEFAULT_STATIONS);
+    fetch(`${apiBase}/api/content/redemptions/items`, {
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]), cache: 'no-store',
+    })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok || !data.success || !Array.isArray(data.items)) throw new Error('Stations unavailable');
         if (controller.signal.aborted) return;
         const modes: ScanStationMode[] = data.items
-          .filter((item: any) => item.isActive !== false && typeof item.key === 'string' && typeof item.label === 'string')
+          .filter((item: any) => item?.isActive !== false && typeof item?.key === 'string' && item.key !== 'checkin' && typeof item.label === 'string')
           .map((item: any) => {
             const mealOnly = Array.isArray(item.eligiblePlans) && item.eligiblePlans.length === 1 && item.eligiblePlans[0] === 'team_pass_meals';
             return { key: item.key, category: item.category, label: `${getCategoryIcon(item.category, item.label)} ${item.label}${mealOnly ? ' — Meal Pass only' : ''}` };

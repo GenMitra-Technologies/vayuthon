@@ -24,10 +24,12 @@ export class RedemptionsService {
         .select('redemption_items')
         .eq('edition_slug', editionSlug)
         .maybeSingle();
-      if (error && options?.strict) throw new Error('Unable to load perk settings. Please retry.');
-      if (!error && data?.redemption_items && Array.isArray(data.redemption_items) && data.redemption_items.length > 0) {
-        return data.redemption_items;
+      const liveItems = data?.redemption_items;
+      if (options?.strict) {
+        if (error || !Array.isArray(liveItems)) throw new Error('Unable to load perk settings. Please retry.');
+        return liveItems;
       }
+      if (!error && Array.isArray(liveItems) && liveItems.length > 0) return liveItems;
     }
 
     const items = (mockStorage.config as any)?.redemption_items;
@@ -206,8 +208,8 @@ export class RedemptionsService {
         .from('participant_redemptions')
         .select('*')
         .eq('participant_id', participantId);
-      if (error) throw new Error('Unable to load participant perk history. Please retry.');
-      return data || [];
+      if (error || !Array.isArray(data)) throw new Error('Unable to load participant perk history. Please retry.');
+      return data;
     }
 
     return (mockStorage.participantRedemptions as any[]).filter(
