@@ -1,5 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ActionDialog from '../../ActionDialog';
 
 type PrizeCategory = 'podium' | 'track_bounty' | 'special_award';
@@ -21,6 +21,21 @@ interface PrizeItem {
   has_internship: boolean;
   display_order: number;
   is_active: boolean;
+}
+
+function isPrize(value: unknown): value is PrizeItem {
+  if (!value || typeof value !== 'object') return false;
+  const prize = value as Record<string, unknown>;
+  const optionalText = ['sponsor_partner', 'sponsor_id', 'description', 'reward_description', 'eligibility_criteria'];
+  return typeof prize.id === 'string' && !!prize.id &&
+    (prize.category === 'podium' || prize.category === 'track_bounty' || prize.category === 'special_award') &&
+    typeof prize.rank_or_title === 'string' && typeof prize.cash_amount === 'string' &&
+    typeof prize.icon_or_emoji === 'string' && typeof prize.is_active === 'boolean' &&
+    typeof prize.has_internship === 'boolean' && typeof prize.is_spot_cheque === 'boolean' &&
+    typeof prize.display_order === 'number' && Number.isFinite(prize.display_order) &&
+    Array.isArray(prize.perks) && prize.perks.every(perk => typeof perk === 'string') &&
+    optionalText.every(key => prize[key] == null || typeof prize[key] === 'string') &&
+    (prize.winner_type == null || prize.winner_type === 'team');
 }
 
 interface AdminPrizesPanelProps {
@@ -110,6 +125,10 @@ function PrizeDisplaySettings({ apiBase, token }: { apiBase: string; token: stri
 export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelProps) {
   const [prizes, setPrizes] = useState<PrizeItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [hasSnapshot, setHasSnapshot] = useState(false);
+  const read = useRef<AbortController | null>(null);
+  const mutation = useRef<AbortController | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -136,35 +155,82 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
 
   const authToken = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
-  useEffect(() => {
-    void fetchPrizes();
-    void fetch(`${apiBase}/api/admin/sponsors`, {
-      headers: { Authorization: `Bearer ${authToken}` },
-    }).then(async (response) => {
-      if (!response.ok) throw new Error('Could not load sponsors.');
-      const data = await response.json();
-      setSponsors(data.sponsors || []);
-    }).catch(() => setMsg({ type: 'error', text: 'Could not load sponsor options.' }));
-  }, [apiBase, authToken]);
-
-  const fetchPrizes = async () => {
+  const fetchPrizes = useCallback(async () => {
+    if (read.current || mutation.current) return;
+    const request = new AbortController();
+    read.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
     setLoading(true);
+    setLoadError('');
     try {
       const res = await fetch(`${apiBase}/api/admin/prizes`, {
         headers: { Authorization: `Bearer ${authToken}` },
+        signal: request.signal,
       });
-      if (res.ok) {
-        const data = await res.json();
-        setPrizes(data.prizes || []);
+      const data = await res.json();
+      if (!res.ok || data?.success !== true || !Array.isArray(data.prizes) || !data.prizes.every(isPrize)) {
+        throw new Error('Prize list unavailable');
       }
-    } catch (e: any) {
-      setMsg({ type: 'error', text: 'Failed to load prizes: ' + e.message });
+      if (read.current !== request) return;
+      setPrizes(data.prizes);
+      setHasSnapshot(true);
+    } catch {
+      if (read.current === request) setLoadError('Couldn’t load prizes. Retry before making changes.');
     } finally {
-      setLoading(false);
+      clearTimeout(timeout);
+      if (read.current === request) {
+        read.current = null;
+        setLoading(false);
+      }
     }
+  }, [apiBase, authToken]);
+
+  useEffect(() => {
+    const options = new AbortController();
+    setPrizes([]);
+    setSponsors([]);
+    setHasSnapshot(false);
+    setSaving(false);
+    setShowAddForm(false);
+    setMsg(null);
+    void fetchPrizes();
+    void fetch(`${apiBase}/api/admin/sponsors`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+      signal: options.signal,
+    }).then(async (response) => {
+      if (!response.ok) throw new Error('Could not load sponsors.');
+      const data = await response.json();
+      if (!Array.isArray(data?.sponsors)) throw new Error('Could not load sponsors.');
+      if (!options.signal.aborted) setSponsors(data.sponsors);
+    }).catch(() => {
+      if (!options.signal.aborted) setMsg({ type: 'error', text: 'Could not load sponsor options.' });
+    });
+    return () => {
+      options.abort();
+      read.current?.abort();
+      read.current = null;
+      mutation.current?.abort();
+      mutation.current = null;
+    };
+  }, [apiBase, authToken, fetchPrizes]);
+
+  const actionDisabled = loading || saving || Boolean(loadError) || !hasSnapshot;
+  const startMutation = () => {
+    if (actionDisabled || read.current || mutation.current) return null;
+    const request = new AbortController();
+    mutation.current = request;
+    setSaving(true);
+    setMsg(null);
+    return request;
+  };
+  const finishMutation = (request: AbortController) => {
+    if (mutation.current !== request) return;
+    mutation.current = null;
+    setSaving(false);
   };
 
   const openForm = (prize?: PrizeItem) => {
+    if (actionDisabled || mutation.current) return;
     setEditingId(prize?.id ?? null);
     setCategory(prize?.category ?? 'podium');
     setRankOrTitle(prize?.rank_or_title ?? '');
@@ -187,17 +253,21 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
 
   const handleSave = async (e: React.SubmitEvent) => {
     e.preventDefault();
-    if (saving) return;
+    if (actionDisabled) return;
     setFormError('');
     if (!rankOrTitle.trim()) {
       setFormError('Rank or Title is required.');
       return;
     }
-    setSaving(true);
+    const request = startMutation();
+    if (!request) return;
+    const timeout = setTimeout(() => request.abort(), 12000);
+    let refreshAfter = false;
     try {
       const perks = perksText.split('\n').map((p) => p.trim()).filter(Boolean);
       const res = await fetch(`${apiBase}/api/admin/prizes${editingId ? `/${editingId}` : ''}`, {
         method: editingId ? 'PATCH' : 'POST',
+        signal: request.signal,
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
@@ -220,30 +290,42 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
         }),
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        setPrizes((prev) => editingId
-          ? prev.map((prize) => prize.id === editingId ? data.prize : prize)
-          : [...prev, data.prize]);
-        setMsg({ type: 'success', text: editingId ? 'Prize updated.' : 'Prize created.' });
-        setShowAddForm(false);
-        setRankOrTitle('');
-      } else {
-        const err = await res.json();
-        setFormError(err.error || 'Failed to save prize.');
+      const data = await res.json();
+      if (mutation.current !== request) return;
+      if (!res.ok || data?.success !== true || !isPrize(data.prize) ||
+        (editingId && data.prize.id !== editingId)) {
+        throw new Error(data?.error || 'Could not confirm the save. Check the prize list before retrying.');
       }
-    } catch (err: any) {
-      setFormError(err.message);
+      setPrizes(prev => editingId
+        ? prev.map(prize => prize.id === editingId ? data.prize : prize)
+        : [...prev, data.prize]);
+      setMsg({ type: 'success', text: editingId ? 'Prize updated.' : 'Prize created.' });
+      setShowAddForm(false);
+      setRankOrTitle('');
+    } catch (err) {
+      if (mutation.current === request) {
+        setFormError(request.signal.aborted ? 'Could not confirm the save. Check the prize list before retrying.' :
+          err instanceof Error ? err.message : 'Failed to save prize.');
+        // A transport failure can happen after the server committed. Require a read before another write.
+        refreshAfter = true;
+      }
     } finally {
-      setSaving(false);
+      clearTimeout(timeout);
+      finishMutation(request);
+      if (refreshAfter) void fetchPrizes();
     }
   };
 
   const handleToggleActive = async (prize: PrizeItem) => {
+    const request = startMutation();
+    if (!request) return;
+    const timeout = setTimeout(() => request.abort(), 12000);
+    let refreshAfter = false;
     try {
       const nextActive = !prize.is_active;
-      const res = await fetch(`${apiBase}/api/admin/prizes/${prize.id}`, {
+      const res = await fetch(`${apiBase}/api/admin/prizes/${encodeURIComponent(prize.id)}`, {
         method: 'PUT',
+        signal: request.signal,
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
@@ -251,27 +333,49 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
         body: JSON.stringify({ is_active: nextActive }),
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Could not change publication status.');
-      setPrizes((prev) => prev.map((p) => p.id === prize.id ? data.prize : p));
+      if (mutation.current !== request) return;
+      if (!res.ok || data?.success !== true || !isPrize(data.prize) ||
+        data.prize.id !== prize.id || data.prize.is_active !== nextActive) throw new Error('Unconfirmed change');
+      setPrizes(prev => prev.map(p => p.id === prize.id ? data.prize : p));
       setMsg({ type: 'success', text: nextActive ? 'Prize published.' : 'Prize unpublished.' });
-    } catch (e: any) {
-      setMsg({ type: 'error', text: 'Failed to toggle status: ' + e.message });
+    } catch {
+      if (mutation.current === request) {
+        setMsg({ type: 'error', text: 'Couldn’t confirm the publication change. Check the prize’s current status.' });
+        refreshAfter = true;
+      }
+    } finally {
+      clearTimeout(timeout);
+      finishMutation(request);
+      if (refreshAfter) void fetchPrizes();
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this prize?')) return;
+    if (actionDisabled || mutation.current || !confirm('Are you sure you want to delete this prize?')) return;
+    const request = startMutation();
+    if (!request) return;
+    const timeout = setTimeout(() => request.abort(), 12000);
+    let refreshAfter = false;
     try {
-      const res = await fetch(`${apiBase}/api/admin/prizes/${id}`, {
+      const res = await fetch(`${apiBase}/api/admin/prizes/${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        signal: request.signal,
         headers: { Authorization: `Bearer ${authToken}` },
       });
-      if (res.ok) {
-        setPrizes((prev) => prev.filter((p) => p.id !== id));
-        setMsg({ type: 'success', text: 'Prize removed successfully.' });
+      const data = await res.json();
+      if (mutation.current !== request) return;
+      if (!res.ok || data?.success !== true) throw new Error('Unconfirmed deletion');
+      setPrizes(prev => prev.filter(p => p.id !== id));
+      setMsg({ type: 'success', text: 'Prize removed successfully.' });
+    } catch {
+      if (mutation.current === request) {
+        setMsg({ type: 'error', text: 'Couldn’t confirm the deletion. Check whether the prize is still listed.' });
+        refreshAfter = true;
       }
-    } catch (e: any) {
-      setMsg({ type: 'error', text: 'Failed to delete: ' + e.message });
+    } finally {
+      clearTimeout(timeout);
+      finishMutation(request);
+      if (refreshAfter) void fetchPrizes();
     }
   };
 
@@ -437,7 +541,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
         </button>
         <button
           type="submit"
-          disabled={saving}
+          disabled={actionDisabled}
           style={{ padding: '6px 16px', borderRadius: '6px', border: '1px solid #0B0F19', background: '#0B0F19', color: '#FFFFFF', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
         >
           {saving ? 'Saving…' : editingId ? 'Save Changes' : category === 'special_award' ? 'Create Unpublished Prize' : 'Publish Prize'}
@@ -474,7 +578,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
         <button
           type="button"
           onClick={() => showAddForm && !editingId ? setShowAddForm(false) : openForm()}
-          disabled={saving}
+          disabled={actionDisabled}
           style={{
             padding: '7px 14px',
             background: showAddForm && !editingId ? '#64748B' : '#0B0F19',
@@ -496,9 +600,20 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
         </ActionDialog>
       ) : prizeForm)}
 
+      {loadError && (
+        <div role="alert">
+          <p>{loadError}</p>
+          <button type="button" className="btn-builder-white" onClick={() => void fetchPrizes()}>
+            Retry prizes
+          </button>
+        </div>
+      )}
+
       {/* Prize Cards Grid */}
       {loading ? (
         <DashboardLoader>Loading prizes…</DashboardLoader>
+      ) : hasSnapshot && prizes.length === 0 && !loadError ? (
+        <p>No prizes configured.</p>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
           {prizes.map((p) => (
@@ -568,11 +683,12 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', borderTop: '1px solid #F1F5F9', paddingTop: '10px' }}>
-                <button type="button" className="btn-builder-white" disabled={saving && !editingId} onClick={() => openForm(p)}>
+                <button type="button" className="btn-builder-white" aria-disabled={actionDisabled} onClick={() => openForm(p)}>
                   Edit
                 </button>
                 <button
                   type="button"
+                  disabled={actionDisabled}
                   onClick={() => handleToggleActive(p)}
                   style={{
                     padding: '4px 8px',
@@ -589,6 +705,7 @@ export default function AdminPrizesPanel({ apiBase, token }: AdminPrizesPanelPro
                 </button>
                 <button
                   type="button"
+                  disabled={actionDisabled}
                   onClick={() => handleDelete(p.id)}
                   style={{
                     padding: '4px 8px',
