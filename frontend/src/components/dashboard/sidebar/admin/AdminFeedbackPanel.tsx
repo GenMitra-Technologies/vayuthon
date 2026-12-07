@@ -1,5 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { feedbackCsvCell } from "../../../../utils/feedback-csv";
 import "../../../../styles/event-feedback.css";
 
@@ -30,6 +30,19 @@ type Inbox = {
     categoryAverages?: Record<string, { count: number; average: number | null }>;
   };
 };
+function verifiedInbox(value: any, expectedPage: number): Inbox {
+  if (!value || value.success !== true || value.page !== expectedPage ||
+    !Number.isSafeInteger(value.total) || value.total < 0 ||
+    !Number.isSafeInteger(value.pageSize) || value.pageSize <= 0 ||
+    !Array.isArray(value.entries) || value.entries.length > value.pageSize ||
+    !value.entries.every((entry: unknown) => entry && typeof entry === "object" &&
+      typeof (entry as Entry).id === "string" && Boolean((entry as Entry).id)) ||
+    typeof value.enabled !== "boolean" || !value.stats || typeof value.stats !== "object") {
+    throw new Error("Feedback page could not be verified. Retry the request.");
+  }
+  return value as Inbox;
+}
+
 const categories = {
   event_experience: "Overall event experience",
   registration: "Registration & check-in",
@@ -214,6 +227,7 @@ export default function AdminFeedbackPanel({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [exporting, setExporting] = useState(false);
+  const activeExport = useRef<AbortController | null>(null);
   const [changingSetting, setChangingSetting] = useState(false);
   const [actionError, setActionError] = useState("");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -242,8 +256,8 @@ export default function AdminFeedbackPanel({
       headers,
     });
     const result = await response.json();
-    if (!response.ok)
-      throw new Error(result.error || "Feedback request failed.");
+    if (!response.ok || result?.success !== true)
+      throw new Error(result?.error || "Feedback request failed.");
     return result;
   }
   useEffect(() => {
@@ -251,8 +265,9 @@ export default function AdminFeedbackPanel({
     setLoading(true);
     setError("");
     request(`?${params(page)}`, { signal: controller.signal })
-      .then((result) => {
+      .then((value) => {
         if (!controller.signal.aborted) {
+          const result = verifiedInbox(value, page);
           setData(result);
           if (page > 1 && !result.entries.length)
             setPage(Math.max(1, Math.ceil(result.total / result.pageSize)));
@@ -267,7 +282,19 @@ export default function AdminFeedbackPanel({
     return () => controller.abort();
   }, [apiBase, token, category, status, rating, page, revision]);
 
+  useEffect(() => {
+    setExporting(false);
+    return () => {
+      activeExport.current?.abort();
+      activeExport.current = null;
+    };
+  }, [apiBase, token]);
+
   async function exportCsv() {
+    if (!token || activeExport.current) return;
+    const controller = new AbortController();
+    activeExport.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 120000);
     setExporting(true);
     setActionError("");
     setNotice("");
@@ -275,18 +302,27 @@ export default function AdminFeedbackPanel({
       const rows: Entry[] = [];
       const seen = new Set<string>();
       const before = new Date().toISOString();
-      let exportPage = 1;
-      while (true) {
-        const batch: Inbox = await request(
+      let total: number | undefined;
+      let pageSize: number | undefined;
+      for (let exportPage = 1; ; exportPage++) {
+        const value = await request(
           `?${params(exportPage)}&before=${encodeURIComponent(before)}`,
+          { signal: controller.signal },
         );
-        for (const row of batch.entries)
-          if (!seen.has(row.id)) {
-            seen.add(row.id);
-            rows.push(row);
-          }
-        if (exportPage * batch.pageSize >= batch.total) break;
-        exportPage++;
+        if (activeExport.current !== controller) return;
+        const batch = verifiedInbox(value, exportPage);
+        total ??= batch.total;
+        pageSize ??= batch.pageSize;
+        const expectedRows = Math.min(pageSize, Math.max(0, total - (exportPage - 1) * pageSize));
+        if (batch.total !== total || batch.pageSize !== pageSize || batch.entries.length !== expectedRows ||
+          batch.entries.some(row => seen.has(row.id)) || new Set(batch.entries.map(row => row.id)).size !== batch.entries.length) {
+          throw new Error("Feedback changed while preparing the export. Retry the export to get a complete file.");
+        }
+        for (const row of batch.entries) {
+          seen.add(row.id);
+          rows.push(row);
+        }
+        if (exportPage * pageSize >= total) break;
       }
       const columns: (keyof Entry)[] = [
         "id",
@@ -325,13 +361,17 @@ export default function AdminFeedbackPanel({
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setNotice(`Exported ${rows.length} matching responses.`);
     } catch (err) {
-      setActionError(
-        err instanceof Error
+      if (activeExport.current === controller) setActionError(
+        err instanceof Error && !controller.signal.aborted
           ? err.message
           : "Export failed. Please retry the export.",
       );
     } finally {
-      setExporting(false);
+      clearTimeout(timeout);
+      if (activeExport.current === controller) {
+        activeExport.current = null;
+        setExporting(false);
+      }
     }
   }
   return (
