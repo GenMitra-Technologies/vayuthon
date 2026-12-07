@@ -10,6 +10,9 @@ test('the packing checklist links to the printable permission form for under-18 
   const form = page.getByRole('link', { name: 'parent or guardian permission form' });
   await expect(form.locator('..')).toContainText('Participants under 18: Bring a printed, signed');
   await expect(form).toHaveAttribute('href', '/parent-form/');
-  await form.click();
-  await expect(page.getByRole('heading', { name: /parent.*guardian.*permission form/i })).toBeVisible();
+  const href = await form.getAttribute('href');
+  const response = await page.goto(new URL(href, page.url()).href);
+  expect(response.ok()).toBe(true);
+  await expect(page.locator('#parent-title')).toContainText('permission form');
+  await expect(page.getByRole('button', { name: 'Print / Save as PDF' })).toBeVisible();
 });
