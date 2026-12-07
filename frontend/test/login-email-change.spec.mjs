@@ -28,10 +28,11 @@ test('a builder starts a confirmed login email change without replacing the disp
     if (submissions.length === 1) return route.fulfill({ status: 403, json: { success: false, error: 'The current password could not be verified.' } });
     return route.fulfill({ status: 202, json: { success: true, status: 'pending_confirmation' } });
   });
-  await page.getByText('Change login email', { exact: true }).click();
-  const email = page.getByLabel('New login email', { exact: true });
-  const password = page.getByLabel('Current password', { exact: true });
-  const send = page.getByRole('button', { name: 'Send confirmation emails', exact: true });
+  await page.getByRole('button', { name: 'Change login email', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Change login email', exact: true });
+  const email = dialog.getByLabel('New login email', { exact: true });
+  const password = dialog.getByLabel('Current password', { exact: true });
+  const send = dialog.getByRole('button', { name: 'Send confirmation emails', exact: true });
   await email.fill('new@example.test');
   await password.fill('fixture-wrong-password');
   await send.click();
@@ -42,8 +43,8 @@ test('a builder starts a confirmed login email change without replacing the disp
   await password.fill('fixture-mock-password');
   await send.click();
   await expect(page.getByText(/Check your current and new inboxes/)).toBeVisible();
-  await expect(page.locator('input[type=email][disabled]')).toHaveValue(user.email);
-  await expect(password).toHaveValue('');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel('Email address', { exact: true })).toHaveText(user.email);
   expect(submissions).toEqual([
     { newEmail: 'new@example.test', password: 'fixture-wrong-password' },
     { newEmail: 'new@example.test', password: 'fixture-mock-password' },
@@ -52,6 +53,6 @@ test('a builder starts a confirmed login email change without replacing the disp
 
 test('the login email option is hidden if the release is not enabled', async ({ page }) => {
   await setup(page, { ...user, canChangeLoginEmail: false }, () => { throw new Error('unexpected request'); });
-  await expect(page.getByText('Change login email', { exact: true })).toHaveCount(0);
-  await expect(page.locator('input[type=email][disabled]')).toHaveValue(user.email);
+  await expect(page.getByLabel('Email address', { exact: true })).toHaveText(user.email);
+  await expect(page.getByRole('button', { name: 'Change login email', exact: true })).toHaveCount(0);
 });
