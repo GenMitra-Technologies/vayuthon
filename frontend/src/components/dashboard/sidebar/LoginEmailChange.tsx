@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-export default function LoginEmailChange({ apiBase, token, onComplete }: { apiBase: string; token: string; onComplete?: () => void }) {
+export default function LoginEmailChange({ apiBase, token, onComplete }: { apiBase: string; token: string; onComplete?: (message: string) => void }) {
   const [newEmail, setNewEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -32,8 +32,9 @@ export default function LoginEmailChange({ apiBase, token, onComplete }: { apiBa
             throw new Error(data?.error || 'Unable to request an email change.');
           }
           setNewEmail('');
-          setNotice('Check your current and new inboxes. Keep using your current login email until both confirmations are complete.');
-          onComplete?.();
+          const message = 'Check your current and new inboxes. Keep using your current login email until both confirmations are complete.';
+          if (onComplete) onComplete(message);
+          else setNotice(message);
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Unable to request an email change.');
         } finally {
