@@ -898,6 +898,7 @@ test('mentors land in help requests and can return a claimed request', async ({ 
       return route.fulfill({ json: { success: true, ticket } });
     }
     if (url.pathname === '/api/mentor/tickets') return route.fulfill({ json: { success: true, tickets: [ticket] } });
+    if (url.pathname === '/api/mentor/teams') return route.fulfill({ json: { success: true, totalTeams: 0, teams: [] } });
     return route.fulfill({ json: { success: true } });
   }, mentor);
   await page.goto(`${origin}/dashboard/`);
