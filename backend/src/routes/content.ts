@@ -344,8 +344,8 @@ contentRouter.get('/stage', async (c) => {
     let presenting: any = null;
     let upcoming: any[] = [];
 
-    // Get all confirmed squads
-    const allTeams = await db.getShowcaseSquads(editionSlug).catch(() => []);
+    // The projector needs the queue, not community vote counts.
+    const allTeams = await db.getShowcaseSquads(editionSlug, { includeVotes: false });
 
     if (presentingTeamId) {
       presenting = allTeams.find((t: any) => t.id === presentingTeamId) || null;
@@ -382,8 +382,9 @@ contentRouter.get('/stage', async (c) => {
         hall: config.venue_zone || 'Main Auditorium',
       },
     });
-  } catch (err: any) {
-    return c.json({ success: false, error: err.message }, 500);
+  } catch {
+    c.header('Cache-Control', 'no-store');
+    return c.json({ success: false, error: 'The live stage is temporarily unavailable. Please try again.' }, 503);
   }
 });
 

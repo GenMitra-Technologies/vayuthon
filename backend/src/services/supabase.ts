@@ -1151,8 +1151,8 @@ export class DatabaseService {
     return this.redemptionsService.getRedemptionStats(editionSlug);
   }
 
-  async getShowcaseSquads(editionSlug: string) {
-    return this.showcaseService.getShowcaseSquads(editionSlug);
+  async getShowcaseSquads(editionSlug: string, options?: { includeVotes?: boolean }) {
+    return this.showcaseService.getShowcaseSquads(editionSlug, options);
   }
 
   async castCommunityVote(editionSlug: string, voterToken: string, squadId: string, voterRole = 'attendee') {
