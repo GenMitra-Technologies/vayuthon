@@ -1,3 +1,4 @@
+import { parseIstDateTimeLocal, toIstDateTimeLocal } from './ist-date-time';
 import DashboardLoader from '../../DashboardLoader';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -67,10 +68,12 @@ const blank = (): SponsorForm => ({
   published_until: null,
 });
 
-const toLocal = (value?: string | null) => {
-  if (!value) return '';
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+const publicationDate = (input: string | null | undefined, original: string | null) => {
+  if ((input || '') === toIstDateTimeLocal(original)) return undefined;
+  if (!input) return null;
+  const timestamp = parseIstDateTimeLocal(input);
+  if (!timestamp) throw new Error('Enter valid publication times in IST.');
+  return timestamp;
 };
 
 const publicationStatus = (sponsor: SponsorItem) => {
@@ -140,6 +143,7 @@ const parseCategories = (data: any): boolean | undefined => {
 
 export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string; token?: string | null }) {
   const [form, setForm] = useState<SponsorForm>(blank());
+  const originalWindow = useRef<{ from: string | null; until: string | null }>({ from: null, until: null });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -189,6 +193,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
   const change = (key: keyof SponsorForm, value: any) => setForm((current) => ({ ...current, [key]: value }));
 
   const reset = () => {
+    originalWindow.current = { from: null, until: null };
     setForm(blank());
     setEditingId(null);
     setOpen(false);
@@ -197,11 +202,12 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
   const edit = (sponsor: SponsorItem) => {
     const { id, ...data } = sponsor;
     setEditingId(id);
+    originalWindow.current = { from: data.published_from ?? null, until: data.published_until ?? null };
     setForm({
       ...blank(),
       ...data,
-      published_from: toLocal(data.published_from),
-      published_until: toLocal(data.published_until),
+      published_from: toIstDateTimeLocal(data.published_from),
+      published_until: toIstDateTimeLocal(data.published_until),
     } as SponsorForm);
     setOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -218,8 +224,8 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
         subtitle: form.subtitle || '',
         category: form.category || 'partner',
         featured_message: form.featured_message || '',
-        published_from: form.published_from ? new Date(form.published_from).toISOString() : null,
-        published_until: form.published_until ? new Date(form.published_until).toISOString() : null,
+        published_from: publicationDate(form.published_from, originalWindow.current.from),
+        published_until: publicationDate(form.published_until, originalWindow.current.until),
       };
       const response = await fetch(`${apiBase}/api/admin/sponsors${editingId ? `/${editingId}` : ''}`, {
         method: editingId ? 'PUT' : 'POST',
@@ -499,12 +505,12 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
             </label>
 
             <label style={field}>
-              Publication start
+              Publication start (IST)
               <input style={input} type="datetime-local" value={form.published_from || ''} onChange={(e) => change('published_from', e.target.value)} />
             </label>
 
             <label style={field}>
-              Publication end
+              Publication end (IST)
               <input style={input} type="datetime-local" value={form.published_until || ''} onChange={(e) => change('published_until', e.target.value)} />
             </label>
           </div>
