@@ -1336,8 +1336,8 @@ export class DatabaseService {
     return this.awardsService.getAwardsCoverage();
   }
 
-  async getCredibilityContent() {
-    return this.eventContentService.getCredibilityContent();
+  async getCredibilityContent(requireVerified = false) {
+    return this.eventContentService.getCredibilityContent(requireVerified);
   }
 
   async updateCredibilityContent(key: string, content: any, actorId?: string) {
