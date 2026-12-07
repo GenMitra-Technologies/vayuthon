@@ -210,7 +210,7 @@ test('an invited participant returns from sign-in to the team code form', async 
       return route.fulfill({ json: { success: true, user: invitee, session: { handle: 'cookie:00000000-0000-4000-8000-000000000021' } } });
     }
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: invitee } });
-    if (url.pathname === '/api/squad/overview') return route.fulfill({ status: 404, json: { success: false } });
+    if (url.pathname === '/api/squad/overview') return route.fulfill({ json: { success: true, team: null } });
     return route.fulfill({ json: { success: true } });
   });
 
