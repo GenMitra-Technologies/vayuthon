@@ -1,3 +1,5 @@
+import { z } from 'zod/v4';
+import { rateLimiter } from '../middleware/rate-limiter.ts';
 import { handleSignIn } from './sign-in.ts';
 import { canStartBrowserSession, clearBrowserCookies, clearFacultyCookie, hasBoundBrowserSession, isBrowserSessionRequest, isFacultySession, issueBrowserSession, readBrowserRefresh, readSessionBearer, signInSession } from '../services/browser-session.ts';
 import { invalidateLeaderboardCache } from './leaderboard.ts';
@@ -14,6 +16,36 @@ import {
 } from '../types/index.ts';
 
 export const authRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+const loginEmailInput = z.object({
+  newEmail: z.string().trim().toLowerCase().max(254).email(),
+  password: z.string().min(1).max(1024),
+}).strict();
+
+authRouter.post('/login-email', rateLimiter({ limit: 5, windowSeconds: 60 }), requireAuth(['captain', 'participant'], { allowStaffGrants: false }), async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const user = c.get('user');
+  if (user.impersonation || !isBrowserSessionRequest(c)) {
+    return c.json({ success: false, error: 'Sign in to your own account to change your login email.' }, 403);
+  }
+  if (c.env.BUILDER_LOGIN_EMAIL_CHANGE_ENABLED !== 'true') {
+    return c.json({ success: false, error: 'Login email changes are not available right now.' }, 503);
+  }
+  const input = loginEmailInput.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ success: false, error: 'Enter a valid new email and your current password.' }, 400);
+  const currentEmail = user.email.trim().toLowerCase();
+  if (!currentEmail || currentEmail === input.data.newEmail) return c.json({ success: false, error: 'Enter a different email address.' }, 400);
+  try {
+    const result = await new DatabaseService(c.env).requestLoginEmailChange({
+      userId: user.id, currentEmail, ...input.data,
+    });
+    if (result === 'reauthenticate') return c.json({ success: false, error: 'The current password could not be verified.' }, 403);
+    if (result === 'rejected') return c.json({ success: false, error: 'This email could not be used. Try another address or contact the helpdesk.' }, 409);
+    if (result === 'pending') return c.json({ success: true, status: 'pending_confirmation' }, 202);
+  } catch { /* Do not log submitted addresses or credentials. */ }
+  return c.json({ success: false, error: 'Unable to start the email change right now. Try again later.' }, 503);
+});
+
 
 /**
  * Register a new user account
@@ -412,6 +444,7 @@ authRouter.get('/me', requireAuth(), async (c) => {
       ...user,
       roles,
       profileComplete,
+      canChangeLoginEmail: Boolean(profile && isBuilderRole && c.env.BUILDER_LOGIN_EMAIL_CHANGE_ENABLED === 'true'),
       ...(profile ? {
         phone: phone || profile.phone || '',
         organization,

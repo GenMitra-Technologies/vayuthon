@@ -1,3 +1,4 @@
+import LoginEmailChange from './LoginEmailChange';
 import React, { useState, useEffect } from 'react';
 import type { AuthUser } from '../types';
 import CollegeTypeahead from '../../registration/CollegeTypeahead';
@@ -615,6 +616,10 @@ export default function ProfileWorkspace({
         }}>
           ✓ {successMsg}
         </div>
+      )}
+
+      {user?.canChangeLoginEmail && isBuilder && !isSystemToken && !user.isAdminImpersonation && token && (
+        <LoginEmailChange key={user.id} apiBase={apiBase} token={token} />
       )}
 
       <form
