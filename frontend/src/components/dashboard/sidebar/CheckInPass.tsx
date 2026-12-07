@@ -17,46 +17,80 @@ interface ConfiguredRedemptionItem {
   label: string;
   category?: string;
   maxCount?: number;
+  maxAllowed?: number;
   isActive?: boolean;
-  registrationPlan?: string;
+  eligiblePlans?: string[];
+}
+
+type PerkRead = {
+  passToken: string;
+  authToken: string | null;
+  plan: string;
+} & ({ status: 'ready'; items: ConfiguredRedemptionItem[]; claimed: string[] } | { status: 'error' });
+
+function isEligible(item: ConfiguredRedemptionItem, plan: string) {
+  if (item.isActive === false) return false;
+  if (Array.isArray(item.eligiblePlans) && item.eligiblePlans.length > 0) {
+    return item.eligiblePlans.some(eligible => eligible === plan || eligible === '*' || eligible === 'all');
+  }
+  return item.category !== 'meal' || plan === 'team_pass_meals';
 }
 
 export default function CheckInPass({ pass, loading = false, loadFailed = false, onRetry }: CheckInPassProps) {
-  const [qrImage, setQrImage] = useState<string>('');
-  const [redemptionItems, setRedemptionItems] = useState<ConfiguredRedemptionItem[]>([]);
-  const [redemptions, setRedemptions] = useState<string[]>([]);
+  const [qr, setQr] = useState<{ passToken: string; image?: string } | null>(null);
+  const [qrAttempt, setQrAttempt] = useState(0);
+  const [perks, setPerks] = useState<PerkRead | null>(null);
+  const [perkAttempt, setPerkAttempt] = useState(0);
 
   const apiBase = resolveApiBase();
-  const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
+  const authToken = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
+  const passToken = pass?.token;
+  const plan = pass?.plan || 'team_pass';
+  const currentQr = qr?.passToken === passToken ? qr : null;
+  const currentPerks = perks?.passToken === passToken && perks?.authToken === authToken && perks?.plan === plan ? perks : null;
 
   useEffect(() => {
-    // Fetch dynamically configured redemption items for this edition
-    fetch(`${apiBase}/api/content/redemptions/items`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.items)) {
-          setRedemptionItems(data.items.filter((it: any) => it.isActive !== false && (it.category !== 'meal' || pass?.plan === 'team_pass_meals')));
-        }
-      })
-      .catch(() => {});
+    if (!passToken) return;
+    let current = true;
+    setQr(null);
+    QRCode.toDataURL(passToken, { width: 220, margin: 1, errorCorrectionLevel: 'M' })
+      .then(image => { if (current) setQr({ passToken, image }); })
+      .catch(() => { if (current) setQr({ passToken }); });
+    return () => { current = false; };
+  }, [passToken, qrAttempt]);
 
-    if (!pass?.token) return;
-    QRCode.toDataURL(pass.token, { width: 220, margin: 1, errorCorrectionLevel: 'M' }).then(setQrImage).catch(() => setQrImage(''));
-
-    // Fetch personal redemptions
-    fetch(`${apiBase}/api/squad/redemptions`, {
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.redemptions)) {
-          setRedemptions(data.redemptions.map((r: any) => r.item_type));
-        }
-      })
-      .catch(() => {});
-  }, [pass?.token, pass?.plan, token]);
+  useEffect(() => {
+    if (!passToken) return;
+    let current = true;
+    const controller = new AbortController();
+    const scope = { passToken, authToken, plan };
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    setPerks(null);
+    const read = async (path: string, headers?: Record<string, string>) => {
+      const response = await fetch(`${apiBase}${path}`, { headers, signal: controller.signal });
+      const data = await response.json();
+      if (!response.ok || data?.success !== true) throw new Error('Perk status unavailable');
+      return data;
+    };
+    void Promise.all([
+      read('/api/content/redemptions/items'),
+      read('/api/squad/redemptions', authToken ? { Authorization: `Bearer ${authToken}` } : undefined),
+    ]).then(([catalog, history]) => {
+      if (!Array.isArray(catalog.items) || !Array.isArray(history.redemptions)
+        || !history.redemptions.every((row: { item_type?: unknown } | null) => typeof row?.item_type === 'string')) {
+        throw new Error('Incomplete perk status');
+      }
+      if (current) setPerks({ ...scope, status: 'ready',
+        items: catalog.items.filter((item: ConfiguredRedemptionItem | null) =>
+          item && typeof item.key === 'string' && typeof item.label === 'string' && isEligible(item, plan)),
+        claimed: history.redemptions.map((row: { item_type: string }) => row.item_type),
+      });
+    }).catch(() => {
+      controller.abort();
+      if (current) setPerks({ ...scope, status: 'error' });
+    }).finally(() => window.clearTimeout(timeout));
+    return () => { current = false; window.clearTimeout(timeout); controller.abort(); };
+  }, [apiBase, passToken, plan, authToken, perkAttempt]);
 
   if (!pass && loading) return <DashboardLoader>Loading your event pass…</DashboardLoader>;
 
@@ -89,21 +123,30 @@ export default function CheckInPass({ pass, loading = false, loadFailed = false,
         <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '22px', margin: '6px 0 0', color: '#0B0F19' }}>Your Personal Event Pass</h1>
       </div>
       <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
-        {qrImage && <img src={qrImage} width="132" height="132" alt="Personal event check-in QR code" style={{ background: '#FFF', borderRadius: '8px', padding: '6px', border: '1px solid #CBD5E1' }} />}
+        {currentQr?.image && <img src={currentQr.image} width="132" height="132" alt="Personal event check-in QR code" style={{ background: '#FFF', borderRadius: '8px', padding: '6px', border: '1px solid #CBD5E1' }} />}
         <div style={{ flex: 1, minWidth: 'min(210px, 100%)' }}>
-          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '16px', margin: '4px 0 6px' }}>{checkedIn ? 'You are checked in' : 'Show this QR at the welcome desk'}</h2>
-          <p style={{ color: '#64748B', fontSize: '12px', lineHeight: 1.5, margin: 0 }}>{pass.plan === 'team_pass_meals' ? 'Show this QR at the welcome desk for check-in, lunch and dinner tokens, and your swag kit.' : 'Show this QR at the welcome desk for check-in and your swag kit. Food is available from on-site stalls, paid separately.'}</p>
+          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '16px', margin: '4px 0 6px' }}>{checkedIn ? 'You are checked in' : currentQr?.image ? 'Show this QR at the welcome desk' : 'Your check-in QR'}</h2>
+          {currentQr?.image && <p style={{ color: '#64748B', fontSize: '12px', lineHeight: 1.5, margin: 0 }}>Use this QR for check-in and the perks included in your pass.</p>}
+          {!currentQr && <p role="status">Preparing your QR code…</p>}
+          {currentQr && !currentQr.image && <div><p role="alert">Couldn’t prepare your QR code.</p>
+            <button type="button" className="btn-builder-white" onClick={() => { setQr(null); setQrAttempt(value => value + 1); }}>Retry QR code</button>
+          </div>}
         </div>
       </div>
 
       {/* Meal & Swag Redemption Pills */}
-      {redemptionItems.length > 0 && (
+      {!currentPerks && <p role="status">Loading perk status…</p>}
+      {currentPerks?.status === 'error' && <div>
+        <p role="alert">Couldn’t load your meal and swag status.</p>
+        <button type="button" className="btn-builder-white" onClick={() => { setPerks(null); setPerkAttempt(value => value + 1); }}>Retry perk status</button>
+      </div>}
+      {currentPerks?.status === 'ready' && currentPerks.items.length > 0 && (
         <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid #E2E8F0' }}>
-          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '10px' }}>{pass.plan === 'team_pass_meals' ? 'MEAL & SWAG STATUS' : 'SWAG STATUS'}</div>
+          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 700, color: '#475569', marginBottom: '10px' }}>{currentPerks.items.some(item => item.category === 'meal') ? 'MEAL & SWAG STATUS' : 'SWAG STATUS'}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            {redemptionItems.map((item) => {
-              const claimedCount = redemptions.filter((k) => k === item.key).length;
-              const maxAllowed = item.maxCount || 1;
+            {currentPerks.items.map((item) => {
+              const claimedCount = currentPerks.claimed.filter((k) => k === item.key).length;
+              const maxAllowed = item.maxCount || item.maxAllowed || 1;
               const isFullyRedeemed = claimedCount >= maxAllowed;
               return (
                 <div

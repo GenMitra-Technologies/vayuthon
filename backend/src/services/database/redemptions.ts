@@ -202,10 +202,11 @@ export class RedemptionsService {
 
   async getParticipantRedemptions(participantId: string) {
     if (this.connection.client) {
-      const { data } = await this.connection.client
+      const { data, error } = await this.connection.client
         .from('participant_redemptions')
         .select('*')
         .eq('participant_id', participantId);
+      if (error) throw new Error('Unable to load participant perk history. Please retry.');
       return data || [];
     }
 
