@@ -220,7 +220,9 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
 
   const queueUnavailable = loading || Boolean(error);
   const openCount = complaints.filter((c) => c.status === 'open').length;
-  const criticalCount = complaints.filter((c) => c.severity === 'critical' && c.status !== 'resolved').length;
+  const highPriorityCount = complaints.filter((c) =>
+    (c.severity === 'critical' || c.severity === 'high') && c.status !== 'resolved',
+  ).length;
   const conductCount = complaints.filter((c) => c.category === 'coordinator_conduct').length;
 
   return (
@@ -239,10 +241,10 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
               {queueUnavailable ? '—' : openCount}
             </div>
           </div>
-          <div style={{ padding: '14px 18px', background: criticalCount > 0 ? '#FEE2E2' : '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: criticalCount > 0 ? '#DC2626' : '#64748B', textTransform: 'uppercase' }}>Critical / High Priority</div>
-            <div style={{ fontSize: '26px', fontWeight: 900, color: criticalCount > 0 ? '#DC2626' : '#0F172A', marginTop: '4px' }}>
-              {queueUnavailable ? '—' : criticalCount}
+          <div style={{ padding: '14px 18px', background: highPriorityCount > 0 ? '#FEE2E2' : '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: highPriorityCount > 0 ? '#DC2626' : '#64748B', textTransform: 'uppercase' }}>Critical / High Priority</div>
+            <div style={{ fontSize: '26px', fontWeight: 900, color: highPriorityCount > 0 ? '#DC2626' : '#0F172A', marginTop: '4px' }}>
+              {queueUnavailable ? '—' : highPriorityCount}
             </div>
           </div>
           <div style={{ padding: '14px 18px', background: '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0' }}>

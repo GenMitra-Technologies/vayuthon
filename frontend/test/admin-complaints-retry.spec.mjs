@@ -32,3 +32,30 @@ for (const { title, suffix, endpoint, error, empty } of [
     if (suffix) await expect(logAction).toBeEnabled();
   });
 }
+
+test('admin priority total counts critical and high complaints that are still unresolved', async ({ page }) => {
+  const complaints = [
+    ['critical-open', 'critical', 'open'],
+    ['high-assigned', 'high', 'assigned'],
+    ['critical-resolved', 'critical', 'resolved'],
+    ['high-resolved', 'high', 'resolved'],
+    ['medium-open', 'medium', 'open'],
+  ].map(([id, severity, status]) => ({
+    id, title: id, severity, status, category: 'other', description: 'Test complaint',
+    created_at: '2026-12-07T10:00:00.000Z', team: { team_name: 'Test squad' },
+  }));
+  await page.addInitScript(user => {
+    localStorage.setItem('vayuthon_token', 'test-session');
+    localStorage.setItem('vayuthon_user', JSON.stringify(user));
+    sessionStorage.setItem('vayuthon_conduct_pending:test', 'pending');
+  }, user);
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.startsWith('/api/')) return url.origin === origin ? route.continue() : route.abort();
+    return route.fulfill({ json: { success: true, user, complaints, coordinators: [], actions: [] } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/complaints`);
+  await expect(page.getByRole('heading', { name: 'high-assigned', exact: true })).toBeVisible();
+  const metric = page.getByText('Critical / High Priority', { exact: true }).locator('..');
+  await expect(metric.getByText('2', { exact: true })).toBeVisible();
+});
