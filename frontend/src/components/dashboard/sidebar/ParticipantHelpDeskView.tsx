@@ -99,7 +99,7 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to dispatch ticket');
-      setMsg({ type: 'success', text: 'Mentor request dispatched! Mentors across campus have been alerted.' });
+      setMsg({ type: 'success', text: 'Your request has been added to the mentor queue.' });
       setTitle('');
       setDescription('');
       setShowModal(false);
@@ -188,6 +188,7 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
             </h3>
             <button
               type="button"
+              disabled={submitting}
               onClick={() => setShowModal(false)}
               style={{ background: 'transparent', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#64748B' }}
             >
@@ -202,6 +203,7 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
                   What do you need help with?
                 </label>
                 <select
+                  disabled={submitting}
                   value={domain}
                   onChange={(e) => setDomain(e.target.value)}
                   style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px' }}
@@ -221,6 +223,7 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
                   How urgent is this?
                 </label>
                 <select
+                  disabled={submitting}
                   value={urgency}
                   onChange={(e) => setUrgency(e.target.value)}
                   style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px' }}
@@ -241,6 +244,7 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
                   type="text"
                   required
                   placeholder="e.g. Table 12 or Lab 2"
+                  disabled={submitting}
                   value={tableNumber}
                   onChange={(e) => setTableNumber(e.target.value)}
                   style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px' }}
@@ -257,6 +261,7 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
                 type="text"
                 required
                 placeholder="e.g. Sensor not communicating with ESP32 board"
+                disabled={submitting}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px' }}
@@ -272,6 +277,7 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
                 required
                 rows={3}
                 placeholder="Share any error messages or steps you have already tried so the mentor can help you faster."
+                disabled={submitting}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px', fontFamily: 'inherit' }}
@@ -281,6 +287,7 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '6px' }}>
               <button
                 type="button"
+                disabled={submitting}
                 onClick={() => setShowModal(false)}
                 style={{ padding: '10px 18px', background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 700 }}
               >

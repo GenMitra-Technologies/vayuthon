@@ -90,3 +90,67 @@ test('mentor ticket history distinguishes a failed read from an empty queue', as
   await expect(page.getByRole('heading', { name: 'Fixture help request' })).toBeVisible();
   await expect(page.getByText('Could not load help requests.', { exact: false })).toHaveCount(0);
 });
+
+test('a saved concern replaces an older status request and malformed history is retryable', async ({ page }) => {
+  const report = {
+    id: 'concern', title: 'Power strip is out', description: 'The strip stopped working during setup.',
+    category: 'facility_power', severity: 'medium', status: 'open', created_at: '2026-12-07T00:00:00Z',
+  };
+  let reads = 0;
+  let releaseOld;
+  let finishSave;
+  const requests = [];
+  await dashboard(page, 'participant', 'complaints', (route, url) => {
+    if (url.pathname === '/api/squad/overview') return ok(route, { team: { id: 'fixture-team', teamName: 'Fixture Squad', status: 'confirmed' } });
+    if (url.pathname !== '/api/squad/complaints') return;
+    if (route.request().method() === 'POST') {
+      requests.push(route.request().postDataJSON());
+      return new Promise(resolve => { finishSave = resolve; }).then(() => ok(route, { complaint: report }));
+    }
+    if (++reads === 1) return ok(route, { complaints: null });
+    if (reads === 2) return new Promise(resolve => { releaseOld = resolve; }).then(() => ok(route, { complaints: [] }).catch(() => {}));
+    return ok(route, { complaints: [report] });
+  });
+  await expect(page.getByText(/Unable to load squad concerns/)).toBeVisible();
+  await expect(page.getByText(/haven’t reported any concerns/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Refresh status' }).click();
+  await expect.poll(() => typeof releaseOld).toBe('function');
+  const summary = page.getByRole('textbox', { name: 'Summary' });
+  await summary.fill(report.title);
+  await page.getByRole('textbox', { name: 'Description' }).fill(report.description);
+  await page.getByRole('button', { name: 'Submit concern' }).click();
+  await expect.poll(() => requests.length).toBe(1);
+  await expect(summary).toBeDisabled();
+  finishSave();
+  await expect(page.getByText(/Your concern has been logged/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: report.title })).toBeVisible();
+  releaseOld();
+  await expect(page.getByRole('heading', { name: report.title })).toBeVisible();
+  await expect(summary).toBeEnabled();
+});
+
+test('a pending mentor request cannot discard edits and a failed send retains the draft', async ({ page }) => {
+  let finishSend;
+  await dashboard(page, 'participant', 'mentorTickets', (route, url) => {
+    if (url.pathname === '/api/squad/overview') return ok(route, { team: { id: 'fixture-team', teamName: 'Fixture Squad', status: 'confirmed' } });
+    if (url.pathname !== '/api/squad/tickets') return;
+    if (route.request().method() === 'GET') return ok(route, { tickets: [] });
+    return new Promise(resolve => { finishSend = resolve; }).then(() => unavailable(route));
+  });
+  await page.getByRole('button', { name: /Request a Mentor/ }).click();
+  const location = page.getByPlaceholder('e.g. Table 12 or Lab 2');
+  const summary = page.getByPlaceholder('e.g. Sensor not communicating with ESP32 board');
+  const details = page.getByPlaceholder(/Share any error messages/);
+  await location.fill('Table 12');
+  await summary.fill('Sensor readings unavailable');
+  await details.fill('The lights come on but the screen remains blank.');
+  await page.locator('form').filter({ has: summary }).locator('button[type=submit]').click();
+  await expect.poll(() => typeof finishSend).toBe('function');
+  await expect(summary).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  finishSend();
+  await expect(page.getByText('Temporary outage.')).toBeVisible();
+  await expect(summary).toBeEnabled();
+  await expect(summary).toHaveValue('Sensor readings unavailable');
+  await expect(location).toHaveValue('Table 12');
+});
