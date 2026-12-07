@@ -59,8 +59,13 @@ export class CheckInService {
       ]);
       if (totalResult.error) throw new Error(`Database error counting participants: ${totalResult.error.message}`);
       if (checkedInResult.error) throw new Error(`Database error counting checked-in participants: ${checkedInResult.error.message}`);
-      const totalParticipants = totalResult.count || 0;
-      const checkedInCount = checkedInResult.count || 0;
+      const totalParticipants = totalResult.count;
+      const checkedInCount = checkedInResult.count;
+      if (typeof totalParticipants !== 'number' || !Number.isSafeInteger(totalParticipants) || totalParticipants < 0 ||
+        typeof checkedInCount !== 'number' || !Number.isSafeInteger(checkedInCount) ||
+        checkedInCount < 0 || checkedInCount > totalParticipants) {
+        throw new Error('Unable to verify volunteer check-in counts. Please retry.');
+      }
       return { totalParticipants, checkedInCount, pendingCount: totalParticipants - checkedInCount };
     }
 
