@@ -39,6 +39,9 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
   const [pendingToken, setPendingToken] = useState<string>('');
   const [submittingAge, setSubmittingAge] = useState(false);
   const ageInFlight = useRef(false);
+  const [submittingRedemption, setSubmittingRedemption] = useState(false);
+  const redemptionInFlight = useRef(false);
+  const submittingScan = submittingAge || submittingRedemption;
 
   const apiBase = resolveApiBase();
   const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
@@ -76,7 +79,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
 
   const selectedStation = stationModes.find((mode) => mode.key === scanMode);
   const handleScan = async (decodedText: string) => {
-    if (!selectedStation || ageInFlight.current || pendingToken) return;
+    if (!selectedStation || ageInFlight.current || redemptionInFlight.current || pendingToken) return;
     setScanError('');
     setScanSuccess('');
 
@@ -85,6 +88,8 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
       return;
     }
 
+    redemptionInFlight.current = true;
+    setSubmittingRedemption(true);
     try {
       const res = await fetch(`${apiBase}/api/volunteer/redeem`, {
         method: 'POST',
@@ -104,6 +109,9 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
       setScanSuccess(`Redemption Approved: ${data.participantName} (${data.squadName}) claimed ${data.itemType}`);
     } catch (err: any) {
       setScanError(err.message || 'Redemption request failed.');
+    } finally {
+      redemptionInFlight.current = false;
+      setSubmittingRedemption(false);
     }
   };
 
@@ -114,7 +122,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
   );
 
   const startCamera = () => {
-    if (!selectedStation || ageInFlight.current || pendingToken) return;
+    if (!selectedStation || ageInFlight.current || redemptionInFlight.current || pendingToken) return;
     setScanError('');
     setScanSuccess('');
     camera.start();
@@ -158,9 +166,9 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
               key={mode.key}
               type="button"
               aria-pressed={isSelected}
-              disabled={submittingAge}
+              disabled={submittingScan}
               onClick={() => {
-                if (ageInFlight.current) return;
+                if (ageInFlight.current || redemptionInFlight.current) return;
                 camera.close();
                 setPendingToken('');
                 setScanMode(mode.key);
@@ -188,12 +196,12 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
 
       {stationsError && (
         <div><p role="alert">Couldn’t load the redemption stations.</p>
-          <button type="button" className="btn-builder-white" onClick={() => setStationsAttempt((attempt) => attempt + 1)}>Retry loading stations</button>
+          <button type="button" className="btn-builder-white" disabled={submittingRedemption} onClick={() => setStationsAttempt((attempt) => attempt + 1)}>Retry loading stations</button>
         </div>
       )}
       {!selectedStation && <p role="status">Select a station before scanning.</p>}
       <div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid #E2E8F0' }}>
-        <button type="button" onClick={camera.open ? camera.close : startCamera} disabled={submittingAge || (!camera.open && (!selectedStation || Boolean(pendingToken)))} className="btn-builder" style={{ padding: '10px 18px', fontSize: '13px', cursor: 'pointer' }}>
+        <button type="button" onClick={camera.open ? camera.close : startCamera} disabled={submittingScan || (!camera.open && (!selectedStation || Boolean(pendingToken)))} className="btn-builder" style={{ padding: '10px 18px', fontSize: '13px', cursor: 'pointer' }}>
           {camera.open ? 'Close scanner' : `Open QR scanner${selectedStation ? ` (${selectedStation.label})` : ''}`}
         </button>
         {pendingToken && (
@@ -210,6 +218,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
           </div>
         )}
 
+        {submittingRedemption && <p role="status">Checking redemption…</p>}
         {scanSuccess && (
           <div role="status" className="privacy-scan-note">
             ✓ {scanSuccess}
