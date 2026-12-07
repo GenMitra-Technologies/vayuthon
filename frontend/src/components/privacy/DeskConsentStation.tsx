@@ -46,6 +46,7 @@ export default function DeskConsentStation() {
   const [members, setMembers] = useState<any[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(true);
   const [loadedMembers, setLoadedMembers] = useState(false);
+  const [membersUnavailable, setMembersUnavailable] = useState(false);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -150,18 +151,20 @@ export default function DeskConsentStation() {
     "Content-Type": "application/json",
   };
 
+  const canUpdateConsent = loadedMembers && !loadingMembers && !membersUnavailable && !busy;
+
   async function loadMembers() {
     if (!token) return;
     setLoadingMembers(true);
+    setMembersUnavailable(false);
     try {
       const res = await fetch(`${apiBase}/api/consent/desk/members`, { headers });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.error || "Unable to load members");
-      const list = d.members || [];
+      if (!res.ok || d?.success !== true || !Array.isArray(d.members)) throw new Error();
+      const list = d.members;
       setMembers(list);
-      if (d.minorCounts) {
-        setMinorCounts(d.minorCounts);
-      }
+      setMinorCounts(d.minorCounts ?? null);
+      setLoadedMembers(true);
 
       // Check if preselected participant is present in list
       if (preselectedIdRef.current) {
@@ -175,10 +178,9 @@ export default function DeskConsentStation() {
           }
         }
       }
-    } catch (e: any) {
-      setError(e.message);
+    } catch {
+      setMembersUnavailable(true);
     } finally {
-      setLoadedMembers(true);
       setLoadingMembers(false);
     }
   }
@@ -232,7 +234,7 @@ export default function DeskConsentStation() {
   }
 
   async function recordAdultConsent() {
-    if (!activeAdult || busy) return;
+    if (!activeAdult || !canUpdateConsent) return;
     setBusy(true);
     setAdultError("");
     setMessage("");
@@ -243,7 +245,7 @@ export default function DeskConsentStation() {
         body: JSON.stringify({ consents: allChoices(adultChoices) }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.error || "Unable to record consent");
+      if (!res.ok || d?.success !== true) throw new Error(d?.error || "Could not confirm consent was recorded.");
       setActiveAdult(null);
       setAdultChoices({});
       setMessage(`In-person consent recorded for ${activeAdult.name}.`);
@@ -256,6 +258,7 @@ export default function DeskConsentStation() {
   }
 
   async function submitCallApproval(minor: any) {
+    if (!canUpdateConsent) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -276,7 +279,7 @@ export default function DeskConsentStation() {
         }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.error || "Unable to record call approval");
+      if (!res.ok || d?.success !== true) throw new Error(d?.error || "Could not confirm call approval was recorded.");
       setMessage(`Parent call approval recorded for ${minor.name}. Scanner admission is unblocked.`);
       await loadMembers();
     } catch (err: any) {
@@ -287,6 +290,7 @@ export default function DeskConsentStation() {
   }
 
   async function submitNoAnswer(minor: any) {
+    if (!canUpdateConsent) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -303,7 +307,7 @@ export default function DeskConsentStation() {
         }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.error || "Unable to record call attempt");
+      if (!res.ok || d?.success !== true) throw new Error(d?.error || "Could not confirm call attempt was recorded.");
       const count = d.result?.attempt_count || 1;
       setMessage(`Call attempt recorded (${count}).`);
       await loadMembers();
@@ -315,6 +319,7 @@ export default function DeskConsentStation() {
   }
 
   async function submitRefusal(minor: any) {
+    if (!canUpdateConsent) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -333,7 +338,7 @@ export default function DeskConsentStation() {
         }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.error || "Unable to record refusal");
+      if (!res.ok || d?.success !== true) throw new Error(d?.error || "Could not confirm refusal was recorded.");
       setMessage(`Parent refusal recorded for ${minor.name}. Entry blocked.`);
       await loadMembers();
     } catch (err: any) {
@@ -344,6 +349,7 @@ export default function DeskConsentStation() {
   }
 
   async function submitPaperApproval(minor: any, noPhotoSticker = false) {
+    if (!canUpdateConsent) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -354,7 +360,7 @@ export default function DeskConsentStation() {
         body: JSON.stringify({ idType, noPhotoSticker }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.error || "Unable to record paper approval");
+      if (!res.ok || d?.success !== true) throw new Error(d?.error || "Could not confirm paper approval was recorded.");
       setMessage(noPhotoSticker ? "No-photo sticker recorded." : "Parent form received and ID seen. Scanner admission is unblocked.");
       await loadMembers();
     } catch (err: any) {
@@ -365,6 +371,7 @@ export default function DeskConsentStation() {
   }
 
   async function submitNoPhotoSticker(minor: any) {
+    if (!canUpdateConsent) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -374,7 +381,7 @@ export default function DeskConsentStation() {
         headers,
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.error || "Unable to record no-photo sticker");
+      if (!res.ok || d?.success !== true) throw new Error(d?.error || "Could not confirm no-photo sticker was recorded.");
       setMessage(`No-photo sticker recorded for ${minor.name}.`);
       await loadMembers();
     } catch (err: any) {
@@ -558,6 +565,11 @@ export default function DeskConsentStation() {
       </section>
 
       {/* FEEDBACK ALERTS */}
+      {membersUnavailable && (
+        <p role="alert" className="dashboard-panel-copy">
+          Consent records could not be loaded. {loadedMembers ? "Showing the last confirmed list. Refresh it before recording consent." : "Refresh the list to try again."}
+        </p>
+      )}
       {error && (
         <div role="alert" style={{ padding: "12px 16px", background: "#FEE2E2", border: "1px solid #FCA5A5", borderRadius: "8px", color: "#991B1B", fontSize: "13px", fontWeight: 600 }}>
           ✕ {error}
@@ -569,7 +581,7 @@ export default function DeskConsentStation() {
         </div>
       )}
 
-      {loadingMembers && !loadedMembers ? <DashboardLoader>Loading consent records…</DashboardLoader> : !selectedMinor && <>
+      {!loadedMembers ? (loadingMembers ? <DashboardLoader>Loading consent records…</DashboardLoader> : null) : !selectedMinor && <>
       {/* M2: MINOR ADMIN STATS STRIP & FILTERS */}
       <section
         className="dashboard-panel"
@@ -886,7 +898,7 @@ export default function DeskConsentStation() {
                       <button
                         type="button"
                         className="btn-builder-white"
-                        disabled={busy}
+                        disabled={!canUpdateConsent}
                         onClick={() => submitNoPhotoSticker(minor)}
                         style={{ padding: "5px 12px", fontSize: "12px", border: "1px solid #86EFAC", borderRadius: "6px", cursor: "pointer", background: "#FFFFFF" }}
                       >
@@ -1072,7 +1084,7 @@ export default function DeskConsentStation() {
                             <button
                               type="button"
                               className="btn-builder-orange"
-                              disabled={!canAgreeCall}
+                              disabled={!canUpdateConsent || !canAgreeCall}
                               onClick={() => submitCallApproval(minor)}
                               style={{
                                 padding: "10px 18px",
@@ -1090,7 +1102,7 @@ export default function DeskConsentStation() {
                             <button
                               type="button"
                               className="btn-builder-white"
-                              disabled={busy}
+                              disabled={!canUpdateConsent}
                               onClick={() => submitNoAnswer(minor)}
                               style={{
                                 padding: "10px 16px",
@@ -1109,7 +1121,7 @@ export default function DeskConsentStation() {
                             <button
                               type="button"
                               className="btn-builder-white"
-                              disabled={busy}
+                              disabled={!canUpdateConsent}
                               onClick={() => submitRefusal(minor)}
                               style={{
                                 padding: "10px 16px",
@@ -1157,7 +1169,7 @@ export default function DeskConsentStation() {
                             <button
                               type="button"
                               className="btn-builder-orange"
-                              disabled={busy}
+                              disabled={!canUpdateConsent}
                               onClick={() => submitPaperApproval(minor, false)}
                               style={{ padding: "10px 18px", minHeight: "40px", fontSize: "13px", fontWeight: 700, borderRadius: "8px", cursor: busy ? "not-allowed" : "pointer" }}
                             >
@@ -1167,7 +1179,7 @@ export default function DeskConsentStation() {
                             <button
                               type="button"
                               className="btn-builder-white"
-                              disabled={busy}
+                              disabled={!canUpdateConsent}
                               onClick={() => submitPaperApproval(minor, true)}
                               style={{ padding: "10px 16px", minHeight: "40px", fontSize: "13px", fontWeight: 600, border: "1px solid #CBD5E1", borderRadius: "8px", cursor: busy ? "not-allowed" : "pointer", background: "#FFFFFF" }}
                             >
@@ -1303,7 +1315,7 @@ export default function DeskConsentStation() {
       </section>
 
       {/* Adult member consent */}
-      {!selectedMinor && (!loadingMembers || loadedMembers) && (
+      {!selectedMinor && loadedMembers && (
       <section
         className="dashboard-panel"
         style={{
@@ -1354,6 +1366,7 @@ export default function DeskConsentStation() {
                   className="btn-builder-white"
                   style={{ padding: "6px 14px", fontSize: "12px", minHeight: "36px", border: "1px solid #CBD5E1", borderRadius: "8px", cursor: "pointer" }}
                   aria-haspopup="dialog"
+                  disabled={!canUpdateConsent}
                   onClick={() => openAdultConsent(m)}
                 >
                   Record in-person consent
@@ -1383,7 +1396,7 @@ export default function DeskConsentStation() {
             <button
               type="button"
               className="btn-builder-orange"
-              disabled={busy || !adultChoices.event_processing || !adultChoices.age_18_declaration}
+              disabled={!canUpdateConsent || !adultChoices.event_processing || !adultChoices.age_18_declaration}
               onClick={recordAdultConsent}
             >
               {busy ? "Recording…" : "Record these choices"}
