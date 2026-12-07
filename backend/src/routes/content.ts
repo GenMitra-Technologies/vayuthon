@@ -242,8 +242,13 @@ contentRouter.get('/dashboard-announcements', requireAuth(), async (c) => {
 contentRouter.get('/results', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
-  const results = await db.getPublicOfficialResults(editionSlug);
-  return c.json(results);
+  try {
+    const results = await db.getPublicOfficialResults(editionSlug);
+    return c.json(results);
+  } catch {
+    c.header('Cache-Control', 'no-store');
+    return c.json({ success: false, error: 'Official results are temporarily unavailable. Please try again.' }, 503);
+  }
 });
 
 /**

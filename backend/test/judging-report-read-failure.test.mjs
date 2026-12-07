@@ -7,7 +7,7 @@ function fixture(failed, { empty = false } = {}) {
   const rows = {
     teams: empty ? [] : [{ id: 'fixture-team', team_name: 'Fixture Team', domain_tags: ['software'], status: 'confirmed' }],
     profiles: [{ id: 'fixture-judge', full_name: 'Fixture Judge', email: 'judge@example.test', expertise_domains: ['software'] }],
-    team_staff_assignments: [{ team_id: 'fixture-team', staff_id: 'fixture-judge' }],
+    team_staff_assignments: [{ id: 'fixture-assignment', team_id: 'fixture-team', staff_id: 'fixture-judge' }],
     evaluations: [{ id: 'fixture-evaluation', team_id: 'fixture-team', judge_id: 'fixture-judge',
       status: 'submitted', total_score: 70, score_innovation: 20, score_feasibility: 20, score_presentation: 15, score_impact: 15 }],
     squad_presentation_rankings: [],
@@ -18,6 +18,8 @@ function fixture(failed, { empty = false } = {}) {
       const response = failed === table ? { data: null, error: {} } : { data: rows[table], error: null };
       const chain = {
         select: () => chain, eq: () => chain, in: () => chain, order: () => chain,
+        gt: () => ({ limit: async () => ({ data: [], error: null }) }),
+        limit: async () => response,
         then: resolve => Promise.resolve(response).then(resolve),
       };
       return chain;
