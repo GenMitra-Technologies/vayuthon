@@ -110,6 +110,8 @@ export default function DashboardApp() {
   const [squadOverview, setSquadOverview] = useState<{ authToken: string; status: 'loading' | 'ready' | 'error' } | null>(null);
   const squadOverviewRead = useRef(0);
   const squadOverviewStatus = squadOverview?.authToken === token ? squadOverview?.status : undefined;
+  const [paymentReadState, setPaymentReadState] = useState<{ authToken: string; teamId: string; status: 'loading' | 'error' | 'ready' } | null>(null);
+  const paymentRead = useRef(0);
   const [profileComplete, setProfileComplete] = useState(false);
   const [profileCompletionLoading, setProfileCompletionLoading] = useState(true);
   const [teamDetailsLoading, setTeamDetailsLoading] = useState(false);
@@ -508,6 +510,17 @@ export default function DashboardApp() {
       setSquadOverview(current => current?.authToken === authToken && current.status === 'ready'
         ? current : { authToken, status: 'loading' });
     }
+    const paymentTeamId = scope === 'payment' ? team?.id : undefined;
+    const paymentRequest = paymentTeamId ? ++paymentRead.current : null;
+    const isCurrentPayment = () => paymentRequest !== null && paymentRequest === paymentRead.current
+      && localStorage.getItem('vayuthon_token') === authToken;
+    const updatePayment = (status: 'loading' | 'error' | 'ready') => {
+      if (paymentTeamId && isCurrentPayment()) setPaymentReadState({ authToken, teamId: paymentTeamId, status });
+    };
+    if (scope === 'payment') {
+      if (!paymentTeamId) return false;
+      updatePayment('loading');
+    }
     if (scope === 'team') setTeamDetailsLoading(true);
     if (scope === 'submission') {
       setSubmissionLoadStatus('loading');
@@ -515,7 +528,7 @@ export default function DashboardApp() {
     }
     try {
       const headers = { Authorization: `Bearer ${authToken}` };
-      let res = await fetch(`${apiBase}/api/squad/${scope}`, { headers, ...(scope === 'overview' && { signal: AbortSignal.timeout(12000) }) });
+      let res = await fetch(`${apiBase}/api/squad/${scope}`, { headers, ...((scope === 'overview' || scope === 'payment') && { signal: AbortSignal.timeout(12000) }) });
       let legacySubmission = false;
       if (scope === 'submission' && res.status === 404) {
         const body = await res.clone().text();
@@ -531,17 +544,26 @@ export default function DashboardApp() {
           throw new Error('Squad overview unavailable.');
         }
         if (isCurrentOverview()) {
-          setTeam(data.team);
+          setTeam(current => data.team && current?.id === data.team.id ? { ...current, ...data.team } : data.team);
           setSquadOverview({ authToken, status: 'ready' });
         }
         return;
       }
+      if (scope === 'payment') {
+        if (!res.ok) throw new Error('Payment status unavailable.');
+        const data = await res.json();
+        if (data?.success !== true || data.team?.id !== paymentTeamId || !Object.hasOwn(data.team, 'payment')) {
+          throw new Error('Payment status unavailable.');
+        }
+        if (!isCurrentPayment()) return false;
+        setTeam(current => current?.id === paymentTeamId ? { ...current, ...data.team } : current);
+        updatePayment('ready');
+        return ['confirmed', 'checked_in'].includes(data.team.status) ? 'confirmed' : 'pending';
+      }
       if (res.ok) {
         const data = await res.json();
         if (scope === 'team' && activeTabRef.current !== 'team') return;
-        if (scope === 'payment' && !data.team) return false;
         if (data.team) setTeam((previous) => ({ ...previous, ...data.team }));
-        if (scope === 'payment') return ['confirmed', 'checked_in'].includes(data.team.status) ? 'confirmed' : 'pending';
         if (scope === 'submission' && data.team) {
           setDocumentationAvailable(!legacySubmission && data.documentationAvailable !== false);
           if (data.team.submission) {
@@ -560,8 +582,6 @@ export default function DashboardApp() {
         } else if (scope === 'submission') {
           setSubmissionLoadStatus('error');
         }
-      } else if (scope === 'payment') {
-        return false;
       } else if (scope === 'submission') {
         if (res.status === 401) {
           setSubmissionLoadError('Your session could not access project submissions. Sign in again and reopen this page.');
@@ -574,7 +594,10 @@ export default function DashboardApp() {
       }
     } catch {
       if (isCurrentOverview()) setSquadOverview({ authToken, status: 'error' });
-      if (scope === 'payment') return false;
+      if (scope === 'payment') {
+        updatePayment('error');
+        return false;
+      }
       if (scope === 'submission') setSubmissionLoadStatus('error');
     }
     finally { if (scope === 'team' && activeTabRef.current === 'team') setTeamDetailsLoading(false); }
@@ -612,10 +635,16 @@ export default function DashboardApp() {
   // dedicated screens.
   useEffect(() => {
     if (showAmbassador || !token || (user?.role !== 'captain' && user?.role !== 'participant')) return;
-    const scope = activeTab === 'team' ? 'team' : activeTab === 'payment' ? 'payment' : activeTab === 'deliverables' ? 'submission' : activeTab === 'referrals' ? 'overview' : null;
+    const scope = activeTab === 'team' ? 'team' : activeTab === 'deliverables' ? 'submission' : activeTab === 'referrals' ? 'overview' : null;
     if (scope) fetchMyTeam(token, scope);
     if (activeTab === 'checkinPass') fetchCheckInPass(token);
   }, [activeTab, token, user?.role, user?.isAdminImpersonation, user?.impersonation?.mode, showAmbassador]);
+
+  useEffect(() => {
+    if (showAmbassador || activeTab !== 'payment' || !token || !team?.id || squadOverviewStatus !== 'ready'
+      || (user?.role !== 'captain' && user?.role !== 'participant')) return;
+    void fetchMyTeam(token, 'payment');
+  }, [activeTab, token, team?.id, squadOverviewStatus, user?.role, showAmbassador]);
 
   useEffect(() => {
     setDeliberationActive(false);
@@ -1187,7 +1216,10 @@ export default function DashboardApp() {
           )}
 
           {effectiveTab === 'payment' && (user?.role === 'captain' || user?.role === 'participant') && (
-            <PaymentWorkspace team={team} apiBase={apiBase} onPaymentUpdated={async () => {
+            <PaymentWorkspace team={team} apiBase={apiBase}
+              loadFailed={paymentReadState?.authToken === token && paymentReadState?.teamId === team?.id && paymentReadState.status === 'error'}
+              onRetryLoad={() => void fetchMyTeam(token, 'payment')}
+              onPaymentUpdated={async () => {
               const status = token ? await fetchMyTeam(token, 'payment') : false;
               if (!status) throw new Error('Unable to refresh payment status.');
               return status;
