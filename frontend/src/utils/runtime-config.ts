@@ -356,23 +356,6 @@ export function applyConfigToDOM(
   targetDoc.querySelectorAll<HTMLElement>('[data-plan-meals-benefit]').forEach((el) => {
     el.textContent = mealsPlanSoldOut ? 'Meals included' : 'Meals included · Limited slots';
   });
-  targetDoc.querySelectorAll<HTMLAnchorElement>('[data-plan-meals-link]').forEach((link) => {
-    if (!link.dataset || typeof link.hasAttribute !== 'function') return;
-    if (mealsPlanSoldOut) {
-      if (link.hasAttribute('href')) link.dataset.originalHref = link.getAttribute('href') || '';
-      link.removeAttribute('href');
-      link.setAttribute('aria-disabled', 'true');
-      link.setAttribute('tabindex', '-1');
-      link.textContent = 'Sold out';
-    } else if (link.dataset.originalHref) {
-      link.setAttribute('href', link.dataset.originalHref);
-      link.removeAttribute('data-original-href');
-      link.removeAttribute('aria-disabled');
-      link.removeAttribute('tabindex');
-      link.textContent = link.dataset.defaultLabel || link.textContent || '';
-    }
-  });
-
   // Safe helper to update textContent
   const setText = (selector: string, text: string | undefined | null) => {
     if (text === undefined || text === null) return;
@@ -430,9 +413,9 @@ export function applyConfigToDOM(
     cfg.registrationOpenAt,
     cfg.registrationCloseAt,
   );
-  const registrationAvailable = !capacityFull && (
-    registrationClock.mode === 'closing' || registrationClock.mode === 'open-no-deadline'
-  );
+  const registrationWindowOpen =
+    registrationClock.mode === 'closing' || registrationClock.mode === 'open-no-deadline';
+  const registrationAvailable = !capacityFull && registrationWindowOpen;
   const regStatus = formatRegistrationStatus(
     registrationAvailable ? 'REGISTRATION_OPEN' : undefined,
     cfg.minTeamSize,
@@ -463,6 +446,36 @@ export function applyConfigToDOM(
         link.removeAttribute('href');
       }
     });
+  }
+
+  // Keep both the comparison cards and the bottom actions in sync with live availability.
+  const plansUnavailable = cfg.status && !registrationWindowOpen ? 'Registration Closed'
+    : capacityFull ? 'Registration Full' : null;
+  targetDoc.querySelectorAll<HTMLAnchorElement>('[data-registration-plan-link]').forEach((link) => {
+    if (!link.dataset || typeof link.hasAttribute !== 'function') return;
+    const disabledLabel = plansUnavailable
+      || (link.dataset.registrationPlanLink === 'team_pass_meals' && mealsPlanSoldOut ? 'Sold out' : null);
+    if (disabledLabel) {
+      if (link.hasAttribute('href')) link.dataset.originalHref = link.getAttribute('href') || '';
+      link.removeAttribute('href');
+      link.setAttribute('aria-disabled', 'true');
+      link.setAttribute('tabindex', '-1');
+      link.textContent = disabledLabel;
+    } else if (link.dataset.originalHref) {
+      link.setAttribute('href', link.dataset.originalHref);
+      link.removeAttribute('data-original-href');
+      link.removeAttribute('aria-disabled');
+      link.removeAttribute('tabindex');
+      link.textContent = link.dataset.defaultLabel || '';
+    }
+  });
+  if (cfg.status) {
+    const planStatus = capacityFull && registrationWindowOpen ? 'Paid squad slots are full. Check the registration portal for waitlist options.'
+      : registrationClock.mode === 'closing' ? 'Registration closes ' + formatDateTimeIST(registrationClock.targetAt) + '.'
+      : registrationClock.mode === 'open-no-deadline' ? 'Registration is open. The closing time has not been announced.'
+      : registrationClock.mode === 'opens-on' ? 'Registration opens ' + registrationClock.display + '.'
+      : 'Registration is closed.';
+    setText('[data-plan-registration-status]', planStatus);
   }
 
   const capacityText = cfg.registrationCapacity ? capacityMessage(cfg.registrationCapacity) : '';

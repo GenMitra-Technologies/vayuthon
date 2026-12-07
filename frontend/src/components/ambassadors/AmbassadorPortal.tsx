@@ -1,5 +1,6 @@
 import DashboardLoader from '../dashboard/DashboardLoader';
 import { resolveApiBase } from '../../utils/api-base';
+import { formatDateTimeIST } from '../../utils/timezone';
 import { useState, useEffect } from 'react';
 
 interface LeaderboardItem {
@@ -67,6 +68,7 @@ export default function AmbassadorPortal() {
     }
   };
 
+  const contestCutoff = formatDateTimeIST(contestEndAt);
   const currentLeaderboard = activeTab === 'student_ambassador' ? studentLeaderboard : influencerLeaderboard;
 
   return (
@@ -184,7 +186,7 @@ export default function AmbassadorPortal() {
               Milestones track confirmed paid squad referrals. A reward is promised only when an organizer adds a reward label to that milestone.
             </p>
           </div>
-          {contestEndAt && (
+          {contestCutoff && (
             <div
               style={{
                 background: '#FEF2F2',
@@ -196,7 +198,7 @@ export default function AmbassadorPortal() {
                 fontWeight: 700,
               }}
             >
-              Contest Cutoff: {new Date(contestEndAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              Contest Cutoff: {contestCutoff}
             </div>
           )}
         </div>

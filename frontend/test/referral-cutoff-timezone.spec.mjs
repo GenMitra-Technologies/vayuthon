@@ -54,3 +54,16 @@ test('referral prize cutoff shows and saves India time regardless of browser tim
   await page.reload();
   await expect(cutoff).toHaveValue('2026-12-16T00:15');
 });
+
+test('public ambassador cutoff uses India time across the date boundary', async ({ page }) => {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/ambassadors/summary') {
+      return route.fulfill({ json: { success: true, contestEndAt: '2026-12-15T18:45:00.000Z' } });
+    }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { success: true } });
+    return url.origin === origin ? route.continue() : route.abort();
+  });
+  await page.goto(origin + '/ambassadors/');
+  await expect(page.getByText(/Contest Cutoff: 16 Dec 2026, 12:15\s*am IST/i)).toBeVisible();
+});
