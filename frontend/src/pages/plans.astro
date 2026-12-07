@@ -334,7 +334,7 @@ const structuredData = [
       border-radius: 8px;
       cursor: pointer;
     }
-    .plan-btn[aria-disabled="true"] { background: #E2E8F0; color: #64748B; border: 1px solid #CBD5E1; box-shadow: none; cursor: not-allowed; }
+    [data-registration-plan-link][aria-disabled="true"] { background: #E2E8F0; color: #64748B; border: 1px solid #CBD5E1; box-shadow: none; cursor: not-allowed; }
     .matrix-table {
       width: 100%;
       border-collapse: collapse;
@@ -413,7 +413,7 @@ const structuredData = [
             </div>
             <h2 class="reg-step-title">Choose Your Squad Plan</h2>
             <p class="reg-step-desc">
-              Pick between <strong>Team Pass (₹499)</strong> or <strong>Team Pass + Meals (₹1,199)</strong>. Pay one flat fee for the whole squad (1 to 5 members).
+              Choose <strong>Team Pass (₹499)</strong> or <strong>Team Pass + Meals (₹1,199)</strong> if meal slots are available. Pay one flat fee for the whole squad (1 to 5 members).
             </p>
             <div class="reg-step-tip">
               <span>✓</span> Solo or 5 builders: same flat squad price
@@ -510,7 +510,7 @@ const structuredData = [
           </div>
 
           <div style="margin-top: auto;">
-            <a href="/dashboard?action=register&plan=team_pass" class="btn-builder-orange plan-btn">
+            <a href="/dashboard?action=register&plan=team_pass" data-registration-plan-link="team_pass" data-default-label="Register with Team Pass (₹499) →" class="btn-builder-orange plan-btn">
               Register with Team Pass (₹499) →
             </a>
           </div>
@@ -578,7 +578,7 @@ const structuredData = [
           </div>
 
           <div style="margin-top: auto;">
-            <a href="/dashboard?action=register&plan=team_pass_meals" data-plan-meals-link data-default-label="Register with Team Pass + Meals (₹1,199) →" class="btn-builder-white plan-btn">
+            <a href="/dashboard?action=register&plan=team_pass_meals" data-registration-plan-link="team_pass_meals" data-default-label="Register with Team Pass + Meals (₹1,199) →" class="btn-builder-white plan-btn">
               Register with Team Pass + Meals (₹1,199) →
             </a>
           </div>
@@ -740,14 +740,14 @@ const structuredData = [
         <h3 style="font-family: var(--font-display); font-size: 22px; font-weight: 800; margin: 0 0 8px; color: #FFFFFF;">
           Ready to Register Your Squad?
         </h3>
-        <p style="font-size: 14px; color: #94A3B8; max-width: 520px; margin: 0 auto 20px; line-height: 1.55;">
-          Registration is open now and closes on 15 December 2026. Lock in your squad pass today.
+        <p data-plan-registration-status style="font-size: 14px; color: #94A3B8; max-width: 520px; margin: 0 auto 20px; line-height: 1.55;">
+          Check the registration portal for current availability.
         </p>
         <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
-          <a href="/dashboard?action=register&plan=team_pass" class="btn-builder-white" style="padding: 12px 22px; font-size: 13.5px;">
+          <a href="/dashboard?action=register&plan=team_pass" data-registration-plan-link="team_pass" data-default-label="Register Team Pass (₹499)" class="btn-builder-white" style="padding: 12px 22px; font-size: 13.5px;">
             Register Team Pass (₹499)
           </a>
-          <a href="/dashboard?action=register&plan=team_pass_meals" class="btn-builder-orange" style="padding: 12px 24px; font-size: 13.5px;">
+          <a href="/dashboard?action=register&plan=team_pass_meals" data-registration-plan-link="team_pass_meals" data-default-label="Register Team Pass + Meals (₹1,199) →" class="btn-builder-orange" style="padding: 12px 24px; font-size: 13.5px;">
             Register Team Pass + Meals (₹1,199) →
           </a>
         </div>

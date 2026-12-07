@@ -566,3 +566,47 @@ it('disables both signup links when closed and restores both if registration reo
     assert.equal(link.getAttribute('href'), '/dashboard?action=register');
   }
 });
+
+it('uses live availability for every pass button on the plans page', async () => {
+  const source = await readFile(new URL('../src/pages/plans.astro', import.meta.url), 'utf8');
+  const doc = createMockDocument();
+  const links = [...source.matchAll(/href="([^"]+)" data-registration-plan-link="([^"]+)" data-default-label="([^"]+)"/g)]
+    .map(([, href, plan, label]) => ({
+      textContent: label,
+      dataset: { registrationPlanLink: plan, defaultLabel: label },
+      attributes: { href },
+      hasAttribute(name) { return Object.hasOwn(this.attributes, name); },
+      getAttribute(name) { return this.attributes[name]; },
+      setAttribute(name, value) { this.attributes[name] = value; },
+      removeAttribute(name) {
+        if (name === 'data-original-href') delete this.dataset.originalHref;
+        delete this.attributes[name];
+      },
+    }));
+  doc.elements.set('[data-registration-plan-link]', links);
+  assert.equal(links.filter(link => link.dataset.registrationPlanLink === 'team_pass').length, 2);
+  assert.equal(links.filter(link => link.dataset.registrationPlanLink === 'team_pass_meals').length, 2);
+
+  const apply = (config) => applyConfigToDOM({ success: true, config: { status: 'REGISTRATION_OPEN', ...config } }, doc);
+  apply({ registrationPlans: [{ id: 'team_pass_meals', active: false }] });
+  for (const link of links) {
+    const soldOut = link.dataset.registrationPlanLink === 'team_pass_meals';
+    assert.equal(link.hasAttribute('href'), !soldOut);
+    assert.equal(link.textContent, soldOut ? 'Sold out' : link.dataset.defaultLabel);
+  }
+
+  apply({ status: 'REGISTRATION_CLOSED' });
+  apply({ status: 'REGISTRATION_CLOSED' });
+  for (const link of links) {
+    assert.equal(link.getAttribute('aria-disabled'), 'true');
+    assert.equal(link.hasAttribute('href'), false);
+    assert.equal(link.textContent, 'Registration Closed');
+  }
+
+  apply({ registrationPlans: [{ id: 'team_pass_meals', active: true }] });
+  for (const link of links) {
+    assert.equal(link.hasAttribute('aria-disabled'), false);
+    assert.equal(link.getAttribute('href'), '/dashboard?action=register&plan=' + link.dataset.registrationPlanLink);
+    assert.equal(link.textContent, link.dataset.defaultLabel);
+  }
+});
