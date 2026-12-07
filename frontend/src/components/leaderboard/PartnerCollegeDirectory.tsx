@@ -19,36 +19,28 @@ export default function PartnerCollegeDirectory() {
     let disposed = false;
     (async () => {
       try {
-        let response: Response;
-        try {
-          response = await fetch(`${api}/api/colleges/partner-wall`, { signal: controller.signal });
-          if (!response.ok) throw new Error('Request failed');
-        } catch (error) {
-          if (controller.signal.aborted) throw error;
+        const sources = [
+          { url: `${api}/api/colleges/partner-wall`, field: 'colleges' },
+          { url: `${api}/api/leaderboard?scope=overall`, field: 'partnerWall' },
+          { url: '/api/colleges/partner-wall', field: 'colleges' },
+        ];
+        let list: PartnerWallCollege[] | undefined;
+        for (const source of sources) {
           try {
-            response = await fetch(`${api}/api/leaderboard?scope=overall`, { signal: controller.signal });
-            if (!response.ok) throw new Error('Request failed');
-          } catch (innerError) {
-            if (controller.signal.aborted) throw innerError;
-            response = await fetch('/api/colleges/partner-wall', { signal: controller.signal });
+            const response = await fetch(source.url, { signal: controller.signal });
+            if (!response.ok) continue;
+            const data = await response.json();
+            const partners = data?.[source.field];
+            if (data?.success !== true || !Array.isArray(partners)
+                || !partners.every(college => typeof college?.id === 'string' && typeof college.name === 'string')) continue;
+            list = partners;
+            break;
+          } catch (error) {
+            if (controller.signal.aborted) throw error;
           }
         }
-        if (!response.ok) throw new Error('Request failed');
-        const data = await response.json();
-        const list = Array.isArray(data.colleges)
-          ? data.colleges
-          : Array.isArray(data.partnerWall)
-            ? data.partnerWall
-            : Array.isArray(data.rankings)
-              ? data.rankings.map((row: any) => ({
-                  id: row.college_id ?? row.collegeId,
-                  name: row.college_name ?? row.collegeName,
-                  city: row.city,
-                  state: row.state,
-                  logoUrl: row.logo_url ?? row.logoUrl,
-                }))
-              : [];
-        if (!data.success) throw new Error('Invalid directory');
+        // A rankings list can contain non-partner institutions and is not a directory.
+        if (!list) throw new Error('Invalid partner directory');
         if (controller.signal.aborted) return;
         setColleges([...list].sort((a, b) => a.name.localeCompare(b.name)));
         setStatus('ready');
