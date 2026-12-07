@@ -108,22 +108,25 @@ export class CheckInService {
   async checkInWithToken(token: string) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      const { data: candidate, error: candidateError } = await this.connection.client
+      const client = this.connection.client;
+      const fields = 'id,name,email,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status)';
+      const { data: candidate, error: candidateError } = await client
         .from('participants')
-        .select('id,name,email,checkin_token,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status)')
+        .select(fields)
         .eq('checkin_token', token)
         .maybeSingle();
       if (candidateError) throw new Error(`Database error validating check-in pass: ${candidateError.message}`);
       if (!candidate) return null;
       if (candidate.under13_flagged_at) return { participant: candidate, eligible: false, error: 'Under 13 - not eligible.' };
       if (candidate.age_category === 'minor') {
-        const { data: latestCall } = await this.connection.client
+        const { data: latestCall, error: guardianError } = await client
           .from('minor_guardian_calls')
           .select('outcome')
           .eq('participant_id', candidate.id)
           .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle();
+        if (guardianError) throw new Error('Unable to verify guardian approval. Please retry before admitting.');
         if (!latestCall || latestCall.outcome !== 'agreed') {
           return { participant: candidate, eligible: false, error: 'Do not admit - see Onboarder desk' };
         }
@@ -132,14 +135,26 @@ export class CheckInService {
         return { participant: candidate, eligible: false };
       }
 
-      const { data, error } = await this.connection.client
+      if (candidate.checked_in_at) return { participant: candidate, eligible: true };
+
+      const { data, error } = await client
         .from('participants')
         .update({ checked_in_at: new Date().toISOString() })
         .eq('checkin_token', token)
-        .select('id,name,email,checked_in_at,team_id,confirmation_status,age_category,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status)')
+        .is('checked_in_at', null)
+        .select(fields)
         .maybeSingle();
-      if (error) throw new Error(`Database error checking in participant: ${error.message}`);
-      return data ? { participant: data, eligible: true } : null;
+      if (error) throw new Error('Unable to confirm check-in. Please retry.');
+      if (data?.checked_in_at) return { participant: data, eligible: true };
+
+      // A different desk may have recorded the arrival while this scan was in flight.
+      const { data: recorded, error: readError } = await client.from('participants').select(fields)
+        .eq('checkin_token', token).maybeSingle();
+      if (readError || (recorded && (!recorded.checked_in_at || recorded.under13_flagged_at
+          || recorded.age_category !== candidate.age_category || !isCheckinEligibleTeamStatus((recorded.teams as any)?.status)))) {
+        throw new Error('Unable to confirm check-in. Please retry.');
+      }
+      return recorded ? { participant: recorded, eligible: true } : null;
     }
     const participant = mockStorage.participants.find((p: any) => p.checkin_token === token) as any;
     if (!participant) return null;
@@ -155,7 +170,7 @@ export class CheckInService {
       }
     }
     if (!isCheckinEligibleTeamStatus(team?.status)) return { participant: payload, eligible: false };
-    participant.checked_in_at = new Date().toISOString();
+    participant.checked_in_at ||= new Date().toISOString();
     return { participant: { ...payload, checked_in_at: participant.checked_in_at }, eligible: true };
   }
 
