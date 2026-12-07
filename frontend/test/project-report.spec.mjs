@@ -220,7 +220,7 @@ test('assigned judge consolidates prefilled scorecard feedback after judging clo
     const url = new URL(route.request().url());
     if (!url.pathname.startsWith('/api/')) return url.origin === origin ? route.continue() : route.abort();
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
-    if (url.pathname === '/api/judge/teams') return route.fulfill({ json: { success: true, stageOpen: false, teams: [] } });
+    if (url.pathname === '/api/judge/teams') return route.fulfill({ json: { success: true, stageOpen: false, totalTeams: 0, teams: [] } });
     if (url.pathname === '/api/judge/project-reports') {
       if (route.request().method() === 'GET') return assignmentsUnavailable
         ? route.fulfill({ status: 503, json: { error: 'Assignments temporarily unavailable.' } })

@@ -123,7 +123,10 @@ export default function DashboardApp() {
   const [judgeQueueError, setJudgeQueueError] = useState(false);
   const [judgeStageOpen, setJudgeStageOpen] = useState<boolean | null>(null);
   const [deliberationActive, setDeliberationActive] = useState(false);
-  const [judgeAssignmentCount, setJudgeAssignmentCount] = useState(0);
+  const [judgeAssignmentCount, setJudgeAssignmentCount] = useState<number>();
+  const [judgeOverviewStage, setJudgeOverviewStage] = useState<boolean | null>(null);
+  const [judgeOverviewError, setJudgeOverviewError] = useState(false);
+  const judgeReads = useRef<Partial<Record<'summary' | 'queue', AbortController>>>({});
   const [mentorTeams, setMentorTeams] = useState<MentorTeam[]>([]);
   const [mentorAssignmentCount, setMentorAssignmentCount] = useState<number>();
   const [mentorTeamsState, setMentorTeamsState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -448,9 +451,7 @@ export default function DashboardApp() {
       if (adminSub && isAdminRole(confirmedUser.role)) setAdminSubView(adminSub);
 
       // Strictly query only role-authorized APIs
-      if (confirmedUser.role === 'judge') {
-        fetchJudgeSummary(authToken);
-      } else if (isAdminRole(confirmedUser.role)) {
+      if (isAdminRole(confirmedUser.role)) {
         // Admin data sets are deliberately loaded only when their dedicated
         // workspace is opened; a dashboard visit must not download every
         // roster, payment, and profile in the edition.
@@ -674,9 +675,31 @@ export default function DashboardApp() {
   }, [apiBase, token, user?.role, showAmbassador]);
 
   useEffect(() => {
-    if (showAmbassador || !token) return;
-    if (activeTab === 'judgeQueue' && isTabAllowedForRole(user?.role, 'judgeQueue')) fetchJudgeTeams(token);
-  }, [activeTab, token, user?.role, showAmbassador]);
+    setJudgeAssignmentCount(undefined);
+    setJudgeOverviewStage(null);
+    setJudgeOverviewError(false);
+    setJudgeStageOpen(null);
+    setJudgeQueueError(false);
+    setJudgeRoundKind(undefined);
+    setJudgeTeams([]);
+    return () => {
+      for (const controller of Object.values(judgeReads.current)) controller?.abort();
+      judgeReads.current = {};
+    };
+  }, [apiBase, token, user?.id, user?.role]);
+
+  useEffect(() => {
+    if (!loading && !sessionUnavailable && !showAmbassador && token && user?.role === 'judge') void fetchJudgeSummary(token);
+  }, [apiBase, token, user?.id, user?.role, loading, sessionUnavailable, showAmbassador]);
+
+  useEffect(() => {
+    if (!loading && !sessionUnavailable && !showAmbassador && token && activeTab === 'judgeQueue'
+      && isTabAllowedForRole(user?.role, 'judgeQueue')) void fetchJudgeTeams(token);
+    return () => {
+      judgeReads.current.queue?.abort();
+      delete judgeReads.current.queue;
+    };
+  }, [apiBase, token, user?.id, user?.role, activeTab, loading, sessionUnavailable, showAmbassador]);
 
   useEffect(() => {
     setMentorAssignmentCount(undefined);
@@ -782,37 +805,54 @@ export default function DashboardApp() {
     return () => controller.abort();
   }, [activeTab, adminSubView, adminRefresh, apiBase, loading, sessionUnavailable, showCoordinatorWorkstreams, token, user?.role]);
 
-  const fetchJudgeTeams = async (authToken: string) => {
+  const loadJudgeData = async (authToken: string, kind: 'summary' | 'queue') => {
+    judgeReads.current[kind]?.abort();
+    const controller = new AbortController();
+    judgeReads.current[kind] = controller;
+    if (kind === 'queue') {
+      setJudgeStageOpen(null);
+      setJudgeQueueError(false);
+    } else {
+      setJudgeOverviewError(false);
+    }
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(`${apiBase}/api/judge/teams`, {
+      const response = await fetch(`${apiBase}/api/judge/teams${kind === 'summary' ? '?summary=true' : ''}`, {
         headers: { Authorization: `Bearer ${authToken}` },
+        signal: controller.signal,
       });
-      if (res.ok) {
-        const data = await res.json();
-        setJudgeStageOpen(data.stageOpen !== false);
+      const data = await response.json();
+      if (judgeReads.current[kind] !== controller) return false;
+      if (!response.ok || data?.success !== true || typeof data.stageOpen !== 'boolean'
+        || !Number.isInteger(data.totalTeams) || data.totalTeams < 0) throw new Error();
+      if (kind === 'queue') {
+        if (!Array.isArray(data.teams) || !data.teams.every((team: any) =>
+          typeof team?.id === 'string' && typeof team.teamName === 'string' && typeof team.roundId === 'string')) throw new Error();
+        setJudgeStageOpen(data.stageOpen);
         setJudgeRoundKind(data.round?.kind);
-        setJudgeQueueError(false);
-        setJudgeAssignmentCount(data.totalTeams || 0);
-        setJudgeTeams(data.teams || []);
-        return true;
+        setJudgeTeams(data.teams);
+      } else {
+        setJudgeOverviewStage(data.stageOpen);
+        setJudgeAssignmentCount(data.totalTeams);
       }
-    } catch (e) { }
-    setJudgeQueueError(true);
-    return false;
+      return true;
+    } catch {
+      if (judgeReads.current[kind] !== controller) return false;
+      if (kind === 'queue') setJudgeQueueError(true);
+      else {
+        setJudgeOverviewStage(null);
+        setJudgeAssignmentCount(undefined);
+        setJudgeOverviewError(true);
+      }
+      return false;
+    } finally {
+      window.clearTimeout(timeout);
+      if (judgeReads.current[kind] === controller) delete judgeReads.current[kind];
+    }
   };
 
-  const fetchJudgeSummary = async (authToken: string) => {
-    try {
-      const res = await fetch(`${apiBase}/api/judge/teams?summary=true`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setJudgeStageOpen(data.stageOpen !== false);
-        setJudgeAssignmentCount(data.totalTeams || 0);
-      }
-    } catch (e) { }
-  };
+  const fetchJudgeTeams = (authToken: string) => loadJudgeData(authToken, 'queue');
+  const fetchJudgeSummary = (authToken: string) => loadJudgeData(authToken, 'summary');
 
   const loadMentorData = async (authToken: string, kind: 'summary' | 'roster') => {
     mentorReads.current[kind]?.abort();
@@ -1053,6 +1093,9 @@ export default function DashboardApp() {
 
   const handleSaveEvaluation = async (input: JudgeSaveInput): Promise<JudgeSaveResult> => {
     if (!token) return { success: false, error: 'Your session has expired. Sign in again before saving.' };
+    if (judgeStageOpen !== true || judgeQueueError) {
+      return { success: false, error: 'Refresh the judging queue and confirm the round is open before saving.' };
+    }
     const team = judgeTeams.find(t => t.id === input.teamId);
     if (!team || team.roundId !== input.roundId) return { success: false, error: 'The judging round changed. Refresh the queue before saving.' };
     setSavingScore(true);
@@ -1241,11 +1284,16 @@ export default function DashboardApp() {
               user={user}
               troubleshootingMode={Boolean(user?.troubleshootingMode)}
               onSaveTeamName={(teamName) => saveTeamDetails('edit_team_name', { teamName })}
-              onTeamUpdated={() => {
+              onTeamUpdated={(notice, refreshIdentity) => {
                 if (token) {
-                  fetchMe(token);
-                  fetchMyTeam(token, 'team');
-                  fetchMyTeam(token, 'overview');
+                  // Keep normal request updates in-place. A captaincy handover may
+                  // change the signed-in role, so retain its notice across that reload.
+                  if (!notice || refreshIdentity) {
+                    if (notice) setStatusMsg({ type: 'success', text: notice });
+                    void fetchMe(token);
+                  }
+                  void fetchMyTeam(token, 'team');
+                  void fetchMyTeam(token, 'overview');
                 }
               }}
             />
@@ -1502,19 +1550,27 @@ export default function DashboardApp() {
 
           {/* SIDEBAR VIEW 3: JUDGE OVERVIEW (Strictly judge) */}
           {effectiveTab === 'judge' && user?.role === 'judge' && (
-            <StaffOverview
-              eyebrow="TABLE-TO-TABLE EVALUATION"
-              title="Table evaluation overview"
-              description={judgeStageOpen === false ? 'Table-by-table scoring unlocks when organizers open the evaluation stage. Your assigned squad tables will appear here automatically.' : 'Walk directly from table to table across the venue to review prototypes and inspect code. Open your roving table queue when ready.'}
-              countLabel="ASSIGNED TABLES"
-              count={judgeAssignmentCount}
-              availability={judgeStageOpen === false ? 'closed' : judgeStageOpen === true ? 'open' : 'ready'}
-              actionLabel="Start Table Evaluations →"
-              onOpenQueue={() => {
-                setActiveTab('judgeQueue');
-                window.location.hash = 'judgeQueue';
-              }}
-            />
+            <>
+              <StaffOverview
+                eyebrow="TABLE-TO-TABLE EVALUATION"
+                title="Table evaluation overview"
+                description={judgeOverviewStage === false ? 'Table-by-table scoring unlocks when organizers open the evaluation stage. Your assigned squad tables will appear here automatically.' : 'Walk directly from table to table across the venue to review prototypes and inspect code. Open your roving table queue when ready.'}
+                countLabel="ASSIGNED TABLES"
+                count={judgeAssignmentCount}
+                availability={judgeOverviewStage === false ? 'closed' : judgeOverviewStage === true ? 'open' : 'ready'}
+                actionLabel="Start Table Evaluations →"
+                onOpenQueue={() => {
+                  setActiveTab('judgeQueue');
+                  window.location.hash = 'judgeQueue';
+                }}
+              />
+              {judgeOverviewError && (
+                <div className="dash-card">
+                  <p role="alert">Couldn’t load judging status or the assigned table count.</p>
+                  <button type="button" className="btn-builder-white" onClick={() => token && void fetchJudgeSummary(token)}>Retry judging overview</button>
+                </div>
+              )}
+            </>
           )}
 
           {effectiveTab === 'judge' && user?.role === 'judge' && token && (

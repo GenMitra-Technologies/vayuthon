@@ -1,5 +1,5 @@
 import ConfirmActionDialog from '../ConfirmActionDialog';
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AuthUser, TeamData } from "../types";
 type Change = {
   id: string;
@@ -23,19 +23,27 @@ export default function TeamManagement({
   user?: AuthUser | null;
   token?: string | null;
   apiBase: string;
-  onUpdated?: () => void;
+  onUpdated?: (notice: string, refreshIdentity: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
   const [requests, setRequests] = useState<Change[]>([]);
+  const [listState, setListState] = useState<"loading" | "ready" | "error">("loading");
+  const [requestsOpen, setRequestsOpen] = useState(false);
+  const read = useRef<AbortController | null>(null);
+  const write = useRef(false);
+  const scope = useRef(0);
   const [accepting, setAccepting] = useState<Change | null>(null);
   async function command(
     action: string,
     payload: Record<string, unknown> = {},
+    signal?: AbortSignal,
   ) {
     const authToken = token || localStorage.getItem("vayuthon_token");
+    if (!authToken) throw Error("Sign in again to manage your team.");
     const res = await fetch(`${apiBase}/api/team-join`, {
+      signal,
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -49,30 +57,63 @@ export default function TeamManagement({
     return data;
   }
   async function load() {
-    const result = await command("changes");
-    setRequests(Array.isArray(result.requests) ? result.requests : []);
+    read.current?.abort();
+    const controller = new AbortController();
+    read.current = controller;
+    setListState("loading");
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      const result = await command("changes", {}, controller.signal);
+      if (!Array.isArray(result.requests)) throw Error("Missing change requests");
+      if (read.current !== controller) return;
+      setRequests(result.requests);
+      if (result.requests.length) setRequestsOpen(true);
+      setListState("ready");
+    } catch {
+      if (read.current === controller) {
+        setListState("error");
+        setRequestsOpen(true);
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      if (read.current === controller) read.current = null;
+    }
   }
+
   useEffect(() => {
-    load().catch((e) => setError(e.message));
-  }, [team.id, user?.id, token]);
+    setRequests([]);
+    setRequestsOpen(false);
+    setError("");
+    setMessage("");
+    setAccepting(null);
+    void load();
+    return () => { scope.current++; read.current?.abort(); read.current = null; };
+  }, [apiBase, team.id, user?.id, token]);
+
   async function run(
     action: string,
     payload: Record<string, unknown>,
     success: string,
   ) {
-    if (busy) return;
+    if (write.current || listState !== "ready") return;
+    const from = scope.current;
+    write.current = true;
     setBusy(true);
     setError("");
     setMessage("");
     try {
       await command(action, payload);
+      if (scope.current !== from) return;
+      const refreshIdentity = action === "accept_change" && accepting?.kind === "captain";
       if (action === "accept_change") setAccepting(null);
-      await load();
-      onUpdated?.();
       setMessage(success);
-    } catch (e: any) {
-      setError(e.message);
+      // A failed read must never erase acknowledgement of a completed change.
+      void load();
+      onUpdated?.(success, refreshIdentity);
+    } catch (e) {
+      if (scope.current === from) setError(e instanceof Error ? e.message : "Unable to change team");
     } finally {
+      write.current = false;
       setBusy(false);
     }
   }
@@ -93,6 +134,11 @@ export default function TeamManagement({
           {error}
         </p>
       )}
+      {listState === "error" && (
+        <p role="alert" className="payment-workspace-message is-error">
+          Could not load member requests. Refresh changes to try again.
+        </p>
+      )}
       {message && (
         <p role="status" className="payment-workspace-message is-success">
           {message}
@@ -100,27 +146,29 @@ export default function TeamManagement({
       )}
       <details
         className="team-disclosure team-pending-changes"
-        open={requests.length > 0}
+        open={requestsOpen}
+        onToggle={(event) => setRequestsOpen(event.currentTarget.open)}
       >
         <summary>
-          Member requests <span className="team-count">{requests.length}</span>
+          Member requests {listState === "ready" && <span className="team-count">{requests.length}</span>}
         </summary>
         <div className="team-management-heading" style={{ marginTop: "12px" }}>
           <button
             type="button"
             className="btn-builder-white"
-            disabled={busy}
-            onClick={() => run("changes", {}, "Change requests refreshed.")}
+            disabled={busy || listState === "loading"}
+            onClick={() => { setError(""); void load(); }}
           >
             Refresh changes
           </button>
         </div>
-        {!requests.length && (
+        {listState === "loading" && <p role="status">Loading member requests…</p>}
+        {listState === "ready" && !requests.length && (
           <p className="team-management-copy">
             No pending handovers or transfers.
           </p>
         )}
-        {requests.map((r) => (
+        {listState === "ready" && requests.map((r) => (
           <article key={r.id} className="team-management-request">
             <strong>
               {r.kind === "captain" ? "Captaincy handover" : "Member transfer"}{" "}
