@@ -552,16 +552,28 @@ export class ReferralsService {
 
     let allTeams: any[] = [];
     if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client
-        .from('teams')
-        .select('id, team_name, referrer_type, referred_by_code, status, payments(status,amount,verified_at,created_at)')
-        .eq('edition_slug', editionSlug)
-        .in('status', ['confirmed', 'checked_in']);
-      allTeams = data || [];
-      const ids = allTeams.filter((team: any) => team.referred_by_code).map((team: any) => team.id);
-      const { data: exclusions } = ids.length ? await this.connection.client.from('referral_exclusions').select('team_id').in('team_id', ids).is('restored_at', null) : { data: [] };
-      const excludedIds = new Set((exclusions || []).map((row: any) => row.team_id));
-      allTeams = allTeams.filter((team: any) => !excludedIds.has(team.id));
+      const client = this.connection.client;
+      const rows = await readAllPages<any>(async (from, to) => {
+        const page = await client.from('teams')
+          .select('id, referrer_type, referred_by_code, created_at, payments(status,amount,verified_at,created_at), referral_exclusions(restored_at)',
+            from === 0 ? { count: 'exact' } : undefined)
+          .eq('edition_slug', editionSlug)
+          .in('status', ['confirmed', 'checked_in'])
+          .not('referred_by_code', 'is', null)
+          .order('id')
+          .range(from, to);
+        if (from === 0 && !page.error && page.count == null) throw new Error('Unable to verify the referral overview squads count.');
+        return page;
+      }, 'referral overview squads');
+      const seen = new Set<string>();
+      for (const row of rows) {
+        if (!row || typeof row.id !== 'string' || !row.id || seen.has(row.id)) {
+          throw new Error('Unable to verify complete referral overview squads.');
+        }
+        seen.add(row.id);
+      }
+      allTeams = rows.filter(({ referral_exclusions: exclusions }) =>
+        !(Array.isArray(exclusions) ? exclusions.some(row => !row.restored_at) : exclusions && !exclusions.restored_at));
     } else {
       allTeams = mockStorage.teams.filter((t: any) => t.edition_slug === editionSlug && ['confirmed', 'checked_in'].includes(t.status) && !mockStorage.referralExclusions.some((x: any) => x.team_id === t.id && !x.restored_at)).map((team: any) => ({ ...team, payments: mockStorage.payments.filter((payment: any) => payment.team_id === team.id) }));
     }
