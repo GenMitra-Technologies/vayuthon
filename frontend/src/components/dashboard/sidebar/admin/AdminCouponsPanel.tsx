@@ -1,3 +1,4 @@
+import { parseIstDateTimeLocal } from './ist-date-time';
 import DashboardLoader from '../../DashboardLoader';
 import ActionDialog from '../../ActionDialog';
 import React, { useEffect, useRef, useState } from 'react';
@@ -161,8 +162,8 @@ export default function AdminCouponsPanel({ apiBase, token }: { apiBase: string;
   const submit = (event: React.SubmitEvent) => {
     event.preventDefault();
     if (actionsDisabled) return;
-    const expiration = form.expires_at ? new Date(form.expires_at) : null;
-    if (expiration && !Number.isFinite(expiration.getTime())) {
+    const expiration = form.expires_at ? parseIstDateTimeLocal(form.expires_at) : null;
+    if (form.expires_at && !expiration) {
       setCreateError('Enter a valid expiration date.');
       return;
     }
@@ -171,7 +172,7 @@ export default function AdminCouponsPanel({ apiBase, token }: { apiBase: string;
       discount_value: Number(form.discount_value),
       max_redemptions: form.max_redemptions ? Number(form.max_redemptions) : null,
       eligible_email: form.eligible_email || null,
-      expires_at: expiration ? expiration.toISOString() : null,
+      expires_at: expiration,
     });
   };
 
@@ -226,7 +227,7 @@ export default function AdminCouponsPanel({ apiBase, token }: { apiBase: string;
                 <input type="number" min="1" step="1" value={form.max_redemptions} onChange={(event) => update('max_redemptions', event.target.value)} placeholder="No limit" />
               </label>
               <label className="admin-coupon-field">
-                <span className="admin-coupon-field-title">Expiration date<span className="admin-coupon-optional">Optional</span></span>
+                <span className="admin-coupon-field-title">Expiration date (IST)<span className="admin-coupon-optional">Optional</span></span>
                 <input type="datetime-local" value={form.expires_at} onChange={(event) => update('expires_at', event.target.value)} />
               </label>
               <label className="admin-coupon-field admin-coupon-note-field">
