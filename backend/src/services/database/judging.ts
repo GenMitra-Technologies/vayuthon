@@ -88,14 +88,16 @@ export class JudgingService {
   async isJudgeConflictedWithSquad(judgeId: string, teamId: string): Promise<boolean> {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      const { data: judge } = await this.connection.client
+      const { data: judge, error: judgeError } = await this.connection.client
         .from('profiles')
         .select('email, organization')
         .eq('id', judgeId)
         .maybeSingle();
-      if (!judge) return false;
+      if (judgeError || !judge || typeof judge.email !== 'string') {
+        throw new Error('Unable to verify judge conflicts. Retry after the judge profile loads.');
+      }
 
-      const { data: team } = await this.connection.client
+      const { data: team, error: teamError } = await this.connection.client
         .from('teams')
         .select(`
           captain_email, captain_user_id,
@@ -103,7 +105,9 @@ export class JudgingService {
         `)
         .eq('id', teamId)
         .maybeSingle();
-      if (!team) return false;
+      if (teamError || !team || !Array.isArray(team.participants)) {
+        throw new Error('Unable to verify judge conflicts. Retry after the squad details load.');
+      }
 
       if (team.captain_user_id === judgeId) return true;
       if (team.captain_email && team.captain_email.toLowerCase() === judge.email.toLowerCase()) return true;
@@ -547,7 +551,7 @@ export class JudgingService {
     let existingAssignments: Array<{ teamId: string; staffId: string }> = [];
 
     if (this.connection.isLive && this.connection.client) {
-      const { data: tData } = await this.connection.client
+      const { data: tData, error: teamError } = await this.connection.client
         .from('teams')
         .select(`
           id, team_name, problem_statement_title, solution_medium, status, table_number, domain_tags,
@@ -556,7 +560,8 @@ export class JudgingService {
         `)
         .eq('edition_slug', editionSlug)
         .in('status', ['confirmed', 'checked_in']);
-      squads = (tData || []).map((t: any) => ({
+      if (teamError || !Array.isArray(tData)) throw new Error('Unable to load squads for judge assignments.');
+      squads = tData.map((t: any) => ({
         id: t.id,
         teamName: t.team_name,
         problemStatementTitle: t.problem_statement_title,
@@ -568,11 +573,12 @@ export class JudgingService {
         participants: t.participants || [],
       }));
 
-      const { data: jData } = await this.connection.client
+      const { data: jData, error: judgeError } = await this.connection.client
         .from('profiles')
         .select('id, email, full_name, organization, expertise_domains')
         .eq('role', 'judge');
-      judges = (jData || []).map((j: any) => ({
+      if (judgeError || !Array.isArray(jData)) throw new Error('Unable to load profiles for judge assignments.');
+      judges = jData.map((j: any) => ({
         id: j.id,
         email: j.email,
         fullName: j.full_name,
@@ -580,11 +586,12 @@ export class JudgingService {
         expertiseDomains: j.expertise_domains || [],
       }));
 
-      const { data: aData } = await this.connection.client
+      const { data: aData, error: assignmentError } = await this.connection.client
         .from('team_staff_assignments')
         .select('team_id, staff_id')
         .eq('assignment_type', 'jury');
-      existingAssignments = (aData || []).map((a: any) => ({ teamId: a.team_id, staffId: a.staff_id }));
+      if (assignmentError || !Array.isArray(aData)) throw new Error('Unable to load existing judge assignments.');
+      existingAssignments = aData.map((a: any) => ({ teamId: a.team_id, staffId: a.staff_id }));
     } else {
       squads = (mockStorage.teams as any[])
         .filter((t) => t.edition_slug === editionSlug && ['confirmed', 'checked_in'].includes(t.status))
