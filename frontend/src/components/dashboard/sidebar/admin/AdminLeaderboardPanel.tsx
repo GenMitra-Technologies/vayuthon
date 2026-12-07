@@ -123,6 +123,8 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
   // Awards state
   const [awardCategories, setAwardCategories] = useState<any[]>([]);
   const [awardsList, setAwardsList] = useState<any[]>([]);
+  const coverageRequest = useRef(0);
+  const [coverageStatus, setCoverageStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [awardsCoverage, setAwardsCoverage] = useState<{ total_colleges: number; covered_colleges: any[]; uncovered_colleges: any[] }>({
     total_colleges: 0,
     covered_colleges: [],
@@ -247,6 +249,8 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
   };
 
   const fetchAwardsData = async () => {
+    const request = ++coverageRequest.current;
+    setCoverageStatus('loading');
     try {
       const [catRes, awRes, covRes] = await Promise.all([
         fetch(`${apiBase}/api/admin/awards/categories`, { headers: authHeaders }),
@@ -261,19 +265,21 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
         const d = await awRes.json();
         if (d.success) setAwardsList(d.awards || []);
       }
-      if (covRes.ok) {
-        const d = await covRes.json();
-        if (d.success && d.coverage) {
-          const cov = d.coverage;
-          setAwardsCoverage({
-            total_colleges: cov.total_colleges ?? cov.totalCount ?? 0,
-            covered_colleges: cov.covered_colleges ?? cov.coveredColleges ?? [],
-            uncovered_colleges: cov.uncovered_colleges ?? cov.uncoveredColleges ?? [],
-          });
-        }
+      if (!covRes.ok) throw new Error('Unable to verify awards coverage.');
+      const d = await covRes.json();
+      const cov = d.coverage;
+      const total = cov?.total_colleges ?? cov?.totalCount;
+      const covered = cov?.covered_colleges ?? cov?.coveredColleges;
+      const uncovered = cov?.uncovered_colleges ?? cov?.uncoveredColleges;
+      if (d.success !== true || !Number.isInteger(total) || total < 0 || !Array.isArray(covered)
+          || !Array.isArray(uncovered) || covered.length + uncovered.length !== total) {
+        throw new Error('Unable to verify awards coverage.');
       }
-    } catch (err) {
-      console.error(err);
+      if (request !== coverageRequest.current) return;
+      setAwardsCoverage({ total_colleges: total, covered_colleges: covered, uncovered_colleges: uncovered });
+      setCoverageStatus('ready');
+    } catch {
+      if (request === coverageRequest.current) setCoverageStatus('error');
     }
   };
 
@@ -596,12 +602,14 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
         headers: authHeaders,
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setStatusMsg({
           type: 'success',
           text: `Auto awards calculated! Identified leaders across ${data.results?.length || 0} categories.`,
         });
         fetchAwardsData();
+      } else {
+        setStatusMsg({ type: 'error', text: data.error || 'Could not calculate auto awards. Try again.' });
       }
     } catch (err: any) {
       setStatusMsg({ type: 'error', text: err.message });
@@ -1522,7 +1530,8 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
             const uncoveredCount = awardsCoverage?.uncovered_colleges?.length ?? 0;
             const coveredCount = awardsCoverage?.covered_colleges?.length ?? 0;
             const totalColleges = awardsCoverage?.total_colleges ?? 0;
-            const is100Percent = uncoveredCount === 0;
+            const coverageReady = coverageStatus === 'ready';
+            const is100Percent = coverageReady && totalColleges > 0 && uncoveredCount === 0;
 
             return (
               <div
@@ -1543,13 +1552,18 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                     <span style={{ fontSize: '20px' }}>{is100Percent ? '🎉' : '⚠️'}</span>
                     <strong style={{ fontSize: '15px', color: '#0B0F19' }}>
-                      Awards Coverage: {coveredCount} / {totalColleges} Partner Colleges Covered
+                      {coverageReady
+                        ? `Awards Coverage: ${coveredCount} / ${totalColleges} Approved Colleges Covered`
+                        : coverageStatus === 'error' ? 'Awards coverage could not be verified' : 'Checking awards coverage…'}
                     </strong>
                   </div>
                   <div style={{ fontSize: '12.5px', color: '#64748B' }}>
-                    {is100Percent
-                      ? '100% Verified Coverage: Every approved partner college has at least one award recognition!'
-                      : `${uncoveredCount} partner colleges currently have 0 awards. Use manual assignment to ensure every college wins something.`}
+                    {coverageStatus === 'error' ? (
+                      <button type="button" className="btn-builder-white" onClick={fetchAwardsData}>Retry coverage</button>
+                    ) : coverageReady ? totalColleges === 0 ? 'No approved colleges to review.'
+                      : is100Percent ? '100% Coverage: Every listed college has an assigned award or a current category lead.'
+                      : `${uncoveredCount} approved colleges have neither an assigned award nor a current category lead.`
+                      : null}
                   </div>
                 </div>
 
