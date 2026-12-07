@@ -13,9 +13,12 @@ function fixture({ failAfterFirst = false } = {}) {
       from: table => ({
         select: (columns, options) => ({
           eq: (field, value) => {
-            if (table === 'participants') return Promise.resolve({ count: 17, error: null });
             assert.equal(field, 'edition_slug');
             assert.equal(value, 'fixture-edition');
+            if (table === 'participants') return { not: async (...predicate) => {
+              assert.deepEqual(predicate, ['checked_in_at', 'is', null]);
+              return { count: 17, error: null };
+            } };
             if (columns.includes('redeemed_at')) return { order: () => ({ limit: async limit => {
               assert.equal(limit, 100);
               return { data: [], error: null };

@@ -244,7 +244,8 @@ export class RedemptionsService {
       const { count: checkedInCount, error: checkInError } = await this.connection.client
         .from('participants')
         .select('id', { count: 'exact', head: true })
-        .eq('checked_in', true);
+        .eq('edition_slug', editionSlug)
+        .not('checked_in_at', 'is', null);
       if (checkInError || typeof checkedInCount !== 'number') throw new Error('Unable to load redemption stats.');
 
       const { data: recent, error: recentError } = await this.connection.client
@@ -266,7 +267,9 @@ export class RedemptionsService {
     const reds = (mockStorage.participantRedemptions as any[]).filter(
       (r) => r.edition_slug === editionSlug
     );
-    const checkedInCount = (mockStorage.participants as any[]).filter((p) => p.checked_in).length;
+    const checkedInCount = (mockStorage.participants as any[]).filter(
+      (p) => p.edition_slug === editionSlug && Boolean(p.checked_in_at)
+    ).length;
     const counts: Record<string, number> = {};
     reds.forEach((r) => {
       counts[r.item_type] = (counts[r.item_type] || 0) + 1;

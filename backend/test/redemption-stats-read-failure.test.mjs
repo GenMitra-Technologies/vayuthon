@@ -7,8 +7,11 @@ function fixture({ fail, empty = false } = {}) {
     client: {
       from: table => ({
         select: columns => ({
-          eq: () => table === 'participants'
-            ? Promise.resolve(fail === 'checkins' ? { count: null, error: {} } : { count: 0, error: null })
+          eq: (column, value) => table === 'participants'
+            ? { not: async (timestamp, operator, operand) => {
+              assert.deepEqual([column, value, timestamp, operator, operand], ['edition_slug', 'fixture', 'checked_in_at', 'is', null]);
+              return fail === 'checkins' ? { count: null, error: {} } : { count: 0, error: null };
+            } }
             : columns === 'id, item_type'
               ? { order: () => ({
                 limit: async () => fail === 'totals' ? { data: null, error: {} }
