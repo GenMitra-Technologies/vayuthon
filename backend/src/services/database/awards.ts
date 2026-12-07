@@ -30,11 +30,12 @@ export class AwardsService {
   async getAwardCategories() {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client
+      const { data, error } = await this.connection.client
         .from('award_categories')
         .select('*')
         .order('display_order', { ascending: true });
-      return data || [];
+      if (error || !Array.isArray(data)) throw new Error('Unable to load award categories.');
+      return data;
     }
     return (mockStorage.awardCategories as any[]).sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
   }
@@ -114,8 +115,9 @@ export class AwardsService {
       if (publishedOnly) {
         query = query.eq('published', true);
       }
-      const { data } = await query;
-      return (data || []).map((a: any) => ({
+      const { data, error } = await query;
+      if (error || !Array.isArray(data)) throw new Error('Unable to load awards.');
+      return data.map((a: any) => ({
         id: a.id,
         categoryId: a.category_id,
         categoryName: a.award_categories?.name || a.category_id,
