@@ -56,8 +56,8 @@ coordinatorRouter.patch('/assignments/:id', async (c) => {
   const denied = await requireCapability(c, 'operations'); if (denied) return denied;
   const body: any = await c.req.json().catch(() => null);
   const status = body?.status;
-  const completionNote = typeof body?.completionNote === 'string' ? body.completionNote.trim() : '';
-  if (!['assigned', 'in_progress', 'done', 'blocked'].includes(status) || completionNote.length > 1000) return c.json({ success: false, error: 'Provide a valid task status and an optional note up to 1000 characters.' }, 400);
+  const completionNote = typeof body?.completionNote === 'string' ? body.completionNote.trim() : undefined;
+  if (!['assigned', 'in_progress', 'done', 'blocked'].includes(status) || (completionNote?.length ?? 0) > 1000) return c.json({ success: false, error: 'Provide a valid task status and an optional note up to 1000 characters.' }, 400);
   try {
     const assignment = await new DatabaseService(c.env).updateCoordinatorAssignment(c.req.param('id'), c.get('user').id, status, completionNote);
     if (!assignment) return c.json({ success: false, error: 'Assignment not found.' }, 404);

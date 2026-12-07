@@ -2,6 +2,13 @@ import type { DatabaseService } from '../supabase.ts';
 import type { DatabaseConnection } from './connection.ts';
 import { mockStorage } from './mock-storage.ts';
 
+function verifiedCoordinatorCount(count: number | null): number {
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+    throw new Error('Unable to verify coordinator counts. Please retry.');
+  }
+  return count;
+}
+
 export class CoordinatorOperationsService {
   private readonly connection: Pick<DatabaseConnection, 'assertCanExecute' | 'client' | 'isLive'>;
   private readonly db: Pick<DatabaseService, 'setCoordinatorCapabilities'>;
@@ -25,7 +32,18 @@ export class CoordinatorOperationsService {
         this.connection.client.from('visitors').select('id', { count: 'exact', head: true }).eq('edition_slug', editionSlug).not('verified_at', 'is', null),
       ]);
       for (const result of [assignmentsResult, incidentsResult, squadsResult, buildersResult, visitorsResult]) if (result.error) throw new Error(result.error.message);
-      return { assignments: assignmentsResult.data || [], incidents: incidentsResult.data || [], counts: { squads: squadsResult.count || 0, builders: buildersResult.count || 0, verifiedVisitors: visitorsResult.count || 0 } };
+      if (!Array.isArray(assignmentsResult.data) || !Array.isArray(incidentsResult.data)) {
+        throw new Error('Unable to load coordinator overview. Please retry.');
+      }
+      return {
+        assignments: assignmentsResult.data,
+        incidents: incidentsResult.data,
+        counts: {
+          squads: verifiedCoordinatorCount(squadsResult.count),
+          builders: verifiedCoordinatorCount(buildersResult.count),
+          verifiedVisitors: verifiedCoordinatorCount(visitorsResult.count),
+        },
+      };
     }
     const assignments = mockStorage.coordinatorAssignments.filter((item: any) => item.edition_slug === editionSlug && item.coordinator_id === coordinatorId);
     const incidents = mockStorage.operationalIncidents.filter((item: any) => item.edition_slug === editionSlug && (item.reported_by === coordinatorId || item.assigned_to === coordinatorId));
@@ -41,7 +59,11 @@ export class CoordinatorOperationsService {
         this.connection.client.from('visitors').select('id', { count: 'exact', head: true }).eq('edition_slug', editionSlug).not('verified_at', 'is', null),
       ]);
       for (const result of [squadsResult, buildersResult, visitorsResult]) if (result.error) throw new Error(result.error.message);
-      return { squads: squadsResult.count || 0, builders: buildersResult.count || 0, verifiedVisitors: visitorsResult.count || 0 };
+      return {
+        squads: verifiedCoordinatorCount(squadsResult.count),
+        builders: verifiedCoordinatorCount(buildersResult.count),
+        verifiedVisitors: verifiedCoordinatorCount(visitorsResult.count),
+      };
     }
     return { squads: mockStorage.teams.filter((team: any) => team.edition_slug === editionSlug).length, builders: mockStorage.participants.length, verifiedVisitors: ((mockStorage as any).visitors || []).filter((visitor: any) => visitor.edition_slug === editionSlug && visitor.verified_at).length };
   }
@@ -68,7 +90,11 @@ export class CoordinatorOperationsService {
 
   async updateCoordinatorAssignment(id: string, coordinatorId: string, status: string, completionNote?: string) {
     this.connection.assertCanExecute();
-    const changes = { status, completion_note: completionNote || null, updated_at: new Date().toISOString() };
+    const changes = {
+      status,
+      ...(completionNote === undefined ? {} : { completion_note: completionNote || null }),
+      updated_at: new Date().toISOString(),
+    };
     if (this.connection.isLive && this.connection.client) {
       const { data, error } = await this.connection.client.from('coordinator_assignments').update(changes).eq('id', id).eq('coordinator_id', coordinatorId).select('id, assignment_type, zone, shift_start, shift_end, instructions, status, completion_note, updated_at').maybeSingle();
       if (error) throw new Error(error.message);
