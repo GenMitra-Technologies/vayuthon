@@ -239,6 +239,7 @@ export default function ProfileWorkspace({
   const isBuilder = role === 'captain' || role === 'participant';
   const meta = ROLE_PROFILE_META[role] || ROLE_PROFILE_META.participant;
   const isSystemToken = Boolean(user?.isSystemToken || user?.id === 'system_admin');
+  const canChangeLoginEmail = Boolean(user?.canChangeLoginEmail && isBuilder && !isSystemToken && !user.isAdminImpersonation && token);
 
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [phone, setPhone] = useState(user?.phone || '');
@@ -576,13 +577,13 @@ export default function ProfileWorkspace({
 
       {user && renderRoleBanner()}
 
-      {user && isBuilder && !isSystemToken && !user.isAdminImpersonation && token && (
+      {user && token && canChangeLoginEmail && (
         <ModalPortal isOpen={isEmailDialogOpen} onClose={() => setIsEmailDialogOpen(false)} maxWidth="460px" labelledBy="change-login-email-title">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
             <h3 id="change-login-email-title" style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>Change login email</h3>
             <button type="button" onClick={() => setIsEmailDialogOpen(false)} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#64748B', padding: '4px 8px' }} aria-label="Close dialog">✕</button>
           </div>
-          <LoginEmailChange key={user.id} apiBase={apiBase} token={token} onComplete={() => setIsEmailDialogOpen(false)} />
+          <LoginEmailChange key={user.id} apiBase={apiBase} token={token} onComplete={message => { setSuccessMsg(message); setIsEmailDialogOpen(false); }} />
         </ModalPortal>
       )}
 
@@ -671,7 +672,7 @@ export default function ProfileWorkspace({
               <label style={labelStyle}>EMAIL ADDRESS</label>
               <div className="profile-email-control">
                 <div className="profile-email-value" aria-label="Email address">{user?.email || ''}</div>
-                {isBuilder && !isSystemToken && !user?.isAdminImpersonation && token && (
+                {canChangeLoginEmail && (
                   <button type="button" onClick={() => setIsEmailDialogOpen(true)} aria-label="Change login email" title="Change login email" className="profile-email-edit">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
                   </button>
