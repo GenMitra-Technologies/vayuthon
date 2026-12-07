@@ -1,5 +1,5 @@
 import DashboardLoader from '../DashboardLoader';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { TeamData, AuthUser } from '../types';
 
 interface ParticipantHelpDeskViewProps {
@@ -12,6 +12,8 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const ticketRead = useRef<AbortController | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -21,33 +23,62 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
     (team as any)?.tableNumber || (team as any)?.table_number || ''
   );
   const [submitting, setSubmitting] = useState(false);
+  const dispatching = useRef(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const loadTickets = () => {
+  const loadTickets = async (replaceInFlight = false) => {
+    if (ticketRead.current && !replaceInFlight) return;
     const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
-    if (!token) { setLoading(false); return; }
+    if (!token) {
+      setLoadError('Sign in again to load your team’s help requests.');
+      setLoading(false);
+      return;
+    }
+    ticketRead.current?.abort();
+    const controller = new AbortController();
+    ticketRead.current = controller;
     setLoading(true);
-    fetch(`${apiBase}/api/squad/tickets`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.success && Array.isArray(d.tickets)) setTickets(d.tickets);
-      })
-      .catch(() => {})
-      .finally(() => { setLoaded(true); setLoading(false); });
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(`${apiBase}/api/squad/tickets`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      });
+      const data = await response.json();
+      if (!response.ok || data?.success !== true || !Array.isArray(data.tickets)) throw new Error('Help requests unavailable.');
+      if (ticketRead.current === controller) {
+        setTickets(data.tickets);
+        setLoaded(true);
+        setLoadError('');
+      }
+    } catch {
+      if (ticketRead.current === controller) setLoadError('Could not load help requests. Refresh the list to try again.');
+    } finally {
+      window.clearTimeout(timeout);
+      if (ticketRead.current === controller) {
+        ticketRead.current = null;
+        setLoading(false);
+      }
+    }
   };
 
   useEffect(() => {
-    loadTickets();
-    const interval = setInterval(loadTickets, 10000);
-    return () => clearInterval(interval);
-  }, [apiBase]);
+    setTickets([]);
+    setLoaded(false);
+    setLoadError('');
+    void loadTickets();
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') void loadTickets();
+    }, 10000);
+    return () => { clearInterval(interval); ticketRead.current?.abort(); ticketRead.current = null; };
+  }, [apiBase, team?.id]);
 
   const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
+    if (dispatching.current) return;
     const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
-    if (!token) return;
+    if (!token) { setMsg({ type: 'error', text: 'Sign in again to send a mentor request.' }); return; }
+    dispatching.current = true;
     setSubmitting(true);
     setMsg(null);
 
@@ -71,11 +102,12 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
       setMsg({ type: 'success', text: 'Mentor request dispatched! Mentors across campus have been alerted.' });
       setTitle('');
       setDescription('');
-      loadTickets();
-      setTimeout(() => setShowModal(false), 2000);
+      setShowModal(false);
+      void loadTickets(true);
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || 'Error dispatching ticket' });
     } finally {
+      dispatching.current = false;
       setSubmitting(false);
     }
   };
@@ -128,7 +160,7 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
       </div>
 
       {msg && (
-        <div style={{
+        <div role={msg.type === 'error' ? 'alert' : 'status'} style={{
           padding: '14px 18px',
           borderRadius: '10px',
           background: msg.type === 'success' ? '#ECFDF5' : '#FEF2F2',
@@ -286,11 +318,12 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
           <h3 style={{ margin: 0, fontFamily: "'Space Grotesk', sans-serif", fontSize: '17px', fontWeight: 800, color: '#0B0F19' }}>
-            Your Team's Help Requests ({tickets.length})
+            Your Team's Help Requests{loaded && !loadError ? ` (${tickets.length})` : ''}
           </h3>
           <button
             type="button"
-            onClick={loadTickets}
+            onClick={() => void loadTickets(true)}
+            disabled={loading}
             style={{
               background: 'transparent',
               border: '1px solid #CBD5E1',
@@ -302,11 +335,12 @@ export default function ParticipantHelpDeskView({ apiBase, team }: ParticipantHe
               color: '#475569',
             }}
           >
-            ↻ Refresh List
+            {loadError ? 'Retry help requests' : '↻ Refresh List'}
           </button>
         </div>
 
-        {loading && !loaded ? <DashboardLoader>Loading help requests…</DashboardLoader> : tickets.length === 0 ? (
+        {loadError && <p role="alert">{loadError}{loaded && tickets.length > 0 ? ' Showing the last loaded requests.' : ''}</p>}
+        {loading && !loaded ? <DashboardLoader>Loading help requests…</DashboardLoader> : loaded && !loadError && tickets.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748B' }}>
             <div style={{ fontSize: '32px', marginBottom: '8px' }}>🎉</div>
             <p style={{ margin: 0, fontWeight: 700, color: '#1E293B', fontSize: '15px' }}>No open help requests</p>
