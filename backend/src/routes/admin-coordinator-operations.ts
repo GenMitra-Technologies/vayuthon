@@ -72,7 +72,10 @@ adminCoordinatorOperationsRouter.patch('/coordinator-incidents/:id', async (c) =
   const resolutionNote = typeof body?.resolutionNote === 'string' ? body.resolutionNote.trim() : '';
   if (!['open', 'in_progress', 'resolved'].includes(status) || resolutionNote.length > 1000) return c.json({ success: false, error: 'Provide a valid incident status and optional resolution note.' }, 400);
   try {
-    const incident = await new DatabaseService(c.env).updateOperationalIncident(c.req.param('id'), { status, resolution_note: resolutionNote || null });
+    const changes = typeof body?.resolutionNote === 'string'
+      ? { status, resolution_note: resolutionNote || null }
+      : { status };
+    const incident = await new DatabaseService(c.env).updateOperationalIncident(c.req.param('id'), changes);
     if (!incident) return c.json({ success: false, error: 'Incident not found.' }, 404);
     return c.json({ success: true, incident });
   } catch (err: any) { return c.json({ success: false, error: err.message || 'Unable to update incident.' }, 500); }

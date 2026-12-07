@@ -1,58 +1,127 @@
 import DashboardLoader from '../../DashboardLoader';
 import { resolveApiBase } from '../../../../utils/api-base';
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+type ReviewStatus = "approved" | "rejected";
+type ContactRequest = {
+  id: string;
+  status: "pending" | ReviewStatus;
+  created_at?: string | null;
+  proposed_fields?: (Partial<Record<
+    "collegeName" | "coordinatorName" | "coordinatorEmail" | "coordinatorPhone" |
+    "principalName" | "principalDesignation" | "city" | "state" | "collegeId", string | null
+  >> & { logoConsent?: boolean | null }) | null;
+};
+
+const textFields = [
+  "collegeName", "coordinatorName", "coordinatorEmail", "coordinatorPhone",
+  "principalName", "principalDesignation", "city", "state", "collegeId",
+];
+
+function isRequest(value: unknown): value is ContactRequest {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  if (typeof row.id !== "string" || !row.id ||
+    (row.status !== "pending" && row.status !== "approved" && row.status !== "rejected") ||
+    (row.created_at != null && typeof row.created_at !== "string")) return false;
+  const fields = row.proposed_fields;
+  if (fields == null) return true;
+  if (typeof fields !== "object" || Array.isArray(fields)) return false;
+  const props = fields as Record<string, unknown>;
+  return textFields.every(key => props[key] == null || typeof props[key] === "string") &&
+    (props.logoConsent == null || typeof props.logoConsent === "boolean");
+}
 
 export default function AdminCollegeRequests({
   token,
+  apiBase,
   onPendingCountChange,
 }: {
   token?: string | null;
   apiBase?: string;
   onPendingCountChange?: (count: number) => void;
 }) {
-  const [rows, setRows] = useState<any[]>([]);
+  const [rows, setRows] = useState<ContactRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [readError, setReadError] = useState("");
+  const [reviewError, setReviewError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [hasSnapshot, setHasSnapshot] = useState(false);
+  const operation = useRef<AbortController | null>(null);
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
 
-  const api = resolveApiBase();
+  const api = apiBase || resolveApiBase();
+  const onPending = useRef(onPendingCountChange);
+  onPending.current = onPendingCountChange;
+  const publishCount = (list: ContactRequest[]) =>
+    onPending.current?.(list.filter(r => r.status === "pending").length);
 
-  async function load() {
+  async function load(afterReview = false) {
+    if (!token || operation.current) return;
+    const current = new AbortController();
+    operation.current = current;
+    const timeout = setTimeout(() => current.abort(), 12000);
     setLoading(true);
-    setError("");
+    setReadError("");
+    if (!afterReview) setReviewError("");
     try {
       const response = await fetch(
         `${api}/api/admin/college-contact-requests`,
-        { headers: { Authorization: `Bearer ${token}` } },
+        { headers: { Authorization: `Bearer ${token}` }, signal: current.signal },
       );
       const data = await response.json();
-      if (!response.ok)
-        throw new Error(data.error || "Unable to load requests");
-      const list = Array.isArray(data.requests) ? data.requests : [];
-      setRows(list);
-      const pending = list.filter((r: any) => r.status === "pending").length;
-      onPendingCountChange?.(pending);
-    } catch (e: any) {
-      setError(e.message || "Failed to load college contact change requests");
+      if (!response.ok || data?.success !== true || !Array.isArray(data.requests) ||
+        !data.requests.every(isRequest) || new Set(data.requests.map((r: ContactRequest) => r.id)).size !== data.requests.length) {
+        throw new Error("Invalid request list");
+      }
+      if (operation.current !== current) return;
+      setRows(data.requests);
+      setHasSnapshot(true);
+      publishCount(data.requests);
+    } catch {
+      if (operation.current === current) {
+        setReadError("Couldn’t refresh contact change requests. Retry before reviewing another request.");
+      }
     } finally {
-      setLoading(false);
+      clearTimeout(timeout);
+      if (operation.current === current) {
+        operation.current = null;
+        setLoading(false);
+      }
     }
   }
 
   useEffect(() => {
+    setRows([]);
+    setHasSnapshot(false);
+    setNotice("");
+    setReadError("");
+    setReviewError("");
+    setReviewingId(null);
+    setLoading(Boolean(token));
     if (token) void load();
+    return () => {
+      operation.current?.abort();
+      operation.current = null;
+    };
   }, [token, api]);
 
-  async function review(id: string, status: string) {
+  async function review(id: string, status: ReviewStatus) {
+    if (!token || operation.current || loading || readError || !hasSnapshot ||
+      !rows.some(row => row.id === id && row.status === "pending")) return;
+    const current = new AbortController();
+    operation.current = current;
+    const timeout = setTimeout(() => current.abort(), 12000);
     setReviewingId(id);
-    setError("");
+    setReviewError("");
+    setNotice("");
     try {
       const response = await fetch(
-        `${api}/api/admin/college-contact-requests/${id}`,
+        `${api}/api/admin/college-contact-requests/${encodeURIComponent(id)}`,
         {
           method: "PATCH",
           headers: {
@@ -60,20 +129,34 @@ export default function AdminCollegeRequests({
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ status }),
+          signal: current.signal,
         },
       );
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        setError(data.error || "Review failed. Please try again.");
-      } else {
-        await load();
+      const data = await response.json();
+      if (!response.ok || data?.success !== true ||
+        !isRequest(data.request) || data.request.id !== id || data.request.status !== status) {
+        throw new Error("Unconfirmed review");
       }
-    } catch (e: any) {
-      setError(e.message || "Network error. Please try again.");
+      if (operation.current !== current) return;
+      const updated = rows.map(row => row.id === id ? data.request : row);
+      setRows(updated);
+      publishCount(updated);
+      setNotice(status === "approved" ? "Contact update approved." : "Contact update rejected.");
+    } catch {
+      if (operation.current === current) {
+        setReviewError("Couldn’t confirm the review. Check the updated status before trying again.");
+      }
     } finally {
-      setReviewingId(null);
+      clearTimeout(timeout);
+      if (operation.current === current) {
+        operation.current = null;
+        setReviewingId(null);
+        void load(true);
+      }
     }
   }
+
+  const reviewDisabled = loading || Boolean(reviewingId || readError) || !hasSnapshot;
 
   const pendingCount = rows.filter((r) => r.status === "pending").length;
 
@@ -168,21 +251,21 @@ export default function AdminCollegeRequests({
                 border: "1px solid #CBD5E1",
               }}
             >
-              {pendingCount} {pendingCount === 1 ? "Pending Request" : "Pending Requests"}
+              {!hasSnapshot ? "Pending count unavailable" : readError ? `Last known: ${pendingCount} pending` : `${pendingCount} ${pendingCount === 1 ? "Pending Request" : "Pending Requests"}`}
             </span>
             <button
               type="button"
               onClick={() => void load()}
-              disabled={loading}
+              disabled={loading || Boolean(reviewingId) || !token}
               className="btn-builder-white"
               style={{
                 padding: "5px 10px",
                 fontSize: "11.5px",
-                cursor: loading ? "not-allowed" : "pointer",
+                cursor: loading || reviewingId ? "not-allowed" : "pointer",
               }}
               title="Refresh requests"
             >
-              {loading ? "Refreshing..." : "🔄 Refresh"}
+              {loading ? "Refreshing..." : readError ? "Retry requests" : "🔄 Refresh"}
             </button>
           </div>
         </div>
@@ -239,7 +322,8 @@ export default function AdminCollegeRequests({
           </div>
         </div>
 
-        {error && (
+        {notice && <p role="status">{notice}</p>}
+        {(readError || reviewError) && (
           <div
             style={{
               background: "#FEE2E2",
@@ -252,11 +336,12 @@ export default function AdminCollegeRequests({
             }}
             role="alert"
           >
-            {error}
+            {reviewError && <div>{reviewError}</div>}
+            {readError && <div>{readError}</div>}
           </div>
         )}
 
-        {loading && rows.length === 0 ? <DashboardLoader>Loading contact change requests…</DashboardLoader> : filteredRows.length === 0 ? (
+        {loading && rows.length === 0 ? <DashboardLoader>Loading contact change requests…</DashboardLoader> : !hasSnapshot || (filteredRows.length === 0 && readError) ? null : filteredRows.length === 0 ? (
           <div
             style={{
               padding: "36px 16px",
@@ -490,7 +575,7 @@ export default function AdminCollegeRequests({
                     >
                       <button
                         type="button"
-                        disabled={isReviewing}
+                        disabled={reviewDisabled}
                         onClick={() => void review(r.id, "rejected")}
                         className="btn-builder-white"
                         style={{
@@ -498,7 +583,7 @@ export default function AdminCollegeRequests({
                           padding: "7px 16px",
                           color: "#DC2626",
                           borderColor: "#FECACA",
-                          cursor: isReviewing ? "not-allowed" : "pointer",
+                          cursor: reviewDisabled ? "not-allowed" : "pointer",
                           fontWeight: 700,
                         }}
                       >
@@ -506,13 +591,13 @@ export default function AdminCollegeRequests({
                       </button>
                       <button
                         type="button"
-                        disabled={isReviewing}
+                        disabled={reviewDisabled}
                         onClick={() => void review(r.id, "approved")}
                         className="btn-builder-orange"
                         style={{
                           fontSize: "12px",
                           padding: "7px 18px",
-                          cursor: isReviewing ? "not-allowed" : "pointer",
+                          cursor: reviewDisabled ? "not-allowed" : "pointer",
                           fontWeight: 800,
                         }}
                       >

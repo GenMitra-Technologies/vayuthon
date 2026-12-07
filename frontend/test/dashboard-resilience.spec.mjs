@@ -349,7 +349,7 @@ test('coordinator incidents live with complaints and keep their own status workf
     } });
     if (url.pathname === '/api/admin/coordinator-incidents/incident') {
       incidentStatus = route.request().postDataJSON().status;
-      return route.fulfill({ json: { success: true } });
+      return route.fulfill({ json: { success: true, incident: { id: 'incident', title: 'Power desk follow-up', severity: 'medium', status: incidentStatus } } });
     }
     return route.fulfill({ json: { success: true, complaints: [], coordinators: [], actions: [] } });
   });
@@ -376,6 +376,36 @@ test('coordinator incidents live with complaints and keep their own status workf
   await expect(page).toHaveURL(/#admin\/coordinatorOps$/);
   await expect(page.getByRole('heading', { name: 'Create an operations task' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Incidents', exact: true })).toHaveCount(0);
+});
+
+test('admin incident status remains acknowledged when the queue refresh fails', async ({ page }) => {
+  const record = { id: 'incident', title: 'Operations follow-up', severity: 'medium', status: 'open' };
+  let writes = 0;
+  let recover = false;
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/coordinator-incidents/incident') {
+      writes++;
+      expect(route.request().postDataJSON()).toEqual({ status: 'in_progress' });
+      return route.fulfill({ json: { success: true, incident: { ...record, status: 'in_progress' } } });
+    }
+    if (url.pathname === '/api/admin/coordinator-operations') {
+      if (writes && !recover) return route.fulfill({ status: 503, json: { success: false } });
+      return route.fulfill({ json: { success: true, incidents: [writes ? { ...record, status: 'in_progress' } : record] } });
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/complaints?tab=incidents`);
+  const status = page.getByRole('combobox', { name: 'Status for Operations follow-up' });
+  await status.selectOption('in_progress');
+  await expect(page.getByText('Incident status saved.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Couldn’t refresh incidents.', { exact: false })).toBeVisible();
+  await expect(status).toHaveValue('in_progress');
+  await expect(status).toBeDisabled();
+  recover = true;
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(status).toBeEnabled();
+  expect(writes).toBe(1);
 });
 
 test('admin workflows link directly to the settings that control them', async ({ page }) => {
