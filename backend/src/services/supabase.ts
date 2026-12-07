@@ -897,8 +897,8 @@ export class DatabaseService {
     return this.coordinatorOperationsService.listCoordinatorActions(editionSlug, coordinatorId);
   }
 
-  async getSchedule(editionSlug: string, all = false) {
-    return this.eventContentService.getSchedule(editionSlug, all);
+  async getSchedule(editionSlug: string, all = false, options?: { strict?: boolean }) {
+    return this.eventContentService.getSchedule(editionSlug, all, options);
   }
 
   async createScheduleItem(editionSlug: string, itemData: Record<string, any>) {

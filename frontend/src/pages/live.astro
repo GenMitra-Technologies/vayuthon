@@ -181,6 +181,10 @@ import Layout from '../layouts/Layout.astro';
               Event Milestones
             </h3>
 
+            <button id="refreshScheduleBtn" type="button" class="btn-builder-orange" style="padding: 8px 12px; font-size: 12px; margin-bottom: 10px;">
+              Refresh schedule
+            </button>
+            <p id="liveScheduleStatus" role="status" style="margin: 0 0 10px; color: #475569; font-size: 12px;" hidden></p>
             <div id="liveScheduleFeed" style="display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto;">
               <div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">
                 Loading event schedule…
@@ -363,6 +367,9 @@ import Layout from '../layouts/Layout.astro';
     const retryBtn = document.getElementById('retryStreamBtn');
     const announcementsFeed = document.getElementById('liveAnnouncementsFeed');
     const scheduleFeed = document.getElementById('liveScheduleFeed');
+    const scheduleStatus = document.getElementById('liveScheduleStatus');
+    const scheduleRefresh = document.querySelector<HTMLButtonElement>('#refreshScheduleBtn');
+    let hasConfirmedSchedule = false;
     const announcementBadge = document.getElementById('announcementRefreshBadge');
     let hasAnnouncements = false;
 
@@ -490,14 +497,17 @@ import Layout from '../layouts/Layout.astro';
 
     // Load actual schedule from database
     async function loadScheduleFeed() {
-      if (!scheduleFeed) return;
+      if (!scheduleFeed || !scheduleStatus || !scheduleRefresh || scheduleRefresh.disabled) return;
+      scheduleRefresh.disabled = true;
       try {
-        const data = await fetchPublicData('/api/content/schedule');
+        const data = await fetchPublicData('/api/content/schedule?live=1');
         if (!Array.isArray(data.schedule)) throw new Error('Invalid schedule');
         const items = data.schedule;
 
         if (items.length === 0) {
           scheduleFeed.innerHTML = '<div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">No schedule items published yet.</div>';
+          hasConfirmedSchedule = true;
+          scheduleStatus.hidden = true;
           return;
         }
 
@@ -529,8 +539,16 @@ import Layout from '../layouts/Layout.astro';
             </div>
           `;
         }).join('');
-      } catch (e) {
-        scheduleFeed.innerHTML = '<div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">View the complete 24H schedule on the <a href="/schedule/" style="color: #FF5500; font-weight: 700;">Schedule Page</a>.</div>';
+        hasConfirmedSchedule = true;
+        scheduleStatus.hidden = true;
+      } catch {
+        if (!hasConfirmedSchedule) scheduleFeed.replaceChildren();
+        scheduleStatus.textContent = hasConfirmedSchedule
+          ? 'Showing the last confirmed schedule.'
+          : 'Live schedule is temporarily unavailable.';
+        scheduleStatus.hidden = false;
+      } finally {
+        scheduleRefresh.disabled = false;
       }
     }
 
@@ -621,6 +639,8 @@ import Layout from '../layouts/Layout.astro';
         if (status) status.textContent = 'Could not copy the link. Copy the page address from your browser.';
       }
     });
+
+    scheduleRefresh?.addEventListener('click', loadScheduleFeed);
 
     // Retry / Refresh Stream Button
     retryBtn?.addEventListener('click', () => {

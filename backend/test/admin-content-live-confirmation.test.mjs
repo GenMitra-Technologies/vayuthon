@@ -64,3 +64,12 @@ test('no affected live row does not confirm a deletion', async () => {
   assert.equal(await empty.deleteRule('fixture-missing'), false);
   assert.equal(await empty.deletePrize('fixture-missing'), false);
 });
+
+test('live timetable can require a verified public schedule without breaking offline fallback', async () => {
+  const failing = fixture();
+  await assert.rejects(failing.getSchedule('2026', false, { strict: true }), /Unable to load the schedule/);
+  const ready = fixture({ error: null, list: [] });
+  assert.deepEqual(await ready.getSchedule('2026', false, { strict: true }), []);
+  const local = new EventContentService({ assertCanExecute() {}, isLive: false, client: null }, {});
+  assert.deepEqual(await local.getSchedule('2026', false, { strict: true }), await local.getSchedule('2026', false));
+});
