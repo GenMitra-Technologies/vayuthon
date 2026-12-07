@@ -61,6 +61,7 @@ import '../styles/global.css';
           </form>
 
           <p id="message" class="project-feedback-message" role="status" aria-live="polite"></p>
+          <button id="retry-project" class="project-feedback-retry" type="button" hidden>Retry loading project</button>
         </section>
 
         <p class="project-feedback-footer">VAYUTHON 2026 <span>•</span> Builder feedback</p>
@@ -137,6 +138,7 @@ import '../styles/global.css';
   }
   .project-feedback-submit-row button:hover { transform: translateY(-1px); box-shadow: 4px 4px 0 #0B0F19; }
   .project-feedback-submit-row button:disabled { opacity: .65; cursor: wait; transform: none; }
+  .project-feedback-retry { margin-top: 12px; min-height: 44px; padding: 8px 14px; border: 1px solid #0B0F19; border-radius: 8px; background: #FFF; font: inherit; font-weight: 700; cursor: pointer; }
   .project-feedback-message { margin: 0; color: #334155; font-size: 13px; line-height: 1.5; }
   .project-feedback-footer { margin: 22px 2px 0; color: #475569; font: 700 9px 'JetBrains Mono', monospace; letter-spacing: .04em; text-transform: uppercase; }
   .project-feedback-footer span { padding: 0 5px; color: #9A3412; }
@@ -154,37 +156,61 @@ import '../styles/global.css';
   import { resolveApiBase } from '../utils/api-base';
   const api = resolveApiBase();
   const token = new URLSearchParams(location.search).get('team');
-  const title = document.querySelector<HTMLElement>('#title');
-  const project = document.querySelector<HTMLElement>('#project');
-  const form = document.querySelector<HTMLFormElement>('#form');
-  const message = document.querySelector<HTMLElement>('#message');
-  const submitButton = document.querySelector<HTMLButtonElement>('#submit-feedback');
+  const title = document.querySelector<HTMLElement>('#title')!;
+  const project = document.querySelector<HTMLElement>('#project')!;
+  const form = document.querySelector<HTMLFormElement>('#form')!;
+  const message = document.querySelector<HTMLElement>('#message')!;
+  const submitButton = document.querySelector<HTMLButtonElement>('#submit-feedback')!;
+  const retryButton = document.querySelector<HTMLButtonElement>('#retry-project')!;
 
   if (!token) {
-    title!.textContent = 'Invalid feedback link';
-    message!.textContent = 'This feedback link is missing its team token.';
+    title.textContent = 'Invalid feedback link';
+    message.textContent = 'This feedback link is missing its team token.';
   } else {
-    fetch(`${api}/api/feedback/${encodeURIComponent(token)}`)
-      .then(async (response) => ({ response, data: await response.json() }))
-      .then(({ response, data }) => {
-        if (!response.ok) throw new Error(data.error || 'This feedback link is no longer available.');
-        title!.textContent = data.project?.teamName || 'Project feedback';
-        project!.textContent = [data.project?.problemStatement, data.project?.medium].filter(Boolean).join(' · ');
-        form!.style.display = 'grid';
-      })
-      .catch((error) => {
-        title!.textContent = 'Feedback unavailable';
-        message!.textContent = error.message || 'Please try again later.';
-      });
+    const endpoint = `${api}/api/feedback/${encodeURIComponent(token)}`;
+    let projectReady = false;
+    let submitting = false;
 
-    form!.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const values = new FormData(form!);
-      submitButton!.disabled = true;
-      submitButton!.textContent = 'Sending…';
-      message!.textContent = '';
+    async function loadProject() {
+      title.textContent = 'Loading project…';
+      message.textContent = '';
+      retryButton.hidden = true;
       try {
-        const response = await fetch(`${api}/api/feedback/${encodeURIComponent(token)}`, {
+        const response = await fetch(endpoint);
+        const data = await response.json();
+        if ((response.status === 403 || response.status === 404) && data?.success === false) {
+          title.textContent = response.status === 404 ? 'Project not found' : 'Project feedback is not open';
+          message.textContent = 'This feedback link is not available right now.';
+          return;
+        }
+        if (!response.ok || data?.success !== true ||
+            typeof data.project?.teamName !== 'string' || !data.project.teamName.trim()) {
+          throw new Error('Incomplete project response');
+        }
+        title.textContent = data.project.teamName;
+        project.textContent = [data.project.problemStatement, data.project.medium].filter(Boolean).join(' · ');
+        projectReady = true;
+        form.style.display = 'grid';
+      } catch {
+        title.textContent = 'Feedback unavailable';
+        message.textContent = 'The project could not be loaded. Please retry.';
+        retryButton.hidden = false;
+      }
+    }
+
+    retryButton.addEventListener('click', loadProject);
+    void loadProject();
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!projectReady || submitting) return;
+      const values = new FormData(form);
+      submitting = true;
+      submitButton.disabled = true;
+      submitButton.textContent = 'Sending…';
+      message.textContent = '';
+      try {
+        const response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -195,14 +221,20 @@ import '../styles/global.css';
           }),
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Unable to submit feedback. Please try again.');
-        message!.textContent = data.message || 'Thank you for your feedback.';
-        form!.reset();
-      } catch (error: any) {
-        message!.textContent = error.message || 'Network error. Please check your connection and try again.';
+        if ([400, 403, 404].includes(response.status) && data?.success === false && typeof data.error === 'string') {
+          message.textContent = data.error;
+          return;
+        }
+        if (!response.ok || data?.success !== true) throw new Error('Submission not confirmed');
+        message.textContent = typeof data.message === 'string' ? data.message : 'Thank you for your feedback.';
+        const current = new FormData(form);
+        if ([...values.entries()].every(([name, value]) => current.get(name) === value)) form.reset();
+      } catch {
+        message.textContent = 'Could not confirm that your feedback was sent. Your draft is still here.';
       } finally {
-        submitButton!.disabled = false;
-        submitButton!.textContent = 'Send feedback →';
+        submitting = false;
+        submitButton.disabled = false;
+        submitButton.textContent = 'Send feedback →';
       }
     });
   }
