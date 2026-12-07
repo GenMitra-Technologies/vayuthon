@@ -21,7 +21,7 @@ export class EventContentService {
   // ==========================================================================
   // SCHEDULE ITEMS MANAGEMENT
   // ==========================================================================
-  async getSchedule(editionSlug: string, all = false) {
+  async getSchedule(editionSlug: string, all = false, { strict = false } = {}) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
       try {
@@ -42,7 +42,7 @@ export class EventContentService {
       } catch (err: any) {
         console.warn('[DatabaseService] Schedule fallback error:', err.message);
       }
-      if (all) throw new Error('Unable to load the schedule.');
+      if (all || strict) throw new Error('Unable to load the schedule.');
     }
     return (mockStorage.scheduleItems as any[])
       .filter((item) => item.edition_slug === editionSlug && (all || item.is_active))

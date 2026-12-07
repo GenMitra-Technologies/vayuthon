@@ -90,8 +90,14 @@ contentRouter.get('/network-config', requireAuth(), async (c) => {
 contentRouter.get('/schedule', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
-  const items = await db.getSchedule(editionSlug, false);
-  return c.json({ success: true, schedule: items });
+  const strict = c.req.query('live') === '1';
+  if (strict) c.header('Cache-Control', 'no-store');
+  try {
+    const items = await db.getSchedule(editionSlug, false, { strict });
+    return c.json({ success: true, schedule: items });
+  } catch {
+    return c.json({ success: false, error: 'Live schedule is temporarily unavailable.' }, 503);
+  }
 });
 
 /**
