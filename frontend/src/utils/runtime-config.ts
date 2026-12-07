@@ -452,6 +452,7 @@ export function applyConfigToDOM(
   const plansUnavailable = cfg.status && !registrationWindowOpen ? 'Registration Closed'
     : capacityFull ? 'Registration Full' : null;
   targetDoc.querySelectorAll<HTMLAnchorElement>('[data-registration-plan-link]').forEach((link) => {
+    if (!link.dataset || typeof link.hasAttribute !== 'function') return;
     const disabledLabel = plansUnavailable
       || (link.dataset.registrationPlanLink === 'team_pass_meals' && mealsPlanSoldOut ? 'Sold out' : null);
     if (disabledLabel) {
