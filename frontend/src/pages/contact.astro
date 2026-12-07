@@ -120,10 +120,10 @@ const contactStructuredData = {
         <div class="neo-card">
           <div style="margin-bottom: 20px;">
             <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 900; margin: 0 0 4px;">
-              Send a Direct Message
+              Email the Helpdesk
             </h2>
             <p style="font-size: 13px; color: var(--text-muted); margin: 0;">
-              Leave a message and our organizing committee will reach back via phone or email.
+              Prepare a message, then send it from your email app or webmail.
             </p>
           </div>
 
@@ -159,13 +159,17 @@ const contactStructuredData = {
             </div>
 
             <button type="submit" class="btn-builder-orange" style="justify-content: center; font-size: 14px; padding: 12px;">
-              Dispatch Message
+              Open email draft
             </button>
           </form>
 
-          <div id="contactSuccessMsg" role="status" aria-live="polite" style="display: none; padding: 14px; margin-top: 14px; background: #ECFDF5; border: 1.5px solid #059669; border-radius: 8px; color: #065F46; font-size: 13px; text-align: center;">
-            Your email app should open with a message addressed to the VAYUTHON helpdesk. Send the draft there to contact us.
-          </div>
+          <section id="contactDraftHelp" aria-label="Email draft" hidden style="padding: 14px; margin-top: 14px; background: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 8px; font-size: 13px;">
+            <p style="margin: 0 0 10px;">Nothing has been sent yet. Send the draft from your email app. If it didn’t open, copy the draft into webmail.</p>
+            <label for="contactDraftText" style="display: block; margin-bottom: 5px; font-weight: 700;">Draft to copy</label>
+            <textarea id="contactDraftText" readonly rows="5" style="width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #64748B; border-radius: 6px;"></textarea>
+            <button id="copyContactDraft" type="button" class="btn-builder-white" style="padding: 8px 14px; margin-top: 6px;">Copy email draft</button>
+            <p id="contactDraftStatus" role="status" style="margin: 6px 0 0;"></p>
+          </section>
         </div>
 
         <!-- Campus Address & Community Card -->
@@ -215,7 +219,9 @@ const contactStructuredData = {
 
   <script>
     const cForm = document.getElementById('contactDirectForm') as HTMLFormElement | null;
-    const cMsg = document.getElementById('contactSuccessMsg');
+    const draftHelp = document.getElementById('contactDraftHelp');
+    const draftText = document.querySelector<HTMLTextAreaElement>('#contactDraftText');
+    const draftStatus = document.getElementById('contactDraftStatus');
     const phoneInput = document.getElementById('contactPhoneInput') as HTMLInputElement | null;
 
     phoneInput?.addEventListener('input', (e) => {
@@ -227,6 +233,18 @@ const contactStructuredData = {
         digits = digits.slice(1);
       }
       target.value = digits.slice(0, 10);
+    });
+
+    document.getElementById('copyContactDraft')?.addEventListener('click', async () => {
+      if (!draftText || !draftStatus) return;
+      try {
+        await navigator.clipboard.writeText(draftText.value);
+        draftStatus.textContent = 'Draft copied.';
+      } catch {
+        draftText.focus();
+        draftText.select();
+        draftStatus.textContent = 'Copy the selected draft and paste it into your email.';
+      }
     });
 
     cForm?.addEventListener('submit', (e) => {
@@ -245,8 +263,11 @@ const contactStructuredData = {
         '',
         String(values.get('message') || '').trim(),
       ].join('\n');
-      window.location.href = `mailto:vayuthon@genmitra.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      if (cMsg) cMsg.style.display = 'block';
+      const recipient = 'vayuthon@genmitra.com';
+      if (draftText) draftText.value = `To: ${recipient}\nSubject: ${subject}\n\n${body}`;
+      if (draftStatus) draftStatus.textContent = '';
+      if (draftHelp) draftHelp.hidden = false;
+      window.location.href = `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     });
   </script>
 </Layout>
