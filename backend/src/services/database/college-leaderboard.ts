@@ -145,6 +145,30 @@ export class CollegeLeaderboardService {
     return updated;
   }
 
+  private async getLeaderboardParticipants() {
+    const client = this.connection.client;
+    if (!this.connection.isLive || !client) return mockStorage.participants as any[];
+    const participants: any[] = [];
+    let cursor: string | undefined;
+    while (true) {
+      let query = client.from('participants')
+        .select('id,email,confirmation_status,college_id,college,verification_status,verified_at,created_at,theme,referral_code,idea_submitted,idea_submitted_at,attendance_confirmed,participant_status,age_category,edition_slug')
+        .eq('edition_slug', '2026')
+        .order('id', { ascending: true });
+      if (cursor !== undefined) query = query.gt('id', cursor);
+      const { data, error } = await query.limit(250);
+      if (error || !Array.isArray(data)) throw new Error('Unable to load college leaderboard participants.');
+      if (!data.length) return participants;
+      for (const row of data) {
+        if (!row || typeof row.id !== 'string' || !row.id || (cursor !== undefined && row.id <= cursor)) {
+          throw new Error('Unable to load college leaderboard participants.');
+        }
+        cursor = row.id;
+        participants.push(row);
+      }
+    }
+  }
+
   async getLeaderboardRankings(params: {
     scope?: string;
     themeSlug?: string;
@@ -164,18 +188,7 @@ export class CollegeLeaderboardService {
     const colleges = (await this.db.getColleges('', 'approved', true)) as CollegeRecord[];
 
     // Load participants
-    let participants: any[] = [];
-    if (this.connection.isLive && this.connection.client) {
-      const { data, error } = await this.connection.client
-        .from('participants')
-        .select('id,email,confirmation_status,college_id,college,verification_status,verified_at,created_at,theme,referral_code,idea_submitted,idea_submitted_at,attendance_confirmed,participant_status,age_category,edition_slug')
-        .eq('edition_slug', '2026');
-      if (error) throw new Error(`Failed to load participants: ${error.message}`);
-      participants = data || [];
-    } else {
-      participants = mockStorage.participants as any[];
-    }
-    participants = await this.db.collegeEligibleParticipants(participants);
+    const participants = await this.db.collegeEligibleParticipants(await this.getLeaderboardParticipants());
 
 
     // Load snapshots for rank delta calculation
@@ -269,17 +282,7 @@ export class CollegeLeaderboardService {
     const config = await this.db.getLeaderboardConfig();
     const allColleges = (await this.db.getColleges('', 'approved', true)) as CollegeRecord[];
 
-    let participants: any[] = [];
-    if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client
-        .from('participants')
-        .select('id,email,confirmation_status,college_id,college,verification_status,verified_at,created_at,theme,referral_code,idea_submitted,idea_submitted_at,attendance_confirmed,participant_status,age_category,edition_slug')
-        .eq('edition_slug', '2026');
-      participants = data || [];
-    } else {
-      participants = mockStorage.participants as any[];
-    }
-    participants = await this.db.collegeEligibleParticipants(participants);
+    const participants = await this.db.collegeEligibleParticipants(await this.getLeaderboardParticipants());
 
 
     const details = LeaderboardEngine.getCollegeDetails({
@@ -297,18 +300,7 @@ export class CollegeLeaderboardService {
     const config = await this.db.getLeaderboardConfig();
     const colleges = (await this.db.getColleges('', 'approved', true)) as CollegeRecord[];
 
-    let participants: any[] = [];
-    if (this.connection.isLive && this.connection.client) {
-      const { data, error } = await this.connection.client
-        .from('participants')
-        .select('*')
-        .eq('edition_slug', '2026');
-      if (error || !Array.isArray(data)) throw new Error('Unable to load college leaderboard participants.');
-      participants = data;
-    } else {
-      participants = mockStorage.participants as any[];
-    }
-    participants = await this.db.collegeEligibleParticipants(participants);
+    const participants = await this.db.collegeEligibleParticipants(await this.getLeaderboardParticipants());
 
 
     const scopes = ['overall', 'large', 'small', 'per_capita', 'rising'];
