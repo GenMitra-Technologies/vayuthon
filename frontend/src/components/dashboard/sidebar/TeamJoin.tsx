@@ -1,3 +1,4 @@
+import { normalizeTeamInviteCode, teamInviteCodeError } from '../../../utils/team-invite-code';
 import AffiliationFields from '../../registration/AffiliationFields';
 import type { ParticipantStatus } from '../../../../../shared/participant-affiliation';
 import { useEffect, useRef, useState } from "react";
@@ -226,7 +227,7 @@ export default function TeamJoin({
             ? canManage
               ? "Share the code with a teammate, then approve their request below."
               : "Share this code with a friend. Your captain approves every join request."
-            : "Preview the team and ask its captain to approve your membership. Your account email will be used."}
+            : "Use the invite code shared by the captain, not the Squad ID. Your account email will be used."}
         </p>
         </span><span aria-hidden="true">＋</span>
       </summary>
@@ -424,8 +425,15 @@ export default function TeamJoin({
             </p>
           )}
           <form
+            noValidate
+            data-form-validation="custom"
             onSubmit={(e) => {
               e.preventDefault();
+              const invalidCode = teamInviteCodeError(code);
+              if (invalidCode) {
+                setError(invalidCode);
+                return;
+              }
               run(async () => {
                 setPreview(null);
                 const result = await command("preview", { code });
@@ -444,12 +452,11 @@ export default function TeamJoin({
               <input
                 value={code}
                 onChange={(e) => {
-                  setCode(e.target.value.toUpperCase().replace(/\s/g, ""));
+                  setCode(normalizeTeamInviteCode(e.target.value));
                   setPreview(null);
+                  setError("");
                 }}
                 required
-                minLength={16}
-                maxLength={16}
                 autoComplete="off"
                 style={{
                   ...fieldStyle,

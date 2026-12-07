@@ -1644,3 +1644,33 @@ test('award coverage and calculation outages are not shown as verified success',
   await expect(page.getByText(/Auto awards calculated!/)).toBeVisible();
   await expect(page.getByText('Unable to verify all award participants.', { exact: true })).toHaveCount(0);
 });
+
+test('squad ID shows invite-code guidance without sending a team preview', async ({ page }) => {
+  const account = { id: 'new-participant', email: 'new@example.test', fullName: 'New Participant', role: 'participant', profileComplete: true };
+  const previews = [];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: account } });
+    if (url.pathname === '/api/squad/overview') return route.fulfill({ json: { success: true, team: null } });
+    if (url.pathname === '/api/team-join') {
+      const input = route.request().postDataJSON();
+      if (input.action === 'preview') {
+        previews.push(input.code);
+        return route.fulfill({ json: { success: true, teamName: 'Fixture Squad', captainName: 'Fixture Captain' } });
+      }
+      return route.fulfill({ json: { success: true, request: null } });
+    }
+    return route.fulfill({ json: { success: true } });
+  }, account);
+  await page.goto(`${origin}/dashboard/?action=join#squad`);
+  const code = page.getByRole('textbox', { name: 'Team code', exact: true });
+  const preview = page.getByRole('button', { name: 'Preview team' });
+  await code.fill('VAYU26-SQ-0042');
+  await preview.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'That is a Squad ID, not an invite code.' })).toBeVisible();
+  expect(previews).toEqual([]);
+
+  await code.fill(' a1234567890abcde ');
+  await preview.click();
+  await expect(page.getByText('Fixture Squad', { exact: true })).toBeVisible();
+  expect(previews).toEqual(['A1234567890ABCDE']);
+});

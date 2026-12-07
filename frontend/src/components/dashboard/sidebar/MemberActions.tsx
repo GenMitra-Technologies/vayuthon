@@ -1,3 +1,4 @@
+import { normalizeTeamInviteCode, teamInviteCodeError } from '../../../utils/team-invite-code';
 import ActionDialog from '../ActionDialog';
 import ConfirmActionDialog from '../ConfirmActionDialog';
 import { useEffect, useRef, useState } from "react";
@@ -157,14 +158,21 @@ export default function MemberActions({
       {transferOpen && (
         <ActionDialog
           title={`Move ${member.name} to another team`}
-          description={`Enter the other team’s code. ${member.name} stays in your team until they agree and the destination captain approves.`}
+          description={`Use the destination captain’s invite code, not the Squad ID. ${member.name} stays in your team until they agree and the destination captain approves.`}
           maxWidth="460px"
           busy={busy}
           onClose={() => { setTransferOpen(false); setError(''); }}
         >
           <form className="dashboard-form"
+            noValidate
+            data-form-validation="custom"
             onSubmit={(e) => {
               e.preventDefault();
+              const invalidCode = teamInviteCodeError(code);
+              if (invalidCode) {
+                setError(invalidCode);
+                return;
+              }
               perform(
                 "transfer_member",
                 { code },
@@ -176,16 +184,15 @@ export default function MemberActions({
               Destination team code
               <input
                 required
-                minLength={16}
-                maxLength={16}
                 autoComplete="off"
                 data-dialog-initial-focus
                 className="dashboard-control"
                 disabled={busy}
                 value={code}
-                onChange={(e) =>
-                  setCode(e.target.value.toUpperCase().replace(/\s/g, ""))
-                }
+                onChange={(e) => {
+                  setCode(normalizeTeamInviteCode(e.target.value));
+                  setError("");
+                }}
               />
             </label>
             {error && (
