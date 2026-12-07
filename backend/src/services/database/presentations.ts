@@ -237,19 +237,10 @@ export class PresentationsService {
     let allTeams: any[] = [];
 
     if (this.connection.isLive && this.connection.client) {
-      const { data: rankData, error: rankError } = await this.connection.client
-        .from('squad_presentation_rankings')
-        .select('presenting_team_id, scores, total_score')
-        .eq('edition_slug', editionSlug);
-      if (rankError || !Array.isArray(rankData)) throw new Error("Unable to load published ballots.");
-      allRankings = rankData;
-
-      const { data: teamData, error: teamError } = await this.connection.client
-        .from('teams')
-        .select('id, team_name, problem_statement_title, solution_medium')
-        .eq('edition_slug', editionSlug);
-      if (teamError || !Array.isArray(teamData)) throw new Error("Unable to load teams for published scores.");
-      allTeams = teamData;
+      allRankings = await this.readPublishedInputs('squad_presentation_rankings',
+        'id, presenting_team_id, scores, total_score', editionSlug, 'published ballots');
+      allTeams = await this.readPublishedInputs('teams',
+        'id, team_name, problem_statement_title, solution_medium', editionSlug, 'teams for published scores');
     } else {
       allRankings = (mockStorage.presentationRankings as any[]).filter((r) => r.edition_slug === editionSlug);
       allTeams = mockStorage.teams.filter((t: any) => t.edition_slug === editionSlug);
@@ -304,6 +295,39 @@ export class PresentationsService {
     }));
 
     return { published: true, results: rankedResults };
+  }
+
+  private async readPublishedInputs(
+    table: 'teams' | 'squad_presentation_rankings',
+    columns: string,
+    editionSlug: string,
+    description: string,
+  ): Promise<any[]> {
+    const client = this.connection.client;
+    if (!client) throw new Error(`Unable to load ${description}.`);
+    const { data, count, error } = await client.from(table).select(columns, { count: 'exact' })
+      .eq('edition_slug', editionSlug);
+    if (error || !Array.isArray(data) || count === null || !Number.isSafeInteger(count) || count < data.length) {
+      throw new Error(`Unable to load ${description}.`);
+    }
+
+    const ids = new Set<string>();
+    for (const result of data) {
+      const row = result as unknown as { id?: unknown };
+      if (!row || typeof row.id !== 'string' || !row.id || ids.has(row.id)) {
+        throw new Error(`Unable to load ${description}.`);
+      }
+      ids.add(row.id);
+    }
+    if (count === data.length) return data;
+
+    const complete = await this.readPresentationPages(table, columns, { edition_slug: editionSlug }, description);
+    const byId = new Map(complete.map(row => [row.id, row]));
+    if (complete.length !== count || [...ids].some(id => !byId.has(id))) {
+      throw new Error(`Unable to load ${description}.`);
+    }
+    // Keep observed legacy ordering for published ties; append only rows not seen before.
+    return [...[...ids].map(id => byId.get(id)), ...complete.filter(row => !ids.has(row.id))];
   }
 
   private async readPresentationPages(
