@@ -1,5 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 type Tier = 'title' | 'platinum' | 'diamond' | 'gold' | 'silver' | 'associate' | 'partner' | 'technology' | 'prize' | 'hardware' | 'knowledge' | 'community';
 
@@ -81,21 +81,91 @@ const publicationStatus = (sponsor: SponsorItem) => {
   return 'Live on Site';
 };
 
+function useSponsorRead<T>(apiBase: string, auth: string | null, path: string, parse: (body: any) => T | undefined) {
+  const [value, setValue] = useState<T>();
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const active = useRef<AbortController | null>(null);
+  const reload = useCallback(async () => {
+    if (active.current) return;
+    const request = new AbortController();
+    active.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
+    setState('loading');
+    try {
+      const response = await fetch(`${apiBase}${path}`, {
+        headers: { Authorization: `Bearer ${auth}` },
+        cache: 'no-store', signal: request.signal,
+      });
+      const data = await response.json();
+      const next = response.ok && data?.success === true ? parse(data) : undefined;
+      if (next === undefined) throw new Error('Unavailable');
+      if (active.current === request) {
+        setValue(next);
+        setState('ready');
+      }
+    } catch {
+      if (active.current === request) setState('error');
+    } finally {
+      clearTimeout(timeout);
+      if (active.current === request) active.current = null;
+    }
+  }, [apiBase, auth, path, parse]);
+  useEffect(() => {
+    setValue(undefined);
+    void reload();
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [reload]);
+  return { value, setValue, state, reload };
+}
+
+const parseSponsors = (data: any): SponsorItem[] | undefined =>
+  Array.isArray(data.sponsors) && data.sponsors.every((row: any) => row &&
+    typeof row.id === 'string' && typeof row.name === 'string' && typeof row.tier === 'string')
+    ? data.sponsors : undefined;
+
+const parseInquiries = (data: any): SponsorInquiry[] | undefined =>
+  Array.isArray(data.inquiries) && data.inquiries.every((row: any) => row &&
+    typeof row.id === 'string' && typeof row.name === 'string' && typeof row.email === 'string' &&
+    typeof row.message === 'string' && typeof row.created_at === 'string' &&
+    [row.organization, row.phone, row.sponsorship_tier].every(field => field == null || typeof field === 'string'))
+    ? data.inquiries : undefined;
+
+const parseCategories = (data: any): boolean | undefined => {
+  const value = data.config?.show_partnership_categories_with_sponsors;
+  return typeof value === 'boolean' ? value : undefined;
+};
+
 export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string; token?: string | null }) {
-  const [sponsors, setSponsors] = useState<SponsorItem[]>([]);
-  const [inquiries, setInquiries] = useState<SponsorInquiry[]>([]);
   const [form, setForm] = useState<SponsorForm>(blank());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const deletePending = useRef(false);
   const [deleting, setDeleting] = useState(false);
-  const [showCategories, setShowCategories] = useState(false);
+  const categoryWrite = useRef<AbortController | null>(null);
+  const [savingCategories, setSavingCategories] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [exportingTalent, setExportingTalent] = useState(false);
 
   const auth = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
+  const sponsorRead = useSponsorRead(apiBase, auth, '/api/admin/sponsors', parseSponsors);
+  const inquiryRead = useSponsorRead(apiBase, auth, '/api/admin/sponsor-inquiries', parseInquiries);
+  const categoryRead = useSponsorRead(apiBase, auth, '/api/admin/config', parseCategories);
+  const sponsors = sponsorRead.value ?? [];
+  const inquiries = inquiryRead.value ?? [];
+  const sponsorsReady = sponsorRead.state === 'ready';
+
+  useEffect(() => {
+    setSavingCategories(false);
+    return () => {
+      categoryWrite.current?.abort();
+      categoryWrite.current = null;
+    };
+  }, [apiBase, auth]);
+
 
   const input: React.CSSProperties = {
     width: '100%',
@@ -115,37 +185,6 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
     fontWeight: 700,
     color: '#475569',
   };
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const [sponsorsResponse, configResponse, inquiriesResponse] = await Promise.all([
-        fetch(`${apiBase}/api/admin/sponsors`, { headers: { Authorization: `Bearer ${auth}` } }),
-        fetch(`${apiBase}/api/admin/config`, { headers: { Authorization: `Bearer ${auth}` } }),
-        fetch(`${apiBase}/api/admin/sponsor-inquiries`, { headers: { Authorization: `Bearer ${auth}` } }),
-      ]);
-      const sponsorData = await sponsorsResponse.json();
-      if (!sponsorsResponse.ok || !sponsorData.success) throw new Error(sponsorData.error || 'Unable to load sponsors.');
-
-      const inquiryData = await inquiriesResponse.json();
-      if (!inquiriesResponse.ok || !inquiryData.success) throw new Error(inquiryData.error || 'Unable to load sponsorship inquiries.');
-
-      setSponsors(sponsorData.sponsors || []);
-      setInquiries(inquiryData.inquiries || []);
-
-      if (configResponse.ok) {
-        setShowCategories(Boolean((await configResponse.json()).config?.show_partnership_categories_with_sponsors));
-      }
-    } catch (error: any) {
-      setMessage({ type: 'error', text: error.message || 'Unable to load sponsors.' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    load();
-  }, [apiBase, token]);
 
   const change = (key: keyof SponsorForm, value: any) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -170,6 +209,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
 
   const submit = async (event: React.SubmitEvent) => {
     event.preventDefault();
+    if (!sponsorsReady || saving) return;
     setSaving(true);
     setMessage(null);
     try {
@@ -191,7 +231,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to save sponsor.');
-      setSponsors((current) => (editingId ? current.map((s) => (s.id === editingId ? data.sponsor : s)) : [...current, data.sponsor]));
+      sponsorRead.setValue(current => editingId ? (current ?? []).map(s => s.id === editingId ? data.sponsor : s) : [...(current ?? []), data.sponsor]);
       setMessage({ type: 'success', text: `Sponsor saved (${publicationStatus(data.sponsor)}).` });
       reset();
     } catch (error: any) {
@@ -202,6 +242,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
   };
 
   const update = async (sponsor: SponsorItem, changes: Record<string, unknown>) => {
+    if (!sponsorsReady) return;
     try {
       const response = await fetch(`${apiBase}/api/admin/sponsors/${sponsor.id}`, {
         method: 'PUT',
@@ -213,7 +254,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to update sponsor.');
-      setSponsors((current) => current.map((item) => (item.id === sponsor.id ? data.sponsor : item)));
+      sponsorRead.setValue(current => (current ?? []).map(item => item.id === sponsor.id ? data.sponsor : item));
       setMessage({ type: 'success', text: 'Sponsor status updated successfully.' });
     } catch (error: any) {
       setMessage({ type: 'error', text: error.message || 'Unable to update sponsor.' });
@@ -221,7 +262,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
   };
 
   const remove = async (id: string) => {
-    if (deletePending.current || !confirm('Remove this sponsor record permanently?')) return;
+    if (!sponsorsReady || deletePending.current || !confirm('Remove this sponsor record permanently?')) return;
     deletePending.current = true;
     setDeleting(true);
     setMessage(null);
@@ -235,7 +276,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
       });
       const data = await response.json();
       if (!response.ok || data?.success !== true) throw new Error('Removal not confirmed');
-      setSponsors((current) => current.filter((item) => item.id !== id));
+      sponsorRead.setValue(current => (current ?? []).filter(item => item.id !== id));
       setMessage({ type: 'success', text: 'Sponsor removed.' });
     } catch {
       setMessage({ type: 'error', text: 'Couldn’t confirm sponsor removal. Reload the list before trying again.' });
@@ -247,21 +288,34 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
   };
 
   const setCategories = async (enabled: boolean) => {
+    if (categoryRead.state !== 'ready' || categoryRead.value === undefined || categoryWrite.current) return;
+    const request = new AbortController();
+    categoryWrite.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
+    setSavingCategories(true);
+    setMessage(null);
     try {
       const response = await fetch(`${apiBase}/api/admin/config`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${auth}`,
-        },
+        method: 'PATCH', signal: request.signal,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
         body: JSON.stringify({ show_partnership_categories_with_sponsors: enabled }),
       });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to update setting.');
-      setShowCategories(enabled);
+      if (categoryWrite.current !== request) return;
+      if (!response.ok || data?.success !== true || parseCategories(data) !== enabled) throw new Error('Unconfirmed setting');
+      categoryRead.setValue(enabled);
       setMessage({ type: 'success', text: 'Partnership categories display preference saved.' });
-    } catch (error: any) {
-      setMessage({ type: 'error', text: error.message || 'Unable to update setting.' });
+    } catch {
+      if (categoryWrite.current === request) {
+        setMessage({ type: 'error', text: 'Couldn’t confirm the partnership display preference. Checking the saved setting.' });
+        void categoryRead.reload();
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (categoryWrite.current === request) {
+        categoryWrite.current = null;
+        setSavingCategories(false);
+      }
     }
   };
 
@@ -313,6 +367,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
           <button
             type="button"
             className="btn-builder-orange"
+            disabled={!sponsorsReady}
             onClick={() => {
               reset();
               setOpen(true);
@@ -325,6 +380,13 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
       </div>
 
       {/* Option toggle */}
+      {categoryRead.state === 'loading' ? <p role="status">Loading partnership display preference…</p> :
+        categoryRead.state === 'error' ? (
+          <div role="alert">
+            <p>Couldn’t load the partnership display preference.</p>
+            <button type="button" className="btn-builder-white" onClick={() => void categoryRead.reload()}>Retry display preference</button>
+          </div>
+        ) : (
       <label
         style={{
           ...field,
@@ -339,7 +401,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
           marginBottom: 16,
         }}
       >
-        <input type="checkbox" checked={showCategories} onChange={(event) => setCategories(event.target.checked)} />
+        <input type="checkbox" checked={categoryRead.value === true} disabled={savingCategories} onChange={(event) => setCategories(event.target.checked)} />
         <span>
           <strong style={{ color: '#0B0F19' }}>Keep partnership opportunity cards with confirmed sponsors</strong>
           <br />
@@ -348,6 +410,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
           </span>
         </span>
       </label>
+      )}
 
       {/* Add / Edit Form Modal */}
       {open && (
@@ -474,7 +537,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
             <button type="button" className="btn-builder-white" onClick={reset}>
               Cancel
             </button>
-            <button type="submit" className="btn-builder-orange" disabled={saving} style={{ border: 0, cursor: saving ? 'wait' : 'pointer' }}>
+            <button type="submit" className="btn-builder-orange" disabled={saving || !sponsorsReady} style={{ border: 0, cursor: saving ? 'wait' : 'pointer' }}>
               {saving ? 'Saving…' : editingId ? 'Save Sponsor' : 'Save & Publish'}
             </button>
           </div>
@@ -482,10 +545,14 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
       )}
 
       {/* Sponsor Records List */}
-      {loading ? (
+      {sponsorRead.state === 'loading' ? (
         <DashboardLoader>Loading sponsor records…</DashboardLoader>
+      ) : sponsorRead.state === 'error' ? (
+        <div role="alert">
+          <p>Couldn’t load sponsor records.</p>
+          <button type="button" className="btn-builder-white" onClick={() => void sponsorRead.reload()}>Retry sponsor records</button>
+        </div>
       ) : (
-        <>
           <div className="dashboard-list-stack">
             {sponsors.length === 0 ? (
               <p className="dashboard-empty">No sponsor records. Add a sponsor when an organization is ready for review.</p>
@@ -548,13 +615,20 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
               })
             )}
           </div>
+      )}
 
           <section className="dashboard-panel" style={{ marginTop: 22, padding: 18 }}>
             <div className="dashboard-eyebrow">// SPONSORSHIP INQUIRIES</div>
-            <h2 className="dashboard-panel-title">Incoming leads ({inquiries.length})</h2>
+            <h2 className="dashboard-panel-title">Incoming leads{inquiryRead.state === 'ready' ? ` (${inquiries.length})` : ''}</h2>
             <p className="dashboard-panel-copy">Submitted sponsorship requests are visible only to administrators.</p>
             <div className="dashboard-list-stack" style={{ marginTop: 14 }}>
-              {inquiries.length === 0 ? (
+              {inquiryRead.state === 'loading' ? <DashboardLoader>Loading sponsorship inquiries…</DashboardLoader> :
+                inquiryRead.state === 'error' ? (
+                  <div role="alert">
+                    <p>Couldn’t load sponsorship inquiries.</p>
+                    <button type="button" className="btn-builder-white" onClick={() => void inquiryRead.reload()}>Retry sponsorship inquiries</button>
+                  </div>
+                ) : inquiries.length === 0 ? (
                 <p className="dashboard-empty">No sponsorship inquiries yet.</p>
               ) : (
                 inquiries.map((inquiry) => (
@@ -580,8 +654,6 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
               )}
             </div>
           </section>
-        </>
-      )}
     </div>
   );
 }
