@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-export default function LoginEmailChange({ apiBase, token }: { apiBase: string; token: string }) {
+export default function LoginEmailChange({ apiBase, token, onComplete }: { apiBase: string; token: string; onComplete?: () => void }) {
   const [newEmail, setNewEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -9,9 +9,7 @@ export default function LoginEmailChange({ apiBase, token }: { apiBase: string; 
   const saving = useRef(false);
 
   return (
-    <details className="profile-section">
-      <summary>Change login email</summary>
-      <form className="dashboard-form" onSubmit={async event => {
+    <form className="dashboard-form" style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '20px', margin: 0, overflowY: 'auto' }} onSubmit={async event => {
         event.preventDefault();
         if (saving.current) return;
         saving.current = true;
@@ -35,6 +33,7 @@ export default function LoginEmailChange({ apiBase, token }: { apiBase: string; 
           }
           setNewEmail('');
           setNotice('Check your current and new inboxes. Keep using your current login email until both confirmations are complete.');
+          onComplete?.();
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Unable to request an email change.');
         } finally {
@@ -57,7 +56,6 @@ export default function LoginEmailChange({ apiBase, token }: { apiBase: string; 
         {error && <p role="alert" className="dashboard-alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         <button className="btn-builder-orange" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send confirmation emails'}</button>
-      </form>
-    </details>
+    </form>
   );
 }

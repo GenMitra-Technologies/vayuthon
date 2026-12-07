@@ -1,5 +1,6 @@
-import LoginEmailChange from './LoginEmailChange';
 import React, { useState, useEffect } from 'react';
+import LoginEmailChange from './LoginEmailChange';
+import ModalPortal from '../ModalPortal';
 import type { AuthUser } from '../types';
 import CollegeTypeahead from '../../registration/CollegeTypeahead';
 import {
@@ -264,6 +265,7 @@ export default function ProfileWorkspace({
   const [resumeUrl, setResumeUrl] = useState(user?.resumeUrl || '');
 
   const [saving, setSaving] = useState(false);
+  const [isEmailDialogOpen, setIsEmailDialogOpen] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -574,6 +576,16 @@ export default function ProfileWorkspace({
 
       {user && renderRoleBanner()}
 
+      {isBuilder && !isSystemToken && !user?.isAdminImpersonation && token && (
+        <ModalPortal isOpen={isEmailDialogOpen} onClose={() => setIsEmailDialogOpen(false)} maxWidth="460px" labelledBy="change-login-email-title">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
+            <h3 id="change-login-email-title" style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>Change login email</h3>
+            <button type="button" onClick={() => setIsEmailDialogOpen(false)} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#64748B', padding: '4px 8px' }} aria-label="Close dialog">✕</button>
+          </div>
+          <LoginEmailChange key={user.id} apiBase={apiBase} token={token} onComplete={() => setIsEmailDialogOpen(false)} />
+        </ModalPortal>
+      )}
+
       {isSystemToken && (
         <div
           style={{
@@ -618,10 +630,6 @@ export default function ProfileWorkspace({
         </div>
       )}
 
-      {user?.canChangeLoginEmail && isBuilder && !isSystemToken && !user.isAdminImpersonation && token && (
-        <LoginEmailChange key={user.id} apiBase={apiBase} token={token} />
-      )}
-
       <form
         onSubmit={handleSave}
         onInvalid={(event) => {
@@ -661,12 +669,14 @@ export default function ProfileWorkspace({
 
             <div>
               <label style={labelStyle}>EMAIL ADDRESS</label>
-              <input
-                type="email"
-                disabled
-                value={user?.email || ''}
-                className="dashboard-control"
-              />
+              <div className="profile-email-control">
+                <div className="profile-email-value" aria-label="Email address">{user?.email || ''}</div>
+                {isBuilder && !isSystemToken && !user?.isAdminImpersonation && token && (
+                  <button type="button" onClick={() => setIsEmailDialogOpen(true)} aria-label="Change login email" title="Change login email" className="profile-email-edit">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                  </button>
+                )}
+              </div>
             </div>
 
             <div>
