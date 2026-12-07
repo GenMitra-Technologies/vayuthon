@@ -62,3 +62,37 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 360, height: 360 
     await expect(addDialog).toHaveCount(0);
   });
 }
+
+test('member transfer distinguishes the destination squad ID from its invite code', async ({ page }) => {
+  const transfers = [];
+  await page.addInitScript(user => {
+    localStorage.setItem('vayuthon_user', JSON.stringify(user));
+    localStorage.setItem('vayuthon_token', 'test-token');
+  }, user);
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.startsWith('/api/')) return url.origin === origin ? route.continue() : route.abort();
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (['/api/squad/overview', '/api/squad/team'].includes(url.pathname)) return route.fulfill({ json: { success: true, team } });
+    if (url.pathname === '/api/team-join') {
+      const input = route.request().postDataJSON();
+      if (input?.action === 'transfer_member') transfers.push(input.code);
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(origin + '/dashboard/#team');
+  await page.getByLabel('Manage Test Teammate', { exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Move team' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Move Test Teammate to another team' });
+  const code = dialog.getByRole('textbox', { name: 'Destination team code', exact: true });
+  const submit = dialog.getByRole('button', { name: 'Request transfer' });
+  await code.fill('VAYU26-SQ-0042');
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toContainText('That is a Squad ID, not an invite code.');
+  expect(transfers).toEqual([]);
+
+  await code.fill('A1234567890ABCDE');
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  expect(transfers).toEqual(['A1234567890ABCDE']);
+});
