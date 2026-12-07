@@ -224,7 +224,7 @@ adminCollegesRouter.get('/leaderboard/pipeline', async (c) => {
 adminCollegesRouter.get('/credibility', async (c) => {
   try {
     const db = new DatabaseService(c.env);
-    const content = await db.getCredibilityContent();
+    const content = await db.getCredibilityContent(true);
     return c.json({ success: true, credibility: content });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);

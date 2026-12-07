@@ -35,13 +35,14 @@ export class EventContentService {
           query = query.eq('is_active', true);
         }
         const { data, error } = await query;
-        if (!error && data) return data;
+        if (!error && Array.isArray(data)) return data;
         if (error && error.code !== 'PGRST205') {
           console.warn('[DatabaseService] Supabase schedule_items query error:', error.message);
         }
       } catch (err: any) {
         console.warn('[DatabaseService] Schedule fallback error:', err.message);
       }
+      if (all) throw new Error('Unable to load the schedule.');
     }
     return (mockStorage.scheduleItems as any[])
       .filter((item) => item.edition_slug === editionSlug && (all || item.is_active))
@@ -67,17 +68,12 @@ export class EventContentService {
     };
 
     if (this.connection.isLive && this.connection.client) {
-      try {
-        const { data, error } = await this.connection.client
-          .from('schedule_items')
-          .insert(itemRecord)
-          .select('*')
-          .single();
-        if (!error && data) return data;
-        if (error) console.warn('[DatabaseService] createScheduleItem live error:', error.message);
-      } catch (err: any) {
-        console.warn('[DatabaseService] createScheduleItem live insert error:', err.message);
-      }
+      const { data, error } = await this.connection.client.from('schedule_items')
+        .insert(itemRecord)
+        .select('*')
+        .single();
+      if (error || !data) throw new Error('Could not save the schedule item.');
+      return data;
     }
 
     const fallbackItem = {
@@ -96,17 +92,13 @@ export class EventContentService {
     };
 
     if (this.connection.isLive && this.connection.client) {
-      try {
-        const { data, error } = await this.connection.client
-          .from('schedule_items')
-          .update(updatePayload)
-          .eq('id', id)
-          .select('*')
-          .single();
-        if (!error && data) return data;
-      } catch (err: any) {
-        console.warn('[DatabaseService] updateScheduleItem live error:', err.message);
-      }
+      const { data, error } = await this.connection.client.from('schedule_items')
+        .update(updatePayload)
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (error || !data) throw new Error('Could not update the schedule item.');
+      return data;
     }
 
     const item = (mockStorage.scheduleItems as any[]).find((i) => i.id === id);
@@ -118,12 +110,10 @@ export class EventContentService {
   async deleteScheduleItem(id: string) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      try {
-        const { error } = await this.connection.client.from('schedule_items').delete().eq('id', id);
-        if (!error) return true;
-      } catch (err: any) {
-        console.warn('[DatabaseService] deleteScheduleItem live error:', err.message);
-      }
+      const { data, error } = await this.connection.client.from('schedule_items')
+        .delete().eq('id', id).select('id');
+      if (error || !Array.isArray(data)) throw new Error('Could not delete the schedule item.');
+      return data.length > 0;
     }
 
     const index = (mockStorage.scheduleItems as any[]).findIndex((i) => i.id === id);
@@ -150,7 +140,7 @@ export class EventContentService {
           query = query.eq('is_active', true);
         }
         const { data, error } = await query;
-        if (!error && data) {
+        if (!error && Array.isArray(data)) {
           return data.map(({ linked_sponsor: sponsor, ...prize }) => ({
             ...prize,
             sponsor_partner: !all && sponsor?.is_active && sponsor.edition_slug === editionSlug
@@ -164,6 +154,7 @@ export class EventContentService {
       } catch (err: any) {
         console.warn('[DatabaseService] Prizes fallback error:', err.message);
       }
+      if (all) throw new Error('Unable to load prizes.');
     }
     return (mockStorage.prizes as any[])
       .filter((p) => p.edition_slug === editionSlug && (all || p.is_active))
@@ -201,7 +192,7 @@ export class EventContentService {
         .insert(prizeRecord)
         .select('*')
         .single();
-      if (error) throw new Error(error.message);
+      if (error || !data) throw new Error('Could not confirm the prize change.');
       return data;
     }
 
@@ -227,7 +218,7 @@ export class EventContentService {
         .eq('id', id)
         .select('*')
         .single();
-      if (error) throw new Error(error.message);
+      if (error || !data) throw new Error('Could not confirm the prize change.');
       return data;
     }
 
@@ -240,12 +231,10 @@ export class EventContentService {
   async deletePrize(id: string) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      try {
-        const { error } = await this.connection.client.from('prizes').delete().eq('id', id);
-        if (!error) return true;
-      } catch (err: any) {
-        console.warn('[DatabaseService] deletePrize live error:', err.message);
-      }
+      const { data, error } = await this.connection.client.from('prizes')
+        .delete().eq('id', id).select('id');
+      if (error || !Array.isArray(data)) throw new Error('Could not delete the prize.');
+      return data.length > 0;
     }
 
     const index = (mockStorage.prizes as any[]).findIndex((p) => p.id === id);
@@ -471,13 +460,14 @@ export class EventContentService {
           query = query.eq('is_active', true);
         }
         const { data, error } = await query;
-        if (!error && data) return data;
+        if (!error && Array.isArray(data)) return data;
         if (error && error.code !== 'PGRST205') {
           console.warn('[DatabaseService] Supabase rules query error:', error.message);
         }
       } catch (err: any) {
         console.warn('[DatabaseService] Rules fallback error:', err.message);
       }
+      if (all) throw new Error('Unable to load the rules.');
     }
     return (mockStorage.rules as any[])
       .filter((r) => r.edition_slug === editionSlug && (all || r.is_active))
@@ -501,17 +491,12 @@ export class EventContentService {
     };
 
     if (this.connection.isLive && this.connection.client) {
-      try {
-        const { data, error } = await this.connection.client
-          .from('rules')
-          .insert(ruleRecord)
-          .select('*')
-          .single();
-        if (!error && data) return data;
-        if (error) console.warn('[DatabaseService] createRule live error:', error.message);
-      } catch (err: any) {
-        console.warn('[DatabaseService] createRule live error:', err.message);
-      }
+      const { data, error } = await this.connection.client.from('rules')
+        .insert(ruleRecord)
+        .select('*')
+        .single();
+      if (error || !data) throw new Error('Could not save the rule.');
+      return data;
     }
 
     const fallbackRule = {
@@ -530,17 +515,13 @@ export class EventContentService {
     };
 
     if (this.connection.isLive && this.connection.client) {
-      try {
-        const { data, error } = await this.connection.client
-          .from('rules')
-          .update(updatePayload)
-          .eq('id', id)
-          .select('*')
-          .single();
-        if (!error && data) return data;
-      } catch (err: any) {
-        console.warn('[DatabaseService] updateRule live error:', err.message);
-      }
+      const { data, error } = await this.connection.client.from('rules')
+        .update(updatePayload)
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (error || !data) throw new Error('Could not update the rule.');
+      return data;
     }
 
     const rule = (mockStorage.rules as any[]).find((r) => r.id === id);
@@ -552,12 +533,10 @@ export class EventContentService {
   async deleteRule(id: string) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      try {
-        const { error } = await this.connection.client.from('rules').delete().eq('id', id);
-        if (!error) return true;
-      } catch (err: any) {
-        console.warn('[DatabaseService] deleteRule live error:', err.message);
-      }
+      const { data, error } = await this.connection.client.from('rules')
+        .delete().eq('id', id).select('id');
+      if (error || !Array.isArray(data)) throw new Error('Could not delete the rule.');
+      return data.length > 0;
     }
 
     const index = (mockStorage.rules as any[]).findIndex((r) => r.id === id);
@@ -584,13 +563,14 @@ export class EventContentService {
           query = query.eq('is_active', true).in('target_audience', audiences);
         }
         const { data, error } = await query;
-        if (!error && data) return data;
+        if (!error && Array.isArray(data)) return data;
         if (error && error.code !== 'PGRST205') {
           console.warn('[DatabaseService] Supabase announcements query error:', error.message);
         }
       } catch (err: any) {
         console.warn('[DatabaseService] Announcements fallback error:', err.message);
       }
+      if (all) throw new Error('Unable to load announcements.');
     }
     return (mockStorage.announcements as any[])
       .filter((a) => a.edition_slug === editionSlug && (all || (a.is_active && audiences.includes(a.target_audience))))
@@ -668,17 +648,18 @@ export class EventContentService {
   // ============================================================================
   // Credibility Page Content
   // ============================================================================
-  async getCredibilityContent() {
+  async getCredibilityContent(requireVerified = false) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client.from('event_credibility_content').select('*');
-      if (data && data.length > 0) {
+      const { data, error } = await this.connection.client.from('event_credibility_content').select('key,content');
+      if (!error && Array.isArray(data) && (data.length > 0 || requireVerified)) {
         const obj: Record<string, any> = {};
         data.forEach((row: any) => {
           obj[row.key] = row.content;
         });
         return obj;
       }
+      if (requireVerified) throw new Error('Unable to load published contact settings.');
     }
     return mockStorage.eventCredibilityContent || {};
   }
