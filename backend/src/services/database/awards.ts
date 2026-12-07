@@ -242,15 +242,49 @@ export class AwardsService {
   }
 
   private async loadAutoAwardParticipants() {
-    if (!this.connection.isLive || !this.connection.client) return mockStorage.participants as any[];
+    const client = this.connection.client;
+    if (!this.connection.isLive || !client) return mockStorage.participants as any[];
     // The project medium belongs to the squad; participant timestamps and scoring inputs stay on the builder row.
-    const { data, error, count } = await this.connection.client.from('participants')
-      .select('id,email,confirmation_status,college_id,verification_status,verified_at,created_at,theme,idea_submitted,idea_submitted_at,attendance_confirmed,participant_status,age_category,edition_slug,teams!participants_team_id_fkey(solution_medium)', { count: 'exact' })
+    const columns = 'id,email,confirmation_status,college_id,verification_status,verified_at,created_at,theme,idea_submitted,idea_submitted_at,attendance_confirmed,participant_status,age_category,edition_slug,teams!participants_team_id_fkey(solution_medium)';
+    const { data, error, count } = await client.from('participants')
+      .select(columns, { count: 'exact' })
       .eq('edition_slug', '2026');
-    if (error || !Array.isArray(data) || count !== data.length) {
-      throw new Error('Unable to verify all award participants.');
+    const incomplete = () => new Error('Unable to verify all award participants.');
+    if (error || !Array.isArray(data) || count === null || !Number.isSafeInteger(count) || count < data.length) throw incomplete();
+    const observed = new Set<string>();
+    for (const row of data) {
+      if (!row || typeof row.id !== 'string' || !row.id || observed.has(row.id)) throw incomplete();
+      observed.add(row.id);
     }
-    return data.map((row) => {
+
+    let rows = data;
+    if (data.length < count) {
+      const byId = new Map<string, typeof data[number]>();
+      let cursor: string | undefined;
+      while (true) {
+        let query = client.from('participants').select(columns).eq('edition_slug', '2026').order('id', { ascending: true });
+        if (cursor !== undefined) query = query.gt('id', cursor);
+        const { data: page, error: pageError } = await query.limit(250);
+        if (pageError || !Array.isArray(page)) throw incomplete();
+        if (page.length === 0) break;
+        for (const row of page) {
+          if (!row || typeof row.id !== 'string' || !row.id || (cursor !== undefined && row.id <= cursor)) throw incomplete();
+          cursor = row.id;
+          byId.set(row.id, row);
+        }
+      }
+      if (byId.size !== count) throw incomplete();
+      // Keep the first read's ordering in tied recommendations, then append newly read rows.
+      rows = [];
+      for (const id of observed) {
+        const row = byId.get(id);
+        if (!row) throw incomplete();
+        rows.push(row);
+        byId.delete(id);
+      }
+      rows.push(...byId.values());
+    }
+    return rows.map((row) => {
       const team = Array.isArray(row.teams) ? row.teams[0] : row.teams;
       const { teams: _team, ...participant } = row;
       return { ...participant, solution_medium: team?.solution_medium ?? null };
