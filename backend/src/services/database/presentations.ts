@@ -304,6 +304,37 @@ export class PresentationsService {
     return { published: true, results: rankedResults };
   }
 
+  private async readPresentationPages(
+    table: 'teams' | 'participants' | 'evaluations' | 'squad_presentation_rankings',
+    columns: string,
+    filters: Record<string, string>,
+    description: string,
+    confirmedTeamsOnly = false,
+  ): Promise<any[]> {
+    const client = this.connection.client;
+    if (!client) throw new Error(`Unable to load ${description}.`);
+    const rows: any[] = [];
+    let cursor: string | undefined;
+    while (true) {
+      let query = client.from(table).select(columns);
+      for (const [key, value] of Object.entries(filters)) query = query.eq(key, value);
+      if (confirmedTeamsOnly) query = query.in('status', ['confirmed', 'checked_in']);
+      query = query.order('id', { ascending: true });
+      if (cursor) query = query.gt('id', cursor);
+      const { data, error } = await query.limit(250);
+      if (error || !Array.isArray(data)) throw new Error(`Unable to load ${description}.`);
+      if (data.length === 0) return rows;
+      for (const result of data) {
+        const row = result as unknown as { id?: unknown };
+        if (typeof row.id !== 'string' || !row.id || (cursor && row.id <= cursor)) {
+          throw new Error(`Unable to load ${description}.`);
+        }
+        cursor = row.id;
+        rows.push(row);
+      }
+    }
+  }
+
   async getAdminPresentationOverview(editionSlug: string) {
     this.connection.assertCanExecute();
     const config = await this.db.getEventConfig(editionSlug);
@@ -315,31 +346,26 @@ export class PresentationsService {
     let allRankings: any[] = [];
 
     if (this.connection.isLive && this.connection.client) {
-      const { data: teamsData } = await this.connection.client
-        .from('teams')
-        .select('id, team_name, problem_statement_title, solution_medium, status')
-        .eq('edition_slug', editionSlug)
-        .order('team_name', { ascending: true });
-      confirmedTeams = teamsData || [];
+      confirmedTeams = (await this.readPresentationPages(
+        'teams', 'id, team_name, problem_statement_title, solution_medium, status',
+        { edition_slug: editionSlug }, 'presentation teams',
+      )).sort((a, b) => String(a.team_name).localeCompare(String(b.team_name)));
 
-      const { data: participantsData } = await this.connection.client
-        .from('participants')
-        .select('id, team_id');
-      allParticipants = participantsData || [];
+      allParticipants = await this.readPresentationPages(
+        'participants', 'id, team_id', { edition_slug: editionSlug }, 'presentation participants',
+      );
 
       if (presentingTeamId) {
-        const { data: rankData } = await this.connection.client
-          .from('squad_presentation_rankings')
-          .select('scores, total_score')
-          .eq('presenting_team_id', presentingTeamId);
-        rankingsForCurrent = rankData || [];
+        rankingsForCurrent = await this.readPresentationPages(
+          'squad_presentation_rankings', 'id, scores, total_score',
+          { edition_slug: editionSlug, presenting_team_id: presentingTeamId }, 'current presentation ballots',
+        );
       }
 
-      const { data: allRankData } = await this.connection.client
-        .from('squad_presentation_rankings')
-        .select('presenting_team_id, total_score')
-        .eq('edition_slug', editionSlug);
-      allRankings = allRankData || [];
+      allRankings = await this.readPresentationPages(
+        'squad_presentation_rankings', 'id, presenting_team_id, total_score',
+        { edition_slug: editionSlug }, 'presentation ballots',
+      );
     } else {
       confirmedTeams = mockStorage.teams
         .filter((t: any) => t.edition_slug === editionSlug)
@@ -350,10 +376,10 @@ export class PresentationsService {
           solution_medium: t.solution_medium,
           status: t.status,
         }));
-      allParticipants = mockStorage.participants;
+      allParticipants = mockStorage.participants.filter((p: any) => (p.edition_slug || '2026') === editionSlug);
       if (presentingTeamId) {
         rankingsForCurrent = (mockStorage.presentationRankings as any[]).filter(
-          (r) => r.presenting_team_id === presentingTeamId
+          (r) => r.edition_slug === editionSlug && r.presenting_team_id === presentingTeamId
         );
       }
       allRankings = (mockStorage.presentationRankings as any[]).filter((r) => r.edition_slug === editionSlug);
@@ -626,24 +652,18 @@ export class PresentationsService {
     let confirmedTeams: any[] = [];
 
     if (this.connection.isLive && this.connection.client) {
-      const { data: tData } = await this.connection.client
-        .from('teams')
-        .select('id, team_name, problem_statement_title, solution_medium, status')
-        .eq('edition_slug', editionSlug)
-        .in('status', ['confirmed', 'checked_in']);
-      confirmedTeams = tData || [];
-
-      const { data: evData } = await this.connection.client
-        .from('evaluations')
-        .select('id, team_id, judge_id, total_score, score_innovation, score_feasibility, score_impact, score_presentation, stage_id, private_feedback')
-        .eq('edition_slug', editionSlug).eq('round_id', round.id).eq('status', 'submitted');
-      allEvaluations = evData || [];
-
-      const { data: prData } = await this.connection.client
-        .from('squad_presentation_rankings')
-        .select('id, presenting_team_id, ranking_user_id, total_score, scores, stage_id')
-        .eq('edition_slug', editionSlug);
-      allPeerRankings = prData || [];
+      confirmedTeams = await this.readPresentationPages(
+        'teams', 'id, team_name, problem_statement_title, solution_medium, status',
+        { edition_slug: editionSlug }, 'presentation teams', true,
+      );
+      allEvaluations = await this.readPresentationPages(
+        'evaluations', 'id, team_id, judge_id, total_score, score_innovation, score_feasibility, score_impact, score_presentation, stage_id',
+        { edition_slug: editionSlug, round_id: round.id, status: 'submitted' }, 'presentation evaluations',
+      );
+      allPeerRankings = await this.readPresentationPages(
+        'squad_presentation_rankings', 'id, presenting_team_id, total_score, stage_id',
+        { edition_slug: editionSlug }, 'presentation ballots',
+      );
     } else {
       confirmedTeams = (mockStorage.teams as any[]).filter(
         (t) => t.edition_slug === editionSlug && ['confirmed', 'checked_in'].includes(t.status)
