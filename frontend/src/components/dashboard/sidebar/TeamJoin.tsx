@@ -1,6 +1,6 @@
 import AffiliationFields from '../../registration/AffiliationFields';
 import type { ParticipantStatus } from '../../../../../shared/participant-affiliation';
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AuthUser } from "../types";
 
 type Request = { id: string; name: string; college: string };
@@ -36,6 +36,11 @@ export default function TeamJoin({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
+  const [readStatus, setReadStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [syncPending, setSyncPending] = useState(false);
+  const read = useRef<AbortController | null>(null);
+  const running = useRef(false);
+  const scope = useRef(0);
   const [details, setDetails] = useState({
     name: user?.fullName || "",
     phone: user?.phone || "",
@@ -50,9 +55,13 @@ export default function TeamJoin({
   async function command(
     action: string,
     payload: Record<string, unknown> = {},
+    signal?: AbortSignal,
   ) {
     const authToken = token || localStorage.getItem("vayuthon_token");
+    const from = scope.current;
+    if (!authToken) throw new Error("Sign in again to view invitations.");
     const res = await fetch(`${apiBase}/api/team-join`, {
+      signal,
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -61,39 +70,68 @@ export default function TeamJoin({
       body: JSON.stringify({ action, ...payload }),
     });
     const data = await res.json();
-    if (!res.ok || !data.success)
+    if (from !== scope.current) throw new Error("The invitation workspace changed.");
+    if (!res.ok || !data?.success)
       throw new Error(data.error || "Unable to process request");
     return data;
   }
   async function load() {
-    const data = await command(
-      teamId ? (canManage ? "overview" : "code") : "mine",
-      teamId ? { teamId } : {},
-    );
-    if (teamId) {
-      setActiveCode(data.code);
-      setRequests(data.requests || []);
-    } else {
-      setMine(data.request);
-      if (data.request?.status === "approved") onUpdated?.();
+    read.current?.abort();
+    const controller = new AbortController();
+    read.current = controller;
+    setReadStatus("loading");
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      const data = await command(
+        teamId ? (canManage ? "overview" : "code") : "mine",
+        teamId ? { teamId } : {}, controller.signal,
+      );
+      if (read.current !== controller) return;
+      if (teamId) {
+        if ((data.code !== null && typeof data.code !== "string") || (canManage && !Array.isArray(data.requests))) throw new Error();
+        setActiveCode(data.code);
+        if (canManage) setRequests(data.requests);
+      } else {
+        if (data.request !== null && (typeof data.request?.id !== "string" ||
+          typeof data.request?.teamName !== "string" || typeof data.request?.status !== "string")) throw new Error();
+        setMine(data.request);
+        if (data.request?.status === "approved") onUpdated?.();
+      }
+      setReadStatus("ready");
+      setSyncPending(false);
+    } catch {
+      if (read.current === controller) setReadStatus("error");
+    } finally {
+      window.clearTimeout(timeout);
+      if (read.current === controller) read.current = null;
     }
   }
+
   useEffect(() => {
     setActiveCode(null);
     setRequests([]);
     setPreview(null);
     setMine(null);
-    load().catch((e) => setError(e.message));
-  }, [teamId, token, user?.id, canManage]);
+    setMessage("");
+    setError("");
+    setSyncPending(false);
+    void load();
+    return () => { scope.current++; read.current?.abort(); read.current = null; };
+  }, [apiBase, teamId, token, user?.id, canManage]);
+
   async function run(work: () => Promise<void>) {
+    if (running.current || syncPending) return;
+    const from = scope.current;
+    running.current = true;
     setBusy(true);
     setError("");
     setMessage("");
     try {
       await work();
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      if (scope.current === from) setError(e instanceof Error ? e.message : "Unable to process request");
     } finally {
+      running.current = false;
       setBusy(false);
     }
   }
@@ -119,12 +157,14 @@ export default function TeamJoin({
           type="button"
           className="btn-builder-orange"
           style={buttonStyle}
-          disabled={busy}
+          disabled={busy || syncPending || readStatus !== "ready"}
           onClick={() =>
             run(async () => {
               await command("rotate", { teamId });
-              await load();
+              setActiveCode(null);
+              setSyncPending(true);
               setMessage("New code created. Previous code no longer works.");
+              await load();
             })
           }
         >
@@ -136,10 +176,13 @@ export default function TeamJoin({
           type="button"
           className="btn-builder-white"
           style={buttonStyle}
-          disabled={busy}
+          disabled={busy || syncPending || readStatus !== "ready"}
           onClick={() =>
             run(async () => {
               await command("disable", { teamId });
+              setActiveCode(null);
+              setSyncPending(true);
+              setMessage("The team code was disabled.");
               await load();
             })
           }
@@ -155,7 +198,7 @@ export default function TeamJoin({
       className="btn-builder-white"
       style={buttonStyle}
       disabled={busy}
-      onClick={() => run(load)}
+      onClick={() => void load()}
     >
       {canManage ? "Refresh requests" : "Refresh code"}
     </button>
@@ -193,6 +236,12 @@ export default function TeamJoin({
           {error}
         </p>
       )}
+      {readStatus === "error" && (
+        <div>
+          <p role="alert" className="payment-workspace-message is-error">Could not load invitation status.</p>
+          <button type="button" className="btn-builder-white" disabled={busy} onClick={() => void load()}>Retry invitation status</button>
+        </div>
+      )}
       {message && (
         <p role="status" className="payment-workspace-message is-success">
           {message}
@@ -208,7 +257,7 @@ export default function TeamJoin({
               alignItems: "center",
             }}
           >
-            {activeCode ? (
+            {readStatus === "ready" && activeCode ? (
               <>
                 <code
                   style={{
@@ -236,7 +285,7 @@ export default function TeamJoin({
                   Copy code
                 </button>
               </>
-            ) : (
+            ) : readStatus === "ready" && (
               <span style={{ fontSize: "13px", color: "#64748B" }}>
                 No active code
               </span>
@@ -259,15 +308,15 @@ export default function TeamJoin({
             >
               <summary>
                 Join requests{" "}
-                <span className="team-count">{requests.length}</span>
+                {readStatus === "ready" && <span className="team-count">{requests.length}</span>}
               </summary>
               {refreshControl}
-              {!requests.length && (
+              {readStatus === "ready" && !requests.length && (
                 <p style={{ fontSize: "13px", color: "#64748B" }}>
                   No pending requests.
                 </p>
               )}
-              {requests.map((req) => (
+              {readStatus === "ready" && requests.map((req) => (
                 <div
                   key={req.id}
                   style={{
@@ -308,13 +357,15 @@ export default function TeamJoin({
                         onClick={() =>
                           run(async () => {
                             await command(action, { requestId: req.id });
-                            await load();
-                            onUpdated?.();
+                            setRequests(current => current.filter(item => item.id !== req.id));
+                            setSyncPending(true);
                             setMessage(
                               action === "approve"
                                 ? "Member added. Their consent is still pending."
                                 : "Request rejected.",
                             );
+                            onUpdated?.();
+                            await load();
                           })
                         }
                       >
@@ -340,7 +391,7 @@ export default function TeamJoin({
             className="btn-builder-white"
             style={buttonStyle}
             disabled={busy}
-            onClick={() => run(load)}
+            onClick={() => void load()}
           >
             Refresh status
           </button>
@@ -353,8 +404,10 @@ export default function TeamJoin({
               onClick={() =>
                 run(async () => {
                   await command("cancel", { requestId: mine.id });
-                  await load();
+                  setMine(null);
+                  setSyncPending(true);
                   setMessage("Request cancelled.");
+                  await load();
                 })
               }
             >
@@ -409,7 +462,7 @@ export default function TeamJoin({
               type="submit"
               className="btn-builder-white"
               style={buttonStyle}
-              disabled={busy}
+              disabled={busy || syncPending}
             >
               Preview team
             </button>
@@ -421,10 +474,11 @@ export default function TeamJoin({
                 run(async () => {
                   await command("request", { code: preview.code, details });
                   setPreview(null);
-                  await load();
+                  setSyncPending(true);
                   setMessage(
                     "Request sent to the captain. You have not joined yet.",
                   );
+                  await load();
                 });
               }}
               style={{ marginTop: "16px" }}
@@ -478,7 +532,7 @@ export default function TeamJoin({
                 type="submit"
                 className="btn-builder-orange"
                 style={{ ...buttonStyle, marginTop: "14px" }}
-                disabled={busy}
+                disabled={busy || syncPending}
               >
                 Request to join
               </button>
