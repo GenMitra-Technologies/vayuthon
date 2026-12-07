@@ -1,7 +1,7 @@
 import DashboardLoader from '../../DashboardLoader';
 import DashboardTable from '../../DashboardTable';
 import DashboardStatus from '../../DashboardStatus';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import AdminCollegeRequests from './AdminCollegeRequests';
 import ModalPortal from '../../ModalPortal';
 
@@ -70,6 +70,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
   const [activeTab, setActiveTab] = useState<CollegeTab>(isDirectory ? 'colleges' : 'internal_rankings');
   const [configLoaded, setConfigLoaded] = useState(false);
   const [contactRequestsCount, setContactRequestsCount] = useState<number>(0);
+  const contactCountVersion = useRef(0);
   const [colleges, setColleges] = useState<College[]>([]);
   const [collegeFilter, setCollegeFilter] = useState<'all' | 'approved' | 'pending'>('all');
   const [collegeSearch, setCollegeSearch] = useState('');
@@ -299,11 +300,12 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
   };
 
   const fetchContactRequestsCount = async () => {
+    const version = ++contactCountVersion.current;
     try {
       const res = await fetch(`${apiBase}/api/admin/college-contact-requests`, { headers: authHeaders });
       if (res.ok) {
         const data = await res.json();
-        if (data.success && Array.isArray(data.requests)) {
+        if (version === contactCountVersion.current && data.success && Array.isArray(data.requests)) {
           const pending = data.requests.filter((r: any) => r.status === 'pending').length;
           setContactRequestsCount(pending);
         }
@@ -1464,7 +1466,10 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
           <AdminCollegeRequests
             token={token}
             apiBase={apiBase}
-            onPendingCountChange={(count) => setContactRequestsCount(count)}
+            onPendingCountChange={(count) => {
+              contactCountVersion.current++;
+              setContactRequestsCount(count);
+            }}
           />
         </div>
       )}
