@@ -125,9 +125,15 @@ export default function DashboardApp() {
   const [deliberationActive, setDeliberationActive] = useState(false);
   const [judgeAssignmentCount, setJudgeAssignmentCount] = useState(0);
   const [mentorTeams, setMentorTeams] = useState<MentorTeam[]>([]);
-  const [mentorAssignmentCount, setMentorAssignmentCount] = useState(0);
+  const [mentorAssignmentCount, setMentorAssignmentCount] = useState<number>();
+  const [mentorTeamsState, setMentorTeamsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [mentorSummaryError, setMentorSummaryError] = useState(false);
+  const mentorReads = useRef<Partial<Record<'summary' | 'roster', AbortController>>>({});
   const [volunteerParticipants, setVolunteerParticipants] = useState<VolunteerParticipant[]>([]);
-  const [volunteerSummary, setVolunteerSummary] = useState({ totalParticipants: 0, checkedInCount: 0, pendingCount: 0 });
+  const [volunteerSummary, setVolunteerSummary] = useState<{ totalParticipants: number; checkedInCount: number; pendingCount: number }>();
+  const [volunteerRosterState, setVolunteerRosterState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [volunteerSummaryError, setVolunteerSummaryError] = useState(false);
+  const volunteerReads = useRef<Partial<Record<'summary' | 'roster', AbortController>>>({});
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
   const [adminRegistrations, setAdminRegistrations] = useState<any[]>([]);
   const [adminOverview, setAdminOverview] = useState<{
@@ -294,11 +300,11 @@ export default function DashboardApp() {
           judgeCount: judgeAssignmentCount,
           deliberationActive,
           mentorCount: mentorAssignmentCount,
-          volunteerCount: volunteerSummary.totalParticipants,
+          volunteerCount: volunteerSummary?.totalParticipants,
         },
       })
     );
-  }, [activeTab, user, team, deliberationActive, judgeAssignmentCount, mentorAssignmentCount, volunteerSummary.totalParticipants, showAmbassador, loading, sessionUnavailable, token]);
+  }, [activeTab, user, team, deliberationActive, judgeAssignmentCount, mentorAssignmentCount, volunteerSummary?.totalParticipants, showAmbassador, loading, sessionUnavailable, token]);
 
   // Deep-linkable hash synchronization for active tab and admin subviews
   useEffect(() => {
@@ -444,10 +450,6 @@ export default function DashboardApp() {
       // Strictly query only role-authorized APIs
       if (confirmedUser.role === 'judge') {
         fetchJudgeSummary(authToken);
-      } else if (confirmedUser.role === 'mentor') {
-        fetchMentorSummary(authToken);
-      } else if (confirmedUser.role === 'volunteer') {
-        fetchVolunteerSummary(authToken);
       } else if (isAdminRole(confirmedUser.role)) {
         // Admin data sets are deliberately loaded only when their dedicated
         // workspace is opened; a dashboard visit must not download every
@@ -674,9 +676,57 @@ export default function DashboardApp() {
   useEffect(() => {
     if (showAmbassador || !token) return;
     if (activeTab === 'judgeQueue' && isTabAllowedForRole(user?.role, 'judgeQueue')) fetchJudgeTeams(token);
-    if (activeTab === 'mentorTeams') fetchMentorTeams(token);
-    if (activeTab === 'volunteerRoster' && volunteerParticipants.length === 0) fetchVolunteerRoster(token);
-  }, [activeTab, token, user?.role, volunteerParticipants.length, showAmbassador]);
+  }, [activeTab, token, user?.role, showAmbassador]);
+
+  useEffect(() => {
+    setMentorAssignmentCount(undefined);
+    setMentorSummaryError(false);
+    setMentorTeamsState('loading');
+    setMentorTeams([]);
+    return () => {
+      for (const controller of Object.values(mentorReads.current)) controller?.abort();
+      mentorReads.current = {};
+    };
+  }, [apiBase, token, user?.id, user?.role]);
+
+  useEffect(() => {
+    if (!loading && !sessionUnavailable && !showAmbassador && token && user?.role === 'mentor') void fetchMentorSummary(token);
+  }, [apiBase, token, user?.id, user?.role, loading, sessionUnavailable, showAmbassador]);
+
+  useEffect(() => {
+    if (!loading && !sessionUnavailable && !showAmbassador && token && activeTab === 'mentorTeams'
+      && isTabAllowedForRole(user?.role, 'mentorTeams')) void fetchMentorTeams(token);
+    return () => {
+      mentorReads.current.roster?.abort();
+      delete mentorReads.current.roster;
+    };
+  }, [apiBase, token, user?.id, user?.role, activeTab, loading, sessionUnavailable, showAmbassador]);
+
+  useEffect(() => {
+    setVolunteerSummary(undefined);
+    setVolunteerSummaryError(false);
+    setVolunteerRosterState('loading');
+    setVolunteerParticipants([]);
+    return () => {
+      for (const controller of Object.values(volunteerReads.current)) controller?.abort();
+      volunteerReads.current = {};
+    };
+  }, [apiBase, token, user?.id, user?.role]);
+
+  useEffect(() => {
+    if (!loading && !sessionUnavailable && !showAmbassador && token && user?.role === 'volunteer') {
+      void fetchVolunteerSummary(token);
+    }
+  }, [apiBase, token, user?.id, user?.role, loading, sessionUnavailable, showAmbassador]);
+
+  useEffect(() => {
+    if (!loading && !sessionUnavailable && !showAmbassador && token && activeTab === 'volunteerRoster'
+      && isTabAllowedForRole(user?.role, 'volunteerRoster')) void fetchVolunteerRoster(token);
+    return () => {
+      volunteerReads.current.roster?.abort();
+      delete volunteerReads.current.roster;
+    };
+  }, [apiBase, token, user?.id, user?.role, activeTab, loading, sessionUnavailable, showAmbassador]);
 
   useEffect(() => {
     if (loading || sessionUnavailable || !token || !isAdminRole(user?.role) || activeTab !== 'admin') return;
@@ -764,63 +814,83 @@ export default function DashboardApp() {
     } catch (e) { }
   };
 
-  const fetchMentorTeams = async (authToken: string) => {
+  const loadMentorData = async (authToken: string, kind: 'summary' | 'roster') => {
+    mentorReads.current[kind]?.abort();
+    const controller = new AbortController();
+    mentorReads.current[kind] = controller;
+    if (kind === 'roster') setMentorTeamsState('loading');
+    else setMentorSummaryError(false);
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(`${apiBase}/api/mentor/teams`, {
+      const response = await fetch(`${apiBase}/api/mentor/teams${kind === 'summary' ? '?summary=true' : ''}`, {
         headers: { Authorization: `Bearer ${authToken}` },
+        signal: controller.signal,
       });
-      if (res.ok) {
-        const data = await res.json();
-        setMentorAssignmentCount(data.totalTeams || 0);
-        setMentorTeams(data.teams || []);
+      const data = await response.json();
+      if (!response.ok || data?.success !== true) throw new Error();
+      if (mentorReads.current[kind] !== controller) return;
+      if (kind === 'roster') {
+        if (!Array.isArray(data.teams)) throw new Error();
+        setMentorTeams(data.teams);
+        setMentorTeamsState('ready');
+      } else {
+        if (!Number.isInteger(data.totalTeams) || data.totalTeams < 0) throw new Error();
+        setMentorAssignmentCount(data.totalTeams);
       }
-    } catch (e) { }
+    } catch {
+      if (mentorReads.current[kind] !== controller) return;
+      if (kind === 'roster') setMentorTeamsState('error');
+      else {
+        setMentorAssignmentCount(undefined);
+        setMentorSummaryError(true);
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      if (mentorReads.current[kind] === controller) delete mentorReads.current[kind];
+    }
   };
 
-  const fetchMentorSummary = async (authToken: string) => {
+  const fetchMentorTeams = (authToken: string) => loadMentorData(authToken, 'roster');
+  const fetchMentorSummary = (authToken: string) => loadMentorData(authToken, 'summary');
+
+  const loadVolunteerData = async (authToken: string, kind: 'summary' | 'roster') => {
+    volunteerReads.current[kind]?.abort();
+    const controller = new AbortController();
+    volunteerReads.current[kind] = controller;
+    if (kind === 'roster') setVolunteerRosterState('loading');
+    else setVolunteerSummaryError(false);
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(`${apiBase}/api/mentor/teams?summary=true`, {
+      const response = await fetch(`${apiBase}/api/volunteer/roster${kind === 'summary' ? '?summary=true' : ''}`, {
         headers: { Authorization: `Bearer ${authToken}` },
+        signal: controller.signal,
       });
-      if (res.ok) {
-        const data = await res.json();
-        setMentorAssignmentCount(data.totalTeams || 0);
+      const data = await response.json();
+      if (!response.ok || data?.success !== true) throw new Error();
+      if (volunteerReads.current[kind] !== controller) return;
+      if (kind === 'roster') {
+        if (!Array.isArray(data.participants)) throw new Error();
+        setVolunteerParticipants(data.participants);
+        setVolunteerRosterState('ready');
+      } else {
+        if (![data.totalParticipants, data.checkedInCount, data.pendingCount].every(n => Number.isInteger(n) && n >= 0)) throw new Error();
+        setVolunteerSummary({ totalParticipants: data.totalParticipants, checkedInCount: data.checkedInCount, pendingCount: data.pendingCount });
       }
-    } catch (e) { }
+    } catch {
+      if (volunteerReads.current[kind] !== controller) return;
+      if (kind === 'roster') setVolunteerRosterState('error');
+      else {
+        setVolunteerSummary(undefined);
+        setVolunteerSummaryError(true);
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      if (volunteerReads.current[kind] === controller) delete volunteerReads.current[kind];
+    }
   };
 
-  const fetchVolunteerRoster = async (authToken: string) => {
-    try {
-      const res = await fetch(`${apiBase}/api/volunteer/roster`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setVolunteerParticipants(data.participants || []);
-        setVolunteerSummary({
-          totalParticipants: data.totalParticipants || 0,
-          checkedInCount: data.checkedInCount || 0,
-          pendingCount: data.pendingCount || 0,
-        });
-      }
-    } catch (e) { }
-  };
-
-  const fetchVolunteerSummary = async (authToken: string) => {
-    try {
-      const res = await fetch(`${apiBase}/api/volunteer/roster?summary=true`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setVolunteerSummary({
-          totalParticipants: data.totalParticipants || 0,
-          checkedInCount: data.checkedInCount || 0,
-          pendingCount: data.pendingCount || 0,
-        });
-      }
-    } catch (e) { }
-  };
+  const fetchVolunteerRoster = (authToken: string) => loadVolunteerData(authToken, 'roster');
+  const fetchVolunteerSummary = (authToken: string) => loadVolunteerData(authToken, 'summary');
 
   function expireSession() {
     clearBrowserSession();
@@ -1103,7 +1173,7 @@ export default function DashboardApp() {
           deliberationActive={deliberationActive}
           projectReportNavigation={['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus)}
           mentorCount={mentorAssignmentCount}
-          volunteerCount={volunteerSummary.totalParticipants}
+          volunteerCount={volunteerSummary?.totalParticipants}
           coordinatorCapabilities={coordinatorCapabilities}
           onLogout={handleLogout}
           adminSubView={adminSubView}
@@ -1470,23 +1540,38 @@ export default function DashboardApp() {
 
           {/* SIDEBAR VIEW 4: MENTOR OVERVIEW */}
           {effectiveTab === 'mentor' && isTabAllowedForRole(user?.role, 'mentor') && (
-            <StaffOverview
-              eyebrow="// MENTORSHIP"
-              title="Mentor overview"
-              description="Your squad information is intentionally kept out of this overview. Open the assigned squads page only when you need to prepare for a mentoring session."
-              countLabel="ASSIGNED SQUADS"
-              count={mentorAssignmentCount}
-              actionLabel="View assigned squads"
-              onOpenQueue={() => {
-                setActiveTab('mentorTeams');
-                window.location.hash = 'mentorTeams';
-              }}
-            />
+            <>
+              <StaffOverview
+                eyebrow="// MENTORSHIP"
+                title="Mentor overview"
+                description="Your squad information is intentionally kept out of this overview. Open the assigned squads page only when you need to prepare for a mentoring session."
+                countLabel="ASSIGNED SQUADS"
+                count={mentorAssignmentCount}
+                actionLabel="View assigned squads"
+                onOpenQueue={() => {
+                  setActiveTab('mentorTeams');
+                  window.location.hash = 'mentorTeams';
+                }}
+              />
+              {mentorSummaryError && (
+                <div className="dash-card">
+                  <p role="alert">Couldn’t load the assigned squad count.</p>
+                  <button type="button" className="btn-builder-white" onClick={() => token && void fetchMentorSummary(token)}>Retry squad count</button>
+                </div>
+              )}
+            </>
           )}
 
           {/* SIDEBAR VIEW 4B: MENTOR ASSIGNMENTS */}
           {((effectiveTab === 'mentorTeams' && isTabAllowedForRole(user?.role, 'mentorTeams')) ||
             (effectiveTab === 'mentorTickets' && user?.role === 'mentor')) && (
+            effectiveTab === 'mentorTeams' && mentorTeamsState !== 'ready' ? (
+              mentorTeamsState === 'error' ? <section className="dash-card">
+                <p role="alert">Couldn’t load your assigned squads.</p>
+                <button type="button" className="btn-builder-white" onClick={() => token && void fetchMentorTeams(token)}>Retry assigned squads</button>
+                {user?.role === 'mentor' && <a className="btn-builder-white" href="#mentorTickets">Open help requests</a>}
+              </section> : <DashboardLoader>Loading assigned squads…</DashboardLoader>
+            ) :
             <MentorDesk
               teams={mentorTeams}
               userId={user?.id}
@@ -1501,19 +1586,27 @@ export default function DashboardApp() {
 
           {/* SIDEBAR VIEW 5: VOLUNTEER OVERVIEW */}
           {effectiveTab === 'volunteer' && isTabAllowedForRole(user?.role, 'volunteer') && (
-            <StaffOverview
-              eyebrow="// VOLUNTEER OPERATIONS"
-              title="Arrival desk overview"
-              description="The overview stays lightweight. Open the QR scanner to welcome a builder, or open the arrival roster only when you need to review attendance."
-              countLabel="REGISTERED BUILDERS"
-              count={volunteerSummary.totalParticipants}
-              availability="ready"
-              actionLabel="Open QR scanner"
-              onOpenQueue={() => {
-                setActiveTab('volunteerScan');
-                window.location.hash = 'volunteerScan';
-              }}
-            />
+            <>
+              <StaffOverview
+                eyebrow="// VOLUNTEER OPERATIONS"
+                title="Arrival desk overview"
+                description="The overview stays lightweight. Open the QR scanner to welcome a builder, or open the arrival roster only when you need to review attendance."
+                countLabel="REGISTERED BUILDERS"
+                count={volunteerSummary?.totalParticipants}
+                availability="ready"
+                actionLabel="Open QR scanner"
+                onOpenQueue={() => {
+                  setActiveTab('volunteerScan');
+                  window.location.hash = 'volunteerScan';
+                }}
+              />
+              {volunteerSummaryError && (
+                <div className="dash-card">
+                  <p role="alert">Couldn’t load the builder count.</p>
+                  <button type="button" className="btn-builder-white" onClick={() => token && void fetchVolunteerSummary(token)}>Retry builder count</button>
+                </div>
+              )}
+            </>
           )}
 
           {effectiveTab === 'eventBadges' && isTabAllowedForRole(user?.role, 'eventBadges') && (
@@ -1524,7 +1617,13 @@ export default function DashboardApp() {
 
           {effectiveTab === 'volunteerVisitors' && isTabAllowedForRole(user?.role, 'volunteerVisitors') && <VisitorVerificationDesk apiBase={apiBase} token={token} />}
 
-          {effectiveTab === 'volunteerRoster' && isTabAllowedForRole(user?.role, 'volunteerRoster') && <VolunteerOps participants={volunteerParticipants} />}
+          {effectiveTab === 'volunteerRoster' && isTabAllowedForRole(user?.role, 'volunteerRoster') && (
+            volunteerRosterState === 'ready' ? <VolunteerOps participants={volunteerParticipants} /> :
+            volunteerRosterState === 'error' ? <section className="dash-card">
+              <p role="alert">Couldn’t load the arrival roster.</p>
+              <button type="button" className="btn-builder-white" onClick={() => token && void fetchVolunteerRoster(token)}>Retry arrival roster</button>
+            </section> : <DashboardLoader>Loading the arrival roster…</DashboardLoader>
+          )}
 
           {effectiveTab === 'onboarder' && isTabAllowedForRole(user?.role, 'onboarder') && (
             <OnboarderDesk apiBase={apiBase} token={token} />
