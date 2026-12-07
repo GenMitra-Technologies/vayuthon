@@ -56,7 +56,10 @@ export default function SquadPresentationView({
   const activeRequest = useRef(0);
 
   // Published results state
-  const [publishedResults, setPublishedResults] = useState<any[]>([]);
+  const [publishedResults, setPublishedResults] = useState<any[] | null>(null);
+  const [resultsError, setResultsError] = useState(false);
+  const [resultsLoading, setResultsLoading] = useState(false);
+  const resultsRead = useRef<AbortController | null>(null);
 
   const isBuilder = user?.role === 'captain' || user?.role === 'participant';
   const isAdminImpersonation = Boolean(user?.isAdminImpersonation && user.impersonation?.mode !== 'account');
@@ -102,10 +105,6 @@ export default function SquadPresentationView({
 
         setMyRanking(data.myRanking || null);
 
-        // If published, fetch leaderboard
-        if (data.published) {
-          fetchPublishedResults();
-        }
       }
     } catch (e: any) {
       if (!quiet) setMsg({ type: 'error', text: e.message || 'Error checking live presentation.' });
@@ -115,19 +114,57 @@ export default function SquadPresentationView({
   };
 
   const fetchPublishedResults = async () => {
-    const authToken = getAuthToken();
+    if (resultsRead.current) return;
+    const controller = new AbortController();
+    resultsRead.current = controller;
+    setResultsLoading(true);
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
     try {
+      const authToken = getAuthToken();
+      if (!authToken) throw new Error();
       const res = await fetch(`${apiBase}/api/squad/presentation/results`, {
         headers: { Authorization: `Bearer ${authToken}` },
+        cache: 'no-store',
+        signal: controller.signal,
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.published && Array.isArray(data.results)) {
-          setPublishedResults(data.results);
-        }
+      const data = await res.json();
+      if (resultsRead.current !== controller) return;
+      if (!res.ok || data?.success !== true || typeof data.published !== 'boolean') throw new Error();
+      if (!data.published) {
+        setPublishedResults(null);
+        setPublished(false);
+        setResultsError(false);
+        return;
       }
-    } catch (e) {}
+      if (!Array.isArray(data.results)) throw new Error();
+      setPublishedResults(data.results);
+      setResultsError(false);
+    } catch {
+      if (resultsRead.current === controller) setResultsError(true);
+    } finally {
+      window.clearTimeout(timeout);
+      if (resultsRead.current === controller) {
+        resultsRead.current = null;
+        setResultsLoading(false);
+      }
+    }
   };
+
+  useEffect(() => {
+    setPublishedResults(null);
+    setResultsError(false);
+    setResultsLoading(false);
+    if (!published) return;
+    void fetchPublishedResults();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void fetchPublishedResults();
+    }, 15000);
+    return () => {
+      window.clearInterval(interval);
+      resultsRead.current?.abort();
+      resultsRead.current = null;
+    };
+  }, [published, apiBase, token]);
 
   useEffect(() => {
     fetchActivePresentation();
@@ -716,10 +753,16 @@ export default function SquadPresentationView({
             Official final aggregate scores across all participant presentation ballots. All individual votes remain confidential.
           </p>
 
-          {publishedResults.length === 0 ? (
-            <div style={{ color: '#64748B', fontSize: '12.5px', textAlign: 'center', padding: '16px' }}>
-              Final scores are being calculated…
-            </div>
+          {resultsError && (
+            <>
+              <p role="alert">Couldn’t load final presentation scores.{publishedResults?.length ? ' Showing the last loaded results.' : ''}</p>
+              <button type="button" className="btn-builder-white" disabled={resultsLoading} onClick={() => void fetchPublishedResults()}>Retry presentation scores</button>
+            </>
+          )}
+          {publishedResults === null ? (
+            !resultsError && <DashboardLoader>Loading final presentation scores…</DashboardLoader>
+          ) : publishedResults.length === 0 ? (
+            !resultsError && <p>No final scores have been published yet.</p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>

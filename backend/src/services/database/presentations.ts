@@ -235,17 +235,19 @@ export class PresentationsService {
     let allTeams: any[] = [];
 
     if (this.connection.isLive && this.connection.client) {
-      const { data: rankData } = await this.connection.client
+      const { data: rankData, error: rankError } = await this.connection.client
         .from('squad_presentation_rankings')
         .select('presenting_team_id, scores, total_score')
         .eq('edition_slug', editionSlug);
-      allRankings = rankData || [];
+      if (rankError || !Array.isArray(rankData)) throw new Error("Unable to load published ballots.");
+      allRankings = rankData;
 
-      const { data: teamData } = await this.connection.client
+      const { data: teamData, error: teamError } = await this.connection.client
         .from('teams')
         .select('id, team_name, problem_statement_title, solution_medium')
         .eq('edition_slug', editionSlug);
-      allTeams = teamData || [];
+      if (teamError || !Array.isArray(teamData)) throw new Error("Unable to load teams for published scores.");
+      allTeams = teamData;
     } else {
       allRankings = (mockStorage.presentationRankings as any[]).filter((r) => r.edition_slug === editionSlug);
       allTeams = mockStorage.teams.filter((t: any) => t.edition_slug === editionSlug);
