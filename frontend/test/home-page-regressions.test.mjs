@@ -41,8 +41,10 @@ test('public awards page separates load failure from the pending announcement st
 test('contact form opens an addressed email draft instead of claiming an unsent message was sent', async () => {
   const contact = await readFile(new URL('../src/pages/contact.astro', import.meta.url), 'utf8');
 
-  assert.match(contact, /mailto:vayuthon@genmitra\.com\?subject=/);
-  assert.match(contact, /email app should open with a message addressed/);
+  assert.match(contact, /const recipient = 'vayuthon@genmitra\.com';/);
+  assert.match(contact, /mailto:\$\{recipient\}\?subject=/);
+  assert.match(contact, /Nothing has been sent yet\./);
+  assert.match(contact, /Copy email draft/);
   assert.doesNotMatch(contact, /Your message has been sent to the VAYUTHON helpdesk/);
 });
 
