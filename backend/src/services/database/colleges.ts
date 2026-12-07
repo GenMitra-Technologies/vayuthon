@@ -516,13 +516,27 @@ export class CollegesService {
     this.connection.assertCanExecute();
     let colleges: any[] = [];
     if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client
-        .from('colleges')
-        .select('id, name, city, state, logo_url, partner_status, logo_consent')
-        .eq('status', 'approved')
-        .eq('partner_status', 'partner')
-        .order('name', { ascending: true });
-      colleges = data || [];
+      const seen = new Set<string>();
+      while (true) {
+        const offset = colleges.length;
+        const { data, error } = await this.connection.client
+          .from('colleges')
+          .select('id, name, city, state, logo_url, partner_status, logo_consent')
+          .eq('status', 'approved')
+          .eq('partner_status', 'partner')
+          .order('name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(offset, offset + 199);
+        if (error || !Array.isArray(data)) throw new Error('Unable to load partner colleges.');
+        if (!data.length) break;
+        for (const row of data) {
+          if (!row || typeof row.id !== 'string' || !row.id || seen.has(row.id)) {
+            throw new Error('Unable to load partner colleges.');
+          }
+          seen.add(row.id);
+          colleges.push(row);
+        }
+      }
     } else {
       colleges = (mockStorage.colleges as any[])
         .filter((c) => c.status === 'approved' && c.partner_status === 'partner')
