@@ -20,13 +20,37 @@ export interface RedemptionItemConfig {
   description?: string;
 }
 
+type RedemptionStats = {
+  totalCheckedIn: number;
+  totalRedemptions: number;
+  redemptions: Record<string, number>;
+  recentRedemptions: Array<{
+    id: string; participant_id: string; item_type: string; notes?: string | null; redeemed_at: string;
+  }>;
+};
+
+function isRedemptionStats(value: unknown): value is RedemptionStats {
+  if (!value || typeof value !== 'object') return false;
+  const stats = value as Record<string, unknown>;
+  const count = (number: unknown) => typeof number === 'number' && Number.isInteger(number) && number >= 0;
+  return count(stats.totalRedemptions) && count(stats.totalCheckedIn) && !!stats.redemptions &&
+    typeof stats.redemptions === 'object' && !Array.isArray(stats.redemptions) &&
+    Object.values(stats.redemptions).every(count) && Array.isArray(stats.recentRedemptions) &&
+    stats.recentRedemptions.every(row => row && typeof row.id === 'string' &&
+      typeof row.participant_id === 'string' && typeof row.item_type === 'string' &&
+      typeof row.redeemed_at === 'string' && Number.isFinite(Date.parse(row.redeemed_at)));
+}
+
 const AVAILABLE_PLANS = [
   { id: 'team_pass', name: 'Team Pass', price: '₹499 / squad', badge: 'PRIMARY PLAN', desc: 'Flat registration for 1–5 builders' },
   { id: 'team_pass_meals', name: 'Team Pass + Meals', price: '₹1199', badge: 'MEAL PASS', desc: 'Special catered meal pass' },
 ];
 
 export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptionsPanelProps) {
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<RedemptionStats | null>(null);
+  const [statsError, setStatsError] = useState(false);
+  const [statsLoading, setStatsLoading] = useState(Boolean(token));
+  const statsRead = useRef<AbortController | null>(null);
   const [items, setItems] = useState<RedemptionItemConfig[]>([]);
   const [loading, setLoading] = useState(Boolean(token));
   const [loaded, setLoaded] = useState(false);
@@ -74,29 +98,65 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
         setConfigError(true);
       }
     });
-    const statsRequest = fetch(`${apiBase}/api/admin/redemptions/stats`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((response) => response.json())
-      .then((data) => { if (data.success) setStats(data.stats || data); });
-
-    void Promise.allSettled([itemsRequest, statsRequest]).then(() => {
-      setLoaded(true);
-      setLoading(false);
+    void itemsRequest.finally(() => {
+      if (version === configLoadVersion.current) {
+        setLoaded(true);
+        setLoading(false);
+      }
     });
+  };
+
+  const loadStats = async () => {
+    if (!token || statsRead.current) return;
+    const request = new AbortController();
+    statsRead.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
+    setStatsLoading(true);
+    try {
+      const response = await fetch(`${apiBase}/api/admin/redemptions/stats`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store', signal: request.signal,
+      });
+      const data = await response.json();
+      if (!response.ok || data?.success !== true || !isRedemptionStats(data.stats)) {
+        throw new Error('Redemption stats unavailable');
+      }
+      if (statsRead.current === request) {
+        setStats(data.stats);
+        setStatsError(false);
+      }
+    } catch {
+      if (statsRead.current === request) setStatsError(true);
+    } finally {
+      clearTimeout(timeout);
+      if (statsRead.current === request) {
+        statsRead.current = null;
+        setStatsLoading(false);
+      }
+    }
   };
 
   useEffect(() => {
     setConfigReady(false);
     setConfigError(false);
-    loadData();
-    const interval = setInterval(loadData, 15000);
-    return () => { clearInterval(interval); configLoadVersion.current++; };
+    setStats(null);
+    setStatsError(false);
+    setStatsLoading(Boolean(token));
+    const refresh = () => { loadData(); void loadStats(); };
+    refresh();
+    const interval = setInterval(refresh, 15000);
+    return () => {
+      clearInterval(interval);
+      configLoadVersion.current++;
+      statsRead.current?.abort();
+      statsRead.current = null;
+    };
   }, [apiBase, token]);
 
   const handleSaveItems = async (updatedItems: RedemptionItemConfig[]) => {
     if (!configReady || savingConfig) return;
     configLoadVersion.current++;
+    setLoading(false);
     setSavingConfig(true);
     setMsg(null);
     try {
@@ -182,8 +242,11 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
     handleSaveItems(updated);
   };
 
+  const canExport = Boolean(stats && !statsError && !statsLoading &&
+    (stats.recentRedemptions.length > 0 || configReady));
   const handleExportCSV = () => {
-    const recent = stats?.recentRedemptions || [];
+    if (!canExport || !stats) return;
+    const recent = stats.recentRedemptions;
     if (recent.length === 0) {
       // Fallback to exporting configured perks breakdown
       const headers = ['Perk Key', 'Label', 'Category', 'Eligible Plans', 'Quota', 'Station', 'Status', 'Total Claimed'];
@@ -195,7 +258,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
         it.maxCount ?? it.maxAllowed ?? 1,
         it.stationName,
         it.isActive ? 'Active' : 'Paused',
-        stats?.redemptions?.[it.key] || 0,
+        stats.redemptions[it.key] ?? 0,
       ]);
       const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].map((e) => e.join(',')).join('\n');
       const encodedUri = encodeURI(csvContent);
@@ -209,7 +272,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
     }
 
     const headers = ['Redemption ID', 'Participant ID', 'Item Key', 'Notes', 'Scanned At'];
-    const rows = recent.map((r: any) => [
+    const rows = recent.map(r => [
       r.id,
       r.participant_id,
       r.item_type,
@@ -226,11 +289,6 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
     document.body.removeChild(link);
   };
 
-  const totalClaimedCount =
-    typeof stats?.totalRedemptions === 'number'
-      ? stats.totalRedemptions
-      : Object.values(stats?.redemptions || {}).reduce((acc: number, val: any) => acc + (Number(val) || 0), 0);
-
   const displayedItems = items.filter((it) => {
     if (filterPlan === 'all') return true;
     return (it.eligiblePlans || ['team_pass']).includes(filterPlan) || (it.eligiblePlans || []).includes('*');
@@ -241,6 +299,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
       <button
         type="button"
         onClick={handleExportCSV}
+        disabled={!canExport}
         className="btn-builder-white"
         style={{ padding: '7px 12px', fontSize: '11.5px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '6px' }}
       >
@@ -264,6 +323,14 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {headerActions}
+      {statsError && (
+        <div role="alert">
+          <p>Couldn’t load redemption stats. {stats ? 'Showing the last verified counts.' : 'Current counts are unavailable.'}</p>
+          <button type="button" className="btn-builder-white" disabled={statsLoading} onClick={() => void loadStats()}>
+            Retry redemption stats
+          </button>
+        </div>
+      )}
       {configError && (
         <div>
           <p role="alert">Couldn’t load perk settings. Editing is unavailable until the current settings load.</p>
@@ -356,9 +423,9 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
         <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '10px', padding: '14px', boxShadow: '2px 2px 0 #0B0F19' }}>
           <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Total Claims</div>
           <div style={{ fontSize: '24px', fontWeight: 800, color: '#0B0F19', marginTop: '4px', fontFamily: "'Space Grotesk', sans-serif" }}>
-            {totalClaimedCount}
+            {stats?.totalRedemptions ?? "—"}
           </div>
-          <div style={{ fontSize: '10.5px', color: '#166534', marginTop: '2px' }}>Across all stations</div>
+          <div style={{ fontSize: '10.5px', color: '#166534', marginTop: '2px' }}>{statsError ? (stats ? "Last verified count" : "Unavailable") : statsLoading && !stats ? "Loading counts…" : "Across all stations"}</div>
         </div>
 
         <div style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '10px', padding: '14px', boxShadow: '2px 2px 0 #0B0F19' }}>
@@ -437,7 +504,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
               ) : (
                 displayedItems.map((it) => {
                   const eligible = it.eligiblePlans || ['team_pass'];
-                  const claimsCount = stats?.redemptions?.[it.key] || 0;
+                  const claimsCount = stats ? stats.redemptions[it.key] ?? 0 : null;
                   return (
                     <tr key={it.key} style={{ borderBottom: '1px solid #F1F5F9' }}>
                       <td style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: '#4F46E5' }}>
@@ -500,7 +567,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
                       </td>
 
                       <td style={{ padding: '10px 12px', fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: '#059669' }}>
-                        {claimsCount} claimed
+                        {claimsCount === null ? "—" : `${claimsCount} claimed`}
                       </td>
 
                       <td style={{ padding: '10px 12px' }}>

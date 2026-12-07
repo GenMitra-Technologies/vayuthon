@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { RedemptionsService } from '../src/services/database/redemptions.ts';
+
+function fixture({ fail, empty = false } = {}) {
+  return new RedemptionsService({
+    client: {
+      from: table => ({
+        select: columns => ({
+          eq: () => table === 'participants'
+            ? Promise.resolve(fail === 'checkins' ? { count: null, error: {} } : { count: 0, error: null })
+            : columns === 'item_type'
+              ? Promise.resolve(fail === 'totals' ? { data: null, error: {} } : { data: empty ? [] : [{ item_type: 'meal' }], error: null })
+              : { order: () => ({ limit: async () => fail === 'recent'
+                ? { data: null, error: {} } : { data: [], error: null } }) },
+        }),
+      }),
+    },
+  }, {});
+}
+
+test('failed claims, check-in, and history reads never return a verified zero snapshot', async () => {
+  for (const fail of ['totals', 'checkins', 'recent']) {
+    await assert.rejects(fixture({ fail }).getRedemptionStats('fixture'), /Unable to load redemption stats/);
+  }
+  assert.deepEqual(await fixture({ empty: true }).getRedemptionStats('fixture'), {
+    totalCheckedIn: 0, totalRedemptions: 0, redemptions: {}, recentRedemptions: [],
+  });
+  assert.deepEqual((await fixture().getRedemptionStats('fixture')).redemptions, { meal: 1 });
+});

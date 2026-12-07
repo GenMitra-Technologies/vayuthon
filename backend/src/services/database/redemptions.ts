@@ -217,32 +217,35 @@ export class RedemptionsService {
 
   async getRedemptionStats(editionSlug: string) {
     if (this.connection.client) {
-      const { data: reds } = await this.connection.client
+      const { data: reds, error: claimsError } = await this.connection.client
         .from('participant_redemptions')
         .select('item_type')
         .eq('edition_slug', editionSlug);
-      const { count: checkedInCount } = await this.connection.client
+      if (claimsError || !Array.isArray(reds)) throw new Error('Unable to load redemption stats.');
+      const { count: checkedInCount, error: checkInError } = await this.connection.client
         .from('participants')
         .select('id', { count: 'exact', head: true })
         .eq('checked_in', true);
+      if (checkInError || typeof checkedInCount !== 'number') throw new Error('Unable to load redemption stats.');
 
       const counts: Record<string, number> = {};
-      (reds || []).forEach((r: any) => {
+      reds.forEach((r: any) => {
         counts[r.item_type] = (counts[r.item_type] || 0) + 1;
       });
 
-      const { data: recent } = await this.connection.client
+      const { data: recent, error: recentError } = await this.connection.client
         .from('participant_redemptions')
         .select('id, participant_id, squad_id, item_type, notes, redeemed_at')
         .eq('edition_slug', editionSlug)
         .order('redeemed_at', { ascending: false })
         .limit(100);
+      if (recentError || !Array.isArray(recent)) throw new Error('Unable to load redemption stats.');
 
       return {
-        totalCheckedIn: checkedInCount || 0,
-        totalRedemptions: reds?.length || 0,
+        totalCheckedIn: checkedInCount,
+        totalRedemptions: reds.length,
         redemptions: counts,
-        recentRedemptions: recent || [],
+        recentRedemptions: recent,
       };
     }
 

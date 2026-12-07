@@ -26,7 +26,7 @@ test('removing a perk’s last plan cannot silently switch its eligibility', asy
       }
       return reply({ items });
     }
-    if (url.pathname === '/api/admin/redemptions/stats') return reply({ stats: {} });
+    if (url.pathname === '/api/admin/redemptions/stats') return reply({ stats: { totalCheckedIn: 0, totalRedemptions: 0, redemptions: {}, recentRedemptions: [] } });
     if (url.pathname.startsWith('/api/')) return reply({});
     return url.origin === origin ? route.continue() : route.abort();
   });
