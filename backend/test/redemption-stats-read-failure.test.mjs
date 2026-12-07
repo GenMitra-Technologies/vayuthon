@@ -9,8 +9,12 @@ function fixture({ fail, empty = false } = {}) {
         select: columns => ({
           eq: () => table === 'participants'
             ? Promise.resolve(fail === 'checkins' ? { count: null, error: {} } : { count: 0, error: null })
-            : columns === 'item_type'
-              ? Promise.resolve(fail === 'totals' ? { data: null, error: {} } : { data: empty ? [] : [{ item_type: 'meal' }], error: null })
+            : columns === 'id, item_type'
+              ? { order: () => ({
+                limit: async () => fail === 'totals' ? { data: null, error: {} }
+                  : { data: empty ? [] : [{ id: 'claim-1', item_type: 'meal' }], error: null },
+                gt: () => ({ limit: async () => ({ data: [], error: null }) }),
+              }) }
               : { order: () => ({ limit: async () => fail === 'recent'
                 ? { data: null, error: {} } : { data: [], error: null } }) },
         }),

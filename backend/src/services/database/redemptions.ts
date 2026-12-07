@@ -217,21 +217,35 @@ export class RedemptionsService {
 
   async getRedemptionStats(editionSlug: string) {
     if (this.connection.client) {
-      const { data: reds, error: claimsError } = await this.connection.client
-        .from('participant_redemptions')
-        .select('item_type')
-        .eq('edition_slug', editionSlug);
-      if (claimsError || !Array.isArray(reds)) throw new Error('Unable to load redemption stats.');
+      const pageSize = 250;
+      const claimCounts = new Map<string, number>();
+      let lastId: string | undefined;
+      let totalRedemptions = 0;
+      while (true) {
+        let query = this.connection.client
+          .from('participant_redemptions')
+          .select('id, item_type')
+          .eq('edition_slug', editionSlug)
+          .order('id', { ascending: true });
+        if (lastId) query = query.gt('id', lastId);
+        const { data: claims, error: claimsError } = await query.limit(pageSize);
+        if (claimsError || !Array.isArray(claims)) throw new Error('Unable to load redemption stats.');
+        if (claims.length === 0) break;
+        for (const claim of claims) {
+          if (typeof claim.id !== 'string' || !claim.id ||
+            (lastId && claim.id <= lastId) || typeof claim.item_type !== 'string') {
+            throw new Error('Unable to load redemption stats.');
+          }
+          lastId = claim.id;
+          totalRedemptions++;
+          claimCounts.set(claim.item_type, (claimCounts.get(claim.item_type) || 0) + 1);
+        }
+      }
       const { count: checkedInCount, error: checkInError } = await this.connection.client
         .from('participants')
         .select('id', { count: 'exact', head: true })
         .eq('checked_in', true);
       if (checkInError || typeof checkedInCount !== 'number') throw new Error('Unable to load redemption stats.');
-
-      const counts: Record<string, number> = {};
-      reds.forEach((r: any) => {
-        counts[r.item_type] = (counts[r.item_type] || 0) + 1;
-      });
 
       const { data: recent, error: recentError } = await this.connection.client
         .from('participant_redemptions')
@@ -243,8 +257,8 @@ export class RedemptionsService {
 
       return {
         totalCheckedIn: checkedInCount,
-        totalRedemptions: reds.length,
-        redemptions: counts,
+        totalRedemptions,
+        redemptions: Object.fromEntries(claimCounts),
         recentRedemptions: recent,
       };
     }
