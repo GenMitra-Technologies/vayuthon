@@ -1,9 +1,11 @@
 import { resolveApiBase } from '../../utils/api-base';
 import { useState, useEffect } from 'react';
 
+interface PublicAward { id: string; categoryId: string; collegeName: string; note?: string | null }
+
 export default function PublicAwardsView() {
   const [categories, setCategories] = useState<any[]>([]);
-  const [awardsByCategory, setAwardsByCategory] = useState<Record<string, any[]>>({});
+  const [awardsByCategory, setAwardsByCategory] = useState<Map<string, PublicAward[]>>(new Map());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
 
@@ -20,11 +22,20 @@ export default function PublicAwardsView() {
       const res = await fetch(`${apiBase}/api/content/awards`);
       if (!res.ok) throw new Error(`Awards request failed (${res.status})`);
       const data = await res.json();
-      if (!data.success || !Array.isArray(data.categories) || !data.awardsByCategory || typeof data.awardsByCategory !== 'object') {
+      if (!data.success || !Array.isArray(data.categories) || !Array.isArray(data.publishedAwards)) {
         throw new Error('Awards response is invalid');
       }
+      const grouped = new Map<string, PublicAward[]>();
+      for (const award of data.publishedAwards) {
+        if (!award || typeof award.id !== 'string' || typeof award.categoryId !== 'string' || typeof award.collegeName !== 'string') {
+          throw new Error('Awards response is invalid');
+        }
+        const existing = grouped.get(award.categoryId);
+        if (existing) existing.push(award);
+        else grouped.set(award.categoryId, [award]);
+      }
       setCategories(data.categories);
-      setAwardsByCategory(data.awardsByCategory);
+      setAwardsByCategory(grouped);
     } catch (err) {
       console.error(err);
       setLoadError(true);
@@ -90,7 +101,7 @@ export default function PublicAwardsView() {
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
           {categories.map((cat) => {
-            const assigned = awardsByCategory[cat.id] || [];
+            const assigned = awardsByCategory.get(cat.id) ?? [];
             return (
               <div
                 key={cat.id}
@@ -142,9 +153,9 @@ export default function PublicAwardsView() {
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {assigned.map((aw: any, idx: number) => (
+                      {assigned.map((aw) => (
                         <div
-                          key={idx}
+                          key={aw.id}
                           style={{
                             background: '#F8FAFC',
                             border: '1px solid #E2E8F0',
@@ -153,7 +164,7 @@ export default function PublicAwardsView() {
                             fontSize: '12.5px',
                           }}
                         >
-                          <strong style={{ color: '#0B0F19' }}>{aw.college_name}</strong>
+                          <strong style={{ color: '#0B0F19' }}>{aw.collegeName}</strong>
                           {aw.note && <div style={{ fontSize: '11px', color: '#475569', marginTop: '2px' }}>{aw.note}</div>}
                         </div>
                       ))}
