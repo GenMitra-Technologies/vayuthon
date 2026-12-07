@@ -33,10 +33,10 @@ test('utility page headers preserve feedback loading and credential lookup', asy
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/feedback/test-team') {
-      return route.fulfill({ json: { project: { teamName: 'Example Squad', medium: 'Software' } } });
+      return route.fulfill({ json: { success: true, project: { teamName: 'Example Squad', medium: 'Software' } } });
     }
     if (url.pathname === '/api/content/verify/EXAMPLE') {
-      return route.fulfill({ json: { success: false } });
+      return route.fulfill({ status: 404, json: { success: false, error: 'Credential not found or invalid.' } });
     }
     return url.origin === origin ? route.continue() : route.abort();
   });
@@ -51,7 +51,7 @@ test('utility page headers preserve feedback loading and credential lookup', asy
   const lookup = page.waitForResponse('**/api/content/verify/EXAMPLE');
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
   await lookup;
-  await expect(page.locator('#credential-error')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Credential Not Found' })).toBeVisible();
 });
 
 test('homepage consumers share a configuration request and highlights can be selected', async ({ page }) => {
