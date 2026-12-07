@@ -167,13 +167,18 @@ export class CoordinatorOperationsService {
   async listCoordinatorOperations(editionSlug: string) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      const [assignmentsResult, incidentsResult] = await Promise.all([
-        this.connection.client.from('coordinator_assignments').select('*').eq('edition_slug', editionSlug).order('created_at', { ascending: false }).limit(200),
-        this.connection.client.from('operational_incidents').select('*').eq('edition_slug', editionSlug).order('created_at', { ascending: false }).limit(200),
+      const client = this.connection.client;
+      const [assignments, incidents] = await Promise.all([
+        readAllPages((from, to) => client.from('coordinator_assignments')
+          .select('*', { count: 'exact' }).eq('edition_slug', editionSlug)
+          .order('created_at', { ascending: false }).order('id', { ascending: false })
+          .range(from, to), 'coordinator tasks'),
+        readAllPages((from, to) => client.from('operational_incidents')
+          .select('*', { count: 'exact' }).eq('edition_slug', editionSlug)
+          .order('created_at', { ascending: false }).order('id', { ascending: false })
+          .range(from, to), 'operational incidents'),
       ]);
-      if (assignmentsResult.error) throw new Error(assignmentsResult.error.message);
-      if (incidentsResult.error) throw new Error(incidentsResult.error.message);
-      return { assignments: assignmentsResult.data || [], incidents: incidentsResult.data || [] };
+      return { assignments, incidents };
     }
     return { assignments: mockStorage.coordinatorAssignments.filter((item: any) => item.edition_slug === editionSlug), incidents: mockStorage.operationalIncidents.filter((item: any) => item.edition_slug === editionSlug) };
   }
