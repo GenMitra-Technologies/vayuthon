@@ -1,3 +1,4 @@
+import { readAllPages } from '../paged-query.ts';
 import type { DatabaseService } from '../supabase.ts';
 import type { DatabaseConnection } from './connection.ts';
 import { mockStorage } from './mock-storage.ts';
@@ -81,9 +82,14 @@ export class CoordinatorOperationsService {
   async listCoordinatorIncidents(coordinatorId: string, editionSlug: string) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      const { data, error } = await this.connection.client.from('operational_incidents').select('id, title, description, zone, severity, status, created_at, updated_at').eq('edition_slug', editionSlug).or(`reported_by.eq.${coordinatorId},assigned_to.eq.${coordinatorId}`).order('created_at', { ascending: false }).limit(30);
-      if (error) throw new Error(error.message);
-      return data || [];
+      const client = this.connection.client;
+      return readAllPages((from, to) => client.from('operational_incidents')
+        .select('id, title, description, zone, severity, status, created_at, updated_at', { count: 'exact' })
+        .eq('edition_slug', editionSlug)
+        .or(`reported_by.eq.${coordinatorId},assigned_to.eq.${coordinatorId}`)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to), 'coordinator incidents');
     }
     return mockStorage.operationalIncidents.filter((item: any) => item.edition_slug === editionSlug && (item.reported_by === coordinatorId || item.assigned_to === coordinatorId));
   }
