@@ -361,7 +361,8 @@ export class CollegeLeaderboardService {
     } else {
       const snapshots = mockStorage.leaderboardSnapshots as any[];
       for (const row of records) {
-        const index = snapshots.findIndex(s => s.snapshot_date === row.snapshot_date && s.scope === row.scope);
+        const index = snapshots.findIndex(s => s.edition_slug === row.edition_slug && s.snapshot_date === row.snapshot_date
+          && s.snapshot_type === row.snapshot_type && s.scope === row.scope);
         const record = { ...row, id: crypto.randomUUID() };
         if (index === -1) snapshots.push(record);
         else snapshots[index] = record;
@@ -376,20 +377,30 @@ export class CollegeLeaderboardService {
   }
 
   async getLatestSnapshotRows(snapshotType: 'daily' | 'weekly', scope: string): Promise<LeaderboardRow[]> {
-    if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client
-        .from('leaderboard_snapshots')
+    const client = this.connection.client;
+    const edition = '2026';
+    if (this.connection.isLive && client) {
+      const read = (table: 'leaderboard_snapshot_periods' | 'leaderboard_snapshots') => client.from(table)
         .select('ranked_rows')
-        .eq('edition_slug', '2026')
+        .eq('edition_slug', edition)
+        .eq('snapshot_type', snapshotType)
         .eq('scope', scope)
         .order('snapshot_date', { ascending: false })
         .limit(1)
         .maybeSingle();
-      return (data?.ranked_rows as LeaderboardRow[]) || [];
+      let result = await read('leaderboard_snapshot_periods');
+      // Older or rolled-back databases can still read surviving legacy rows of the requested type.
+      if (result.error?.code === 'PGRST205' || result.error?.code === '42P01') {
+        result = await read('leaderboard_snapshots');
+      }
+      if (result.error || (result.data !== null && !Array.isArray(result.data?.ranked_rows))) {
+        throw new Error('Unable to load college leaderboard history.');
+      }
+      return (result.data?.ranked_rows as LeaderboardRow[]) ?? [];
     }
 
     const matching = (mockStorage.leaderboardSnapshots as any[])
-      .filter((s) => s.scope === scope)
+      .filter(s => s.edition_slug === edition && s.snapshot_type === snapshotType && s.scope === scope)
       .sort((a, b) => b.snapshot_date.localeCompare(a.snapshot_date));
     return matching[0]?.ranked_rows || [];
   }
