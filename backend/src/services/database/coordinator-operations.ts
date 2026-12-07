@@ -409,20 +409,19 @@ export class CoordinatorOperationsService {
   async listCoordinatorActions(editionSlug: string, coordinatorId?: string) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      let query = this.connection.client
-        .from('coordinator_actions')
-        .select(`
-          *,
-          coordinator:profiles!coordinator_id(id, full_name, email),
-          admin:profiles!admin_id(id, full_name, email),
-          complaint:squad_complaints!complaint_id(id, title, category, severity)
-        `)
-        .eq('edition_slug', editionSlug)
-        .order('created_at', { ascending: false });
-      if (coordinatorId) query = query.eq('coordinator_id', coordinatorId);
-      const { data, error } = await query;
-      if (error) throw new Error(error.message);
-      return data || [];
+      const client = this.connection.client;
+      return readAllPages((from, to) => {
+        let query = client.from('coordinator_actions')
+          .select(`
+            *,
+            coordinator:profiles!coordinator_id(id, full_name, email),
+            admin:profiles!admin_id(id, full_name, email),
+            complaint:squad_complaints!complaint_id(id, title, category, severity)
+          `, { count: 'exact' })
+          .eq('edition_slug', editionSlug);
+        if (coordinatorId) query = query.eq('coordinator_id', coordinatorId);
+        return query.order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to);
+      }, 'coordinator action history');
     }
     return mockStorage.coordinatorActions
       .filter((a: any) => {
