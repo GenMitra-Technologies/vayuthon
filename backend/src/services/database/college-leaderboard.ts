@@ -10,6 +10,13 @@ import type { DatabaseService } from '../supabase.ts';
 import type { DatabaseConnection } from './connection.ts';
 import { mockStorage } from './mock-storage.ts';
 
+export class CollegeProfileNotFoundError extends Error {
+  constructor() {
+    super('College profile not found.');
+    this.name = 'CollegeProfileNotFoundError';
+  }
+}
+
 export class CollegeLeaderboardService {
   private readonly connection: Pick<DatabaseConnection, 'assertCanExecute' | 'client' | 'isLive'>;
   private readonly db: Pick<
@@ -302,10 +309,16 @@ export class CollegeLeaderboardService {
 
   async getLeaderboardCollegeDetail(collegeId: string, isAdmin: boolean = false): Promise<CollegeDetailResponse> {
     this.connection.assertCanExecute();
-    const college = this.connection.client
-      ? (await this.connection.client.from('colleges').select(PUBLIC_COLLEGE_COLUMNS).eq('id', collegeId).maybeSingle()).data as CollegeRecord | null
-      : (mockStorage.colleges as any[]).find(c => c.id === collegeId);
-    if (!college) throw new Error(`College ${collegeId} not found`);
+    let college: CollegeRecord | null;
+    if (this.connection.client) {
+      const { data, error } = await this.connection.client.from('colleges')
+        .select(PUBLIC_COLLEGE_COLUMNS).eq('id', collegeId).maybeSingle();
+      if (error) throw new Error('Unable to load college profile.');
+      college = data as CollegeRecord | null;
+    } else {
+      college = (mockStorage.colleges as unknown as CollegeRecord[]).find(c => c.id === collegeId) ?? null;
+    }
+    if (!college) throw new CollegeProfileNotFoundError();
 
     const config = await this.db.getLeaderboardConfig();
     const allColleges = await this.getApprovedLeaderboardColleges();

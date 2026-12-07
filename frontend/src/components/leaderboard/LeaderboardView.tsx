@@ -54,6 +54,7 @@ export interface CollegeDetail {
     city?: string;
     state?: string;
     logoUrl?: string;
+    partner_status?: string | null;
     sizeCategory?: 'large' | 'small';
     studentStrength?: number;
   };
@@ -104,7 +105,9 @@ function LeaderboardViewContent() {
   const [, setFrozenAt] = useState<string | null>(null);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [activeCollegeDetail, setActiveCollegeDetail] = useState<CollegeDetail | null>(null);
-  const [, setDetailLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailProblem, setDetailProblem] = useState<{ collegeId: string; notFound: boolean } | null>(null);
+  const detailRequest = useRef<AbortController | null>(null);
   const [copiedCollegeId, setCopiedCollegeId] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
 
@@ -198,48 +201,54 @@ function LeaderboardViewContent() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const colId = params.get('college');
-      if (colId) {
-        loadCollegeDetail(colId);
-      }
+      if (colId) void loadCollegeDetail(colId);
     }
+    return () => {
+      detailRequest.current?.abort();
+      detailRequest.current = null;
+    };
   }, []);
 
   const loadCollegeDetail = async (collegeId: string) => {
+    detailRequest.current?.abort();
+    const request = new AbortController();
+    detailRequest.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
+    setActiveCollegeDetail(null);
+    setDetailProblem(null);
     setDetailLoading(true);
     try {
       const detailPath = `/api/leaderboard/college/${encodeURIComponent(collegeId)}`;
       const primaryUrl = apiBase ? `${apiBase}${detailPath}` : detailPath;
-      let res: Response;
-      try {
-        res = await fetch(primaryUrl, { cache: 'no-cache' });
-      } catch (err) {
-        if (apiBase) {
-          res = await fetch(detailPath, { cache: 'no-cache' });
-        } else {
-          throw err;
-        }
+      const options: RequestInit = { cache: 'no-cache', signal: request.signal };
+      let res = await fetch(primaryUrl, options).catch(() => null);
+      if ((!res || (!res.ok && res.status !== 404)) && apiBase && !request.signal.aborted) {
+        res = await fetch(detailPath, options).catch(() => res);
       }
-      if (!res.ok && apiBase) {
-        const fallbackRes = await fetch(detailPath, { cache: 'no-cache' }).catch(() => null);
-        if (fallbackRes && fallbackRes.ok) res = fallbackRes;
+      if (detailRequest.current !== request) return;
+      if (!res?.ok) {
+        setDetailProblem({ collegeId, notFound: res?.status === 404 });
+        return;
       }
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.detail) {
-          const detail = data.detail;
-          setActiveCollegeDetail({
-            ...detail,
-            ranks: detail.ranks ?? { overall: detail.rank_overall, sizeCategory: detail.rank_size, perCapita: detail.rank_per_capita },
-            stats: detail.stats ?? { verifiedParticipants: detail.verified_participants ?? 0, score: detail.total_score ?? 0, perCapita: detail.per_capita, nextRankPointsNeeded: detail.points_to_next_rank ?? 0 },
-            themeBreakdown: detail.theme_breakdown ?? detail.themeBreakdown ?? {},
-            recognitionStatus: detail.recognition_status ?? detail.recognitionStatus,
-          });
-        }
-      }
-    } catch (err) {
-      console.error('Failed to load college detail', err);
+      const data = await res.json();
+      if (detailRequest.current !== request) return;
+      if (data?.success !== true || data.detail?.college?.id !== collegeId) throw new Error('Unexpected campus profile');
+      const detail = data.detail;
+      setActiveCollegeDetail({
+        ...detail,
+        ranks: detail.ranks ?? { overall: detail.rank_overall, sizeCategory: detail.rank_size, perCapita: detail.rank_per_capita },
+        stats: detail.stats ?? { verifiedParticipants: detail.verified_participants ?? 0, score: detail.total_score ?? 0, perCapita: detail.per_capita, nextRankPointsNeeded: detail.points_to_next_rank ?? 0 },
+        themeBreakdown: detail.theme_breakdown ?? detail.themeBreakdown ?? {},
+        recognitionStatus: detail.recognition_status ?? detail.recognitionStatus,
+      });
+    } catch {
+      if (detailRequest.current === request) setDetailProblem({ collegeId, notFound: false });
     } finally {
-      setDetailLoading(false);
+      clearTimeout(timeout);
+      if (detailRequest.current === request) {
+        detailRequest.current = null;
+        setDetailLoading(false);
+      }
     }
   };
 
@@ -485,6 +494,13 @@ function LeaderboardViewContent() {
         );
       })()}
 
+      {detailLoading && <p role="status">Loading campus profile…</p>}
+      {detailProblem && <div role="alert">
+        <p>{detailProblem.notFound ? 'This campus profile was not found.' : 'Could not load the campus profile.'}</p>
+        {!detailProblem.notFound && <button type="button" className="btn-builder-white"
+          onClick={() => void loadCollegeDetail(detailProblem.collegeId)}>Retry campus profile</button>}
+      </div>}
+
       {/* College Detail Modal (Single College Isolated Profile) */}
       {activeCollegeDetail && (
         <div
@@ -515,7 +531,7 @@ function LeaderboardViewContent() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
               <div>
                 <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '10.5px', fontWeight: 800, color: '#FF5500', textTransform: 'uppercase' }}>
-                  // PARTNER CAMPUS PROFILE
+                  // CAMPUS PROFILE
                 </span>
                 <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0B0F19', margin: '4px 0 2px' }}>
                   {activeCollegeDetail.college?.name || 'Partner College'}
@@ -539,7 +555,8 @@ function LeaderboardViewContent() {
               <span style={{ fontSize: '13px', fontWeight: 700, color: '#9A3412' }}>
                 {activeCollegeDetail.ranks?.overall && activeCollegeDetail.ranks.overall <= 10
                   ? `Top 10 Campus in VAYUTHON 2026 (${activeCollegeDetail.ranks.overall <= 3 ? `Rank #${activeCollegeDetail.ranks.overall}` : 'Spotlight Campus'})`
-                  : 'Official Partner College of VAYUTHON 2026'}
+                  : activeCollegeDetail.college?.partner_status === 'partner'
+                    ? 'Official Partner College of VAYUTHON 2026' : 'VAYUTHON 2026 Campus'}
               </span>
             </div>
 

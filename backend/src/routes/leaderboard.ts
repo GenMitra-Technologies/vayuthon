@@ -1,6 +1,7 @@
 import { isAuthenticatedAdmin } from '../middleware/auth.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
+import { CollegeProfileNotFoundError } from '../services/database/college-leaderboard.ts';
 
 export const leaderboardRouter = new Hono<{ Bindings: Record<string, string> }>();
 leaderboardRouter.use('*', async(c,next)=>{ c.header('Cache-Control','private, no-store'); c.header('Vary','Authorization'); await next(); });
@@ -81,8 +82,9 @@ leaderboardRouter.get('/college/:id', async (c) => {
     const db = new DatabaseService(c.env);
     const details = await db.getLeaderboardCollegeDetail(id, isAdmin);
     return c.json({ success: true, details, detail: details });
-  } catch (err: any) {
-    return c.json({ success: false, error: err.message || 'Failed to load college details' }, 404);
+  } catch (err) {
+    if (err instanceof CollegeProfileNotFoundError) return c.json({ success: false, error: err.message }, 404);
+    return c.json({ success: false, error: 'Could not load the college profile. Please try again.' }, 503);
   }
 });
 
