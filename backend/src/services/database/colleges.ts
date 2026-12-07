@@ -6,6 +6,13 @@ import type { DatabaseService } from '../supabase.ts';
 import type { DatabaseConnection } from './connection.ts';
 import { mockStorage } from './mock-storage.ts';
 
+export class SpocCollegeNotAssignedError extends Error {
+  constructor() {
+    super('No approved college is assigned to this SPOC email');
+    this.name = 'SpocCollegeNotAssignedError';
+  }
+}
+
 export class CollegesService {
   private readonly connection: Pick<DatabaseConnection, 'assertCanExecute' | 'client' | 'isLive'>;
   private readonly db: Pick<
@@ -636,16 +643,17 @@ export class CollegesService {
     });
   }
 
-  private async findApprovedSpocCollege(coordinatorEmail: string, columns: 'id' | '*') {
+  private async findApprovedSpocCollege(coordinatorEmail: string, columns: 'id' | '*', requireVerified = false) {
     this.connection.assertCanExecute();
     const email = coordinatorEmail.trim().toLowerCase();
     if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client
+      const { data, error } = await this.connection.client
         .from('colleges')
         .select(columns)
         .eq('coordinator_email', email)
         .eq('status', 'approved')
         .maybeSingle();
+      if (error && requireVerified) throw new Error('Unable to verify your approved campus.');
       return data;
     }
     return (mockStorage.colleges as any[]).find(
@@ -662,9 +670,9 @@ export class CollegesService {
    * Completely isolated: never exposes relative ranks, peer metrics, or comparisons.
    */
   async getCollegePrivateDashboard(coordinatorEmail: string): Promise<any> {
-    const college: any = await this.findApprovedSpocCollege(coordinatorEmail, '*');
+    const college: any = await this.findApprovedSpocCollege(coordinatorEmail, '*', true);
     if (!college) {
-      throw new Error('No approved college is assigned to this SPOC email');
+      throw new SpocCollegeNotAssignedError();
     }
 
     // Load participants
@@ -673,14 +681,14 @@ export class CollegesService {
       for (let offset = 0; ; offset += 500) {
         const { data, error } = await this.connection.client
           .from('participants')
-          .select('id,name,email,degree,graduation_year,participant_status,age_category,edition_slug,confirmation_status,college_id,verification_status,theme,idea_submitted,attendance_confirmed,team_id')
+          .select('id,name,email,degree,graduation_year,participant_status,age_category,edition_slug,confirmation_status,college_id,verification_status,verified_at,created_at,theme,idea_submitted,idea_submitted_at,attendance_confirmed,team_id')
           .eq('college_id', college.id)
           .eq('edition_slug', '2026')
           .order('id')
           .range(offset, offset + 499);
-        if (error) throw new Error('Unable to load student roster');
-        participants.push(...(data || []));
-        if (!data || data.length < 500) break;
+        if (error || !Array.isArray(data)) throw new Error('Unable to load student roster');
+        participants.push(...data);
+        if (data.length < 500) break;
       }
     } else {
       participants = mockStorage.participants as any[];
@@ -706,11 +714,10 @@ export class CollegesService {
     const milestoneProgressPercent = Math.min(100, Math.round((verifiedParticipants / milestoneTarget) * 100));
     const nextMilestoneRemaining = Math.max(0, milestoneTarget - verifiedParticipants);
 
-    // Calculate awards for this college only
+    // Show campus activity indicators, never comparisons or implied contest ranks.
     const config = await this.db.getLeaderboardConfig();
-    const allColleges = (await this.db.getColleges('', 'approved', true)) as CollegeRecord[];
     const autoAwards = LeaderboardEngine.calculateAutoAwards({
-      colleges: allColleges,
+      colleges: [college],
       participants,
       config,
     });
@@ -727,12 +734,13 @@ export class CollegesService {
     // Published awards from awards table
     let publishedAwards: any[] = [];
     if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client
+      const { data, error } = await this.connection.client
         .from('awards')
         .select('category_id, note, awarded_at, award_categories(name)')
         .eq('college_id', college.id)
         .eq('published', true);
-      publishedAwards = (data || []).map((x: any) => ({
+      if (error || !Array.isArray(data)) throw new Error('Unable to load published campus awards.');
+      publishedAwards = data.map((x: any) => ({
         categoryId: x.category_id,
         categoryName: x.award_categories?.name || x.category_id,
         note: x.note,

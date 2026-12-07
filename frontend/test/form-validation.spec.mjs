@@ -119,6 +119,8 @@ test('SPOC workspace renders API data and keeps tools reachable on mobile', asyn
   await expect(page.getByRole('heading', { name: 'Example College' })).toBeVisible();
   await expect(page.getByText('12 of 20 verified participants')).toBeVisible();
   await expect(page.getByText('Hardware Award')).toBeVisible();
+  await expect(page.getByText('Based on this campus’s activity. Not an award result.')).toBeVisible();
+  await expect(page.getByText('Current leader', { exact: true })).toHaveCount(0);
   const workspace = page.locator('.spoc-workspace');
   await expect(workspace).toHaveCSS('flex-direction', 'row');
   const sidebar = workspace.getByRole('complementary');

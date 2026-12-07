@@ -3,6 +3,7 @@ import { requireAuth } from '../middleware/auth.ts';
 import { publicCollege } from '../services/public-data.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
+import { SpocCollegeNotAssignedError } from '../services/database/colleges.ts';
 import { CollegeInputSchema, PartnerOnboardInputSchema } from '../types/index.ts';
 
 export const collegesRouter = new Hono<{ Bindings: Record<string, string> }>();
@@ -81,8 +82,9 @@ collegesRouter.get('/portal', requireAuth(), async (c) => {
     const db = new DatabaseService(c.env);
     const dashboard = await db.getCollegePrivateDashboard(email);
     return c.json({ success: true, ...dashboard });
-  } catch (err: any) {
-    return c.json({ success: false, error: err.message || 'SPOC portal access denied' }, 403);
+  } catch (err) {
+    if (err instanceof SpocCollegeNotAssignedError) return c.json({ success: false, error: err.message }, 403);
+    return c.json({ success: false, error: 'The SPOC dashboard is temporarily unavailable. Please try again.' }, 503);
   }
 });
 
