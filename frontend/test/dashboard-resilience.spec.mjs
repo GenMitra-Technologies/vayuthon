@@ -684,6 +684,7 @@ test('Desk Consent records adult choices in a modal with inline retry', async ({
   await mockDashboard(page, (route, url) => {
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
     if (url.pathname === '/api/consent/desk/members') return route.fulfill({ json: {
+      success: true,
       members: attempts < 2 ? [{ id: 'adult-1', name: 'Casey Builder', ageCategory: 'adult', confirmationStatus: 'pending' }] : [],
     } });
     if (url.pathname === '/api/consent/desk/adult-1') {
