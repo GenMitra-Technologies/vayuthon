@@ -76,6 +76,24 @@ export class RedemptionsService {
     volunteerId?: string,
     notes?: string
   ) {
+    if (this.connection.client) {
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuid.test(participantToken)) throw new Error('Invalid participant pass token.');
+      const { data, error } = await this.connection.client.rpc('redeem_volunteer_item', {
+        p_edition: editionSlug,
+        p_pass: participantToken,
+        p_item: itemType,
+        p_volunteer: volunteerId && uuid.test(volunteerId) ? volunteerId : null,
+        p_notes: notes || null,
+      });
+      if (error?.code === 'P0001') throw new Error(error.message);
+      if (error || data?.success !== true || data?.itemType !== itemType
+          || typeof data.redeemedAt !== 'string' || !Number.isSafeInteger(data.remainingCount) || data.remainingCount < 0) {
+        throw new Error('Unable to confirm this redemption. Please retry.');
+      }
+      return data;
+    }
+
     const config = await this.db.getEventConfig(editionSlug);
     if (['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'DRAFT'].includes(config.status)) {
       throw new Error('Meal and item redemptions are unavailable until on-site event operations begin.');
@@ -86,68 +104,6 @@ export class RedemptionsService {
       throw new Error(`Redemption item '${itemType}' is not currently active or configured for this event.`);
     }
     const maxCount = Number(itemConfig.maxCount || itemConfig.maxAllowed || 1);
-
-    if (this.connection.client) {
-      // Find participant
-      const { data: pData, error: pError } = await this.connection.client
-        .from('participants')
-        .select('id, name, email, check_in_token, team_id, teams:team_id(id, team_name, status, registration_plan, registration_plan_id)')
-        .or(`check_in_token.eq.${participantToken},id.eq.${participantToken}`)
-        .single();
-      if (pError || !pData) throw new Error('Invalid participant pass token.');
-
-      const teamStatus = (pData.teams as any)?.status;
-      if (teamStatus !== 'confirmed' && teamStatus !== 'checked_in') {
-        throw new Error('Squad admission must be confirmed or checked in to redeem items.');
-      }
-
-      // Check plan perks eligibility
-      const squadPlan = (pData.teams as any)?.registration_plan || (pData.teams as any)?.registration_plan_id || 'team_pass';
-      if (Array.isArray(itemConfig.eligiblePlans) && itemConfig.eligiblePlans.length > 0) {
-        const isEligible = itemConfig.eligiblePlans.includes('*') || itemConfig.eligiblePlans.includes('all') || itemConfig.eligiblePlans.includes(squadPlan);
-        if (!isEligible) {
-          throw new Error(`This perk ('${itemConfig.label}') is not included in the '${squadPlan}' registration plan.`);
-        }
-      } else if (itemConfig.category === 'meal' && squadPlan !== 'team_pass_meals') {
-        throw new Error('This registration plan does not include meals.');
-      }
-
-      // Check existing redemption count
-      const { count: existingCount } = await this.connection.client
-        .from('participant_redemptions')
-        .select('id', { count: 'exact', head: true })
-        .eq('participant_id', pData.id)
-        .eq('item_type', itemType);
-
-      if ((existingCount || 0) >= maxCount) {
-        throw new Error(`Item '${itemConfig.label}' has already reached its maximum redemption limit (${maxCount}) for this builder.`);
-      }
-
-      const { data: redData, error: redError } = await this.connection.client
-        .from('participant_redemptions')
-        .insert({
-          participant_id: pData.id,
-          squad_id: pData.team_id,
-          edition_slug: editionSlug,
-          item_type: itemType,
-          volunteer_id: volunteerId || null,
-          notes: notes || null,
-        })
-        .select()
-        .single();
-
-      if (redError) throw new Error(`Redemption failed: ${redError.message}`);
-
-      return {
-        success: true,
-        itemType,
-        itemLabel: itemConfig.label,
-        participantName: pData.name,
-        squadName: (pData.teams as any)?.name || 'Squad',
-        redeemedAt: redData.redeemed_at,
-        remainingCount: Math.max(0, maxCount - (existingCount || 0) - 1),
-      };
-    }
 
     const participant = (mockStorage.participants as any[]).find(
       (p) => p.check_in_token === participantToken || p.id === participantToken || p.token === participantToken
