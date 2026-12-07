@@ -1,7 +1,7 @@
 import DashboardLoader from '../../DashboardLoader';
 import DashboardTable from '../../DashboardTable';
 import DashboardStatus from '../../DashboardStatus';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 interface Criterion {
   key: string;
@@ -19,6 +19,13 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [overviewLoaded, setOverviewLoaded] = useState(false);
+  const [overviewError, setOverviewError] = useState('');
+  const overviewRequest = useRef(0);
+  const overviewInFlight = useRef(false);
+  const listRequest = useRef(0);
+  const configDirty = useRef(false);
+  const configSaving = useRef(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // State from server
@@ -50,6 +57,8 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
   const [panelTab, setPanelTab] = useState<'stages' | 'ranking' | 'scoresheet'>('stages');
   const [stages, setStages] = useState<any[]>([]);
   const [masterSheet, setMasterSheet] = useState<any[]>([]);
+  const [stagesState, setStagesState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [scoresState, setScoresState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [newStageName, setNewStageName] = useState('');
   const [newVenueName, setNewVenueName] = useState('');
   const [newTrackTheme, setNewTrackTheme] = useState('');
@@ -57,68 +66,88 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
   const fetchStagesAndScores = async () => {
-    const authToken = getAuthToken();
-    try {
-      const [stgRes, mRes] = await Promise.all([
-        fetch(`${apiBase}/api/admin/stages`, { headers: { Authorization: `Bearer ${authToken}` } }),
-        fetch(`${apiBase}/api/admin/presentation/master-scoresheet`, { headers: { Authorization: `Bearer ${authToken}` } }),
-      ]);
-      if (stgRes.ok) {
-        const sData = await stgRes.json();
-        setStages(sData.stages || []);
+    const request = ++listRequest.current;
+    const headers = { Authorization: `Bearer ${getAuthToken()}` };
+    const loadList = async (path: string, key: string, update: (rows: any[]) => void,
+      setState: (status: 'loading' | 'ready' | 'error') => void) => {
+      try {
+        const res = await fetch(`${apiBase}${path}`, { headers, signal: AbortSignal.timeout(5000) });
+        const data = await res.json();
+        if (!res.ok || data?.success === false || !Array.isArray(data?.[key])) throw new Error('Unable to load data.');
+        if (request === listRequest.current) { update(data[key]); setState('ready'); }
+      } catch {
+        if (request === listRequest.current) setState('error');
       }
-      if (mRes.ok) {
-        const mData = await mRes.json();
-        setMasterSheet(mData.masterSheet || []);
-      }
-    } catch {}
+    };
+    await Promise.all([
+      loadList('/api/admin/stages', 'stages', setStages, setStagesState),
+      loadList('/api/admin/presentation/master-scoresheet', 'masterSheet', setMasterSheet, setScoresState),
+    ]);
   };
 
-  const fetchOverview = async (quiet = false) => {
+  const fetchOverview = async (quiet = false, afterWrite = false) => {
+    if (overviewInFlight.current && !afterWrite && quiet) return;
+    const request = ++overviewRequest.current;
+    overviewInFlight.current = true;
     if (!quiet) setLoading(true);
-    const authToken = getAuthToken();
     try {
       const res = await fetch(`${apiBase}/api/admin/presentation`, {
-        headers: { Authorization: `Bearer ${authToken}` },
+        headers: { Authorization: `Bearer ${getAuthToken()}` },
+        signal: AbortSignal.timeout(5000),
       });
-      if (res.ok) {
-        const data = await res.json();
-        setEnabled(Boolean(data.enabled));
-        setPublished(Boolean(data.published));
-        setPresentingTeamId(data.presentingTeamId || null);
-        setPresentingTeam(data.presentingTeam || null);
-        setConfirmedTeams(data.confirmedTeams || []);
-        setCurrentStats(data.currentStats || { ballotCount: 0, eligibleVoterCount: 0, averageScore: null, criteriaAverages: {} });
-        setAllTeamsSummary(data.allTeamsSummary || []);
+      const data = await res.json();
+      if (!res.ok || data?.success !== true) throw new Error(data?.error || 'Failed to load presentation overview.');
+      if (request !== overviewRequest.current) return;
+      setOverviewLoaded(true);
+      setOverviewError('');
+      setPublished(Boolean(data.published));
+      setPresentingTeamId(data.presentingTeamId || null);
+      setPresentingTeam(data.presentingTeam || null);
+      setConfirmedTeams(data.confirmedTeams || []);
+      setCurrentStats(data.currentStats || { ballotCount: 0, eligibleVoterCount: 0, averageScore: null, criteriaAverages: {} });
+      setAllTeamsSummary(data.allTeamsSummary || []);
 
+      if (!configDirty.current && !configSaving.current) {
+        setEnabled(Boolean(data.enabled));
         const cfg = data.config || {};
-        setScaleMax(cfg.scale_max || cfg.scaleMax || 10);
+        const max = cfg.scale_max || cfg.scaleMax || 10;
+        setScaleMax(max);
         setRankingMode(cfg.mode === 'multiple' ? 'multiple' : 'single');
         setAllowFeedback(cfg.allow_feedback !== false && cfg.allowFeedback !== false);
-        if (Array.isArray(cfg.criteria) && cfg.criteria.length > 0) {
-          setCriteria(cfg.criteria);
-        } else {
-          setCriteria([{ key: 'overall', label: 'Overall Project Rating', max: cfg.scale_max || 10 }]);
-        }
-      } else {
-        const err = await res.json().catch(() => ({}));
-        if (!quiet) setMsg({ type: 'error', text: err.error || 'Failed to load presentation overview.' });
+        setCriteria(Array.isArray(cfg.criteria) && cfg.criteria.length > 0
+          ? cfg.criteria : [{ key: 'overall', label: 'Overall Project Rating', max }]);
       }
       await fetchStagesAndScores();
-    } catch (e: any) {
-      if (!quiet) setMsg({ type: 'error', text: e.message || 'Network error fetching presentation overview.' });
+    } catch (error) {
+      if (request === overviewRequest.current) {
+        setOverviewError(error instanceof Error ? error.message : 'Unable to load presentation controls.');
+      }
     } finally {
-      if (!quiet) setLoading(false);
+      if (request === overviewRequest.current) {
+        overviewInFlight.current = false;
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchOverview();
-    const interval = setInterval(() => fetchOverview(true), 6000);
-    return () => clearInterval(interval);
-  }, []);
+    configDirty.current = false;
+    setOverviewLoaded(false);
+    void fetchOverview();
+    const interval = setInterval(() => void fetchOverview(true), 6000);
+    return () => {
+      clearInterval(interval);
+      overviewRequest.current++;
+      listRequest.current++;
+      overviewInFlight.current = false;
+    };
+  }, [apiBase, token]);
+
+  const staleOverview = !overviewLoaded || Boolean(overviewError);
+  const markDraft = () => { configDirty.current = true; };
 
   const handleSetActivePresenter = async (teamId: string | null) => {
+    if (staleOverview || switching) return;
     setSwitching(true);
     setMsg(null);
     const authToken = getAuthToken();
@@ -134,7 +163,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
       const data = await res.json();
       if (res.ok) {
         setMsg({ type: 'success', text: teamId ? 'Squad is now live on stage!' : 'Presentation concluded.' });
-        fetchOverview(true);
+        void fetchOverview(true, true);
       } else {
         setMsg({ type: 'error', text: data.error || 'Failed to update presenting squad.' });
       }
@@ -146,6 +175,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
   };
 
   const handleTogglePublish = async () => {
+    if (staleOverview || publishing) return;
     const nextState = !published;
     if (nextState && !confirm('Are you ready to reveal the final peer scores to all participants? (Individual ballots remain 100% anonymous).')) {
       return;
@@ -166,7 +196,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
       if (res.ok) {
         setPublished(nextState);
         setMsg({ type: 'success', text: nextState ? 'Final peer scores are now published!' : 'Scores are now embargoed.' });
-        fetchOverview(true);
+        void fetchOverview(true, true);
       } else {
         setMsg({ type: 'error', text: data.error || 'Failed to update publication status.' });
       }
@@ -179,6 +209,8 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
 
   const handleSaveConfig = async (e: React.SubmitEvent) => {
     e.preventDefault();
+    if (staleOverview || configSaving.current) return;
+    configSaving.current = true;
     setSaving(true);
     setMsg(null);
     const authToken = getAuthToken();
@@ -214,13 +246,16 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
       const data = await res.json();
       if (res.ok) {
         setMsg({ type: 'success', text: 'Presentation ranking configuration saved successfully.' });
-        fetchOverview(true);
+        configDirty.current = false;
+        configSaving.current = false;
+        void fetchOverview(true, true);
       } else {
         setMsg({ type: 'error', text: data.error || 'Failed to save configuration.' });
       }
     } catch (e: any) {
       setMsg({ type: 'error', text: e.message });
     } finally {
+      configSaving.current = false;
       setSaving(false);
     }
   };
@@ -235,11 +270,17 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
     setCriteria(criteria.filter((_, i) => i !== idx));
   };
 
-  if (loading) {
+  if (loading && !overviewLoaded) {
     return (
       <DashboardLoader>Loading presentation controls…</DashboardLoader>
     );
   }
+
+  if (!overviewLoaded) return <section className="dashboard-panel">
+    <h2 className="dashboard-panel-title">Presentation controls unavailable</h2>
+    <p role="alert">{overviewError || 'Could not load presentation controls.'}</p>
+    <button type="button" className="btn-builder-orange" onClick={() => void fetchOverview()}>Retry presentation controls</button>
+  </section>;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -295,7 +336,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
           <button
             type="button"
             onClick={handleTogglePublish}
-            disabled={publishing}
+            disabled={publishing || staleOverview}
             style={{
               background: published ? '#64748B' : '#FF5500',
               color: '#FFFFFF',
@@ -314,6 +355,10 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         </div>
       </div>
 
+      {overviewError && <div className="dashboard-alert" role="alert">
+        Presentation overview could not be refreshed. Live actions are paused until it reloads.
+        <button type="button" className="btn-builder-white" onClick={() => void fetchOverview()}>Retry presentation controls</button>
+      </div>}
       {msg && (
         <div style={{
           padding: '12px 16px',
@@ -349,7 +394,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             boxShadow: panelTab === 'stages' ? '2px 2px 0 #FF5500' : 'none',
           }}
         >
-          🎪 Stages & Panels ({stages.length})
+          🎪 Stages & Panels{stagesState === 'ready' ? ` (${stages.length})` : ''}
         </button>
         <button
           type="button"
@@ -450,7 +495,9 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             </div>
             <button
               type="button"
+              disabled={stagesState !== 'ready'}
               onClick={async () => {
+                if (stagesState !== 'ready') return;
                 if (!newStageName.trim() || !newVenueName.trim()) {
                   alert('Please enter both Stage Name and Venue Name.');
                   return;
@@ -489,9 +536,13 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             </button>
           </div>
 
+          {stagesState === 'error' && <div className="dashboard-alert" role="alert">
+            Stage data is temporarily unavailable.
+            <button type="button" className="btn-builder-white" onClick={() => void fetchStagesAndScores()}>Retry stages</button>
+          </div>}
           {/* Stages Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
-            {stages.map((st) => (
+            {(stagesState === 'ready' ? stages : []).map((st) => (
               <div key={st.id} style={{
                 background: '#FFFFFF',
                 border: '1px solid #CBD5E1',
@@ -559,7 +610,9 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                 <div style={{ display: 'flex', gap: '8px', marginTop: 'auto', paddingTop: '8px' }}>
                   <select
                     style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '12px' }}
+                    disabled={staleOverview}
                     onChange={async (e) => {
+                      if (staleOverview) return;
                       const tId = e.target.value || null;
                       const authToken = getAuthToken();
                       await fetch(`${apiBase}/api/admin/stages/${st.id}`, {
@@ -604,7 +657,9 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             </div>
             <button
               type="button"
+              disabled={scoresState !== 'ready'}
               onClick={() => {
+                if (scoresState !== 'ready') return;
                 const jsonStr = JSON.stringify(masterSheet, null, 2);
                 const blob = new Blob([jsonStr], { type: 'application/json' });
                 const url = URL.createObjectURL(blob);
@@ -629,7 +684,11 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
             </button>
           </div>
 
-          <DashboardTable label="Jury and peer scoresheet" minWidth={650}>
+          {scoresState === 'error' && <div className="dashboard-alert" role="alert">
+            Scoresheet could not be loaded.
+            <button type="button" className="btn-builder-white" onClick={() => void fetchStagesAndScores()}>Retry scoresheet</button>
+          </div>}
+          {scoresState === 'ready' && <DashboardTable label="Jury and peer scoresheet" minWidth={650}>
             <thead>
               <tr>
                 <th scope="col">SQUAD</th>
@@ -654,18 +713,18 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                     {m.juryMetrics?.evaluationsCount || 0}
                   </td>
                   <td style={{ fontWeight: 800, color: '#4338CA', fontFamily: "'JetBrains Mono', monospace" }}>
-                    {m.juryMetrics?.averageTotal !== null ? `${m.juryMetrics.averageTotal} / 100` : '—'}
+                    {m.juryMetrics?.averageTotal != null ? `${m.juryMetrics.averageTotal} / 100` : '—'}
                   </td>
                   <td style={{ fontFamily: "'JetBrains Mono', monospace" }}>
                     {m.peerMetrics?.ballotCount || 0}
                   </td>
                   <td style={{ fontWeight: 800, color: '#FF5500', fontFamily: "'JetBrains Mono', monospace" }}>
-                    {m.peerMetrics?.averageScore !== null ? `${m.peerMetrics.averageScore} / 10` : '—'}
+                    {m.peerMetrics?.averageScore != null ? `${m.peerMetrics.averageScore} / 10` : '—'}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </DashboardTable>
+          </DashboardTable>}
         </div>
       )}
 
@@ -751,7 +810,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                 <button
                   type="button"
                   onClick={() => handleSetActivePresenter(null)}
-                  disabled={switching}
+                  disabled={switching || staleOverview}
                   style={{
                     background: '#0B0F19',
                     color: '#FFFFFF',
@@ -810,7 +869,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
               <button
                 type="button"
                 onClick={() => selectedTeamId && handleSetActivePresenter(selectedTeamId)}
-                disabled={!selectedTeamId || switching}
+                disabled={!selectedTeamId || switching || staleOverview}
                 style={{
                   background: '#FF5500',
                   color: '#FFFFFF',
@@ -896,7 +955,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
       </div>
 
       {/* Card 3: Rubric & Ranking Configurator */}
-      <form onSubmit={handleSaveConfig} style={{
+      <form onSubmit={handleSaveConfig} onChangeCapture={markDraft} style={{
         background: '#FFFFFF',
         border: '1px solid #CBD5E1',
         borderRadius: '12px',
@@ -915,6 +974,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
           <input
             type="checkbox"
             id="rankingEnabledToggle"
+            disabled={saving}
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
             style={{ width: '18px', height: '18px', cursor: 'pointer' }}
@@ -939,7 +999,8 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                 <button
                   key={s}
                   type="button"
-                  onClick={() => setScaleMax(s)}
+                  disabled={saving}
+                  onClick={() => { markDraft(); setScaleMax(s); }}
                   style={{
                     padding: '6px 14px',
                     borderRadius: '6px',
@@ -959,6 +1020,8 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                 min={2}
                 max={100}
                 value={scaleMax}
+                aria-label="Rating scale maximum"
+                disabled={saving}
                 onChange={(e) => setScaleMax(Number(e.target.value) || 10)}
                 style={{ width: '70px', padding: '6px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid #CBD5E1' }}
               />
@@ -975,6 +1038,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                 <input
                   type="radio"
                   name="rankingMode"
+                  disabled={saving}
                   checked={rankingMode === 'single'}
                   onChange={() => setRankingMode('single')}
                 />
@@ -984,6 +1048,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                 <input
                   type="radio"
                   name="rankingMode"
+                  disabled={saving}
                   checked={rankingMode === 'multiple'}
                   onChange={() => setRankingMode('multiple')}
                 />
@@ -1002,7 +1067,8 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
               </span>
               <button
                 type="button"
-                onClick={addCriterion}
+                disabled={saving}
+                onClick={() => { markDraft(); addCriterion(); }}
                 style={{
                   background: '#FFFFFF',
                   border: '1px solid #CBD5E1',
@@ -1024,6 +1090,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                   <input
                     type="text"
                     value={c.label}
+                    disabled={saving}
                     placeholder="Criterion label (e.g. Innovation)"
                     onChange={(e) => {
                       const updated = [...criteria];
@@ -1041,6 +1108,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                       min={1}
                       max={scaleMax}
                       value={c.max}
+                      disabled={saving}
                       onChange={(e) => {
                         const updated = [...criteria];
                         updated[idx].max = Number(e.target.value) || scaleMax;
@@ -1052,7 +1120,8 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
                   {criteria.length > 1 && (
                     <button
                       type="button"
-                      onClick={() => removeCriterion(idx)}
+                      disabled={saving || criteria.length <= 1}
+                      onClick={() => { markDraft(); removeCriterion(idx); }}
                       style={{
                         background: '#FEE2E2',
                         border: '1px solid #FCA5A5',
@@ -1078,6 +1147,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
           <input
             type="checkbox"
             id="allowFeedbackToggle"
+            disabled={saving}
             checked={allowFeedback}
             onChange={(e) => setAllowFeedback(e.target.checked)}
             style={{ width: '16px', height: '16px', cursor: 'pointer' }}
@@ -1091,7 +1161,7 @@ export default function AdminPresentationPanel({ apiBase, token }: AdminPresenta
         <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '8px' }}>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || staleOverview}
             style={{
               background: '#0B0F19',
               color: '#FFFFFF',
