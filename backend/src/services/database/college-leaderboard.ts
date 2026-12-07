@@ -33,11 +33,12 @@ export class CollegeLeaderboardService {
   async getLeaderboardConfig(): Promise<LeaderboardConfigInput> {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client
+      const { data, error } = await this.connection.client
         .from('leaderboard_config')
         .select('*')
         .eq('edition_slug', '2026')
         .maybeSingle();
+      if (error) throw new Error('Unable to load college leaderboard configuration.');
       if (data) {
         return {
           editionSlug: data.edition_slug,
@@ -298,11 +299,12 @@ export class CollegeLeaderboardService {
 
     let participants: any[] = [];
     if (this.connection.isLive && this.connection.client) {
-      const { data } = await this.connection.client
+      const { data, error } = await this.connection.client
         .from('participants')
         .select('*')
         .eq('edition_slug', '2026');
-      participants = data || [];
+      if (error || !Array.isArray(data)) throw new Error('Unable to load college leaderboard participants.');
+      participants = data;
     } else {
       participants = mockStorage.participants as any[];
     }
@@ -311,57 +313,32 @@ export class CollegeLeaderboardService {
 
     const scopes = ['overall', 'large', 'small', 'per_capita', 'rising'];
     const today = new Date().toISOString().split('T')[0];
-    const generated: Array<{ scope: string; count: number }> = [];
-
-    for (const sc of scopes) {
-      const ranked = LeaderboardEngine.computeRankings({
-        colleges,
-        participants,
-        config,
-        scope: sc,
-      });
-
-      if (this.connection.isLive && this.connection.client) {
-        await this.connection.client
-          .from('leaderboard_snapshots')
-          .upsert(
-            {
-              edition_slug: '2026',
-              snapshot_date: today,
-              snapshot_type: snapshotType,
-              scope: sc,
-              ranked_rows: ranked,
-              created_at: new Date().toISOString(),
-            },
-            { onConflict: 'edition_slug,snapshot_date,scope' }
-          );
-      } else {
-        const existingIdx = (mockStorage.leaderboardSnapshots as any[]).findIndex(
-          (s) => s.snapshot_date === today && s.scope === sc
-        );
-        const record = {
-          id: crypto.randomUUID(),
-          edition_slug: '2026',
-          snapshot_date: today,
-          snapshot_type: snapshotType,
-          scope: sc,
-          ranked_rows: ranked,
-          created_at: new Date().toISOString(),
-        };
-        if (existingIdx !== -1) {
-          (mockStorage.leaderboardSnapshots as any[])[existingIdx] = record;
-        } else {
-          mockStorage.leaderboardSnapshots.push(record);
-        }
+    const records = scopes.map(scope => ({
+      edition_slug: '2026',
+      snapshot_date: today,
+      snapshot_type: snapshotType,
+      scope,
+      ranked_rows: LeaderboardEngine.computeRankings({ colleges, participants, config, scope }),
+      created_at: new Date().toISOString(),
+    }));
+    if (this.connection.isLive && this.connection.client) {
+      const { error } = await this.connection.client.from('leaderboard_snapshots')
+        .upsert(records, { onConflict: 'edition_slug,snapshot_date,scope' });
+      if (error) throw new Error('Unable to save college leaderboard snapshots.');
+    } else {
+      const snapshots = mockStorage.leaderboardSnapshots as any[];
+      for (const row of records) {
+        const index = snapshots.findIndex(s => s.snapshot_date === row.snapshot_date && s.scope === row.scope);
+        const record = { ...row, id: crypto.randomUUID() };
+        if (index === -1) snapshots.push(record);
+        else snapshots[index] = record;
       }
-      generated.push({ scope: sc, count: ranked.length });
     }
-
     return {
       success: true,
       snapshotDate: today,
       snapshotType,
-      scopes: generated,
+      scopes: records.map(row => ({ scope: row.scope, count: row.ranked_rows.length })),
     };
   }
 
