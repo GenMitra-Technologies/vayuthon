@@ -719,6 +719,14 @@ export class DatabaseService {
     return this.staffAssignmentsService.listTeamsForMentor(mentorId);
   }
 
+  async listMentorAdvisoryNotes(staffId: string) {
+    return this.staffAssignmentsService.listMentorAdvisoryNotes(staffId);
+  }
+
+  async saveMentorAdvisoryNote(teamId: string, staffId: string, note: string) {
+    return this.staffAssignmentsService.saveMentorAdvisoryNote(teamId, staffId, note);
+  }
+
   async listAssignedTeamIds(staffId: string, assignmentType: 'mentor' | 'jury') {
     return this.staffAssignmentsService.listAssignedTeamIds(staffId, assignmentType);
   }

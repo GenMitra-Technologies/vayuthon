@@ -29,7 +29,14 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
   const [searchQuery, setSearchQuery] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [savedNotes, setSavedNotes] = useState<Record<string, string>>({});
+  const [notesReady, setNotesReady] = useState(false);
+  const [notesError, setNotesError] = useState('');
+  const [noteFeedback, setNoteFeedback] = useState<Record<string, { text: string; error?: boolean }>>({});
   const [savingTeamId, setSavingTeamId] = useState<string | null>(null);
+  const noteWrite = useRef<string | null>(null);
+  const noteRead = useRef<AbortController | null>(null);
+  const noteScope = useRef(0);
+  const notesLoaded = useRef(false);
 
   // Tickets state
   const ticketRefresh = useRef(0);
@@ -134,15 +141,88 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
     return matchesMedium && matchesSearch;
   });
 
-  const handleSaveNote = (teamId: string) => {
+  const loadNotes = async () => {
+    noteRead.current?.abort();
+    const controller = new AbortController();
+    noteRead.current = controller;
+    notesLoaded.current = false;
+    setNotesReady(false);
+    setNotesError('');
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      if (!token) throw new Error();
+      const response = await fetch(`${apiBase}/api/mentor/notes`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      const data = await response.json();
+      if (!response.ok || data?.success !== true || !Array.isArray(data.notes) ||
+        !data.notes.every((entry: any) => typeof entry?.teamId === 'string' && typeof entry.note === 'string')) throw new Error();
+      if (noteRead.current !== controller) return;
+      setSavedNotes(Object.fromEntries(data.notes.map((entry: { teamId: string; note: string }) => [entry.teamId, entry.note])));
+      notesLoaded.current = true;
+      setNotesReady(true);
+    } catch {
+      if (noteRead.current === controller) setNotesError('Private notes couldn’t be loaded. Try again before editing.');
+    } finally {
+      window.clearTimeout(timeout);
+      if (noteRead.current === controller) noteRead.current = null;
+    }
+  };
+
+  useEffect(() => {
+    setNotes({});
+    setSavedNotes({});
+    setNoteFeedback({});
+    notesLoaded.current = false;
+    setNotesReady(false);
+    setNotesError('');
+    return () => {
+      noteScope.current++;
+      noteRead.current?.abort();
+      noteRead.current = null;
+    };
+  }, [apiBase, token]);
+
+  useEffect(() => {
+    if (activeTab === 'roster' && !notesLoaded.current) void loadNotes();
+    return () => { noteRead.current?.abort(); noteRead.current = null; };
+  }, [apiBase, token, activeTab]);
+
+  const handleSaveNote = async (teamId: string) => {
+    const note = notes[teamId]?.trim();
+    if (!token || !notesReady || noteWrite.current || note === undefined || note === (savedNotes[teamId] || '')) return;
+    const from = noteScope.current;
+    noteWrite.current = teamId;
     setSavingTeamId(teamId);
-    setTimeout(() => {
-      setSavedNotes((prev) => ({
-        ...prev,
-        [teamId]: notes[teamId] || 'Reviewed: Technical architecture cleared for checkpoint demo.',
-      }));
+    setNoteFeedback(current => ({ ...current, [teamId]: { text: '' } }));
+    try {
+      const response = await fetch(`${apiBase}/api/mentor/notes/${teamId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ note }),
+      });
+      const data = await response.json();
+      if (!response.ok || data?.success !== true || data.teamId !== teamId || typeof data.note !== 'string') {
+        throw new Error(data?.error || 'The save could not be confirmed.');
+      }
+      if (noteScope.current !== from) return;
+      setSavedNotes(current => ({ ...current, [teamId]: data.note }));
+      setNotes(current => {
+        const next = { ...current };
+        delete next[teamId];
+        return next;
+      });
+      setNoteFeedback(current => ({ ...current, [teamId]: { text: data.note ? 'Private note saved.' : 'Private note cleared.' } }));
+    } catch (err) {
+      if (noteScope.current === from) {
+        setNoteFeedback(current => ({ ...current, [teamId]: { text: err instanceof Error ? err.message : 'Unable to save the note.', error: true } }));
+      }
+    } finally {
+      noteWrite.current = null;
       setSavingTeamId(null);
-    }, 400);
+    }
   };
 
   return (
@@ -459,6 +539,12 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
         </div>
       ) : (
         <>
+      {notesError ? (
+        <div role="alert">
+          <p>{notesError}</p>
+          <button type="button" className="btn-builder-white" onClick={() => void loadNotes()}>Retry notes</button>
+        </div>
+      ) : !notesReady && <p role="status">Loading private notes…</p>}
       {/* Filter and Search Bar */}
       <div style={{
         background: '#FFFFFF',
@@ -763,18 +849,24 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11.5px', fontWeight: 700, color: '#B45309' }}>
-                    MENTOR GUIDANCE & ADVISORY NOTE
+                    PRIVATE MENTOR ADVISORY NOTE
                   </span>
-                  {savedNotes[team.id] && (
-                    <span style={{ fontSize: '11px', color: '#059669', fontWeight: 700 }}>
-                      ✓ Advisory Note Logged
-                    </span>
-                  )}
                 </div>
+                <p className="dash-subtitle">Only you can read this note. It is not sent to the squad.</p>
+                {noteFeedback[team.id]?.text && (
+                  <p role={noteFeedback[team.id].error ? 'alert' : 'status'}>{noteFeedback[team.id].text}</p>
+                )}
                 <textarea
-                  placeholder="Leave architectural feedback, hardware debugging tips, or checkpoint requirements for this squad..."
-                  value={notes[team.id] ?? (savedNotes[team.id] || '')}
-                  onChange={(e) => setNotes({ ...notes, [team.id]: e.target.value })}
+                  aria-label={`Private note for ${team.teamName}`}
+                  placeholder="Keep a private note about your guidance for this squad."
+                  value={notes[team.id] ?? (notesReady ? savedNotes[team.id] || '' : '')}
+                  onChange={e => {
+                    const text = e.target.value;
+                    setNotes(current => ({ ...current, [team.id]: text }));
+                    setNoteFeedback(current => ({ ...current, [team.id]: { text: '' } }));
+                  }}
+                  disabled={!notesReady || savingTeamId === team.id}
+                  maxLength={2000}
                   rows={2}
                   style={{
                     width: '100%',
@@ -791,8 +883,8 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
                   <button
                     type="button"
-                    onClick={() => handleSaveNote(team.id)}
-                    disabled={savingTeamId === team.id}
+                    onClick={() => void handleSaveNote(team.id)}
+                    disabled={!notesReady || savingTeamId !== null || notes[team.id] === undefined || notes[team.id].trim() === (savedNotes[team.id] || '')}
                     style={{
                       background: '#D97706',
                       color: '#FFFFFF',
@@ -804,7 +896,7 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
                       cursor: 'pointer',
                     }}
                   >
-                    {savingTeamId === team.id ? 'Saving Note...' : 'Save Advisory Note'}
+                    {savingTeamId === team.id ? 'Saving note…' : notes[team.id] !== undefined && !notes[team.id].trim() && savedNotes[team.id] ? 'Clear saved note' : 'Save advisory note'}
                   </button>
                 </div>
               </div>
